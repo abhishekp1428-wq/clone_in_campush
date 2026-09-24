@@ -1,0 +1,1 @@
+"""Campus Crush API."""

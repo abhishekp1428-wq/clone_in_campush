@@ -1,0 +1,69 @@
+"""Shared test fixtures.
+
+Integration tests talk to the real local services started with
+``docker compose up -d`` (PostgreSQL database ``campus_crush_test`` and Redis
+logical database 15). They never touch the development database. If the
+services are down, those tests fail loudly; they are never skipped silently.
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Any
+
+import httpx
+import pytest
+from fastapi import FastAPI
+
+from app.core.config import Settings
+from app.main import create_app
+
+TEST_DATABASE_URL = os.environ.get(
+    "TEST_DATABASE_URL",
+    "postgresql+asyncpg://campus_crush:campus_crush_local_only@localhost:5432/campus_crush_test",
+)
+TEST_REDIS_URL = os.environ.get("TEST_REDIS_URL", "redis://localhost:6379/15")
+TEST_ORIGIN = "http://localhost:5173"
+
+# Nothing in the process environment may leak into test settings.
+for _name in list(os.environ):
+    if _name.upper() in {"APP_ENV", "DATABASE_URL", "REDIS_URL", "CORS_ALLOWED_ORIGINS"}:
+        del os.environ[_name]
+
+
+def make_settings(**overrides: Any) -> Settings:
+    values: dict[str, Any] = {
+        "app_env": "test",
+        "database_url": TEST_DATABASE_URL,
+        "redis_url": TEST_REDIS_URL,
+        "log_level": "WARNING",
+        "log_format": "json",
+        "cors_allowed_origins": TEST_ORIGIN,
+    }
+    values.update(overrides)
+    return Settings(_env_file=None, **values)
+
+
+@asynccontextmanager
+async def running_app(
+    settings: Settings | None = None, app: FastAPI | None = None
+) -> AsyncIterator[tuple[FastAPI, httpx.AsyncClient]]:
+    """Runs the app's lifespan (startup/shutdown) around an in-process HTTP client."""
+    app = app or create_app(settings or make_settings())
+    async with app.router.lifespan_context(app):
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+            yield app, client
+
+
+@pytest.fixture
+def settings() -> Settings:
+    return make_settings()
+
+
+@pytest.fixture
+async def client(settings: Settings) -> AsyncIterator[httpx.AsyncClient]:
+    async with running_app(settings) as (_app, http):
+        yield http

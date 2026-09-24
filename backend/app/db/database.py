@@ -1,0 +1,52 @@
+"""The database provider: one async engine per process, sessions per request."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
+
+from app.core.config import Settings
+
+
+class Database:
+    """Owns the connection pool. The engine connects lazily, so the API can start
+    (and report "not ready") while the database is unreachable."""
+
+    def __init__(self, settings: Settings) -> None:
+        self.engine: AsyncEngine = create_async_engine(
+            settings.database_url.get_secret_value(),
+            pool_size=settings.database_pool_size,
+            max_overflow=settings.database_max_overflow,
+            pool_pre_ping=True,
+            pool_recycle=1800,
+            echo=settings.database_echo,
+            connect_args={
+                "timeout": settings.database_connect_timeout_seconds,
+                "server_settings": {"application_name": settings.app_name},
+            },
+        )
+        self.sessionmaker: async_sessionmaker[AsyncSession] = async_sessionmaker(
+            self.engine, expire_on_commit=False, autoflush=False
+        )
+
+    @asynccontextmanager
+    async def session(self) -> AsyncIterator[AsyncSession]:
+        async with self.sessionmaker() as session:
+            yield session
+
+    async def ping(self, limit_seconds: float = 2.0) -> None:
+        """Raises if the database can't answer ``SELECT 1`` within ``limit_seconds``."""
+        async with asyncio.timeout(limit_seconds), self.engine.connect() as connection:
+            await connection.execute(text("SELECT 1"))
+
+    async def dispose(self) -> None:
+        await self.engine.dispose()

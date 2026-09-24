@@ -1,0 +1,235 @@
+"""The API error contract (RFC 9457 problem details).
+
+Every error response has ``Content-Type: application/problem+json`` and this
+shape::
+
+    {
+      "type": "urn:campus-crush:problem:<code>",
+      "title": "Human readable summary",
+      "status": 422,
+      "code": "validation_failed",        # stable, machine-readable
+      "detail": "Optional explanation",
+      "requestId": "…",                   # matches the X-Request-ID header
+      "fields": {"email": "…"},           # only for validation problems
+      "retryAfter": 30                    # only when retrying later makes sense
+    }
+
+Internal details (exception messages, stack traces, SQL) never appear in a
+response. They are logged with the request id instead.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from app.core.logging import get_logger
+from app.core.request_context import current_request_id
+
+PROBLEM_CONTENT_TYPE = "application/problem+json"
+_TYPE_PREFIX = "urn:campus-crush:problem:"
+
+log = get_logger(__name__)
+
+
+class Problem(BaseModel):
+    """Error response body (RFC 9457)."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    type: str
+    title: str
+    status: int
+    code: str
+    detail: str | None = None
+    request_id: str | None = Field(default=None, alias="requestId")
+    fields: dict[str, str] | None = None
+    retry_after: int | None = Field(default=None, alias="retryAfter")
+
+
+class AppError(Exception):
+    """An expected failure with a stable code. Raise it from any layer."""
+
+    def __init__(
+        self,
+        status: int,
+        code: str,
+        title: str,
+        detail: str | None = None,
+        *,
+        fields: Mapping[str, str] | None = None,
+        retry_after: int | None = None,
+        headers: Mapping[str, str] | None = None,
+    ) -> None:
+        super().__init__(f"{code}: {title}")
+        self.status = status
+        self.code = code
+        self.title = title
+        self.detail = detail
+        self.fields = dict(fields) if fields else None
+        self.retry_after = retry_after
+        self.headers = dict(headers) if headers else {}
+
+
+# --- constructors for the status codes the API uses -----------------------------------
+
+
+def bad_request(code: str, title: str, detail: str | None = None) -> AppError:
+    return AppError(400, code, title, detail)
+
+
+def unauthorized(code: str = "unauthenticated", title: str = "Sign in to continue.") -> AppError:
+    return AppError(401, code, title)
+
+
+def forbidden(code: str, title: str, detail: str | None = None) -> AppError:
+    return AppError(403, code, title, detail)
+
+
+def not_found(code: str = "not_found", title: str = "Not found.") -> AppError:
+    return AppError(404, code, title)
+
+
+def conflict(code: str, title: str, detail: str | None = None) -> AppError:
+    return AppError(409, code, title, detail)
+
+
+def unprocessable(
+    code: str, title: str, fields: Mapping[str, str] | None = None, detail: str | None = None
+) -> AppError:
+    return AppError(422, code, title, detail, fields=fields)
+
+
+def too_many_requests(
+    retry_after: int, code: str = "rate_limited", title: str = "Too many requests."
+) -> AppError:
+    return AppError(
+        429, code, title, retry_after=retry_after, headers={"Retry-After": str(retry_after)}
+    )
+
+
+def service_unavailable(
+    code: str = "service_unavailable", title: str = "Service temporarily unavailable."
+) -> AppError:
+    return AppError(503, code, title)
+
+
+# --- serialisation -------------------------------------------------------------------
+
+
+def problem_response(
+    status: int,
+    code: str,
+    title: str,
+    detail: str | None = None,
+    *,
+    fields: Mapping[str, str] | None = None,
+    retry_after: int | None = None,
+    headers: Mapping[str, str] | None = None,
+) -> JSONResponse:
+    body = Problem(
+        type=f"{_TYPE_PREFIX}{code}",
+        title=title,
+        status=status,
+        code=code,
+        detail=detail,
+        request_id=current_request_id(),
+        fields=dict(fields) if fields else None,
+        retry_after=retry_after,
+    )
+    return JSONResponse(
+        body.model_dump(by_alias=True, exclude_none=True),
+        status_code=status,
+        media_type=PROBLEM_CONTENT_TYPE,
+        headers=dict(headers) if headers else None,
+    )
+
+
+def internal_error_response() -> JSONResponse:
+    return problem_response(500, "internal_error", "Something went wrong on our side.")
+
+
+_STATUS_CODES: dict[int, tuple[str, str]] = {
+    400: ("bad_request", "The request is not valid."),
+    401: ("unauthenticated", "Sign in to continue."),
+    403: ("forbidden", "You can't do that."),
+    404: ("not_found", "Not found."),
+    405: ("method_not_allowed", "Method not allowed."),
+    406: ("not_acceptable", "Not acceptable."),
+    409: ("conflict", "Conflict."),
+    413: ("payload_too_large", "The request body is too large."),
+    415: ("unsupported_media_type", "Unsupported media type."),
+    422: ("validation_failed", "Some fields are not valid."),
+    429: ("rate_limited", "Too many requests."),
+    503: ("service_unavailable", "Service temporarily unavailable."),
+}
+
+
+def _field_path(loc: Sequence[Any]) -> str:
+    # ("body", "email") -> "email"; ("query", "limit") -> "limit"
+    parts = [str(part) for part in loc if part not in ("body", "query", "path", "header")]
+    return ".".join(parts) or "request"
+
+
+def _validation_fields(errors: Sequence[Mapping[str, Any]]) -> dict[str, str]:
+    fields: dict[str, str] = {}
+    for error in errors:
+        path = _field_path(error.get("loc", ()))
+        # Keep the first message per field; never echo the submitted value back.
+        fields.setdefault(path, str(error.get("msg", "Invalid value.")))
+    return fields
+
+
+async def _handle_app_error(_request: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, AppError)
+    if exc.status >= 500:
+        log.error("app_error", error_code=exc.code, status=exc.status)
+    return problem_response(
+        exc.status,
+        exc.code,
+        exc.title,
+        exc.detail,
+        fields=exc.fields,
+        retry_after=exc.retry_after,
+        headers=exc.headers,
+    )
+
+
+async def _handle_validation_error(_request: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, RequestValidationError)
+    errors = list(exc.errors())
+    if any(error.get("type") == "json_invalid" for error in errors):
+        return problem_response(400, "malformed_request", "The request body is not valid JSON.")
+    return problem_response(
+        422,
+        "validation_failed",
+        "Some fields are not valid.",
+        fields=_validation_fields(errors),
+    )
+
+
+async def _handle_http_exception(_request: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, StarletteHTTPException)
+    code, title = _STATUS_CODES.get(exc.status_code, ("http_error", "Request failed."))
+    headers = dict(exc.headers) if exc.headers else None
+    return problem_response(exc.status_code, code, title, headers=headers)
+
+
+def install_error_handlers(app: FastAPI) -> None:
+    app.add_exception_handler(AppError, _handle_app_error)
+    app.add_exception_handler(RequestValidationError, _handle_validation_error)
+    app.add_exception_handler(StarletteHTTPException, _handle_http_exception)
+
+
+# OpenAPI: the shared error responses every route documents.
+PROBLEM_RESPONSES: dict[int | str, dict[str, Any]] = {
+    status: {"model": Problem, "description": title, "content": {PROBLEM_CONTENT_TYPE: {}}}
+    for status, (_, title) in _STATUS_CODES.items()
+    if status in (400, 401, 403, 404, 409, 422, 429, 503)
+}

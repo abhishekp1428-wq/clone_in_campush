@@ -1,0 +1,67 @@
+# Local development and test infrastructure for the Campus Crush API.
+# Nothing here is used in staging or production: those environments use managed
+# services (RDS PostgreSQL, ElastiCache/Valkey, Amazon SES, Amazon S3).
+#
+#   docker compose up -d            # start the infrastructure
+#   docker compose down             # stop it (data volumes are kept)
+#   docker compose down -v          # stop it and delete local data
+name: campus-crush
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: campus_crush
+      POSTGRES_PASSWORD: campus_crush_local_only
+      POSTGRES_DB: campus_crush
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U campus_crush -d campus_crush"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    command: ["valkey-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # SMTP server that captures every email locally (web UI on :8025).
+  # Used in local/test environments only: the API sends real SMTP to it.
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+
+  # S3-compatible object storage for local development (RustFS, Apache-2.0;
+  # console on :9001). Buckets are created by `python -m app.cli storage init-local`.
+  # (MinIO images are no longer published on Docker Hub.)
+  object-storage:
+    image: rustfs/rustfs:latest
+    environment:
+      RUSTFS_ACCESS_KEY: campus-crush-local
+      RUSTFS_SECRET_KEY: campus-crush-local-only
+      RUSTFS_VOLUMES: /data
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - object-storage-data:/data
+
+volumes:
+  postgres-data:
+  object-storage-data:

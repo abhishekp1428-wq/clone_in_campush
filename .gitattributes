@@ -1,0 +1,6 @@
+# Normalise line endings in the repository; files that run inside Linux
+# containers must keep LF even on Windows checkouts.
+* text=auto
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.py text eol=lf

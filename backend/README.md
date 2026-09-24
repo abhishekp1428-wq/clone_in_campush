@@ -1,0 +1,56 @@
+# Campus Crush API
+
+FastAPI modular monolith (Python **3.11.9**) with PostgreSQL, Redis-compatible
+cache, and S3-compatible object storage. Production documentation lives in
+[`docs/production/`](../docs/production/).
+
+## Local development
+
+Prerequisites: [uv](https://docs.astral.sh/uv/) and Docker Desktop.
+
+```powershell
+cd backend
+uv python install 3.11.9          # once
+uv sync                           # creates backend/.venv and installs dependencies
+docker compose up -d              # PostgreSQL, Valkey, Mailpit, RustFS (S3)
+copy .env.example .env            # then adjust values if needed (never commit .env)
+.venv\Scripts\alembic upgrade head
+.venv\Scripts\python -m app.cli seed dev      # optional: local-only demo data
+.venv\Scripts\uvicorn app.main:create_app --factory --reload --port 8000
+```
+
+The frontend dev server (`npm run dev` in `frontend/`) proxies `/v1` to
+`http://localhost:8000`.
+
+| URL | What |
+|---|---|
+| http://localhost:8000/docs | Swagger UI (disabled in production) |
+| http://localhost:8000/health/ready | Readiness (database + Redis) |
+| http://localhost:8025 | Mailpit: every email the API sends locally |
+| http://localhost:9001 | RustFS console (local object storage) |
+
+## Checks
+
+```powershell
+.venv\Scripts\ruff check .                 # lint
+.venv\Scripts\ruff format --check .        # formatting
+.venv\Scripts\mypy app tests               # strict type checking
+.venv\Scripts\python -m pytest             # unit + integration tests (needs docker compose up)
+.venv\Scripts\python scripts\smoke_boot.py # boots Uvicorn, probes it, stops it gracefully
+.venv\Scripts\python scripts\export_openapi.py  # refresh openapi/openapi.json
+```
+
+## Layout
+
+```
+app/
+  main.py            application factory (create_app), lifespan
+  core/              config, logging, errors, middleware, dependencies
+  db/                engine/session provider, models, base
+  infra/             Redis, object storage, email, external providers
+  api/v1.py          /v1 router composition
+  modules/<domain>/  one package per domain (router, schemas, service, models)
+migrations/          Alembic migrations (the only way the schema changes)
+tests/               pytest (unit + integration against docker compose services)
+scripts/             operational scripts
+```

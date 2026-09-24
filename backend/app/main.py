@@ -1,0 +1,97 @@
+"""Application factory.
+
+Run locally with::
+
+    uvicorn app.main:create_app --factory --reload
+
+``create_app`` reads and validates the configuration, configures logging, wires
+middleware, error handlers and routers, and owns the lifespan of the database
+and Redis connection pools (closed on shutdown for a graceful exit).
+"""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from starlette.middleware.cors import CORSMiddleware
+
+from app.api.v1 import build_v1_router
+from app.core.config import Settings, load_settings
+from app.core.errors import install_error_handlers
+from app.core.logging import configure_logging, get_logger
+from app.core.middleware import (
+    BodySizeLimitMiddleware,
+    RequestContextMiddleware,
+    SecurityHeadersMiddleware,
+)
+from app.core.request_context import REQUEST_ID_HEADER
+from app.db.database import Database
+from app.infra.redis import RedisProvider
+from app.modules.health.router import router as health_router
+
+log = get_logger(__name__)
+
+DOCS_URL = "/docs"
+REDOC_URL = "/redoc"
+OPENAPI_URL = "/openapi.json"
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or load_settings()
+    configure_logging(
+        level=settings.log_level,
+        fmt=settings.effective_log_format,
+        app_name=settings.app_name,
+        environment=settings.app_env.value,
+    )
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        app.state.db = Database(settings)
+        app.state.redis = RedisProvider(settings)
+        log.info("startup", version=settings.app_version)
+        try:
+            yield
+        finally:
+            log.info("shutdown_started")
+            await app.state.redis.close()
+            await app.state.db.dispose()
+            log.info("shutdown_complete")
+
+    docs = settings.effective_docs_enabled
+    app = FastAPI(
+        title="Campus Crush API",
+        version=settings.app_version,
+        docs_url=DOCS_URL if docs else None,
+        redoc_url=REDOC_URL if docs else None,
+        openapi_url=OPENAPI_URL if docs else None,
+        lifespan=lifespan,
+    )
+    app.state.settings = settings
+
+    install_error_handlers(app)
+
+    app.include_router(health_router)
+    app.include_router(build_v1_router())
+
+    # Middleware runs outermost-last-added: context first, then security headers,
+    # then CORS, then the body limit closest to the routes.
+    app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.request_max_body_bytes)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_allowed_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+        allow_headers=["Content-Type", REQUEST_ID_HEADER, "Idempotency-Key"],
+        expose_headers=[REQUEST_ID_HEADER, "Retry-After"],
+        max_age=600,
+    )
+    app.add_middleware(
+        SecurityHeadersMiddleware,
+        hsts=settings.app_env.is_deployed,
+        docs_paths=(DOCS_URL, REDOC_URL) if docs else (),
+    )
+    app.add_middleware(RequestContextMiddleware)
+    return app
