@@ -1,0 +1,62 @@
+"""The schema is created only by migrations, and migrations match the models."""
+
+from __future__ import annotations
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from tests.dbutil import run_alembic
+
+pytestmark = pytest.mark.integration
+
+
+async def test_migrations_match_models(migrated_database: str) -> None:
+    # Raises if autogenerate would produce any operation (models and migrations differ).
+    await run_alembic(migrated_database, "check")
+
+
+async def test_schema_round_trip(migrated_database: str, db_engine: AsyncEngine) -> None:
+    await run_alembic(migrated_database, "downgrade", "base")
+    async with db_engine.connect() as connection:
+        left = await connection.scalar(
+            text(
+                "SELECT count(*) FROM pg_tables WHERE schemaname IN ('public', 'private') "
+                "AND tablename <> 'alembic_version'"
+            )
+        )
+        private_schema = await connection.scalar(
+            text("SELECT count(*) FROM pg_namespace WHERE nspname = 'private'")
+        )
+    assert left == 0
+    assert private_schema == 0
+    await run_alembic(migrated_database, "upgrade", "head")
+    async with db_engine.connect() as connection:
+        public_tables = await connection.scalar(
+            text(
+                "SELECT count(*) FROM pg_tables WHERE schemaname = 'public' "
+                "AND tablename <> 'alembic_version'"
+            )
+        )
+        private_tables = await connection.scalar(
+            text("SELECT count(*) FROM pg_tables WHERE schemaname = 'private'")
+        )
+    assert public_tables == 26
+    assert private_tables == 2
+
+
+async def test_plan_reference_data(db_engine: AsyncEngine) -> None:
+    async with db_engine.connect() as connection:
+        rows = (
+            await connection.execute(
+                text(
+                    "SELECT id, price_paise, currency, period, likes_per_period, is_default "
+                    "FROM plans ORDER BY sort_order"
+                )
+            )
+        ).all()
+    assert [tuple(row) for row in rows] == [
+        ("free", 0, "INR", "week", 7, True),
+        ("crush_plus_weekly", 2900, "INR", "week", 25, False),
+        ("crush_plus_monthly", 9900, "INR", "month", 100, False),
+    ]

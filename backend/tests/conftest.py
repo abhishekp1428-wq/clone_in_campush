@@ -16,6 +16,12 @@ from typing import Any
 import httpx
 import pytest
 from fastapi import FastAPI
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 
 from app.core.config import Settings
 from app.main import create_app
@@ -67,3 +73,34 @@ def settings() -> Settings:
 async def client(settings: Settings) -> AsyncIterator[httpx.AsyncClient]:
     async with running_app(settings) as (_app, http):
         yield http
+
+
+@pytest.fixture(scope="session")
+async def migrated_database() -> str:
+    """Rebuilds the test database from migrations once per test session
+    (downgrade to empty, then upgrade to head), so every run proves the
+    schema can be recreated from migrations alone."""
+    from tests.dbutil import run_alembic
+
+    await run_alembic(TEST_DATABASE_URL, "downgrade", "base")
+    await run_alembic(TEST_DATABASE_URL, "upgrade", "head")
+    return TEST_DATABASE_URL
+
+
+@pytest.fixture
+async def db_engine(migrated_database: str) -> AsyncIterator[AsyncEngine]:
+    """An engine on the migrated test database; every table is emptied afterwards."""
+    from tests.dbutil import truncate_all
+
+    engine = create_async_engine(migrated_database)
+    try:
+        yield engine
+    finally:
+        await truncate_all(engine)
+        await engine.dispose()
+
+
+@pytest.fixture
+async def db_session(db_engine: AsyncEngine) -> AsyncIterator[AsyncSession]:
+    async with async_sessionmaker(db_engine, expire_on_commit=False)() as session:
+        yield session

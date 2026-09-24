@@ -45,9 +45,21 @@ def main() -> int:
     }
     flags = subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0
     process = subprocess.Popen(  # noqa: S603
-        [sys.executable, "-m", "uvicorn", "app.main:create_app", "--factory",
-         "--port", str(PORT), "--timeout-graceful-shutdown", "5"],
-        cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "app.main:create_app",
+            "--factory",
+            "--port",
+            str(PORT),
+            "--timeout-graceful-shutdown",
+            "5",
+        ],
+        cwd=ROOT,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
         creationflags=flags,
     )
     try:

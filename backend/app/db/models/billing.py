@@ -1,0 +1,72 @@
+"""Plans and entitlements (module ``likes``; payments arrive in a later phase).
+
+``plans`` is reference data written by migrations (the product's plan table:
+prices and like allowances). ``entitlements`` records who has a paid plan and
+for how long; until payments exist, only an operator grant can create one.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    SmallInteger,
+    String,
+)
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.base import Base, created_at_column, str_enum, updated_at_column, uuid_pk
+from app.db.enums import EntitlementSource, PlanPeriod
+
+
+class Plan(Base):
+    __tablename__ = "plans"
+    __table_args__ = (
+        CheckConstraint("price_paise >= 0", name="price_non_negative"),
+        CheckConstraint("likes_per_period > 0", name="likes_positive"),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    name: Mapped[str] = mapped_column(String(40), nullable=False)
+    price_paise: Mapped[int] = mapped_column(Integer, nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    period: Mapped[PlanPeriod] = mapped_column(str_enum(PlanPeriod, "plan_period"), nullable=False)
+    likes_per_period: Mapped[int] = mapped_column(Integer, nullable=False)
+    badge: Mapped[str | None] = mapped_column(String(40))
+    is_default: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    sort_order: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    created_at: Mapped[datetime] = created_at_column()
+    updated_at: Mapped[datetime] = updated_at_column()
+
+
+class Entitlement(Base):
+    __tablename__ = "entitlements"
+    __table_args__ = (
+        CheckConstraint("valid_until > valid_from", name="validity_order"),
+        Index("ix_entitlements_user_id_valid_until", "user_id", "valid_until"),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    plan_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("plans.id", ondelete="RESTRICT"), nullable=False
+    )
+    source: Mapped[EntitlementSource] = mapped_column(
+        str_enum(EntitlementSource, "entitlement_source"), nullable=False
+    )
+    valid_from: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    valid_until: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    note: Mapped[str | None] = mapped_column(String(200))
+    created_at: Mapped[datetime] = created_at_column()
