@@ -51,7 +51,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.db = Database(settings)
         app.state.redis = RedisProvider(settings)
-        log.info("startup", version=settings.app_version)
+        log.info("startup", **settings.safe_summary())
         try:
             yield
         finally:

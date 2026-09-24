@@ -8,7 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.core.config import AppEnv, Settings
-from tests.conftest import TEST_DATABASE_URL, TEST_REDIS_URL, make_settings
+from tests.conftest import TEST_DATABASE_URL, TEST_REDIS_URL, deployed_overrides, make_settings
 
 
 def test_valid_test_configuration_loads() -> None:
@@ -54,22 +54,27 @@ def test_comma_separated_origins() -> None:
     assert settings.cors_allowed_origins == ["http://localhost:5173", "http://127.0.0.1:5173"]
 
 
-def test_production_requires_https_origins_and_tls_redis() -> None:
+@pytest.mark.parametrize("env", ["staging", "production"])
+def test_deployed_environments_require_tls_and_https(env: str) -> None:
+    valid = deployed_overrides(env)
     with pytest.raises(ValidationError, match="https"):
-        make_settings(
-            app_env="production",
-            cors_allowed_origins="http://app.example.com",
-            redis_url="rediss://cache.example.com:6379",
-        )
+        make_settings(**{**valid, "cors_allowed_origins": "http://app.example.com"})
     with pytest.raises(ValidationError, match="rediss"):
-        make_settings(app_env="production", cors_allowed_origins="https://app.example.com")
-    settings = make_settings(
-        app_env="production",
-        cors_allowed_origins="https://app.example.com",
-        redis_url="rediss://cache.example.com:6379",
-    )
-    assert settings.effective_docs_enabled is False
+        make_settings(**{**valid, "redis_url": "redis://cache.example.com:6379"})
+    with pytest.raises(ValidationError, match="TLS to PostgreSQL"):
+        make_settings(
+            **{**valid, "database_url": "postgresql+asyncpg://a:b@db.example.com:5432/cc"}
+        )
+    with pytest.raises(ValidationError, match="DATABASE_ECHO"):
+        make_settings(**{**valid, "database_echo": True})
+    settings = make_settings(**valid)
     assert settings.effective_log_format == "json"
+    assert settings.effective_docs_enabled is (env != "production")
+
+
+def test_development_and_local_accept_plain_connections() -> None:
+    for env in ("local", "development", "test"):
+        assert make_settings(app_env=env).app_env.value == env
 
 
 def test_secrets_are_not_printed() -> None:

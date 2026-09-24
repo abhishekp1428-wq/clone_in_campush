@@ -1,0 +1,80 @@
+# Continuous integration: every push and pull request runs the same checks that
+# gate each phase locally. No secrets are needed; the database and Valkey run
+# as service containers.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: campus_crush
+          POSTGRES_PASSWORD: campus_crush_local_only
+          POSTGRES_DB: campus_crush_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U campus_crush -d campus_crush_test"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+      valkey:
+        image: valkey/valkey:8-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql+asyncpg://campus_crush:campus_crush_local_only@localhost:5432/campus_crush_test
+      TEST_REDIS_URL: redis://localhost:6379/15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.6"
+      - name: Install Python 3.11.9 and dependencies
+        run: uv sync --frozen --python 3.11.9
+      - name: Lint
+        run: uv run ruff check .
+      - name: Format
+        run: uv run ruff format --check .
+      - name: Type check
+        run: uv run mypy app tests migrations
+      - name: Tests (unit + integration)
+        run: uv run pytest -q
+      - name: OpenAPI contract is up to date
+        run: |
+          uv run python scripts/export_openapi.py
+          git diff --exit-code -- openapi/openapi.json
+
+  frontend:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build

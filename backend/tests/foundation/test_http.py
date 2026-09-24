@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 
 from app.core.errors import AppError
 from app.main import create_app
-from tests.conftest import TEST_ORIGIN, make_settings, running_app
+from tests.conftest import TEST_ORIGIN, deployed_overrides, make_settings, running_app
 
 
 class _Echo(BaseModel):
@@ -89,15 +89,7 @@ async def test_unknown_route_and_method_are_problems(client: httpx.AsyncClient) 
 
 @pytest.mark.parametrize("env", ["test", "production"])
 async def test_unhandled_errors_never_leak_details(env: str) -> None:
-    overrides = (
-        {
-            "app_env": "production",
-            "cors_allowed_origins": "https://app.example.com",
-            "redis_url": "rediss://cache.example.invalid:6379",
-        }
-        if env == "production"
-        else {}
-    )
+    overrides = deployed_overrides("production") if env == "production" else {}
     app = _with_test_routes(create_app(make_settings(**overrides)))
     async with running_app(app=app) as (_app, client):
         response = await client.get("/v1/_test/boom")
@@ -134,11 +126,7 @@ async def test_security_headers(client: httpx.AsyncClient) -> None:
 
 
 async def test_hsts_when_deployed() -> None:
-    settings = make_settings(
-        app_env="staging",
-        cors_allowed_origins="https://staging.example.com",
-        redis_url="rediss://cache.example.invalid:6379",
-    )
+    settings = make_settings(**deployed_overrides("staging"))
     async with running_app(settings) as (_app, client):
         response = await client.get("/health/live")
     assert "max-age=31536000" in response.headers["strict-transport-security"]
@@ -196,11 +184,7 @@ async def test_openapi_is_generated_outside_production(client: httpx.AsyncClient
 
 
 async def test_docs_are_off_in_production() -> None:
-    settings = make_settings(
-        app_env="production",
-        cors_allowed_origins="https://app.example.com",
-        redis_url="rediss://cache.example.invalid:6379",
-    )
+    settings = make_settings(**deployed_overrides("production"))
     async with running_app(settings) as (_app, client):
         assert (await client.get("/openapi.json")).status_code == 404
         assert (await client.get("/docs")).status_code == 404

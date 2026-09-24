@@ -1,0 +1,27 @@
+# Secrets policy
+
+1. **No secret is ever committed.**
+   - `.env` and `.env.*` are gitignored in `backend/` and `frontend/` (verified by `test_git_ignores_local_secret_files`); only `.env.example` templates are tracked.
+   - Templates contain only empty values or local-only placeholders (`*_local_only`, `change-me`). `test_env_templates_contain_no_secrets` scans them, including for AWS, Google and Razorpay key formats and private-key blocks.
+2. **Staging and production secrets live in AWS Secrets Manager.**
+   - The ECS task definition references them (`secrets:` → `valueFrom` ARN); they arrive as environment variables at runtime only.
+   - The API task role may read only its own environment's secrets.
+3. **Secrets never reach logs.**
+   - Connection strings are `SecretStr` (masked in `repr`/dumps).
+   - The startup log uses `Settings.safe_summary()` (hosts only).
+   - The log processor redacts sensitive keys.
+   - All three are covered by tests.
+4. **No AWS keys anywhere.**
+   - Services use IAM roles (ECS task role).
+   - CI uses GitHub OIDC to assume a deploy role (MW-008). No long-lived access keys exist.
+5. **Rotation.**
+   - Database passwords: Secrets Manager rotation (RDS integration).
+   - Application keys introduced later (OTP pepper, field-encryption key): versioned. Rotating means adding a new version and keeping the old one readable until data encrypted with it is re-encrypted (Phase 7 documents the procedure).
+6. **Frontend variables are public by definition** (`VITE_*` ships in the bundle). Never put a secret there.
+
+Secrets inventory (grows by phase; values never written anywhere in the repository):
+
+| Secret | Phase | Environments |
+|---|---|---|
+| `DATABASE_URL` (app role) + migrator URL | 1–2 | development, staging, production |
+| `REDIS_URL` (with auth token) | 1 | development, staging, production |

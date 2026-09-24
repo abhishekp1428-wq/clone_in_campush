@@ -39,6 +39,17 @@ for _name in list(os.environ):
         del os.environ[_name]
 
 
+def deployed_overrides(env: str = "production") -> dict[str, Any]:
+    """Valid settings for a deployed environment (TLS everywhere, https origins).
+    The hosts don't resolve; tests using them never connect."""
+    return {
+        "app_env": env,
+        "cors_allowed_origins": "https://app.example.com",
+        "database_url": "postgresql+asyncpg://app:pw@db.example.invalid:5432/cc?ssl=require",
+        "redis_url": "rediss://cache.example.invalid:6379",
+    }
+
+
 def make_settings(**overrides: Any) -> Settings:
     values: dict[str, Any] = {
         "app_env": "test",

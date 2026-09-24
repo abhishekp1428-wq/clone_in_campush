@@ -2,20 +2,33 @@
 
 Every setting the API reads comes from here. Business code receives a
 ``Settings`` object (via ``request.app.state.settings`` or dependency
-injection) and never reads ``os.environ`` directly.
+injection) and never reads ``os.environ`` directly. Modules that need several
+related values expose a small typed view built from ``Settings`` (for example
+``app/modules/auth/config.py``).
 
-Values come from environment variables (and, for local development only, an
-optional ``backend/.env`` file). Invalid or missing required values stop the
-process at startup with a readable error.
+Values come from environment variables. For local development only, an
+optional ``backend/.env`` file is also read (it is gitignored and excluded from
+the container image). In staging and production every value comes from the
+task definition and AWS Secrets Manager. Invalid or missing required values
+stop the process at startup with an error that names the variable but never
+prints a secret.
+
+Variables are documented in ``docs/production/phase-03/ENVIRONMENT.md`` and
+``backend/.env.example``.
 """
 
 from __future__ import annotations
 
 from enum import StrEnum
+from pathlib import Path
 from typing import Annotated, Literal, Self
+from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+BACKEND_ROOT = Path(__file__).resolve().parents[2]
+LOCAL_ENV_FILE = BACKEND_ROOT / ".env"
 
 
 class AppEnv(StrEnum):
@@ -44,7 +57,7 @@ class Settings(BaseSettings):
     """The API's configuration. Field names map to upper-case environment variables."""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=LOCAL_ENV_FILE,
         env_file_encoding="utf-8",
         extra="ignore",
         case_sensitive=False,
@@ -111,9 +124,31 @@ class Settings(BaseSettings):
                 raise ValueError(f"{self.app_env} requires https CORS origins, got {insecure}")
             if not self.redis_url.get_secret_value().startswith("rediss://"):
                 raise ValueError(f"{self.app_env} requires TLS to Redis (rediss://)")
+            query = urlsplit(self.database_url.get_secret_value()).query
+            if "ssl=require" not in query and "ssl=verify-full" not in query:
+                raise ValueError(
+                    f"{self.app_env} requires TLS to PostgreSQL "
+                    "(add ?ssl=require or ?ssl=verify-full to DATABASE_URL)"
+                )
             if self.database_echo:
                 raise ValueError("DATABASE_ECHO must be off outside local development")
         return self
+
+    def safe_summary(self) -> dict[str, object]:
+        """Non-secret configuration facts for the startup log (hosts without credentials)."""
+        database = urlsplit(self.database_url.get_secret_value())
+        redis = urlsplit(self.redis_url.get_secret_value())
+        return {
+            "app_env": self.app_env.value,
+            "app_version": self.app_version,
+            "log_format": self.effective_log_format,
+            "docs_enabled": self.effective_docs_enabled,
+            "cors_allowed_origins": self.cors_allowed_origins,
+            "database_host": database.hostname,
+            "database_name": database.path.lstrip("/"),
+            "redis_host": redis.hostname,
+            "redis_tls": redis.scheme == "rediss",
+        }
 
     # --- derived values -----------------------------------------------------------------
     @property
