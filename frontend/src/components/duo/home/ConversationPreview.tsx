@@ -41,13 +41,13 @@ export function ConversationPreview({
               <span
                 className={cn(
                   "min-w-0 flex-1 truncate text-[0.85rem]",
-                  typing ? "italic text-primary" : unread > 0 ? "text-foreground" : "text-muted-foreground",
+                  typing ? "italic text-primary-ink" : unread > 0 ? "text-foreground" : "text-muted-foreground",
                 )}
               >
                 {typing ? "typing…" : `${last.from === "me" ? "You: " : ""}${last.text}`}
               </span>
               {unread > 0 && (
-                <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-[0.62rem] font-bold text-primary-foreground">
+                <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary-strong px-1.5 text-[0.62rem] font-bold text-primary-foreground">
                   {unread}
                 </span>
               )}
@@ -73,7 +73,7 @@ export function ConversationPreview({
           <span className="min-w-0 flex-1 truncate">{duo.starter.context}</span>
         </span>
       )}
-      <span className="mt-3 flex items-center justify-end gap-1 text-xs font-semibold text-primary">
+      <span className="mt-3 flex items-center justify-end gap-1 text-xs font-semibold text-primary-ink">
         Open conversation <ArrowRight className="h-3.5 w-3.5" aria-hidden />
       </span>
     </button>

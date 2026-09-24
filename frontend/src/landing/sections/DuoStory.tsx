@@ -38,7 +38,7 @@ function BetterThanHey() {
           off: { opacity: 0, y: 10, scale: 0.96 },
           on: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.6, ease: EASE, delay: 1.05 } },
         }}
-        className="rounded-2xl rounded-bl-md gradient-rose px-4 py-2 font-medium text-white"
+        className="rounded-2xl rounded-bl-md gradient-rose-deep px-4 py-2 font-medium text-white"
       >
         {PARTNER.name}, pick a song for me?
       </motion.span>

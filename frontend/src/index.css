@@ -70,18 +70,27 @@
     --popover-foreground: 280 22% 13%;
     --primary: 350 78% 63%;
     --primary-foreground: 36 60% 99%;
+    /* The coral for words. Brand coral reads 3.2:1 on cream — fine for fills,
+       icons and big type, not for small text — so small coral text uses this
+       deeper ink (4.75:1 or better on every light surface and tint). */
+    --primary-ink: 350 62% 46%;
+    /* A coral fill that carries white words (badges, the Like button): 4.96:1. */
+    --primary-strong: 350 66% 50%;
     --secondary: 280 18% 95%;
     --secondary-foreground: 280 22% 18%;
     --muted: 33 28% 94%;
     --muted-foreground: 280 10% 44%;
     --accent: 285 26% 95%;
     --accent-foreground: 280 22% 20%;
-    --destructive: 350 78% 63%;
+    /* Errors are words on a light tint, so they use the coral ink. */
+    --destructive: 350 62% 46%;
     --destructive-foreground: 36 60% 99%;
     --border: 33 26% 90%;
     --input: 33 26% 90%;
     --ring: 350 78% 63%;
     --gold: 38 72% 56%;
+    /* Gold for words: brand gold is 2:1 on cream, this is 4.95:1 at worst. */
+    --gold-ink: 32 75% 32%;
     --plum: 276 30% 40%;
     --radius: 1.1rem;
     --font-heading: 'Inter', ui-sans-serif, system-ui, sans-serif;
@@ -120,7 +129,9 @@
   * {
     @apply border-border outline-ring/50;
   }
-  html { -webkit-tap-highlight-color: transparent; }
+  /* Pinch-zoom stays available (people who need larger text rely on it), but
+     a quick double tap never zooms the app by accident. */
+  html { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   body {
     @apply bg-background text-foreground font-body antialiased;
     text-rendering: optimizeLegibility;
@@ -277,6 +288,20 @@
   }
   .room-moments { background: hsl(var(--background)); }
   .gradient-rose { background: linear-gradient(150deg, hsl(350 80% 66%), hsl(12 76% 64%)); }
+  /* The same sweep, deep enough to carry white words (4.5:1 or better along it). */
+  .gradient-rose-deep { background: linear-gradient(150deg, hsl(350 66% 50%), hsl(6 72% 46%)); }
+  /* Brand colours for words, at a contrast that reads (see --primary-ink).
+     Defined here rather than in tailwind.config so a running dev server
+     picks them up without a restart. */
+  /* Gone when its size container (an element with container-type: size) is
+     too short to show it well. Written out here: Tailwind 3 has no @container
+     variant, and an arbitrary one silently compiles to an unconditional rule. */
+  @container (max-height: 7rem) {
+    .hide-when-short { display: none; }
+  }
+  .text-primary-ink { color: hsl(var(--primary-ink)); }
+  .text-gold-ink { color: hsl(var(--gold-ink)); }
+  .bg-primary-strong { background-color: hsl(var(--primary-strong)); }
   .gradient-warm { background: linear-gradient(150deg, hsl(350 78% 96%), hsl(36 50% 97%)); }
 
   .tap { transition: transform .12s cubic-bezier(.2,.8,.2,1); }

@@ -205,7 +205,7 @@ export default function DuoHome() {
                 <button
                   type="button"
                   onClick={() => setSheet("browse")}
-                  className="min-h-9 shrink-0 text-xs font-semibold text-primary"
+                  className="min-h-11 shrink-0 text-xs font-semibold text-primary-ink"
                 >
                   See all
                 </button>
@@ -215,7 +215,7 @@ export default function DuoHome() {
               {hidden > 0 && (
                 <p className="mt-1 text-xs text-muted-foreground">
                   More rooms open up as you go.{" "}
-                  <button type="button" onClick={() => setSheet("browse")} className="font-semibold text-primary">
+                  <button type="button" onClick={() => setSheet("browse")} className="font-semibold text-primary-ink">
                     See all experiences
                   </button>
                 </p>

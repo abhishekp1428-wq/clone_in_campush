@@ -64,7 +64,7 @@ function NavItem({ item, active, badge }: NavItemProps) {
           <Icon
             className={cn(
               "h-[1.35rem] w-[1.35rem] transition-colors",
-              active ? "text-primary" : "text-muted-foreground",
+              active ? "text-primary-ink" : "text-muted-foreground",
             )}
             strokeWidth={2}
           />
@@ -76,7 +76,7 @@ function NavItem({ item, active, badge }: NavItemProps) {
             initial={{ scale: 0.4 }}
             animate={{ scale: 1 }}
             transition={{ type: "spring", stiffness: 520, damping: 24 }}
-            className="absolute right-0.5 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[0.58rem] font-bold text-primary-foreground ring-2 ring-card"
+            className="absolute right-0.5 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary-strong px-1 text-[0.58rem] font-bold text-primary-foreground ring-2 ring-card"
           >
             {badge}
           </motion.span>

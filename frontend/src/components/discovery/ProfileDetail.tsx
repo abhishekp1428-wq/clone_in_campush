@@ -167,8 +167,8 @@ export function ProfileDetail({
                       className={cn(
                         "flex min-h-14 flex-[1.4] items-center justify-center gap-2 rounded-full text-sm font-semibold transition tap",
                         outOfLikes
-                          ? "bg-card text-primary ring-1 ring-primary/30"
-                          : "bg-primary text-primary-foreground shadow-[0_10px_24px_-10px_hsl(var(--primary)/0.7)]",
+                          ? "bg-card text-primary-ink ring-1 ring-primary/30"
+                          : "bg-primary-strong text-primary-foreground shadow-[0_10px_24px_-10px_hsl(var(--primary)/0.7)]",
                       )}
                     >
                       <Heart className="h-5 w-5" fill={outOfLikes ? "none" : "currentColor"} aria-hidden />

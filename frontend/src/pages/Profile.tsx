@@ -118,7 +118,7 @@ export default function Profile() {
         onClick={() => navigate(ROUTES.plan)}
         className="mt-5 flex w-full items-center gap-3 rounded-2xl bg-card p-4 text-left ring-1 ring-border transition hover:ring-foreground/20"
       >
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary-ink">
           <Heart className="h-4 w-4 fill-current" aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
@@ -137,7 +137,7 @@ export default function Profile() {
       <div className="mt-5 rounded-2xl bg-card p-4 ring-1 ring-border">
         <div className="flex items-center justify-between">
           <span className="text-sm font-semibold">Profile completeness</span>
-          <span className="text-sm font-semibold text-primary">{completeness}%</span>
+          <span className="text-sm font-semibold text-primary-ink">{completeness}%</span>
         </div>
         <div
           className="mt-2.5 h-2 overflow-hidden rounded-full bg-muted"

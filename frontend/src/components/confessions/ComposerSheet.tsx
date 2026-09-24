@@ -73,7 +73,7 @@ export function ComposerSheet({ open, username, onClose, onPost }: ComposerSheet
       }
     >
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <EyeOff className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
+        <EyeOff className="h-3.5 w-3.5 shrink-0 text-primary-ink" aria-hidden />
         <span>
           Posting as <span className="font-semibold text-foreground">@{username}</span> — your
           name stays hidden.
@@ -95,7 +95,7 @@ export function ComposerSheet({ open, username, onClose, onPost }: ComposerSheet
       />
       <div className="mt-1.5 flex items-start justify-between gap-3">
         {error ? (
-          <p id={errorId} role="alert" className="text-xs font-medium text-rose-500">
+          <p id={errorId} role="alert" className="text-xs font-medium text-destructive">
             {error}
           </p>
         ) : (
@@ -106,7 +106,7 @@ export function ComposerSheet({ open, username, onClose, onPost }: ComposerSheet
         <span
           className={cn(
             "shrink-0 text-xs tabular-nums",
-            over ? "font-semibold text-rose-500" : "text-muted-foreground",
+            over ? "font-semibold text-destructive" : "text-muted-foreground",
           )}
         >
           {length} / {CONFESSION_LIMITS.max}

@@ -178,9 +178,9 @@ export function UsernameField({
         className={cn(
           "mt-2 min-h-[1.1rem] text-xs font-medium",
           problem || status === "taken"
-            ? "text-rose-500"
+            ? "text-destructive"
             : status === "available"
-              ? "text-emerald-600"
+              ? "text-emerald-700"
               : "text-muted-foreground",
         )}
       >

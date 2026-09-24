@@ -16,6 +16,9 @@ export const ROUTES = {
   settings: "/settings",
   preferences: "/preferences",
   plan: "/plan",
+  help: "/help",
+  privacy: "/privacy",
+  guidelines: "/guidelines",
 } as const;
 
 export type AppPath = (typeof ROUTES)[Exclude<keyof typeof ROUTES, "duo">];

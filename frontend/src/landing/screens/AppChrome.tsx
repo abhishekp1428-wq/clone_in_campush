@@ -21,7 +21,7 @@ export function MiniTabBar({ active }: { active: (typeof TABS)[number]["label"] 
             )}
           >
             <Icon
-              className={cn("h-[1.35rem] w-[1.35rem]", label === active ? "text-primary" : "text-muted-foreground")}
+              className={cn("h-[1.35rem] w-[1.35rem]", label === active ? "text-primary-ink" : "text-muted-foreground")}
             />
           </span>
           <span

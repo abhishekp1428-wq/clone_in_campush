@@ -33,7 +33,7 @@ export function MomentCard({
         <span className="flex items-center gap-2 text-[0.64rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
           {formatShortDate(moment.createdAt)} · {momentSource(moment)}
           {isNew && (
-            <span className="rounded-full bg-primary px-1.5 py-px text-[0.56rem] tracking-wider text-primary-foreground">
+            <span className="rounded-full bg-primary-strong px-1.5 py-px text-[0.56rem] tracking-wider text-primary-foreground">
               New
             </span>
           )}

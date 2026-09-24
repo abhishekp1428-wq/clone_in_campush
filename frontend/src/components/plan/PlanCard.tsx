@@ -29,7 +29,7 @@ export function PlanCard({ plan, selected, onSelect, current = false }: PlanCard
         <span
           className={cn(
             "absolute -top-2.5 right-4 rounded-full px-2.5 py-0.5 text-[0.62rem] font-semibold",
-            current ? "bg-foreground text-background" : "bg-primary text-primary-foreground",
+            current ? "bg-foreground text-background" : "bg-primary-strong text-primary-foreground",
           )}
         >
           {current ? "Current plan" : plan.badge}
@@ -39,12 +39,12 @@ export function PlanCard({ plan, selected, onSelect, current = false }: PlanCard
         <p className="text-sm font-semibold">{plan.name}</p>
         <p className="font-display text-xl">{plan.price}</p>
       </div>
-      <p className="mt-1 text-xs font-semibold text-primary">{plan.quota}</p>
+      <p className="mt-1 text-xs font-semibold text-primary-ink">{plan.quota}</p>
       <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{plan.tagline}</p>
       <ul className="mt-3 space-y-1.5">
         {plan.features.map((feature) => (
           <li key={feature} className="flex items-center gap-2 text-xs text-foreground/80">
-            <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
+            <Check className="h-3.5 w-3.5 shrink-0 text-primary-ink" />
             {feature}
           </li>
         ))}

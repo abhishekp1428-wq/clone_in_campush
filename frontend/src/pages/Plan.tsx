@@ -35,7 +35,7 @@ export default function PlanPage() {
 
       <div className="mx-auto max-w-md px-4 py-5">
         <div className="flex items-center gap-4 rounded-2xl bg-card p-4 ring-1 ring-border">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/12 text-primary">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/12 text-primary-ink">
             <Heart className="h-5 w-5 fill-current" aria-hidden />
           </span>
           <div>
@@ -72,7 +72,7 @@ export default function PlanPage() {
           <div className="mt-5">
             {selected.id !== "free" && (
               <div className="mb-3 flex items-center gap-2.5 rounded-2xl bg-primary/10 px-4 py-3 text-sm">
-                <ShieldCheck className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+                <ShieldCheck className="h-4 w-4 shrink-0 text-primary-ink" aria-hidden />
                 <span className="text-muted-foreground">
                   Payment will be connected in the full version.
                 </span>

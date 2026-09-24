@@ -78,7 +78,7 @@ export function FilterFields({ value, onChange, includeGender = false }: FilterF
                 <button
                   type="button"
                   onClick={() => setExpanded((keys) => new Set([...keys, group.key]))}
-                  className="min-h-9 rounded-full px-3 text-[0.8rem] font-semibold text-primary"
+                  className="min-h-9 rounded-full px-3 text-[0.8rem] font-semibold text-primary-ink"
                 >
                   Show all {group.options.length}
                 </button>

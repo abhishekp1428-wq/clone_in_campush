@@ -42,7 +42,7 @@ export function HowItWorks() {
               >
                 {String(i + 1).padStart(2, "0")}
               </span>
-              <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary-ink">
                 <Icon className="h-5 w-5" aria-hidden />
               </span>
               <span className="relative block min-w-0 sm:mt-6">

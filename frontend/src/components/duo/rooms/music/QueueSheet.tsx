@@ -66,7 +66,7 @@ export function QueueSheet({
                 {queued.has(track.id) ? (
                   <Check className="h-4 w-4 shrink-0 text-muted-foreground" aria-label="Already in the queue" />
                 ) : (
-                  <Plus className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+                  <Plus className="h-4 w-4 shrink-0 text-primary-ink" aria-hidden />
                 )}
               </button>
             </li>
@@ -91,13 +91,13 @@ export function QueueSheet({
                     )}
                   >
                     <span className="w-4 shrink-0 text-center text-xs tabular-nums text-muted-foreground">
-                      {playing ? <ListMusic className="h-3.5 w-3.5 text-primary" aria-label="Playing" /> : i + 1}
+                      {playing ? <ListMusic className="h-3.5 w-3.5 text-primary-ink" aria-label="Playing" /> : i + 1}
                     </span>
                     <span className="h-11 w-11 shrink-0 overflow-hidden rounded-xl">
                       <TrackArt art={track.art} rounded="rounded-xl" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className={cn("block truncate text-sm", playing ? "font-semibold text-primary" : "font-medium")}>
+                      <span className={cn("block truncate text-sm", playing ? "font-semibold text-primary-ink" : "font-medium")}>
                         {track.title}
                       </span>
                       <span className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">

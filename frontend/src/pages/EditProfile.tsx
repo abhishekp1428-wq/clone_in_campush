@@ -215,7 +215,7 @@ export default function EditProfile() {
           onChange={(e) => set({ bio: e.target.value.slice(0, BIO_LIMIT) })}
           rows={4}
           aria-label="Bio"
-          className="mt-2 w-full resize-none rounded-2xl border border-border bg-card px-4 py-3 text-[0.95rem] outline-none focus:border-foreground"
+          className="mt-2 w-full resize-none rounded-2xl border border-border bg-card px-4 py-3 text-base outline-none focus:border-foreground"
         />
         <div className="mt-1 text-right text-xs text-muted-foreground">
           {form.bio.length}/{BIO_LIMIT}
@@ -230,7 +230,7 @@ export default function EditProfile() {
               value={form.name}
               onChange={(e) => set({ name: sanitizeDisplayName(e.target.value) })}
               aria-label="Your name"
-              className="mt-2 w-full rounded-2xl border border-border bg-card px-4 py-3 text-[0.95rem] outline-none focus:border-foreground"
+              className="mt-2 w-full rounded-2xl border border-border bg-card px-4 py-3 text-base outline-none focus:border-foreground"
             />
           </div>
           <div>
@@ -309,7 +309,7 @@ export default function EditProfile() {
               onChange={(e) => set({ city: sanitizeCity(e.target.value) })}
               aria-label="City"
               autoComplete="address-level2"
-              className="mt-2 w-full rounded-2xl border border-border bg-card px-4 py-3 text-[0.95rem] outline-none focus:border-foreground"
+              className="mt-2 w-full rounded-2xl border border-border bg-card px-4 py-3 text-base outline-none focus:border-foreground"
             />
             <div className="mt-2 flex flex-wrap gap-2">
               {NEARBY_CITIES.map((city) => (
@@ -405,7 +405,7 @@ export default function EditProfile() {
                     updatePrompt(i, { q: e.target.value === WRITE_OWN ? "" : e.target.value })
                   }
                   aria-label="Prompt question"
-                  className="w-full bg-transparent font-display text-base outline-none"
+                  className="min-h-11 w-full bg-transparent font-display text-base outline-none"
                 >
                   {PROMPT_BANK.map((question) => (
                     <option key={question} value={question}>
@@ -429,7 +429,7 @@ export default function EditProfile() {
                   <button
                     type="button"
                     onClick={() => updatePrompt(i, { q: PROMPT_BANK[0] ?? "" })}
-                    className="shrink-0 text-xs font-medium text-muted-foreground hover:text-foreground"
+                    className="min-h-11 shrink-0 px-1 text-xs font-medium text-muted-foreground hover:text-foreground"
                   >
                     Pick one
                   </button>
@@ -440,14 +440,14 @@ export default function EditProfile() {
                 onChange={(e) => updatePrompt(i, { a: e.target.value })}
                 rows={2}
                 aria-label="Prompt answer"
-                className="mt-2 w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-foreground"
+                className="mt-2 w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-base outline-none focus:border-foreground"
               />
               <button
                 type="button"
                 onClick={() =>
                   set({ prompts: form.prompts.filter((_, idx) => idx !== i) })
                 }
-                className="mt-2 text-xs font-medium text-rose-500"
+                className="mt-1 inline-flex min-h-11 items-center text-xs font-medium text-destructive"
               >
                 Remove prompt
               </button>

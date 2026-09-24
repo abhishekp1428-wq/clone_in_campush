@@ -85,7 +85,7 @@ export function Hero() {
             transition={{ duration: 0.7, ease: EASE }}
             className="inline-flex items-center gap-2 rounded-full bg-card/80 px-3.5 py-1.5 text-xs font-semibold text-foreground/80 ring-1 ring-border"
           >
-            <GraduationCap className="h-3.5 w-3.5 text-primary" aria-hidden />
+            <GraduationCap className="h-3.5 w-3.5 text-primary-ink" aria-hidden />
             Made for {COLLEGE_NAME}
           </motion.p>
 

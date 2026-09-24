@@ -139,7 +139,7 @@ export function GoogleOAuthPopup({
                       type="email"
                       placeholder="you@gmail.com"
                       aria-label="Google account email"
-                      className="min-w-0 flex-1 rounded-lg border border-black/15 px-3 py-2 text-sm text-[#202124] outline-none focus:border-[#1a73e8]"
+                      className="min-w-0 flex-1 rounded-lg border border-black/15 px-3 py-2 text-base text-[#202124] outline-none focus:border-[#1a73e8]"
                     />
                     <button
                       type="submit"

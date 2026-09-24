@@ -98,7 +98,7 @@ export function DuoHero({ partner, me, signals, presence, arrived, onViewProfile
       <button
         type="button"
         onClick={onViewProfile}
-        className="mt-2 inline-flex min-h-10 items-center gap-1 text-xs font-semibold text-primary"
+        className="mt-2 inline-flex min-h-10 items-center gap-1 text-xs font-semibold text-primary-ink"
       >
         View {partner.name}'s profile <ChevronRight className="h-3.5 w-3.5" aria-hidden />
       </button>

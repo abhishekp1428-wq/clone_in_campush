@@ -261,7 +261,7 @@ const SwipeCardImpl = forwardRef<SwipeCardHandle, SwipeCardProps>(function Swipe
           <>
             <motion.span
               style={{ opacity: likeOpacity }}
-              className="pointer-events-none absolute left-5 top-8 z-20 -rotate-6 rounded-full bg-white/95 px-3.5 py-1.5 text-xs font-bold tracking-[0.2em] text-primary shadow-lg"
+              className="pointer-events-none absolute left-5 top-8 z-20 -rotate-6 rounded-full bg-white/95 px-3.5 py-1.5 text-xs font-bold tracking-[0.2em] text-primary-ink shadow-lg"
               aria-hidden
             >
               LIKE

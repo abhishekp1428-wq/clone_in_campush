@@ -194,7 +194,7 @@ export function PhotoGrid({ photos, onChange, pool, className }: PhotoGridProps)
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className="mt-3 text-xs font-medium text-rose-500"
+            className="mt-3 text-xs font-medium text-destructive"
           >
             {error}
           </motion.p>
@@ -205,7 +205,7 @@ export function PhotoGrid({ photos, onChange, pool, className }: PhotoGridProps)
         <button
           type="button"
           onClick={addDemo}
-          className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-full text-xs font-semibold text-primary transition-opacity hover:opacity-80"
+          className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-full text-xs font-semibold text-primary-ink transition-opacity hover:opacity-80"
         >
           <Sparkles className="h-3.5 w-3.5" aria-hidden />
           No photos handy? Add a demo photo

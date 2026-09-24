@@ -48,8 +48,28 @@ export function LandingFooter() {
           </ul>
         </nav>
       </div>
-      <div className={cn(CONTAINER, "border-t border-border py-6 text-xs text-muted-foreground")}>
-        © 2026 Campus Crush
+      <div
+        className={cn(
+          CONTAINER,
+          "flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-border py-4 text-xs text-muted-foreground",
+        )}
+      >
+        <span className="py-2">© 2026 Campus Crush</span>
+        <nav aria-label="About Campus Crush" className="-mx-2 flex flex-wrap">
+          {[
+            { to: ROUTES.privacy, label: "Privacy" },
+            { to: ROUTES.guidelines, label: "Community guidelines" },
+            { to: ROUTES.help, label: "Help" },
+          ].map((link) => (
+            <Link
+              key={link.to}
+              to={link.to}
+              className="inline-flex min-h-11 items-center px-2 outline-none transition-colors hover:text-foreground focus-visible:text-foreground focus-visible:underline"
+            >
+              {link.label}
+            </Link>
+          ))}
+        </nav>
       </div>
     </footer>
   );

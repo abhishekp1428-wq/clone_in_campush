@@ -1,57 +1,60 @@
+import { motion, useReducedMotion } from "framer-motion";
+import { ArrowLeft, Compass } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
+import { LogoMark } from "@/components/brand/Logo";
+import { useApp } from "@/state/useApp";
 
+const EASE = [0.2, 0.8, 0.2, 1] as const;
+
+/** A link that leads nowhere: say so kindly, and offer the two ways out. */
 export default function NotFound() {
   const location = useLocation();
   const navigate = useNavigate();
-  const pageName = location.pathname.substring(1);
+  const reduce = useReducedMotion();
+  const { onboardingComplete } = useApp();
+  const canGoBack = location.key !== "default";
 
   return (
-    <div className="min-h-app flex items-center justify-center p-6 bg-slate-50">
-      <div className="max-w-md w-full">
-        <div className="text-center space-y-6">
-          {/* 404 Error Code */}
-          <div className="space-y-2">
-            <h1 className="text-7xl font-light text-slate-300">404</h1>
-            <div className="h-0.5 w-16 bg-slate-200 mx-auto"></div>
-          </div>
-
-          {/* Main Message */}
-          <div className="space-y-3">
-            <h2 className="text-2xl font-medium text-slate-800">Page Not Found</h2>
-            <p className="text-slate-600 leading-relaxed">
-              The page{" "}
-              <span className="font-medium text-slate-700">"{pageName}"</span>{" "}
-              could not be found in this application.
-            </p>
-          </div>
-
-          {/* Action Button */}
-          <div className="pt-6">
+    <div className="relative flex min-h-app items-center justify-center overflow-hidden bg-background px-6">
+      <div className="pointer-events-none absolute inset-0" aria-hidden>
+        <div className="glow absolute -right-28 -top-28 h-80 w-80 text-primary/25" />
+        <div className="glow absolute -bottom-24 -left-24 h-72 w-72 text-plum/15" />
+      </div>
+      <motion.div
+        initial={{ opacity: 0, y: reduce ? 0 : 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, ease: EASE }}
+        className="relative w-full max-w-sm text-center"
+      >
+        <LogoMark className="mx-auto h-14 w-14" />
+        <p className="mt-6 text-xs font-semibold uppercase tracking-[0.2em] text-primary-ink">Page not found</p>
+        <h1 className="mt-3 font-display text-[2.1rem] leading-[1.08] tracking-tight text-balance">
+          This page isn't on the <span className="italic text-primary">map.</span>
+        </h1>
+        <p className="mt-3 text-[0.95rem] leading-relaxed text-muted-foreground">
+          The link may be old, or the page has moved. Everything else is right where you left it.
+        </p>
+        <div className="mt-8 flex flex-col gap-3">
+          <button
+            type="button"
+            onClick={() => navigate(onboardingComplete ? ROUTES.discover : ROUTES.root, { replace: true })}
+            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-foreground text-sm font-semibold text-background transition-[filter] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          >
+            <Compass className="h-4 w-4" aria-hidden />
+            {onboardingComplete ? "Back to Discover" : "Go to the start"}
+          </button>
+          {canGoBack && (
             <button
               type="button"
-              onClick={() => navigate(ROUTES.root)}
-              className="inline-flex items-center px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 hover:border-slate-300 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-slate-500"
+              onClick={() => navigate(-1)}
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold text-foreground/80 ring-1 ring-border transition-colors hover:bg-card"
             >
-              <svg
-                className="w-4 h-4 mr-2"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
-                />
-              </svg>
-              Go Home
+              <ArrowLeft className="h-4 w-4" aria-hidden /> Go back
             </button>
-          </div>
+          )}
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

@@ -53,11 +53,13 @@ import {
   clearAppState,
   DEFAULT_SETTINGS,
   loadAppState,
+  parseAppState,
   saveAppState,
   type PersistedAppState,
 } from "./persistence";
 import {
   applyBlock,
+  applyUnblock,
   applyDue,
   applyHide,
   applyLike,
@@ -206,35 +208,98 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // ------------------------------------------------------------ account
 
+  /** Swaps in a whole social state (a restored account) without replaying its events. */
+  const replaceSocial = useCallback((next: SocialState) => {
+    socialRef.current = next;
+    setSocial(next);
+  }, []);
+
+  // Profiles saved before accounts existed still carry the email they signed up with.
+  const accountEmail = activeAccountEmail ?? currentUser?.email ?? (signupDraft?.email || null);
+
   const completeOnboarding = useCallback(
     (user: UserProfile) => {
-      setCurrentUser(user);
+      const email = activeAccountEmail ?? (signupDraft?.email || null);
+      const profile = email && !user.email ? { ...user, email } : user;
+      setCurrentUser(profile);
       setOnboardingComplete(true);
-      // Save the finished profile back to the account so login can retrieve it.
-      if (activeAccountEmail) authService.saveProfile(activeAccountEmail, user);
+      // The finished profile goes to the account, so logging in later restores it.
+      if (email) {
+        setActiveAccountEmail(email);
+        authService.openAccount(email, profile.name);
+        authService.saveProfile(email, profile);
+      }
     },
-    [activeAccountEmail],
+    [activeAccountEmail, signupDraft],
   );
 
-  const loginAccount = useCallback(async (email: string, password: string) => {
-    const account = await authService.signIn(email, password);
-    if (!account) return null;
-    setActiveAccountEmail(account.email);
-    setSignupDraft({ name: account.name, email: account.email, photo: account.photo });
-    if (account.profile) {
-      setCurrentUser(account.profile);
-      setOnboardingComplete(true);
-    }
-    return account;
-  }, []);
+  const logInWithVerifiedEmail = useCallback(
+    async (email: string) => {
+      const account = await authService.findAccount(email);
+      if (!account) return null;
+      setActiveAccountEmail(account.email);
+      setSignupDraft({ name: account.name, email: account.email, photo: account.photo });
+      const saved = account.progress === null ? null : parseAppState(account.progress, Date.now());
+      if (saved?.onboardingComplete && saved.currentUser) {
+        // Everything they had when they logged out.
+        setCurrentUser(saved.currentUser);
+        setOnboardingComplete(true);
+        setSettings(saved.settings);
+        setPlan(saved.plan);
+        planRef.current = saved.plan;
+        replaceSocial(saved.social);
+      } else if (account.profile) {
+        setCurrentUser(account.profile);
+        setOnboardingComplete(true);
+      }
+      return account;
+    },
+    [replaceSocial],
+  );
 
   const beginVerifiedSignup = useCallback((email: string) => {
+    const verified = email.trim().toLowerCase();
+    setActiveAccountEmail(verified);
     setSignupDraft((draft) => ({
       name: draft?.name ?? "",
-      email,
+      email: verified,
       photo: draft?.photo ?? null,
     }));
+    authService.openAccount(verified, "");
   }, []);
+
+  /** Leaves this device signed out, as a fresh visitor. Saved accounts are untouched. */
+  const signOutOfDevice = useCallback(() => {
+    pendingSave.current = null;
+    clearAppState();
+    clearOnboardingDraft();
+    setOnboardingComplete(false);
+    setCurrentUser(null);
+    setSettings(DEFAULT_SETTINGS);
+    setActiveAccountEmail(null);
+    setSignupDraft(null);
+    setPlan(null);
+    planRef.current = null;
+    replaceSocial(initialSocialState(planFor(null), Date.now()));
+  }, [replaceSocial]);
+
+  const logOut = useCallback(() => {
+    if (accountEmail && currentUser) {
+      const progress: PersistedAppState = {
+        onboardingComplete,
+        currentUser,
+        settings,
+        activeAccountEmail: accountEmail,
+        signupDraft: null,
+        plan: planRef.current,
+        social: socialRef.current,
+      };
+      authService.openAccount(accountEmail, currentUser.name);
+      authService.saveProfile(accountEmail, currentUser);
+      authService.saveProgress(accountEmail, progress);
+    }
+    signOutOfDevice();
+  }, [accountEmail, currentUser, onboardingComplete, settings, signOutOfDevice]);
 
   const updateCurrentUser = useCallback((patch: Partial<UserProfile>) => {
     setCurrentUser((user) => (user ? { ...user, ...patch } : user));
@@ -259,18 +324,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const resetDemo = useCallback(() => {
-    clearAppState();
-    clearOnboardingDraft();
+    authService.forgetAll();
     resetConfessionsDemo();
-    setOnboardingComplete(false);
-    setCurrentUser(null);
-    setSettings(DEFAULT_SETTINGS);
-    setActiveAccountEmail(null);
-    setSignupDraft(null);
-    setPlan(null);
-    planRef.current = null;
-    commit(initialSocialState(planFor(null), Date.now()));
-  }, [commit]);
+    signOutOfDevice();
+  }, [signOutOfDevice]);
 
   const resetDiscoveryDemo = useCallback(() => {
     commit(resetSocialState(planFor(planRef.current), Date.now()));
@@ -318,6 +375,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const blockProfile = useCallback(
     (profileId: ProfileId) => commit(applyBlock(socialRef.current, profileId)),
+    [commit],
+  );
+
+  const unblockProfile = useCallback(
+    (profileId: ProfileId) => commit(applyUnblock(socialRef.current, profileId)),
     [commit],
   );
 
@@ -819,12 +881,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       settings,
       plan,
       signupDraft,
+      accountEmail,
       choosePlan,
       completeOnboarding,
       updateCurrentUser,
       updateSettings,
-      loginAccount,
+      logInWithVerifiedEmail,
       beginVerifiedSignup,
+      logOut,
       resetDemo,
       resetDiscoveryDemo,
       preferences: social.preferences,
@@ -839,6 +903,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       undoPass,
       hideProfile,
       blockProfile,
+      unblockProfile,
       duos: social.duos,
       clock,
       markDuoSeen,
@@ -886,12 +951,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       settings,
       plan,
       signupDraft,
+      accountEmail,
       choosePlan,
       completeOnboarding,
       updateCurrentUser,
       updateSettings,
-      loginAccount,
+      logInWithVerifiedEmail,
       beginVerifiedSignup,
+      logOut,
       resetDemo,
       resetDiscoveryDemo,
       social,
@@ -902,6 +969,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       undoPass,
       hideProfile,
       blockProfile,
+      unblockProfile,
       clock,
       markDuoSeen,
       markMomentsSeen,

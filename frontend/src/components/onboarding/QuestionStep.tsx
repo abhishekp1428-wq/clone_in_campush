@@ -120,7 +120,7 @@ function StepAnswer({
             onBlockedChange={onBlockedChange}
           />
           <p className="mt-4 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
-            <Eye className="mt-px h-3.5 w-3.5 shrink-0 text-primary" />
+            <Eye className="mt-px h-3.5 w-3.5 shrink-0 text-primary-ink" />
             Both are visible on your profile, and you can change them later.
           </p>
         </>
@@ -140,17 +140,17 @@ function StepAnswer({
             }
           />
           {age !== null && age >= MIN_AGE && (
-            <p className="mt-4 text-sm text-emerald-600">
+            <p className="mt-4 text-sm text-emerald-700">
               You're {age} — your profile will show your age, not your birthday.
             </p>
           )}
           {age !== null && age < MIN_AGE && (
-            <p className="mt-4 text-sm text-rose-500">
+            <p className="mt-4 text-sm text-destructive">
               Campus Crush is currently for students aged 18 and over.
             </p>
           )}
           {complete && age === null && (
-            <p className="mt-4 text-sm text-rose-500">Enter a valid date.</p>
+            <p className="mt-4 text-sm text-destructive">Enter a valid date.</p>
           )}
         </>
       );
@@ -338,7 +338,7 @@ function MultiSelectAnswer({ stepKey, data, limitHint, onToggle }: MultiSelectAn
       </div>
       <div className="mt-4 min-h-[1.2rem]">
         {limitHint ? (
-          <p className="text-xs font-medium text-rose-500">{limitHint}</p>
+          <p className="text-xs font-medium text-destructive">{limitHint}</p>
         ) : (
           <p className="text-xs text-muted-foreground">
             {chosen.length ? `${chosen.length} selected` : emptyHint}

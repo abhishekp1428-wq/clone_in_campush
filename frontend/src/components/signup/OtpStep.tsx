@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { CheckCircle2, HelpCircle, Loader2 } from "lucide-react";
+import { CheckCircle2, Loader2, PencilLine } from "lucide-react";
 import {
   useEffect,
   useRef,
@@ -168,16 +168,15 @@ export function OtpStep({
       <p className="mt-2 text-sm text-muted-foreground">
         We sent a {OTP_CODE_LENGTH}-digit code to
       </p>
-      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+      <div className="mt-0.5 flex flex-wrap items-center gap-x-2">
         <p className="break-all text-sm font-semibold text-foreground">{email}</p>
         <button
           type="button"
           onClick={onChangeEmail}
           aria-label="Change email"
-          title="Change email"
-          className="inline-flex shrink-0 items-center rounded-full text-muted-foreground transition hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-1 text-xs font-semibold text-primary-ink transition hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <HelpCircle className="h-4 w-4" />
+          <PencilLine className="h-3.5 w-3.5" aria-hidden /> Change
         </button>
       </div>
 
@@ -274,7 +273,7 @@ export function OtpStep({
               initial={{ opacity: 0, scale: reduce ? 1 : 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0 }}
-              className="flex origin-left items-center gap-2 font-semibold text-emerald-600"
+              className="flex origin-left items-center gap-2 font-semibold text-emerald-700"
             >
               <CheckCircle2 className="h-4 w-4" aria-hidden /> Verified
             </motion.p>
@@ -289,7 +288,7 @@ export function OtpStep({
             >
               <span className="text-muted-foreground">Didn't get a code?</span>
               {cooldown > 0 ? (
-                <span className="tabular-nums text-muted-foreground/70">
+                <span className="tabular-nums text-muted-foreground">
                   Resend in {formatCountdown(cooldown)}
                 </span>
               ) : (
@@ -297,7 +296,7 @@ export function OtpStep({
                   type="button"
                   onClick={() => void resend()}
                   disabled={resending}
-                  className="inline-flex items-center gap-1.5 rounded font-semibold text-primary transition hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-70"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded font-semibold text-primary-ink transition hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-70"
                 >
                   {resending && (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
@@ -311,7 +310,7 @@ export function OtpStep({
       </div>
 
       {otpService.demoCode && (
-        <p className="mt-auto pt-6 text-center text-[0.7rem] leading-relaxed text-muted-foreground/80">
+        <p className="mt-auto pt-6 text-center text-[0.7rem] leading-relaxed text-muted-foreground">
           Demo mode — no email is sent. Use code{" "}
           <span className="font-semibold tracking-wider text-foreground">
             {otpService.demoCode}

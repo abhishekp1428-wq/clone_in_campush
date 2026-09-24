@@ -50,8 +50,8 @@ export type BadgeTone = "default" | "primary" | "gold" | "plum";
 
 const BADGE_TONES: Record<BadgeTone, string> = {
   default: "bg-muted text-muted-foreground",
-  primary: "bg-primary/12 text-primary",
-  gold: "bg-gold/15 text-gold",
+  primary: "bg-primary/12 text-primary-ink",
+  gold: "bg-gold/15 text-gold-ink",
   plum: "bg-plum/12 text-plum",
 };
 

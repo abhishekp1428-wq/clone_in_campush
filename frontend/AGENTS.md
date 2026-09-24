@@ -23,6 +23,12 @@ making structural changes.
   logos or AI-matching claims, and no links to pages that don't exist. Build its
   demo from real app data and components (`landing/data.ts`), keep anything that
   loops paused while off screen, and use `Face` rather than `Photo` for its images.
+- Keep the landing page light for a phone on mobile data (ARCHITECTURE.md, "The
+  landing page"): never import the app's screens into `src/landing` (the app is
+  a separate chunk), wrap new sections after the hero in `Later` with their
+  measured heights, and size photos with `photoAt`.
+- Fonts are self-hosted (`public/fonts`, `@font-face` in `src/index.css`); don't
+  add a Google Fonts link back.
 - Size screens with `h-app` / `min-h-app` / `max-h-app*` utilities, never
   `dvh`/`vh`/`screen` units.
 - Preserve existing UI, copy and animations unless the task is a redesign.
@@ -67,6 +73,18 @@ making structural changes.
   ("Onboarding"). Username shape rules live in `lib/username.ts`, and whether a
   handle is free is always asked of `usernameService`.
 - Every animation must respect `useReducedMotion()`.
+- Keep text readable (WCAG AA): small coral text is `text-primary-ink`, gold text
+  `text-gold-ink`, white words on a coral fill need `bg-primary-strong` or
+  `gradient-rose-deep`. Brand coral itself is for fills, icons and big type.
+- Never disable zoom in the viewport; keep text fields at 16px or more, and tap
+  targets at 44px where the layout allows (24px minimum).
+- Logins are passwordless (college email + one-time code) through
+  `authService`; Log out keeps everything with the account. Don't add passwords.
+- Don't leave dead ends: a row with a chevron must open something, and a link
+  must go somewhere real. Reading pages use `DocumentPage` and describe only
+  what the app does.
+- A bundled student's face photo must plausibly be them and be used by nobody
+  else (see `data/profiles.ts`).
 - Follow "Keeping it smooth" in ARCHITECTURE.md: transform/opacity only, no CSS
   `transition` or CSS entrance animation on framer-transformed elements (wrap
   them in `Rise`), no `backdrop-filter` or big `blur()` over moving content, no

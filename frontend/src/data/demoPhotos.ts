@@ -11,11 +11,14 @@ export const facePhoto = (image: number) => pravatar(image);
 /** A lifestyle photo for mock profiles. */
 export const lifestylePhoto = (seed: string) => picsum(`lumi-${seed}`, 820, 1040);
 
+// Faces here are never a bundled student's own face (see data/profiles.ts), so
+// nobody who adds a demo photo ends up wearing someone else's.
+
 /** Photos the onboarding "Add" button picks from, in order. */
 export const DEMO_PHOTO_POOL = [
   pravatar(68),
-  pravatar(32),
-  pravatar(12),
+  pravatar(36),
+  pravatar(57),
   pravatar(56),
   picsum("campus-me-a", 820, 1040),
   picsum("campus-me-b", 820, 1040),
@@ -30,7 +33,7 @@ export const generatedDemoPhoto = () =>
 /** Photos Edit profile's "Add" button cycles through. */
 export const PROFILE_PHOTO_CHOICES = [
   pravatar(68),
-  pravatar(32),
+  pravatar(36),
   picsum("lumi-me-a", 820, 1040),
   picsum("lumi-me-b", 820, 1040),
   picsum("lumi-me-c", 820, 1040),

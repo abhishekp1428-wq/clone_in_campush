@@ -43,7 +43,7 @@ export interface PersistedAppState {
   onboardingComplete: boolean;
   currentUser: UserProfile | null;
   settings: AppSettings;
-  /** The local account signed in through Login, if any. */
+  /** The verified college email of the signed-in student's account, if any. */
   activeAccountEmail: string | null;
   signupDraft: SignupDraft | null;
   plan: PlanId | null;
@@ -152,7 +152,14 @@ function parseSocial(
 
 /** Reads the saved state, repairing or defaulting anything malformed. */
 export function loadAppState(now: number = Date.now()): PersistedAppState {
-  const stored = readStoredJson(STORAGE_KEYS.appState);
+  return parseAppState(readStoredJson(STORAGE_KEYS.appState), now);
+}
+
+/**
+ * Validates a saved state — this device's, or the progress an account kept
+ * when its student logged out — repairing or defaulting anything malformed.
+ */
+export function parseAppState(stored: unknown, now: number): PersistedAppState {
   if (!isRecord(stored)) return initialAppState(now);
   const plan = isOneOf(stored.plan, PLAN_IDS) ? stored.plan : null;
   return {

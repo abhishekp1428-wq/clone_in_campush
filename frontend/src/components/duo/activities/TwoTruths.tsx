@@ -84,7 +84,7 @@ export function TwoTruths({ duo, partner, presence, onClose, onTalk }: ActivityS
                     revealed && isLie
                       ? "bg-rose-500 text-white"
                       : chosen
-                        ? "bg-primary text-primary-foreground"
+                        ? "bg-primary-strong text-primary-foreground"
                         : "bg-white/15 text-white/70",
                   )}
                 >

@@ -143,7 +143,8 @@ export function AddOwn({
               autoComplete="off"
               className={cn(
                 "min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground/70",
-                size === "sm" ? "py-1 text-[0.85rem]" : "py-1.5 text-sm",
+                // 16px: iOS zooms into a focused field set any smaller.
+                size === "sm" ? "py-1 text-base" : "py-1.5 text-base",
               )}
             />
             <button
@@ -161,7 +162,7 @@ export function AddOwn({
             </button>
           </div>
           {error && (
-            <p id={errorId} role="alert" className="mt-1.5 px-3 text-xs font-medium text-rose-500">
+            <p id={errorId} role="alert" className="mt-1.5 px-3 text-xs font-medium text-destructive">
               {error}
             </p>
           )}

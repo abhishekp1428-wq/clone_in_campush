@@ -179,7 +179,7 @@ export function GuessMe({ duo, profile, partner, presence, onClose, onTalk }: Ac
               >
                 <span className="flex-1">{option}</span>
                 {revealed && isAnswer && (
-                  <span className="flex items-center gap-1.5 text-[0.7rem] font-semibold uppercase tracking-wider text-primary">
+                  <span className="flex items-center gap-1.5 text-[0.7rem] font-semibold uppercase tracking-wider text-primary-ink">
                     <Portrait src={partner.photo} label={partner.name} size={22} className="ring-0" />
                     {partner.name}
                   </span>

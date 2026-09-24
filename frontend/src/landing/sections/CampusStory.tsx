@@ -163,7 +163,7 @@ export function CampusStory() {
     <section id="why" aria-labelledby="why-title" className={cn(SECTION_Y, ANCHOR, "relative")}>
       <div className={CONTAINER}>
         <Reveal y={12}>
-          <p className={cn(TYPE.eyebrow, "text-primary")}>Why Campus Crush</p>
+          <p className={cn(TYPE.eyebrow, "text-primary-ink")}>Why Campus Crush</p>
         </Reveal>
         <h2
           ref={statementRef}

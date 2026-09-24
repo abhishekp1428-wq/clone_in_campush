@@ -45,7 +45,7 @@ export function LandingNav({ sectionsReady }: { sectionsReady: boolean }) {
         scrolled || menuOpen ? "bg-background shadow-[0_1px_0_hsl(var(--border))]" : "bg-transparent",
       )}
     >
-      <nav aria-label="Main" className={cn(CONTAINER, "flex h-16 items-center justify-between gap-6")}>
+      <nav aria-label="Main" className={cn(CONTAINER, "flex h-16 items-center justify-between gap-3 sm:gap-6")}>
         <a
           href="#top"
           aria-label="Campus Crush, back to top"
@@ -85,7 +85,9 @@ export function LandingNav({ sectionsReady }: { sectionsReady: boolean }) {
           >
             Log in
           </Link>
-          <CtaLink to={ROUTES.signup} className="min-h-10 px-4">
+          {/* On a phone it's just "Join", arrow-less, so the wordmark keeps its
+              one line down to 360px wide. */}
+          <CtaLink to={ROUTES.signup} className="min-h-10 px-4 [&>svg]:hidden sm:[&>svg]:block">
             <span className="sm:hidden">Join</span>
             <span className="hidden sm:inline">Join your campus</span>
           </CtaLink>

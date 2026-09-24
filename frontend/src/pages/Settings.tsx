@@ -1,23 +1,27 @@
 import {
   ArrowLeft,
   Bell,
+  BookOpen,
   ChevronRight,
   Compass,
   HelpCircle,
   Info,
   Lock,
   LogOut,
+  Mail,
   Palette,
   Shield,
-  User,
+  ShieldOff,
   type LucideIcon,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
+import { BottomSheet } from "@/components/ui/BottomSheet";
 import { SafeImage } from "@/components/ui/SafeImage";
 import { useToast } from "@/components/ui/use-toast";
 import { cn } from "@/lib/utils";
+import { profileRepository } from "@/services";
 import { useApp } from "@/state/useApp";
 import type { NotificationSettings } from "@/types";
 
@@ -51,31 +55,31 @@ function Toggle({ on, onChange, label }: ToggleProps) {
 }
 
 const ROW_CLASS =
-  "flex w-full items-center gap-3 border-b border-border px-4 py-3.5 text-left last:border-0 hover:bg-muted/50";
+  "flex min-h-14 w-full items-center gap-3 border-b border-border px-4 py-3 text-left last:border-0";
 
 interface RowProps {
   icon: LucideIcon;
   label: string;
   sub?: string;
-  /** Trailing control or value; defaults to a chevron. */
+  /** Trailing control or value; a row that opens something gets a chevron. */
   right?: ReactNode;
   onClick?: () => void;
 }
 
-/** A settings row: a button when it navigates, a plain row when it holds a control. */
+/** A settings row: a button (with a chevron) when it opens something, a plain row when it holds a control. */
 function Row({ icon: Icon, label, sub, right, onClick }: RowProps) {
   const content = (
     <>
-      <Icon className="h-4 w-4 text-muted-foreground" />
+      <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-medium">{label}</span>
         {sub && <span className="block text-xs text-muted-foreground">{sub}</span>}
       </span>
-      {right ?? <ChevronRight className="h-4 w-4 text-muted-foreground" />}
+      {right ?? (onClick && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />)}
     </>
   );
   return onClick ? (
-    <button type="button" onClick={onClick} className={ROW_CLASS}>
+    <button type="button" onClick={onClick} className={cn(ROW_CLASS, "transition-colors hover:bg-muted/50")}>
       {content}
     </button>
   ) : (
@@ -83,15 +87,14 @@ function Row({ icon: Icon, label, sub, right, onClick }: RowProps) {
   );
 }
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
+function Card({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (
     <div className="mt-5">
       <h2 className="mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
         {title}
       </h2>
-      <div className="overflow-hidden rounded-2xl bg-card ring-1 ring-border">
-        {children}
-      </div>
+      <div className="overflow-hidden rounded-2xl bg-card ring-1 ring-border">{children}</div>
+      {note && <p className="mt-2 px-1 text-xs leading-relaxed text-muted-foreground">{note}</p>}
     </div>
   );
 }
@@ -106,12 +109,73 @@ const NOTIFICATION_ROWS: readonly {
   { key: "suggestions", label: "Suggestions" },
 ];
 
+/** Everyone the student has blocked, each with a way back. */
+function BlockedSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { blockedIds, unblockProfile } = useApp();
+  const { toast } = useToast();
+  const blocked = blockedIds.flatMap((id) => {
+    const profile = profileRepository.getById(id);
+    return profile ? [profile] : [];
+  });
+
+  return (
+    <BottomSheet open={open} onClose={onClose} title="Blocked profiles">
+      {blocked.length === 0 ? (
+        <p className="py-6 text-center text-sm text-muted-foreground">You haven't blocked anyone.</p>
+      ) : (
+        <>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            They can't see you, and you won't see them. Unblocking lets them show up in Discover
+            again, as someone new.
+          </p>
+          <ul className="mt-4 divide-y divide-border">
+            {blocked.map((profile) => (
+              <li key={profile.id} className="flex items-center gap-3 py-3">
+                <SafeImage
+                  src={profile.photos[0]}
+                  alt=""
+                  className="h-11 w-11 shrink-0 rounded-full bg-muted object-cover"
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{profile.name}</span>
+                  <span className="block truncate text-xs text-muted-foreground">@{profile.username}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    unblockProfile(profile.id);
+                    toast({ title: `${profile.name} is unblocked` });
+                  }}
+                  className="min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold ring-1 ring-border transition-colors hover:bg-muted"
+                >
+                  Unblock
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </BottomSheet>
+  );
+}
+
+type Confirm = "discovery" | "erase" | null;
+
 export default function Settings() {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { settings, updateSettings, currentUser, resetDemo, resetDiscoveryDemo, blockedIds } =
-    useApp();
-  const [confirmReset, setConfirmReset] = useState(false);
+  const {
+    settings,
+    updateSettings,
+    currentUser,
+    accountEmail,
+    logOut,
+    resetDemo,
+    resetDiscoveryDemo,
+    blockedIds,
+  } = useApp();
+  const [confirm, setConfirm] = useState<Confirm>(null);
+  const [blockedOpen, setBlockedOpen] = useState(false);
 
   const setNotification = (key: keyof NotificationSettings, value: boolean) =>
     updateSettings({
@@ -120,12 +184,12 @@ export default function Settings() {
 
   return (
     <div className="min-h-app bg-background">
-      <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-border bg-background/[0.97] px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
+      <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-background/[0.97] px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
         <button
           type="button"
           onClick={() => navigate(ROUTES.profile)}
           aria-label="Back to profile"
-          className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-card"
+          className="flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-card"
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
@@ -136,21 +200,22 @@ export default function Settings() {
         <div className="flex items-center gap-3 rounded-2xl bg-card p-4 ring-1 ring-border">
           <SafeImage
             src={currentUser?.photos[0]}
-            alt={currentUser?.name}
-            className="h-12 w-12 rounded-full object-cover"
+            alt=""
+            className="h-12 w-12 rounded-full bg-muted object-cover"
           />
           <div className="min-w-0 flex-1">
             <div className="truncate font-semibold">
               {currentUser?.name}, {currentUser?.age}
             </div>
             <div className="truncate text-xs text-muted-foreground">
-              {currentUser?.college} · {currentUser?.email ?? "Demo account"}
+              {currentUser?.college}
+              {currentUser?.username ? ` · @${currentUser.username}` : ""}
             </div>
           </div>
           <button
             type="button"
             onClick={() => navigate(ROUTES.editProfile)}
-            className="rounded-full bg-foreground px-3 py-1.5 text-xs font-semibold text-background tap"
+            className="min-h-9 rounded-full bg-foreground px-4 text-xs font-semibold text-background tap"
           >
             Edit
           </button>
@@ -158,20 +223,16 @@ export default function Settings() {
 
         <Card title="Account">
           <Row
-            icon={User}
-            label="Email"
-            sub="Demo — not changeable"
+            icon={Mail}
+            label="College email"
+            sub={accountEmail ? "Verified · you log in with it" : "Not linked to this profile"}
             right={
-              <span className="text-xs text-muted-foreground">
-                demo@campuscrush.app
-              </span>
+              accountEmail ? (
+                <span className="min-w-0 max-w-[48%] truncate text-xs text-muted-foreground">
+                  {accountEmail}
+                </span>
+              ) : undefined
             }
-          />
-          <Row
-            icon={Info}
-            label="Phone number"
-            sub="Not connected"
-            right={<span className="text-xs text-primary">Add</span>}
           />
         </Card>
 
@@ -228,12 +289,11 @@ export default function Settings() {
             }
           />
           <Row
-            icon={Shield}
+            icon={ShieldOff}
             label="Blocked profiles"
-            sub={`${blockedIds.length} blocked`}
-            right={<span />}
+            sub={blockedIds.length === 0 ? "Nobody" : `${blockedIds.length} blocked`}
+            onClick={() => setBlockedOpen(true)}
           />
-          <Row icon={Shield} label="Report a problem" />
         </Card>
 
         <Card title="Appearance">
@@ -251,8 +311,15 @@ export default function Settings() {
           />
         </Card>
 
-        <Card title="Support">
-          <Row icon={HelpCircle} label="Help center" sub="FAQs & contact" />
+        <Card title="Help & about">
+          <Row icon={HelpCircle} label="Help & FAQs" sub="How Campus Crush works" onClick={() => navigate(ROUTES.help)} />
+          <Row
+            icon={BookOpen}
+            label="Community guidelines"
+            sub="How we treat each other"
+            onClick={() => navigate(ROUTES.guidelines)}
+          />
+          <Row icon={Lock} label="Privacy" sub="What happens to your information" onClick={() => navigate(ROUTES.privacy)} />
           <Row
             icon={Info}
             label="About Campus Crush"
@@ -263,56 +330,76 @@ export default function Settings() {
 
         <button
           type="button"
-          onClick={() => {
-            resetDemo();
-            toast({ title: "Demo reset", description: "Starting fresh." });
-          }}
-          className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl border border-border bg-card py-3.5 text-sm font-semibold text-rose-500 tap"
+          onClick={logOut}
+          className="mt-6 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-card text-sm font-semibold text-foreground ring-1 ring-border transition-colors hover:bg-muted tap"
         >
-          <LogOut className="h-4 w-4" /> Reset demo & sign out
+          <LogOut className="h-4 w-4" aria-hidden /> Log out
         </button>
+        <p className="mt-2 text-center text-xs leading-relaxed text-muted-foreground">
+          {accountEmail
+            ? "Your profile, matches and Duos stay with your account. Log back in with your college email."
+            : "This profile isn't linked to a college email, so logging out ends it on this device."}
+        </p>
 
-        <p className="mt-6 text-center text-[0.7rem] text-muted-foreground/70">
+        <p className="mt-8 text-center text-[0.7rem] text-muted-foreground">
           Campus Crush · A design prototype · Made with care ✦
         </p>
 
-        {/* Developer reset: kept deliberately quiet. */}
-        <div className="mt-3 text-center">
-          {confirmReset ? (
-            <p className="text-[0.7rem] text-muted-foreground">
-              Clear likes, passes, matches, Duos and filters?{" "}
+        {/* Developer tools: kept deliberately quiet, and each asks first. */}
+        <div className="mt-3 text-center text-[0.7rem] text-muted-foreground">
+          {confirm === null ? (
+            <p className="flex flex-wrap items-center justify-center gap-x-3">
+              <span>Developer:</span>
+              <button
+                type="button"
+                onClick={() => setConfirm("discovery")}
+                className="min-h-11 underline underline-offset-2 transition hover:text-foreground"
+              >
+                reset discovery demo
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirm("erase")}
+                className="min-h-11 underline underline-offset-2 transition hover:text-foreground"
+              >
+                erase all demo data
+              </button>
+            </p>
+          ) : (
+            <p>
+              {confirm === "discovery"
+                ? "Clear likes, passes, matches, Duos and filters? Your profile and plan stay."
+                : "Erase every account, profile, match and confession on this device?"}{" "}
               <button
                 type="button"
                 onClick={() => {
-                  resetDiscoveryDemo();
-                  setConfirmReset(false);
-                  toast({ title: "Discovery demo reset", description: "Your profile and plan are kept." });
+                  if (confirm === "discovery") {
+                    resetDiscoveryDemo();
+                    toast({ title: "Discovery demo reset", description: "Your profile and plan are kept." });
+                  } else {
+                    resetDemo();
+                  }
+                  setConfirm(null);
                 }}
-                className="min-h-8 font-semibold text-rose-600 underline underline-offset-2"
+                className="min-h-11 font-semibold text-destructive underline underline-offset-2"
               >
-                Reset
+                {confirm === "discovery" ? "Reset" : "Erase"}
               </button>{" "}
               ·{" "}
               <button
                 type="button"
-                onClick={() => setConfirmReset(false)}
-                className="min-h-8 font-semibold underline underline-offset-2"
+                onClick={() => setConfirm(null)}
+                className="min-h-11 font-semibold text-foreground underline underline-offset-2"
               >
                 Cancel
               </button>
             </p>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setConfirmReset(true)}
-              className="min-h-8 text-[0.7rem] text-muted-foreground/70 underline underline-offset-2 transition hover:text-muted-foreground"
-            >
-              Developer: reset discovery demo
-            </button>
           )}
         </div>
         <div className="h-6" />
       </div>
+
+      <BlockedSheet open={blockedOpen} onClose={() => setBlockedOpen(false)} />
     </div>
   );
 }

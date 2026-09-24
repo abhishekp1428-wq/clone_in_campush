@@ -107,10 +107,10 @@ export function WrittenAnswerEditor({
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${errorId} ${counterId}` : counterId}
         enterKeyHint="done"
-        className="mt-2.5 w-full resize-none bg-transparent text-[0.95rem] leading-relaxed outline-none placeholder:text-muted-foreground/70"
+        className="mt-2.5 w-full resize-none bg-transparent text-base leading-relaxed outline-none placeholder:text-muted-foreground/70"
       />
       {error && (
-        <p id={errorId} role="alert" className="mt-1 text-xs font-medium text-rose-500">
+        <p id={errorId} role="alert" className="mt-1 text-xs font-medium text-destructive">
           {error}
         </p>
       )}
@@ -119,7 +119,7 @@ export function WrittenAnswerEditor({
           id={counterId}
           className={cn(
             "mr-auto text-xs tabular-nums transition-colors",
-            over ? "font-semibold text-rose-500" : "text-muted-foreground",
+            over ? "font-semibold text-destructive" : "text-muted-foreground",
           )}
         >
           {length} / {max}
@@ -128,7 +128,7 @@ export function WrittenAnswerEditor({
           <button
             type="button"
             onClick={onRemove}
-            className="min-h-9 rounded-full px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-rose-500"
+            className="min-h-9 rounded-full px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-destructive"
           >
             Remove
           </button>

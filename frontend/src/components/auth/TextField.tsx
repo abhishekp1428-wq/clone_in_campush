@@ -31,7 +31,7 @@ export function TextField({
         {Icon && <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />}
         <input
           {...inputProps}
-          className="min-w-0 flex-1 bg-transparent text-[0.95rem] outline-none placeholder:text-muted-foreground/60"
+          className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground/60"
         />
         {right}
       </span>

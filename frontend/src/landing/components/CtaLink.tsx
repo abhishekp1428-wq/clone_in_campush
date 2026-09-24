@@ -7,7 +7,7 @@ type Tone = "ink" | "rose" | "light" | "ghost" | "ghostLight";
 
 const TONES: Record<Tone, string> = {
   ink: "bg-foreground text-background hover:bg-foreground/90",
-  rose: "gradient-rose text-white shadow-[0_14px_34px_-14px_hsl(350_78%_55%/0.7)]",
+  rose: "gradient-rose-deep text-white shadow-[0_14px_34px_-14px_hsl(350_78%_55%/0.7)]",
   light: "bg-white text-foreground hover:bg-white/90",
   ghost: "text-foreground ring-1 ring-foreground/15 hover:ring-foreground/40",
   ghostLight: "text-white ring-1 ring-white/25 hover:ring-white/60",

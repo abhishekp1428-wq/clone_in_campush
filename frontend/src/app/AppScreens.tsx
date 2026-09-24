@@ -14,11 +14,14 @@ import DuoLayout from "@/pages/duo/DuoLayout";
 import DuoMoments from "@/pages/duo/DuoMoments";
 import DuoRoom from "@/pages/duo/DuoRoom";
 import EditProfile from "@/pages/EditProfile";
+import Guidelines from "@/pages/Guidelines";
+import Help from "@/pages/Help";
 import Matches from "@/pages/Matches";
 import NotFound from "@/pages/NotFound";
 import Onboarding from "@/pages/Onboarding";
 import PlanPage from "@/pages/Plan";
 import Preferences from "@/pages/Preferences";
+import Privacy from "@/pages/Privacy";
 import Profile from "@/pages/Profile";
 import Settings from "@/pages/Settings";
 import Splash from "@/pages/Splash";
@@ -40,6 +43,10 @@ function AppRoutes() {
       <Route path={ROUTES.onboarding} element={<Onboarding />} />
       <Route path={ROUTES.login} element={<LoginScreen />} />
       <Route path={ROUTES.signup} element={<SignUpScreen />} />
+      {/* Reading pages anyone can open, signed in or not. */}
+      <Route path={ROUTES.help} element={<Help />} />
+      <Route path={ROUTES.privacy} element={<Privacy />} />
+      <Route path={ROUTES.guidelines} element={<Guidelines />} />
       <Route element={<RequireOnboarding />}>
         {/* The four tabs (and Profile's sub-pages) share the bottom navigation. */}
         <Route element={<AppShell />}>

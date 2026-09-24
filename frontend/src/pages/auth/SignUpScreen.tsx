@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { CameraStep } from "@/components/signup/CameraStep";
@@ -14,8 +14,10 @@ import { JoinCampusForm } from "@/components/signup/JoinCampusForm";
 import { OtpStep } from "@/components/signup/OtpStep";
 import { VerificationSuccessStep } from "@/components/signup/VerificationSuccessStep";
 import { VerifiedStep } from "@/components/signup/VerifiedStep";
+import { useToast } from "@/components/ui/use-toast";
 import { useTimeouts } from "@/hooks/useTimeouts";
 import { EASE_OUT_QUINT, STEP_SLIDE_VARIANTS } from "@/lib/motion";
+import { isRecord } from "@/lib/parse";
 import {
   collegeVerificationService,
   googleAuthService,
@@ -40,15 +42,26 @@ interface GoogleState {
 /** Pause on "College verified ✓" before moving on. */
 const GOOGLE_VERIFIED_HOLD_MS = 1100;
 
+/** A college email Login already verified with a code, handed over to join. */
+function handedOverEmail(state: unknown): string | null {
+  if (!isRecord(state) || typeof state.verifiedEmail !== "string") return null;
+  return collegeVerificationService.isCollegeEmail(state.verifiedEmail) ? state.verifiedEmail : null;
+}
+
 export default function SignUpScreen() {
   const navigate = useNavigate();
-  const { signupDraft, beginVerifiedSignup } = useApp();
+  const location = useLocation();
+  const { toast } = useToast();
+  const { signupDraft, beginVerifiedSignup, logInWithVerifiedEmail } = useApp();
   const reduce = useReducedMotion();
   const later = useTimeouts();
 
-  const [step, setStep] = useState<SignUpStep>("join");
+  const [handedOver] = useState(() => handedOverEmail(location.state));
+  const [step, setStep] = useState<SignUpStep>(handedOver ? "verified" : "join");
   const [dir, setDir] = useState(1);
-  const [email, setEmail] = useState(signupDraft?.email ?? "");
+  const [email, setEmail] = useState(handedOver ?? signupDraft?.email ?? "");
+  /** The college email this sign-up has proven — by code, by Google, or at Login. */
+  const [verifiedEmail, setVerifiedEmail] = useState<string | null>(handedOver);
   const [emailError, setEmailError] = useState(false);
   const [sending, setSending] = useState(false);
   const [otpExpiresAt, setOtpExpiresAt] = useState(0);
@@ -88,8 +101,24 @@ export default function SignUpScreen() {
     setSending(false);
     setOtpExpiresAt(dispatch.expiresAt);
     setEmail(clean);
-    beginVerifiedSignup(clean);
     go("otp");
+  };
+
+  /**
+   * The email is proven theirs. Someone who already has a profile is logged
+   * straight back in rather than starting a second one; everyone else goes on
+   * to the human check.
+   */
+  const emailVerified = async (proven: string, signal?: AbortSignal) => {
+    const account = await logInWithVerifiedEmail(proven);
+    if (signal?.aborted) return;
+    if (account?.profile) {
+      toast({ title: "Welcome back", description: "You already have an account, so you're logged in." });
+      navigate(ROUTES.discover, { replace: true });
+      return;
+    }
+    setVerifiedEmail(proven);
+    go("verified");
   };
 
   // — Google path —
@@ -103,7 +132,7 @@ export default function SignUpScreen() {
     if (verified) {
       setGoogle((g) => ({ ...g, status: "verified" }));
       later(() => {
-        if (!signal.aborted) go("verified");
+        if (!signal.aborted) void emailVerified(accountEmail.trim().toLowerCase(), signal);
       }, GOOGLE_VERIFIED_HOLD_MS);
     } else {
       setGoogle((g) => ({ ...g, status: "wrong" }));
@@ -146,8 +175,9 @@ export default function SignUpScreen() {
 
   const closeGooglePopup = useCallback(() => setGooglePopupOpen(false), []);
 
+  // Their account opens here, once both the email and the human check are done.
   const finish = () => {
-    beginVerifiedSignup(email);
+    beginVerifiedSignup(verifiedEmail ?? email);
     navigate(ROUTES.onboarding, { replace: true });
   };
 
@@ -187,7 +217,7 @@ export default function SignUpScreen() {
           <OtpStep
             email={email}
             expiresAt={otpExpiresAt}
-            onVerified={() => go("verified")}
+            onVerified={() => void emailVerified(email)}
             onChangeEmail={() => go("join", -1)}
           />
         );

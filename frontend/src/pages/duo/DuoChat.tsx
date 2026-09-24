@@ -104,7 +104,7 @@ export default function DuoChat() {
           <button
             type="button"
             onClick={() => navigate(duoRoomPath(duo.id, "music"), { state: CAN_GO_BACK })}
-            className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary/10 px-2.5 text-[0.7rem] font-semibold text-primary"
+            className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary/10 px-2.5 text-[0.7rem] font-semibold text-primary-ink"
           >
             <Music className="h-3.5 w-3.5" aria-hidden /> Playing
           </button>
@@ -254,7 +254,7 @@ export default function DuoChat() {
           placeholder="Message…"
           aria-label={`Message ${partner.name}`}
           enterKeyHint="send"
-          className="min-h-11 min-w-0 flex-1 rounded-full bg-card px-4 text-[0.95rem] outline-none ring-1 ring-border transition focus:ring-foreground/30"
+          className="min-h-11 min-w-0 flex-1 rounded-full bg-card px-4 text-base outline-none ring-1 ring-border transition focus:ring-foreground/30"
         />
         <button
           type="button"

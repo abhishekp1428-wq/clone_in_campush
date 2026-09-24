@@ -1,6 +1,8 @@
 import { motion } from "framer-motion";
 import { ArrowRight, Loader2, Mail } from "lucide-react";
 import type { FormEvent } from "react";
+import { Link } from "react-router-dom";
+import { ROUTES } from "@/app/routes";
 import { TextField } from "@/components/auth/TextField";
 import { GoogleIcon } from "@/components/brand/GoogleIcon";
 
@@ -107,15 +109,21 @@ export function JoinCampusForm({
         <button
           type="button"
           onClick={onLogin}
-          className="w-full text-center text-sm text-muted-foreground transition hover:text-foreground"
+          className="min-h-11 w-full text-center text-sm text-muted-foreground transition hover:text-foreground"
         >
           Already have an account?{" "}
           <span className="font-semibold text-foreground">Log in</span>
         </button>
-        <p className="mt-4 text-center text-[0.7rem] leading-relaxed text-muted-foreground/80">
+        <p className="mt-2 text-center text-[0.7rem] leading-relaxed text-muted-foreground">
           By continuing, you agree to our{" "}
-          <span className="underline underline-offset-2">Terms</span> and{" "}
-          <span className="underline underline-offset-2">Privacy Notice</span>.
+          <Link to={ROUTES.guidelines} className="underline underline-offset-2 hover:text-foreground">
+            Community guidelines
+          </Link>{" "}
+          and{" "}
+          <Link to={ROUTES.privacy} className="underline underline-offset-2 hover:text-foreground">
+            Privacy notice
+          </Link>
+          .
         </p>
       </div>
     </form>

@@ -46,7 +46,7 @@ export function Safety() {
                 delay={(i % 2) * 0.08 + Math.floor(i / 2) * 0.12}
                 className="flex h-full items-start gap-4 rounded-[1.4rem] bg-card p-5 ring-1 ring-border sm:block sm:rounded-[1.6rem] sm:p-6"
               >
-                <Icon className="mt-0.5 h-6 w-6 shrink-0 text-primary" aria-hidden />
+                <Icon className="mt-0.5 h-6 w-6 shrink-0 text-primary-ink" aria-hidden />
                 <span className="block sm:mt-5">
                   <span className="block text-lg font-semibold">{title}</span>
                   <span className="mt-1 block leading-relaxed text-muted-foreground sm:mt-1.5">{line}</span>

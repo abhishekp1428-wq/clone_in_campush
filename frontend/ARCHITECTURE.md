@@ -17,15 +17,23 @@ index.html → src/main.tsx → app/App.tsx
     <BrowserRouter>
       <Surface>            `/` before onboarding → <LandingPage/> (lazy chunk, no frame)
         <MobileFrame>      everything else: components/layout/MobileFrame.tsx — phone-width shell
-          <ScrollToTop/>   resets scroll on each pushed route
-          <AppRoutes/>     route table (below)
-          <Toaster/>       toast notifications
+          <AppScreens/>    app/AppScreens.tsx (lazy chunk):
+            <ScrollToTop/>   resets scroll on each pushed route
+            <AppRoutes/>     route table (below)
+            <Toaster/>       toast notifications
 ```
 
 `Surface` (in `app/App.tsx`) picks between the two: a visitor who hasn't
 finished onboarding and is at `/` gets the landing page; anything else gets the
-app. The landing page is its own chunk, so people using the app never
-download it.
+app. Both are chunks of their own: people using the app never download the
+landing page, and a visitor on the landing page doesn't download the app before
+they need it. The phone frame draws at once and the screens arrive inside it.
+Once the landing page has loaded and settled it fetches the app in the
+background (`usePreloadApp`: skipped on data saver or 2G, and done at once if a
+finger touches Join or Log in), so the tap into the app is instant.
+
+Libraries only the app uses (Radix toasts, canvas-confetti) are split into an
+`app-vendor` chunk in `vite.config.ts`, so they stay off the landing page too.
 
 ## Mobile-only shell
 
@@ -102,6 +110,7 @@ strings.
 | `/duo/:duoId/play/:activity`  | A Duo activity                | finished onboarding |
 | `/duo/:duoId/moments`         | Shared moments                | finished onboarding |
 | `/profile`, `/edit-profile`, `/settings`, `/preferences`, `/plan` | Profile area | finished onboarding |
+| `/help`, `/privacy`, `/guidelines` | Help & FAQs, Privacy, Community guidelines (`DocumentPage`) | public |
 | `*`                           | 404                           | public              |
 
 `RequireOnboarding` redirects to `/welcome` until onboarding is complete.
@@ -115,7 +124,7 @@ with `useBackNavigation` (Activity → Duo → Matches, Conversation → Duo).
 
 ```
 src/
-  app/          App root, route table, route guard
+  app/          App root (App.tsx: which surface to show), route table (AppScreens.tsx), route guard
   pages/        One component per route (auth/ holds login + sign-up)
   components/
     layout/     MobileFrame, AppShell (bottom nav), ScrollToTop
@@ -192,6 +201,28 @@ Persistence (`state/persistence.ts`):
   stored photos that no saved profile, account or draft references are pruned.
 - Settings → "Developer: reset discovery demo" clears discovery history,
   matches, Duos and filters and refills likes, keeping the profile and plan.
+
+### Accounts, logging out and logging in
+
+There are no passwords: owning the college email is the credential, proven with
+a one-time code (`otpService`) at sign-up and at every login.
+
+- **Sign-up** verifies the email (code or Google), then the human check; its
+  last step calls `beginVerifiedSignup(email)`, which opens the account
+  (`authService.openAccount`). Finishing onboarding attaches the profile, with
+  the email on it (`completeOnboarding`).
+- **Log out** (Settings) saves the student's whole state with their account as
+  opaque `progress` (`authService.saveProgress`) and leaves this device signed
+  out. **Log in** (`/login`: email → code) calls `logInWithVerifiedEmail`, which
+  restores that progress through the same validation as startup
+  (`parseAppState`): profile, plan, matches, Duos. An email with no account
+  gets "No account for that email" and can continue into sign-up already
+  verified; signing up with an email that already has a profile logs in.
+- **Erase all demo data** (Settings → Developer) is the full reset: accounts,
+  state, drafts and this device's confessions.
+- `accountEmail` is the signed-in student's verified email (Settings shows it).
+  Profiles saved before accounts existed fall back to the email they signed up
+  with; one with none says "Not linked", and logging it out ends it.
 
 ## Onboarding
 
@@ -338,10 +369,31 @@ the app: **Join** opens `/signup`, **Log in** opens `/login`.
   cards flipping).
 - **Nothing animates where nobody can see it.** The hero film and the room tour
   advance only while on screen, the closing section's light pauses off screen,
-  and photos use `Face` (lazy, sized for how they're shown, no shimmer) rather
-  than `Photo`, whose loading shimmer would run forever on a lazy image that
-  hasn't loaded. Each section plays its entrance once. On a phone with the CPU
-  slowed 4×, the hero film and the rooms run with no long tasks.
+  and photos use `Face` (lazy, no shimmer) rather than `Photo`, whose loading
+  shimmer would run forever on a lazy image that hasn't loaded. Each section
+  plays its entrance once.
+- **Built for a phone on mobile data.** This is the page a campus poster sends
+  people to, so most visitors arrive on a phone, often on a slow connection:
+  - *The hero paints first.* `useAfterFirstPaint` builds the rest of the page
+    right after the first paint, in a transition (small slices that never hold
+    up a frame or a tap). A link to a section (`/#plans`) lands once it exists.
+  - *Off screen isn't laid out.* Every section after the hero sits in `Later`
+    (`content-visibility: auto`, with its measured height held in its place), so
+    the browser skips laying out and painting it until the visitor nears it —
+    which also keeps the fonts' arrival cheap, since only what's on screen is
+    re-set in them.
+  - *Photos are sized for where they're shown.* The demo photo services serve any
+    size; `landing/photos.ts` asks for one of two widths (thumb 240, card 640),
+    so each photo is fetched once however many places show it. The app's card
+    loads a whole gallery up front, so the hero's phone gets only each person's
+    first photo, and the Discover section's flip-through card mounts only when
+    the visitor is about a screen away.
+  - *The phone frame never forces a layout.* `PhoneFrame` scales its screen from
+    a ResizeObserver (which reports after the browser's own layout) and sets the
+    scale directly on the element.
+  - On a phone over slow 4G with the CPU slowed 4×, the first visit downloads
+    about 470 KB before scrolling (about 1.2 MB before) and first paints in
+    2–3 s (4 s before).
 
 ## Services (the backend boundary)
 
@@ -350,7 +402,7 @@ Screens never call a provider directly. They import instances from
 
 | Service                      | Interface                                 | Current implementation              |
 | ---------------------------- | ----------------------------------------- | ----------------------------------- |
-| `authService`                | `auth/AuthService.ts`                     | `LocalAuthService` — device-local accounts |
+| `authService`                | `auth/AuthService.ts`                     | `LocalAuthService` — accounts on this device, passwordless |
 | `otpService`                 | `otp/OtpService.ts`                       | `MockOtpService` — fixed code `123456`, no email sent |
 | `googleAuthService`          | `google/GoogleAuthService.ts`             | `MockGoogleAuthService` — simulated chooser |
 | `collegeVerificationService` | `college/CollegeVerificationService.ts`   | `DomainCollegeVerificationService` — email-domain check |
@@ -386,9 +438,11 @@ store. When a real API owns them, keep the transitions in `state/social.ts` as
 the client-side model and have `AppProvider` call a service for each action;
 `DuoPartnerService` is the seam where real-time partner events would arrive.
 
-`LocalAuthService` stores demo accounts, passwords included, in plain text in
-`localStorage`. It exists only to drive the prototype's login screen and is
-**not** an authentication system.
+`LocalAuthService` keeps accounts (profile plus saved progress) in this
+browser's `localStorage`, and "verification" is the mock one-time code. It
+drives the prototype's sign-up, log out and login, and is **not** an
+authentication system: a real one issues sessions from a server once the code
+is checked there, and keeps the progress server-side.
 
 ## Types and data
 
@@ -433,6 +487,22 @@ at runtime, in configuration or in the lockfile depends on Base44.
   which fall back to a local placeholder if a remote image fails. Both go
   through `useImageFallback`, which also resolves uploaded (`local-photo:`) photos.
 - Sheets use `BottomSheet` (backdrop, spring, Escape, focus handling, scroll lock).
+- **Contrast (WCAG AA).** Brand coral (`--primary`) reads 3.2:1 on cream: fine
+  for fills, icons and large display type, not for small text. Small coral text
+  uses `text-primary-ink`, gold text `text-gold-ink`, a coral fill carrying white
+  words `bg-primary-strong` (or `gradient-rose-deep`), errors `text-destructive`,
+  success `text-emerald-700`. These utilities live in `src/index.css`, not
+  `tailwind.config.ts`, so a running dev server picks them up.
+- **Zoom stays on.** The viewport allows pinch-zoom (`touch-action:
+  manipulation` stops accidental double-tap zoom). Text fields are 16px or
+  larger, or iOS zooms into them on focus.
+- Tap targets are 44px where the layout allows it, and never under 24px
+  (links inside running text excepted).
+- Reading pages (Help, Privacy, Community guidelines) use `DocumentPage`,
+  `DocSection` and `Faq` (`components/layout/DocumentPage.tsx`), and state only
+  what the app actually does.
+- Each bundled student's face photo (`faceImage` in `data/profiles.ts`) must
+  plausibly be them and be used by nobody else, including the demo photo pools.
 - Motion: springs in `lib/motion.ts`; micro 0.12–0.22 s, standard 0.2–0.4 s,
   major 0.4–0.7 s, Match Moment and reveals 0.7–1.4 s. Every animation checks
   `useReducedMotion()` and falls back to short fades.
@@ -444,6 +514,13 @@ at runtime, in configuration or in the lockfile depends on Base44.
   the headline rises and the name arrives in gold, then it moves on by itself
   (or on a tap) into plan selection.
 - Timers that must not outlive a screen use `useTimeouts()`.
+- Fonts are served from `public/fonts`, not Google Fonts: Fraunces (upright and
+  italic) and Inter, both under the SIL Open Font License, as variable woff2
+  files split into Latin and extended Latin, with `@font-face` rules at the top
+  of `src/index.css`. The three the first screen sets text in are preloaded at
+  low priority in `index.html`. Extended Latin downloads only when a character
+  needs it (₹ does). To add a style, add its woff2 for both subsets and a rule
+  for each. Running locally without internet, the app now keeps its type.
 - Before committing: `npm run lint` and `npm run build`.
 
 ## Keeping it smooth
@@ -493,12 +570,12 @@ These rules keep it that way:
 - **Splash never shows.** Before onboarding, `/` is the landing page. After
   it, the `index` (Discover) route outranks the `/` Splash route, so `/` shows
   Discover directly. To show the splash, delete the `index` route in
-  `app/App.tsx`.
-- **Login can't succeed for new sign-ups.** The sign-up flow never collects a
-  password, so the local account store only has accounts added by hand. The
-  login screen itself works against stored accounts.
-- Theme (dark mode), notification and privacy toggles are stored but not
-  applied (muting a Duo does hide its badge).
+  `app/AppScreens.tsx`.
+- **Accounts live on this device.** Logging out and back in restores
+  everything, but only in the same browser: a new phone starts fresh. The
+  Privacy page says so.
+- Theme (dark mode), incognito, read receipts and the notification toggles are
+  stored but not applied yet (muting a Duo does hide its badge).
 - Reports stay on the device; nothing is sent anywhere.
 - Uploaded photos live in this browser's `localStorage` (about 5 MB per site;
   each photo is kept under ~350 KB). If it fills up, the upload says so and
@@ -522,4 +599,3 @@ These rules keep it that way:
 - **Media is demo media.** Tracks are synthesised with Web Audio and a
   "screening" is a canvas animation with a quiet synth score — there is no
   streaming, no external account and nothing licensed. The room says so.
-- Fonts load from Google Fonts. Offline, the app falls back to system fonts.

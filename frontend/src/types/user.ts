@@ -56,11 +56,21 @@ export interface SignupDraft {
   photo: string | null;
 }
 
-/** A device-local account, as returned to the UI (never includes the password). */
+/**
+ * A student's account, keyed by their verified college email. It's opened when
+ * sign-up verifies the email, holds their profile once onboarding is done, and
+ * keeps everything else when they log out, so logging back in restores it.
+ */
 export interface AccountSummary {
   name: string;
   email: string;
   photo: string | null;
   profile: UserProfile | null;
+  /**
+   * What the student had when they last logged out (plan, matches, Duos,
+   * settings) as the app saved it, or null. Opaque here: the state layer
+   * validates it when it's restored.
+   */
+  progress: unknown;
   joined: number;
 }

@@ -69,7 +69,7 @@ export function StudyStep({ data, onPatch }: StudyStepProps) {
         index={0}
         hint={
           verified ? (
-            <span className="inline-flex items-center gap-1 text-emerald-600">
+            <span className="inline-flex items-center gap-1 text-emerald-700">
               <BadgeCheck className="h-3.5 w-3.5" aria-hidden /> Verified
             </span>
           ) : undefined
@@ -81,7 +81,7 @@ export function StudyStep({ data, onPatch }: StudyStepProps) {
           aria-expanded={collegeOpen}
           className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3.5 text-left transition-colors duration-200 hover:border-foreground/30"
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary-ink">
             <GraduationCap className="h-[1.1rem] w-[1.1rem]" aria-hidden />
           </span>
           <span className="min-w-0 flex-1">

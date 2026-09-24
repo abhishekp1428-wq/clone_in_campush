@@ -201,7 +201,7 @@ export function WrittenAnswer({
         onChange={(event) => setDraft(event.target.value.slice(0, OUR_QUESTION_ANSWER_LIMIT))}
         rows={4}
         placeholder="Your answer…"
-        className="mt-4 w-full resize-none rounded-[1.4rem] bg-white/95 px-4 py-3.5 text-[0.95rem] text-foreground outline-none placeholder:text-muted-foreground focus:ring-4 focus:ring-primary/30"
+        className="mt-4 w-full resize-none rounded-[1.4rem] bg-white/95 px-4 py-3.5 text-base text-foreground outline-none placeholder:text-muted-foreground focus:ring-4 focus:ring-primary/30"
       />
       <p className="mt-1.5 text-right text-xs tabular-nums text-white/50">
         {draft.length}/{OUR_QUESTION_ANSWER_LIMIT}

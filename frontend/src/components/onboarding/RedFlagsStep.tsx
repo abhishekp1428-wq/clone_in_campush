@@ -126,7 +126,7 @@ export function RedFlagsStep({ data, onPatch, labelledBy }: RedFlagsStepProps) {
       <div className="mt-4 flex min-h-[1.2rem] items-center justify-between gap-3">
         <p
           aria-live="polite"
-          className={hint ? "text-xs font-medium text-rose-500" : "text-xs text-muted-foreground"}
+          className={hint ? "text-xs font-medium text-destructive" : "text-xs text-muted-foreground"}
         >
           {hint || `${count} selected`}
         </p>

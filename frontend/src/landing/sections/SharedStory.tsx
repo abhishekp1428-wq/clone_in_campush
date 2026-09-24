@@ -75,7 +75,7 @@ function World({ person, side }: { person: Person; side: -1 | 1 }) {
           >
             {chip.shared && (
               // The overlap lights up: an opacity fade, so it stays on the compositor.
-              <motion.span variants={highlight} className="absolute inset-0 rounded-full gradient-rose" aria-hidden />
+              <motion.span variants={highlight} className="absolute inset-0 rounded-full gradient-rose-deep" aria-hidden />
             )}
             <span className={cn("relative", chip.shared && "text-white")}>
               {chip.label}
@@ -121,7 +121,8 @@ export function SharedStory() {
         <motion.div
           initial="apart"
           whileInView="together"
-          viewport={{ once: true, amount: 0.3 }}
+          // Stacked on a phone this block is tall; start as soon as its top shows.
+          viewport={{ once: true, amount: 0.15 }}
           className="mt-12 grid items-center gap-5 sm:mt-16 sm:gap-6 lg:grid-cols-[1fr_minmax(15rem,17rem)_1fr] lg:gap-8"
         >
           <World person={viewer} side={-1} />
@@ -141,7 +142,7 @@ export function SharedStory() {
             <motion.div variants={centerItem(shared.length + 1)} className="mt-5">
               <p className="font-display text-[1.35rem] leading-tight">That's your conversation starter.</p>
               <p className="mx-auto mt-3 inline-flex max-w-[16rem] items-start gap-2 rounded-2xl rounded-bl-md bg-primary/10 px-4 py-2.5 text-left text-sm text-foreground/85">
-                <MessageCircle className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
+                <MessageCircle className="mt-0.5 h-4 w-4 shrink-0 text-primary-ink" aria-hidden />
                 “Okay, best coffee on campus. Go.”
               </p>
             </motion.div>

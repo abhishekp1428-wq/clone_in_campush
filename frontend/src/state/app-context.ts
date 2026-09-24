@@ -32,16 +32,23 @@ export interface AppContextValue {
   settings: AppSettings;
   plan: PlanId | null;
   signupDraft: SignupDraft | null;
+  /** The signed-in student's verified college email, when there is one. */
+  accountEmail: string | null;
   /** Records the chosen plan and refills likes (demo: no payment). */
   choosePlan(planId: PlanId): void;
   completeOnboarding(user: UserProfile): void;
   updateCurrentUser(patch: Partial<UserProfile>): void;
   updateSettings(patch: Partial<AppSettings>): void;
-  /** Signs in with a local account; resolves null when none matches. */
-  loginAccount(email: string, password: string): Promise<AccountSummary | null>;
-  /** Remembers the verified college email for onboarding. */
+  /**
+   * Once a one-time code has proven the email: restores that student's account
+   * (profile, plan, matches, Duos). Resolves null when the email has no account yet.
+   */
+  logInWithVerifiedEmail(email: string): Promise<AccountSummary | null>;
+  /** Opens the account for a verified college email and carries it into onboarding. */
   beginVerifiedSignup(email: string): void;
-  /** Clears everything on this device except local accounts. */
+  /** Keeps everything with the student's account, then signs them out of this device. */
+  logOut(): void;
+  /** Erases everything on this device, saved accounts included. */
   resetDemo(): void;
   /** Developer reset: discovery history, matches, Duos and filters; likes refill. */
   resetDiscoveryDemo(): void;
@@ -63,6 +70,8 @@ export interface AppContextValue {
   /** Hides a reported profile from discovery. */
   hideProfile(profileId: ProfileId): void;
   blockProfile(profileId: ProfileId): void;
+  /** Lets a blocked student back into discovery (their old Duo stays ended). */
+  unblockProfile(profileId: ProfileId): void;
 
   // Duos
   duos: readonly Duo[];

@@ -9,9 +9,9 @@ import type { Confession } from "@/types";
 
 /** Monogram colours; each handle always gets the same one. */
 const TONES = [
-  "bg-primary/12 text-primary",
+  "bg-primary/12 text-primary-ink",
   "bg-plum/12 text-plum",
-  "bg-gold/20 text-gold",
+  "bg-gold/20 text-gold-ink",
 ] as const;
 
 interface ConfessionCardProps {
@@ -92,7 +92,7 @@ export const ConfessionCard = memo(function ConfessionCard({
           <span
             className={cn(
               "text-sm tabular-nums",
-              lovedByMe ? "font-semibold text-primary" : "text-muted-foreground",
+              lovedByMe ? "font-semibold text-primary-ink" : "text-muted-foreground",
             )}
           >
             {loves}

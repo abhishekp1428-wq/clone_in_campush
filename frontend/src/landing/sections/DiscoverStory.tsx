@@ -47,7 +47,7 @@ export function DiscoverStory() {
             {POINTS.map((point, i) => (
               <li key={point}>
                 <Reveal delay={0.1 + i * 0.08} y={12} className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/12 text-primary">
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/12 text-primary-ink">
                     <Check className="h-3.5 w-3.5" aria-hidden />
                   </span>
                   <span className="text-foreground/85">{point}</span>

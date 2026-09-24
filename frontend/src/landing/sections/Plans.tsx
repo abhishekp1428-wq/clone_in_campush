@@ -39,7 +39,7 @@ export function Plans() {
                 )}
               >
                 {plan.badge && (
-                  <span className="absolute right-5 top-5 rounded-full bg-primary/10 px-2.5 py-1 text-[0.68rem] font-semibold text-primary">
+                  <span className="absolute right-5 top-5 rounded-full bg-primary/10 px-2.5 py-1 text-[0.68rem] font-semibold text-primary-ink">
                     {plan.badge}
                   </span>
                 )}
@@ -48,7 +48,7 @@ export function Plans() {
                   <span className="font-display text-[2.8rem] leading-none tracking-tight">{amount}</span>
                   <span className="text-sm text-muted-foreground">{period}</span>
                 </p>
-                <p className="mt-3 text-sm font-semibold text-primary">{plan.quota}</p>
+                <p className="mt-3 text-sm font-semibold text-primary-ink">{plan.quota}</p>
                 <p className="mt-2 leading-relaxed text-muted-foreground">{plan.tagline}</p>
               </motion.li>
             );

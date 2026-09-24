@@ -19,6 +19,9 @@ import { facePhoto, lifestylePhoto } from "./demoPhotos";
 /**
  * Authoring shape. Literal types make a typo in any answer fail compilation;
  * photos come from `faceImage` (main photo) plus `lifestyleSeeds`.
+ * `faceImage` is a pravatar.cc image number: pick one whose person plausibly
+ * is this student (their gender, college age), and never one already used by
+ * another student or by the demo photo pools in demoPhotos.ts.
  */
 interface ProfileSeed {
   id: string;
@@ -177,7 +180,7 @@ export const PROFILES: readonly DiscoveryProfile[] = [
     firstHangout: ["Sports / game", "Food hunt"],
     verified: true,
     likesUser: true,
-    faceImage: 33,
+    faceImage: 14,
     lifestyleSeeds: [1, 2, 3],
   }),
   defineProfile({
@@ -357,7 +360,7 @@ export const PROFILES: readonly DiscoveryProfile[] = [
     firstHangout: ["Watch a movie", "Campus event"],
     verified: true,
     likesUser: false,
-    faceImage: 15,
+    faceImage: 8,
     lifestyleSeeds: [1, 2],
   }),
   defineProfile({
@@ -417,7 +420,7 @@ export const PROFILES: readonly DiscoveryProfile[] = [
     firstHangout: ["Try something new", "Campus walk"],
     verified: false,
     likesUser: false,
-    faceImage: 31,
+    faceImage: 53,
     lifestyleSeeds: [1, 2, 3],
   }),
   defineProfile({
@@ -477,7 +480,7 @@ export const PROFILES: readonly DiscoveryProfile[] = [
     firstHangout: ["Coffee & conversation", "Food hunt"],
     verified: true,
     likesUser: false,
-    faceImage: 18,
+    faceImage: 59,
     lifestyleSeeds: [1, 2, 3],
   }),
 ];

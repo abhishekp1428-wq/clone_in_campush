@@ -62,9 +62,15 @@ on the page; it is designed for phones (360–430 px wide).
   invites you somewhere.
 - **Likes:** the Free plan has 7 likes a week; passing and browsing are free.
   At zero you can keep browsing; Profile → Likes & plan switches plans (no payment).
-- **Start over:** Profile → Settings → **Reset demo & sign out**, or the small
-  **Developer: reset discovery demo** link to keep your profile and clear only
-  likes, matches, Duos and filters.
+- **Log out and back in:** Profile → Settings → **Log out** keeps everything
+  with your account. **Log in** takes your college email and the code
+  (`123456`), no password, and brings back your profile, plan, matches and Duos.
+  Accounts live in this browser, so another device starts fresh.
+- **Help, Privacy and Community guidelines** are in Settings, on the landing
+  page's footer, and linked from the sign-up screens.
+- **Start over:** Settings → Developer → **erase all demo data** (everything on
+  this device, accounts included), or **reset discovery demo** to keep your
+  profile and clear only likes, matches, Duos and filters.
 
 ## Scripts
 

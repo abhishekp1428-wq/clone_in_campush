@@ -30,7 +30,7 @@ export function SectionHeader({
   return (
     <div className={cn(center && "mx-auto text-center", "max-w-3xl", className)}>
       <Reveal y={12}>
-        <p className={cn(TYPE.eyebrow, dark ? "text-primary/90" : "text-primary")}>{eyebrow}</p>
+        <p className={cn(TYPE.eyebrow, dark ? "text-[hsl(350_85%_78%)]" : "text-primary-ink")}>{eyebrow}</p>
       </Reveal>
       <Headline
         id={titleId}

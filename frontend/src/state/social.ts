@@ -197,6 +197,21 @@ export function applyBlock(state: SocialState, profileId: ProfileId): SocialStat
   };
 }
 
+/**
+ * Takes back a block. They start over: back in discovery as someone new, with
+ * any like or pass forgotten. The Duo a block ended doesn't come back.
+ */
+export function applyUnblock(state: SocialState, profileId: ProfileId): SocialState {
+  if (!state.blockedIds.includes(profileId)) return state;
+  const other = (id: ProfileId) => id !== profileId;
+  return {
+    ...state,
+    blockedIds: state.blockedIds.filter(other),
+    likedIds: state.likedIds.filter(other),
+    passedIds: state.passedIds.filter(other),
+  };
+}
+
 // --------------------------------------------------------------------- duos
 
 /** Ends a Duo. Both people lose its conversation, rooms and moments. */

@@ -71,7 +71,7 @@ export function ReportFlow({ name, onBlock, onDone }: ReportFlowProps) {
             value={detail}
             onChange={(event) => setDetail(event.target.value.slice(0, DETAIL_LIMIT))}
             rows={4}
-            className="mt-2 w-full resize-none rounded-2xl border border-border bg-card px-4 py-3 text-sm outline-none focus:border-foreground/40"
+            className="mt-2 w-full resize-none rounded-2xl border border-border bg-card px-4 py-3 text-base outline-none focus:border-foreground/40"
           />
           <div className="mt-4 flex gap-2">
             <button

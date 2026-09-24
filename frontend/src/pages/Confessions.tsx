@@ -91,7 +91,7 @@ export default function Confessions() {
             )}
           </span>
         </span>
-        <PenLine className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+        <PenLine className="h-4 w-4 shrink-0 text-primary-ink" aria-hidden />
       </motion.button>
 
       <div className="mt-5 flex gap-2" role="group" aria-label="Show">

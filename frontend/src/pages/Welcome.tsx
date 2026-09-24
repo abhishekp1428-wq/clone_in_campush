@@ -1,13 +1,60 @@
 import { motion, useReducedMotion, type MotionProps } from "framer-motion";
-import { ArrowRight, Mail } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { ArrowRight, Heart, Mail } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { Logo } from "@/components/brand/Logo";
+import { Photo } from "@/components/ui/Photo";
 import { CAMPUS_LABEL } from "@/config/campus";
+import { profileRepository } from "@/services";
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 
 type Entrance = Pick<MotionProps, "initial" | "animate" | "transition">;
+
+/** Three students from the campus, fanned like a hand of cards. */
+const FAN = [
+  { id: "cc-aarushi", rotate: -9, x: "-58%", y: 10 },
+  { id: "cc-kabir", rotate: 0, x: "0%", y: -6 },
+  { id: "cc-tara", rotate: 9, x: "58%", y: 10 },
+] as const;
+
+/**
+ * Real people from the campus, not an illustration. The cards size themselves
+ * to the space the screen has (container query units), so a short phone gets
+ * a smaller fan instead of a squeezed layout, and a very short one none.
+ */
+function CampusFan({ reduce }: { reduce: boolean }) {
+  const cards = FAN.flatMap((card) => {
+    const profile = profileRepository.getById(card.id);
+    return profile ? [{ ...card, profile }] : [];
+  });
+  return (
+    <div className="hide-when-short relative flex h-full items-center justify-center" aria-hidden>
+      {cards.map(({ id, profile, rotate, x, y }, i) => (
+        <motion.div
+          key={id}
+          className="absolute aspect-[3/4] h-[min(12.5rem,80cqh)] overflow-hidden rounded-[1.4rem] bg-muted card-shadow ring-4 ring-background"
+          style={{ zIndex: i === 1 ? 2 : 1 }}
+          initial={reduce ? { opacity: 0, rotate, x, y } : { opacity: 0, rotate: 0, x: "0%", y: 30 }}
+          animate={{ opacity: 1, rotate, x, y }}
+          transition={{ duration: reduce ? 0.3 : 0.9, delay: reduce ? 0 : 0.2 + i * 0.08, ease: EASE }}
+        >
+          <Photo src={profile.photos[0]} alt="" frameClassName="h-full w-full" />
+        </motion.div>
+      ))}
+      <motion.span
+        // Centred on the middle card's bottom edge: half its height below the
+        // middle, less the 6px it's lifted, less half the badge.
+        className="absolute bottom-[calc(50%_-_min(6.25rem,40cqh)_-_1rem)] z-10 flex h-11 w-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_10px_24px_-8px_hsl(var(--primary)/0.7)] ring-4 ring-background"
+        initial={{ opacity: 0, scale: reduce ? 1 : 0.4 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.5, delay: reduce ? 0 : 0.75, ease: EASE }}
+      >
+        <Heart className="h-5 w-5 fill-current" />
+      </motion.span>
+    </div>
+  );
+}
 
 export default function Welcome() {
   const navigate = useNavigate();
@@ -30,22 +77,17 @@ export default function Welcome() {
 
   return (
     <div className="relative min-h-app overflow-hidden bg-background">
-      {/* editorial background — warm cream with a soft atmospheric drift */}
+      {/* Editorial background: warm cream, soft light. Radial glows rather than
+          big blurs, which cost a phone a repaint every frame they move. */}
       <div className="pointer-events-none absolute inset-0" aria-hidden>
-        <motion.div
-          className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-primary/15 blur-3xl"
-          animate={reduce ? undefined : { x: [0, 14, 0], y: [0, -10, 0] }}
-          transition={{ duration: 18, repeat: Infinity, ease: "easeInOut" }}
-        />
-        <motion.div
-          className="absolute -left-20 top-1/3 h-64 w-64 rounded-full bg-plum/10 blur-3xl"
-          animate={reduce ? undefined : { x: [0, -12, 0], y: [0, 8, 0] }}
-          transition={{ duration: 22, repeat: Infinity, ease: "easeInOut" }}
-        />
+        <div className="glow absolute -right-32 -top-32 h-96 w-96 text-primary/25" />
+        <div className="glow absolute -left-28 top-1/4 h-80 w-80 text-plum/15" />
         <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-accent/40 to-transparent" />
       </div>
 
-      <div className="relative mx-auto flex min-h-app w-full max-w-md flex-col px-6 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(1.75rem,env(safe-area-inset-bottom))]">
+      {/* A grid, not a flex column: its middle row gets a definite height,
+          which the photo fan sizes itself from. */}
+      <div className="relative mx-auto grid min-h-app w-full max-w-md grid-rows-[auto_minmax(0,1fr)_auto] px-6 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(1.75rem,env(safe-area-inset-bottom))]">
         {/* Branding */}
         <motion.div
           initial={{ opacity: 0, y: 8 }}
@@ -55,7 +97,12 @@ export default function Welcome() {
           <Logo />
         </motion.div>
 
-        <div className="mt-auto">
+        {/* The space between the logo and the words: students from the campus. */}
+        <div className="min-h-0 py-6 [container-type:size]">
+          <CampusFan reduce={Boolean(reduce)} />
+        </div>
+
+        <div>
           {/* Positioning pill */}
           <motion.span
             {...enter(0.25)}
@@ -99,7 +146,7 @@ export default function Welcome() {
             {...enter(0.8)}
             className="mt-3.5 flex items-center gap-1.5 text-xs text-muted-foreground"
           >
-            <Mail className="h-3.5 w-3.5 shrink-0 text-primary/70" aria-hidden />
+            <Mail className="h-3.5 w-3.5 shrink-0 text-primary-ink" aria-hidden />
             College email required to join.
           </motion.p>
 
@@ -130,16 +177,16 @@ export default function Welcome() {
           {/* Legal */}
           <motion.p
             {...enter(1.1)}
-            className="mt-5 text-center text-[0.7rem] leading-relaxed text-muted-foreground/80"
+            className="mt-5 text-center text-[0.7rem] leading-relaxed text-muted-foreground"
           >
             By continuing, you agree to our{" "}
-            <span className="cursor-pointer underline underline-offset-2">
-              Terms
-            </span>{" "}
+            <Link to={ROUTES.guidelines} className="underline underline-offset-2 hover:text-foreground">
+              Community guidelines
+            </Link>{" "}
             and{" "}
-            <span className="cursor-pointer underline underline-offset-2">
-              Privacy Notice
-            </span>
+            <Link to={ROUTES.privacy} className="underline underline-offset-2 hover:text-foreground">
+              Privacy notice
+            </Link>
             .
           </motion.p>
         </div>
