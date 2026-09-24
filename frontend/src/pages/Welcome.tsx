@@ -1,0 +1,149 @@
+import { motion, useReducedMotion, type MotionProps } from "framer-motion";
+import { ArrowRight, Mail } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { ROUTES } from "@/app/routes";
+import { Logo } from "@/components/brand/Logo";
+import { CAMPUS_LABEL } from "@/config/campus";
+
+const EASE = [0.2, 0.8, 0.2, 1] as const;
+
+type Entrance = Pick<MotionProps, "initial" | "animate" | "transition">;
+
+export default function Welcome() {
+  const navigate = useNavigate();
+  const reduce = useReducedMotion();
+
+  // Entrance helpers — full fade-up sequence normally, simple fades if the
+  // user prefers reduced motion.
+  const enter = (delay: number): Entrance =>
+    reduce
+      ? {
+          initial: { opacity: 0 },
+          animate: { opacity: 1 },
+          transition: { duration: 0.3 },
+        }
+      : {
+          initial: { opacity: 0, y: 14 },
+          animate: { opacity: 1, y: 0 },
+          transition: { duration: 0.55, delay, ease: EASE },
+        };
+
+  return (
+    <div className="relative min-h-app overflow-hidden bg-background">
+      {/* editorial background — warm cream with a soft atmospheric drift */}
+      <div className="pointer-events-none absolute inset-0" aria-hidden>
+        <motion.div
+          className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-primary/15 blur-3xl"
+          animate={reduce ? undefined : { x: [0, 14, 0], y: [0, -10, 0] }}
+          transition={{ duration: 18, repeat: Infinity, ease: "easeInOut" }}
+        />
+        <motion.div
+          className="absolute -left-20 top-1/3 h-64 w-64 rounded-full bg-plum/10 blur-3xl"
+          animate={reduce ? undefined : { x: [0, -12, 0], y: [0, 8, 0] }}
+          transition={{ duration: 22, repeat: Infinity, ease: "easeInOut" }}
+        />
+        <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-accent/40 to-transparent" />
+      </div>
+
+      <div className="relative mx-auto flex min-h-app w-full max-w-md flex-col px-6 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(1.75rem,env(safe-area-inset-bottom))]">
+        {/* Branding */}
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: reduce ? 0 : 0.1, duration: 0.5, ease: EASE }}
+        >
+          <Logo />
+        </motion.div>
+
+        <div className="mt-auto">
+          {/* Positioning pill */}
+          <motion.span
+            {...enter(0.25)}
+            className="inline-flex items-center gap-2 rounded-full bg-card px-3 py-1.5 text-xs font-medium text-plum ring-1 ring-border"
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-primary" /> Built for{" "}
+            {CAMPUS_LABEL}
+          </motion.span>
+
+          {/* Headline */}
+          <h1 className="mt-5 font-display text-[2.55rem] leading-[1.06] tracking-tight text-balance">
+            <motion.span {...enter(0.4)} className="block">
+              Meet someone
+            </motion.span>
+            <motion.span
+              initial={
+                reduce ? { opacity: 0 } : { opacity: 0, y: 14, filter: "blur(8px)" }
+              }
+              animate={
+                reduce ? { opacity: 1 } : { opacity: 1, y: 0, filter: "blur(0px)" }
+              }
+              transition={{ duration: 0.7, delay: reduce ? 0 : 0.5, ease: EASE }}
+              className="block italic text-primary"
+            >
+              worth knowing.
+            </motion.span>
+          </h1>
+
+          {/* Supporting copy */}
+          <motion.div {...enter(0.65)}>
+            <p className="mt-5 max-w-sm text-[1.02rem] font-medium leading-snug text-foreground/80">
+              A more thoughtful way to meet people from your campus.
+            </p>
+            <p className="mt-1.5 text-[0.9rem] leading-relaxed text-muted-foreground">
+              Real students. Shared context. Better conversations.
+            </p>
+          </motion.div>
+
+          {/* Trust line */}
+          <motion.p
+            {...enter(0.8)}
+            className="mt-3.5 flex items-center gap-1.5 text-xs text-muted-foreground"
+          >
+            <Mail className="h-3.5 w-3.5 shrink-0 text-primary/70" aria-hidden />
+            College email required to join.
+          </motion.p>
+
+          {/* CTAs */}
+          <motion.div {...enter(0.95)} className="mt-9 flex flex-col gap-3">
+            <motion.button
+              type="button"
+              whileTap={reduce ? {} : { scale: 0.985 }}
+              onClick={() => navigate(ROUTES.signup)}
+              className="group flex w-full items-center justify-center gap-2 rounded-full bg-foreground py-4 text-sm font-semibold text-background transition-[filter] duration-200 hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            >
+              Join Campus Crush
+              <ArrowRight
+                className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                aria-hidden
+              />
+            </motion.button>
+            <button
+              type="button"
+              onClick={() => navigate(ROUTES.login)}
+              className="w-full rounded-full border border-border bg-card/60 py-4 text-sm font-medium text-muted-foreground transition-colors hover:bg-card hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background tap"
+            >
+              Already have an account?{" "}
+              <span className="font-semibold text-foreground">Log in</span>
+            </button>
+          </motion.div>
+
+          {/* Legal */}
+          <motion.p
+            {...enter(1.1)}
+            className="mt-5 text-center text-[0.7rem] leading-relaxed text-muted-foreground/80"
+          >
+            By continuing, you agree to our{" "}
+            <span className="cursor-pointer underline underline-offset-2">
+              Terms
+            </span>{" "}
+            and{" "}
+            <span className="cursor-pointer underline underline-offset-2">
+              Privacy Notice
+            </span>
+            .
+          </motion.p>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,484 @@
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowRight, ChevronDown, Heart } from "lucide-react";
+import { startTransition, useMemo, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
+import { duoPath, ROUTES } from "@/app/routes";
+import { LikesSheet, type LikesSheetMode } from "@/components/discovery/LikesSheet";
+import { LikesYouRail } from "@/components/discovery/LikesYouRail";
+import { MatchMoment } from "@/components/discovery/MatchMoment";
+import { ProfileDetail } from "@/components/discovery/ProfileDetail";
+import { DuoAvatars } from "@/components/duo/DuoAvatars";
+import { Verified } from "@/components/ui/Bits";
+import { EmptyState, Skeleton } from "@/components/ui/Feedback";
+import { Photo } from "@/components/ui/Photo";
+import { useToast } from "@/components/ui/use-toast";
+import { planFor } from "@/config/plans";
+import { useOverlayParam } from "@/hooks/useOverlayParam";
+import { useSimulatedLoad } from "@/hooks/useSimulatedLoad";
+import { formatListTime, formatShortDate } from "@/lib/date";
+import { peopleWhoLikeYou } from "@/lib/discovery";
+import { duoAttention, duoSummary, lastActivityTitle, matchSections } from "@/lib/duo";
+import { deriveSharedSignals } from "@/lib/sharedContext";
+import { cn } from "@/lib/utils";
+import { profileRepository } from "@/services";
+import { duoIdFor } from "@/state/social";
+import { useApp } from "@/state/useApp";
+import type { DiscoveryProfile, Duo, ProfileId } from "@/types";
+
+const LOAD_MS = 350;
+
+/** A Duo with its partner's profile (Duos whose profile is gone are skipped). */
+interface DuoItem {
+  duo: Duo;
+  profile: DiscoveryProfile;
+}
+
+function withProfiles(duos: readonly Duo[]): DuoItem[] {
+  return duos.flatMap((duo) => {
+    const profile = profileRepository.getById(duo.profileId);
+    return profile ? [{ duo, profile }] : [];
+  });
+}
+
+export default function Matches() {
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const {
+    duos,
+    currentUser,
+    plan,
+    preferences,
+    likedIds,
+    passedIds,
+    blockedIds,
+    likeQuota,
+    flags,
+    setFlag,
+    likeProfile,
+    passProfile,
+    hideProfile,
+    blockProfile,
+  } = useApp();
+  const loading = useSimulatedLoad("matches", LOAD_MS);
+  const [pastOpen, setPastOpen] = useState(false);
+  const [viewId, openView, closeView] = useOverlayParam("view");
+  const [match, setMatch] = useState<DiscoveryProfile | null>(null);
+  const [likesSheet, setLikesSheet] = useState<LikesSheetMode | null>(null);
+  const outOfLikes = likeQuota.remaining <= 0;
+
+  // Anyone decided on (liked, passed, blocked) or already matched is no longer waiting.
+  const excluded = useMemo(
+    () =>
+      new Set<ProfileId>([
+        ...likedIds,
+        ...passedIds,
+        ...blockedIds,
+        ...duos.map((duo) => duo.profileId),
+      ]),
+    [likedIds, passedIds, blockedIds, duos],
+  );
+  const likesYou = useMemo(
+    () => peopleWhoLikeYou(profileRepository.list(), excluded, preferences.genderPref),
+    [excluded, preferences.genderPref],
+  );
+
+  const sections = useMemo(() => {
+    const raw = matchSections(duos);
+    return {
+      newMatches: withProfiles(raw.newMatches),
+      activeDuos: withProfiles(raw.activeDuos),
+      conversations: withProfiles(raw.conversations),
+      past: withProfiles(raw.past),
+    };
+  }, [duos]);
+
+  const viewed = viewId ? (profileRepository.getById(viewId) ?? null) : null;
+  const viewedDecided = viewed ? excluded.has(viewed.id) : true;
+  const viewedSignals = useMemo(
+    () => (viewed ? deriveSharedSignals(currentUser, viewed) : []),
+    [viewed, currentUser],
+  );
+  const matchSignals = useMemo(
+    () => (match ? deriveSharedSignals(currentUser, match) : []),
+    [match, currentUser],
+  );
+  const open = (duo: Duo) => navigate(duoPath(duo.id));
+  const total = duos.length;
+
+  // Liking someone back from here is a match straight away: they already said yes.
+  const likeBack = (profile: DiscoveryProfile) => {
+    if (outOfLikes) {
+      setLikesSheet("blocked");
+      return;
+    }
+    closeView();
+    startTransition(() => {
+      const outcome = likeProfile(profile);
+      if (outcome === "matched") {
+        setMatch(profile);
+        setFlag("firstMatchSeen");
+      } else if (outcome === "noLikes") {
+        setLikesSheet("blocked");
+      }
+    });
+  };
+
+  return (
+    <div className="px-4 pt-[max(1.5rem,env(safe-area-inset-top))]">
+      <h1 className="font-display text-[1.75rem] leading-none">Matches</h1>
+      <p className="mt-1.5 text-xs text-muted-foreground">People you've connected with.</p>
+
+      {!loading && (
+        <LikesYouRail profiles={likesYou} onOpen={(profile) => openView(profile.id)} />
+      )}
+
+      {loading ? (
+        <MatchesSkeleton />
+      ) : total === 0 ? (
+        <div className={likesYou.length > 0 ? "mt-8" : "mt-10"}>
+          <EmptyState
+            icon={Heart}
+            title="No matches yet."
+            body={
+              likesYou.length > 0
+                ? "Like someone above back and you'll meet here, with a Duo to do something together."
+                : "When you and someone both like each other, you'll meet here, with a Duo to do something together."
+            }
+            action={
+              <button
+                type="button"
+                onClick={() => navigate(ROUTES.discover)}
+                className="min-h-11 rounded-full bg-foreground px-5 text-sm font-semibold text-background tap"
+              >
+                Start discovering
+              </button>
+            }
+          />
+        </div>
+      ) : (
+        <>
+          {sections.newMatches.length > 0 && (
+            <Section title="New matches" count={sections.newMatches.length}>
+              <ul className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-2">
+                {sections.newMatches.map((item, i) => (
+                  <motion.li
+                    key={item.duo.id}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: i * 0.05 }}
+                    className="shrink-0"
+                  >
+                    <NewMatchCard item={item} insight={topSentence(currentUser, item.profile)} onOpen={open} />
+                  </motion.li>
+                ))}
+              </ul>
+            </Section>
+          )}
+
+          {sections.activeDuos.length > 0 && (
+            <Section title="Active Duos" count={sections.activeDuos.length}>
+              <ul className="space-y-2.5">
+                {sections.activeDuos.map((item) => (
+                  <li key={item.duo.id}>
+                    <ActiveDuoCard
+                      item={item}
+                      viewerPhoto={currentUser?.photos[0]}
+                      onOpen={open}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
+
+          {sections.conversations.length > 0 && (
+            <Section title="Conversations" count={sections.conversations.length}>
+              <ul className="-mx-2">
+                {sections.conversations.map((item) => (
+                  <li key={item.duo.id}>
+                    <ConversationRow item={item} onOpen={open} />
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
+
+          {sections.past.length > 0 && (
+            <section className="mt-8 border-t border-border pt-3">
+              <button
+                type="button"
+                onClick={() => setPastOpen((isOpen) => !isOpen)}
+                aria-expanded={pastOpen}
+                className="flex min-h-11 w-full items-center justify-between text-left"
+              >
+                <span className="text-[0.7rem] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Past matches · {sections.past.length}
+                </span>
+                <ChevronDown
+                  className={cn(
+                    "h-4 w-4 text-muted-foreground transition-transform",
+                    pastOpen && "rotate-180",
+                  )}
+                  aria-hidden
+                />
+              </button>
+              <AnimatePresence initial={false}>
+                {pastOpen && (
+                  <motion.ul
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    className="overflow-hidden"
+                  >
+                    {sections.past.map((item) => (
+                      <li key={item.duo.id}>
+                        <button
+                          type="button"
+                          onClick={() => openView(item.profile.id)}
+                          className="flex min-h-14 w-full items-center gap-3 rounded-2xl px-1 py-2 text-left transition hover:bg-card"
+                        >
+                          <Photo
+                            src={item.profile.photos[0]}
+                            alt=""
+                            frameClassName="h-10 w-10 shrink-0 rounded-full opacity-70 grayscale"
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-medium text-foreground/75">
+                              {item.profile.name}
+                            </span>
+                            <span className="block text-xs text-muted-foreground">
+                              Unmatched
+                              {item.duo.endedAt ? ` · ${formatShortDate(item.duo.endedAt)}` : ""}
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </motion.ul>
+                )}
+              </AnimatePresence>
+            </section>
+          )}
+          <div className="h-4" />
+        </>
+      )}
+
+      <ProfileDetail
+        open={viewId !== null}
+        profile={viewed}
+        signals={viewedSignals}
+        // Someone who likes you and is still waiting gets Pass / Like;
+        // past matches are read-only.
+        actions={!viewedDecided}
+        outOfLikes={outOfLikes}
+        onClose={closeView}
+        onPass={() => {
+          if (!viewed) return;
+          closeView();
+          startTransition(() => passProfile(viewed));
+        }}
+        onLike={() => viewed && likeBack(viewed)}
+        onReported={() => {
+          if (!viewed) return;
+          hideProfile(viewed.id);
+          closeView();
+        }}
+        onBlocked={() => {
+          if (!viewed) return;
+          blockProfile(viewed.id);
+          closeView();
+          toast({ title: `${viewed.name} is blocked` });
+        }}
+      />
+      <LikesSheet
+        mode={likesSheet}
+        quota={likeQuota}
+        plan={planFor(plan)}
+        onClose={() => setLikesSheet(null)}
+      />
+      <MatchMoment
+        profile={match}
+        viewerPhoto={currentUser?.photos[0]}
+        viewerName={currentUser?.name ?? ""}
+        signals={matchSignals}
+        firstMatch={!flags.firstMatchSeen}
+        onKeepDiscovering={() => setMatch(null)}
+        onStartDuo={() => {
+          if (!match) return;
+          navigate(duoPath(duoIdFor(match.id)), { state: { fromMatch: true } });
+        }}
+      />
+    </div>
+  );
+}
+
+function topSentence(
+  viewer: Parameters<typeof deriveSharedSignals>[0],
+  profile: DiscoveryProfile,
+): string {
+  const [top] = deriveSharedSignals(viewer, profile);
+  return top ? top.sentence : "You both said yes.";
+}
+
+function Section({ title, count, children }: { title: string; count: number; children: ReactNode }) {
+  return (
+    <section className="mt-7">
+      <h2 className="mb-3 flex items-center gap-2 text-[0.7rem] font-semibold uppercase tracking-wider text-muted-foreground">
+        {title}
+        <span className="rounded-full bg-muted px-1.5 py-px text-[0.62rem] text-foreground/60">
+          {count}
+        </span>
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function NewMatchCard({
+  item: { duo, profile },
+  insight,
+  onOpen,
+}: {
+  item: DuoItem;
+  insight: string;
+  onOpen: (duo: Duo) => void;
+}) {
+  const { isNew } = duoAttention(duo);
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(duo)}
+      aria-label={`${profile.name}, ${profile.age}. ${insight} Open Duo`}
+      className="relative block h-52 w-40 overflow-hidden rounded-[1.4rem] text-left card-shadow ring-1 ring-black/5 tap"
+    >
+      <Photo src={profile.photos[0]} alt="" frameClassName="absolute inset-0" />
+      <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+      {isNew && (
+        <span className="absolute left-2.5 top-2.5 rounded-full bg-primary px-2 py-0.5 text-[0.6rem] font-bold uppercase tracking-wider text-primary-foreground">
+          New
+        </span>
+      )}
+      <span className="absolute inset-x-0 bottom-0 p-3 text-white">
+        <span className="flex items-baseline gap-1">
+          <span className="truncate font-display text-lg leading-tight">{profile.name},</span>
+          <span className="text-sm text-white/90">{profile.age}</span>
+        </span>
+        <span className="mt-0.5 line-clamp-2 block text-[0.7rem] leading-snug text-white/80">
+          {insight}
+        </span>
+        <span className="mt-2 inline-flex items-center gap-1 text-[0.72rem] font-semibold">
+          Open Duo <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function ActiveDuoCard({
+  item: { duo, profile },
+  viewerPhoto,
+  onOpen,
+}: {
+  item: DuoItem;
+  viewerPhoto: string | undefined;
+  onOpen: (duo: Duo) => void;
+}) {
+  const summary = duoSummary(duo, profile.name);
+  const last = lastActivityTitle(duo);
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(duo)}
+      className="duo-card-surface flex w-full items-center gap-3.5 rounded-[1.4rem] p-4 text-left ring-1 ring-primary/10 transition hover:ring-primary/25 tap"
+    >
+      <DuoAvatars
+        partnerPhoto={profile.photos[0]}
+        partnerName={profile.name}
+        viewerPhoto={viewerPhoto}
+        size={46}
+        overlap={14}
+        ringClassName="ring-card"
+      />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2">
+          <span className="truncate font-display text-[1.08rem] leading-tight">
+            {profile.name} &amp; You
+          </span>
+          {summary.flag && !duo.muted && (
+            <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-[0.6rem] font-bold text-primary-foreground">
+              {summary.text}
+            </span>
+          )}
+        </span>
+        <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+          {summary.flag
+            ? `Your Duo · ${duo.moments.length} shared ${duo.moments.length === 1 ? "moment" : "moments"}`
+            : summary.text}
+          {last ? ` · ${last}` : ""}
+        </span>
+        <span className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-primary">
+          Continue Duo <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function ConversationRow({
+  item: { duo, profile },
+  onOpen,
+}: {
+  item: DuoItem;
+  onOpen: (duo: Duo) => void;
+}) {
+  const last = duo.messages[duo.messages.length - 1];
+  const unread = duoAttention(duo).unreadMessages > 0 && !duo.muted;
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(duo)}
+      className="flex min-h-16 w-full items-center gap-3 rounded-2xl px-2 py-2.5 text-left transition hover:bg-card"
+    >
+      <Photo src={profile.photos[0]} alt="" frameClassName="h-[3.25rem] w-[3.25rem] shrink-0 rounded-full" />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-1.5">
+          <span className={cn("truncate", unread ? "font-semibold" : "font-medium")}>
+            {profile.name}
+          </span>
+          {profile.verified && <Verified size={13} />}
+          {last && (
+            <span className="ml-auto shrink-0 text-[0.7rem] text-muted-foreground">
+              {formatListTime(last.time)}
+            </span>
+          )}
+        </span>
+        <span className="mt-0.5 flex items-center gap-2">
+          <span
+            className={cn(
+              "min-w-0 flex-1 truncate text-sm",
+              unread ? "font-medium text-foreground" : "text-muted-foreground",
+            )}
+          >
+            {last?.from === "me" ? "You: " : ""}
+            {last?.text}
+          </span>
+          {unread && <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-primary" aria-label="Unread" />}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function MatchesSkeleton() {
+  return (
+    <div className="mt-7" role="status" aria-label="Loading matches">
+      <Skeleton className="h-3 w-24 rounded-full" />
+      <div className="mt-3 flex gap-3">
+        <Skeleton className="h-52 w-40 rounded-[1.4rem]" />
+        <Skeleton className="h-52 w-40 rounded-[1.4rem]" />
+      </div>
+      <Skeleton className="mt-8 h-3 w-24 rounded-full" />
+      <Skeleton className="mt-3 h-24 w-full rounded-[1.4rem]" />
+    </div>
+  );
+}

@@ -1,0 +1,361 @@
+/*
+ * Fonts are served from this site (public/fonts), not Google Fonts: no
+ * render-blocking stylesheet from another domain, the files the first screen
+ * needs are preloaded in index.html, and the app keeps its type offline.
+ * Each file is a variable font (weights as a range; Fraunces also has an
+ * optical-size axis), split like Google splits them: Latin, and extended Latin
+ * — which a browser only downloads when a character needs it (₹ is one).
+ * Fraunces and Inter are both under the SIL Open Font License.
+ */
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url(/fonts/fraunces-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url(/fonts/fraunces-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-style: italic;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url(/fonts/fraunces-italic-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-style: italic;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url(/fonts/fraunces-italic-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url(/fonts/inter-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url(/fonts/inter-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 36 38% 97%;
+    --foreground: 280 22% 13%;
+    --card: 36 44% 99%;
+    --card-foreground: 280 22% 13%;
+    --popover: 36 44% 99%;
+    --popover-foreground: 280 22% 13%;
+    --primary: 350 78% 63%;
+    --primary-foreground: 36 60% 99%;
+    --secondary: 280 18% 95%;
+    --secondary-foreground: 280 22% 18%;
+    --muted: 33 28% 94%;
+    --muted-foreground: 280 10% 44%;
+    --accent: 285 26% 95%;
+    --accent-foreground: 280 22% 20%;
+    --destructive: 350 78% 63%;
+    --destructive-foreground: 36 60% 99%;
+    --border: 33 26% 90%;
+    --input: 33 26% 90%;
+    --ring: 350 78% 63%;
+    --gold: 38 72% 56%;
+    --plum: 276 30% 40%;
+    --radius: 1.1rem;
+    --font-heading: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    --font-body: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    --font-display: 'Fraunces', ui-serif, Georgia, serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    /* Height of the app screen: the viewport on phones, the phone card on wider
+       screens. Size screens with the `*-app` utilities, never dvh/vh. */
+    --app-h: 100dvh;
+    /* Page around the phone card on wider screens. */
+    --canvas: 30 22% 96.5%;
+  }
+
+  .dark {
+    --background: 280 22% 9%;
+    --foreground: 36 40% 96%;
+    --card: 280 22% 12%;
+    --card-foreground: 36 40% 96%;
+    --popover: 280 22% 12%;
+    --popover-foreground: 36 40% 96%;
+    --primary: 350 78% 66%;
+    --primary-foreground: 280 22% 12%;
+    --secondary: 280 18% 18%;
+    --secondary-foreground: 36 40% 96%;
+    --muted: 280 16% 18%;
+    --muted-foreground: 36 20% 70%;
+    --accent: 285 22% 20%;
+    --accent-foreground: 36 40% 96%;
+    --border: 280 16% 22%;
+    --input: 280 16% 22%;
+    --ring: 350 78% 66%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html { -webkit-tap-highlight-color: transparent; }
+  body {
+    @apply bg-background text-foreground font-body antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection { background: hsl(var(--primary) / 0.22); }
+}
+
+@layer components {
+  /* Mobile-only app shell (see MobileFrame.tsx). On phones the frame is simply
+     the page; clipping x-overflow keeps a card being swiped from widening it. */
+  .mobile-frame {
+    position: relative;
+    width: 100%;
+    max-width: 430px;
+    min-height: var(--app-h);
+    margin-inline: auto;
+    overflow-x: clip;
+  }
+
+  /* Wider than the largest supported phone: show the same mobile UI as a
+     375×667 phone screen centred on the page (shrinking to fit short windows).
+     The transform makes the card the containing block for position:fixed UI
+     (bottom nav, sheets, modals, toasts), and the inner scroller takes over page
+     scrolling so that UI stays pinned. */
+  @media (min-width: 431px) {
+    .mobile-canvas {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100dvh;
+      overflow: hidden;
+      background: hsl(var(--canvas));
+    }
+    .mobile-frame {
+      --app-h: min(667px, calc(100dvh - 32px));
+      flex: none;
+      width: 375px;
+      height: var(--app-h);
+      min-height: 0;
+      margin: 0;
+      overflow: hidden;
+      border-radius: 12px;
+      transform: translateZ(0);
+      background: hsl(var(--background));
+      box-shadow:
+        0 0 0 1px hsl(218 11% 85%),
+        0 2px 10px hsl(0 0% 0% / 0.1);
+    }
+    .mobile-frame-scroll {
+      height: 100%;
+      overflow-x: hidden;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: none;
+    }
+    .mobile-frame-scroll::-webkit-scrollbar { display: none; }
+  }
+}
+
+@layer utilities {
+  /* App-screen heights (see --app-h): the viewport on phones, the phone card on
+     wider screens. Use these for screen sizing, never dvh/vh/screen units. */
+  .h-app { height: var(--app-h); }
+  .h-app-52 { height: calc(var(--app-h) * 0.52); }
+  .min-h-app { min-height: var(--app-h); }
+  .max-h-app { max-height: var(--app-h); }
+  .max-h-app-52 { max-height: calc(var(--app-h) * 0.52); }
+  .max-h-app-88 { max-height: calc(var(--app-h) * 0.88); }
+  .max-h-app-92 { max-height: calc(var(--app-h) * 0.92); }
+  /* A tab screen minus the space AppShell reserves for its floating nav. */
+  .min-h-app-tab { min-height: calc(var(--app-h) - 6rem - env(safe-area-inset-bottom)); }
+
+  .font-display { font-family: var(--font-display); }
+  .text-balance { text-wrap: balance; }
+
+  /* The floating nav. Nearly opaque rather than a live backdrop blur: a blur
+     over scrolling content is re-rendered every frame and makes scrolling
+     stutter on mid-range phones. */
+  .glass {
+    background: hsl(var(--card) / 0.96);
+  }
+
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+  /* Loading shimmer: a highlight band that slides with `transform`, so it runs
+     on the compositor instead of repainting the element every frame.
+     `contain: paint` clips the band and anchors it to this element. */
+  .shimmer {
+    background-color: hsl(var(--muted));
+    contain: paint;
+  }
+  .shimmer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 30%, hsl(0 0% 100% / 0.42) 50%, transparent 70%);
+    transform: translateX(-100%);
+    animation: shimmer 1.4s ease-in-out infinite;
+  }
+
+  /* A soft glow in the current text colour (e.g. `glow text-primary/40`). A
+     radial gradient looks like a blurred blob but costs nothing to animate. */
+  .glow { background: radial-gradient(closest-side, currentColor 30%, transparent); }
+
+  .card-shadow { box-shadow: 0 1px 2px hsl(280 22% 13% / 0.04), 0 18px 40px -12px hsl(280 22% 13% / 0.18); }
+  .soft-shadow { box-shadow: 0 1px 2px hsl(280 22% 13% / 0.04), 0 8px 24px -10px hsl(280 22% 13% / 0.12); }
+
+  .gradient-ink { background: linear-gradient(160deg, hsl(280 22% 13%), hsl(285 28% 20%)); }
+  /* Duo: the same palette, warmer and a little more intimate than Discover. */
+  .duo-atmosphere {
+    background:
+      radial-gradient(120% 55% at 50% -8%, hsl(350 78% 90% / 0.85), transparent 62%),
+      radial-gradient(70% 45% at 105% 18%, hsl(28 80% 88% / 0.55), transparent 70%),
+      hsl(var(--background));
+  }
+  .gradient-duo { background: linear-gradient(150deg, hsl(282 30% 18%), hsl(334 42% 30%) 70%, hsl(350 55% 42%)); }
+  .gradient-activity {
+    background:
+      radial-gradient(90% 45% at 50% 0%, hsl(350 70% 45% / 0.35), transparent 70%),
+      linear-gradient(170deg, hsl(282 28% 14%), hsl(300 26% 17%) 55%, hsl(330 30% 20%));
+  }
+  .duo-card-surface { background: linear-gradient(135deg, hsl(var(--card)), hsl(350 60% 97%)); }
+  /* Immersive rooms: the same plum, each leaning a little warmer or darker. */
+  .room-music {
+    background:
+      radial-gradient(90% 50% at 50% 0%, hsl(350 75% 55% / 0.32), transparent 70%),
+      linear-gradient(172deg, hsl(284 30% 12%), hsl(318 30% 17%) 58%, hsl(345 38% 22%));
+  }
+  .room-movie {
+    background:
+      radial-gradient(80% 40% at 50% 0%, hsl(38 70% 55% / 0.14), transparent 70%),
+      linear-gradient(180deg, hsl(280 24% 7%), hsl(284 22% 11%));
+  }
+  .room-games {
+    background:
+      radial-gradient(90% 45% at 100% 0%, hsl(38 80% 58% / 0.2), transparent 70%),
+      linear-gradient(165deg, hsl(282 28% 13%), hsl(300 26% 17%) 55%, hsl(330 30% 20%));
+  }
+  .room-questions {
+    background:
+      radial-gradient(90% 45% at 50% 0%, hsl(350 70% 45% / 0.35), transparent 70%),
+      linear-gradient(170deg, hsl(282 28% 14%), hsl(300 26% 17%) 55%, hsl(330 30% 20%));
+  }
+  .room-hangout {
+    background:
+      radial-gradient(90% 45% at 0% 0%, hsl(30 85% 60% / 0.22), transparent 70%),
+      linear-gradient(165deg, hsl(282 28% 13%), hsl(330 30% 18%) 60%, hsl(18 40% 22%));
+  }
+  .room-campus {
+    background:
+      radial-gradient(90% 45% at 50% 0%, hsl(38 70% 60% / 0.2), transparent 70%),
+      linear-gradient(165deg, hsl(280 26% 13%), hsl(310 26% 17%) 55%, hsl(340 32% 22%));
+  }
+  .room-moments { background: hsl(var(--background)); }
+  .gradient-rose { background: linear-gradient(150deg, hsl(350 80% 66%), hsl(12 76% 64%)); }
+  .gradient-warm { background: linear-gradient(150deg, hsl(350 78% 96%), hsl(36 50% 97%)); }
+
+  .tap { transition: transform .12s cubic-bezier(.2,.8,.2,1); }
+  .tap:active { transform: scale(.96); }
+}
+
+@keyframes shimmer { to { transform: translateX(100%); } }
+@keyframes float-up { 0% { opacity: 0; transform: translateY(8px); } 100% { opacity: 1; transform: translateY(0); } }
+@keyframes pop-in { 0% { opacity: 0; transform: scale(.9); } 60% { transform: scale(1.02); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes match-pulse { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.06); opacity: .85; } }
+@keyframes drift { 0% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-10px) rotate(6deg); } 100% { transform: translateY(0) rotate(0); } }
+@keyframes ring-spin { to { transform: rotate(360deg); } }
+
+/* Onboarding progress: the segment for the question just reached fills in (or empties going back). */
+@keyframes fill-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes unfill-x { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+/* One light sweep across a button that just became available. */
+@keyframes sheen { from { transform: translateX(-120%) skewX(-18deg); } to { transform: translateX(420%) skewX(-18deg); } }
+/* A cream veil lifting off a newly added photo, like a print developing. */
+@keyframes develop { from { opacity: .9; } to { opacity: 0; } }
+/* Slow colour drifts behind the celebration moments. */
+@keyframes aurora-a { from { transform: translate3d(-14%, -8%, 0) scale(1); } to { transform: translate3d(10%, 8%, 0) scale(1.2); } }
+@keyframes aurora-b { from { transform: translate3d(12%, 6%, 0) scale(1.1); } to { transform: translate3d(-10%, -8%, 0) scale(.92); } }
+@keyframes aurora-c { from { transform: translate3d(-4%, 10%, 0) scale(.9); } to { transform: translate3d(8%, -6%, 0) scale(1.14); } }
+@keyframes twinkle { 0%, 100% { opacity: .12; transform: scale(.55); } 50% { opacity: .95; transform: scale(1); } }
+@keyframes breathe { 0%, 100% { transform: scale(1); opacity: .8; } 50% { transform: scale(1.08); opacity: 1; } }
+/* A glint travelling along the Duo's connection line, then resting a while. */
+@keyframes glint { 0% { transform: translateX(-16px); opacity: 0; } 8% { opacity: .9; } 40% { transform: translateX(64px); opacity: 0; } 100% { transform: translateX(64px); opacity: 0; } }
+/* Equaliser bars for "listening" and a slow spin for the record under the cover. */
+@keyframes eq { 0%, 100% { transform: scaleY(.35); } 50% { transform: scaleY(1); } }
+@keyframes spin-slow { to { transform: rotate(360deg); } }
+/* A reaction rising and fading, and a soft pulse around someone waiting. */
+@keyframes float-away { 0% { opacity: 0; transform: translateY(8px) scale(.7); } 15% { opacity: 1; transform: translateY(0) scale(1); } 100% { opacity: 0; transform: translateY(-90px) scale(1.1); } }
+@keyframes ripple { 0% { transform: scale(1); opacity: .5; } 100% { transform: scale(1.6); opacity: 0; } }
+
+.animate-float-up { animation: float-up .5s cubic-bezier(.2,.8,.2,1) both; }
+.animate-pop-in { animation: pop-in .5s cubic-bezier(.2,.8,.2,1) both; }
+.animate-match-pulse { animation: match-pulse 2.2s ease-in-out infinite; }
+.animate-drift { animation: drift 6s ease-in-out infinite; }
+.animate-fill-x { transform-origin: left; animation: fill-x .55s cubic-bezier(.22,1,.36,1) .12s both; }
+.animate-unfill-x { transform-origin: left; animation: unfill-x .4s cubic-bezier(.22,1,.36,1) both; }
+.animate-sheen { animation: sheen 1s cubic-bezier(.4,0,.2,1) both; }
+.animate-develop { animation: develop .9s ease-out both; }
+.animate-aurora-a { animation: aurora-a 9s ease-in-out infinite alternate; }
+.animate-aurora-b { animation: aurora-b 11s ease-in-out infinite alternate; }
+.animate-aurora-c { animation: aurora-c 13s ease-in-out infinite alternate; }
+.animate-twinkle { animation: twinkle 2.8s ease-in-out infinite both; }
+.animate-breathe { animation: breathe 3.2s ease-in-out infinite; }
+.duo-glint { animation: glint 4.5s ease-in-out 1.2s infinite both; }
+.animate-eq { transform-origin: bottom; animation: eq .9s ease-in-out infinite; }
+.animate-spin-slow { animation: spin-slow 9s linear infinite; }
+.animate-float-away { animation: float-away 1.8s cubic-bezier(.22,1,.36,1) both; }
+.animate-ripple { animation: ripple 2.2s ease-out infinite; }
+
+/* The student's name on the celebration: warm gold into rose. */
+.text-gold-gradient {
+  background: linear-gradient(100deg, hsl(40 85% 74%), hsl(28 90% 80%) 45%, hsl(350 85% 80%));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* The Discover card stretches to the room left above its action buttons. On short
+   phones it drops secondary lines (statement, interests) and gives photos more
+   room, so the person stays the focus. */
+.swipe-deck { container-type: size; }
+@container (max-height: 27rem) {
+  .swipe-deck .card-prompt-photo { height: 50%; }
+  .swipe-deck .card-prompt-panel { height: 50%; }
+  .swipe-deck .card-gallery-grid { height: 55%; }
+  .swipe-deck .card-gallery-panel { height: 45%; }
+}
+@container (max-height: 22rem) {
+  .swipe-deck .card-extra { display: none; }
+  .swipe-deck .card-prompt-photo { height: 44%; }
+  .swipe-deck .card-prompt-panel { height: 56%; }
+  .swipe-deck .card-prompt-answer { -webkit-line-clamp: 2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+}

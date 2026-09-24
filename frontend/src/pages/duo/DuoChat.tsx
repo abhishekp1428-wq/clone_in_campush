@@ -1,0 +1,388 @@
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { ArrowLeft, Music, RotateCw, Send, Smile, Sparkles, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useNavigate } from "react-router-dom";
+import { duoPath, duoRoomPath } from "@/app/routes";
+import { DuoAvatars } from "@/components/duo/DuoAvatars";
+import { useDuoContext } from "@/components/duo/duoContext";
+import { Photo } from "@/components/ui/Photo";
+import { CAN_GO_BACK, useBackNavigation } from "@/hooks/useBackNavigation";
+import { useMusicPlayer } from "@/hooks/useMediaPlayers";
+import { formatMessageTime } from "@/lib/date";
+import { presenceLine } from "@/lib/duo";
+import { SPRING } from "@/lib/motion";
+import type { SharedSignal } from "@/lib/sharedContext";
+import { cn } from "@/lib/utils";
+import { useApp } from "@/state/useApp";
+import type { Message, MessageReactionEmoji } from "@/types";
+
+const EMOJIS = [
+  "😊", "😂", "🥹", "😍", "😎", "🤔", "😅", "🙌",
+  "✨", "🔥", "❤️", "👍", "☕", "🍜", "🎵", "📸",
+] as const;
+
+/** Reactions you can leave on a message. */
+const REACTIONS: readonly MessageReactionEmoji[] = ["❤️", "😂", "✨", "👍"];
+
+/** Longest message, in characters. */
+const MESSAGE_LIMIT = 500;
+
+/** Openers built from shared context, for an empty conversation. Never sent automatically. */
+function openersFor(signals: readonly SharedSignal[]): string[] {
+  const lines: string[] = [];
+  for (const signal of signals) {
+    const [value = ""] = signal.values;
+    if (signal.kind === "hangout") lines.push(`${value} — where would we go first?`);
+    if (signal.kind === "interests") lines.push(`Okay, how did you get into ${value.toLowerCase()}?`);
+    if (signal.kind === "rhythm") lines.push("What's your favourite spot on campus right now?");
+    if (signal.kind === "year") lines.push("How's this semester treating you so far?");
+  }
+  lines.push("What's been the best part of your week?");
+  return [...new Set(lines)].slice(0, 3);
+}
+
+/** The conversation inside a Duo. There is no Messages tab: this lives here. */
+export default function DuoChat() {
+  const { duo, signals, partner, me, presence } = useDuoContext();
+  const { sendMessage, retryMessage, setStarter, reactToMessage, clock } = useApp();
+  const navigate = useNavigate();
+  const reduce = useReducedMotion();
+  const back = useBackNavigation(duoPath(duo.id));
+  const player = useMusicPlayer();
+  const [draft, setDraft] = useState("");
+  const [showEmoji, setShowEmoji] = useState(false);
+  const [picker, setPicker] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  const typing = duo.pendingReply !== null && clock >= duo.pendingReply.typingAt;
+  const openers = useMemo(() => openersFor(signals), [signals]);
+  const lastMine = [...duo.messages].reverse().find((m) => m.from === "me");
+
+  useEffect(() => {
+    const list = listRef.current;
+    list?.scrollTo({ top: list.scrollHeight, behavior: reduce ? "auto" : "smooth" });
+  }, [duo.messages.length, typing, reduce]);
+
+  const send = () => {
+    const text = draft.trim();
+    if (!text) return;
+    sendMessage(duo.id, text);
+    setDraft("");
+    setShowEmoji(false);
+  };
+
+  const fillDraft = (text: string) => {
+    setDraft(text);
+    inputRef.current?.focus();
+  };
+
+  const handleKey = (event: KeyboardEvent<HTMLInputElement>) => {
+    // Enter while an IME is composing confirms the composition; don't send then.
+    if (event.key === "Enter" && !event.nativeEvent.isComposing) send();
+  };
+
+  return (
+    <div className="flex h-app flex-col">
+      <header className="flex shrink-0 items-center gap-2.5 border-b border-border/70 bg-background/80 px-3 pb-2.5 pt-[max(0.75rem,env(safe-area-inset-top))]">
+        <button
+          type="button"
+          onClick={back}
+          aria-label="Back to your Duo"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition hover:bg-card"
+        >
+          <ArrowLeft className="h-5 w-5" />
+        </button>
+        <Photo src={partner.photo} alt="" frameClassName="h-10 w-10 shrink-0 rounded-full" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[0.95rem] font-semibold">{partner.name}</p>
+          <p className="truncate text-xs text-muted-foreground" aria-live="polite">
+            {typing ? "typing…" : presenceLine(presence, partner.name)}
+          </p>
+        </div>
+        {player.playing && (
+          <button
+            type="button"
+            onClick={() => navigate(duoRoomPath(duo.id, "music"), { state: CAN_GO_BACK })}
+            className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary/10 px-2.5 text-[0.7rem] font-semibold text-primary"
+          >
+            <Music className="h-3.5 w-3.5" aria-hidden /> Playing
+          </button>
+        )}
+      </header>
+
+      <div
+        ref={listRef}
+        className="no-scrollbar flex-1 overflow-y-auto overscroll-contain px-4 py-5"
+        role="log"
+        aria-label={`Conversation with ${partner.name}`}
+        onClick={() => setPicker(null)}
+      >
+        {duo.messages.length === 0 ? (
+          <div className="flex min-h-full flex-col items-center justify-center pb-6 text-center">
+            <DuoAvatars
+              partnerPhoto={partner.photo}
+              partnerName={partner.name}
+              viewerPhoto={me.photo}
+              size={64}
+              overlap={16}
+            />
+            <p className="mt-5 max-w-[16rem] font-display text-[1.3rem] leading-snug">
+              Start with something more interesting than 'hey'.
+            </p>
+            <ul className="mt-5 flex w-full max-w-xs flex-col gap-2">
+              {openers.map((line) => (
+                <li key={line}>
+                  <button
+                    type="button"
+                    onClick={() => fillDraft(line)}
+                    className="min-h-11 w-full rounded-2xl bg-card px-4 py-2.5 text-left text-sm ring-1 ring-border transition hover:ring-primary/40"
+                  >
+                    {line}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <ol className="space-y-2">
+            <AnimatePresence initial={false}>
+              {duo.messages.map((message) => (
+                <MessageBubble
+                  key={message.id}
+                  message={message}
+                  showReceipt={message.id === lastMine?.id}
+                  pickerOpen={picker === message.id}
+                  onOpenPicker={(id) => setPicker((current) => (current === id ? null : id))}
+                  onReact={(emoji) => {
+                    reactToMessage(duo.id, message.id, emoji);
+                    setPicker(null);
+                  }}
+                  onRetry={() => retryMessage(duo.id, message.id)}
+                />
+              ))}
+            </AnimatePresence>
+            {typing && (
+              <li className="flex justify-start" role="status" aria-label={`${partner.name} is typing`}>
+                <span className="flex items-center gap-1 rounded-2xl rounded-bl-md bg-card px-4 py-3 ring-1 ring-border">
+                  {[0, 1, 2].map((i) => (
+                    <motion.span
+                      key={i}
+                      className="h-1.5 w-1.5 rounded-full bg-muted-foreground/60"
+                      animate={reduce ? undefined : { y: [0, -3, 0] }}
+                      transition={{ duration: 0.8, repeat: Infinity, delay: i * 0.15 }}
+                    />
+                  ))}
+                </span>
+              </li>
+            )}
+          </ol>
+        )}
+      </div>
+
+      <AnimatePresence>
+        {duo.starter && (
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 8 }}
+            className="mx-3 mb-2 flex items-center gap-2.5 rounded-2xl bg-accent py-2 pl-3.5 pr-1.5"
+          >
+            <Sparkles className="h-4 w-4 shrink-0 text-gold" aria-hidden />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[0.78rem] text-plum">{duo.starter.context}</span>
+              <button
+                type="button"
+                onClick={() => duo.starter && fillDraft(duo.starter.text)}
+                className="min-h-7 text-[0.8rem] font-semibold text-foreground"
+              >
+                Ask about it →
+              </button>
+            </span>
+            <button
+              type="button"
+              onClick={() => setStarter(duo.id, null)}
+              aria-label="Dismiss suggestion"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-background/60"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {showEmoji && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            className="shrink-0 overflow-hidden border-t border-border bg-card"
+          >
+            <div className="grid grid-cols-8 gap-1 p-2.5">
+              {EMOJIS.map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  onClick={() => setDraft((text) => (text + emoji).slice(0, MESSAGE_LIMIT))}
+                  aria-label={`Add ${emoji}`}
+                  className="flex h-11 items-center justify-center rounded-xl text-2xl transition hover:bg-muted"
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <div className="flex shrink-0 items-center gap-2 border-t border-border bg-background px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <button
+          type="button"
+          onClick={() => setShowEmoji((shown) => !shown)}
+          aria-label={showEmoji ? "Hide emoji" : "Add emoji"}
+          aria-expanded={showEmoji}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-card"
+        >
+          <Smile className="h-5 w-5" />
+        </button>
+        <input
+          ref={inputRef}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value.slice(0, MESSAGE_LIMIT))}
+          onKeyDown={handleKey}
+          placeholder="Message…"
+          aria-label={`Message ${partner.name}`}
+          enterKeyHint="send"
+          className="min-h-11 min-w-0 flex-1 rounded-full bg-card px-4 text-[0.95rem] outline-none ring-1 ring-border transition focus:ring-foreground/30"
+        />
+        <button
+          type="button"
+          onClick={send}
+          disabled={!draft.trim()}
+          aria-label="Send message"
+          className={cn(
+            "flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition tap",
+            draft.trim() ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+          )}
+        >
+          <Send className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function MessageBubble({
+  message,
+  showReceipt,
+  pickerOpen,
+  onOpenPicker,
+  onReact,
+  onRetry,
+}: {
+  message: Message;
+  showReceipt: boolean;
+  pickerOpen: boolean;
+  onOpenPicker: (id: string) => void;
+  onReact: (emoji: MessageReactionEmoji) => void;
+  onRetry: () => void;
+}) {
+  const mine = message.from === "me";
+  const failed = message.status === "failed";
+  return (
+    <motion.li
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.2 }}
+      className={cn("relative flex flex-col", mine ? "items-end" : "items-start")}
+    >
+      <button
+        type="button"
+        onClick={(event) => {
+          event.stopPropagation();
+          onOpenPicker(message.id);
+        }}
+        aria-label={`React to “${message.text}”`}
+        className={cn(
+          "max-w-[78%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-left text-[0.93rem] leading-relaxed transition-[box-shadow]",
+          mine ? "rounded-br-md bg-foreground text-background" : "rounded-bl-md bg-card ring-1 ring-border",
+          failed && "opacity-60",
+          pickerOpen && "ring-2 ring-primary/40",
+        )}
+      >
+        {message.text}
+        <span
+          className={cn(
+            "mt-0.5 block text-right text-[0.62rem]",
+            mine ? "text-background/55" : "text-muted-foreground",
+          )}
+        >
+          {formatMessageTime(message.time)}
+        </span>
+      </button>
+
+      {message.reactions.length > 0 && (
+        <span className={cn("-mt-1.5 flex gap-0.5", mine ? "mr-1" : "ml-1")}>
+          {message.reactions.map((reaction) => (
+            <motion.span
+              key={`${reaction.from}-${reaction.emoji}`}
+              initial={{ scale: 0.4, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={SPRING.snap}
+              className="rounded-full bg-card px-1.5 py-0.5 text-[0.7rem] shadow-sm ring-1 ring-border"
+            >
+              {reaction.emoji}
+            </motion.span>
+          ))}
+        </span>
+      )}
+
+      <AnimatePresence>
+        {pickerOpen && (
+          <motion.span
+            initial={{ opacity: 0, y: 6, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.9 }}
+            transition={SPRING.snap}
+            className={cn(
+              "z-10 mt-1 flex gap-1 rounded-full bg-card p-1 shadow-lg ring-1 ring-border",
+              mine ? "self-end" : "self-start",
+            )}
+          >
+            {REACTIONS.map((emoji) => (
+              <button
+                key={emoji}
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onReact(emoji);
+                }}
+                aria-label={`React ${emoji}`}
+                className="flex h-9 w-9 items-center justify-center rounded-full text-lg transition hover:bg-muted"
+              >
+                {emoji}
+              </button>
+            ))}
+          </motion.span>
+        )}
+      </AnimatePresence>
+
+      {mine && failed ? (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="mt-1 inline-flex min-h-8 items-center gap-1 text-[0.72rem] font-medium text-rose-600"
+        >
+          <RotateCw className="h-3 w-3" aria-hidden /> Couldn't send. Tap to retry
+        </button>
+      ) : (
+        showReceipt && (
+          <span className="mt-1 text-[0.66rem] text-muted-foreground">
+            {message.status === "read" ? "Read" : "Sent"}
+          </span>
+        )
+      )}
+    </motion.li>
+  );
+}

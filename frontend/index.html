@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <meta name="theme-color" content="#FAF6F0" />
+    <meta
+      name="description"
+      content="Campus Crush — meet someone worth knowing. A more thoughtful way to meet people from your campus."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Campus Crush — Meet someone worth knowing" />
+    <meta
+      property="og:description"
+      content="A more thoughtful way to meet people from your campus. Discover, match, and do something together in your Duo."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='26' fill='%23211B2E'/%3E%3Ccircle cx='50' cy='50' r='30' fill='%23FAF6F0'/%3E%3Ccircle cx='62' cy='42' r='20' fill='%23E85D75'/%3E%3C/svg%3E"
+    />
+    <!-- The three fonts the first screen sets text in. Low priority: they come
+         right after the scripts rather than competing with them, so on a slow
+         connection the page shows up first (in a fallback font) instead of
+         waiting on type. The rest (@font-face in src/index.css) load when a
+         character needs them. -->
+    <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin fetchpriority="low" />
+    <link rel="preload" href="/fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin fetchpriority="low" />
+    <link rel="preload" href="/fonts/fraunces-italic-latin.woff2" as="font" type="font/woff2" crossorigin fetchpriority="low" />
+    <title>Campus Crush — Meet someone worth knowing</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

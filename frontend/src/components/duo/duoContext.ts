@@ -1,0 +1,36 @@
+import { useOutletContext } from "react-router-dom";
+import type { SharedSignal } from "@/lib/sharedContext";
+import type { PartnerPace } from "@/services/duo/DuoPartnerService";
+import type {
+  DiscoveryProfile,
+  Duo,
+  DuoParticipant,
+  DuoPresence,
+  DuoRoomId,
+  UserProfile,
+} from "@/types";
+
+/** What every screen inside a Duo receives from the Duo layout. */
+export interface DuoContext {
+  duo: Duo;
+  profile: DiscoveryProfile;
+  signals: readonly SharedSignal[];
+  viewer: UserProfile | null;
+  /** The two people, as the UI shows them. */
+  partner: DuoParticipant;
+  me: DuoParticipant;
+  /** How the (simulated) partner responds: within seconds, or later. */
+  pace: PartnerPace;
+  presence: DuoPresence;
+  /** Opens a room with the card-to-room transition, from the tapped element. */
+  openRoom: (room: DuoRoomId, from?: HTMLElement | null, path?: string) => void;
+}
+
+export function useDuoContext(): DuoContext {
+  return useOutletContext<DuoContext>();
+}
+
+/** The viewer's first name, for "Aarushi & Abhay". */
+export function firstName(user: UserProfile | null): string {
+  return user?.name.trim().split(/\s+/)[0] || "You";
+}
