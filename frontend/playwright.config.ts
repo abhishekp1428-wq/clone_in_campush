@@ -46,6 +46,7 @@ export default defineConfig({
         REDIS_URL: process.env.E2E_REDIS_URL ?? "redis://localhost:6379/14",
         CORS_ALLOWED_ORIGINS: WEB_ORIGIN,
         AUTH_SECRET: "e2e-local-only-auth-secret-0000000000000000",
+        FIELD_ENCRYPTION_KEYS: "e2e:e2e-local-only-field-encryption-key-000000000000",
         EMAIL_TRANSPORT: "smtp",
         SMTP_HOST: "localhost",
         SMTP_PORT: "1025",

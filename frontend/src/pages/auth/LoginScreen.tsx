@@ -74,9 +74,16 @@ export default function LoginScreen() {
   };
 
   // The server signed them in: bring their profile back, or carry on joining.
-  const signedIn = (result: SignInResult) => {
+  const signedIn = async (result: SignInResult) => {
     setSignedInHere(true);
-    const { onboardingComplete: finished } = completeSignIn(result);
+    const outcome = await completeSignIn(result);
+    if (!mounted.current) return;
+    if (!outcome) {
+      // The profile didn't load: the app's guarded screens offer a retry.
+      navigate(ROUTES.discover, { replace: true });
+      return;
+    }
+    const finished = outcome.onboardingComplete;
     if (result.isNewUser) go("noAccount");
     else if (!result.user.humanVerified) navigate(ROUTES.signup, { replace: true });
     else navigate(finished ? ROUTES.discover : ROUTES.onboarding, { replace: true });
@@ -177,7 +184,7 @@ export default function LoginScreen() {
         return challenge ? (
           <OtpStep
             challenge={challenge}
-            onVerified={signedIn}
+            onVerified={(result) => void signedIn(result)}
             onChangeEmail={() => go("email", -1)}
           />
         ) : null;

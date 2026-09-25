@@ -1,9 +1,9 @@
-import type { IntentValue, RedFlagId } from "./onboarding";
+import type { IntentValue } from "./onboarding";
 import type { Prompt } from "./profile";
 
 /**
- * The signed-in student's own profile. Onboarding creates it; Edit profile updates it.
- * Its shape matches what earlier builds persisted, so stored profiles keep loading.
+ * The signed-in student's own profile, built from the server's copy (red flags
+ * are not part of it: they're private preferences, fetched only where needed).
  */
 export interface UserProfile {
   name: string;
@@ -33,10 +33,6 @@ export interface UserProfile {
   interests: string[];
   vibes: string[];
   campusRhythm: string[];
-  /** Private: never shown on their profile or to anyone else. */
-  redFlags: RedFlagId[];
-  /** Private, like `redFlags`. "" when they didn't write one. */
-  customRedFlag: string;
   firstHangout: string[];
   prompts: Prompt[];
   /** The first photo is the main photo. */
@@ -47,4 +43,6 @@ export interface UserProfile {
   completeness: number;
   profileComplete: boolean;
   email?: string;
+  /** The server's version of the profile (Edit profile sends it back). */
+  version: number;
 }

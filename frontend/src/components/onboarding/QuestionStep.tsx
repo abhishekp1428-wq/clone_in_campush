@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { Eye } from "lucide-react";
+import { Eye, Loader2 } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { Rise } from "@/components/motion/Rise";
 import { AddOwn } from "@/components/ui/AddOwn";
@@ -56,6 +56,8 @@ interface QuestionStepProps {
   onEdit: () => void;
   /** Preview step: save the profile. */
   onConfirm: () => void;
+  /** Preview step: the profile is being saved. */
+  confirming?: boolean;
 }
 
 /** The body of one onboarding question (title, support line and answer controls). */
@@ -85,6 +87,7 @@ function StepAnswer({
   onSetPrompt,
   onEdit,
   onConfirm,
+  confirming = false,
 }: QuestionStepProps & { titleId: string }): ReactNode {
   const key = step.key;
 
@@ -286,9 +289,17 @@ function StepAnswer({
             <button
               type="button"
               onClick={onConfirm}
-              className="flex-[1.6] rounded-full bg-foreground py-3.5 text-sm font-semibold text-background tap"
+              disabled={confirming}
+              aria-busy={confirming}
+              className="flex flex-[1.6] items-center justify-center gap-2 rounded-full bg-foreground py-3.5 text-sm font-semibold text-background tap disabled:opacity-70"
             >
-              Looks good ✦
+              {confirming ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Saving…
+                </>
+              ) : (
+                "Looks good ✦"
+              )}
             </button>
           </div>
         </>

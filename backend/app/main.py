@@ -19,6 +19,7 @@ from starlette.middleware.cors import CORSMiddleware
 
 from app.api.v1 import build_v1_router
 from app.core.config import Settings, load_settings
+from app.core.crypto import FieldCipher
 from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging, get_logger
 from app.core.middleware import (
@@ -63,6 +64,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             GoogleTokenVerifier(settings.google_client_id) if settings.google_client_id else None
         )
         app.state.liveness_provider = build_liveness_provider(settings)
+        app.state.field_cipher = FieldCipher(settings.field_keyring)
         log.info("startup", **settings.safe_summary())
         try:
             yield

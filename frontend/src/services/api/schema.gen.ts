@@ -208,6 +208,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/profile/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The student's own profile */
+        get: operations["get_own_profile_v1_profile_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit profile (send the version you read; 409 if it changed meanwhile) */
+        patch: operations["update_own_profile_v1_profile_me_patch"];
+        trace?: never;
+    };
+    "/v1/profile/me/private-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The student's red flags (only ever returned to them) */
+        get: operations["get_private_preferences_v1_profile_me_private_preferences_get"];
+        /** Replace the student's red flags */
+        put: operations["put_private_preferences_v1_profile_me_private_preferences_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profile/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where the student is in onboarding (resume after any restart) */
+        get: operations["get_onboarding_v1_profile_onboarding_get"];
+        /** Save onboarding progress (autosaved by the app) */
+        put: operations["save_onboarding_v1_profile_onboarding_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profile/onboarding/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finish onboarding: every answer is checked, then the profile is created */
+        post: operations["finish_onboarding_v1_profile_onboarding_complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profile/usernames/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Which of these usernames the student could take */
+        post: operations["usernames_availability_v1_profile_usernames_availability_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{username}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Another student's public profile (never private preferences) */
+        get: operations["get_public_profile_v1_profiles__username__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/verification/liveness/sessions": {
         parameters: {
             query?: never;
@@ -296,11 +401,133 @@ export interface components {
             /** Slug */
             slug: string;
         };
+        /**
+         * DraftAnswers
+         * @description The app's in-progress answers, as typed (lenient: partial and unchecked,
+         *     only bounded in size). Stored encrypted; checked for real at completion.
+         */
+        DraftAnswers: {
+            /**
+             * Bio
+             * @default
+             */
+            bio: string;
+            /**
+             * Campuslocation
+             * @default
+             */
+            campusLocation: string;
+            /** Campusrhythm */
+            campusRhythm?: string[];
+            /**
+             * City
+             * @default
+             */
+            city: string;
+            /**
+             * Customintention
+             * @default
+             */
+            customIntention: string;
+            /**
+             * Customredflag
+             * @default
+             */
+            customRedFlag: string;
+            /**
+             * Dobday
+             * @default
+             */
+            dobDay: string;
+            /**
+             * Dobmonth
+             * @default
+             */
+            dobMonth: string;
+            /**
+             * Dobyear
+             * @default
+             */
+            dobYear: string;
+            /** Firsthangout */
+            firstHangout?: string[];
+            /**
+             * Gender
+             * @default
+             */
+            gender: string;
+            /**
+             * Graduationyear
+             * @default
+             */
+            graduationYear: string;
+            /**
+             * Intention
+             * @default
+             */
+            intention: string;
+            /** Interests */
+            interests?: string[];
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Program
+             * @default
+             */
+            program: string;
+            prompt1?: components["schemas"]["DraftPrompt"];
+            prompt2?: components["schemas"]["DraftPrompt"];
+            /** Redflags */
+            redFlags?: string[];
+            /**
+             * Selfdescription
+             * @default
+             */
+            selfDescription: string;
+            /**
+             * Semester
+             * @default
+             */
+            semester: string;
+            /**
+             * Username
+             * @default
+             */
+            username: string;
+            /** Vibes */
+            vibes?: string[];
+            /**
+             * Year
+             * @default
+             */
+            year: string;
+        };
+        /** DraftPrompt */
+        DraftPrompt: {
+            /**
+             * A
+             * @default
+             */
+            a: string;
+            /**
+             * Q
+             * @default
+             */
+            q: string;
+        };
         /** GoogleSignInRequest */
         GoogleSignInRequest: {
             /** Credential */
             credential: string;
         };
+        /**
+         * Identity
+         * @enum {string}
+         */
+        Identity: "woman" | "man" | "non-binary" | "self-describe" | "private";
         /** LiveResponse */
         LiveResponse: {
             /**
@@ -380,6 +607,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Profilecomplete */
+            profileComplete: boolean;
         };
         /**
          * MembershipMethod
@@ -398,12 +627,116 @@ export interface components {
             /** Verifiedemail */
             verifiedEmail: string;
         };
+        /**
+         * OnboardingState
+         * @description Where the student is in onboarding (the server keeps it).
+         */
+        OnboardingState: {
+            data: components["schemas"]["DraftAnswers"];
+            /**
+             * Phase
+             * @enum {string}
+             */
+            phase: "intro" | "question";
+            /** Stepindex */
+            stepIndex: number;
+        };
+        /** OnboardingStateResponse */
+        OnboardingStateResponse: {
+            /** Completed */
+            completed: boolean;
+            data: components["schemas"]["DraftAnswers"];
+            /**
+             * Phase
+             * @enum {string}
+             */
+            phase: "intro" | "question";
+            /** Stepindex */
+            stepIndex: number;
+            /** Updatedat */
+            updatedAt: string | null;
+        };
         /** OtpClientConfig */
         OtpClientConfig: {
             /** Codelength */
             codeLength: number;
             /** Resendcooldownseconds */
             resendCooldownSeconds: number;
+        };
+        /** OwnProfileResponse */
+        OwnProfileResponse: {
+            /** Age */
+            age: number;
+            /** Bio */
+            bio: string;
+            /**
+             * Birthdate
+             * Format: date
+             */
+            birthDate: string;
+            /** Campuslocation */
+            campusLocation: string;
+            /** Campusrhythm */
+            campusRhythm: string[];
+            /** City */
+            city: string;
+            college: components["schemas"]["CollegeSummary"];
+            /** Completeness */
+            completeness: number;
+            /** Customintention */
+            customIntention: string;
+            /** Firsthangout */
+            firstHangout: string[];
+            /** Graduationyear */
+            graduationYear: string;
+            identity: components["schemas"]["Identity"];
+            /**
+             * Intention
+             * @enum {string}
+             */
+            intention: "something_real" | "slow_burn" | "talking_stage" | "friends_first" | "study_buddy_maybe_more" | "casual_dating" | "open_to_seeing_where_it_goes" | "just_exploring" | "custom";
+            /** Interests */
+            interests: string[];
+            /** Name */
+            name: string;
+            /**
+             * Onboardingcompletedat
+             * Format: date-time
+             */
+            onboardingCompletedAt: string;
+            /** Program */
+            program: string;
+            /** Prompts */
+            prompts: components["schemas"]["PromptOut"][];
+            /** Selfdescription */
+            selfDescription: string;
+            /** Semester */
+            semester: string;
+            /** Username */
+            username: string;
+            /** Version */
+            version: number;
+            /** Vibes */
+            vibes: string[];
+            /** Year */
+            year: string;
+        };
+        /** PrivatePreferencesResponse */
+        PrivatePreferencesResponse: {
+            /** Customredflag */
+            customRedFlag: string;
+            /** Redflags */
+            redFlags: string[];
+        };
+        /** PrivatePreferencesUpdate */
+        PrivatePreferencesUpdate: {
+            /**
+             * Customredflag
+             * @default
+             */
+            customRedFlag: string;
+            /** Redflags */
+            redFlags: string[];
         };
         /**
          * Problem
@@ -428,6 +761,167 @@ export interface components {
             title: string;
             /** Type */
             type: string;
+        };
+        /**
+         * ProfileAnswers
+         * @description Everything onboarding asks, except photos (Phase 8) and the college
+         *     (which is the verified membership, never an answer).
+         */
+        ProfileAnswers: {
+            /** Bio */
+            bio: string;
+            /**
+             * Birthdate
+             * Format: date
+             */
+            birthDate: string;
+            /**
+             * Campuslocation
+             * @default
+             */
+            campusLocation: string;
+            /** Campusrhythm */
+            campusRhythm: string[];
+            /** City */
+            city: string;
+            /**
+             * Customintention
+             * @default
+             */
+            customIntention: string;
+            /**
+             * Customredflag
+             * @default
+             */
+            customRedFlag: string;
+            /** Firsthangout */
+            firstHangout: string[];
+            /** Graduationyear */
+            graduationYear: string;
+            identity: components["schemas"]["Identity"];
+            /**
+             * Intention
+             * @enum {string}
+             */
+            intention: "something_real" | "slow_burn" | "talking_stage" | "friends_first" | "study_buddy_maybe_more" | "casual_dating" | "open_to_seeing_where_it_goes" | "just_exploring" | "custom";
+            /** Interests */
+            interests: string[];
+            /** Name */
+            name: string;
+            /** Program */
+            program: string;
+            /** Prompts */
+            prompts: components["schemas"]["PromptIn"][];
+            /** Redflags */
+            redFlags: string[];
+            /**
+             * Selfdescription
+             * @default
+             */
+            selfDescription: string;
+            /** Semester */
+            semester: string;
+            /** Username */
+            username: string;
+            /** Vibes */
+            vibes: string[];
+            /** Year */
+            year: string;
+        };
+        /**
+         * ProfileEdit
+         * @description Edit profile: any subset of the public answers, plus the version read.
+         */
+        ProfileEdit: {
+            /** Bio */
+            bio?: string | null;
+            /** Campuslocation */
+            campusLocation?: string | null;
+            /** Campusrhythm */
+            campusRhythm?: string[] | null;
+            /** City */
+            city?: string | null;
+            /** Customintention */
+            customIntention?: string | null;
+            /** Firsthangout */
+            firstHangout?: string[] | null;
+            /** Graduationyear */
+            graduationYear?: string | null;
+            /** Intention */
+            intention?: ("something_real" | "slow_burn" | "talking_stage" | "friends_first" | "study_buddy_maybe_more" | "casual_dating" | "open_to_seeing_where_it_goes" | "just_exploring" | "custom") | null;
+            /** Interests */
+            interests?: string[] | null;
+            /** Name */
+            name?: string | null;
+            /** Program */
+            program?: string | null;
+            /** Prompts */
+            prompts?: components["schemas"]["PromptIn"][] | null;
+            /** Semester */
+            semester?: string | null;
+            /** Username */
+            username?: string | null;
+            /** Version */
+            version: number;
+            /** Vibes */
+            vibes?: string[] | null;
+            /** Year */
+            year?: string | null;
+        };
+        /** PromptIn */
+        PromptIn: {
+            /** Answer */
+            answer: string;
+            /** Question */
+            question: string;
+        };
+        /** PromptOut */
+        PromptOut: {
+            /** Answer */
+            answer: string;
+            /** Iscustom */
+            isCustom: boolean;
+            /** Question */
+            question: string;
+        };
+        /** PublicProfileResponse */
+        PublicProfileResponse: {
+            /** Age */
+            age: number;
+            /** Bio */
+            bio: string;
+            /** Campuslocation */
+            campusLocation: string;
+            /** Campusrhythm */
+            campusRhythm: string[];
+            /** City */
+            city: string;
+            college: components["schemas"]["CollegeSummary"];
+            /** Customintention */
+            customIntention: string;
+            /** Firsthangout */
+            firstHangout: string[];
+            /**
+             * Intention
+             * @enum {string}
+             */
+            intention: "something_real" | "slow_burn" | "talking_stage" | "friends_first" | "study_buddy_maybe_more" | "casual_dating" | "open_to_seeing_where_it_goes" | "just_exploring" | "custom";
+            /** Interests */
+            interests: string[];
+            /** Name */
+            name: string;
+            /** Program */
+            program: string;
+            /** Prompts */
+            prompts: components["schemas"]["PromptOut"][];
+            /** Username */
+            username: string;
+            /** Verified */
+            verified: boolean;
+            /** Vibes */
+            vibes: string[];
+            /** Year */
+            year: string;
         };
         /** ReadyResponse */
         ReadyResponse: {
@@ -472,6 +966,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Profilecomplete */
+            profileComplete: boolean;
         };
         /** StartEmailRequest */
         StartEmailRequest: {
@@ -503,6 +999,16 @@ export interface components {
         SupportedCollegesResponse: {
             /** Colleges */
             colleges: components["schemas"]["SupportedCollege"][];
+        };
+        /** UsernameCheckRequest */
+        UsernameCheckRequest: {
+            /** Usernames */
+            usernames: string[];
+        };
+        /** UsernameCheckResponse */
+        UsernameCheckResponse: {
+            /** Available */
+            available: string[];
         };
         /** VerifyEmailRequest */
         VerifyEmailRequest: {
@@ -1502,6 +2008,926 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClientConfig"];
+                };
+            };
+        };
+    };
+    get_own_profile_v1_profile_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnProfileResponse"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    update_own_profile_v1_profile_me_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnProfileResponse"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_private_preferences_v1_profile_me_private_preferences_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivatePreferencesResponse"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    put_private_preferences_v1_profile_me_private_preferences_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrivatePreferencesUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivatePreferencesResponse"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_onboarding_v1_profile_onboarding_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingStateResponse"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    save_onboarding_v1_profile_onboarding_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnboardingState"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    finish_onboarding_v1_profile_onboarding_complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileAnswers"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnProfileResponse"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    usernames_availability_v1_profile_usernames_availability_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UsernameCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsernameCheckResponse"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_public_profile_v1_profiles__username__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicProfileResponse"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
                 };
             };
         };

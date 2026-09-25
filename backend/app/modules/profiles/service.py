@@ -1,0 +1,421 @@
+"""Profiles: completing onboarding, reading and editing one's own profile,
+and reading other students' public profiles.
+
+The college on a profile is always the student's verified membership, never
+an answer. Red flags go only through ``private_service``.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+
+from sqlalchemy import delete, func, or_, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.audit import record_audit
+from app.core.crypto import FieldCipher
+from app.core.errors import AppError, conflict, not_found
+from app.db.enums import SelectionCategory, UserStatus
+from app.db.models import Block, College, Profile, ProfilePrompt, ProfileSelection, User
+from app.modules.colleges.service import membership_of
+from app.modules.profiles import onboarding_service, private_service
+from app.modules.profiles.catalog import (
+    CAMPUS_LOCATION_OPTIONS,
+    PROGRAM_OPTIONS,
+    YEAR_OPTIONS,
+)
+from app.modules.profiles.rules import (
+    Problems,
+    PromptAnswer,
+    Selection,
+    age_on,
+    check_bio,
+    check_birth_date,
+    check_city,
+    check_graduation_year,
+    check_identity,
+    check_intent,
+    check_name,
+    check_option_or_own,
+    check_prompts,
+    check_red_flags,
+    check_selections,
+    check_semester,
+    check_username,
+    today_on_campus,
+    username_problem,
+)
+from app.modules.profiles.schemas import ProfileAnswers, ProfileEdit, PromptIn
+
+_FIELDS = {
+    SelectionCategory.INTEREST: "interests",
+    SelectionCategory.VIBE: "vibes",
+    SelectionCategory.RHYTHM: "campus_rhythm",
+    SelectionCategory.HANGOUT: "first_hangout",
+}
+
+
+def profile_not_found() -> AppError:
+    return not_found("profile_not_found", "No profile yet.")
+
+
+def username_taken() -> AppError:
+    return conflict("username_taken", "That username is taken.")
+
+
+@dataclass
+class ProfileBundle:
+    """A profile with its selections and prompts (never private data)."""
+
+    profile: Profile
+    selections: dict[SelectionCategory, list[str]] = field(default_factory=dict)
+    prompts: list[ProfilePrompt] = field(default_factory=list)
+
+    def values(self, category: SelectionCategory) -> list[str]:
+        return self.selections.get(category, [])
+
+    @property
+    def age(self) -> int:
+        return age_on(self.profile.birth_date, today_on_campus())
+
+
+def completeness(bundle: ProfileBundle) -> int:
+    """How filled-in the profile is (photos join the score in Phase 8)."""
+    score = 70
+    if len(bundle.profile.bio) > 40:
+        score += 10
+    if len(bundle.values(SelectionCategory.INTEREST)) >= 4:
+        score += 8
+    if len(bundle.prompts) >= 2:
+        score += 6
+    if bundle.profile.campus_location:
+        score += 6
+    return min(score, 100)
+
+
+async def load_bundle(db: AsyncSession, user_id: uuid.UUID) -> ProfileBundle | None:
+    profile = await db.get(Profile, user_id)
+    if profile is None or profile.onboarding_completed_at is None:
+        return None
+    bundle = ProfileBundle(profile=profile)
+    rows = await db.scalars(
+        select(ProfileSelection)
+        .where(ProfileSelection.user_id == user_id)
+        .order_by(ProfileSelection.category, ProfileSelection.position)
+    )
+    for row in rows:
+        bundle.selections.setdefault(row.category, []).append(row.value)
+    bundle.prompts = list(
+        (
+            await db.scalars(
+                select(ProfilePrompt)
+                .where(ProfilePrompt.user_id == user_id)
+                .order_by(ProfilePrompt.position)
+            )
+        ).all()
+    )
+    return bundle
+
+
+def _replace_selections(
+    db: AsyncSession, user_id: uuid.UUID, category: SelectionCategory, chosen: list[Selection]
+) -> None:
+    for position, item in enumerate(chosen, start=1):
+        db.add(
+            ProfileSelection(
+                user_id=user_id,
+                category=category,
+                value=item.value,
+                is_custom=item.is_custom,
+                position=position,
+            )
+        )
+
+
+def _add_prompts(db: AsyncSession, user_id: uuid.UUID, prompts: Iterable[PromptAnswer]) -> None:
+    for position, prompt in enumerate(prompts, start=1):
+        db.add(
+            ProfilePrompt(
+                user_id=user_id,
+                position=position,
+                question=prompt.question,
+                is_custom=prompt.is_custom,
+                answer=prompt.answer,
+            )
+        )
+
+
+def _prompt_pairs(prompts: list[PromptIn]) -> list[tuple[str, str]]:
+    return [(prompt.question, prompt.answer) for prompt in prompts]
+
+
+async def username_free(db: AsyncSession, username: str, user_id: uuid.UUID) -> bool:
+    owner = await db.scalar(select(Profile.user_id).where(Profile.username == username))
+    return owner is None or owner == user_id
+
+
+async def available_usernames(
+    db: AsyncSession, candidates: list[str], user_id: uuid.UUID
+) -> list[str]:
+    wanted = [c.strip().lower() for c in candidates]
+    wellformed = [c for c in dict.fromkeys(wanted) if username_problem(c) is None]
+    if not wellformed:
+        return []
+    rows = await db.execute(
+        select(Profile.username, Profile.user_id).where(Profile.username.in_(wellformed))
+    )
+    owners = dict(rows.tuples().all())
+    return [c for c in wellformed if owners.get(c) in (None, user_id)]
+
+
+# --- completing onboarding --------------------------------------------------------------
+
+
+async def complete_onboarding(
+    db: AsyncSession,
+    cipher: FieldCipher,
+    user_id: uuid.UUID,
+    body: ProfileAnswers,
+    ip_hash: str | None,
+) -> ProfileBundle:
+    existing = await db.get(Profile, user_id, with_for_update=True)
+    if existing is not None and existing.onboarding_completed_at is not None:
+        raise conflict("onboarding_already_completed", "Your profile is already set up.")
+
+    problems = Problems()
+    name = check_name(body.name, problems)
+    username = check_username(body.username, problems)
+    birth_date = check_birth_date(body.birth_date, problems)
+    identity_custom = check_identity(body.identity, body.self_description, problems)
+    program = check_option_or_own(body.program, PROGRAM_OPTIONS, "program", problems)
+    year = check_option_or_own(body.year, YEAR_OPTIONS, "year", problems)
+    semester = check_semester(body.semester, problems)
+    graduation_year = check_graduation_year(body.graduation_year, problems)
+    city = check_city(body.city, problems)
+    campus_location = check_option_or_own(
+        body.campus_location, CAMPUS_LOCATION_OPTIONS, "campusLocation", problems, required=False
+    )
+    intent_id, intent_custom = check_intent(body.intention, body.custom_intention, problems)
+    selections = {
+        SelectionCategory.INTEREST: check_selections(
+            SelectionCategory.INTEREST, body.interests, problems
+        ),
+        SelectionCategory.VIBE: check_selections(SelectionCategory.VIBE, body.vibes, problems),
+        SelectionCategory.RHYTHM: check_selections(
+            SelectionCategory.RHYTHM, body.campus_rhythm, problems
+        ),
+        SelectionCategory.HANGOUT: check_selections(
+            SelectionCategory.HANGOUT, body.first_hangout, problems
+        ),
+    }
+    red_flags = check_red_flags(body.red_flags, body.custom_red_flag, problems)
+    prompts = check_prompts(_prompt_pairs(body.prompts), problems, minimum=2)
+    bio = check_bio(body.bio, problems)
+    if "username" not in problems.fields and not await username_free(db, username, user_id):
+        problems.add("username", "That username is taken.")
+    problems.raise_if_any()
+
+    now = datetime.now(UTC)
+    if existing is None:
+        existing = Profile(user_id=user_id)
+        db.add(existing)
+    else:  # a half-written row can't exist today, but be safe: start clean
+        await db.execute(delete(ProfileSelection).where(ProfileSelection.user_id == user_id))
+        await db.execute(delete(ProfilePrompt).where(ProfilePrompt.user_id == user_id))
+    existing.username = username
+    existing.name = name
+    existing.birth_date = birth_date
+    existing.identity = body.identity
+    existing.identity_custom = identity_custom
+    existing.program = program
+    existing.year = year
+    existing.semester = semester
+    existing.graduation_year = graduation_year
+    existing.city = city
+    existing.campus_location = campus_location or None
+    existing.intent_id = intent_id
+    existing.intent_custom = intent_custom
+    existing.bio = bio
+    existing.onboarding_completed_at = now
+    existing.version = 1
+    try:
+        await db.flush()
+    except IntegrityError as exc:  # someone claimed the username a moment ago
+        raise username_taken() from exc
+    for category, chosen in selections.items():
+        _replace_selections(db, user_id, category, chosen)
+    _add_prompts(db, user_id, prompts)
+    await private_service.replace_red_flags(db, cipher, user_id, red_flags)
+    await onboarding_service.clear_draft(db, user_id)
+    await db.flush()
+    bundle = await load_bundle(db, user_id)
+    if bundle is None:  # just written in this transaction
+        raise profile_not_found()
+    existing.completeness = completeness(bundle)
+    record_audit(
+        db,
+        "profile.created",
+        actor_user_id=user_id,
+        target_type="profile",
+        target_id=user_id,
+        ip_hash=ip_hash,
+    )
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise username_taken() from exc
+    return bundle
+
+
+# --- editing -------------------------------------------------------------------------------
+
+
+async def edit_profile(
+    db: AsyncSession, user_id: uuid.UUID, body: ProfileEdit, ip_hash: str | None
+) -> ProfileBundle:
+    profile = await db.get(Profile, user_id, with_for_update=True)
+    if profile is None or profile.onboarding_completed_at is None:
+        raise profile_not_found()
+    if body.version != profile.version:
+        raise conflict(
+            "profile_version_conflict",
+            "Your profile changed somewhere else. Reload and try again.",
+        )
+
+    problems = Problems()
+    changed: list[str] = []
+    if body.name is not None:
+        profile.name = check_name(body.name, problems)
+        changed.append("name")
+    if body.username is not None:
+        username = check_username(body.username, problems)
+        if "username" not in problems.fields and not await username_free(db, username, user_id):
+            problems.add("username", "That username is taken.")
+        profile.username = username
+        changed.append("username")
+    if body.program is not None:
+        profile.program = check_option_or_own(body.program, PROGRAM_OPTIONS, "program", problems)
+        changed.append("program")
+    if body.year is not None:
+        profile.year = check_option_or_own(body.year, YEAR_OPTIONS, "year", problems)
+        changed.append("year")
+    if body.semester is not None:
+        profile.semester = check_semester(body.semester, problems)
+        changed.append("semester")
+    if body.graduation_year is not None:
+        profile.graduation_year = check_graduation_year(body.graduation_year, problems)
+        changed.append("graduationYear")
+    if body.city is not None:
+        profile.city = check_city(body.city, problems)
+        changed.append("city")
+    if body.campus_location is not None:
+        location = check_option_or_own(
+            body.campus_location,
+            CAMPUS_LOCATION_OPTIONS,
+            "campusLocation",
+            problems,
+            required=False,
+        )
+        profile.campus_location = location or None
+        changed.append("campusLocation")
+    if body.intention is not None:
+        profile.intent_id, profile.intent_custom = check_intent(
+            body.intention, body.custom_intention or "", problems
+        )
+        changed.append("intention")
+    if body.bio is not None:
+        profile.bio = check_bio(body.bio, problems)
+        changed.append("bio")
+    replaced: dict[SelectionCategory, list[Selection]] = {}
+    for category, attribute in _FIELDS.items():
+        values = getattr(body, attribute)
+        if values is not None:
+            replaced[category] = check_selections(category, values, problems)
+            changed.append(attribute)
+    prompts = (
+        check_prompts(_prompt_pairs(body.prompts), problems, minimum=0)
+        if body.prompts is not None
+        else None
+    )
+    problems.raise_if_any()
+
+    for category, chosen in replaced.items():
+        await db.execute(
+            delete(ProfileSelection).where(
+                ProfileSelection.user_id == user_id, ProfileSelection.category == category
+            )
+        )
+        _replace_selections(db, user_id, category, chosen)
+    if prompts is not None:
+        await db.execute(delete(ProfilePrompt).where(ProfilePrompt.user_id == user_id))
+        await db.flush()
+        _add_prompts(db, user_id, prompts)
+        changed.append("prompts")
+    profile.version += 1
+    try:
+        await db.flush()
+    except IntegrityError as exc:
+        raise username_taken() from exc
+    bundle = await load_bundle(db, user_id)
+    if bundle is None:
+        raise profile_not_found()
+    profile.completeness = completeness(bundle)
+    record_audit(
+        db,
+        "profile.updated",
+        actor_user_id=user_id,
+        target_type="profile",
+        target_id=user_id,
+        ip_hash=ip_hash,
+        details={"fields": changed},
+    )
+    await db.commit()
+    return bundle
+
+
+# --- other students --------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class PublicView:
+    bundle: ProfileBundle
+    college: College
+    verified: bool
+
+
+async def public_profile(db: AsyncSession, viewer_id: uuid.UUID, username: str) -> PublicView:
+    """Another student's public profile. Blocked pairs (either way) and
+    unfinished or suspended profiles read as not found."""
+    owner_id = await db.scalar(
+        select(Profile.user_id)
+        .join(User, User.id == Profile.user_id)
+        .where(
+            Profile.username == username.strip().lower(),
+            Profile.onboarding_completed_at.is_not(None),
+            User.status == UserStatus.ACTIVE,
+        )
+    )
+    if owner_id is None:
+        raise profile_not_found()
+    blocked = await db.scalar(
+        select(func.count())
+        .select_from(Block)
+        .where(
+            or_(
+                (Block.blocker_id == viewer_id) & (Block.blocked_id == owner_id),
+                (Block.blocker_id == owner_id) & (Block.blocked_id == viewer_id),
+            )
+        )
+    )
+    membership = await membership_of(db, owner_id)
+    bundle = await load_bundle(db, owner_id)
+    if blocked or membership is None or bundle is None:
+        raise profile_not_found()
+    owner = await db.get(User, owner_id)
+    verified = bool(owner and owner.human_verified_at) and membership[1].is_active
+    return PublicView(bundle=bundle, college=membership[1], verified=verified)

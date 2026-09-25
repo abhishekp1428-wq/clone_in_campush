@@ -2,10 +2,8 @@
 // it may come from an older build, be hand-edited, or be corrupted. Each parser
 // returns a well-formed domain value, defaulting or dropping whatever doesn't fit,
 // so bad storage can never crash rendering.
-import { CAMPUS_CITY, COLLEGE_NAME } from "@/config/campus";
-import type { DiscoveryFilters, IntentId, LikeQuota, Prompt, UserProfile } from "@/types";
-import { readIntent, readIntentFilter } from "./intent";
-import { isRedFlagId } from "./onboarding";
+import type { DiscoveryFilters, IntentId, LikeQuota, Prompt } from "@/types";
+import { readIntentFilter } from "./intent";
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -60,56 +58,6 @@ export function readList<T>(
 export function parsePrompt(value: unknown): Prompt | null {
   if (!isRecord(value) || !isString(value.q) || !isString(value.a)) return null;
   return { q: value.q, a: value.a };
-}
-
-/** A stored profile needs at least a name; every other field falls back to a default. */
-export function parseUserProfile(value: unknown): UserProfile | null {
-  if (!isRecord(value) || !isString(value.name)) return null;
-  const profile: UserProfile = {
-    name: value.name,
-    // Profiles saved before usernames, semesters and graduation years were
-    // asked for simply don't have them; the screens treat "" as "not set".
-    username: readString(value.username),
-    // Onboarding stores 18 when an age can't be computed; mirror that.
-    age: readNumber(value.age, 18),
-    birthday: readString(value.birthday),
-    gender: readString(value.gender),
-    selfDescription: readString(value.selfDescription),
-    program: readString(value.program),
-    year: readString(value.year),
-    semester: readString(value.semester),
-    graduationYear: readString(value.graduationYear),
-    college: readString(value.college),
-    city: readCity(value.city, value.college),
-    campusLocation: readString(value.campusLocation),
-    // Older builds stored the intent's label ("Something meaningful"); this
-    // brings it onto the current ids, or keeps unknown text as their own words.
-    ...readIntent(value.intention, value.customIntention),
-    interests: readStringList(value.interests),
-    vibes: readStringList(value.vibes),
-    campusRhythm: readStringList(value.campusRhythm),
-    redFlags: readStringList(value.redFlags).filter(isRedFlagId),
-    customRedFlag: readString(value.customRedFlag),
-    firstHangout: readStringList(value.firstHangout),
-    prompts: readList(value.prompts, parsePrompt),
-    photos: readStringList(value.photos),
-    bio: readString(value.bio),
-    preferences: readStringList(value.preferences),
-    // The profile screen has always shown 70% when no score was stored.
-    completeness: readNumber(value.completeness, 70),
-    profileComplete: readBoolean(value.profileComplete, false),
-  };
-  if (isString(value.email)) profile.email = value.email;
-  return profile;
-}
-
-/**
- * Early builds filled `city` with the college's name as a placeholder; that
- * never meant where someone lives, so it reads as the campus city instead.
- */
-function readCity(city: unknown, college: unknown): string {
-  const value = readString(city);
-  return value === "" || value === college || value === COLLEGE_NAME ? CAMPUS_CITY : value;
 }
 
 export function parseFilters(value: unknown): DiscoveryFilters {

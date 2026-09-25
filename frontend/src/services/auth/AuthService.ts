@@ -19,6 +19,8 @@ export interface SessionUser {
   college: CollegeSummary | null;
   /** Passed the liveness check (decided by the server). Separate from the college. */
   humanVerified: boolean;
+  /** Finished onboarding: the server has their profile. */
+  profileComplete: boolean;
 }
 
 /** A signed-in student whose college the server has verified. */

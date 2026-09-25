@@ -17,14 +17,16 @@ export default function Privacy() {
     >
       <DocSection title="Where your information lives">
         <p>
-          Your account is kept on the Campus Crush server: your college email, which college it
-          proved, whether you passed the live check, and the sign-in sessions of your devices.
+          Your account and profile are kept on the Campus Crush server: your college email, which
+          college it proved, whether you passed the live check, your profile answers, and the
+          sign-in sessions of your devices. Your red flags are stored encrypted and only ever
+          shown to you.
         </p>
         <p>
-          Everything else you add — your profile and photos, your likes and passes, your matches
-          and Duos, your confessions — is still saved in this browser, on this device, for now.
-          That means logging in on another phone starts your profile fresh, and clearing this
-          browser's site data erases it.
+          A few things are still saved only in this browser, on this device, for now: your
+          photos, your likes and passes, your matches and Duos, and your confessions. Logging in
+          on another phone brings your profile back but not those, and clearing this browser's
+          site data erases them.
         </p>
       </DocSection>
 

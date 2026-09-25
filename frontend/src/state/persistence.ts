@@ -1,7 +1,9 @@
 // The slice of app state saved to localStorage for each signed-in student
-// (keyed by their server user id), plus its defaults and loader. Fields from
-// earlier builds that no longer exist (matches, notifications, super-likes,
-// the prototype's account email and sign-up draft) are simply ignored.
+// (keyed by their server user id), plus its defaults and loader. The profile
+// itself lives on the server (Phase 7); only its photos stay on the device
+// until Phase 8. Fields from earlier builds that no longer exist (the local
+// profile, matches, notifications, super-likes, the prototype's account email
+// and sign-up draft) are simply ignored.
 import { PLAN_IDS, planFor } from "@/config/plans";
 import { freshQuota } from "@/lib/likeQuota";
 import {
@@ -9,7 +11,6 @@ import {
   isRecord,
   parseFilters,
   parseLikeQuota,
-  parseUserProfile,
   readBoolean,
   readList,
   readNumber,
@@ -24,7 +25,7 @@ import {
   userScopedKey,
   writeStoredJson,
 } from "@/services/storage";
-import type { AppSettings, DiscoveryPreferences, PlanId, UserProfile } from "@/types";
+import type { AppSettings, DiscoveryPreferences, PlanId } from "@/types";
 import {
   DEFAULT_FLAGS,
   DEFAULT_PREFERENCES,
@@ -35,8 +36,8 @@ import {
 } from "./social";
 
 export interface PersistedAppState {
-  onboardingComplete: boolean;
-  currentUser: UserProfile | null;
+  /** Profile photos chosen on this device (they move to the server in Phase 8). */
+  profilePhotos: string[];
   settings: AppSettings;
   plan: PlanId | null;
   social: SocialState;
@@ -56,8 +57,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
 
 export function initialAppState(now: number): PersistedAppState {
   return {
-    onboardingComplete: false,
-    currentUser: null,
+    profilePhotos: [],
     settings: DEFAULT_SETTINGS,
     plan: null,
     social: initialSocialState(planFor(null), now),
@@ -142,9 +142,10 @@ export function loadAppState(userId: string, now: number = Date.now()): Persiste
 export function parseAppState(stored: unknown, now: number): PersistedAppState {
   if (!isRecord(stored)) return initialAppState(now);
   const plan = isOneOf(stored.plan, PLAN_IDS) ? stored.plan : null;
+  // Builds before Phase 7 kept the photos inside a local profile.
+  const legacyProfile = isRecord(stored.currentUser) ? stored.currentUser : {};
   return {
-    onboardingComplete: readBoolean(stored.onboardingComplete, false),
-    currentUser: parseUserProfile(stored.currentUser),
+    profilePhotos: readStringList(stored.profilePhotos ?? legacyProfile.photos),
     settings: parseSettings(stored.settings),
     plan,
     social: parseSocial(stored, plan, now),

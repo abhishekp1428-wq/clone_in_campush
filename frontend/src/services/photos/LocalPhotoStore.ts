@@ -72,10 +72,7 @@ export class LocalPhotoStore implements PhotoStore {
     const inUse = new Set<string>(this.savedHere);
     collectPhotoIds(readStoredJson(STORAGE_KEYS.confessions), inUse);
     // Every student who used this browser keeps their own photos.
-    for (const key of [
-      ...userScopedKeys(STORAGE_KEYS.appState),
-      ...userScopedKeys(STORAGE_KEYS.onboardingDraft),
-    ]) {
+    for (const key of userScopedKeys(STORAGE_KEYS.appState)) {
       collectPhotoIds(readStoredJson(key), inUse);
     }
     let removed = false;

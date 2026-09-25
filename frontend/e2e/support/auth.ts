@@ -76,12 +76,41 @@ export async function passHumanCheck(page: Page): Promise<void> {
   await expect(page.getByRole("button", { name: "Let's go" })).toBeVisible();
 }
 
-/** The signed-in student's server id, as the app sees it. */
-export async function sessionUserId(page: Page): Promise<string> {
-  const session = await page.evaluate(async () => {
-    const response = await fetch("/v1/auth/session", { credentials: "include" });
-    return (await response.json()) as { authenticated: boolean; user: { id: string } | null };
-  });
-  if (!session.authenticated || !session.user) throw new Error("not signed in");
-  return session.user.id;
+/**
+ * Finishes onboarding through the API (for specs about something else; the
+ * onboarding spec answers every question through the UI). Reload afterwards so
+ * the app picks the profile up.
+ */
+export async function createProfile(page: Page, username: string): Promise<void> {
+  const status = await page.evaluate(async (handle) => {
+    const response = await fetch("/v1/profile/onboarding/complete", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "Returning Student",
+        username: handle,
+        birthDate: "2004-05-17",
+        identity: "woman",
+        program: "Computer Science",
+        year: "2nd year",
+        semester: "Semester 3",
+        graduationYear: String(new Date().getFullYear() + 2),
+        city: "Gwalior",
+        intention: "slow_burn",
+        interests: ["Music", "Coffee", "Books"],
+        vibes: ["Calm"],
+        campusRhythm: ["Library regular"],
+        firstHangout: ["Campus walk"],
+        redFlags: ["flaky"],
+        prompts: [
+          { question: "My ideal Sunday is…", answer: "Chai and a long walk." },
+          { question: "I'm surprisingly good at…", answer: "Remembering birthdays." },
+        ],
+        bio: "Back again, with better playlists.",
+      }),
+    });
+    return response.status;
+  }, username);
+  expect(status).toBe(201);
 }

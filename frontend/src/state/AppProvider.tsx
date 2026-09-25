@@ -1,4 +1,4 @@
-﻿import {
+import {
   useCallback,
   useEffect,
   useMemo,
@@ -16,14 +16,18 @@ import {
 import { stableHash } from "@/lib/hash";
 import { whenIdle } from "@/lib/idle";
 import { refreshQuota } from "@/lib/likeQuota";
+import { userProfileFrom } from "@/lib/onboarding";
 import {
   authService,
   duoPartnerService,
   duoSync,
   profileRepository,
+  profileService,
   resetConfessionsDemo,
+  type OwnProfile,
+  type ProfileChanges,
 } from "@/services";
-import { describeError, onUnauthorized } from "@/services/api";
+import { describeError, isApiError, onUnauthorized } from "@/services/api";
 import {
   isMember,
   type MemberUser,
@@ -52,7 +56,6 @@ import type {
   MusicReactionEmoji,
   PlanId,
   ProfileId,
-  UserProfile,
 } from "@/types";
 import { AppContext, type AppContextValue, type SessionState } from "./app-context";
 import * as activities from "./duo/activities";
@@ -127,9 +130,9 @@ function reactionDelay(profile: DiscoveryProfile, seed: string, live: readonly [
  *
  * Who is signed in comes only from the server (GET /v1/auth/session at start-up,
  * and the result of each sign-in); any 401 from the API signs the student out
- * here. Until later phases move them to the server, the student's profile and
- * social state are kept in localStorage under their server user id, so they
- * are only ever loaded for that same student. Social transitions live in
+ * here. The student's profile is the server's (GET /v1/profile/me); until later
+ * phases move them too, their photos and social state are kept in localStorage
+ * under their server user id, so they are only ever loaded for that student. Social transitions live in
  * social.ts and state/duo/ as pure functions; this provider owns the clock that
  * drives simulated partners and publishes every Duo event on DuoSync.
  */
@@ -144,8 +147,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     sessionRef.current = session;
   }, [session]);
 
-  const [onboardingComplete, setOnboardingComplete] = useState(initial.onboardingComplete);
-  const [currentUser, setCurrentUser] = useState(initial.currentUser);
+  // The server's copy of the student's profile; null until onboarding is done.
+  const [ownProfile, setOwnProfile] = useState<OwnProfile | null>(null);
+  const [profilePhotos, setProfilePhotos] = useState(initial.profilePhotos);
   const [settings, setSettings] = useState(initial.settings);
   const [plan, setPlan] = useState(initial.plan);
 
@@ -155,6 +159,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const socialRef = useRef(social);
   // Only choosePlan and resetDemo change the plan; both update this ref too.
   const planRef = useRef(initial.plan);
+  const accountEmail = session.status === "signedIn" ? session.user.email : null;
+  const onboardingComplete = ownProfile !== null;
+  const currentUser = useMemo(
+    () =>
+      ownProfile
+        ? { ...userProfileFrom(ownProfile, profilePhotos), email: accountEmail ?? undefined }
+        : null,
+    [ownProfile, profilePhotos, accountEmail],
+  );
   const viewerRef = useRef(currentUser);
   useEffect(() => {
     viewerRef.current = currentUser;
@@ -189,11 +202,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     pendingSave.current = {
       owner,
-      state: { onboardingComplete, currentUser, settings, plan, social },
+      state: { profilePhotos, settings, plan, social },
     };
     const cancel = whenIdle(flushSave, SAVE_WITHIN_MS);
     return cancel;
-  }, [owner, onboardingComplete, currentUser, settings, plan, social, flushSave]);
+  }, [owner, profilePhotos, settings, plan, social, flushSave]);
 
   useEffect(() => {
     const onHide = () => {
@@ -232,15 +245,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   /**
-   * Makes `user` (or nobody) the signed-in student and loads what they had on
-   * this device. The previous student's unsaved changes are written first.
+   * Makes `user` (or nobody) the signed-in student, with their server profile,
+   * and loads what they had on this device. The previous student's unsaved
+   * changes are written first.
    */
   const enterSession = useCallback(
-    (user: MemberUser | null): PersistedAppState => {
+    (user: MemberUser | null, profile: OwnProfile | null): PersistedAppState => {
       flushSave();
       const state = user ? loadAppState(user.id) : initialAppState(Date.now());
-      setOnboardingComplete(state.onboardingComplete);
-      setCurrentUser(state.currentUser);
+      setOwnProfile(profile);
+      setProfilePhotos(state.profilePhotos);
       setSettings(state.settings);
       setPlan(state.plan);
       planRef.current = state.plan;
@@ -252,17 +266,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   /**
-   * Only verified college members get a session in the app. An account from
-   * before college verification existed is signed out; signing in again
-   * verifies its college.
+   * Who may use the app, and with which profile. Only verified college members
+   * get a session: an account from before college verification existed is
+   * signed out (signing in again verifies its college). A student who has
+   * passed the live check has their profile fetched (null before onboarding).
+   * Rejects if the profile can't be fetched.
    */
   const admit = useCallback(
-    (user: SessionUser | null): PersistedAppState => {
+    async (user: SessionUser | null, signal?: AbortSignal): Promise<boolean | null> => {
       if (user && !isMember(user)) {
         authService.logOut().catch(() => undefined);
-        return enterSession(null);
+        enterSession(null, null);
+        return null;
       }
-      return enterSession(user);
+      const profile =
+        user?.humanVerified && user.profileComplete ? await profileService.getOwnProfile() : null;
+      if (signal?.aborted) return null;
+      enterSession(user, profile);
+      return profile !== null;
     },
     [enterSession],
   );
@@ -271,16 +292,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     removeRetiredStorage();
     const controller = new AbortController();
-    authService.currentSession(controller.signal).then(
-      (user) => {
-        if (!controller.signal.aborted) admit(user);
-      },
-      (error: unknown) => {
+    authService
+      .currentSession(controller.signal)
+      .then((user) => admit(user, controller.signal))
+      .catch((error: unknown) => {
         if (!controller.signal.aborted) {
           setSession({ status: "unavailable", message: describeError(error) });
         }
-      },
-    );
+      });
     return () => controller.abort();
   }, [sessionAttempt, admit]);
 
@@ -288,7 +307,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(
     () =>
       onUnauthorized(() => {
-        if (sessionRef.current.status === "signedIn") enterSession(null);
+        if (sessionRef.current.status === "signedIn") enterSession(null, null);
       }),
     [enterSession],
   );
@@ -307,30 +326,44 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const completeSignIn = useCallback(
-    (result: SignInResult) => ({ onboardingComplete: admit(result.user).onboardingComplete }),
+    async (result: SignInResult) => {
+      try {
+        const finished = await admit(result.user);
+        return finished === null ? null : { onboardingComplete: finished };
+      } catch (error) {
+        // Signed in, but the profile didn't load: the guarded screens offer a retry.
+        setSession({ status: "unavailable", message: describeError(error) });
+        return null;
+      }
+    },
     [admit],
   );
 
-  const accountEmail = session.status === "signedIn" ? session.user.email : null;
+  const completeOnboarding = useCallback((profile: OwnProfile) => setOwnProfile(profile), []);
 
-  const completeOnboarding = useCallback(
-    (user: UserProfile) => {
-      setCurrentUser(accountEmail && !user.email ? { ...user, email: accountEmail } : user);
-      setOnboardingComplete(true);
+  const saveProfile = useCallback(
+    async (changes: ProfileChanges) => {
+      if (!ownProfile) throw new Error("There's no profile to edit yet.");
+      try {
+        setOwnProfile(await profileService.updateOwnProfile(ownProfile.version, changes));
+      } catch (error) {
+        // Edited elsewhere meanwhile: show the newest version, then let the student redo it.
+        if (isApiError(error) && error.code === "profile_version_conflict") {
+          const fresh = await profileService.getOwnProfile();
+          if (fresh) setOwnProfile(fresh);
+        }
+        throw error;
+      }
     },
-    [accountEmail],
+    [ownProfile],
   );
 
   /** Ends the session on the server; this student's saved state stays on the device for them. */
   const logOut = useCallback(async () => {
     await authService.logOut();
     forgetGoogleSelection();
-    enterSession(null);
+    enterSession(null, null);
   }, [enterSession]);
-
-  const updateCurrentUser = useCallback((patch: Partial<UserProfile>) => {
-    setCurrentUser((user) => (user ? { ...user, ...patch } : user));
-  }, []);
 
   const updateSettings = useCallback(
     (patch: Partial<AppSettings>) => setSettings((current) => ({ ...current, ...patch })),
@@ -357,7 +390,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     pendingSave.current = null;
     removeAllStudentData();
     resetConfessionsDemo();
-    enterSession(null);
+    enterSession(null, null);
   }, [enterSession]);
 
   const resetDiscoveryDemo = useCallback(() => {
@@ -918,7 +951,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       accountEmail,
       choosePlan,
       completeOnboarding,
-      updateCurrentUser,
+      saveProfile,
+      profilePhotos,
+      setProfilePhotos,
       updateSettings,
       logOut,
       resetDemo,
@@ -989,7 +1024,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       accountEmail,
       choosePlan,
       completeOnboarding,
-      updateCurrentUser,
+      saveProfile,
+      profilePhotos,
       updateSettings,
       logOut,
       resetDemo,

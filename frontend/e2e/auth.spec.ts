@@ -2,13 +2,13 @@
 // real API, database, Redis and email (Mailpit). No part of the path is stubbed.
 import { expect, test } from "./support/test";
 import {
+  createProfile,
   enterCode,
   joinWithEmail,
   latestCode,
   mailFor,
   newStudentEmail,
   passHumanCheck,
-  sessionUserId,
 } from "./support/auth";
 
 test("a new student joins with an emailed code and stays signed in", async ({ page, context, browser }) => {
@@ -121,15 +121,8 @@ test("a returning student logs in and gets their profile back; logging out ends 
 }) => {
   const email = await joinWithEmail(page);
   await passHumanCheck(page);
-  // Until profiles move to the server (Phase 7) a finished profile lives in this
-  // browser under the student's server id; stand one in for the 16 onboarding steps.
-  const userId = await sessionUserId(page);
-  await page.evaluate((id) => {
-    window.localStorage.setItem(
-      `campus_crush_state_v1:${id}`,
-      JSON.stringify({ onboardingComplete: true, plan: "free" }),
-    );
-  }, userId);
+  // A finished profile on the server (the onboarding spec answers every question in the UI).
+  await createProfile(page, `back${Date.now().toString(36).slice(-7)}`);
 
   await page.goto("/settings");
   const beforeLogout = (await context.cookies()).find((c) => c.name === "cc_session");

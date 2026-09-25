@@ -38,6 +38,7 @@ TEST_SMTP_HOST = os.environ.get("TEST_SMTP_HOST", "localhost")
 TEST_SMTP_PORT = int(os.environ.get("TEST_SMTP_PORT", "1025"))
 TEST_MAILPIT_API = os.environ.get("TEST_MAILPIT_API", "http://localhost:8025/api/v1")
 TEST_LIVENESS_ROLE_ARN = "arn:aws:iam::123456789012:role/campus-crush-liveness-client"
+TEST_FIELD_KEYS = "t1:test-only-field-encryption-key-0123456789abcdef"
 
 # Nothing in the process environment may leak into test settings.
 for _name in list(os.environ):
@@ -47,6 +48,7 @@ for _name in list(os.environ):
         "REDIS_URL",
         "CORS_ALLOWED_ORIGINS",
         "AUTH_SECRET",
+        "FIELD_ENCRYPTION_KEYS",
         "GOOGLE_CLIENT_ID",
         "EMAIL_TRANSPORT",
     }:
@@ -67,6 +69,7 @@ def deployed_overrides(env: str = "production") -> dict[str, Any]:
         "liveness_provider": "aws_rekognition",
         "liveness_region": "ap-south-1",
         "liveness_client_role_arn": TEST_LIVENESS_ROLE_ARN,
+        "field_encryption_keys": "k1:Qm9vc3RlZC1yYW5kb20ta2V5LW1hdGVyaWFsLWZvci1wcm9kdWN0aW9u",
     }
 
 
@@ -79,6 +82,7 @@ def make_settings(**overrides: Any) -> Settings:
         "log_format": "json",
         "cors_allowed_origins": TEST_ORIGIN,
         "auth_secret": TEST_AUTH_SECRET,
+        "field_encryption_keys": TEST_FIELD_KEYS,
         "smtp_host": TEST_SMTP_HOST,
         "smtp_port": TEST_SMTP_PORT,
     }

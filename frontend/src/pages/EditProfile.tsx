@@ -1,4 +1,4 @@
-import { ArrowLeft, Plus } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Loader2, Plus } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
@@ -7,7 +7,7 @@ import { UsernameField } from "@/components/onboarding/UsernameField";
 import { AddOwn } from "@/components/ui/AddOwn";
 import { Pill } from "@/components/ui/Bits";
 import { useToast } from "@/components/ui/use-toast";
-import { COLLEGES, NEARBY_CITIES } from "@/config/campus";
+import { NEARBY_CITIES } from "@/config/campus";
 import {
   CAMPUS_LOCATIONS,
   CAMPUS_RHYTHMS,
@@ -31,6 +31,7 @@ import { PROFILE_PHOTO_CHOICES } from "@/data/demoPhotos";
 import { useCustomOptions } from "@/hooks/useCustomOptions";
 import { cleanCustomAnswer, toPromptQuestion } from "@/lib/customAnswers";
 import { sanitizeCity, sanitizeDisplayName } from "@/lib/onboarding";
+import { describeError, isApiError } from "@/services/api";
 import { useApp } from "@/state/useApp";
 import type { Prompt, UserProfile } from "@/types";
 
@@ -56,18 +57,6 @@ const LIST_SECTIONS: readonly {
   { field: "campusRhythm", title: "Campus rhythm", options: CAMPUS_RHYTHMS, max: MULTI_SELECT_STEPS.rhythm.max, copy: CUSTOM_ANSWER_COPY.rhythm },
   { field: "firstHangout", title: "Ideal first hangout", options: HANGOUTS, max: MULTI_SELECT_STEPS.hangout.max, copy: CUSTOM_ANSWER_COPY.hangout },
 ];
-
-/** Score recomputed on save: a base, plus credit for each well-filled section (capped). */
-function scoreCompleteness(profile: UserProfile): number {
-  return Math.min(
-    98,
-    60 +
-      (profile.photos.length >= 2 ? 12 : 0) +
-      (profile.bio.length > 40 ? 12 : 0) +
-      (profile.interests.length >= 4 ? 8 : 0) +
-      (profile.prompts.length ? 6 : 0),
-  );
-}
 
 /** Prompts as saved: written questions tidied, ones left without a question dropped. */
 function tidyPrompts(prompts: readonly Prompt[]): Prompt[] {
@@ -132,10 +121,11 @@ function PillChoices({
 export default function EditProfile() {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { currentUser, updateCurrentUser } = useApp();
+  const { currentUser, saveProfile, setProfilePhotos } = useApp();
   const [form, setForm] = useState<UserProfile | null>(currentUser);
   /** True while the username is being checked, or is taken. */
   const [usernameBlocked, setUsernameBlocked] = useState(false);
+  const [saving, setSaving] = useState(false);
   if (!form) return null;
 
   const set = (changes: Partial<UserProfile>) =>
@@ -159,17 +149,56 @@ export default function EditProfile() {
       ),
     });
 
-  const save = () => {
-    const profile = {
-      ...form,
-      prompts: tidyPrompts(form.prompts),
-      city: form.city.trim(),
-      // Words left over from before they picked one of ours aren't their answer.
-      customIntention: form.intention === "custom" ? cleanCustomAnswer(form.customIntention) : "",
-    };
-    updateCurrentUser({ ...profile, completeness: scoreCompleteness(profile) });
-    toast({ title: "Profile updated", description: "Your changes are saved." });
-    navigate(ROUTES.profile);
+  /** The server checks every change; photos stay on this device until Phase 8. */
+  const save = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      setProfilePhotos(form.photos);
+      await saveProfile({
+        name: form.name,
+        username: form.username,
+        program: form.program,
+        year: form.year,
+        semester: form.semester,
+        graduationYear: form.graduationYear,
+        city: form.city.trim(),
+        campusLocation: form.campusLocation,
+        ...(form.intention
+          ? {
+              intention: form.intention,
+              // Words left over from before they picked one of ours aren't their answer.
+              customIntention:
+                form.intention === "custom" ? cleanCustomAnswer(form.customIntention) : "",
+            }
+          : {}),
+        interests: form.interests,
+        vibes: form.vibes,
+        campusRhythm: form.campusRhythm,
+        firstHangout: form.firstHangout,
+        prompts: tidyPrompts(form.prompts),
+        bio: form.bio,
+      });
+      toast({ title: "Profile updated", description: "Your changes are saved." });
+      navigate(ROUTES.profile);
+    } catch (error) {
+      if (isApiError(error) && error.code === "profile_invalid") {
+        toast({
+          title: "Some changes need another look",
+          description: Object.values(error.fields)[0] ?? describeError(error),
+        });
+      } else if (isApiError(error) && error.code === "profile_version_conflict") {
+        toast({
+          title: "Your profile changed somewhere else",
+          description: "The latest version is loaded. Make your change again.",
+        });
+        navigate(ROUTES.profile);
+      } else {
+        toast({ title: "Couldn't save your changes", description: describeError(error) });
+      }
+    } finally {
+      setSaving(false);
+    }
   };
 
   const nextPrompt: string = PROMPT_BANK[form.prompts.length % PROMPT_BANK.length] ?? "";
@@ -188,13 +217,15 @@ export default function EditProfile() {
         <h1 className="font-display text-lg">Edit profile</h1>
         <button
           type="button"
-          onClick={save}
+          onClick={() => void save()}
           disabled={
-            usernameBlocked || form.name.trim().length < 2 || form.city.trim().length < 2
+            saving || usernameBlocked || form.name.trim().length < 2 || form.city.trim().length < 2
           }
-          className="rounded-full bg-foreground px-4 py-2 text-sm font-semibold text-background transition-opacity tap disabled:opacity-40"
+          aria-busy={saving}
+          className="flex items-center gap-1.5 rounded-full bg-foreground px-4 py-2 text-sm font-semibold text-background transition-opacity tap disabled:opacity-40"
         >
-          Save
+          {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
+          {saving ? "Saving" : "Save"}
         </button>
       </div>
 
@@ -249,12 +280,15 @@ export default function EditProfile() {
         <div className="mt-2 space-y-4">
           <div>
             <span className="text-sm font-medium">College</span>
-            <PillChoices
-              options={COLLEGES}
-              chosen={[form.college]}
-              onPick={(college) => set({ college })}
-              copy={CUSTOM_ANSWER_COPY.college}
-            />
+            {/* The college your email proved; it can't be changed here. */}
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <Pill size="sm" active>
+                {form.college}
+              </Pill>
+              <span className="inline-flex items-center gap-1 text-xs text-emerald-700">
+                <BadgeCheck className="h-3.5 w-3.5" aria-hidden /> From your college email
+              </span>
+            </div>
           </div>
           <div>
             <span className="text-sm font-medium">Program</span>
@@ -468,10 +502,13 @@ export default function EditProfile() {
 
         <button
           type="button"
-          onClick={save}
-          className="mt-8 mb-10 w-full rounded-full bg-foreground py-4 text-sm font-semibold text-background tap"
+          onClick={() => void save()}
+          disabled={saving}
+          aria-busy={saving}
+          className="mt-8 mb-10 flex w-full items-center justify-center gap-2 rounded-full bg-foreground py-4 text-sm font-semibold text-background tap disabled:opacity-70"
         >
-          Save changes
+          {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+          {saving ? "Saving changes…" : "Save changes"}
         </button>
       </div>
     </div>

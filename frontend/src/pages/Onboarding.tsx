@@ -1,5 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { CloudOff, Loader2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { Celebration } from "@/components/onboarding/Celebration";
@@ -11,21 +12,19 @@ import {
 import { PlanScreen } from "@/components/onboarding/PlanScreen";
 import { QuestionStep } from "@/components/onboarding/QuestionStep";
 import { ContinueButton, StepShell } from "@/components/onboarding/StepShell";
+import { EmptyState } from "@/components/ui/Feedback";
+import { useToast } from "@/components/ui/use-toast";
 import { CHAPTER_BREAKS, STEPS, stepIndexOf } from "@/config/onboarding";
 import { useTimeouts } from "@/hooks/useTimeouts";
 import { ageFromDateParts } from "@/lib/date";
 import { EASE_OUT_QUINT, STEP_SLIDE_VARIANTS } from "@/lib/motion";
 import {
   buildProfilePreview,
-  buildUserProfile,
   createEmptyOnboardingData,
   isStepComplete,
 } from "@/lib/onboarding";
-import {
-  clearOnboardingDraft,
-  loadOnboardingDraft,
-  saveOnboardingDraft,
-} from "@/state/onboardingDraft";
+import { profileService } from "@/services";
+import { describeError, isApiError } from "@/services/api";
 import { useApp, useSignedInUser } from "@/state/useApp";
 import type {
   OnboardingData,
@@ -41,45 +40,71 @@ type Phase = "intro" | "question" | "chapter" | "celebration" | "plans";
 const PREVIEW_INDEX = stepIndexOf("preview");
 const LIMIT_HINT_MS = 2200;
 const CHAPTER_MS = { normal: 950, reduced: 250 };
+/** Progress is saved to the server this long after the last change. */
+const AUTOSAVE_MS = 500;
+
+/** Which question to reopen for a problem the server found (its `fields` keys). */
+const STEP_FOR_FIELD: Readonly<Record<string, OnboardingStepKey>> = {
+  name: "name",
+  username: "name",
+  birthDate: "dob",
+  identity: "gender",
+  selfDescription: "gender",
+  program: "study",
+  year: "study",
+  semester: "study",
+  graduationYear: "study",
+  city: "based",
+  campusLocation: "based",
+  intention: "intention",
+  customIntention: "intention",
+  interests: "interests",
+  vibes: "vibes",
+  campusRhythm: "rhythm",
+  redFlags: "redFlags",
+  customRedFlag: "redFlags",
+  firstHangout: "hangout",
+  prompts: "prompt1",
+  "prompts.0": "prompt1",
+  "prompts.1": "prompt2",
+  bio: "bio",
+};
+
+function firstStepWithProblem(fields: Readonly<Record<string, string>>): number | null {
+  const indexes = Object.keys(fields)
+    .map((field) => STEP_FOR_FIELD[field])
+    .filter((key): key is OnboardingStepKey => key !== undefined)
+    .map(stepIndexOf);
+  return indexes.length ? Math.min(...indexes) : null;
+}
 
 export default function Onboarding() {
   const navigate = useNavigate();
-  const { id: userId, college } = useSignedInUser();
+  const { toast } = useToast();
+  const { college } = useSignedInUser();
   const {
     completeOnboarding,
     onboardingComplete,
     plan: chosenPlan,
     choosePlan,
+    profilePhotos,
+    setProfilePhotos,
   } = useApp();
   const reduce = useReducedMotion();
   const later = useTimeouts();
 
-  // Where to start: a finished profile goes to plan selection; otherwise resume the draft.
-  const [initial] = useState(() => {
-    const draft = loadOnboardingDraft(userId);
-    const resumeQuestions = !onboardingComplete && draft?.phase === "question";
-    const phase: Phase = onboardingComplete
-      ? "plans"
-      : draft?.phase === "question"
-        ? "question"
-        : "intro";
-    const data: OnboardingData = {
-      ...createEmptyOnboardingData(),
-      college: college.name,
-      ...draft?.data,
-    };
-    return {
-      phase,
-      stepIndex: resumeQuestions && draft ? draft.stepIndex : 0,
-      data,
-      // Someone who already finished everything goes straight to Discover.
-      skipToDiscover: onboardingComplete && chosenPlan !== null,
-    };
-  });
-
-  const [phase, setPhase] = useState<Phase>(initial.phase);
-  const [stepIndex, setStepIndex] = useState(initial.stepIndex);
-  const [data, setData] = useState<OnboardingData>(initial.data);
+  // The server keeps the progress; nothing is shown until it has answered.
+  const [loading, setLoading] = useState<"loading" | "ready" | "failed">(
+    onboardingComplete ? "ready" : "loading",
+  );
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [phase, setPhase] = useState<Phase>(onboardingComplete ? "plans" : "intro");
+  const [stepIndex, setStepIndex] = useState(0);
+  const [data, setData] = useState<OnboardingData>(() => ({
+    ...createEmptyOnboardingData(),
+    college: college.name,
+    photos: [...profilePhotos],
+  }));
   const [chapterIndex, setChapterIndex] = useState(0);
   const [dir, setDir] = useState(1);
   /** True while revisiting a question from the preview's edit sheet. */
@@ -88,21 +113,64 @@ export default function Onboarding() {
   const [editOpen, setEditOpen] = useState(false);
   /** Set by a step that's still settling an answer (checking a username). */
   const [stepBlocked, setStepBlocked] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
+  // Someone who already finished everything goes straight to Discover.
   const redirected = useRef(false);
   useEffect(() => {
-    if (initial.skipToDiscover && !redirected.current) {
+    if (onboardingComplete && chosenPlan !== null && !redirected.current) {
       redirected.current = true;
       navigate(ROUTES.discover, { replace: true });
     }
-  }, [initial.skipToDiscover, navigate]);
+  }, [onboardingComplete, chosenPlan, navigate]);
 
-  // Draft persistence — refresh resumes exactly where the student was.
+  // Resume from the server: another device, a closed browser, a refresh.
   useEffect(() => {
     if (onboardingComplete) return;
+    let cancelled = false;
+    setLoading("loading");
+    profileService.getOnboarding().then(
+      async (progress) => {
+        if (cancelled) return;
+        if (progress.completed) {
+          // Finished on another device since this session started.
+          const profile = await profileService.getOwnProfile();
+          if (cancelled) return;
+          if (profile) completeOnboarding(profile);
+          setPhase("plans");
+          setLoading("ready");
+          return;
+        }
+        // Nothing saved yet keeps the app's own starting answers (the campus city…).
+        if (progress.saved) setData((current) => ({ ...current, ...progress.data }));
+        setPhase(progress.phase);
+        setStepIndex(progress.phase === "question" ? progress.stepIndex : 0);
+        setLoading("ready");
+      },
+      () => {
+        if (!cancelled) setLoading("failed");
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [loadAttempt, onboardingComplete, completeOnboarding]);
+
+  // Autosave to the server shortly after each change. A failed save is retried
+  // by the next one, and finishing sends every answer anyway.
+  useEffect(() => {
+    if (loading !== "ready" || onboardingComplete) return;
     if (phase !== "intro" && phase !== "question") return;
-    saveOnboardingDraft(userId, { phase, stepIndex, data });
-  }, [userId, phase, stepIndex, data, onboardingComplete]);
+    const timer = window.setTimeout(() => {
+      profileService.saveOnboarding({ phase, stepIndex, data }).catch(() => undefined);
+    }, AUTOSAVE_MS);
+    return () => window.clearTimeout(timer);
+  }, [loading, onboardingComplete, phase, stepIndex, data]);
+
+  // Photos stay on this device until Phase 8.
+  useEffect(() => {
+    if (loading === "ready") setProfilePhotos(data.photos);
+  }, [loading, data.photos, setProfilePhotos]);
 
   const patch = (changes: Partial<OnboardingData>) =>
     setData((d) => ({ ...d, ...changes }));
@@ -147,13 +215,16 @@ export default function Onboarding() {
   const step = STEPS[stepIndex] ?? STEPS[0];
   const valid = isStepComplete(step.key, data, age) && !stepBlocked;
 
-  const goStep = (next: number) => {
-    setDir(next >= stepIndex ? 1 : -1);
-    setStepIndex(next);
-    setPhase("question");
-    setLimitHint("");
-    setStepBlocked(false);
-  };
+  const goStep = useCallback(
+    (next: number) => {
+      setDir(next >= stepIndex ? 1 : -1);
+      setStepIndex(next);
+      setPhase("question");
+      setLimitHint("");
+      setStepBlocked(false);
+    },
+    [stepIndex],
+  );
 
   const advance = () => {
     if (editingFromPreview) {
@@ -204,14 +275,41 @@ export default function Onboarding() {
     return () => window.clearTimeout(timer);
   }, [phase, chapterIndex, reduce]);
 
-  const saveProfile = () => {
-    completeOnboarding(buildUserProfile(data, age));
-    setPhase("celebration");
+  /** The server checks every answer and creates the profile. */
+  const saveProfile = async () => {
+    if (confirming) return;
+    setConfirming(true);
+    try {
+      completeOnboarding(await profileService.completeOnboarding(data));
+      setPhase("celebration");
+    } catch (error) {
+      if (isApiError(error) && error.code === "onboarding_already_completed") {
+        // A double tap, or finished on another device: it's done either way.
+        const profile = await profileService.getOwnProfile().catch(() => null);
+        if (profile) {
+          completeOnboarding(profile);
+          setPhase("celebration");
+          return;
+        }
+      }
+      if (isApiError(error) && error.code === "profile_invalid") {
+        const problem = Object.values(error.fields)[0];
+        toast({ title: "Some answers need another look", description: problem });
+        const first = firstStepWithProblem(error.fields);
+        if (first !== null) {
+          setEditingFromPreview(true);
+          goStep(first);
+        }
+      } else {
+        toast({ title: "Couldn't save your profile", description: describeError(error) });
+      }
+    } finally {
+      setConfirming(false);
+    }
   };
 
   // Discover plays the "You're all set" arrival, so go straight there.
   const finishWithPlan = (plan: Plan) => {
-    clearOnboardingDraft(userId);
     choosePlan(plan.id);
     navigate(ROUTES.discover, { replace: true });
   };
@@ -226,6 +324,34 @@ export default function Onboarding() {
   };
 
   const preview = useMemo(() => buildProfilePreview(data, age), [data, age]);
+
+  if (loading === "loading") {
+    return (
+      <div className="flex min-h-app items-center justify-center" role="status" aria-label="Loading your progress">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden />
+      </div>
+    );
+  }
+  if (loading === "failed") {
+    return (
+      <div className="flex min-h-app items-center justify-center">
+        <EmptyState
+          icon={CloudOff}
+          title="Couldn't load your progress."
+          body="Check your connection and try again. Nothing you answered is lost."
+          action={
+            <button
+              type="button"
+              onClick={() => setLoadAttempt((n) => n + 1)}
+              className="min-h-12 rounded-full bg-foreground px-8 text-sm font-semibold text-background tap"
+            >
+              Try again
+            </button>
+          }
+        />
+      </div>
+    );
+  }
 
   // The celebration zooms away into plan selection.
   if (phase === "celebration" || phase === "plans") {
@@ -309,7 +435,8 @@ export default function Onboarding() {
                 onToggle={toggle}
                 onSetPrompt={setPrompt}
                 onEdit={() => setEditOpen(true)}
-                onConfirm={saveProfile}
+                onConfirm={() => void saveProfile()}
+                confirming={confirming}
               />
             </StepShell>
           )}

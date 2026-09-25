@@ -23,10 +23,13 @@ const RETIRED_KEYS = [
   STORAGE_KEYS.onboardingDraft,
 ] as const;
 
+/** Per-student keys retired since: onboarding drafts moved to the server in Phase 7. */
+const RETIRED_SCOPED_PREFIXES = [`${STORAGE_KEYS.onboardingDraft}:`] as const;
+
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];
 
 /** Keys whose data belongs to one signed-in student; each is stored per user id. */
-export type UserScopedBase = typeof STORAGE_KEYS.appState | typeof STORAGE_KEYS.onboardingDraft;
+export type UserScopedBase = typeof STORAGE_KEYS.appState;
 export type UserScopedKey = `${UserScopedBase}:${string}`;
 
 type AnyKey = StorageKey | UserScopedKey;
@@ -84,23 +87,21 @@ export function userScopedKeys(base: UserScopedBase): UserScopedKey[] {
   return keys;
 }
 
-/** Removes data from builds before server sign-in (see RETIRED_KEYS). */
+/** Removes data earlier builds kept on the device (see RETIRED_KEYS). */
 export function removeRetiredStorage(): void {
-  for (const key of RETIRED_KEYS) {
-    try {
-      window.localStorage.removeItem(key);
-    } catch {
-      // Storage unavailable: nothing to remove.
+  try {
+    const stale: string[] = [...RETIRED_KEYS];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i);
+      if (key && RETIRED_SCOPED_PREFIXES.some((prefix) => key.startsWith(prefix))) stale.push(key);
     }
+    for (const key of stale) window.localStorage.removeItem(key);
+  } catch {
+    // Storage unavailable: nothing to remove.
   }
 }
 
 /** Developer reset: removes every signed-in student's saved data from this browser. */
 export function removeAllStudentData(): void {
-  for (const key of [
-    ...userScopedKeys(STORAGE_KEYS.appState),
-    ...userScopedKeys(STORAGE_KEYS.onboardingDraft),
-  ]) {
-    removeStored(key);
-  }
+  for (const key of userScopedKeys(STORAGE_KEYS.appState)) removeStored(key);
 }

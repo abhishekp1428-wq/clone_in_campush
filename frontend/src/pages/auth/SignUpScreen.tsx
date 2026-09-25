@@ -86,8 +86,15 @@ export default function SignUpScreen() {
    * is taken straight back to Discover; everyone else goes on to the human check.
    */
   const signedIn = useCallback(
-    (result: SignInResult) => {
-      const { onboardingComplete: finished } = completeSignIn(result);
+    async (result: SignInResult) => {
+      const outcome = await completeSignIn(result);
+      if (!mounted.current) return;
+      if (!outcome) {
+        // The profile didn't load: the app's guarded screens offer a retry.
+        navigate(ROUTES.discover, { replace: true });
+        return;
+      }
+      const finished = outcome.onboardingComplete;
       if (finished && result.user.humanVerified) {
         toast({ title: "Welcome back", description: "You already have an account, so you're logged in." });
         navigate(ROUTES.discover, { replace: true });
@@ -130,7 +137,7 @@ export default function SignUpScreen() {
       const result = await authService.signInWithGoogle(credential);
       if (!mounted.current) return;
       setGoogle({ status: "verified", message: null, email: result.user.email });
-      later(() => signedIn(result), GOOGLE_VERIFIED_HOLD_MS);
+      later(() => void signedIn(result), GOOGLE_VERIFIED_HOLD_MS);
     } catch (error) {
       if (!mounted.current) return;
       if (isNotACollegeGoogleAccount(error)) {
@@ -188,7 +195,7 @@ export default function SignUpScreen() {
         return challenge ? (
           <OtpStep
             challenge={challenge}
-            onVerified={signedIn}
+            onVerified={(result) => void signedIn(result)}
             onChangeEmail={() => go("join", -1)}
           />
         ) : null;

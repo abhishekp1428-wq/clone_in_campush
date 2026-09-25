@@ -26,6 +26,8 @@ from urllib.parse import urlsplit
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+from app.core.crypto import parse_keyring
+
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 _ROLE_ARN = re.compile(r"^arn:aws[a-z-]*:iam::\d{12}:role/[\w+=,.@/-]{1,512}$")
 LOCAL_ENV_FILE = BACKEND_ROOT / ".env"
@@ -131,6 +133,11 @@ class Settings(BaseSettings):
     liveness_attempt_limit: int = Field(default=10, ge=1, le=100)
     liveness_attempt_window_seconds: int = Field(default=86_400, ge=60, le=604_800)
 
+    # --- profiles (Phase 7) --------------------------------------------------------------
+    # Keyring for private fields (red flags in the student's own words, onboarding
+    # drafts): "id:secret" pairs, comma-separated, the first one active.
+    field_encryption_keys: SecretStr
+
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod
     def _parse_origins(cls, value: object) -> object:
@@ -158,6 +165,12 @@ class Settings(BaseSettings):
     def _validate_redis_url(cls, value: SecretStr) -> SecretStr:
         if not value.get_secret_value().startswith(("redis://", "rediss://")):
             raise ValueError("REDIS_URL must start with redis:// or rediss://")
+        return value
+
+    @field_validator("field_encryption_keys")
+    @classmethod
+    def _validate_field_keys(cls, value: SecretStr) -> SecretStr:
+        parse_keyring(value.get_secret_value())
         return value
 
     @field_validator("auth_secret")
@@ -223,7 +236,18 @@ class Settings(BaseSettings):
                 raise ValueError(f"{self.app_env} requires EMAIL_TRANSPORT=ses and SES_REGION")
             if self.session_cookie_secure is False:
                 raise ValueError(f"{self.app_env} requires secure session cookies")
+            for entry in self.field_encryption_keys.get_secret_value().split(","):
+                secret = entry.partition(":")[2].strip().lower()
+                if len(secret) < 43 or any(m in secret for m in ("local", "change-me", "test")):
+                    raise ValueError(
+                        f"{self.app_env} requires generated FIELD_ENCRYPTION_KEYS secrets "
+                        "(43+ random characters each)"
+                    )
         return self
+
+    @property
+    def field_keyring(self) -> list[tuple[str, bytes]]:
+        return parse_keyring(self.field_encryption_keys.get_secret_value())
 
     @property
     def effective_session_cookie_secure(self) -> bool:

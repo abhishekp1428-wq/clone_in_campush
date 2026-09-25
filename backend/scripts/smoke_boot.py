@@ -42,6 +42,7 @@ def main() -> int:
         ),
         "REDIS_URL": os.environ.get("SMOKE_REDIS_URL", "redis://localhost:6379/0"),
         "AUTH_SECRET": "smoke-test-only-auth-secret-0123456789",
+        "FIELD_ENCRYPTION_KEYS": "s1:smoke-test-only-field-encryption-key-000000",
         "CORS_ALLOWED_ORIGINS": "http://localhost:5173",
     }
     flags = subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0

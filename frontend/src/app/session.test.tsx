@@ -4,24 +4,24 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/services/api";
 import { AppProvider } from "@/state/AppProvider";
-import { initialAppState, saveAppState } from "@/state/persistence";
+import { MITS, ownProfile } from "@/test/fixtures";
 import { jsonResponse, problemResponse, stubApi } from "@/test/http";
 import { RequireHumanVerified } from "./RequireHumanVerified";
 import { RequireOnboarding } from "./RequireOnboarding";
 import { RequireSession } from "./RequireSession";
 
-const MITS = { id: "0192f5c0-0000-7000-8000-00000000c011", slug: "mits-gwalior", name: "MITS Gwalior", city: "Gwalior" };
 const ALICE = {
   id: "0192f7a0-0000-7000-8000-00000000a11c",
   email: "alice@mitsgwl.ac.in",
   createdAt: "2026-09-24T10:00:00Z",
   college: MITS,
   humanVerified: true,
+  profileComplete: true,
 };
-const BOB_ID = "0192f7a0-0000-7000-8000-000000000b0b";
-
 const signedIn = () => jsonResponse(200, { authenticated: true, user: ALICE });
 const signedOut = () => jsonResponse(200, { authenticated: false, user: null });
+const noProfile = () => problemResponse(404, "profile_not_found");
+const aProfile = () => jsonResponse(200, ownProfile());
 
 /** A protected screen that calls the API once, like every real one will. */
 function Discover() {
@@ -63,33 +63,39 @@ describe("session routing", () => {
   });
 
   it("sends a signed-in student without a profile to onboarding", async () => {
-    stubApi({ "GET /v1/auth/session": signedIn });
+    const fetchMock = stubApi({
+      "GET /v1/auth/session": () =>
+        jsonResponse(200, { authenticated: true, user: { ...ALICE, profileComplete: false } }),
+    });
     renderAt("/discover");
     expect(await screen.findByText("onboarding")).toBeInTheDocument();
+    // No profile to fetch, so the app doesn't ask for one.
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).not.toContain("/v1/profile/me");
   });
 
-  it("restores the signed-in student's own saved state, never another's", async () => {
-    // Bob finished onboarding on this browser; Alice didn't.
-    saveAppState(BOB_ID, { ...initialAppState(0), onboardingComplete: true });
-    stubApi({ "GET /v1/auth/session": signedIn });
-    renderAt("/discover");
-    expect(await screen.findByText("onboarding")).toBeInTheDocument();
-  });
-
-  it("lets a student with a finished profile in", async () => {
-    saveAppState(ALICE.id, { ...initialAppState(0), onboardingComplete: true, plan: "free" });
+  it("lets a student in when the server has their finished profile", async () => {
     stubApi({
       "GET /v1/auth/session": signedIn,
+      "GET /v1/profile/me": aProfile,
       "GET /v1/me": () => jsonResponse(200, ALICE),
     });
     renderAt("/discover");
     expect(await screen.findByText("discover")).toBeInTheDocument();
   });
 
-  it("signs the student out when the server says the session ended", async () => {
-    saveAppState(ALICE.id, { ...initialAppState(0), onboardingComplete: true, plan: "free" });
+  it("shows the retry screen when the profile can't be loaded", async () => {
     stubApi({
       "GET /v1/auth/session": signedIn,
+      "GET /v1/profile/me": () => problemResponse(503, "service_unavailable"),
+    });
+    renderAt("/discover");
+    expect(await screen.findByText("Can't reach Campus Crush.", {}, { timeout: 5000 })).toBeInTheDocument();
+  });
+
+  it("signs the student out when the server says the session ended", async () => {
+    stubApi({
+      "GET /v1/auth/session": signedIn,
+      "GET /v1/profile/me": aProfile,
       "GET /v1/me": () => problemResponse(401, "session_expired"),
     });
     renderAt("/discover");
@@ -99,7 +105,10 @@ describe("session routing", () => {
   it("sends a student who hasn't passed the human check back to sign-up", async () => {
     stubApi({
       "GET /v1/auth/session": () =>
-        jsonResponse(200, { authenticated: true, user: { ...ALICE, humanVerified: false } }),
+        jsonResponse(200, {
+          authenticated: true,
+          user: { ...ALICE, humanVerified: false, profileComplete: false },
+        }),
     });
     renderAt("/onboarding");
     expect(await screen.findByText("signup")).toBeInTheDocument();
@@ -123,6 +132,7 @@ describe("session routing", () => {
         if (!reachable) throw new TypeError("Failed to fetch");
         return signedIn();
       },
+      "GET /v1/profile/me": noProfile,
     });
     renderAt("/onboarding");
 

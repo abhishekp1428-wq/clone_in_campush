@@ -88,7 +88,13 @@ Legend: **R** = required, **S** = secret (AWS Secrets Manager in staging/product
 | `LIVENESS_CONFIDENCE_THRESHOLD` | | | `80` | 50–100 |
 | `LIVENESS_ATTEMPT_LIMIT` / `LIVENESS_ATTEMPT_WINDOW_SECONDS` | | | `10` / `86400` | Checks a student may start per window |
 
-*(Phases 7–10 add their groups below.)*
+### Profiles (P7)
+
+| Variable | R | S | Default | Rules |
+|---|---|---|---|---|
+| `FIELD_ENCRYPTION_KEYS` | ✔ | ✔ | — | `id:secret` pairs, comma-separated, first one active; each secret ≥ 32 characters (deployed: ≥ 43 random, no placeholder markers). Encrypts red flags in own words and onboarding drafts (MW-021) |
+
+*(Phases 8–10 add their groups below.)*
 
 ## Frontend (build time, all public)
 

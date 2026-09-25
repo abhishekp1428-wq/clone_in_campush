@@ -7,13 +7,15 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import record_audit
 from app.core.deps import SessionDep, SettingsDep
 from app.core.errors import PROBLEM_RESPONSES, not_found
 from app.core.origin import require_trusted_origin
 from app.core.rate_limit import Limit
-from app.db.models import College, User
+from app.db.models import College, Profile, User
 from app.modules.auth.deps import IpHashDep, OptionalUserDep, RateLimiterDep
 from app.modules.auth.google import GoogleTokenVerifier, sign_in_with_google
 from app.modules.auth.otp import IssuedChallenge, OtpService
@@ -70,13 +72,17 @@ def _challenge_response(issued: IssuedChallenge) -> ChallengeResponse:
     )
 
 
-def _session_user(user: User, college: College | None) -> SessionUser:
+async def _session_user(db: AsyncSession, user: User, college: College | None) -> SessionUser:
+    completed = await db.scalar(
+        select(Profile.onboarding_completed_at).where(Profile.user_id == user.id)
+    )
     return SessionUser(
         id=user.id,
         email=user.email,
         created_at=user.created_at,
         college=CollegeSummary.of(college) if college else None,
         human_verified=user.human_verified_at is not None,
+        profile_complete=completed is not None,
     )
 
 
@@ -119,7 +125,7 @@ async def verify_email(
     await db.commit()
     set_session_cookie(response, token, settings)
     return AuthResult(
-        user=_session_user(result.user, result.college), is_new_user=result.is_new_user
+        user=await _session_user(db, result.user, result.college), is_new_user=result.is_new_user
     )
 
 
@@ -148,7 +154,7 @@ async def google_sign_in(
     )
     await db.commit()
     set_session_cookie(response, token, settings)
-    return AuthResult(user=_session_user(user, college), is_new_user=created)
+    return AuthResult(user=await _session_user(db, user, college), is_new_user=created)
 
 
 @router.get(
@@ -164,7 +170,8 @@ async def current_session(user: OptionalUserDep, db: SessionDep) -> SessionRespo
         return SessionResponse(authenticated=False)
     membership = await membership_of(db, row.id)
     return SessionResponse(
-        authenticated=True, user=_session_user(row, membership[1] if membership else None)
+        authenticated=True,
+        user=await _session_user(db, row, membership[1] if membership else None),
     )
 
 

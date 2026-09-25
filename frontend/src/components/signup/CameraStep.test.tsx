@@ -42,6 +42,7 @@ const SIGNED_IN = {
         createdAt: "2026-09-24T10:00:00Z",
         college: { id: "c", slug: "mits-gwalior", name: "MITS Gwalior", city: "Gwalior" },
         humanVerified: false,
+        profileComplete: false,
       },
     }),
 };

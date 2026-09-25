@@ -11,6 +11,7 @@ const USER = {
   createdAt: "2026-09-24T10:00:00Z",
   college: COLLEGE,
   humanVerified: false,
+  profileComplete: false,
 };
 
 const challengeDto = {

@@ -16,6 +16,7 @@ import type {
   RedFlagId,
   UserProfile,
 } from "@/types";
+import type { OwnProfile } from "@/services/profiles/ProfileService";
 import { cleanCustomAnswer } from "./customAnswers";
 import { intentDisplay } from "./intent";
 import { isUsernameWellFormed } from "./username";
@@ -154,58 +155,47 @@ export function isStepComplete(
   }
 }
 
-/** The label a profile shows for the chosen identity. */
-function identityLabel(data: OnboardingData): string {
-  if (data.gender === "self-describe") {
-    return data.selfDescription.trim() || "Self-described";
-  }
-  return (
-    IDENTITIES.find((option) => option.value === data.gender)?.label ??
-    data.gender
-  );
+/** The label a profile shows for an identity. */
+export function identityLabel(identity: string, selfDescription: string): string {
+  if (identity === "self-describe") return selfDescription.trim() || "Self-described";
+  return IDENTITIES.find((option) => option.value === identity)?.label ?? identity;
+}
+
+/** The app's profile object from the server's copy, with this device's photos (until Phase 8). */
+export function userProfileFrom(own: OwnProfile, photos: string[]): UserProfile {
+  return {
+    name: own.name,
+    username: own.username,
+    age: own.age,
+    birthday: own.birthDate,
+    gender: identityLabel(own.identity, own.selfDescription),
+    selfDescription: own.selfDescription,
+    program: own.program,
+    year: own.year,
+    semester: own.semester,
+    graduationYear: own.graduationYear,
+    college: own.college.name,
+    city: own.city,
+    campusLocation: own.campusLocation,
+    intention: own.intention,
+    customIntention: own.customIntention,
+    interests: own.interests,
+    vibes: own.vibes,
+    campusRhythm: own.campusRhythm,
+    firstHangout: own.firstHangout,
+    prompts: own.prompts.map((prompt) => ({ q: prompt.question, a: prompt.answer })),
+    photos,
+    bio: own.bio,
+    preferences: ["everyone"],
+    completeness: own.completeness,
+    profileComplete: true,
+    version: own.version,
+  };
 }
 
 /** Answered prompts only (both question and answer present). */
 function answeredPrompts(data: OnboardingData): Prompt[] {
   return [data.prompt1, data.prompt2].filter((p) => p.q && p.a.trim());
-}
-
-/** The finished profile saved when the student confirms their preview. */
-export function buildUserProfile(
-  data: OnboardingData,
-  age: number | null,
-): UserProfile {
-  const custom = data.intention === "custom";
-  return {
-    name: data.name.trim(),
-    username: data.username,
-    age: age ?? MIN_AGE,
-    birthday: [data.dobYear, data.dobMonth, data.dobDay].join("-"),
-    gender: identityLabel(data),
-    selfDescription: data.selfDescription.trim(),
-    program: data.program,
-    year: data.year,
-    semester: data.semester,
-    graduationYear: data.graduationYear,
-    college: data.college || COLLEGE_NAME,
-    city: data.city.trim(),
-    campusLocation: data.campusLocation,
-    intention: data.intention,
-    // Words left over from before they picked one of ours aren't their answer.
-    customIntention: custom ? cleanCustomAnswer(data.customIntention) : "",
-    interests: data.interests,
-    vibes: data.vibes,
-    campusRhythm: data.campusRhythm,
-    redFlags: data.redFlags,
-    customRedFlag: cleanCustomAnswer(data.customRedFlag),
-    firstHangout: data.firstHangout,
-    prompts: answeredPrompts(data).map((p) => ({ q: p.q, a: p.a.trim() })),
-    photos: data.photos,
-    bio: data.bio.trim(),
-    preferences: ["everyone"],
-    completeness: 100,
-    profileComplete: true,
-  };
 }
 
 /**

@@ -66,7 +66,7 @@ class ProfilePrompt(Base):
     __tablename__ = "profile_prompts"
     __table_args__ = (
         UniqueConstraint("user_id", "position"),
-        CheckConstraint("position IN (1, 2)", name="position_range"),
+        CheckConstraint("position BETWEEN 1 AND 3", name="position_range"),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()

@@ -13,6 +13,7 @@ from app.core.config import Settings, load_settings
 from tests.conftest import (
     TEST_AUTH_SECRET,
     TEST_DATABASE_URL,
+    TEST_FIELD_KEYS,
     TEST_LIVENESS_ROLE_ARN,
     TEST_REDIS_URL,
     make_settings,
@@ -49,6 +50,7 @@ _REQUIRED = (
     f"DATABASE_URL={TEST_DATABASE_URL}\n"
     f"REDIS_URL={TEST_REDIS_URL}\n"
     f"AUTH_SECRET={TEST_AUTH_SECRET}\n"
+    f"FIELD_ENCRYPTION_KEYS={TEST_FIELD_KEYS}\n"
     # `development` (used below) is an AWS environment: real liveness only.
     "LIVENESS_PROVIDER=aws_rekognition\n"
     "LIVENESS_REGION=ap-south-1\n"
@@ -78,6 +80,7 @@ def test_load_settings_reads_the_process_environment(monkeypatch: pytest.MonkeyP
     monkeypatch.setenv("DATABASE_URL", TEST_DATABASE_URL)
     monkeypatch.setenv("REDIS_URL", TEST_REDIS_URL)
     monkeypatch.setenv("AUTH_SECRET", TEST_AUTH_SECRET)
+    monkeypatch.setenv("FIELD_ENCRYPTION_KEYS", TEST_FIELD_KEYS)
     monkeypatch.setenv("LOG_LEVEL", "WARNING")
     settings = load_settings()
     assert settings.app_env.value == "test"

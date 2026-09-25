@@ -29,8 +29,8 @@ export default function Help() {
         </Faq>
         <Faq q="I logged out. How do I get back in?">
           <p>
-            Tap Log in and enter your college email. After the code, everything comes back: your
-            profile, your plan, your matches and your Duos.
+            Tap Log in and enter your college email. After the code, your profile comes back on
+            any device; your plan, matches and Duos come back on the device you used them on.
           </p>
         </Faq>
       </DocSection>

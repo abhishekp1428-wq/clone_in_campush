@@ -2,7 +2,6 @@
 // service. UI code imports these instances and depends only on the interfaces, so
 // replacing a mock with a real provider is a one-line change here.
 import { PROFILES } from "@/data/profiles";
-import { CONFESSION_AUTHORS } from "@/data/confessions";
 import type { AuthService } from "./auth/AuthService";
 import { HttpAuthService } from "./auth/HttpAuthService";
 import type { ConfessionService } from "./confessions/ConfessionService";
@@ -23,7 +22,9 @@ import { LocalPhotoStore } from "./photos/LocalPhotoStore";
 import type { PhotoStore } from "./photos/PhotoStore";
 import type { ProfileRepository } from "./profiles/ProfileRepository";
 import { LocalProfileRepository } from "./profiles/LocalProfileRepository";
-import { LocalUsernameService } from "./username/LocalUsernameService";
+import { HttpProfileService } from "./profiles/HttpProfileService";
+import type { ProfileService } from "./profiles/ProfileService";
+import { HttpUsernameService } from "./username/HttpUsernameService";
 import type { UsernameService } from "./username/UsernameService";
 
 export const authService: AuthService = new HttpAuthService();
@@ -32,11 +33,9 @@ export const livenessService: LivenessService = new HttpLivenessService();
 export const profileRepository: ProfileRepository = new LocalProfileRepository(
   PROFILES,
 );
-/** The handles already in use are the bundled students' and the confessions wall's. */
-export const usernameService: UsernameService = new LocalUsernameService([
-  ...PROFILES.map((profile) => profile.username),
-  ...CONFESSION_AUTHORS,
-]);
+/** The student's own profile and onboarding (server). */
+export const profileService: ProfileService = new HttpProfileService();
+export const usernameService: UsernameService = new HttpUsernameService();
 export const duoPartnerService: DuoPartnerService = new MockDuoPartnerService();
 /** The real-time channel between the two people in a Duo (local only for now). */
 export const duoSync: DuoSync = new LocalDuoSync();
@@ -53,5 +52,6 @@ export const resetConfessionsDemo = (): void => localConfessions.reset();
 export type { ConfessionReportReason } from "./confessions/ConfessionService";
 
 export type { CollegeSummary, MemberUser, SessionUser, SignInResult } from "./auth/AuthService";
+export type { OnboardingProgress, OwnProfile, ProfileChanges } from "./profiles/ProfileService";
 export type { OtpChallenge } from "./otp/OtpService";
 export type { LivenessOutcome, LivenessSession } from "./liveness/LivenessService";

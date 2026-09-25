@@ -116,6 +116,181 @@
         "title": "CollegeSummary",
         "type": "object"
       },
+      "DraftAnswers": {
+        "additionalProperties": false,
+        "description": "The app's in-progress answers, as typed (lenient: partial and unchecked,\nonly bounded in size). Stored encrypted; checked for real at completion.",
+        "properties": {
+          "bio": {
+            "default": "",
+            "maxLength": 600,
+            "title": "Bio",
+            "type": "string"
+          },
+          "campusLocation": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Campuslocation",
+            "type": "string"
+          },
+          "campusRhythm": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Campusrhythm",
+            "type": "array"
+          },
+          "city": {
+            "default": "",
+            "maxLength": 200,
+            "title": "City",
+            "type": "string"
+          },
+          "customIntention": {
+            "default": "",
+            "maxLength": 400,
+            "title": "Customintention",
+            "type": "string"
+          },
+          "customRedFlag": {
+            "default": "",
+            "maxLength": 400,
+            "title": "Customredflag",
+            "type": "string"
+          },
+          "dobDay": {
+            "default": "",
+            "maxLength": 2,
+            "title": "Dobday",
+            "type": "string"
+          },
+          "dobMonth": {
+            "default": "",
+            "maxLength": 2,
+            "title": "Dobmonth",
+            "type": "string"
+          },
+          "dobYear": {
+            "default": "",
+            "maxLength": 4,
+            "title": "Dobyear",
+            "type": "string"
+          },
+          "firstHangout": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Firsthangout",
+            "type": "array"
+          },
+          "gender": {
+            "default": "",
+            "maxLength": 20,
+            "title": "Gender",
+            "type": "string"
+          },
+          "graduationYear": {
+            "default": "",
+            "maxLength": 8,
+            "title": "Graduationyear",
+            "type": "string"
+          },
+          "intention": {
+            "default": "",
+            "maxLength": 40,
+            "title": "Intention",
+            "type": "string"
+          },
+          "interests": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Interests",
+            "type": "array"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "program": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Program",
+            "type": "string"
+          },
+          "prompt1": {
+            "$ref": "#/components/schemas/DraftPrompt"
+          },
+          "prompt2": {
+            "$ref": "#/components/schemas/DraftPrompt"
+          },
+          "redFlags": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Redflags",
+            "type": "array"
+          },
+          "selfDescription": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Selfdescription",
+            "type": "string"
+          },
+          "semester": {
+            "default": "",
+            "maxLength": 40,
+            "title": "Semester",
+            "type": "string"
+          },
+          "username": {
+            "default": "",
+            "maxLength": 40,
+            "title": "Username",
+            "type": "string"
+          },
+          "vibes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Vibes",
+            "type": "array"
+          },
+          "year": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Year",
+            "type": "string"
+          }
+        },
+        "title": "DraftAnswers",
+        "type": "object"
+      },
+      "DraftPrompt": {
+        "additionalProperties": false,
+        "properties": {
+          "a": {
+            "default": "",
+            "maxLength": 400,
+            "title": "A",
+            "type": "string"
+          },
+          "q": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Q",
+            "type": "string"
+          }
+        },
+        "title": "DraftPrompt",
+        "type": "object"
+      },
       "GoogleSignInRequest": {
         "additionalProperties": false,
         "properties": {
@@ -131,6 +306,17 @@
         ],
         "title": "GoogleSignInRequest",
         "type": "object"
+      },
+      "Identity": {
+        "enum": [
+          "woman",
+          "man",
+          "non-binary",
+          "self-describe",
+          "private"
+        ],
+        "title": "Identity",
+        "type": "string"
       },
       "LiveResponse": {
         "properties": {
@@ -306,6 +492,10 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "profileComplete": {
+            "title": "Profilecomplete",
+            "type": "boolean"
           }
         },
         "required": [
@@ -313,7 +503,8 @@
           "email",
           "createdAt",
           "college",
-          "humanVerified"
+          "humanVerified",
+          "profileComplete"
         ],
         "title": "MeResponse",
         "type": "object"
@@ -354,6 +545,83 @@
         "title": "MembershipResponse",
         "type": "object"
       },
+      "OnboardingState": {
+        "additionalProperties": false,
+        "description": "Where the student is in onboarding (the server keeps it).",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DraftAnswers"
+          },
+          "phase": {
+            "enum": [
+              "intro",
+              "question"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
+          "stepIndex": {
+            "maximum": 15.0,
+            "minimum": 0.0,
+            "title": "Stepindex",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "phase",
+          "stepIndex",
+          "data"
+        ],
+        "title": "OnboardingState",
+        "type": "object"
+      },
+      "OnboardingStateResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "completed": {
+            "title": "Completed",
+            "type": "boolean"
+          },
+          "data": {
+            "$ref": "#/components/schemas/DraftAnswers"
+          },
+          "phase": {
+            "enum": [
+              "intro",
+              "question"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
+          "stepIndex": {
+            "maximum": 15.0,
+            "minimum": 0.0,
+            "title": "Stepindex",
+            "type": "integer"
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updatedat"
+          }
+        },
+        "required": [
+          "phase",
+          "stepIndex",
+          "data",
+          "completed",
+          "updatedAt"
+        ],
+        "title": "OnboardingStateResponse",
+        "type": "object"
+      },
       "OtpClientConfig": {
         "additionalProperties": false,
         "properties": {
@@ -371,6 +639,207 @@
           "resendCooldownSeconds"
         ],
         "title": "OtpClientConfig",
+        "type": "object"
+      },
+      "OwnProfileResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "age": {
+            "title": "Age",
+            "type": "integer"
+          },
+          "bio": {
+            "title": "Bio",
+            "type": "string"
+          },
+          "birthDate": {
+            "format": "date",
+            "title": "Birthdate",
+            "type": "string"
+          },
+          "campusLocation": {
+            "title": "Campuslocation",
+            "type": "string"
+          },
+          "campusRhythm": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Campusrhythm",
+            "type": "array"
+          },
+          "city": {
+            "title": "City",
+            "type": "string"
+          },
+          "college": {
+            "$ref": "#/components/schemas/CollegeSummary"
+          },
+          "completeness": {
+            "title": "Completeness",
+            "type": "integer"
+          },
+          "customIntention": {
+            "title": "Customintention",
+            "type": "string"
+          },
+          "firstHangout": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Firsthangout",
+            "type": "array"
+          },
+          "graduationYear": {
+            "title": "Graduationyear",
+            "type": "string"
+          },
+          "identity": {
+            "$ref": "#/components/schemas/Identity"
+          },
+          "intention": {
+            "enum": [
+              "something_real",
+              "slow_burn",
+              "talking_stage",
+              "friends_first",
+              "study_buddy_maybe_more",
+              "casual_dating",
+              "open_to_seeing_where_it_goes",
+              "just_exploring",
+              "custom"
+            ],
+            "title": "Intention",
+            "type": "string"
+          },
+          "interests": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Interests",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "onboardingCompletedAt": {
+            "format": "date-time",
+            "title": "Onboardingcompletedat",
+            "type": "string"
+          },
+          "program": {
+            "title": "Program",
+            "type": "string"
+          },
+          "prompts": {
+            "items": {
+              "$ref": "#/components/schemas/PromptOut"
+            },
+            "title": "Prompts",
+            "type": "array"
+          },
+          "selfDescription": {
+            "title": "Selfdescription",
+            "type": "string"
+          },
+          "semester": {
+            "title": "Semester",
+            "type": "string"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "vibes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Vibes",
+            "type": "array"
+          },
+          "year": {
+            "title": "Year",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "name",
+          "birthDate",
+          "age",
+          "identity",
+          "selfDescription",
+          "college",
+          "program",
+          "year",
+          "semester",
+          "graduationYear",
+          "city",
+          "campusLocation",
+          "intention",
+          "customIntention",
+          "interests",
+          "vibes",
+          "campusRhythm",
+          "firstHangout",
+          "prompts",
+          "bio",
+          "completeness",
+          "onboardingCompletedAt",
+          "version"
+        ],
+        "title": "OwnProfileResponse",
+        "type": "object"
+      },
+      "PrivatePreferencesResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "customRedFlag": {
+            "title": "Customredflag",
+            "type": "string"
+          },
+          "redFlags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Redflags",
+            "type": "array"
+          }
+        },
+        "required": [
+          "redFlags",
+          "customRedFlag"
+        ],
+        "title": "PrivatePreferencesResponse",
+        "type": "object"
+      },
+      "PrivatePreferencesUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "customRedFlag": {
+            "default": "",
+            "maxLength": 400,
+            "title": "Customredflag",
+            "type": "string"
+          },
+          "redFlags": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Redflags",
+            "type": "array"
+          }
+        },
+        "required": [
+          "redFlags"
+        ],
+        "title": "PrivatePreferencesUpdate",
         "type": "object"
       },
       "Problem": {
@@ -447,6 +916,564 @@
           "code"
         ],
         "title": "Problem",
+        "type": "object"
+      },
+      "ProfileAnswers": {
+        "additionalProperties": false,
+        "description": "Everything onboarding asks, except photos (Phase 8) and the college\n(which is the verified membership, never an answer).",
+        "properties": {
+          "bio": {
+            "maxLength": 600,
+            "title": "Bio",
+            "type": "string"
+          },
+          "birthDate": {
+            "format": "date",
+            "title": "Birthdate",
+            "type": "string"
+          },
+          "campusLocation": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Campuslocation",
+            "type": "string"
+          },
+          "campusRhythm": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Campusrhythm",
+            "type": "array"
+          },
+          "city": {
+            "maxLength": 200,
+            "title": "City",
+            "type": "string"
+          },
+          "customIntention": {
+            "default": "",
+            "maxLength": 400,
+            "title": "Customintention",
+            "type": "string"
+          },
+          "customRedFlag": {
+            "default": "",
+            "maxLength": 400,
+            "title": "Customredflag",
+            "type": "string"
+          },
+          "firstHangout": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Firsthangout",
+            "type": "array"
+          },
+          "graduationYear": {
+            "maxLength": 8,
+            "title": "Graduationyear",
+            "type": "string"
+          },
+          "identity": {
+            "$ref": "#/components/schemas/Identity"
+          },
+          "intention": {
+            "enum": [
+              "something_real",
+              "slow_burn",
+              "talking_stage",
+              "friends_first",
+              "study_buddy_maybe_more",
+              "casual_dating",
+              "open_to_seeing_where_it_goes",
+              "just_exploring",
+              "custom"
+            ],
+            "title": "Intention",
+            "type": "string"
+          },
+          "interests": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Interests",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "program": {
+            "maxLength": 200,
+            "title": "Program",
+            "type": "string"
+          },
+          "prompts": {
+            "items": {
+              "$ref": "#/components/schemas/PromptIn"
+            },
+            "maxItems": 5,
+            "title": "Prompts",
+            "type": "array"
+          },
+          "redFlags": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Redflags",
+            "type": "array"
+          },
+          "selfDescription": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Selfdescription",
+            "type": "string"
+          },
+          "semester": {
+            "maxLength": 40,
+            "title": "Semester",
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 40,
+            "title": "Username",
+            "type": "string"
+          },
+          "vibes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Vibes",
+            "type": "array"
+          },
+          "year": {
+            "maxLength": 200,
+            "title": "Year",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "username",
+          "birthDate",
+          "identity",
+          "program",
+          "year",
+          "semester",
+          "graduationYear",
+          "city",
+          "intention",
+          "interests",
+          "vibes",
+          "campusRhythm",
+          "firstHangout",
+          "redFlags",
+          "prompts",
+          "bio"
+        ],
+        "title": "ProfileAnswers",
+        "type": "object"
+      },
+      "ProfileEdit": {
+        "additionalProperties": false,
+        "description": "Edit profile: any subset of the public answers, plus the version read.",
+        "properties": {
+          "bio": {
+            "anyOf": [
+              {
+                "maxLength": 600,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bio"
+          },
+          "campusLocation": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campuslocation"
+          },
+          "campusRhythm": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campusrhythm"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "customIntention": {
+            "anyOf": [
+              {
+                "maxLength": 400,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customintention"
+          },
+          "firstHangout": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firsthangout"
+          },
+          "graduationYear": {
+            "anyOf": [
+              {
+                "maxLength": 8,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Graduationyear"
+          },
+          "intention": {
+            "anyOf": [
+              {
+                "enum": [
+                  "something_real",
+                  "slow_burn",
+                  "talking_stage",
+                  "friends_first",
+                  "study_buddy_maybe_more",
+                  "casual_dating",
+                  "open_to_seeing_where_it_goes",
+                  "just_exploring",
+                  "custom"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intention"
+          },
+          "interests": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interests"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "program": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Program"
+          },
+          "prompts": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PromptIn"
+                },
+                "maxItems": 5,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompts"
+          },
+          "semester": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Semester"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "vibes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vibes"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "ProfileEdit",
+        "type": "object"
+      },
+      "PromptIn": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "maxLength": 400,
+            "title": "Answer",
+            "type": "string"
+          },
+          "question": {
+            "maxLength": 200,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "answer"
+        ],
+        "title": "PromptIn",
+        "type": "object"
+      },
+      "PromptOut": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "isCustom": {
+            "title": "Iscustom",
+            "type": "boolean"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "answer",
+          "isCustom"
+        ],
+        "title": "PromptOut",
+        "type": "object"
+      },
+      "PublicProfileResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "age": {
+            "title": "Age",
+            "type": "integer"
+          },
+          "bio": {
+            "title": "Bio",
+            "type": "string"
+          },
+          "campusLocation": {
+            "title": "Campuslocation",
+            "type": "string"
+          },
+          "campusRhythm": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Campusrhythm",
+            "type": "array"
+          },
+          "city": {
+            "title": "City",
+            "type": "string"
+          },
+          "college": {
+            "$ref": "#/components/schemas/CollegeSummary"
+          },
+          "customIntention": {
+            "title": "Customintention",
+            "type": "string"
+          },
+          "firstHangout": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Firsthangout",
+            "type": "array"
+          },
+          "intention": {
+            "enum": [
+              "something_real",
+              "slow_burn",
+              "talking_stage",
+              "friends_first",
+              "study_buddy_maybe_more",
+              "casual_dating",
+              "open_to_seeing_where_it_goes",
+              "just_exploring",
+              "custom"
+            ],
+            "title": "Intention",
+            "type": "string"
+          },
+          "interests": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Interests",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "program": {
+            "title": "Program",
+            "type": "string"
+          },
+          "prompts": {
+            "items": {
+              "$ref": "#/components/schemas/PromptOut"
+            },
+            "title": "Prompts",
+            "type": "array"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "boolean"
+          },
+          "vibes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Vibes",
+            "type": "array"
+          },
+          "year": {
+            "title": "Year",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "name",
+          "age",
+          "college",
+          "program",
+          "year",
+          "city",
+          "campusLocation",
+          "intention",
+          "customIntention",
+          "interests",
+          "vibes",
+          "campusRhythm",
+          "firstHangout",
+          "prompts",
+          "bio",
+          "verified"
+        ],
+        "title": "PublicProfileResponse",
         "type": "object"
       },
       "ReadyResponse": {
@@ -547,6 +1574,10 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "profileComplete": {
+            "title": "Profilecomplete",
+            "type": "boolean"
           }
         },
         "required": [
@@ -554,7 +1585,8 @@
           "email",
           "createdAt",
           "college",
-          "humanVerified"
+          "humanVerified",
+          "profileComplete"
         ],
         "title": "SessionUser",
         "type": "object"
@@ -634,6 +1666,42 @@
           "colleges"
         ],
         "title": "SupportedCollegesResponse",
+        "type": "object"
+      },
+      "UsernameCheckRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "usernames": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Usernames",
+            "type": "array"
+          }
+        },
+        "required": [
+          "usernames"
+        ],
+        "title": "UsernameCheckRequest",
+        "type": "object"
+      },
+      "UsernameCheckResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Available",
+            "type": "array"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "UsernameCheckResponse",
         "type": "object"
       },
       "VerifyEmailRequest": {
@@ -1749,6 +2817,1035 @@
         "summary": "Public client configuration",
         "tags": [
           "meta"
+        ]
+      }
+    },
+    "/v1/profile/me": {
+      "get": {
+        "operationId": "get_own_profile_v1_profile_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "The student's own profile",
+        "tags": [
+          "profiles"
+        ]
+      },
+      "patch": {
+        "operationId": "update_own_profile_v1_profile_me_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Edit profile (send the version you read; 409 if it changed meanwhile)",
+        "tags": [
+          "profiles"
+        ]
+      }
+    },
+    "/v1/profile/me/private-preferences": {
+      "get": {
+        "operationId": "get_private_preferences_v1_profile_me_private_preferences_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivatePreferencesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "The student's red flags (only ever returned to them)",
+        "tags": [
+          "profiles"
+        ]
+      },
+      "put": {
+        "operationId": "put_private_preferences_v1_profile_me_private_preferences_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrivatePreferencesUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivatePreferencesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Replace the student's red flags",
+        "tags": [
+          "profiles"
+        ]
+      }
+    },
+    "/v1/profile/onboarding": {
+      "get": {
+        "operationId": "get_onboarding_v1_profile_onboarding_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingStateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Where the student is in onboarding (resume after any restart)",
+        "tags": [
+          "profiles"
+        ]
+      },
+      "put": {
+        "operationId": "save_onboarding_v1_profile_onboarding_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnboardingState"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Save onboarding progress (autosaved by the app)",
+        "tags": [
+          "profiles"
+        ]
+      }
+    },
+    "/v1/profile/onboarding/complete": {
+      "post": {
+        "operationId": "finish_onboarding_v1_profile_onboarding_complete_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileAnswers"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Finish onboarding: every answer is checked, then the profile is created",
+        "tags": [
+          "profiles"
+        ]
+      }
+    },
+    "/v1/profile/usernames/availability": {
+      "post": {
+        "operationId": "usernames_availability_v1_profile_usernames_availability_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsernameCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsernameCheckResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Which of these usernames the student could take",
+        "tags": [
+          "profiles"
+        ]
+      }
+    },
+    "/v1/profiles/{username}": {
+      "get": {
+        "operationId": "get_public_profile_v1_profiles__username__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "title": "Username",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Another student's public profile (never private preferences)",
+        "tags": [
+          "profiles"
         ]
       }
     },

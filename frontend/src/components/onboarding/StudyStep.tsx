@@ -1,8 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { BadgeCheck, ChevronDown, GraduationCap } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { BadgeCheck, GraduationCap } from "lucide-react";
+import { useRef, type ReactNode } from "react";
 import { Rise } from "@/components/motion/Rise";
-import { COLLEGES } from "@/config/campus";
 import {
   CUSTOM_ANSWER_COPY,
   graduationYearOptions,
@@ -11,7 +10,6 @@ import {
   suggestedGraduationYear,
   YEARS,
 } from "@/config/onboarding";
-import { cn } from "@/lib/utils";
 import { useSignedInUser } from "@/state/useApp";
 import type { OnboardingData } from "@/types";
 import { ChipGrid, ChipRow, FieldLabel } from "./controls";
@@ -48,7 +46,6 @@ function Section({
  */
 export function StudyStep({ data, onPatch }: StudyStepProps) {
   const { college } = useSignedInUser();
-  const [collegeOpen, setCollegeOpen] = useState(false);
   // Once they've picked a graduation year themselves, stop suggesting one.
   const graduationChosen = useRef(false);
   const semesters = semestersForYear(data.year);
@@ -62,71 +59,27 @@ export function StudyStep({ data, onPatch }: StudyStepProps) {
     onPatch(patch);
   };
 
-  // "Verified" only for the college the server verified for this student.
-  const verified = data.college === college.name;
-
   return (
     <div className="mt-6 space-y-6">
       <Section
         label="College"
         index={0}
         hint={
-          verified ? (
-            <span className="inline-flex items-center gap-1 text-emerald-700">
-              <BadgeCheck className="h-3.5 w-3.5" aria-hidden /> Verified
-            </span>
-          ) : undefined
+          // The college the server verified for this student; it isn't an answer.
+          <span className="inline-flex items-center gap-1 text-emerald-700">
+            <BadgeCheck className="h-3.5 w-3.5" aria-hidden /> Verified
+          </span>
         }
       >
-        <button
-          type="button"
-          onClick={() => setCollegeOpen((open) => !open)}
-          aria-expanded={collegeOpen}
-          className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3.5 text-left transition-colors duration-200 hover:border-foreground/30"
-        >
+        <div className="flex w-full items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3.5 text-left">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary-ink">
             <GraduationCap className="h-[1.1rem] w-[1.1rem]" aria-hidden />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[0.95rem] font-semibold">
-              {data.college || "Choose your college"}
-            </span>
-            <span className="block text-xs text-muted-foreground">
-              {verified ? "From your college email" : "Tap to change"}
-            </span>
+            <span className="block truncate text-[0.95rem] font-semibold">{college.name}</span>
+            <span className="block text-xs text-muted-foreground">From your college email</span>
           </span>
-          <ChevronDown
-            className={cn(
-              "h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-300",
-              collegeOpen && "rotate-180",
-            )}
-            aria-hidden
-          />
-        </button>
-        <AnimatePresence initial={false}>
-          {collegeOpen && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.28 }}
-              className="overflow-hidden"
-            >
-              <div className="pt-2.5">
-                <ChipGrid
-                  options={COLLEGES}
-                  value={data.college}
-                  onChange={(college) => {
-                    onPatch({ college });
-                    if (college !== "") setCollegeOpen(false);
-                  }}
-                  copy={CUSTOM_ANSWER_COPY.college}
-                  clearable={false}
-                />
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        </div>
       </Section>
 
       <Section label="Program" index={1}>

@@ -27,6 +27,7 @@ def main() -> None:
         "database_url": "postgresql+asyncpg://schema:schema@localhost:5432/schema",
         "redis_url": "redis://localhost:6379/0",
         "auth_secret": "schema-generation-only-placeholder-0000",  # not a secret
+        "field_encryption_keys": "s1:schema-generation-only-placeholder-00000000",
         "google_client_id": "schema.apps.googleusercontent.com",
         "log_level": "WARNING",
     }

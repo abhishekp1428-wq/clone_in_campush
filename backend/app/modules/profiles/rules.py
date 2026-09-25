@@ -1,0 +1,286 @@
+"""Server-side answer rules for onboarding and Edit profile.
+
+Every value is cleaned the way the app cleans it (control characters dropped,
+spaces collapsed) and then checked. Problems are collected per field and
+reported together as one 422 ``profile_invalid`` with ``fields``.
+"""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime, timedelta, timezone
+
+from app.core.errors import AppError, unprocessable
+from app.db.enums import Identity, SelectionCategory
+from app.modules.profiles.catalog import (
+    INTENT_IDS,
+    PROMPT_BANK,
+    RED_FLAG_IDS,
+    RESERVED_USERNAMES,
+    SELECTIONS,
+    Limits,
+)
+
+# Ages are counted on the calendar of the campus (India, no daylight saving).
+CAMPUS_TZ = timezone(timedelta(hours=5, minutes=30))
+USERNAME_PATTERN = re.compile(r"^[a-z][a-z0-9._]*[a-z0-9]$")
+SEMESTER_PATTERN = re.compile(r"^Semester ([1-9]|10)$")
+
+
+def today_on_campus() -> date:
+    return datetime.now(UTC).astimezone(CAMPUS_TZ).date()
+
+
+def clean_text(value: str) -> str:
+    """Control characters dropped, whitespace runs collapsed, trimmed (``cleanCustomAnswer``)."""
+    without_controls = "".join(ch for ch in value if unicodedata.category(ch) != "Cc")
+    return re.sub(r"\s+", " ", without_controls).strip()
+
+
+def age_on(birth_date: date, today: date) -> int:
+    return (
+        today.year
+        - birth_date.year
+        - ((today.month, today.day) < (birth_date.month, birth_date.day))
+    )
+
+
+@dataclass
+class Problems:
+    """Collects field problems; ``raise_if_any`` turns them into one 422."""
+
+    fields: dict[str, str] = field(default_factory=dict)
+
+    def add(self, name: str, problem: str) -> None:
+        self.fields.setdefault(name, problem)
+
+    def raise_if_any(self) -> None:
+        if self.fields:
+            raise invalid(self.fields)
+
+
+def invalid(fields: dict[str, str]) -> AppError:
+    return unprocessable("profile_invalid", "Some answers need another look.", fields=fields)
+
+
+# --- single values ----------------------------------------------------------------------
+
+
+def check_name(value: str, problems: Problems) -> str:
+    name = clean_text(value)
+    allowed = all(
+        ch.isalpha() or ch.isdigit() or ch in " .'-" for ch in name
+    )  # letters and digits of any script, spaces, . ' -
+    if not Limits.NAME_MIN <= len(name) <= Limits.NAME_MAX or not allowed:
+        problems.add("name", f"Use {Limits.NAME_MIN} to {Limits.NAME_MAX} letters.")
+    return name
+
+
+def username_problem(value: str) -> str | None:
+    if not Limits.USERNAME_MIN <= len(value) <= Limits.USERNAME_MAX:
+        return f"Use {Limits.USERNAME_MIN} to {Limits.USERNAME_MAX} characters."
+    if not USERNAME_PATTERN.match(value) or re.search(r"[._]{2}", value):
+        return "Letters, numbers, . and _ only; start with a letter."
+    if value in RESERVED_USERNAMES:
+        return "That username is reserved."
+    return None
+
+
+def check_username(value: str, problems: Problems) -> str:
+    username = value.strip().lower()
+    problem = username_problem(username)
+    if problem:
+        problems.add("username", problem)
+    return username
+
+
+def check_birth_date(value: date, problems: Problems) -> date:
+    today = today_on_campus()
+    if value > today:
+        problems.add("birthDate", "That date is in the future.")
+        return value
+    age = age_on(value, today)
+    if age < Limits.MIN_AGE:
+        problems.add("birthDate", f"You need to be {Limits.MIN_AGE} or older to join.")
+    elif age > Limits.MAX_AGE:
+        problems.add("birthDate", "Check the year.")
+    return value
+
+
+def check_identity(identity: Identity, self_description: str, problems: Problems) -> str | None:
+    if identity is not Identity.SELF_DESCRIBE:
+        return None
+    words = clean_text(self_description)
+    if not Limits.SELF_DESCRIPTION_MIN <= len(words) <= Limits.SELF_DESCRIPTION_MAX:
+        problems.add(
+            "selfDescription",
+            f"Describe it in {Limits.SELF_DESCRIPTION_MIN} to "
+            f"{Limits.SELF_DESCRIPTION_MAX} characters.",
+        )
+    return words
+
+
+def check_option_or_own(
+    value: str, options: tuple[str, ...], name: str, problems: Problems, *, required: bool = True
+) -> str:
+    """One of ``options`` (any case), or the student's own words (≤ CUSTOM_OPTION)."""
+    answer = clean_text(value)
+    if not answer:
+        if required:
+            problems.add(name, "Choose one.")
+        return ""
+    for option in options:
+        if option.lower() == answer.lower():
+            return option
+    if len(answer) > Limits.CUSTOM_OPTION:
+        problems.add(name, f"Keep it under {Limits.CUSTOM_OPTION} characters.")
+    return answer
+
+
+def check_semester(value: str, problems: Problems) -> str:
+    semester = clean_text(value)
+    if not SEMESTER_PATTERN.match(semester):
+        problems.add("semester", "Choose your semester.")
+    return semester
+
+
+def check_graduation_year(value: str, problems: Problems) -> str:
+    year = value.strip()
+    current = today_on_campus().year
+    if not year.isdigit() or not current - 1 <= int(year) <= current + 8:
+        problems.add("graduationYear", "Choose the year you'll graduate.")
+    return year
+
+
+def check_city(value: str, problems: Problems) -> str:
+    city = clean_text(value)
+    if not Limits.CITY_MIN <= len(city) <= Limits.CITY_MAX or not all(
+        ch.isalpha() or ch in " .'-" for ch in city
+    ):
+        problems.add("city", "Enter your city.")
+    return city
+
+
+def check_intent(intention: str, custom: str, problems: Problems) -> tuple[str | None, str | None]:
+    """→ (intent id, own words). Exactly one is set."""
+    if intention in INTENT_IDS:
+        return intention, None
+    if intention == "custom":
+        words = clean_text(custom)
+        if not words:
+            problems.add("customIntention", "Tell us a little more.")
+        elif len(words) > Limits.CUSTOM_INTENT:
+            problems.add("customIntention", f"Keep it under {Limits.CUSTOM_INTENT} characters.")
+        return None, words
+    problems.add("intention", "Choose what brings you here.")
+    return None, None
+
+
+def check_bio(value: str, problems: Problems) -> str:
+    bio = clean_text(value)
+    if not Limits.BIO_MIN <= len(bio) <= Limits.BIO_MAX:
+        problems.add("bio", f"Write {Limits.BIO_MIN} to {Limits.BIO_MAX} characters.")
+    return bio
+
+
+# --- lists ----------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Selection:
+    value: str
+    is_custom: bool
+
+
+FIELD_OF: dict[SelectionCategory, str] = {
+    SelectionCategory.INTEREST: "interests",
+    SelectionCategory.VIBE: "vibes",
+    SelectionCategory.RHYTHM: "campusRhythm",
+    SelectionCategory.HANGOUT: "firstHangout",
+}
+
+
+def check_selections(
+    category: SelectionCategory, values: list[str], problems: Problems
+) -> list[Selection]:
+    options, minimum, maximum = SELECTIONS[category]
+    name = FIELD_OF[category]
+    chosen: list[Selection] = []
+    seen: set[str] = set()
+    for raw in values:
+        value = check_option_or_own(raw, options, name, problems)
+        if not value or value.lower() in seen:
+            continue
+        seen.add(value.lower())
+        chosen.append(Selection(value=value, is_custom=value not in options))
+    if not minimum <= len(chosen) <= maximum:
+        problems.add(
+            name, f"Pick {minimum} to {maximum}." if minimum > 1 else f"Pick up to {maximum}."
+        )
+    return chosen
+
+
+@dataclass(frozen=True)
+class PromptAnswer:
+    question: str
+    answer: str
+    is_custom: bool
+
+
+def to_prompt_question(value: str) -> str:
+    """Written prompts read like the built-in ones, which trail off with "…"."""
+    return value if re.search(r"[.?!…:]$", value) else f"{value}…"
+
+
+def check_prompts(
+    prompts: list[tuple[str, str]], problems: Problems, *, minimum: int
+) -> list[PromptAnswer]:
+    checked: list[PromptAnswer] = []
+    questions: set[str] = set()
+    for index, (raw_question, raw_answer) in enumerate(prompts):
+        name = f"prompts.{index}"
+        question = clean_text(raw_question)
+        answer = clean_text(raw_answer)
+        is_custom = question not in PROMPT_BANK
+        if is_custom:
+            if not question:
+                problems.add(name, "Choose a prompt.")
+            elif len(question) > Limits.CUSTOM_PROMPT:
+                problems.add(name, f"Keep the prompt under {Limits.CUSTOM_PROMPT} characters.")
+            question = to_prompt_question(question)
+        if not Limits.PROMPT_ANSWER_MIN <= len(answer) <= Limits.PROMPT_ANSWER_MAX:
+            problems.add(
+                name,
+                f"Answer in {Limits.PROMPT_ANSWER_MIN} to {Limits.PROMPT_ANSWER_MAX} characters.",
+            )
+        if question.lower() in questions:
+            problems.add(name, "Pick a different prompt.")
+        questions.add(question.lower())
+        checked.append(PromptAnswer(question=question, answer=answer, is_custom=is_custom))
+    if not minimum <= len(checked) <= Limits.PROMPTS_MAX:
+        problems.add("prompts", f"Answer {minimum} to {Limits.PROMPTS_MAX} prompts.")
+    return checked
+
+
+@dataclass(frozen=True)
+class RedFlags:
+    ids: list[str]
+    custom: str | None
+
+
+def check_red_flags(ids: list[str], custom: str, problems: Problems) -> RedFlags:
+    unique: list[str] = []
+    for red_flag in ids:
+        if red_flag not in RED_FLAG_IDS:
+            problems.add("redFlags", "Unknown red flag.")
+        elif red_flag not in unique:
+            unique.append(red_flag)
+    words = clean_text(custom) or None
+    if words and len(words) > Limits.CUSTOM_RED_FLAG:
+        problems.add("customRedFlag", f"Keep it under {Limits.CUSTOM_RED_FLAG} characters.")
+    count = len(unique) + (1 if words else 0)
+    if not Limits.RED_FLAGS_MIN <= count <= Limits.RED_FLAGS_MAX:
+        problems.add("redFlags", f"Pick {Limits.RED_FLAGS_MIN} to {Limits.RED_FLAGS_MAX}.")
+    return RedFlags(ids=unique, custom=words)

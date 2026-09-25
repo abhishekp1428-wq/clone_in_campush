@@ -1,6 +1,7 @@
 import { createContext } from "react";
 import type { ChoiceGameKind } from "@/lib/activities";
 import type { MemberUser, SignInResult } from "@/services/auth/AuthService";
+import type { OwnProfile, ProfileChanges } from "@/services/profiles/ProfileService";
 import type {
   ActivityKind,
   AppSettings,
@@ -39,10 +40,12 @@ export interface AppContextValue {
   /** Asks the server again after "unavailable". */
   retrySession(): void;
   /**
-   * The server has signed the student in (code or Google): loads what they have
-   * on this device and reports whether their profile is already finished.
+   * The server has signed the student in (code or Google): loads their server
+   * profile and what they have on this device, and reports whether the profile
+   * is finished. Null when that student can't use the app yet (or the profile
+   * didn't load: the session then shows the retry screen).
    */
-  completeSignIn(result: SignInResult): { onboardingComplete: boolean };
+  completeSignIn(result: SignInResult): Promise<{ onboardingComplete: boolean } | null>;
   /** The server just decided the liveness check passed: reflect it in the session. */
   completeHumanVerification(): void;
   /** Ends the session on the server (rejects with ApiError if that fails). */
@@ -59,8 +62,13 @@ export interface AppContextValue {
   accountEmail: string | null;
   /** Records the chosen plan and refills likes (demo: no payment). */
   choosePlan(planId: PlanId): void;
-  completeOnboarding(user: UserProfile): void;
-  updateCurrentUser(patch: Partial<UserProfile>): void;
+  /** The server created the profile at the end of onboarding. */
+  completeOnboarding(profile: OwnProfile): void;
+  /** Edit profile, on the server (rejects with ApiError: profile_invalid, profile_version_conflict…). */
+  saveProfile(changes: ProfileChanges): Promise<void>;
+  /** Profile photos stay on this device until Phase 8. */
+  profilePhotos: readonly string[];
+  setProfilePhotos(photos: string[]): void;
   updateSettings(patch: Partial<AppSettings>): void;
   /** Developer reset: discovery history, matches, Duos and filters; likes refill. */
   resetDiscoveryDemo(): void;
