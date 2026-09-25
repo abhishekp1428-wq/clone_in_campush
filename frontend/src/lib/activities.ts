@@ -38,7 +38,7 @@ import type {
   WouldYouRatherRun,
 } from "@/types";
 import { stableHash } from "./hash";
-import { intentLabel } from "./intent";
+import { intentDisplay } from "./intent";
 import { trackById } from "./media";
 import { listPhrase } from "./sharedContext";
 
@@ -196,13 +196,15 @@ export interface GuessMePrompt {
 
 // Guess Me offers answers as words, so an intent is compared by its label.
 function partnerValue(profile: DiscoveryProfile, question: GuessMeQuestion): string | undefined {
-  if (question.field === "intention") return intentLabel(profile.intention);
+  if (question.field === "intention") {
+    return intentDisplay(profile.intention, profile.customIntention);
+  }
   return profile[question.field][0];
 }
 
 function partnerValues(profile: DiscoveryProfile, question: GuessMeQuestion): readonly string[] {
   return question.field === "intention"
-    ? [intentLabel(profile.intention)]
+    ? [intentDisplay(profile.intention, profile.customIntention)]
     : profile[question.field];
 }
 

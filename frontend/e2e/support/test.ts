@@ -9,7 +9,7 @@
 //   error, so a broken screen can't pass just because its text showed. A spec
 //   that provokes an HTTP error on purpose (a wrong code → 422) declares it with
 //   `browserErrors.allowStatus(422)`; the browser logs those as errors too.
-import { expect, test as base } from "@playwright/test";
+import { expect, test as base, type BrowserContext } from "@playwright/test";
 
 interface BrowserErrors {
   allowStatus(status: number): void;
@@ -23,15 +23,20 @@ const PLACEHOLDER_IMAGE = Buffer.from(
   "base64",
 );
 
+/** Keeps a browser context off the internet (see above). Other students' contexts use it too. */
+export async function makeHermetic(context: BrowserContext): Promise<void> {
+  await context.route(
+    (url) => !LOCAL.test(url.href),
+    (route) =>
+      route.request().resourceType() === "image"
+        ? route.fulfill({ status: 200, contentType: "image/png", body: PLACEHOLDER_IMAGE })
+        : route.abort("blockedbyclient"),
+  );
+}
+
 export const test = base.extend<{ browserErrors: BrowserErrors }>({
   context: async ({ context }, use) => {
-    await context.route(
-      (url) => !LOCAL.test(url.href),
-      (route) =>
-        route.request().resourceType() === "image"
-          ? route.fulfill({ status: 200, contentType: "image/png", body: PLACEHOLDER_IMAGE })
-          : route.abort("blockedbyclient"),
-    );
+    await makeHermetic(context);
     await use(context);
   },
   browserErrors: [

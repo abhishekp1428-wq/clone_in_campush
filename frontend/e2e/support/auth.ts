@@ -70,7 +70,8 @@ export async function passHumanCheck(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: "One quick check." })).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByText("Local development check")).toBeVisible();
+  // The fake camera can take a while to start when the machine is busy.
+  await expect(page.getByText("Local development check")).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Finish check" }).click();
   await expect(page.getByRole("heading", { name: "You're verified." })).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
@@ -82,9 +83,13 @@ export async function passHumanCheck(page: Page): Promise<void> {
  * about something else; the onboarding spec answers every question through the
  * UI). Reload afterwards so the app picks the profile up.
  */
-export async function createProfile(page: Page, username: string): Promise<void> {
+export async function createProfile(
+  page: Page,
+  username: string,
+  answers: Record<string, unknown> = {},
+): Promise<void> {
   await giveProfilePhotos(page, 2);
-  const status = await page.evaluate(async (handle) => {
+  const status = await page.evaluate(async ([handle, overrides]) => {
     const response = await fetch("/v1/profile/onboarding/complete", {
       method: "POST",
       credentials: "include",
@@ -110,9 +115,10 @@ export async function createProfile(page: Page, username: string): Promise<void>
           { question: "I'm surprisingly good at…", answer: "Remembering birthdays." },
         ],
         bio: "Back again, with better playlists.",
+        ...overrides,
       }),
     });
     return response.status;
-  }, username);
+  }, [username, answers] as const);
   expect(status).toBe(201);
 }

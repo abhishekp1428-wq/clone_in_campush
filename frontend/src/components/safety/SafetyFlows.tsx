@@ -2,14 +2,16 @@ import { motion } from "framer-motion";
 import { ChevronRight, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import type { ReportReason } from "@/services";
+import { describeError } from "@/services/api";
 
-const REPORT_REASONS = [
-  "Fake profile or spam",
-  "Inappropriate photos or messages",
-  "Harassment or threats",
-  "Not a student here",
-  "Something else",
-] as const;
+const REPORT_REASONS: readonly { reason: ReportReason; label: string }[] = [
+  { reason: "fake_or_spam", label: "Fake profile or spam" },
+  { reason: "inappropriate", label: "Inappropriate photos or messages" },
+  { reason: "harassment", label: "Harassment or threats" },
+  { reason: "not_a_student", label: "Not a student here" },
+  { reason: "other", label: "Something else" },
+];
 
 /** Longest optional report detail, in characters. */
 const DETAIL_LIMIT = 300;
@@ -18,16 +20,34 @@ type ReportStep = "reason" | "detail" | "sent";
 
 interface ReportFlowProps {
   name: string;
+  /** Sends the report to the server (Campus Crush's moderators see it). */
+  onSubmit: (reason: ReportReason, detail: string) => Promise<void>;
   /** Offered after the report is sent. */
   onBlock?: () => void;
   onDone: () => void;
 }
 
-/** Report: choose a reason → add detail (optional) → confirmation. Demo only; nothing is sent. */
-export function ReportFlow({ name, onBlock, onDone }: ReportFlowProps) {
+/** Report: choose a reason → add detail (optional) → sent → confirmation. */
+export function ReportFlow({ name, onSubmit, onBlock, onDone }: ReportFlowProps) {
   const [step, setStep] = useState<ReportStep>("reason");
-  const [reason, setReason] = useState<string | null>(null);
+  const [choice, setChoice] = useState<(typeof REPORT_REASONS)[number] | null>(null);
   const [detail, setDetail] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+
+  const send = async () => {
+    if (!choice || sending) return;
+    setSending(true);
+    setError("");
+    try {
+      await onSubmit(choice.reason, detail);
+      setStep("sent");
+    } catch (caught) {
+      setError(`Your report didn't send. ${describeError(caught)}`);
+    } finally {
+      setSending(false);
+    }
+  };
 
   return (
     <motion.div
@@ -43,16 +63,16 @@ export function ReportFlow({ name, onBlock, onDone }: ReportFlowProps) {
           </p>
           <ul className="mt-4 space-y-2">
             {REPORT_REASONS.map((option) => (
-              <li key={option}>
+              <li key={option.reason}>
                 <button
                   type="button"
                   onClick={() => {
-                    setReason(option);
+                    setChoice(option);
                     setStep("detail");
                   }}
                   className="flex min-h-12 w-full items-center justify-between rounded-2xl bg-card px-4 text-left text-sm font-medium ring-1 ring-border transition hover:ring-foreground/25"
                 >
-                  {option}
+                  {option.label}
                   <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />
                 </button>
               </li>
@@ -62,7 +82,7 @@ export function ReportFlow({ name, onBlock, onDone }: ReportFlowProps) {
       )}
       {step === "detail" && (
         <>
-          <p className="text-sm font-semibold">{reason}</p>
+          <p className="text-sm font-semibold">{choice?.label}</p>
           <label className="mt-3 block text-sm text-muted-foreground" htmlFor="report-detail">
             Anything else we should know? (optional)
           </label>
@@ -83,12 +103,19 @@ export function ReportFlow({ name, onBlock, onDone }: ReportFlowProps) {
             </button>
             <button
               type="button"
-              onClick={() => setStep("sent")}
-              className="min-h-12 flex-1 rounded-full bg-foreground text-sm font-semibold text-background tap"
+              onClick={() => void send()}
+              disabled={sending}
+              aria-busy={sending}
+              className="min-h-12 flex-1 rounded-full bg-foreground text-sm font-semibold text-background tap disabled:opacity-60"
             >
-              Send report
+              {sending ? "Sending…" : "Send report"}
             </button>
           </div>
+          {error && (
+            <p role="alert" className="mt-3 text-xs font-medium text-destructive">
+              {error}
+            </p>
+          )}
         </>
       )}
       {step === "sent" && (
@@ -98,7 +125,7 @@ export function ReportFlow({ name, onBlock, onDone }: ReportFlowProps) {
           </span>
           <p className="mt-3 font-display text-xl">Thanks for telling us.</p>
           <p className="mx-auto mt-1.5 max-w-xs text-sm text-muted-foreground">
-            We'll look into it. In this demo, reports stay on your device.
+            Our team will look into it. You won't see {name} in Discover again.
           </p>
           <div className="mt-5 flex flex-col gap-2">
             {onBlock && (

@@ -12,6 +12,7 @@ can't leak into another.
 
 from __future__ import annotations
 
+import uuid
 from datetime import date, datetime
 from typing import Literal
 
@@ -129,6 +130,9 @@ class OwnProfileResponse(ApiModel):
 
 
 class PublicProfileResponse(ApiModel):
+    # Opaque and stable (not the account id, which would reveal when they joined).
+    # Discover, passes, likes, blocks and reports refer to people by it.
+    id: uuid.UUID
     username: str
     name: str
     age: int

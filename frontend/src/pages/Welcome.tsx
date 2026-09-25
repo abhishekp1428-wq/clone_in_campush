@@ -5,13 +5,13 @@ import { ROUTES } from "@/app/routes";
 import { Logo } from "@/components/brand/Logo";
 import { Photo } from "@/components/ui/Photo";
 import { CAMPUS_LABEL } from "@/config/campus";
-import { profileRepository } from "@/services";
+import { PROFILES } from "@/data/profiles";
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 
 type Entrance = Pick<MotionProps, "initial" | "animate" | "transition">;
 
-/** Three students from the campus, fanned like a hand of cards. */
+/** Three sample students (the landing page's illustrations), fanned like a hand of cards. */
 const FAN = [
   { id: "cc-aarushi", rotate: -9, x: "-58%", y: 10 },
   { id: "cc-kabir", rotate: 0, x: "0%", y: -6 },
@@ -19,13 +19,14 @@ const FAN = [
 ] as const;
 
 /**
- * Real people from the campus, not an illustration. The cards size themselves
- * to the space the screen has (container query units), so a short phone gets
- * a smaller fan instead of a squeezed layout, and a very short one none.
+ * A decorative fan of sample photos (hidden from screen readers; nobody real is
+ * shown before signing in). The cards size themselves to the space the screen
+ * has (container query units), so a short phone gets a smaller fan instead of a
+ * squeezed layout, and a very short one none.
  */
 function CampusFan({ reduce }: { reduce: boolean }) {
   const cards = FAN.flatMap((card) => {
-    const profile = profileRepository.getById(card.id);
+    const profile = PROFILES.find((sample) => sample.id === card.id);
     return profile ? [{ ...card, profile }] : [];
   });
   return (

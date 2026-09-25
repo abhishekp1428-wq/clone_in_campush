@@ -18,7 +18,7 @@ import { EASE_OUT_QUINT } from "@/lib/motion";
 import { isRecord } from "@/lib/parse";
 import { deriveSharedSignals } from "@/lib/sharedContext";
 import { cn } from "@/lib/utils";
-import { duoPartnerService, movieService, musicService, profileRepository } from "@/services";
+import { duoPartnerService, movieService, musicService, profileCache } from "@/services";
 import { useApp } from "@/state/useApp";
 import type { DuoRoomId } from "@/types";
 
@@ -50,7 +50,7 @@ export default function DuoLayout() {
   const [launch, setLaunch] = useState<Launch | null>(null);
 
   const duo = duos.find((d) => d.id === duoId);
-  const profile = duo ? profileRepository.getById(duo.profileId) : undefined;
+  const profile = duo ? profileCache.get(duo.profileId) : undefined;
   const active = duo?.status === "active" ? duo : undefined;
 
   // Anything that arrives while the Duo is open counts as seen.

@@ -1,8 +1,9 @@
+import { CloudOff } from "lucide-react";
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { duoPath, ROUTES } from "@/app/routes";
 import { ActionBar } from "@/components/discovery/ActionBar";
-import { DeckEmptyState, type DeckEmptyKind } from "@/components/discovery/DeckEmptyState";
+import { DeckEmptyState } from "@/components/discovery/DeckEmptyState";
 import { DiscoverHeader } from "@/components/discovery/DiscoverHeader";
 import { DiscoverIntro } from "@/components/discovery/DiscoverIntro";
 import { FilterSheet } from "@/components/discovery/FilterSheet";
@@ -15,23 +16,24 @@ import {
   type SwipeCardHandle,
   type SwipeDirection,
 } from "@/components/discovery/SwipeCard";
-import { ProfileCardSkeleton } from "@/components/ui/Feedback";
+import { EmptyState, ProfileCardSkeleton } from "@/components/ui/Feedback";
 import { useToast } from "@/components/ui/use-toast";
-import { activeFilterCount, EMPTY_FILTERS } from "@/config/discovery";
+import { EMPTY_FILTERS } from "@/config/discovery";
 import { planFor } from "@/config/plans";
+import { useDiscoverDeck } from "@/hooks/useDiscoverDeck";
 import { useOverlayParam } from "@/hooks/useOverlayParam";
 import { useStableCallback } from "@/hooks/useStableCallback";
-import { useSimulatedLoad } from "@/hooks/useSimulatedLoad";
-import { buildQueue, cardVariantFor, matchesPreferences } from "@/lib/discovery";
-import { deriveSharedSignals, getWhyYoureSeeingThem } from "@/lib/sharedContext";
-import { profileRepository } from "@/services";
+import { useViewedCard } from "@/hooks/useViewedCard";
+import { cardVariantFor } from "@/lib/discovery";
+import { whyFromSignals } from "@/lib/sharedContext";
+import { discoveryService, type DiscoveryCard } from "@/services";
+import { describeError } from "@/services/api";
 import { duoIdFor } from "@/state/social";
 import { useApp } from "@/state/useApp";
 import type { DiscoveryPreferences, DiscoveryProfile, ProfileId } from "@/types";
 
 /** Cards rendered in the stack: the current one and the next behind it. */
 const VISIBLE_STACK = 2;
-const LOAD_MS = 650;
 
 export default function Discover() {
   const navigate = useNavigate();
@@ -42,23 +44,18 @@ export default function Discover() {
     preferences,
     updatePreferences,
     likedIds,
-    passedIds,
-    blockedIds,
-    lastPass,
     likeQuota,
-    duos,
     flags,
     setFlag,
     likeProfile,
-    passProfile,
-    undoPass,
-    hideProfile,
     blockProfile,
   } = useApp();
 
   const [viewId, openView, closeView] = useOverlayParam("view");
   const [restoredId, setRestoredId] = useState<ProfileId | null>(null);
-  const [match, setMatch] = useState<DiscoveryProfile | null>(null);
+  /** The pass Undo can take back (the server has the final say). */
+  const [lastPassId, setLastPassId] = useState<ProfileId | null>(null);
+  const [match, setMatch] = useState<DiscoveryCard | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [likesSheet, setLikesSheet] = useState<LikesSheetMode | null>(null);
   const [passKey, setPassKey] = useState<number | null>(null);
@@ -67,70 +64,58 @@ export default function Discover() {
     flags.discoverIntroSeen ? "done" : "playing",
   );
   const introDone = intro !== "playing";
-  const loading = useSimulatedLoad("discover", LOAD_MS) && intro === "done";
   const topCard = useRef<SwipeCardHandle>(null);
 
-  const profiles = profileRepository.list();
+  // Liked on this device: the server learns about likes in Phase 10.
+  const likedSet = useMemo(() => new Set<ProfileId>(likedIds), [likedIds]);
+  const deck = useDiscoverDeck(preferences, likedSet);
   const outOfLikes = likeQuota.remaining <= 0;
+  const top = deck.cards[0];
 
-  const excluded = useMemo(
-    () =>
-      new Set<ProfileId>([
-        ...likedIds,
-        ...passedIds,
-        ...blockedIds,
-        ...duos.map((duo) => duo.profileId),
-      ]),
-    [likedIds, passedIds, blockedIds, duos],
-  );
-
-  const queue = useMemo(
-    () =>
-      buildQueue(profiles, {
-        viewer: currentUser,
-        excluded,
-        preferences,
-        frontId: restoredId,
-      }),
-    [profiles, currentUser, excluded, preferences, restoredId],
-  );
+  // Reported or blocked from their profile: closing it is a history step (not
+  // instant), and they must not be looked up again meanwhile (now hidden).
+  const [gone, setGone] = useState<ReadonlySet<ProfileId>>(() => new Set());
+  const viewable = viewId && !gone.has(viewId) ? viewId : null;
+  const viewed = useViewedCard(viewable, deck.cards);
+  const viewedProfile = viewed.card?.profile ?? null;
+  const viewedDecided = !viewed.actionable || (viewedProfile ? likedSet.has(viewedProfile.id) : true);
 
   const countFor = useCallback(
-    (prefs: DiscoveryPreferences) =>
-      profiles.filter((p) => !excluded.has(p.id) && matchesPreferences(p, prefs)).length,
-    [profiles, excluded],
+    (prefs: DiscoveryPreferences, signal: AbortSignal) => discoveryService.count(prefs, signal),
+    [],
   );
-
-  const filterCount = activeFilterCount(preferences.filters);
-  const emptyKind: DeckEmptyKind =
-    profiles.every((p) => blockedIds.includes(p.id))
-      ? "none"
-      : filterCount > 0 && countFor({ ...preferences, filters: EMPTY_FILTERS }) > 0
-        ? "filtered"
-        : "exhausted";
-
-  const top = queue[0];
-  const viewed = viewId ? (profiles.find((p) => p.id === viewId) ?? null) : null;
-  const viewedDecided = viewed ? excluded.has(viewed.id) : true;
 
   // ------------------------------------------------------------- actions
 
   const commitLike = (profile: DiscoveryProfile, fromDetail: boolean) => {
     const outcome = likeProfile(profile);
+    if (outcome === "noLikes") {
+      setLikesSheet("blocked");
+      return;
+    }
+    const card = deck.remove(profile.id);
     if (profile.id === restoredId) setRestoredId(null);
+    setLastPassId(null); // Undo only ever takes back the last decision
     setPassKey(null);
-    if (outcome === "matched") {
-      setMatch(profile);
+    if (outcome === "matched" && card) {
+      setMatch(card);
       // The first-ever match explains what a Duo is; later ones don't need to.
       setFlag("firstMatchSeen");
-    } else if (outcome === "noLikes") setLikesSheet("blocked");
-    else if (fromDetail) toast({ title: "Like sent" });
+    } else if (fromDetail) toast({ title: "Like sent" });
   };
 
   const commitPass = (profile: DiscoveryProfile) => {
-    passProfile(profile);
+    const card = deck.remove(profile.id);
     if (profile.id === restoredId) setRestoredId(null);
+    setLastPassId(profile.id);
     setPassKey(Date.now());
+    discoveryService.pass(profile.id).catch((error: unknown) => {
+      // It didn't count: they come back to the front.
+      if (card) deck.putFront(card);
+      setLastPassId(null);
+      setPassKey(null);
+      toast({ title: "Couldn't pass right now", description: describeError(error) });
+    });
   };
 
   // Stable identities, so the memoised cards don't re-render mid-animation.
@@ -155,21 +140,32 @@ export default function Discover() {
 
   const visibleCards = useMemo(
     () =>
-      queue.slice(0, VISIBLE_STACK).map((entry) => ({
+      deck.cards.slice(0, VISIBLE_STACK).map((entry) => ({
         entry,
         variant: cardVariantFor(entry.profile, entry.signals),
-        why: getWhyYoureSeeingThem(entry.profile, currentUser),
+        why: whyFromSignals(entry.signals),
       })),
-    [queue, currentUser],
+    [deck.cards],
   );
 
-  const undo = useCallback(() => {
-    startTransition(() => {
-      const restored = undoPass();
-      setPassKey(null);
-      if (restored) setRestoredId(restored);
-    });
-  }, [undoPass]);
+  const undo = useStableCallback(() => {
+    if (!lastPassId) return;
+    setLastPassId(null);
+    setPassKey(null);
+    discoveryService.undoPass().then(
+      (card) => {
+        if (!card) {
+          toast({ title: "There's nothing to undo" });
+          return;
+        }
+        startTransition(() => {
+          deck.putFront(card);
+          setRestoredId(card.profile.id);
+        });
+      },
+      (error: unknown) => toast({ title: "Couldn't undo", description: describeError(error) }),
+    );
+  });
 
   const hideToast = useCallback(() => setPassKey(null), []);
 
@@ -187,6 +183,14 @@ export default function Discover() {
   const passFromDetail = (profile: DiscoveryProfile) => {
     closeView();
     startTransition(() => commitPass(profile));
+  };
+
+  /** Reported or blocked: they leave the deck, and Undo can no longer bring back a pass on them. */
+  const dropFromDeck = (id: ProfileId) => {
+    setGone((current) => new Set(current).add(id));
+    deck.remove(id);
+    if (lastPassId === id) setLastPassId(null);
+    if (restoredId === id) setRestoredId(null);
   };
 
   // Keyboard: ← pass, → like, ↑ view, U undo.
@@ -210,16 +214,13 @@ export default function Discover() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const matchSignals = useMemo(
-    () => (match ? deriveSharedSignals(currentUser, match) : []),
-    [match, currentUser],
-  );
-  const viewedSignals = useMemo(
-    () => (viewed ? deriveSharedSignals(currentUser, viewed) : []),
-    [viewed, currentUser],
-  );
+  const clearFilters = () => {
+    updatePreferences({ filters: EMPTY_FILTERS }).catch((error: unknown) =>
+      toast({ title: "Couldn't clear the filters", description: describeError(error) }),
+    );
+  };
 
-  const showDeck = introDone && !loading;
+  const showDeck = introDone && deck.status !== "loading";
 
   return (
     // Exactly one screen tall, so the action buttons always sit above the floating nav.
@@ -233,16 +234,37 @@ export default function Discover() {
           (People who already like you live at the top of Matches.) */}
       <div className="relative mx-auto mt-3.5 w-full max-w-md flex-1 min-h-[17rem] max-h-[680px]">
         {!showDeck ? (
-          <div className="absolute inset-0">
+          <div className="absolute inset-0" role="status" aria-label="Loading Discover">
             <ProfileCardSkeleton />
           </div>
-        ) : queue.length === 0 ? (
-          <DeckEmptyState
-            kind={emptyKind}
-            onAdjustFilters={() => setFiltersOpen(true)}
-            onClearFilters={() => updatePreferences({ filters: EMPTY_FILTERS })}
-            onComeBackLater={() => navigate(ROUTES.matches)}
+        ) : deck.status === "error" ? (
+          <EmptyState
+            icon={CloudOff}
+            title="Couldn't load Discover."
+            body="Check your connection and try again."
+            action={
+              <button
+                type="button"
+                onClick={deck.retry}
+                className="min-h-12 rounded-full bg-foreground px-8 text-sm font-semibold text-background tap"
+              >
+                Try again
+              </button>
+            }
           />
+        ) : deck.cards.length === 0 ? (
+          deck.emptyReason === null ? (
+            <div className="absolute inset-0" role="status" aria-label="Loading Discover">
+              <ProfileCardSkeleton />
+            </div>
+          ) : (
+            <DeckEmptyState
+              kind={deck.emptyReason}
+              onAdjustFilters={() => setFiltersOpen(true)}
+              onClearFilters={clearFilters}
+              onComeBackLater={() => navigate(ROUTES.matches)}
+            />
+          )
         ) : (
           <div className="swipe-deck absolute inset-0" aria-label="Discovery queue">
             {visibleCards.map(({ entry, variant, why }, i) => (
@@ -264,9 +286,9 @@ export default function Discover() {
         <PassToast passKey={passKey} onUndo={undo} onHide={hideToast} />
       </div>
 
-      {showDeck && queue.length > 0 && (
+      {showDeck && deck.cards.length > 0 && (
         <ActionBar
-          canUndo={lastPass !== null}
+          canUndo={lastPassId !== null}
           outOfLikes={outOfLikes}
           disabled={!top}
           onUndo={undo}
@@ -277,24 +299,32 @@ export default function Discover() {
       )}
 
       <ProfileDetail
-        open={viewId !== null}
-        profile={viewed}
-        signals={viewedSignals}
+        open={viewable !== null && !viewed.loading}
+        profile={viewedProfile}
+        signals={viewed.card?.signals ?? []}
         actions={!viewedDecided}
         outOfLikes={outOfLikes}
         onClose={closeView}
-        onPass={() => viewed && passFromDetail(viewed)}
-        onLike={() => viewed && likeFromDetail(viewed)}
+        onPass={() => viewedProfile && passFromDetail(viewedProfile)}
+        onLike={() => viewedProfile && likeFromDetail(viewedProfile)}
         onReported={() => {
-          if (!viewed) return;
-          hideProfile(viewed.id);
+          if (!viewedProfile) return;
+          dropFromDeck(viewedProfile.id);
           closeView();
         }}
         onBlocked={() => {
-          if (!viewed) return;
-          blockProfile(viewed.id);
+          if (!viewedProfile) return;
+          const blocked = viewedProfile;
+          setGone((current) => new Set(current).add(blocked.id));
           closeView();
-          toast({ title: `${viewed.name} is blocked` });
+          blockProfile(blocked.id).then(
+            () => {
+              dropFromDeck(blocked.id);
+              toast({ title: `${blocked.name} is blocked` });
+            },
+            (error: unknown) =>
+              toast({ title: "Couldn't block right now", description: describeError(error) }),
+          );
         }}
       />
 
@@ -306,15 +336,15 @@ export default function Discover() {
         onClose={() => setLikesSheet(null)}
       />
       <MatchMoment
-        profile={match}
+        profile={match?.profile ?? null}
         viewerPhoto={currentUser?.photos[0]}
         viewerName={currentUser?.name ?? ""}
-        signals={matchSignals}
+        signals={match?.signals ?? []}
         firstMatch={!flags.firstMatchSeen}
         onKeepDiscovering={() => setMatch(null)}
         onStartDuo={() => {
           if (!match) return;
-          navigate(duoPath(duoIdFor(match.id)), { state: { fromMatch: true } });
+          navigate(duoPath(duoIdFor(match.profile.id)), { state: { fromMatch: true } });
         }}
       />
 

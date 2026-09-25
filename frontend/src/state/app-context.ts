@@ -24,7 +24,7 @@ import type {
   ProfilePhoto,
   UserProfile,
 } from "@/types";
-import type { LastPass, LikeOutcome, SocialFlags } from "./social";
+import type { LikeOutcome, SocialFlags } from "./social";
 
 /** Who is signed in on this browser, as the server says. */
 export type SessionState =
@@ -76,24 +76,19 @@ export interface AppContextValue {
   resetDiscoveryDemo(): void;
 
   // Discovery
+  /** "Show me" and the filters, as saved on the server. */
   preferences: DiscoveryPreferences;
-  updatePreferences(patch: Partial<DiscoveryPreferences>): void;
+  /** Saves them on the server (rejects with ApiError: filters_invalid, network…). */
+  updatePreferences(patch: Partial<DiscoveryPreferences>): Promise<void>;
+  /** Liked on this device (likes move to the server in Phase 10). */
   likedIds: readonly ProfileId[];
-  passedIds: readonly ProfileId[];
-  blockedIds: readonly ProfileId[];
-  lastPass: LastPass | null;
   /** Current quota, already refilled if its period rolled over. */
   likeQuota: LikeQuota;
-  /** Likes `profile`; a like from someone who likes you back is a match. */
   likeProfile(profile: DiscoveryProfile): LikeOutcome;
-  passProfile(profile: DiscoveryProfile): void;
-  /** Takes back the last pass; returns the restored profile id. */
-  undoPass(): ProfileId | null;
-  /** Hides a reported profile from discovery. */
-  hideProfile(profileId: ProfileId): void;
-  blockProfile(profileId: ProfileId): void;
-  /** Lets a blocked student back into discovery (their old Duo stays ended). */
-  unblockProfile(profileId: ProfileId): void;
+  /** Blocks someone on the server; their Duo goes too. */
+  blockProfile(profileId: ProfileId): Promise<void>;
+  /** Lets a blocked student back into Discover as someone new (their old Duo stays ended). */
+  unblockProfile(profileId: ProfileId): Promise<void>;
 
   // Duos
   duos: readonly Duo[];

@@ -21,18 +21,17 @@ export interface Prompt {
 }
 
 /**
- * Another student, as shown in Discover, the Match Moment and Duo. Uses the same
- * vocabulary as the viewer's own onboarding answers (see config/onboarding.ts),
- * so shared context can be derived by comparing the two.
+ * Another student, as shown in Discover, the Match Moment and Duo: their public
+ * profile from the server (never their identity, birthday or red flags). Uses the
+ * same vocabulary as the viewer's own onboarding answers (config/onboarding.ts).
  */
 export interface DiscoveryProfile {
+  /** Their profile's public id (not an account id). */
   id: ProfileId;
   name: string;
   /** Their handle, without the "@". Confessions show this instead of the name. */
   username: string;
   age: number;
-  /** Used only by the "Show me" preference. */
-  gender: "woman" | "man";
   program: string;
   year: string;
   college: string;
@@ -46,12 +45,12 @@ export interface DiscoveryProfile {
   interests: string[];
   vibes: string[];
   campusRhythm: string[];
-  /** The onboarding answer to "What brings you here?". */
-  intention: IntentId;
+  /** The onboarding answer to "What brings you here?", or "custom" for their own words. */
+  intention: IntentId | "custom";
+  /** Their own words when `intention` is "custom", otherwise "". */
+  customIntention: string;
   /** Ideal first hangouts, from the onboarding hangout question. */
   firstHangout: string[];
   /** Passed the campus verification checks. */
   verified: boolean;
-  /** Whether this person has already liked the viewer (a like becomes a match). */
-  likesUser: boolean;
 }

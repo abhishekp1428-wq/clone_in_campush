@@ -6,26 +6,18 @@ Responses are built from separate DTOs per audience; see ``schemas.py``.
 
 from __future__ import annotations
 
-from typing import Annotated
+from fastapi import APIRouter, Depends, status
 
-from fastapi import APIRouter, Depends, Request, status
-
-from app.core.crypto import FieldCipher
-from app.core.deps import SessionDep, SettingsDep
+from app.core.deps import FieldCipherDep, SessionDep, SettingsDep
 from app.core.errors import PROBLEM_RESPONSES, conflict
 from app.core.origin import require_trusted_origin
 from app.core.rate_limit import Limit
-from app.db.enums import SelectionCategory
-from app.db.models import College
 from app.modules.auth.deps import IpHashDep, RateLimiterDep
-from app.modules.colleges.schemas import CollegeSummary
 from app.modules.media.deps import MediaUrlsDep
-from app.modules.media.schemas import PhotoOut
 from app.modules.profiles import onboarding_service, private_service
 from app.modules.profiles.rules import Problems, check_red_flags
 from app.modules.profiles.schemas import (
     DraftAnswers,
-    IntentValue,
     OnboardingState,
     OnboardingStateResponse,
     OwnProfileResponse,
@@ -33,13 +25,11 @@ from app.modules.profiles.schemas import (
     PrivatePreferencesUpdate,
     ProfileAnswers,
     ProfileEdit,
-    PromptOut,
     PublicProfileResponse,
     UsernameCheckRequest,
     UsernameCheckResponse,
 )
 from app.modules.profiles.service import (
-    ProfileBundle,
     available_usernames,
     complete_onboarding,
     edit_profile,
@@ -47,6 +37,7 @@ from app.modules.profiles.service import (
     profile_not_found,
     public_profile,
 )
+from app.modules.profiles.views import own_response, public_response
 from app.modules.verification.deps import CurrentStudentDep
 
 router = APIRouter(
@@ -54,92 +45,6 @@ router = APIRouter(
     dependencies=[Depends(require_trusted_origin)],
     responses=PROBLEM_RESPONSES,
 )
-
-
-def get_field_cipher(request: Request) -> FieldCipher:
-    cipher: FieldCipher = request.app.state.field_cipher
-    return cipher
-
-
-FieldCipherDep = Annotated[FieldCipher, Depends(get_field_cipher)]
-
-
-def _intent(bundle: ProfileBundle) -> tuple[IntentValue, str]:
-    profile = bundle.profile
-    if profile.intent_id:
-        intent: IntentValue = profile.intent_id  # type: ignore[assignment]  # stored from INTENT_IDS
-        return intent, ""
-    return "custom", profile.intent_custom or ""
-
-
-def _prompts(bundle: ProfileBundle) -> list[PromptOut]:
-    return [
-        PromptOut(question=p.question, answer=p.answer, is_custom=p.is_custom)
-        for p in bundle.prompts
-    ]
-
-
-def own_response(
-    bundle: ProfileBundle, college: College, photos: list[PhotoOut]
-) -> OwnProfileResponse:
-    profile = bundle.profile
-    intention, custom = _intent(bundle)
-    if profile.onboarding_completed_at is None:  # load_bundle only returns finished profiles
-        raise profile_not_found()
-    return OwnProfileResponse(
-        username=profile.username,
-        name=profile.name,
-        birth_date=profile.birth_date,
-        age=bundle.age,
-        identity=profile.identity,
-        self_description=profile.identity_custom or "",
-        college=CollegeSummary.of(college),
-        program=profile.program,
-        year=profile.year,
-        semester=profile.semester,
-        graduation_year=profile.graduation_year,
-        city=profile.city,
-        campus_location=profile.campus_location or "",
-        intention=intention,
-        custom_intention=custom,
-        interests=bundle.values(SelectionCategory.INTEREST),
-        vibes=bundle.values(SelectionCategory.VIBE),
-        campus_rhythm=bundle.values(SelectionCategory.RHYTHM),
-        first_hangout=bundle.values(SelectionCategory.HANGOUT),
-        prompts=_prompts(bundle),
-        bio=profile.bio,
-        photos=photos,
-        completeness=profile.completeness,
-        onboarding_completed_at=profile.onboarding_completed_at,
-        version=profile.version,
-    )
-
-
-def public_response(
-    bundle: ProfileBundle, college: College, verified: bool, photos: list[PhotoOut]
-) -> PublicProfileResponse:
-    profile = bundle.profile
-    intention, custom = _intent(bundle)
-    return PublicProfileResponse(
-        username=profile.username,
-        name=profile.name,
-        age=bundle.age,
-        college=CollegeSummary.of(college),
-        program=profile.program,
-        year=profile.year,
-        city=profile.city,
-        campus_location=profile.campus_location or "",
-        intention=intention,
-        custom_intention=custom,
-        interests=bundle.values(SelectionCategory.INTEREST),
-        vibes=bundle.values(SelectionCategory.VIBE),
-        campus_rhythm=bundle.values(SelectionCategory.RHYTHM),
-        first_hangout=bundle.values(SelectionCategory.HANGOUT),
-        prompts=_prompts(bundle),
-        bio=profile.bio,
-        photos=photos,
-        verified=verified,
-    )
 
 
 # --- onboarding --------------------------------------------------------------------------------

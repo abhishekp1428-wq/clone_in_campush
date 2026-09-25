@@ -74,6 +74,7 @@ class Report(Base):
         UniqueConstraint("reporter_id", "subject_type", "subject_id"),
         CheckConstraint("reporter_id <> subject_user_id", name="not_self"),
         Index("ix_reports_status_created_at", "status", "created_at"),
+        Index("ix_reports_reporter_id_subject_user_id", "reporter_id", "subject_user_id"),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()

@@ -36,6 +36,8 @@ import { duoMoodLine, pendingInvitation, resumeItems } from "@/lib/duo";
 import { getRecommendedDuoExperience, roomReasons, visibleRooms } from "@/lib/duoRecommendations";
 import { EASE_OUT_QUINT } from "@/lib/motion";
 import { isRecord } from "@/lib/parse";
+import { discoveryService } from "@/services";
+import { describeError } from "@/services/api";
 import { useApp } from "@/state/useApp";
 import type { ActivityKind, DuoRoomId, FirstHangoutRun, SharedMoment } from "@/types";
 
@@ -283,11 +285,17 @@ export default function DuoHome() {
           setSettingsOpen(false);
           openView("profile");
         }}
+        onReport={(reason, detail) => discoveryService.report(profile.id, reason, detail)}
         onBlock={() => {
           setSettingsOpen(false);
-          app.blockProfile(profile.id);
-          navigate(ROUTES.matches, { replace: true });
-          toast({ title: `${partner.name} is blocked` });
+          app.blockProfile(profile.id).then(
+            () => {
+              navigate(ROUTES.matches, { replace: true });
+              toast({ title: `${partner.name} is blocked` });
+            },
+            (error: unknown) =>
+              toast({ title: "Couldn't block right now", description: describeError(error) }),
+          );
         }}
         onUnmatch={() => {
           setSettingsOpen(false);

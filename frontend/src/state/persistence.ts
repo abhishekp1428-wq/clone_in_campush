@@ -1,18 +1,18 @@
 // The slice of app state saved to localStorage for each signed-in student
 // (keyed by their server user id), plus its defaults and loader. The profile
-// and its photos live on the server (Phases 7 and 8). Fields from earlier builds
-// that no longer exist (the local profile and photos, matches, notifications,
-// super-likes, the prototype's account email and sign-up draft) are simply ignored.
+// and its photos live on the server (Phases 7 and 8), and so do discovery
+// preferences, passes and blocks (Phase 9). Fields from earlier builds that no
+// longer exist (the local profile and photos, preferences, passes, blocks, the
+// last pass, matches, notifications, super-likes, the prototype's account email
+// and sign-up draft) are simply ignored.
 import { PLAN_IDS, planFor } from "@/config/plans";
 import { freshQuota } from "@/lib/likeQuota";
 import {
   isOneOf,
   isRecord,
-  parseFilters,
   parseLikeQuota,
   readBoolean,
   readList,
-  readNumber,
   readOneOf,
   readStringList,
 } from "@/lib/parse";
@@ -24,12 +24,10 @@ import {
   userScopedKey,
   writeStoredJson,
 } from "@/services/storage";
-import type { AppSettings, DiscoveryPreferences, PlanId } from "@/types";
+import type { AppSettings, PlanId } from "@/types";
 import {
   DEFAULT_FLAGS,
-  DEFAULT_PREFERENCES,
   initialSocialState,
-  type LastPass,
   type SocialFlags,
   type SocialState,
 } from "./social";
@@ -60,18 +58,6 @@ export function initialAppState(now: number): PersistedAppState {
   };
 }
 
-function parsePreferences(value: unknown): DiscoveryPreferences {
-  if (!isRecord(value)) return DEFAULT_PREFERENCES;
-  return {
-    genderPref: readOneOf(
-      value.genderPref,
-      ["men", "women", "everyone"],
-      DEFAULT_PREFERENCES.genderPref,
-    ),
-    filters: parseFilters(value.filters),
-  };
-}
-
 function parseSettings(value: unknown): AppSettings {
   if (!isRecord(value)) return DEFAULT_SETTINGS;
   const defaults = DEFAULT_SETTINGS.notifications;
@@ -87,11 +73,6 @@ function parseSettings(value: unknown): AppSettings {
     readReceipts: readBoolean(value.readReceipts, DEFAULT_SETTINGS.readReceipts),
     incognito: readBoolean(value.incognito, DEFAULT_SETTINGS.incognito),
   };
-}
-
-function parseLastPass(value: unknown): LastPass | null {
-  if (!isRecord(value) || typeof value.profileId !== "string") return null;
-  return { profileId: value.profileId, at: readNumber(value.at, 0) };
 }
 
 function parseFlags(value: unknown): SocialFlags {
@@ -115,11 +96,7 @@ function parseSocial(
       ? { remaining: Math.max(0, Math.floor(stored.likesRemaining)), periodStart: now }
       : null;
   return {
-    preferences: parsePreferences(value.preferences),
     likedIds: readStringList(value.likedIds),
-    passedIds: readStringList(value.passedIds),
-    blockedIds: readStringList(value.blockedIds),
-    lastPass: parseLastPass(value.lastPass),
     likeQuota:
       parseLikeQuota(value.likeQuota) ?? legacyLikes ?? freshQuota(planFor(plan), now),
     duos: readList(value.duos, parseDuo),

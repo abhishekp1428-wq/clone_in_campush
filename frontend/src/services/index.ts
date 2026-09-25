@@ -1,10 +1,11 @@
 // Composition root: the single place that decides which implementation backs each
 // service. UI code imports these instances and depends only on the interfaces, so
 // replacing a mock with a real provider is a one-line change here.
-import { PROFILES } from "@/data/profiles";
 import type { AuthService } from "./auth/AuthService";
 import { HttpAuthService } from "./auth/HttpAuthService";
 import type { ConfessionService } from "./confessions/ConfessionService";
+import type { DiscoveryService } from "./discovery/DiscoveryService";
+import { HttpDiscoveryService } from "./discovery/HttpDiscoveryService";
 import { LocalConfessionService } from "./confessions/LocalConfessionService";
 import type { DuoPartnerService } from "./duo/DuoPartnerService";
 import type { DuoSync } from "./duo/DuoSync";
@@ -20,8 +21,6 @@ import { MockMusicService } from "./music/MockMusicService";
 import type { MusicService } from "./music/MusicService";
 import { HttpOtpService } from "./otp/HttpOtpService";
 import type { OtpService } from "./otp/OtpService";
-import type { ProfileRepository } from "./profiles/ProfileRepository";
-import { LocalProfileRepository } from "./profiles/LocalProfileRepository";
 import { HttpProfileService } from "./profiles/HttpProfileService";
 import type { ProfileService } from "./profiles/ProfileService";
 import { HttpUsernameService } from "./username/HttpUsernameService";
@@ -30,9 +29,8 @@ import type { UsernameService } from "./username/UsernameService";
 export const authService: AuthService = new HttpAuthService();
 export const otpService: OtpService = new HttpOtpService();
 export const livenessService: LivenessService = new HttpLivenessService();
-export const profileRepository: ProfileRepository = new LocalProfileRepository(
-  PROFILES,
-);
+/** Discover, people who like you, blocks and reports (server). */
+export const discoveryService: DiscoveryService = new HttpDiscoveryService();
 /** The student's own profile and onboarding (server). */
 export const profileService: ProfileService = new HttpProfileService();
 export const usernameService: UsernameService = new HttpUsernameService();
@@ -53,6 +51,14 @@ export const resetConfessionsDemo = (): void => localConfessions.reset();
 export type { ConfessionReportReason } from "./confessions/ConfessionService";
 
 export type { CollegeSummary, MemberUser, SessionUser, SignInResult } from "./auth/AuthService";
+export type {
+  BlockedProfile,
+  DeckEmptyReason,
+  DiscoveryCard,
+  FeedPage,
+  ReportReason,
+} from "./discovery/DiscoveryService";
+export { profileCache } from "./discovery/profileCache";
 export type { OnboardingProgress, OwnProfile, ProfileChanges } from "./profiles/ProfileService";
 export type { OtpChallenge } from "./otp/OtpService";
 export type { LivenessOutcome, LivenessSession } from "./liveness/LivenessService";

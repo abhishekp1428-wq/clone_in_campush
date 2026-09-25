@@ -1,6 +1,7 @@
 import { Ban, ChevronRight, Flag } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
+import type { ReportReason } from "@/services";
 import { Confirm, ReportFlow } from "./SafetyFlows";
 
 type Mode = "menu" | "report" | "block";
@@ -9,13 +10,22 @@ interface SafetySheetProps {
   open: boolean;
   name: string;
   onClose: () => void;
-  /** After a report: the profile is hidden from discovery. */
+  /** Sends a report to the server. */
+  onReport: (reason: ReportReason, detail: string) => Promise<void>;
+  /** After a report was sent: the profile is hidden from discovery. */
   onReported: () => void;
   onBlocked: () => void;
 }
 
 /** Report or block someone from their profile. */
-export function SafetySheet({ open, name, onClose, onReported, onBlocked }: SafetySheetProps) {
+export function SafetySheet({
+  open,
+  name,
+  onClose,
+  onReport,
+  onReported,
+  onBlocked,
+}: SafetySheetProps) {
   const [mode, setMode] = useState<Mode>("menu");
   useEffect(() => {
     if (open) setMode("menu");
@@ -61,6 +71,7 @@ export function SafetySheet({ open, name, onClose, onReported, onBlocked }: Safe
       {mode === "report" && (
         <ReportFlow
           name={name}
+          onSubmit={onReport}
           onBlock={() => setMode("block")}
           onDone={() => {
             onReported();

@@ -10,6 +10,7 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
+from app.core.crypto import FieldCipher
 from app.db.database import Database
 
 
@@ -21,6 +22,11 @@ def get_settings(request: Request) -> Settings:
 def get_database(request: Request) -> Database:
     database: Database = request.app.state.db
     return database
+
+
+def get_field_cipher(request: Request) -> FieldCipher:
+    cipher: FieldCipher = request.app.state.field_cipher
+    return cipher
 
 
 def get_redis(request: Request) -> Redis:
@@ -40,3 +46,4 @@ async def get_session(
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 RedisDep = Annotated[Redis, Depends(get_redis)]
+FieldCipherDep = Annotated[FieldCipher, Depends(get_field_cipher)]

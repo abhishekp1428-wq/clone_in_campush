@@ -4,6 +4,7 @@ import { ROUTES } from "@/app/routes";
 import { FilterFields } from "@/components/discovery/FilterFields";
 import { useToast } from "@/components/ui/use-toast";
 import { useBackNavigation } from "@/hooks/useBackNavigation";
+import { describeError } from "@/services/api";
 import { useApp } from "@/state/useApp";
 import type { DiscoveryPreferences } from "@/types";
 
@@ -14,10 +15,20 @@ export default function Preferences() {
   const [draft, setDraft] = useState<DiscoveryPreferences>(preferences);
   const back = useBackNavigation(ROUTES.profile);
 
+  const [saving, setSaving] = useState(false);
   const save = () => {
-    updatePreferences(draft);
-    toast({ title: "Preferences saved" });
-    back();
+    if (saving) return;
+    setSaving(true);
+    updatePreferences(draft).then(
+      () => {
+        toast({ title: "Preferences saved" });
+        back();
+      },
+      (error: unknown) => {
+        setSaving(false);
+        toast({ title: "Couldn't save your preferences", description: describeError(error) });
+      },
+    );
   };
 
   return (
@@ -35,7 +46,9 @@ export default function Preferences() {
         <button
           type="button"
           onClick={save}
-          className="min-h-10 rounded-full bg-foreground px-4 text-sm font-semibold text-background tap"
+          disabled={saving}
+          aria-busy={saving}
+          className="min-h-10 rounded-full bg-foreground px-4 text-sm font-semibold text-background tap disabled:opacity-60"
         >
           Save
         </button>

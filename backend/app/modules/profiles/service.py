@@ -8,7 +8,7 @@ an answer. Red flags go only through ``private_service``.
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
@@ -30,7 +30,7 @@ from app.db.models import (
     User,
 )
 from app.modules.colleges.service import membership_of
-from app.modules.media.service import PHOTO_LIMITS, profile_photo_assets
+from app.modules.media.service import PHOTO_LIMITS, profile_photo_assets, profile_photos_for
 from app.modules.profiles import onboarding_service, private_service
 from app.modules.profiles.catalog import (
     CAMPUS_LOCATION_OPTIONS,
@@ -134,6 +134,43 @@ async def load_bundle(db: AsyncSession, user_id: uuid.UUID) -> ProfileBundle | N
     )
     bundle.photos = await profile_photo_assets(db, user_id)
     return bundle
+
+
+async def load_bundles(
+    db: AsyncSession, user_ids: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, ProfileBundle]:
+    """Finished profiles for several students in four queries (Discover pages)."""
+    if not user_ids:
+        return {}
+    profiles = (
+        await db.scalars(
+            select(Profile).where(
+                Profile.user_id.in_(user_ids), Profile.onboarding_completed_at.is_not(None)
+            )
+        )
+    ).all()
+    bundles = {profile.user_id: ProfileBundle(profile=profile) for profile in profiles}
+    found = list(bundles)
+    if not found:
+        return {}
+    selections = await db.scalars(
+        select(ProfileSelection)
+        .where(ProfileSelection.user_id.in_(found))
+        .order_by(ProfileSelection.user_id, ProfileSelection.category, ProfileSelection.position)
+    )
+    for row in selections:
+        bundles[row.user_id].selections.setdefault(row.category, []).append(row.value)
+    prompts = await db.scalars(
+        select(ProfilePrompt)
+        .where(ProfilePrompt.user_id.in_(found))
+        .order_by(ProfilePrompt.user_id, ProfilePrompt.position)
+    )
+    for prompt in prompts:
+        bundles[prompt.user_id].prompts.append(prompt)
+    photos = await profile_photos_for(db, found)
+    for user_id, assets in photos.items():
+        bundles[user_id].photos = assets
+    return bundles
 
 
 async def profile_is_complete(db: AsyncSession, user_id: uuid.UUID) -> bool:

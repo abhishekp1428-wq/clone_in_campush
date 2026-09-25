@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Verified } from "@/components/ui/Bits";
 import { Photo } from "@/components/ui/Photo";
 import type { CardVariant } from "@/lib/discovery";
-import { intentLabel } from "@/lib/intent";
+import { intentDisplay } from "@/lib/intent";
 import { placeLine } from "@/lib/place";
 import {
   NO_SHARED_REASON,
@@ -149,7 +149,7 @@ function Interests({ profile, tone }: { profile: DiscoveryProfile; tone: Tone })
         )}
       >
         <span className="sr-only">Here for: </span>
-        {intentLabel(profile.intention)}
+        {intentDisplay(profile.intention, profile.customIntention)}
       </span>
       {shown.map((interest) => (
         <span key={interest} className={cn("rounded-full px-2.5 py-1 text-[0.72rem] font-medium", chip)}>

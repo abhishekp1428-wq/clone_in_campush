@@ -14,18 +14,17 @@ import { Photo } from "@/components/ui/Photo";
 import { useToast } from "@/components/ui/use-toast";
 import { planFor } from "@/config/plans";
 import { useOverlayParam } from "@/hooks/useOverlayParam";
-import { useSimulatedLoad } from "@/hooks/useSimulatedLoad";
+import { useLikesReceived } from "@/hooks/useLikesReceived";
+import { useViewedCard } from "@/hooks/useViewedCard";
 import { formatListTime, formatShortDate } from "@/lib/date";
-import { peopleWhoLikeYou } from "@/lib/discovery";
 import { duoAttention, duoSummary, lastActivityTitle, matchSections } from "@/lib/duo";
 import { deriveSharedSignals } from "@/lib/sharedContext";
 import { cn } from "@/lib/utils";
-import { profileRepository } from "@/services";
+import { discoveryService, profileCache, type DiscoveryCard } from "@/services";
+import { describeError } from "@/services/api";
 import { duoIdFor } from "@/state/social";
 import { useApp } from "@/state/useApp";
-import type { DiscoveryProfile, Duo, ProfileId } from "@/types";
-
-const LOAD_MS = 350;
+import type { DiscoveryProfile, Duo } from "@/types";
 
 /** A Duo with its partner's profile (Duos whose profile is gone are skipped). */
 interface DuoItem {
@@ -35,7 +34,7 @@ interface DuoItem {
 
 function withProfiles(duos: readonly Duo[]): DuoItem[] {
   return duos.flatMap((duo) => {
-    const profile = profileRepository.getById(duo.profileId);
+    const profile = profileCache.get(duo.profileId);
     return profile ? [{ duo, profile }] : [];
   });
 }
@@ -47,40 +46,27 @@ export default function Matches() {
     duos,
     currentUser,
     plan,
-    preferences,
     likedIds,
-    passedIds,
-    blockedIds,
     likeQuota,
     flags,
     setFlag,
     likeProfile,
-    passProfile,
-    hideProfile,
     blockProfile,
   } = useApp();
-  const loading = useSimulatedLoad("matches", LOAD_MS);
+  const likes = useLikesReceived();
+  const loading = likes.status === "loading";
   const [pastOpen, setPastOpen] = useState(false);
   const [viewId, openView, closeView] = useOverlayParam("view");
-  const [match, setMatch] = useState<DiscoveryProfile | null>(null);
+  const [match, setMatch] = useState<DiscoveryCard | null>(null);
   const [likesSheet, setLikesSheet] = useState<LikesSheetMode | null>(null);
   const outOfLikes = likeQuota.remaining <= 0;
 
-  // Anyone decided on (liked, passed, blocked) or already matched is no longer waiting.
-  const excluded = useMemo(
-    () =>
-      new Set<ProfileId>([
-        ...likedIds,
-        ...passedIds,
-        ...blockedIds,
-        ...duos.map((duo) => duo.profileId),
-      ]),
-    [likedIds, passedIds, blockedIds, duos],
+  // Liked back on this device is answered (the server learns about likes in Phase 10).
+  const likesYouCards = useMemo(
+    () => likes.cards.filter((card) => !likedIds.includes(card.profile.id)),
+    [likes.cards, likedIds],
   );
-  const likesYou = useMemo(
-    () => peopleWhoLikeYou(profileRepository.list(), excluded, preferences.genderPref),
-    [excluded, preferences.genderPref],
-  );
+  const likesYou = useMemo(() => likesYouCards.map((card) => card.profile), [likesYouCards]);
 
   const sections = useMemo(() => {
     const raw = matchSections(duos);
@@ -92,16 +78,14 @@ export default function Matches() {
     };
   }, [duos]);
 
-  const viewed = viewId ? (profileRepository.getById(viewId) ?? null) : null;
-  const viewedDecided = viewed ? excluded.has(viewed.id) : true;
-  const viewedSignals = useMemo(
-    () => (viewed ? deriveSharedSignals(currentUser, viewed) : []),
-    [viewed, currentUser],
-  );
-  const matchSignals = useMemo(
-    () => (match ? deriveSharedSignals(currentUser, match) : []),
-    [match, currentUser],
-  );
+  // Reported or blocked from their profile: not looked up again while it closes.
+  const [gone, setGone] = useState<ReadonlySet<string>>(() => new Set());
+  const viewable = viewId && !gone.has(viewId) ? viewId : null;
+  const viewedCard = useViewedCard(viewable, likesYouCards);
+  const viewed = viewedCard.card?.profile ?? null;
+  // Someone who likes you and is still waiting gets Pass / Like; past matches are read-only.
+  const viewedDecided =
+    !viewedCard.actionable || (viewed ? likedIds.includes(viewed.id) : true);
   const open = (duo: Duo) => navigate(duoPath(duo.id));
   const total = duos.length;
 
@@ -115,7 +99,8 @@ export default function Matches() {
     startTransition(() => {
       const outcome = likeProfile(profile);
       if (outcome === "matched") {
-        setMatch(profile);
+        const card = likesYouCards.find((c) => c.profile.id === profile.id);
+        if (card) setMatch(card);
         setFlag("firstMatchSeen");
       } else if (outcome === "noLikes") {
         setLikesSheet("blocked");
@@ -130,6 +115,18 @@ export default function Matches() {
 
       {!loading && (
         <LikesYouRail profiles={likesYou} onOpen={(profile) => openView(profile.id)} />
+      )}
+      {likes.status === "error" && (
+        <p className="mt-6 text-xs text-muted-foreground" role="alert">
+          Couldn't load who likes you.{" "}
+          <button
+            type="button"
+            onClick={likes.retry}
+            className="font-semibold text-foreground underline underline-offset-2"
+          >
+            Try again
+          </button>
+        </p>
       )}
 
       {loading ? (
@@ -264,30 +261,42 @@ export default function Matches() {
       )}
 
       <ProfileDetail
-        open={viewId !== null}
+        open={viewable !== null && !viewedCard.loading}
         profile={viewed}
-        signals={viewedSignals}
-        // Someone who likes you and is still waiting gets Pass / Like;
-        // past matches are read-only.
+        signals={viewedCard.card?.signals ?? []}
         actions={!viewedDecided}
         outOfLikes={outOfLikes}
         onClose={closeView}
         onPass={() => {
           if (!viewed) return;
+          const passed = viewed;
           closeView();
-          startTransition(() => passProfile(viewed));
+          likes.remove(passed.id);
+          discoveryService.pass(passed.id).catch((error: unknown) => {
+            likes.retry();
+            toast({ title: "Couldn't pass right now", description: describeError(error) });
+          });
         }}
         onLike={() => viewed && likeBack(viewed)}
         onReported={() => {
           if (!viewed) return;
-          hideProfile(viewed.id);
+          setGone((current) => new Set(current).add(viewed.id));
+          likes.remove(viewed.id);
           closeView();
         }}
         onBlocked={() => {
           if (!viewed) return;
-          blockProfile(viewed.id);
+          const blocked = viewed;
+          setGone((current) => new Set(current).add(blocked.id));
           closeView();
-          toast({ title: `${viewed.name} is blocked` });
+          blockProfile(blocked.id).then(
+            () => {
+              likes.remove(blocked.id);
+              toast({ title: `${blocked.name} is blocked` });
+            },
+            (error: unknown) =>
+              toast({ title: "Couldn't block right now", description: describeError(error) }),
+          );
         }}
       />
       <LikesSheet
@@ -297,15 +306,15 @@ export default function Matches() {
         onClose={() => setLikesSheet(null)}
       />
       <MatchMoment
-        profile={match}
+        profile={match?.profile ?? null}
         viewerPhoto={currentUser?.photos[0]}
         viewerName={currentUser?.name ?? ""}
-        signals={matchSignals}
+        signals={match?.signals ?? []}
         firstMatch={!flags.firstMatchSeen}
         onKeepDiscovering={() => setMatch(null)}
         onStartDuo={() => {
           if (!match) return;
-          navigate(duoPath(duoIdFor(match.id)), { state: { fromMatch: true } });
+          navigate(duoPath(duoIdFor(match.profile.id)), { state: { fromMatch: true } });
         }}
       />
     </div>

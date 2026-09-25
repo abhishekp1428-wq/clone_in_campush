@@ -1,15 +1,15 @@
-// Discovery and Duo state, as pure transitions. Every function takes the current
+// The student's likes and Duos, as pure transitions (who is in Discover, passes,
+// undo, blocks and preferences are the server's since Phase 9; likes and quota
+// move there in Phase 10). Every function takes the current
 // state and an explicit `now` and returns the next state, so the rules can be
 // reasoned about (and later tested) without React. AppProvider owns the timers
 // and the partner service and calls into these. Duo-level rules live in
 // state/duo/ (model, activities, rooms, scheduler); this file is their entry point.
-import { EMPTY_FILTERS } from "@/config/discovery";
 import { newId } from "@/lib/ids";
 import { freshQuota, refreshQuota } from "@/lib/likeQuota";
 import type { PartnerReply } from "@/services/duo/DuoPartnerService";
 import type {
   ConversationStarter,
-  DiscoveryPreferences,
   DiscoveryProfile,
   Duo,
   DuoEvent,
@@ -20,7 +20,7 @@ import type {
   Plan,
   ProfileId,
 } from "@/types";
-import { EMPTY_MOVIE, EMPTY_MUSIC, newDuo, schedule } from "./duo/model";
+import { EMPTY_MOVIE, EMPTY_MUSIC, schedule } from "./duo/model";
 import { dueForDuo, nextDueForDuo } from "./duo/scheduler";
 
 export { duoIdFor } from "./duo/model";
@@ -34,27 +34,12 @@ export interface SocialFlags {
   firstMatchSeen: boolean;
 }
 
-/** The last pass, which a single Undo can take back. */
-export interface LastPass {
-  profileId: ProfileId;
-  at: number;
-}
-
 export interface SocialState {
-  preferences: DiscoveryPreferences;
   likedIds: ProfileId[];
-  passedIds: ProfileId[];
-  blockedIds: ProfileId[];
-  lastPass: LastPass | null;
   likeQuota: LikeQuota;
   duos: Duo[];
   flags: SocialFlags;
 }
-
-export const DEFAULT_PREFERENCES: DiscoveryPreferences = {
-  genderPref: "everyone",
-  filters: EMPTY_FILTERS,
-};
 
 export const DEFAULT_FLAGS: SocialFlags = {
   discoverIntroSeen: false,
@@ -64,11 +49,7 @@ export const DEFAULT_FLAGS: SocialFlags = {
 
 export function initialSocialState(plan: Plan, now: number): SocialState {
   return {
-    preferences: DEFAULT_PREFERENCES,
     likedIds: [],
-    passedIds: [],
-    blockedIds: [],
-    lastPass: null,
     likeQuota: freshQuota(plan, now),
     duos: [],
     flags: DEFAULT_FLAGS,
@@ -121,8 +102,9 @@ function withFreshQuota(state: SocialState, plan: Plan, now: number): SocialStat
 }
 
 /**
- * Likes `profile`, spending one like. When they already like the viewer it's a
- * match and their Duo is created. With no likes left nothing changes.
+ * Likes `profile`, spending one like. With no likes left nothing changes.
+ * Whether it's mutual is the server's to say (Phase 10), so a like here is never
+ * a match: nothing on the device can know whether someone likes you back.
  */
 export function applyLike(
   current: SocialState,
@@ -138,78 +120,24 @@ export function applyLike(
     ...state,
     likedIds: addId(state.likedIds, profile.id),
     likeQuota: { ...state.likeQuota, remaining: state.likeQuota.remaining - 1 },
-    // Undo only ever takes back the most recent action, and only if it was a pass.
-    lastPass: null,
   };
-  if (!profile.likesUser) return { state: next, outcome: "liked" };
-
-  const exists = next.duos.some((duo) => duo.profileId === profile.id);
-  return {
-    state: exists ? next : { ...next, duos: [newDuo(profile.id, now), ...next.duos] },
-    outcome: "matched",
-  };
-}
-
-export function applyPass(state: SocialState, profileId: ProfileId, now: number): SocialState {
-  return {
-    ...state,
-    passedIds: addId(state.passedIds, profileId),
-    lastPass: { profileId, at: now },
-  };
-}
-
-/** Takes back the last pass. Returns the restored profile id, or null. */
-export function applyUndo(state: SocialState): {
-  state: SocialState;
-  profileId: ProfileId | null;
-} {
-  const { lastPass } = state;
-  if (!lastPass) return { state, profileId: null };
-  return {
-    state: {
-      ...state,
-      passedIds: state.passedIds.filter((id) => id !== lastPass.profileId),
-      lastPass: null,
-    },
-    profileId: lastPass.profileId,
-  };
-}
-
-/** Hides a reported profile from discovery (no undo). */
-export function applyHide(state: SocialState, profileId: ProfileId): SocialState {
-  return {
-    ...state,
-    passedIds: addId(state.passedIds, profileId),
-    lastPass: state.lastPass?.profileId === profileId ? null : state.lastPass,
-  };
+  return { state: next, outcome: "liked" };
 }
 
 /**
- * Blocks someone: gone from discovery and matches, with their Duo removed
- * (its conversation, rooms and moments included).
+ * After the server blocked someone: their Duo is removed on this device (its
+ * conversation, rooms and moments included).
  */
 export function applyBlock(state: SocialState, profileId: ProfileId): SocialState {
-  return {
-    ...state,
-    blockedIds: addId(state.blockedIds, profileId),
-    duos: state.duos.filter((duo) => duo.profileId !== profileId),
-    lastPass: state.lastPass?.profileId === profileId ? null : state.lastPass,
-  };
+  return { ...state, duos: state.duos.filter((duo) => duo.profileId !== profileId) };
 }
 
 /**
- * Takes back a block. They start over: back in discovery as someone new, with
- * any like or pass forgotten. The Duo a block ended doesn't come back.
+ * After the server unblocked someone: they start over as someone new, so a like
+ * kept on this device is forgotten too. The Duo a block ended doesn't come back.
  */
 export function applyUnblock(state: SocialState, profileId: ProfileId): SocialState {
-  if (!state.blockedIds.includes(profileId)) return state;
-  const other = (id: ProfileId) => id !== profileId;
-  return {
-    ...state,
-    blockedIds: state.blockedIds.filter(other),
-    likedIds: state.likedIds.filter(other),
-    passedIds: state.passedIds.filter(other),
-  };
+  return { ...state, likedIds: state.likedIds.filter((id) => id !== profileId) };
 }
 
 // --------------------------------------------------------------------- duos

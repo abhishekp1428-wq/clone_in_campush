@@ -1,8 +1,11 @@
-// Shared context: what two students have in common, derived deterministically
-// from their onboarding answers. Signals are ranked by how useful they are as a
-// reason to talk, and only a few are ever shown. Weights stay internal: the UI
-// shows human sentences, never a score.
+// Shared context: what two students have in common, and the words for it.
+//
+// In Discover the server finds the signals (kinds and shared values, most useful
+// first) and `describeSignal` words them. Inside a Duo they are still derived
+// here from both profiles. Weights stay internal: the UI shows human sentences,
+// never a score.
 import { intentCopy } from "@/config/onboarding";
+import { isIntentId } from "@/lib/intent";
 import type { IntentId, IntentValue } from "@/types";
 
 /** The profile fields shared context compares. Both the viewer and others have them. */
@@ -33,8 +36,79 @@ export interface SharedSignal {
   short: string;
   /** The shared values, for chips. */
   values: readonly string[];
-  /** Internal ranking weight. */
+}
+
+/** A signal derived on the device, with its internal ordering weight. */
+interface WeightedSignal extends SharedSignal {
   weight: number;
+}
+
+/**
+ * The words for one signal. For a signal the server found this is all the app
+ * adds; the server's order is kept. Null for a kind or value this build can't
+ * word (a newer server), which is then simply not shown.
+ */
+export function describeSignal(
+  kind: SharedSignalKind,
+  values: readonly string[],
+): SharedSignal | null {
+  const [first] = values;
+  if (first === undefined) return null;
+  switch (kind) {
+    case "interests":
+      return {
+        kind,
+        sentence: `You both like ${listPhrase(values.slice(0, 3))}.`,
+        short: values.length === 1 ? `You both like ${first}` : `${values.length} shared interests`,
+        values,
+      };
+    case "hangout":
+      return {
+        kind,
+        sentence: `You both chose ${listPhrase(values)}.`,
+        short: `You both chose ${first}`,
+        values,
+      };
+    case "intention": {
+      if (!isIntentId(first)) return null;
+      const copy = intentCopy(first);
+      return { kind, sentence: copy.together, short: "Looking for the same thing", values: [copy.label] };
+    }
+    case "rhythm":
+      return {
+        kind,
+        sentence: RHYTHM_SENTENCES[first] ?? "You have a similar campus rhythm.",
+        short: "Similar campus rhythm",
+        values,
+      };
+    case "program":
+      return { kind, sentence: `You're both in ${first}.`, short: "Same program", values };
+    case "year":
+      return {
+        kind,
+        sentence: first === "Postgraduate" ? "You're both postgrads." : `You're both in ${first}.`,
+        short: "Same year",
+        values,
+      };
+    case "vibe": {
+      const lower = values.map((vibe) => vibe.toLowerCase());
+      return {
+        kind,
+        sentence: `You're both ${listPhrase(lower)}.`,
+        short: `Both ${lower[0] ?? ""}`,
+        values,
+      };
+    }
+  }
+}
+
+function weighted(
+  kind: SharedSignalKind,
+  values: readonly string[],
+  weight: number,
+): WeightedSignal | null {
+  const signal = describeSignal(kind, values);
+  return signal ? { ...signal, weight } : null;
 }
 
 const KIND_ORDER: readonly SharedSignalKind[] = [
@@ -72,87 +146,37 @@ export function listPhrase(values: readonly string[]): string {
   return `${values.slice(0, -1).join(", ")} and ${values[values.length - 1] ?? ""}`;
 }
 
-function interestSignal(shared: string[]): SharedSignal | null {
-  if (shared.length === 0) return null;
-  const shown = shared.slice(0, 3);
-  const [first = ""] = shared;
-  return {
-    kind: "interests",
-    sentence: `You both like ${listPhrase(shown)}.`,
-    short: shared.length === 1 ? `You both like ${first}` : `${shared.length} shared interests`,
-    values: shared,
-    weight: shared.length >= 3 ? 6.5 : shared.length === 2 ? 5 : 3.5,
-  };
+function interestSignal(shared: string[]): WeightedSignal | null {
+  const weight = shared.length >= 3 ? 6.5 : shared.length === 2 ? 5 : 3.5;
+  return shared.length === 0 ? null : weighted("interests", shared, weight);
 }
 
-function hangoutSignal(shared: string[]): SharedSignal | null {
-  if (shared.length === 0) return null;
-  return {
-    kind: "hangout",
-    sentence: `You both chose ${listPhrase(shared)}.`,
-    short: `You both chose ${shared[0] ?? ""}`,
-    values: shared,
-    weight: 6 + 0.5 * (shared.length - 1),
-  };
+function hangoutSignal(shared: string[]): WeightedSignal | null {
+  return shared.length === 0 ? null : weighted("hangout", shared, 6 + 0.5 * (shared.length - 1));
 }
 
 /** Two answers in someone's own words are never "the same" — only our intents compare. */
-function intentionSignal(a: IntentValue, b: IntentValue): SharedSignal | null {
+function intentionSignal(a: IntentValue, b: IntentValue): WeightedSignal | null {
   if (a === "" || a === "custom" || a !== b) return null;
-  const copy = intentCopy(a);
-  return {
-    kind: "intention",
-    sentence: copy.together,
-    short: "Looking for the same thing",
-    values: [copy.label],
-    weight: OPEN_ENDED_INTENTS.includes(a) ? 2.5 : 5.5,
-  };
+  return weighted("intention", [a], OPEN_ENDED_INTENTS.includes(a) ? 2.5 : 5.5);
 }
 
-function rhythmSignal(shared: string[]): SharedSignal | null {
-  const [first] = shared;
-  if (first === undefined) return null;
-  return {
-    kind: "rhythm",
-    sentence: RHYTHM_SENTENCES[first] ?? "You have a similar campus rhythm.",
-    short: "Similar campus rhythm",
-    values: shared,
-    weight: 4 + 0.5 * (shared.length - 1),
-  };
+function rhythmSignal(shared: string[]): WeightedSignal | null {
+  return shared.length === 0 ? null : weighted("rhythm", shared, 4 + 0.5 * (shared.length - 1));
 }
 
-function programSignal(a: string, b: string): SharedSignal | null {
+function programSignal(a: string, b: string): WeightedSignal | null {
   if (!a || a !== b || a === "Other") return null;
-  return {
-    kind: "program",
-    sentence: `You're both in ${a}.`,
-    short: "Same program",
-    values: [a],
-    weight: 3,
-  };
+  return weighted("program", [a], 3);
 }
 
-function yearSignal(a: string, b: string): SharedSignal | null {
+function yearSignal(a: string, b: string): WeightedSignal | null {
   if (!a || a !== b) return null;
-  return {
-    kind: "year",
-    sentence: a === "Postgraduate" ? "You're both postgrads." : `You're both in ${a}.`,
-    short: "Same year",
-    values: [a],
-    weight: 2.5,
-  };
+  return weighted("year", [a], 2.5);
 }
 
-function vibeSignal(shared: string[]): SharedSignal | null {
-  if (shared.length === 0) return null;
-  const lower = shared.map((vibe) => vibe.toLowerCase());
-  return {
-    kind: "vibe",
-    sentence: `You're both ${listPhrase(lower)}.`,
-    short: `Both ${lower[0] ?? ""}`,
-    values: shared,
-    weight: 2 + 0.5 * (shared.length - 1),
-  };
+function vibeSignal(shared: string[]): WeightedSignal | null {
+  return shared.length === 0 ? null : weighted("vibe", shared, 2 + 0.5 * (shared.length - 1));
 }
 
 /**
@@ -174,7 +198,7 @@ export function deriveSharedSignals(
     vibeSignal(overlap(other.vibes, viewer.vibes)),
   ];
   const signals = candidates.filter(
-    (signal): signal is SharedSignal => signal !== null,
+    (signal): signal is WeightedSignal => signal !== null,
   );
   return signals.sort(
     (a, b) =>
@@ -214,11 +238,6 @@ export function getSharedContext(a: ContextTraits | null, b: ContextTraits): Sha
   };
 }
 
-/** Hidden ranking score used to order the discovery queue. */
-export function relevanceScore(signals: readonly SharedSignal[]): number {
-  return signals.reduce((sum, signal) => sum + signal.weight, 0);
-}
-
 /**
  * The shared values worth showing as chips, most useful first. Takes one value
  * from each kind of signal before a second from any, so a long list of shared
@@ -253,6 +272,12 @@ export function getWhyYoureSeeingThem(
   const reasons = deriveSharedSignals(viewer, profile)
     .slice(0, max)
     .map((signal) => signal.short);
+  return reasons.length > 0 ? reasons : [NO_SHARED_REASON];
+}
+
+/** The same reasons, from signals the server already found (most useful first). */
+export function whyFromSignals(signals: readonly SharedSignal[], max = 3): string[] {
+  const reasons = signals.slice(0, max).map((signal) => signal.short);
   return reasons.length > 0 ? reasons : [NO_SHARED_REASON];
 }
 

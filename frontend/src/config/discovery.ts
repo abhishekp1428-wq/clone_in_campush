@@ -1,6 +1,6 @@
 // Discovery filter and preference options. They reuse the onboarding answer
 // lists, so a filter always means the same thing as the profile field it checks.
-import type { DiscoveryFilters, GenderPreference } from "@/types";
+import type { DiscoveryFilters, DiscoveryPreferences, GenderPreference } from "@/types";
 import {
   CAMPUS_RHYTHMS,
   INTENTS,
@@ -66,6 +66,12 @@ export const EMPTY_FILTERS: DiscoveryFilters = {
   interests: [],
   vibes: [],
   rhythms: [],
+};
+
+/** Until the student's saved preferences arrive (and for someone who never set any). */
+export const DEFAULT_PREFERENCES: DiscoveryPreferences = {
+  genderPref: "everyone",
+  filters: EMPTY_FILTERS,
 };
 
 /** Number of selected filter values across all groups. */

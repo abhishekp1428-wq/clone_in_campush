@@ -16,7 +16,8 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from "react";
-import type { CardVariant, QueueEntry } from "@/lib/discovery";
+import type { CardVariant } from "@/lib/discovery";
+import type { DiscoveryCard } from "@/services";
 import { SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { DiscoveryProfile } from "@/types";
@@ -30,7 +31,7 @@ export interface SwipeCardHandle {
 }
 
 interface SwipeCardProps {
-  entry: QueueEntry;
+  entry: DiscoveryCard;
   variant: CardVariant;
   /** 0 for the current card, 1 for the one waiting behind it. */
   stackIndex: number;

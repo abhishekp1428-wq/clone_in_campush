@@ -15,17 +15,17 @@ import {
   ShieldOff,
   type LucideIcon,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { SafeImage } from "@/components/ui/SafeImage";
 import { useToast } from "@/components/ui/use-toast";
 import { cn } from "@/lib/utils";
-import { profileRepository } from "@/services";
+import { discoveryService, type BlockedProfile } from "@/services";
 import { describeError } from "@/services/api";
 import { useApp } from "@/state/useApp";
-import type { NotificationSettings } from "@/types";
+import type { NotificationSettings, ProfileId } from "@/types";
 
 interface ToggleProps {
   on: boolean;
@@ -111,18 +111,69 @@ const NOTIFICATION_ROWS: readonly {
   { key: "suggestions", label: "Suggestions" },
 ];
 
-/** Everyone the student has blocked, each with a way back. */
-function BlockedSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { blockedIds, unblockProfile } = useApp();
+/** Everyone the student has blocked (from the server), each with a way back. */
+function useBlockedList() {
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [items, setItems] = useState<BlockedProfile[]>([]);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    setStatus("loading");
+    discoveryService.blocked().then(
+      (list) => {
+        if (cancelled) return;
+        setItems(list);
+        setStatus("ready");
+      },
+      () => {
+        if (!cancelled) setStatus("error");
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [attempt]);
+  return {
+    status,
+    items,
+    retry: () => setAttempt((n) => n + 1),
+    remove: (id: ProfileId) => setItems((current) => current.filter((item) => item.id !== id)),
+  };
+}
+
+type BlockedList = ReturnType<typeof useBlockedList>;
+
+function BlockedSheet({
+  open,
+  onClose,
+  list,
+}: {
+  open: boolean;
+  onClose: () => void;
+  list: BlockedList;
+}) {
+  const { unblockProfile } = useApp();
   const { toast } = useToast();
-  const blocked = blockedIds.flatMap((id) => {
-    const profile = profileRepository.getById(id);
-    return profile ? [profile] : [];
-  });
+  const blocked = list.items;
 
   return (
     <BottomSheet open={open} onClose={onClose} title="Blocked profiles">
-      {blocked.length === 0 ? (
+      {list.status === "loading" ? (
+        <p className="py-6 text-center text-sm text-muted-foreground" role="status">
+          Loading…
+        </p>
+      ) : list.status === "error" ? (
+        <p className="py-6 text-center text-sm text-muted-foreground" role="alert">
+          Couldn't load your blocked list.{" "}
+          <button
+            type="button"
+            onClick={list.retry}
+            className="font-semibold text-foreground underline underline-offset-2"
+          >
+            Try again
+          </button>
+        </p>
+      ) : blocked.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">You haven't blocked anyone.</p>
       ) : (
         <>
@@ -134,7 +185,7 @@ function BlockedSheet({ open, onClose }: { open: boolean; onClose: () => void })
             {blocked.map((profile) => (
               <li key={profile.id} className="flex items-center gap-3 py-3">
                 <SafeImage
-                  src={profile.photos[0]}
+                  src={profile.photo}
                   alt=""
                   className="h-11 w-11 shrink-0 rounded-full bg-muted object-cover"
                 />
@@ -145,8 +196,14 @@ function BlockedSheet({ open, onClose }: { open: boolean; onClose: () => void })
                 <button
                   type="button"
                   onClick={() => {
-                    unblockProfile(profile.id);
-                    toast({ title: `${profile.name} is unblocked` });
+                    unblockProfile(profile.id).then(
+                      () => {
+                        list.remove(profile.id);
+                        toast({ title: `${profile.name} is unblocked` });
+                      },
+                      (error: unknown) =>
+                        toast({ title: "Couldn't unblock right now", description: describeError(error) }),
+                    );
                   }}
                   className="min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold ring-1 ring-border transition-colors hover:bg-muted"
                 >
@@ -174,8 +231,8 @@ export default function Settings() {
     logOut,
     resetDemo,
     resetDiscoveryDemo,
-    blockedIds,
   } = useApp();
+  const blockedList = useBlockedList();
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [blockedOpen, setBlockedOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -306,7 +363,13 @@ export default function Settings() {
           <Row
             icon={ShieldOff}
             label="Blocked profiles"
-            sub={blockedIds.length === 0 ? "Nobody" : `${blockedIds.length} blocked`}
+            sub={
+              blockedList.status !== "ready"
+                ? undefined
+                : blockedList.items.length === 0
+                  ? "Nobody"
+                  : `${blockedList.items.length} blocked`
+            }
             onClick={() => setBlockedOpen(true)}
           />
         </Card>
@@ -419,7 +482,7 @@ export default function Settings() {
         <div className="h-6" />
       </div>
 
-      <BlockedSheet open={blockedOpen} onClose={() => setBlockedOpen(false)} />
+      <BlockedSheet open={blockedOpen} onClose={() => setBlockedOpen(false)} list={blockedList} />
     </div>
   );
 }

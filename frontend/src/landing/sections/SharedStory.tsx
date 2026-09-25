@@ -91,7 +91,11 @@ function World({ person, side }: { person: Person; side: -1 | 1 }) {
 /** "You don't start from zero": two worlds meet, and the overlap becomes the opener. */
 export function SharedStory() {
   const viewer: Person = { ...VIEWER, photo: VIEWER.photo };
-  const partner: Person = { ...PARTNER, photo: PARTNER.photos[0] };
+  const partner: Person = {
+    ...PARTNER,
+    intention: PARTNER.intention === "custom" ? VIEWER.intention : PARTNER.intention,
+    photo: PARTNER.photos[0],
+  };
   const shared = SHARED.signals.slice(0, 4);
 
   return (

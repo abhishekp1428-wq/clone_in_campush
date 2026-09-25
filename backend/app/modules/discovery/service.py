@@ -1,0 +1,798 @@
+"""Discover: who a student can see, in what order, and what they share.
+
+**Visible** (can be seen at all). A candidate:
+
+- is someone else (Phase 0 BR-41);
+- belongs to the viewer's college (their verified membership);
+- has an active account that passed the live check;
+- has finished onboarding with at least one processed photo;
+- hasn't blocked the viewer and isn't blocked by them (BR-30);
+- hasn't been reported by the viewer (BR-29).
+
+**In the deck** also requires that the viewer hasn't passed, liked or matched
+them (BR-28), and that they fit the viewer's "Show me" and filters (BR-36).
+Intent and distance are never filters. Nobody's own answers hide them from
+anyone (BR-40).
+
+**Order** is the hidden sum of shared-signal weights, then a per-viewer stable
+shuffle (BR-37). The order and the scores never leave the server. Pages use an
+encrypted keyset cursor, so decisions made between pages simply drop out and
+nothing is served twice.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import uuid
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
+
+from redis.asyncio import Redis
+from redis.exceptions import RedisError
+from sqlalchemy import ColumnElement, and_, delete, exists, func, or_, select, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
+
+from app.core.audit import record_audit
+from app.core.crypto import DecryptionError, FieldCipher
+from app.core.errors import (
+    AppError,
+    bad_request,
+    conflict,
+    forbidden,
+    not_found,
+    service_unavailable,
+    unprocessable,
+)
+from app.core.logging import get_logger
+from app.db.enums import (
+    GenderPreference,
+    MatchStatus,
+    MediaStatus,
+    ReportSubject,
+    SelectionCategory,
+    UserStatus,
+)
+from app.db.models import (
+    Block,
+    College,
+    CollegeMembership,
+    DiscoveryPreference,
+    Like,
+    Match,
+    MediaAsset,
+    Pass,
+    Profile,
+    ProfilePhoto,
+    ProfileSelection,
+    Report,
+    User,
+)
+from app.modules.discovery.schemas import (
+    DiscoveryCard,
+    DiscoveryFilters,
+    DiscoveryPreferences,
+    EmptyReason,
+    ReportCreate,
+    SharedSignalOut,
+)
+from app.modules.discovery.shared_context import Signal, Traits, relevance, shared_signals
+from app.modules.media.service import MediaUrls, profile_photos_for
+from app.modules.profiles.catalog import (
+    INTENT_IDS,
+    PROGRAM_OPTIONS,
+    SELECTIONS,
+    YEAR_OPTIONS,
+)
+from app.modules.profiles.service import load_bundles
+from app.modules.profiles.views import public_response
+
+MAX_CANDIDATES = 5000  # one campus; the ranking is computed per request
+MAX_LIKES_RECEIVED = 50
+CURSOR_PURPOSE = "discovery-cursor"
+UNDO_SECONDS = 86_400  # how long the last pass stays undoable
+
+log = get_logger(__name__)
+
+_GENDER = {GenderPreference.WOMEN: "woman", GenderPreference.MEN: "man"}
+_FILTER_CATEGORY = {
+    "interests": SelectionCategory.INTEREST,
+    "vibes": SelectionCategory.VIBE,
+    "rhythms": SelectionCategory.RHYTHM,
+}
+_CATALOGUE: dict[str, frozenset[str]] = {
+    "years": frozenset(YEAR_OPTIONS),
+    "programs": frozenset(PROGRAM_OPTIONS),
+    "intentions": frozenset(INTENT_IDS),
+    "interests": frozenset(SELECTIONS[SelectionCategory.INTEREST][0]),
+    "vibes": frozenset(SELECTIONS[SelectionCategory.VIBE][0]),
+    "rhythms": frozenset(SELECTIONS[SelectionCategory.RHYTHM][0]),
+}
+
+
+def profile_not_found() -> AppError:
+    return not_found("profile_not_found", "That profile isn't available.")
+
+
+# --- the viewer ------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Viewer:
+    user_id: uuid.UUID
+    college: College
+    traits: Traits
+
+
+async def _traits(db: AsyncSession, rows: Sequence[Any]) -> dict[uuid.UUID, Traits]:
+    """Traits for (user_id, program, year, intent_id) rows, with their selections."""
+    ids = [row.user_id for row in rows]
+    chosen: dict[uuid.UUID, dict[SelectionCategory, list[str]]] = {i: {} for i in ids}
+    if ids:
+        selections = await db.execute(
+            select(ProfileSelection.user_id, ProfileSelection.category, ProfileSelection.value)
+            .where(ProfileSelection.user_id.in_(ids))
+            .order_by(
+                ProfileSelection.user_id, ProfileSelection.category, ProfileSelection.position
+            )
+        )
+        for user_id, category, value in selections.tuples().all():
+            chosen[user_id].setdefault(category, []).append(value)
+    return {
+        row.user_id: Traits(
+            interests=tuple(chosen[row.user_id].get(SelectionCategory.INTEREST, ())),
+            vibes=tuple(chosen[row.user_id].get(SelectionCategory.VIBE, ())),
+            campus_rhythm=tuple(chosen[row.user_id].get(SelectionCategory.RHYTHM, ())),
+            first_hangout=tuple(chosen[row.user_id].get(SelectionCategory.HANGOUT, ())),
+            intent_id=row.intent_id,
+            program=row.program,
+            year=row.year,
+        )
+        for row in rows
+    }
+
+
+async def viewer_for(db: AsyncSession, user_id: uuid.UUID, college: College) -> Viewer:
+    """The signed-in student as a viewer. Discover is for students with a finished
+    profile: someone nobody can see doesn't browse others."""
+    row = (
+        await db.execute(
+            select(Profile.user_id, Profile.program, Profile.year, Profile.intent_id).where(
+                Profile.user_id == user_id, Profile.onboarding_completed_at.is_not(None)
+            )
+        )
+    ).one_or_none()
+    if row is None:
+        raise forbidden("profile_required", "Finish your profile to use Discover.")
+    traits = await _traits(db, [row])
+    return Viewer(user_id=user_id, college=college, traits=traits[user_id])
+
+
+# --- who can be seen ---------------------------------------------------------------------------
+
+
+def _visible(viewer_id: uuid.UUID, college_id: uuid.UUID) -> list[ColumnElement[bool]]:
+    return [
+        Profile.user_id != viewer_id,
+        Profile.onboarding_completed_at.is_not(None),
+        User.status == UserStatus.ACTIVE,
+        User.human_verified_at.is_not(None),
+        CollegeMembership.college_id == college_id,
+        exists().where(
+            ProfilePhoto.user_id == Profile.user_id,
+            ProfilePhoto.media_asset_id == MediaAsset.id,
+            MediaAsset.status == MediaStatus.READY,
+        ),
+        ~exists().where(
+            or_(
+                and_(Block.blocker_id == viewer_id, Block.blocked_id == Profile.user_id),
+                and_(Block.blocker_id == Profile.user_id, Block.blocked_id == viewer_id),
+            )
+        ),
+        ~exists().where(Report.reporter_id == viewer_id, Report.subject_user_id == Profile.user_id),
+    ]
+
+
+def _matched(viewer_id: uuid.UUID) -> ColumnElement[bool]:
+    return exists().where(
+        or_(
+            and_(Match.user_low_id == viewer_id, Match.user_high_id == Profile.user_id),
+            and_(Match.user_low_id == Profile.user_id, Match.user_high_id == viewer_id),
+        )
+    )
+
+
+def _undecided(viewer_id: uuid.UUID) -> list[ColumnElement[bool]]:
+    return [
+        ~exists().where(Pass.from_user_id == viewer_id, Pass.to_user_id == Profile.user_id),
+        ~exists().where(Like.from_user_id == viewer_id, Like.to_user_id == Profile.user_id),
+        ~_matched(viewer_id),
+    ]
+
+
+def _show_me(gender_pref: GenderPreference) -> list[ColumnElement[bool]]:
+    identity = _GENDER.get(gender_pref)
+    return [] if identity is None else [Profile.identity == identity]
+
+
+def _filters(filters: DiscoveryFilters) -> list[ColumnElement[bool]]:
+    conditions: list[ColumnElement[bool]] = []
+    if filters.years:
+        conditions.append(Profile.year.in_(filters.years))
+    if filters.programs:
+        conditions.append(Profile.program.in_(filters.programs))
+    if filters.intentions:
+        conditions.append(Profile.intent_id.in_(filters.intentions))
+    for group, category in _FILTER_CATEGORY.items():
+        values: list[str] = getattr(filters, group)
+        if values:
+            conditions.append(
+                exists().where(
+                    ProfileSelection.user_id == Profile.user_id,
+                    ProfileSelection.category == category,
+                    ProfileSelection.value.in_(values),
+                )
+            )
+    return conditions
+
+
+def _profiles(columns: Sequence[Any], *conditions: ColumnElement[bool]) -> Any:
+    """``columns`` of profiles with their account and membership, where ``conditions``."""
+    return (
+        select(*columns)
+        .select_from(Profile)
+        .join(User, User.id == Profile.user_id)
+        .join(CollegeMembership, CollegeMembership.user_id == Profile.user_id)
+        .where(*conditions)
+    )
+
+
+_CANDIDATE_COLUMNS = (
+    Profile.user_id,
+    Profile.public_id,
+    Profile.program,
+    Profile.year,
+    Profile.intent_id,
+)
+
+
+def _candidates(*conditions: ColumnElement[bool]) -> Any:
+    return _profiles(_CANDIDATE_COLUMNS, *conditions)
+
+
+async def _count(db: AsyncSession, conditions: Sequence[ColumnElement[bool]]) -> int:
+    subquery = _candidates(*conditions).subquery()
+    return int(await db.scalar(select(func.count()).select_from(subquery)) or 0)
+
+
+# --- preferences -------------------------------------------------------------------------------
+
+
+def check_filters(filters: DiscoveryFilters) -> DiscoveryFilters:
+    """Only catalogue values can be filtered on (own answers aren't filters)."""
+    problems: dict[str, str] = {}
+    for group, allowed in _CATALOGUE.items():
+        values: list[str] = getattr(filters, group)
+        if any(value not in allowed for value in values):
+            problems[f"filters.{group}"] = "Pick from the listed options."
+    if problems:
+        raise unprocessable("filters_invalid", "Some filters aren't options.", fields=problems)
+    return DiscoveryFilters.model_validate(
+        {group: list(dict.fromkeys(getattr(filters, group))) for group in _CATALOGUE}
+    )
+
+
+async def get_preferences(db: AsyncSession, user_id: uuid.UUID) -> DiscoveryPreferences:
+    stored = await db.get(DiscoveryPreference, user_id)
+    if stored is None:
+        return DiscoveryPreferences()
+    return DiscoveryPreferences(
+        gender_pref=stored.gender_pref,
+        filters=DiscoveryFilters.model_validate(stored.filters or {}),
+    )
+
+
+async def save_preferences(
+    db: AsyncSession, user_id: uuid.UUID, preferences: DiscoveryPreferences
+) -> DiscoveryPreferences:
+    filters = check_filters(preferences.filters)
+    values = {"gender_pref": preferences.gender_pref, "filters": filters.model_dump()}
+    await db.execute(
+        insert(DiscoveryPreference)
+        .values(user_id=user_id, **values)
+        .on_conflict_do_update(index_elements=[DiscoveryPreference.user_id], set_=values)
+    )
+    await db.commit()
+    return DiscoveryPreferences(gender_pref=preferences.gender_pref, filters=filters)
+
+
+# --- ranking and pages -------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Ranked:
+    user_id: uuid.UUID
+    public_id: uuid.UUID
+    signals: list[Signal]
+    key: tuple[int, int, str]
+
+
+def _tiebreak(viewer_id: uuid.UUID, public_id: uuid.UUID) -> int:
+    digest = hashlib.sha256(f"{viewer_id}:{public_id}".encode()).digest()
+    return int.from_bytes(digest[:8], "big")
+
+
+def _fingerprint(preferences: DiscoveryPreferences) -> str:
+    canonical = json.dumps(preferences.model_dump(mode="json"), sort_keys=True)
+    return hashlib.sha256(canonical.encode()).hexdigest()[:16]
+
+
+def encode_cursor(
+    cipher: FieldCipher, viewer: Viewer, key: tuple[int, int, str], fingerprint: str
+) -> str:
+    payload = json.dumps({"k": list(key), "f": fingerprint})
+    token = cipher.encrypt(payload, purpose=CURSOR_PURPOSE, owner=str(viewer.user_id))
+    return base64.urlsafe_b64encode(token).decode().rstrip("=")
+
+
+def decode_cursor(
+    cipher: FieldCipher, viewer: Viewer, cursor: str, fingerprint: str
+) -> tuple[int, int, str]:
+    """The position a cursor points after. Tampered, foreign or stale cursors
+    (made for other preferences) are refused: start again without one."""
+    invalid = bad_request("cursor_invalid", "Start the list again.")
+    try:
+        token = base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4))
+        payload = json.loads(
+            cipher.decrypt(token, purpose=CURSOR_PURPOSE, owner=str(viewer.user_id))
+        )
+        score, tiebreak, public_id = payload["k"]
+        if payload["f"] != fingerprint:
+            raise invalid
+        return int(score), int(tiebreak), str(public_id)
+    except (ValueError, KeyError, TypeError, DecryptionError, json.JSONDecodeError) as exc:
+        raise invalid from exc
+
+
+async def _ranked(
+    db: AsyncSession, viewer: Viewer, conditions: Sequence[ColumnElement[bool]]
+) -> list[Ranked]:
+    rows = (await db.execute(_candidates(*conditions).limit(MAX_CANDIDATES))).all()
+    traits = await _traits(db, rows)
+    ranked: list[Ranked] = []
+    for row in rows:
+        signals = shared_signals(viewer.traits, traits[row.user_id])
+        # Weights are multiples of 0.5: doubled, the score is an exact integer.
+        score = round(relevance(signals) * 2)
+        key = (-score, _tiebreak(viewer.user_id, row.public_id), str(row.public_id))
+        ranked.append(Ranked(row.user_id, row.public_id, signals, key))
+    ranked.sort(key=lambda item: item.key)
+    return ranked
+
+
+def _signals_out(signals: Sequence[Signal]) -> list[SharedSignalOut]:
+    return [SharedSignalOut(kind=s.kind, values=list(s.values)) for s in signals]
+
+
+async def cards(
+    db: AsyncSession,
+    urls: MediaUrls,
+    college: College,
+    items: Sequence[tuple[uuid.UUID, Sequence[Signal]]],
+) -> list[DiscoveryCard]:
+    """Public cards for (user_id, signals), in the given order."""
+    user_ids = [user_id for user_id, _ in items]
+    bundles = await load_bundles(db, user_ids)
+    photos = await profile_photos_for(db, user_ids)
+    signed = await urls.photos([asset for user_id in user_ids for asset in photos[user_id]])
+    by_id = {photo.id: photo for photo in signed}
+    result: list[DiscoveryCard] = []
+    for user_id, signals in items:
+        bundle = bundles.get(user_id)
+        if bundle is None:
+            continue
+        own = [by_id[asset.id] for asset in photos[user_id] if asset.id in by_id]
+        result.append(
+            DiscoveryCard(
+                profile=public_response(bundle, college, True, own),
+                signals=_signals_out(signals),
+            )
+        )
+    return result
+
+
+@dataclass(frozen=True)
+class FeedPage:
+    items: list[DiscoveryCard]
+    next_cursor: str | None
+    empty_reason: EmptyReason | None
+
+
+async def feed(
+    db: AsyncSession,
+    cipher: FieldCipher,
+    urls: MediaUrls,
+    viewer: Viewer,
+    *,
+    cursor: str | None,
+    limit: int,
+) -> FeedPage:
+    preferences = await get_preferences(db, viewer.user_id)
+    fingerprint = _fingerprint(preferences)
+    after = decode_cursor(cipher, viewer, cursor, fingerprint) if cursor else None
+    base = _visible(viewer.user_id, viewer.college.id) + _undecided(viewer.user_id)
+    conditions = base + _show_me(preferences.gender_pref) + _filters(preferences.filters)
+    ranked = await _ranked(db, viewer, conditions)
+    remaining = [item for item in ranked if after is None or item.key > after]
+    page = remaining[:limit]
+    next_cursor = (
+        encode_cursor(cipher, viewer, page[-1].key, fingerprint) if len(remaining) > limit else None
+    )
+    items = await cards(db, urls, viewer.college, [(i.user_id, i.signals) for i in page])
+    empty_reason: EmptyReason | None = None
+    if not items and after is None:
+        empty_reason = await _why_empty(db, viewer, preferences, base)
+    return FeedPage(items=items, next_cursor=next_cursor, empty_reason=empty_reason)
+
+
+async def _why_empty(
+    db: AsyncSession,
+    viewer: Viewer,
+    preferences: DiscoveryPreferences,
+    undecided: Sequence[ColumnElement[bool]],
+) -> EmptyReason:
+    if await _count(db, _visible(viewer.user_id, viewer.college.id)) == 0:
+        return "none"
+    filters = _filters(preferences.filters)
+    if filters:
+        unfiltered = [*undecided, *_show_me(preferences.gender_pref)]
+        if await _count(db, unfiltered) > 0:
+            return "filtered"
+    return "exhausted"
+
+
+async def count(db: AsyncSession, viewer: Viewer, preferences: DiscoveryPreferences) -> int:
+    """How many people a set of preferences would show right now (the filter sheet)."""
+    filters = check_filters(preferences.filters)
+    conditions = (
+        _visible(viewer.user_id, viewer.college.id)
+        + _undecided(viewer.user_id)
+        + _show_me(preferences.gender_pref)
+        + _filters(filters)
+    )
+    return await _count(db, conditions)
+
+
+# --- one profile -------------------------------------------------------------------------------
+
+
+async def _target(
+    db: AsyncSession, viewer_id: uuid.UUID, college_id: uuid.UUID, public_id: uuid.UUID
+) -> uuid.UUID:
+    """The account behind a public id, if the viewer can see them."""
+    user_id: uuid.UUID | None = await db.scalar(
+        _profiles(
+            (Profile.user_id,), *_visible(viewer_id, college_id), Profile.public_id == public_id
+        )
+    )
+    if user_id is None:
+        raise profile_not_found()
+    return user_id
+
+
+async def _decided(db: AsyncSession, viewer_id: uuid.UUID, other_id: uuid.UUID) -> bool:
+    decided = await db.scalar(
+        select(
+            exists().where(Pass.from_user_id == viewer_id, Pass.to_user_id == other_id)
+            | exists().where(Like.from_user_id == viewer_id, Like.to_user_id == other_id)
+            | exists().where(
+                or_(
+                    and_(Match.user_low_id == viewer_id, Match.user_high_id == other_id),
+                    and_(Match.user_low_id == other_id, Match.user_high_id == viewer_id),
+                )
+            )
+        )
+    )
+    return bool(decided)
+
+
+async def profile_view(
+    db: AsyncSession, urls: MediaUrls, viewer: Viewer, public_id: uuid.UUID
+) -> tuple[DiscoveryCard, bool]:
+    other_id = await _target(db, viewer.user_id, viewer.college.id, public_id)
+    rows = (
+        await db.execute(
+            select(Profile.user_id, Profile.program, Profile.year, Profile.intent_id).where(
+                Profile.user_id == other_id
+            )
+        )
+    ).all()
+    traits = await _traits(db, rows)
+    signals = shared_signals(viewer.traits, traits[other_id])
+    (card,) = await cards(db, urls, viewer.college, [(other_id, signals)])
+    return card, not await _decided(db, viewer.user_id, other_id)
+
+
+# --- pass and undo -----------------------------------------------------------------------------
+
+
+def _undo_key(viewer_id: uuid.UUID) -> str:
+    return f"discovery:undo:{viewer_id}"
+
+
+async def forget_undo(
+    redis: Redis, viewer_id: uuid.UUID, other_id: uuid.UUID | None = None
+) -> None:
+    """Ends the chance to undo: any decision (``other_id`` None), or one about that person."""
+    key = _undo_key(viewer_id)
+    try:
+        if other_id is None:
+            await redis.delete(key)
+            return
+        current = await redis.get(key)
+        if current is not None and _text(current) == str(other_id):
+            await redis.delete(key)
+    except RedisError:
+        log.warning("discovery_undo_unavailable")
+
+
+def _text(value: bytes | str) -> str:
+    return value.decode() if isinstance(value, bytes) else value
+
+
+async def pass_profile(
+    db: AsyncSession, redis: Redis, viewer: Viewer, public_id: uuid.UUID
+) -> None:
+    """ "Not now". Passing twice is harmless; passing someone already liked isn't possible.
+    The pass becomes the one thing Undo can take back (BR-27)."""
+    other_id = await _target(db, viewer.user_id, viewer.college.id, public_id)
+    liked = await db.scalar(
+        select(exists().where(Like.from_user_id == viewer.user_id, Like.to_user_id == other_id))
+    )
+    if liked:
+        raise conflict("already_liked", "You've already liked them.")
+    await db.execute(
+        insert(Pass)
+        .values(from_user_id=viewer.user_id, to_user_id=other_id)
+        .on_conflict_do_nothing(index_elements=[Pass.from_user_id, Pass.to_user_id])
+    )
+    await db.commit()
+    try:
+        await redis.set(_undo_key(viewer.user_id), str(other_id), ex=UNDO_SECONDS)
+    except RedisError:
+        log.warning("discovery_undo_unavailable")  # the pass stands; it just can't be undone
+
+
+async def undo_last_pass(
+    db: AsyncSession, redis: Redis, urls: MediaUrls, viewer: Viewer
+) -> DiscoveryCard:
+    """Takes back the last decision if it was a pass (BR-27), once. A like since
+    then, or a report or block of that person, ends the chance."""
+    nothing = conflict("nothing_to_undo", "There's nothing to undo.")
+    try:
+        stored = await redis.getdel(_undo_key(viewer.user_id))
+    except RedisError as exc:
+        raise service_unavailable("undo_unavailable", "Undo isn't available right now.") from exc
+    if stored is None:
+        raise nothing
+    try:
+        other_id = uuid.UUID(_text(stored))
+    except ValueError as exc:
+        raise nothing from exc
+    public_id = await db.scalar(select(Profile.public_id).where(Profile.user_id == other_id))
+    if public_id is None:
+        raise nothing
+    try:
+        await _target(db, viewer.user_id, viewer.college.id, public_id)
+    except AppError as exc:  # hidden since (blocked, suspended, no longer on campus)
+        raise nothing from exc
+    removed = (
+        await db.execute(
+            delete(Pass)
+            .where(Pass.from_user_id == viewer.user_id, Pass.to_user_id == other_id)
+            .returning(Pass.to_user_id)
+        )
+    ).first()
+    if removed is None:
+        raise nothing
+    await db.commit()
+    card, _actionable = await profile_view(db, urls, viewer, public_id)
+    return card
+
+
+# --- people who like you -----------------------------------------------------------------------
+
+
+async def likes_received(db: AsyncSession, urls: MediaUrls, viewer: Viewer) -> list[DiscoveryCard]:
+    """Pending likers, newest first: not answered (liked back or passed), not
+    matched. "Show me" applies; filters don't (BR-35)."""
+    preferences = await get_preferences(db, viewer.user_id)
+    conditions = (
+        _visible(viewer.user_id, viewer.college.id)
+        + _undecided(viewer.user_id)
+        + _show_me(preferences.gender_pref)
+    )
+    # Aliased: the "not liked back" check refers to the likes table too.
+    liked_me = aliased(Like)
+    rows = (
+        await db.execute(
+            _candidates(*conditions)
+            .join(
+                liked_me,
+                and_(
+                    liked_me.from_user_id == Profile.user_id, liked_me.to_user_id == viewer.user_id
+                ),
+            )
+            .order_by(liked_me.created_at.desc())
+            .limit(MAX_LIKES_RECEIVED)
+        )
+    ).all()
+    traits = await _traits(db, rows)
+    items = [(row.user_id, shared_signals(viewer.traits, traits[row.user_id])) for row in rows]
+    return await cards(db, urls, viewer.college, items)
+
+
+# --- blocks and reports ------------------------------------------------------------------------
+
+
+async def _campus_profile(
+    db: AsyncSession, college_id: uuid.UUID, public_id: uuid.UUID
+) -> uuid.UUID:
+    """Anyone with a profile on the campus (blocking and reporting also work on
+    people already hidden from the viewer)."""
+    user_id = await db.scalar(
+        select(Profile.user_id)
+        .join(CollegeMembership, CollegeMembership.user_id == Profile.user_id)
+        .where(Profile.public_id == public_id, CollegeMembership.college_id == college_id)
+    )
+    if user_id is None:
+        raise profile_not_found()
+    return user_id
+
+
+async def block(
+    db: AsyncSession,
+    viewer_id: uuid.UUID,
+    college_id: uuid.UUID,
+    public_id: uuid.UUID,
+    ip_hash: str | None,
+) -> uuid.UUID:
+    """Both disappear for each other everywhere; a match between them ends (BR-30)."""
+    other_id = await _campus_profile(db, college_id, public_id)
+    if other_id == viewer_id:
+        raise unprocessable("cannot_block_self", "You can't block yourself.")
+    created = (
+        await db.execute(
+            insert(Block)
+            .values(blocker_id=viewer_id, blocked_id=other_id)
+            .on_conflict_do_nothing(index_elements=[Block.blocker_id, Block.blocked_id])
+            .returning(Block.blocker_id)
+        )
+    ).first()
+    low, high = sorted((viewer_id, other_id))
+    await db.execute(
+        update(Match)
+        .where(
+            Match.user_low_id == low,
+            Match.user_high_id == high,
+            Match.status == MatchStatus.ACTIVE,
+        )
+        .values(status=MatchStatus.ENDED, ended_at=datetime.now(UTC))
+    )
+    if created:
+        record_audit(
+            db,
+            "safety.blocked",
+            actor_user_id=viewer_id,
+            target_type="user",
+            target_id=other_id,
+            ip_hash=ip_hash,
+        )
+    await db.commit()
+    return other_id
+
+
+async def unblock(
+    db: AsyncSession,
+    viewer_id: uuid.UUID,
+    college_id: uuid.UUID,
+    public_id: uuid.UUID,
+    ip_hash: str | None,
+) -> None:
+    """They come back as someone new: the viewer's likes and passes of them are
+    forgotten; an ended match stays ended (BR-31)."""
+    other_id = await _campus_profile(db, college_id, public_id)
+    removed = (
+        await db.execute(
+            delete(Block)
+            .where(Block.blocker_id == viewer_id, Block.blocked_id == other_id)
+            .returning(Block.blocker_id)
+        )
+    ).first()
+    if removed:
+        await db.execute(
+            delete(Like).where(Like.from_user_id == viewer_id, Like.to_user_id == other_id)
+        )
+        await db.execute(
+            delete(Pass).where(Pass.from_user_id == viewer_id, Pass.to_user_id == other_id)
+        )
+        record_audit(
+            db,
+            "safety.unblocked",
+            actor_user_id=viewer_id,
+            target_type="user",
+            target_id=other_id,
+            ip_hash=ip_hash,
+        )
+    await db.commit()
+
+
+async def blocked_by(
+    db: AsyncSession, urls: MediaUrls, viewer_id: uuid.UUID
+) -> list[tuple[Profile, str | None]]:
+    """Everyone the viewer blocked (newest first), with their main photo."""
+    profiles = list(
+        (
+            await db.scalars(
+                select(Profile)
+                .join(Block, Block.blocked_id == Profile.user_id)
+                .where(Block.blocker_id == viewer_id)
+                .order_by(Block.created_at.desc())
+            )
+        ).all()
+    )
+    photos = await profile_photos_for(db, [p.user_id for p in profiles])
+    mains = [photos[p.user_id][0] for p in profiles if photos[p.user_id]]
+    signed = {photo.id: photo.thumbnail_url for photo in await urls.photos(mains)}
+    return [
+        (p, signed.get(photos[p.user_id][0].id) if photos[p.user_id] else None) for p in profiles
+    ]
+
+
+async def report(
+    db: AsyncSession,
+    viewer_id: uuid.UUID,
+    college_id: uuid.UUID,
+    body: ReportCreate,
+    ip_hash: str | None,
+) -> uuid.UUID:
+    """Records a report for moderation and hides them from the reporter (BR-29).
+    Reporting the same person again changes nothing."""
+    other_id = await _campus_profile(db, college_id, body.subject_id)
+    if other_id == viewer_id:
+        raise unprocessable("cannot_report_self", "You can't report yourself.")
+    created = (
+        await db.execute(
+            insert(Report)
+            .values(
+                reporter_id=viewer_id,
+                subject_type=ReportSubject.PROFILE,
+                subject_id=other_id,
+                subject_user_id=other_id,
+                reason=body.reason,
+                detail=body.detail or None,
+            )
+            .on_conflict_do_nothing(
+                index_elements=[Report.reporter_id, Report.subject_type, Report.subject_id]
+            )
+            .returning(Report.id)
+        )
+    ).first()
+    if created:
+        # The reason only: what they wrote goes to moderators, not the audit log.
+        record_audit(
+            db,
+            "safety.reported",
+            actor_user_id=viewer_id,
+            target_type="user",
+            target_id=other_id,
+            ip_hash=ip_hash,
+            details={"reason": body.reason.value},
+        )
+    await db.commit()
+    return other_id

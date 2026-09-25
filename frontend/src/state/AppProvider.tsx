@@ -6,6 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { DEFAULT_PREFERENCES } from "@/config/discovery";
 import { planFor } from "@/config/plans";
 import {
   choiceQuestion,
@@ -20,9 +21,10 @@ import { userProfileFrom } from "@/lib/onboarding";
 import {
   authService,
   duoPartnerService,
+  discoveryService,
   duoSync,
   mediaService,
-  profileRepository,
+  profileCache,
   profileService,
   resetConfessionsDemo,
   type OwnProfile,
@@ -72,16 +74,13 @@ import {
   applyBlock,
   applyUnblock,
   applyDue,
-  applyHide,
   applyLike,
   applyMarkMomentsSeen,
   applyMarkSeen,
   applyMute,
-  applyPass,
   applyRetryMessage,
   applySendMessage,
   applySetStarter,
-  applyUndo,
   applyUnmatch,
   findDuo,
   momentEvents,
@@ -107,7 +106,7 @@ const isOnline = () => (typeof navigator === "undefined" ? true : navigator.onLi
 
 function duoProfile(state: SocialState, duoId: DuoId): DiscoveryProfile | undefined {
   const duo = findDuo(state, duoId);
-  return duo ? profileRepository.getById(duo.profileId) : undefined;
+  return duo ? profileCache.get(duo.profileId) : undefined;
 }
 
 /** `duo:activity_started` for a run the viewer just began. */
@@ -157,6 +156,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [ownProfile, setOwnProfile] = useState<OwnProfile | null>(null);
   const profilePhotos: readonly ProfilePhoto[] = ownProfile?.photos ?? NO_PHOTOS;
   const [settings, setSettings] = useState(initial.settings);
+  // Discover's "Show me" and filters are the server's (the deck applies them there).
+  const [preferences, setPreferences] = useState<DiscoveryPreferences>(DEFAULT_PREFERENCES);
   const [plan, setPlan] = useState(initial.plan);
 
   // Social state is read synchronously by actions (a like needs to know at once
@@ -260,6 +261,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       flushSave();
       const state = user ? loadAppState(user.id) : initialAppState(Date.now());
       setOwnProfile(profile);
+      setPreferences(DEFAULT_PREFERENCES);
+      if (!user) profileCache.clear();
       setSettings(state.settings);
       setPlan(state.plan);
       planRef.current = state.plan;
@@ -441,13 +444,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // ----------------------------------------------------------- discovery
 
-  const updatePreferences = useCallback(
-    (patch: Partial<DiscoveryPreferences>) => {
-      const current = socialRef.current;
-      commit({ ...current, preferences: { ...current.preferences, ...patch } });
-    },
-    [commit],
-  );
+  // The saved preferences, once the student has a profile (Discover needs one).
+  useEffect(() => {
+    if (!profileLoaded) return;
+    let cancelled = false;
+    discoveryService.getPreferences().then(
+      (saved) => {
+        if (!cancelled) setPreferences(saved);
+      },
+      () => undefined, // the filter sheet shows the defaults; saving sends a full set anyway
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [profileLoaded, owner]);
+
+  const preferencesRef = useRef(preferences);
+  useEffect(() => {
+    preferencesRef.current = preferences;
+  }, [preferences]);
+
+  const updatePreferences = useCallback(async (patch: Partial<DiscoveryPreferences>) => {
+    const saved = await discoveryService.savePreferences({ ...preferencesRef.current, ...patch });
+    preferencesRef.current = saved;
+    setPreferences(saved);
+  }, []);
 
   const likeProfile = useCallback(
     (profile: DiscoveryProfile) => {
@@ -463,29 +484,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [commit],
   );
 
-  const passProfile = useCallback(
-    (profile: DiscoveryProfile) => commit(applyPass(socialRef.current, profile.id, Date.now())),
-    [commit],
-  );
-
-  const undoPass = useCallback(() => {
-    const result = applyUndo(socialRef.current);
-    commit(result.state);
-    return result.profileId;
-  }, [commit]);
-
-  const hideProfile = useCallback(
-    (profileId: ProfileId) => commit(applyHide(socialRef.current, profileId)),
-    [commit],
-  );
-
   const blockProfile = useCallback(
-    (profileId: ProfileId) => commit(applyBlock(socialRef.current, profileId)),
+    async (profileId: ProfileId) => {
+      await discoveryService.block(profileId);
+      commit(applyBlock(socialRef.current, profileId));
+    },
     [commit],
   );
 
   const unblockProfile = useCallback(
-    (profileId: ProfileId) => commit(applyUnblock(socialRef.current, profileId)),
+    async (profileId: ProfileId) => {
+      await discoveryService.unblock(profileId);
+      commit(applyUnblock(socialRef.current, profileId));
+    },
     [commit],
   );
 
@@ -1000,17 +1011,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       logOut,
       resetDemo,
       resetDiscoveryDemo,
-      preferences: social.preferences,
+      preferences,
       updatePreferences,
       likedIds: social.likedIds,
-      passedIds: social.passedIds,
-      blockedIds: social.blockedIds,
-      lastPass: social.lastPass,
       likeQuota,
       likeProfile,
-      passProfile,
-      undoPass,
-      hideProfile,
       blockProfile,
       unblockProfile,
       duos: social.duos,
@@ -1074,12 +1079,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       resetDemo,
       resetDiscoveryDemo,
       social,
+      preferences,
       updatePreferences,
       likeQuota,
       likeProfile,
-      passProfile,
-      undoPass,
-      hideProfile,
       blockProfile,
       unblockProfile,
       clock,

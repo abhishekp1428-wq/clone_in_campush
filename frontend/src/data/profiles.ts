@@ -1,8 +1,7 @@
-// Fictional students shown in Discover. Every field uses the onboarding answer
-// vocabulary, so shared context compares like with like. The set is deliberately
-// varied: some share interests with most viewers, some a year, a program or a
-// hangout idea, and a few share very little. Seven already like the viewer, so
-// liking them creates a match.
+// Fictional students for the landing page's illustrations of the product.
+// They never appear in the app: Discover shows real students from the server.
+// Every field uses the onboarding answer vocabulary, so the landing page's
+// shared-context examples compare like with like.
 import { CAMPUS_CITY, COLLEGE_NAME } from "@/config/campus";
 import type {
   CampusLocation,
@@ -28,7 +27,7 @@ interface ProfileSeed {
   name: string;
   username: string;
   age: number;
-  gender: DiscoveryProfile["gender"];
+  gender: "woman" | "man";
   program: Program;
   year: Year;
   bio: string;
@@ -40,7 +39,6 @@ interface ProfileSeed {
   campusLocation: CampusLocation;
   firstHangout: Hangout[];
   verified: boolean;
-  likesUser: boolean;
   faceImage: number;
   lifestyleSeeds: number[];
 }
@@ -48,10 +46,12 @@ interface ProfileSeed {
 function defineProfile({
   faceImage,
   lifestyleSeeds,
+  gender: _gender,
   ...seed
 }: ProfileSeed): DiscoveryProfile {
   return {
     ...seed,
+    customIntention: "",
     college: COLLEGE_NAME,
     city: CAMPUS_CITY,
     prompts: [...seed.prompts],
@@ -89,7 +89,6 @@ export const PROFILES: readonly DiscoveryProfile[] = [
     campusLocation: "Hostel",
     firstHangout: ["Coffee & conversation", "Campus walk"],
     verified: true,
-    likesUser: true,
     faceImage: 5,
     lifestyleSeeds: [1, 2, 3],
   }),
@@ -119,7 +118,6 @@ export const PROFILES: readonly DiscoveryProfile[] = [
     campusLocation: "Hostel",
     firstHangout: ["Food hunt", "Campus event"],
     verified: true,
-    likesUser: true,
     faceImage: 12,
     lifestyleSeeds: [1, 2],
   }),
@@ -149,7 +147,6 @@ export const PROFILES: readonly DiscoveryProfile[] = [
     campusLocation: "Day scholar",
     firstHangout: ["Sunset & talk", "Campus walk"],
     verified: true,
-    likesUser: true,
     faceImage: 32,
     lifestyleSeeds: [1, 2, 3],
   }),
@@ -179,7 +176,6 @@ export const PROFILES: readonly DiscoveryProfile[] = [
     campusLocation: "Hostel",
     firstHangout: ["Sports / game", "Food hunt"],
     verified: true,
-    likesUser: true,
     faceImage: 14,
     lifestyleSeeds: [1, 2, 3],
   }),
@@ -209,7 +205,6 @@ export const PROFILES: readonly DiscoveryProfile[] = [
     campusLocation: "PG nearby",
     firstHangout: ["Coffee & conversation", "Study together"],
     verified: true,
-    likesUser: false,
     faceImage: 47,
     lifestyleSeeds: [1, 2],
   }),
@@ -239,7 +234,6 @@ export const PROFILES: readonly DiscoveryProfile[] = [
     campusLocation: "Day scholar",
     firstHangout: ["Watch a movie", "Canteen date"],
     verified: false,
-    likesUser: false,
     faceImage: 11,
     lifestyleSeeds: [1, 2, 3],
   }),
@@ -269,7 +263,6 @@ export const PROFILES: readonly DiscoveryProfile[] = [
     campusLocation: "Off-campus flat",
     firstHangout: ["Food hunt", "Try something new"],
     verified: true,
-    likesUser: true,
     faceImage: 16,
     lifestyleSeeds: [1, 2],
   }),
@@ -299,7 +292,6 @@ export const PROFILES: readonly DiscoveryProfile[] = [
     campusLocation: "Hostel",
     firstHangout: ["Sunset & talk", "Study together"],
     verified: true,
-    likesUser: true,
     faceImage: 60,
     lifestyleSeeds: [1, 2, 3],
   }),
@@ -329,7 +321,6 @@ export const PROFILES: readonly DiscoveryProfile[] = [
     campusLocation: "PG nearby",
     firstHangout: ["Coffee & conversation", "Sunset & talk"],
     verified: true,
-    likesUser: false,
     faceImage: 45,
     lifestyleSeeds: [1, 2, 3],
   }),
@@ -359,7 +350,6 @@ export const PROFILES: readonly DiscoveryProfile[] = [
     campusLocation: "Hostel",
     firstHangout: ["Watch a movie", "Campus event"],
     verified: true,
-    likesUser: false,
     faceImage: 8,
     lifestyleSeeds: [1, 2],
   }),
@@ -389,7 +379,6 @@ export const PROFILES: readonly DiscoveryProfile[] = [
     campusLocation: "Day scholar",
     firstHangout: ["Sports / game", "Campus walk"],
     verified: true,
-    likesUser: true,
     faceImage: 26,
     lifestyleSeeds: [1, 2, 3],
   }),
@@ -419,7 +408,6 @@ export const PROFILES: readonly DiscoveryProfile[] = [
     campusLocation: "Off-campus flat",
     firstHangout: ["Try something new", "Campus walk"],
     verified: false,
-    likesUser: false,
     faceImage: 53,
     lifestyleSeeds: [1, 2, 3],
   }),
@@ -449,7 +437,6 @@ export const PROFILES: readonly DiscoveryProfile[] = [
     campusLocation: "Hostel",
     firstHangout: ["Campus event", "Watch a movie"],
     verified: true,
-    likesUser: false,
     faceImage: 28,
     lifestyleSeeds: [1, 2],
   }),
@@ -479,7 +466,6 @@ export const PROFILES: readonly DiscoveryProfile[] = [
     campusLocation: "PG nearby",
     firstHangout: ["Coffee & conversation", "Food hunt"],
     verified: true,
-    likesUser: false,
     faceImage: 59,
     lifestyleSeeds: [1, 2, 3],
   }),

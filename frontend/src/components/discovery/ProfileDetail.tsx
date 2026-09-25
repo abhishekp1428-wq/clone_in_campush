@@ -6,10 +6,11 @@ import { Badge, CampusVerified, Verified, type BadgeTone } from "@/components/ui
 import { intentCopy } from "@/config/onboarding";
 import { useDeferredMount } from "@/hooks/useDeferredMount";
 import { useScrollLock } from "@/hooks/useScrollLock";
-import { intentLabel } from "@/lib/intent";
+import { intentDisplay } from "@/lib/intent";
 import { SPRING } from "@/lib/motion";
 import { sharedChips, whySummary, type SharedSignal } from "@/lib/sharedContext";
 import { cn } from "@/lib/utils";
+import { discoveryService } from "@/services";
 import type { DiscoveryProfile } from "@/types";
 import { PhotoGallery } from "./PhotoGallery";
 
@@ -182,6 +183,7 @@ export function ProfileDetail({
                 open={safetyOpen}
                 name={profile.name}
                 onClose={() => setSafetyOpen(false)}
+                onReport={(reason, detail) => discoveryService.report(profile.id, reason, detail)}
                 onReported={() => onReported?.()}
                 onBlocked={() => onBlocked?.()}
               />
@@ -311,10 +313,14 @@ function Content({
           ))}
 
           <Section title="Looking for">
-            <p className="text-[0.95rem] font-medium">{intentLabel(profile.intention)}</p>
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              {intentCopy(profile.intention).sub}
+            <p className="text-[0.95rem] font-medium">
+              {intentDisplay(profile.intention, profile.customIntention)}
             </p>
+            {profile.intention !== "custom" && (
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                {intentCopy(profile.intention).sub}
+              </p>
+            )}
           </Section>
           <Section title="Ideal first hangout">
             <Tags items={profile.firstHangout} tone="gold" />

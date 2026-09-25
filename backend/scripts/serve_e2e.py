@@ -3,8 +3,11 @@
 Uses its own database (``campus_crush_e2e``), Redis logical database 14 and
 photo bucket (``campus-crush-media-e2e`` in the docker compose store), so
 browser tests never touch development data. Before serving it migrates the
-database to head, clears the rate-limit counters in its Redis database, and
-creates the bucket with its CORS and lifecycle rules.
+database to head, removes every account left from earlier runs (each run starts
+with nobody signed up), clears the rate-limit counters in its Redis database,
+creates the bucket with its CORS and lifecycle rules, and adds a second campus
+(``e2e-discover.ac.in``) that only the Discover spec joins, so its students see
+only each other.
 
     DATABASE_URL=... REDIS_URL=.../14 python scripts/serve_e2e.py --port 8010
 """
@@ -23,12 +26,34 @@ import uvicorn
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from app.core.config import load_settings  # noqa: E402
+from sqlalchemy import text  # noqa: E402
+
+from app.core.config import Settings, load_settings  # noqa: E402
+from app.db.database import Database  # noqa: E402
 from app.infra.storage import ObjectStorage  # noqa: E402
+from app.modules.colleges import admin  # noqa: E402
 
 E2E_DATABASE = "campus_crush_e2e"
 E2E_REDIS_DB = "/14"
 E2E_BUCKET = "campus-crush-media-e2e"
+DISCOVER_CAMPUS = ("e2e-discover", "E2E Discover College", "e2e-discover.ac.in")
+
+
+async def reset_accounts(settings: Settings) -> None:
+    """Every account (and all it owns, by cascade) from earlier runs; colleges stay."""
+    database = Database(settings)
+    try:
+        async with database.session() as db:
+            await db.execute(text("TRUNCATE users, audit_logs CASCADE"))
+            await db.commit()
+            slug, name, domain = DISCOVER_CAMPUS
+            try:
+                await admin.add_college(db, slug=slug, name=name, city="Gwalior")
+                await admin.add_domain(db, slug=slug, domain=domain, allow_google_sign_in=False)
+            except admin.CollegeAdminError:
+                await db.rollback()  # there from an earlier run
+    finally:
+        await database.dispose()
 
 
 def main() -> None:
@@ -54,6 +79,7 @@ def main() -> None:
     finally:
         client.close()
     asyncio.run(ObjectStorage(settings).configure_local_bucket(settings.cors_allowed_origins))
+    asyncio.run(reset_accounts(settings))
 
     uvicorn.run(
         "app.main:create_app",

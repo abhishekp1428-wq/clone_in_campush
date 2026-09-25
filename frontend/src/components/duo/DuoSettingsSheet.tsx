@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Confirm, ReportFlow } from "@/components/safety/SafetyFlows";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { cn } from "@/lib/utils";
+import type { ReportReason } from "@/services";
 
 type Mode = "menu" | "report" | "block" | "unmatch";
 
@@ -13,6 +14,8 @@ interface DuoSettingsSheetProps {
   onClose: () => void;
   onToggleMute: (muted: boolean) => void;
   onViewProfile: () => void;
+  /** Sends a report about the partner to the server. */
+  onReport: (reason: ReportReason, detail: string) => Promise<void>;
   onBlock: () => void;
   onUnmatch: () => void;
 }
@@ -25,6 +28,7 @@ export function DuoSettingsSheet({
   onClose,
   onToggleMute,
   onViewProfile,
+  onReport,
   onBlock,
   onUnmatch,
 }: DuoSettingsSheetProps) {
@@ -75,7 +79,12 @@ export function DuoSettingsSheet({
         </div>
       )}
       {mode === "report" && (
-        <ReportFlow name={name} onBlock={() => setMode("block")} onDone={onClose} />
+        <ReportFlow
+          name={name}
+          onSubmit={onReport}
+          onBlock={() => setMode("block")}
+          onDone={onClose}
+        />
       )}
       {mode === "block" && (
         <Confirm
