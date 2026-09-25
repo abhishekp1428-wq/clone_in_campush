@@ -6,14 +6,9 @@ import { ROUTES } from "@/app/routes";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { TextField } from "@/components/auth/TextField";
 import { OtpStep } from "@/components/signup/OtpStep";
-import { NOT_A_COLLEGE_EMAIL, signInProblem, type AuthProblem } from "@/lib/authErrors";
+import { signInProblem, type AuthProblem } from "@/lib/authErrors";
 import { EASE_OUT_QUINT, STEP_SLIDE_VARIANTS } from "@/lib/motion";
-import {
-  collegeVerificationService,
-  otpService,
-  type OtpChallenge,
-  type SignInResult,
-} from "@/services";
+import { otpService, type OtpChallenge, type SignInResult } from "@/services";
 import { useApp } from "@/state/useApp";
 
 type LoginStep = "email" | "code" | "noAccount";
@@ -63,13 +58,6 @@ export default function LoginScreen() {
     event.preventDefault();
     if (sending) return;
     const clean = email.trim().toLowerCase();
-    if (!collegeVerificationService.isCollegeEmail(clean)) {
-      setProblem({
-        title: NOT_A_COLLEGE_EMAIL.title,
-        detail: "It's the one you joined Campus Crush with.",
-      });
-      return;
-    }
     setProblem(null);
     setSending(true);
     try {
@@ -79,7 +67,7 @@ export default function LoginScreen() {
       setChallenge(issued);
       go("code");
     } catch (error) {
-      if (mounted.current) setProblem(signInProblem(error));
+      if (mounted.current) setProblem(signInProblem(error, "login"));
     } finally {
       if (mounted.current) setSending(false);
     }

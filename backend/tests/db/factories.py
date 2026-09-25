@@ -9,7 +9,36 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.ids import uuid7
 from app.db.enums import Identity, MediaPurpose, MediaStatus
-from app.db.models import MediaAsset, Profile, User
+from app.db.models import College, CollegeDomain, MediaAsset, Profile, User
+
+
+async def make_college(
+    session: AsyncSession,
+    domain: str = "example.edu",
+    *,
+    slug: str | None = None,
+    google: bool = True,
+    college_active: bool = True,
+    domain_active: bool = True,
+) -> tuple[College, CollegeDomain]:
+    """A college with one email domain (committed, so the app under test sees it)."""
+    college = College(
+        slug=slug or f"college-{uuid.uuid4().hex[:8]}",
+        name="Test College",
+        city="Gwalior",
+        is_active=college_active,
+    )
+    session.add(college)
+    await session.flush()
+    row = CollegeDomain(
+        college_id=college.id,
+        domain=domain,
+        is_active=domain_active,
+        allow_google_sign_in=google,
+    )
+    session.add(row)
+    await session.commit()
+    return college, row
 
 
 async def make_user(session: AsyncSession, email: str | None = None) -> User:

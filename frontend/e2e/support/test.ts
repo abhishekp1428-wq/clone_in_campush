@@ -1,7 +1,13 @@
-// The `test` every spec uses: it fails the test on any browser console error or
-// uncaught page error, so a broken screen can't pass just because its text showed.
-// A spec that provokes an HTTP error on purpose (a wrong code → 422) declares it
-// with `browserErrors.allowStatus(422)`; the browser logs those as errors too.
+// The `test` every spec uses.
+//
+// * Hermetic: the prototype's demo photos come from third-party hosts until
+//   Phase 8/9 replace them, so external images are answered with a local
+//   placeholder, and any other external request is blocked (it then shows up
+//   as a console error and fails the test).
+// * Strict: it fails the test on any browser console error or uncaught page
+//   error, so a broken screen can't pass just because its text showed. A spec
+//   that provokes an HTTP error on purpose (a wrong code → 422) declares it with
+//   `browserErrors.allowStatus(422)`; the browser logs those as errors too.
 import { expect, test as base } from "@playwright/test";
 
 interface BrowserErrors {
@@ -9,8 +15,24 @@ interface BrowserErrors {
 }
 
 const FAILED_RESOURCE = /status of (\d{3})/;
+const LOCAL = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//;
+// A 1×1 transparent PNG.
+const PLACEHOLDER_IMAGE = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+  "base64",
+);
 
 export const test = base.extend<{ browserErrors: BrowserErrors }>({
+  context: async ({ context }, use) => {
+    await context.route(
+      (url) => !LOCAL.test(url.href),
+      (route) =>
+        route.request().resourceType() === "image"
+          ? route.fulfill({ status: 200, contentType: "image/png", body: PLACEHOLDER_IMAGE })
+          : route.abort("blockedbyclient"),
+    );
+    await use(context);
+  },
   browserErrors: [
     async ({ page }, use) => {
       const allowed = new Set<number>();

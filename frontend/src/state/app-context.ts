@@ -1,6 +1,6 @@
 import { createContext } from "react";
 import type { ChoiceGameKind } from "@/lib/activities";
-import type { SessionUser, SignInResult } from "@/services/auth/AuthService";
+import type { MemberUser, SignInResult } from "@/services/auth/AuthService";
 import type {
   ActivityKind,
   AppSettings,
@@ -30,7 +30,8 @@ export type SessionState =
   /** The API couldn't be reached to check; `message` says why in plain words. */
   | { status: "unavailable"; message: string }
   | { status: "signedOut" }
-  | { status: "signedIn"; user: SessionUser };
+  /** Always a verified college member: sessions without a college are ended. */
+  | { status: "signedIn"; user: MemberUser };
 
 export interface AppContextValue {
   // Session

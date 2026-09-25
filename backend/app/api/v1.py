@@ -9,6 +9,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from app.modules.auth.router import router as auth_router
+from app.modules.colleges.router import router as colleges_router
 from app.modules.meta.router import router as meta_router
 from app.modules.users.router import router as users_router
 
@@ -20,4 +21,5 @@ def build_v1_router() -> APIRouter:
     router.include_router(meta_router)
     router.include_router(auth_router)
     router.include_router(users_router)
+    router.include_router(colleges_router)
     return router

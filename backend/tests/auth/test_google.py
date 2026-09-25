@@ -96,6 +96,8 @@ def id_token_for(email: str, keys: _Keys = GOOGLE_KEYS, **claims: Any) -> str:
         "sub": claims.pop("sub", "google-subject-1"),
         "email": email,
         "email_verified": True,
+        # Accounts of a Google Workspace college carry its hosted domain.
+        "hd": email.rsplit("@", 1)[1].lower(),
         "iat": now,
         "exp": now + 600,
     }
@@ -124,7 +126,7 @@ def _email() -> str:
 
 async def test_a_valid_google_token_signs_in(google: AuthHarness) -> None:
     email = _email()
-    status, body = await _sign_in(google, id_token_for(email, hd="example.edu"))
+    status, body = await _sign_in(google, id_token_for(email))
     assert status == 200
     assert body["isNewUser"] is True
     assert body["user"]["email"] == email

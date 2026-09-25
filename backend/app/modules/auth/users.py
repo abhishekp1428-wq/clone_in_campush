@@ -26,10 +26,6 @@ def normalize_email(raw: str) -> str:
     return result.normalized.lower()
 
 
-def email_domain(email: str) -> str:
-    return email.rsplit("@", 1)[1]
-
-
 def ensure_active(user: User) -> None:
     if user.status is UserStatus.SUSPENDED:
         raise forbidden("account_suspended", "This account is suspended.")

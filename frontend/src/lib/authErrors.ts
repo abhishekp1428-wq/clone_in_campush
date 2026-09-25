@@ -6,16 +6,30 @@ export interface AuthProblem {
   detail: string;
 }
 
-/** Shown before any request when the address isn't on the campus domain. */
-export const NOT_A_COLLEGE_EMAIL: AuthProblem = {
-  title: "Use your college email.",
-  detail: "Campus Crush is currently limited to students with a verified college email.",
-};
+/** The server refused a Google account: not a college address, or not managed by the college. */
+export function isNotACollegeGoogleAccount(error: unknown): boolean {
+  return (
+    isApiError(error) &&
+    (error.code === "google_account_not_college" || error.code === "college_email_required")
+  );
+}
 
-/** Why "send me a code" (or Google sign-in) didn't work. */
-export function signInProblem(error: unknown): AuthProblem {
+/**
+ * Why "send me a code" (or Google sign-in) didn't work. `screen` picks the
+ * wording for a non-college address: joining explains the rule, logging in
+ * reminds them which address they joined with.
+ */
+export function signInProblem(error: unknown, screen: "join" | "login" = "join"): AuthProblem {
   const code = isApiError(error) ? error.code : "";
   switch (code) {
+    case "college_email_required":
+      return {
+        title: "Use your college email.",
+        detail:
+          screen === "login"
+            ? "It's the one you joined Campus Crush with."
+            : "Campus Crush is currently limited to students with a verified college email.",
+      };
     case "invalid_email":
     case "validation_failed":
       return { title: "Enter a valid email address.", detail: "Check it for typos and try again." };

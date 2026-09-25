@@ -8,6 +8,7 @@ from datetime import datetime
 from pydantic import Field
 
 from app.core.schemas import ApiModel
+from app.modules.colleges.schemas import CollegeSummary
 
 
 class StartEmailRequest(ApiModel):
@@ -44,6 +45,9 @@ class SessionUser(ApiModel):
     id: uuid.UUID
     email: str
     created_at: datetime
+    # The college their email (or Google account) proved; null only for
+    # accounts from before college verification existed.
+    college: CollegeSummary | None
 
 
 class AuthResult(ApiModel):

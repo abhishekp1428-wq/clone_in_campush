@@ -14,15 +14,10 @@ import { VerifiedStep } from "@/components/signup/VerifiedStep";
 import { useToast } from "@/components/ui/use-toast";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { useTimeouts } from "@/hooks/useTimeouts";
-import { NOT_A_COLLEGE_EMAIL, signInProblem, type AuthProblem } from "@/lib/authErrors";
+import { isNotACollegeGoogleAccount, signInProblem, type AuthProblem } from "@/lib/authErrors";
 import { EASE_OUT_QUINT, STEP_SLIDE_VARIANTS } from "@/lib/motion";
-import {
-  authService,
-  collegeVerificationService,
-  otpService,
-  type OtpChallenge,
-  type SignInResult,
-} from "@/services";
+import { authService, otpService, type OtpChallenge, type SignInResult } from "@/services";
+import { emailInCredential } from "@/services/google/googleIdentity";
 import { useApp } from "@/state/useApp";
 
 type SignUpStep =
@@ -37,6 +32,8 @@ type SignUpStep =
 interface GoogleState {
   status: GoogleStatus;
   message: string | null;
+  /** The Google account's address, for "Signed in as …" (display only). */
+  email: string | null;
 }
 
 /** Pause on "College verified ✓" before moving on. */
@@ -59,7 +56,11 @@ export default function SignUpScreen() {
   const [problem, setProblem] = useState<AuthProblem | null>(null);
   const [sending, setSending] = useState(false);
   const [challenge, setChallenge] = useState<OtpChallenge | null>(null);
-  const [google, setGoogle] = useState<GoogleState>({ status: "verifying", message: null });
+  const [google, setGoogle] = useState<GoogleState>({
+    status: "verifying",
+    message: null,
+    email: null,
+  });
   /** Set once a sign-in in this flow succeeded, so a finished profile isn't redirected mid-step. */
   const [signedInHere, setSignedInHere] = useState(false);
 
@@ -94,14 +95,10 @@ export default function SignUpScreen() {
     [completeSignIn, go, navigate, toast],
   );
 
-  // — College email path —
+  // — College email path: the server decides whether the address is a college one. —
   const sendCode = async () => {
     if (sending) return;
     const clean = email.trim().toLowerCase();
-    if (!collegeVerificationService.isCollegeEmail(clean)) {
-      setProblem(NOT_A_COLLEGE_EMAIL);
-      return;
-    }
     setProblem(null);
     setSending(true);
     try {
@@ -119,17 +116,22 @@ export default function SignUpScreen() {
 
   // — Google path: Google's button hands us an ID token; only the API can verify it. —
   const googleCredential = async (credential: string) => {
-    setGoogle({ status: "verifying", message: null });
+    const accountEmail = emailInCredential(credential);
+    setGoogle({ status: "verifying", message: null, email: accountEmail });
     go("googleResult");
     try {
       const result = await authService.signInWithGoogle(credential);
       if (!mounted.current) return;
-      setGoogle({ status: "verified", message: null });
+      setGoogle({ status: "verified", message: null, email: result.user.email });
       later(() => signedIn(result), GOOGLE_VERIFIED_HOLD_MS);
     } catch (error) {
       if (!mounted.current) return;
+      if (isNotACollegeGoogleAccount(error)) {
+        setGoogle({ status: "wrong", message: null, email: accountEmail });
+        return;
+      }
       const { title, detail } = signInProblem(error);
-      setGoogle({ status: "error", message: `${title} ${detail}` });
+      setGoogle({ status: "error", message: `${title} ${detail}`, email: accountEmail });
     }
   };
 
@@ -191,7 +193,9 @@ export default function SignUpScreen() {
           <GoogleResultStep
             status={google.status}
             message={google.message}
+            email={google.email}
             onRetry={() => go("join", -1)}
+            onAnotherAccount={() => go("join", -1)}
             onUseEmail={() => go("join", -1)}
           />
         );

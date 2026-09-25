@@ -1,9 +1,29 @@
+/** A campus, as the server describes it. */
+export interface CollegeSummary {
+  id: string;
+  slug: string;
+  name: string;
+  city: string;
+}
+
 /** The signed-in student as the server knows them. */
 export interface SessionUser {
   id: string;
   /** Their verified email (normalised by the server). */
   email: string;
   createdAt: string;
+  /**
+   * The college their email or Google account proved. Every sign-in sets it;
+   * null only for accounts from before college verification existed.
+   */
+  college: CollegeSummary | null;
+}
+
+/** A signed-in student whose college the server has verified. */
+export type MemberUser = SessionUser & { college: CollegeSummary };
+
+export function isMember(user: SessionUser): user is MemberUser {
+  return user.college !== null;
 }
 
 /** What a successful sign-in (code or Google) returns. The session cookie is set by then. */

@@ -54,13 +54,40 @@ test("a wrong code says how many tries are left; the right one still works", asy
   await expect(page.getByRole("heading", { name: "Your campus account is verified." })).toBeVisible();
 });
 
-test("an address outside the campus domain is refused before any email is sent", async ({ page }) => {
+test("the server refuses an address outside the campus domains; no email is sent", async ({
+  page,
+  browserErrors,
+}) => {
+  browserErrors.allowStatus(403); // the refusal, on purpose
   const outsider = `e2e-${Date.now()}@gmail.com`;
   await page.goto("/signup");
   await page.getByLabel("College email").fill(outsider);
+  const refusal = page.waitForResponse("**/v1/auth/email/start");
   await page.getByRole("button", { name: "Verify" }).click();
+
+  // The decision is the server's (there is no domain list in the app any more).
+  const response = await refusal;
+  expect(response.status()).toBe(403);
+  expect(await response.json()).toMatchObject({ code: "college_email_required" });
   await expect(page.getByText("Use your college email.")).toBeVisible();
   expect(await mailFor(outsider)).toHaveLength(0);
+});
+
+test("joining records the college the email proved", async ({ page }) => {
+  const email = await joinWithEmail(page);
+  const membership = await page.evaluate(async () => {
+    const response = await fetch("/v1/me/college", { credentials: "include" });
+    return (await response.json()) as {
+      college: { slug: string; name: string };
+      verifiedEmail: string;
+      method: string;
+    };
+  });
+  expect(membership).toMatchObject({
+    college: { slug: "mits-gwalior", name: "MITS Gwalior" },
+    verifiedEmail: email,
+    method: "email_otp",
+  });
 });
 
 test("Google sign-in is hidden when the server hasn't enabled it", async ({ page }) => {

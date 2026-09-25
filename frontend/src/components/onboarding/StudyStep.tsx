@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { BadgeCheck, ChevronDown, GraduationCap } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { Rise } from "@/components/motion/Rise";
-import { COLLEGE_NAME, COLLEGES } from "@/config/campus";
+import { COLLEGES } from "@/config/campus";
 import {
   CUSTOM_ANSWER_COPY,
   graduationYearOptions,
@@ -12,6 +12,7 @@ import {
   YEARS,
 } from "@/config/onboarding";
 import { cn } from "@/lib/utils";
+import { useSignedInUser } from "@/state/useApp";
 import type { OnboardingData } from "@/types";
 import { ChipGrid, ChipRow, FieldLabel } from "./controls";
 
@@ -46,6 +47,7 @@ function Section({
  * so five questions still feel like one.
  */
 export function StudyStep({ data, onPatch }: StudyStepProps) {
+  const { college } = useSignedInUser();
   const [collegeOpen, setCollegeOpen] = useState(false);
   // Once they've picked a graduation year themselves, stop suggesting one.
   const graduationChosen = useRef(false);
@@ -60,7 +62,8 @@ export function StudyStep({ data, onPatch }: StudyStepProps) {
     onPatch(patch);
   };
 
-  const verified = data.college === COLLEGE_NAME;
+  // "Verified" only for the college the server verified for this student.
+  const verified = data.college === college.name;
 
   return (
     <div className="mt-6 space-y-6">

@@ -16,7 +16,7 @@ import boto3
 import httpx
 import pytest
 from botocore.stub import Stubber
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from app.infra.email import (
     EmailDeliveryError,
@@ -27,6 +27,7 @@ from app.infra.email import (
 )
 from tests.auth.conftest import flush_test_redis
 from tests.conftest import TEST_MAILPIT_API, TEST_ORIGIN, make_settings, running_app
+from tests.db.factories import make_college
 
 pytestmark = pytest.mark.integration
 
@@ -123,6 +124,8 @@ def test_transport_is_chosen_by_configuration() -> None:
 
 async def test_full_sign_in_through_mailpit(db_engine: AsyncEngine) -> None:
     await flush_test_redis()
+    async with async_sessionmaker(db_engine)() as db:
+        await make_college(db, "example.edu")
     email = f"e2e-{uuid.uuid4().hex[:8]}@example.edu"
     async with running_app(make_settings()) as (_app, client):
         client.headers["Origin"] = TEST_ORIGIN

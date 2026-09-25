@@ -11,6 +11,8 @@ Security properties (see docs/production/phase-04/SECURITY.md):
 * Requests are rate limited per email and per IP (Redis).
 * Verification locks the challenge row, so concurrent guesses can't exceed the cap.
 * The response to "send a code" is the same whether or not an account exists.
+* Codes are only sent to addresses on an active college domain, and a correct
+  code records the student's college membership (Phase 5).
 * Codes are never logged.
 """
 
@@ -30,11 +32,12 @@ from app.core.ids import uuid7
 from app.core.logging import get_logger
 from app.core.rate_limit import Limit, RateLimiter
 from app.core.security import constant_time_equals, keyed_hash, new_otp
-from app.db.enums import AuthProvider
-from app.db.models import OtpChallenge, User
+from app.db.enums import AuthProvider, MembershipMethod
+from app.db.models import College, OtpChallenge, User
 from app.infra.email import EmailDeliveryError, EmailSender
 from app.modules.auth.emails import sign_in_code_email
 from app.modules.auth.users import find_or_create_user, link_identity, normalize_email
+from app.modules.colleges.service import record_membership, require_college
 
 log = get_logger(__name__)
 
@@ -60,6 +63,7 @@ class VerifiedSignIn:
     user: User
     is_new_user: bool
     challenge: OtpChallenge
+    college: College
 
 
 class OtpService:
@@ -91,6 +95,7 @@ class OtpService:
     # --- public ------------------------------------------------------------------
     async def start(self, db: AsyncSession, raw_email: str, ip_hash: str | None) -> IssuedChallenge:
         email = normalize_email(raw_email)
+        await require_college(db, email)
         await self.limiter.hit(
             self._limit("otp_start_email", self.settings.auth_otp_email_limit),
             keyed_hash(self.secret, "email", email),
@@ -207,9 +212,19 @@ class OtpService:
                 detail=f"{left} attempt{'s' if left != 1 else ''} left.",
             )
 
+        # The domain may have been deactivated since the code was sent.
+        match = await require_college(db, challenge.email)
         challenge.consumed_at = now
         user, created = await find_or_create_user(db, challenge.email)
         await link_identity(db, user, AuthProvider.EMAIL_OTP, challenge.email, challenge.email)
+        await record_membership(
+            db,
+            user,
+            match,
+            MembershipMethod.EMAIL_OTP,
+            otp_challenge_id=challenge.id,
+            ip_hash=ip_hash,
+        )
         record_audit(
             db,
             "auth.signed_in",
@@ -219,4 +234,6 @@ class OtpService:
             ip_hash=ip_hash,
             details={"method": "email_otp", "new_user": created},
         )
-        return VerifiedSignIn(user=user, is_new_user=created, challenge=challenge)
+        return VerifiedSignIn(
+            user=user, is_new_user=created, challenge=challenge, college=match.college
+        )

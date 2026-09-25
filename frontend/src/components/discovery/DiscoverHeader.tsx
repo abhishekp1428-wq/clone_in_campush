@@ -1,8 +1,9 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Heart } from "lucide-react";
-import { COLLEGE_NAME, DISCOVER_TAGLINE } from "@/config/campus";
+import { DISCOVER_TAGLINE } from "@/config/campus";
 import { likesLeftLabel } from "@/lib/likeQuota";
 import { cn } from "@/lib/utils";
+import { useSignedInUser } from "@/state/useApp";
 
 interface DiscoverHeaderProps {
   likesRemaining: number;
@@ -12,12 +13,13 @@ interface DiscoverHeaderProps {
 /** Compact, campus-aware header; the card below stays the hero. */
 export function DiscoverHeader({ likesRemaining, onLikes }: DiscoverHeaderProps) {
   const out = likesRemaining <= 0;
+  const { college } = useSignedInUser();
   return (
     <header>
       <h1 className="font-display text-[1.75rem] leading-none">Discover</h1>
       <div className="mt-1 flex items-center justify-between gap-3">
         <p className="min-w-0 truncate text-xs text-muted-foreground">
-          {COLLEGE_NAME} · {DISCOVER_TAGLINE}
+          {college.name} · {DISCOVER_TAGLINE}
         </p>
         <button
           type="button"

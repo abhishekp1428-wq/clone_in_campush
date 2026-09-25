@@ -13,6 +13,8 @@ from app.core.errors import PROBLEM_RESPONSES, unauthorized
 from app.core.schemas import ApiModel
 from app.db.models import User
 from app.modules.auth.deps import CurrentUserDep
+from app.modules.colleges.schemas import CollegeSummary
+from app.modules.colleges.service import membership_of
 
 router = APIRouter(tags=["me"], responses=PROBLEM_RESPONSES)
 
@@ -21,6 +23,7 @@ class MeResponse(ApiModel):
     id: uuid.UUID
     email: str
     created_at: datetime
+    college: CollegeSummary | None
 
 
 @router.get("/me", response_model=MeResponse, summary="The signed-in account")
@@ -28,4 +31,10 @@ async def me(current: CurrentUserDep, db: SessionDep) -> MeResponse:
     user = await db.get(User, current.id)
     if user is None:
         raise unauthorized()
-    return MeResponse(id=user.id, email=user.email, created_at=user.created_at)
+    membership = await membership_of(db, user.id)
+    return MeResponse(
+        id=user.id,
+        email=user.email,
+        created_at=user.created_at,
+        college=CollegeSummary.of(membership[1]) if membership else None,
+    )

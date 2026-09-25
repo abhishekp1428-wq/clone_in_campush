@@ -9,7 +9,13 @@ import { jsonResponse, problemResponse, stubApi } from "@/test/http";
 import { RequireOnboarding } from "./RequireOnboarding";
 import { RequireSession } from "./RequireSession";
 
-const ALICE = { id: "0192f7a0-0000-7000-8000-00000000a11c", email: "alice@mitsgwl.ac.in", createdAt: "2026-09-24T10:00:00Z" };
+const MITS = { id: "0192f5c0-0000-7000-8000-00000000c011", slug: "mits-gwalior", name: "MITS Gwalior", city: "Gwalior" };
+const ALICE = {
+  id: "0192f7a0-0000-7000-8000-00000000a11c",
+  email: "alice@mitsgwl.ac.in",
+  createdAt: "2026-09-24T10:00:00Z",
+  college: MITS,
+};
 const BOB_ID = "0192f7a0-0000-7000-8000-000000000b0b";
 
 const signedIn = () => jsonResponse(200, { authenticated: true, user: ALICE });
@@ -83,6 +89,17 @@ describe("session routing", () => {
     });
     renderAt("/discover");
     expect(await screen.findByText("welcome")).toBeInTheDocument();
+  });
+
+  it("ends a session whose account never verified a college", async () => {
+    const fetchMock = stubApi({
+      "GET /v1/auth/session": () =>
+        jsonResponse(200, { authenticated: true, user: { ...ALICE, college: null } }),
+      "POST /v1/auth/logout": () => new Response(null, { status: 204 }),
+    });
+    renderAt("/onboarding");
+    expect(await screen.findByText("welcome")).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(true);
   });
 
   it("offers a retry when the API can't be reached, instead of guessing", async () => {

@@ -1,0 +1,124 @@
+"""Operator commands, run from ``backend/`` against the configured database.
+
+    python -m app.cli colleges list
+    python -m app.cli colleges add --slug iiitm-gwalior --name "IIITM Gwalior" --city Gwalior
+    python -m app.cli colleges add-domain --slug iiitm-gwalior --domain iiitm.ac.in [--google]
+    python -m app.cli colleges activate|deactivate --slug iiitm-gwalior
+    python -m app.cli colleges domain-activate|domain-deactivate --domain iiitm.ac.in
+    python -m app.cli colleges domain-google --domain iiitm.ac.in --allow|--deny
+
+In staging and production these run as a one-off ECS task with the app's
+configuration (see docs/production/phase-05/MANUAL_SETUP.md).
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import sys
+from collections.abc import Awaitable, Callable, Sequence
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import load_settings
+from app.db.database import Database
+from app.modules.colleges import admin
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="python -m app.cli")
+    groups = parser.add_subparsers(dest="group", required=True)
+    colleges = groups.add_parser("colleges", help="supported colleges and their email domains")
+    commands = colleges.add_subparsers(dest="command", required=True)
+
+    commands.add_parser("list", help="every college with its domains")
+
+    add = commands.add_parser("add", help="add a college")
+    add.add_argument("--slug", required=True)
+    add.add_argument("--name", required=True)
+    add.add_argument("--city", required=True)
+
+    add_domain = commands.add_parser("add-domain", help="add an email domain to a college")
+    add_domain.add_argument("--slug", required=True)
+    add_domain.add_argument("--domain", required=True)
+    add_domain.add_argument(
+        "--google", action="store_true", help="the domain is Google Workspace: allow Google sign-in"
+    )
+
+    for name in ("activate", "deactivate"):
+        command = commands.add_parser(name, help=f"{name} a college")
+        command.add_argument("--slug", required=True)
+    for name in ("domain-activate", "domain-deactivate"):
+        command = commands.add_parser(name, help=f"{name.split('-')[1]} an email domain")
+        command.add_argument("--domain", required=True)
+
+    google = commands.add_parser("domain-google", help="allow or deny Google sign-in for a domain")
+    google.add_argument("--domain", required=True)
+    choice = google.add_mutually_exclusive_group(required=True)
+    choice.add_argument("--allow", action="store_true")
+    choice.add_argument("--deny", action="store_true")
+    return parser
+
+
+def _describe(listing: admin.CollegeListing) -> str:
+    college = listing.college
+    state = "active" if college.is_active else "INACTIVE"
+    lines = [f"{college.slug}  {college.name} ({college.city})  [{state}]"]
+    for domain in listing.domains:
+        flags = [] if domain.is_active else ["INACTIVE"]
+        if domain.allow_google_sign_in:
+            flags.append("google")
+        lines.append(f"    @{domain.domain}" + (f"  [{', '.join(flags)}]" if flags else ""))
+    return "\n".join(lines)
+
+
+async def _run(args: argparse.Namespace, db: AsyncSession) -> str:
+    handlers: dict[str, Callable[[], Awaitable[str]]] = {
+        "list": lambda: _list(db),
+        "add": lambda: _done(admin.add_college(db, slug=args.slug, name=args.name, city=args.city)),
+        "add-domain": lambda: _done(
+            admin.add_domain(
+                db, slug=args.slug, domain=args.domain, allow_google_sign_in=args.google
+            )
+        ),
+        "activate": lambda: _done(admin.set_college_active(db, slug=args.slug, active=True)),
+        "deactivate": lambda: _done(admin.set_college_active(db, slug=args.slug, active=False)),
+        "domain-activate": lambda: _done(
+            admin.set_domain_active(db, domain=args.domain, active=True)
+        ),
+        "domain-deactivate": lambda: _done(
+            admin.set_domain_active(db, domain=args.domain, active=False)
+        ),
+        "domain-google": lambda: _done(
+            admin.set_domain_google(db, domain=args.domain, allow=bool(args.allow))
+        ),
+    }
+    return await handlers[args.command]()
+
+
+async def _list(db: AsyncSession) -> str:
+    listings = await admin.list_colleges(db)
+    return "\n".join(_describe(listing) for listing in listings) or "no colleges"
+
+
+async def _done(action: Awaitable[object]) -> str:
+    await action
+    return "done"
+
+
+async def main(argv: Sequence[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    database = Database(load_settings())
+    try:
+        async with database.session() as db:
+            print(await _run(args, db))
+    except admin.CollegeAdminError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        await database.dispose()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(asyncio.run(main()))

@@ -19,6 +19,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.infra.email import EmailDeliveryError, OutgoingEmail
 from tests.conftest import TEST_ORIGIN, TEST_REDIS_URL, make_settings, running_app
+from tests.db.factories import make_college
+
+# Every auth test signs in with @example.edu addresses: a Google Workspace college.
+TEST_COLLEGE_DOMAIN = "example.edu"
 
 _CODE_IN_SUBJECT = re.compile(r"^(\d{6}) is your Campus Crush code$")
 
@@ -86,6 +90,7 @@ async def open_harness(
         app.state.otp_service.sender = mail
         client.headers["Origin"] = TEST_ORIGIN
         async with async_sessionmaker(db_engine, expire_on_commit=False)() as db:
+            await make_college(db, TEST_COLLEGE_DOMAIN, slug="test-college")
             yield AuthHarness(app=app, client=client, mail=mail, db=db)
 
 

@@ -1,9 +1,12 @@
 import { motion, useReducedMotion } from "framer-motion";
-import { Check, CloudOff, Loader2 } from "lucide-react";
+import { Check, CloudOff, Loader2, XCircle } from "lucide-react";
 import type { ReactNode } from "react";
 
-/** Where the "Continue with Google" flow stands once Google has returned an account. */
-export type GoogleStatus = "verifying" | "verified" | "error";
+/**
+ * Where the "Continue with Google" flow stands once Google has returned an
+ * account. `wrong`: the server says the account isn't one the college manages.
+ */
+export type GoogleStatus = "verifying" | "verified" | "wrong" | "error";
 
 interface CenterStateProps {
   icon: ReactNode;
@@ -33,12 +36,22 @@ interface GoogleResultStepProps {
   status: GoogleStatus;
   /** For `error`: what went wrong, in plain words. */
   message: string | null;
+  /** The Google account that was tried, when known. */
+  email: string | null;
   /** Back to the form, where Google's button starts a new attempt. */
   onRetry: () => void;
+  onAnotherAccount: () => void;
   onUseEmail: () => void;
 }
 
-export function GoogleResultStep({ status, message, onRetry, onUseEmail }: GoogleResultStepProps) {
+export function GoogleResultStep({
+  status,
+  message,
+  email,
+  onRetry,
+  onAnotherAccount,
+  onUseEmail,
+}: GoogleResultStepProps) {
   const reduce = useReducedMotion();
 
   switch (status) {
@@ -81,6 +94,36 @@ export function GoogleResultStep({ status, message, onRetry, onUseEmail }: Googl
             Setting up the last step…
           </p>
         </div>
+      );
+
+    case "wrong":
+      return (
+        <CenterState
+          icon={<XCircle className="h-6 w-6 text-destructive" />}
+          title="This isn't a college account."
+          sub="Campus Crush is currently available to students with a verified college email."
+        >
+          {email && (
+            <p className="mt-4 rounded-xl bg-muted px-3.5 py-2 text-xs text-muted-foreground">
+              Signed in as{" "}
+              <span className="break-all font-semibold text-foreground">{email}</span>
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={onAnotherAccount}
+            className="mt-5 w-full max-w-xs rounded-full bg-foreground py-3.5 text-sm font-semibold text-background transition hover:brightness-110 tap"
+          >
+            Try another Google account
+          </button>
+          <button
+            type="button"
+            onClick={onUseEmail}
+            className="mt-3 text-sm font-medium text-muted-foreground underline underline-offset-2 transition hover:text-foreground"
+          >
+            Use college email instead
+          </button>
+        </CenterState>
       );
 
     case "error":

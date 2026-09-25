@@ -24,7 +24,12 @@ import {
   resetConfessionsDemo,
 } from "@/services";
 import { describeError, onUnauthorized } from "@/services/api";
-import type { SessionUser, SignInResult } from "@/services/auth/AuthService";
+import {
+  isMember,
+  type MemberUser,
+  type SessionUser,
+  type SignInResult,
+} from "@/services/auth/AuthService";
 import type { PartnerReply } from "@/services/duo/DuoPartnerService";
 import { forgetGoogleSelection } from "@/services/google/googleIdentity";
 import { removeAllStudentData, removeRetiredStorage } from "@/services/storage";
@@ -231,7 +236,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
    * this device. The previous student's unsaved changes are written first.
    */
   const enterSession = useCallback(
-    (user: SessionUser | null): PersistedAppState => {
+    (user: MemberUser | null): PersistedAppState => {
       flushSave();
       const state = user ? loadAppState(user.id) : initialAppState(Date.now());
       setOnboardingComplete(state.onboardingComplete);
@@ -246,13 +251,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [flushSave, replaceSocial],
   );
 
+  /**
+   * Only verified college members get a session in the app. An account from
+   * before college verification existed is signed out; signing in again
+   * verifies its college.
+   */
+  const admit = useCallback(
+    (user: SessionUser | null): PersistedAppState => {
+      if (user && !isMember(user)) {
+        authService.logOut().catch(() => undefined);
+        return enterSession(null);
+      }
+      return enterSession(user);
+    },
+    [enterSession],
+  );
+
   // Start-up: ask the server who, if anyone, is signed in on this browser.
   useEffect(() => {
     removeRetiredStorage();
     const controller = new AbortController();
     authService.currentSession(controller.signal).then(
       (user) => {
-        if (!controller.signal.aborted) enterSession(user);
+        if (!controller.signal.aborted) admit(user);
       },
       (error: unknown) => {
         if (!controller.signal.aborted) {
@@ -261,7 +282,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       },
     );
     return () => controller.abort();
-  }, [sessionAttempt, enterSession]);
+  }, [sessionAttempt, admit]);
 
   // The server ended the session (expired, revoked, logged out elsewhere).
   useEffect(
@@ -278,10 +299,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const completeSignIn = useCallback(
-    (result: SignInResult) => ({
-      onboardingComplete: enterSession(result.user).onboardingComplete,
-    }),
-    [enterSession],
+    (result: SignInResult) => ({ onboardingComplete: admit(result.user).onboardingComplete }),
+    [admit],
   );
 
   const accountEmail = session.status === "signedIn" ? session.user.email : null;

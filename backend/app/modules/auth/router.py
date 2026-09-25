@@ -13,7 +13,7 @@ from app.core.deps import SessionDep, SettingsDep
 from app.core.errors import PROBLEM_RESPONSES, not_found
 from app.core.origin import require_trusted_origin
 from app.core.rate_limit import Limit
-from app.db.models import User
+from app.db.models import College, User
 from app.modules.auth.deps import IpHashDep, OptionalUserDep, RateLimiterDep
 from app.modules.auth.google import GoogleTokenVerifier, sign_in_with_google
 from app.modules.auth.otp import IssuedChallenge, OtpService
@@ -33,6 +33,8 @@ from app.modules.auth.sessions import (
     revoke_session,
     set_session_cookie,
 )
+from app.modules.colleges.schemas import CollegeSummary
+from app.modules.colleges.service import membership_of
 
 router = APIRouter(
     prefix="/auth",
@@ -68,8 +70,13 @@ def _challenge_response(issued: IssuedChallenge) -> ChallengeResponse:
     )
 
 
-def _session_user(user: User) -> SessionUser:
-    return SessionUser(id=user.id, email=user.email, created_at=user.created_at)
+def _session_user(user: User, college: College | None) -> SessionUser:
+    return SessionUser(
+        id=user.id,
+        email=user.email,
+        created_at=user.created_at,
+        college=CollegeSummary.of(college) if college else None,
+    )
 
 
 @router.post(
@@ -110,7 +117,9 @@ async def verify_email(
     )
     await db.commit()
     set_session_cookie(response, token, settings)
-    return AuthResult(user=_session_user(result.user), is_new_user=result.is_new_user)
+    return AuthResult(
+        user=_session_user(result.user, result.college), is_new_user=result.is_new_user
+    )
 
 
 @router.post("/google", response_model=AuthResult, summary="Sign in with a Google ID token")
@@ -132,13 +141,13 @@ async def google_sign_in(
             ip_hash,
         )
     identity = await verifier.verify(body.credential)
-    user, created = await sign_in_with_google(db, identity, ip_hash)
+    user, created, college = await sign_in_with_google(db, identity, ip_hash)
     token = create_session(
         db, user.id, settings, user_agent=request.headers.get("user-agent"), ip_hash=ip_hash
     )
     await db.commit()
     set_session_cookie(response, token, settings)
-    return AuthResult(user=_session_user(user), is_new_user=created)
+    return AuthResult(user=_session_user(user, college), is_new_user=created)
 
 
 @router.get(
@@ -152,7 +161,10 @@ async def current_session(user: OptionalUserDep, db: SessionDep) -> SessionRespo
     row = await db.get(User, user.id)
     if row is None:  # deleted between resolving the session and now
         return SessionResponse(authenticated=False)
-    return SessionResponse(authenticated=True, user=_session_user(row))
+    membership = await membership_of(db, row.id)
+    return SessionResponse(
+        authenticated=True, user=_session_user(row, membership[1] if membership else None)
+    )
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT, summary="Sign out this browser")

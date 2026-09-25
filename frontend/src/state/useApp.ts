@@ -1,5 +1,5 @@
 import { useContext } from "react";
-import type { SessionUser } from "@/services/auth/AuthService";
+import type { MemberUser } from "@/services/auth/AuthService";
 import { AppContext, type AppContextValue } from "./app-context";
 
 export function useApp(): AppContextValue {
@@ -8,8 +8,8 @@ export function useApp(): AppContextValue {
   return context;
 }
 
-/** The signed-in student, for screens behind <RequireSession>. */
-export function useSignedInUser(): SessionUser {
+/** The signed-in student (with their verified college), for screens behind <RequireSession>. */
+export function useSignedInUser(): MemberUser {
   const { session } = useApp();
   if (session.status !== "signedIn") {
     throw new Error("useSignedInUser must be used on a screen behind <RequireSession>.");

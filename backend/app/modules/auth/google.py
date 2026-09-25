@@ -7,9 +7,10 @@ here. The token is verified with Google's official library (``google-auth``):
 * ``iss`` equal to accounts.google.com;
 * ``exp`` not passed.
 
-We then require ``email_verified``. College membership (``hd``) is checked by the
-colleges module (Phase 5). Nothing the browser says about the account is
-trusted.
+We then require ``email_verified``, and that the address is on an active
+college domain whose Google Workspace (``hd``) issued the account and which
+allows Google sign-in (colleges module). Nothing the browser says about the
+account is trusted.
 """
 
 from __future__ import annotations
@@ -28,14 +29,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.audit import record_audit
 from app.core.errors import conflict, service_unavailable, unprocessable
 from app.core.logging import get_logger
-from app.db.enums import AuthProvider
-from app.db.models import AuthIdentity, User
+from app.db.enums import AuthProvider, MembershipMethod
+from app.db.models import AuthIdentity, College, User
 from app.modules.auth.users import (
     ensure_active,
     find_or_create_user,
     link_identity,
     normalize_email,
 )
+from app.modules.colleges.service import record_membership, require_google_college
 
 log = get_logger(__name__)
 
@@ -86,13 +88,15 @@ class GoogleTokenVerifier:
 
 async def sign_in_with_google(
     db: AsyncSession, identity: GoogleIdentity, ip_hash: str | None
-) -> tuple[User, bool]:
-    """Finds or creates the user for a verified Google identity (caller commits)."""
+) -> tuple[User, bool, College]:
+    """Finds or creates the user for a verified Google identity and records their
+    college membership (caller commits)."""
     if not identity.email or not identity.email_verified:
         raise unprocessable(
             "google_email_unverified", "Use a Google account with a verified email."
         )
     email = normalize_email(identity.email)
+    match = await require_google_college(db, email, identity.hosted_domain)
 
     linked = (
         await db.execute(
@@ -130,6 +134,7 @@ async def sign_in_with_google(
                 "This email is already linked to another Google account.",
             )
     await link_identity(db, user, AuthProvider.GOOGLE, identity.subject, email)
+    await record_membership(db, user, match, MembershipMethod.GOOGLE_HOSTED_DOMAIN, ip_hash=ip_hash)
     record_audit(
         db,
         "auth.signed_in",
@@ -139,4 +144,4 @@ async def sign_in_with_google(
         ip_hash=ip_hash,
         details={"method": "google", "new_user": created},
     )
-    return user, created
+    return user, created, match.college

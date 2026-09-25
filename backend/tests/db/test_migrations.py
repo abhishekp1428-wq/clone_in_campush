@@ -45,6 +45,32 @@ async def test_schema_round_trip(migrated_database: str, db_engine: AsyncEngine)
     assert private_tables == 2
 
 
+async def _launch_college(engine: AsyncEngine) -> list[tuple[object, ...]]:
+    async with engine.connect() as connection:
+        rows = (
+            await connection.execute(
+                text(
+                    "SELECT c.slug, c.name, d.domain, d.allow_google_sign_in, "
+                    "c.is_active AND d.is_active "
+                    "FROM colleges c JOIN college_domains d ON d.college_id = c.id "
+                    "WHERE c.slug = 'mits-gwalior'"
+                )
+            )
+        ).all()
+    return [tuple(row) for row in rows]
+
+
+async def test_launch_college_is_seeded_and_reversible(
+    migrated_database: str, db_engine: AsyncEngine
+) -> None:
+    await run_alembic(migrated_database, "downgrade", "f342c288268b")
+    assert await _launch_college(db_engine) == []
+    await run_alembic(migrated_database, "upgrade", "head")
+    assert await _launch_college(db_engine) == [
+        ("mits-gwalior", "MITS Gwalior", "mitsgwl.ac.in", True, True)
+    ]
+
+
 async def test_plan_reference_data(db_engine: AsyncEngine) -> None:
     async with db_engine.connect() as connection:
         rows = (

@@ -1,13 +1,10 @@
 // Composition root: the single place that decides which implementation backs each
 // service. UI code imports these instances and depends only on the interfaces, so
 // replacing a mock with a real provider is a one-line change here.
-import { COLLEGE_EMAIL_DOMAIN } from "@/config/campus";
 import { PROFILES } from "@/data/profiles";
 import { CONFESSION_AUTHORS } from "@/data/confessions";
 import type { AuthService } from "./auth/AuthService";
 import { HttpAuthService } from "./auth/HttpAuthService";
-import type { CollegeVerificationService } from "./college/CollegeVerificationService";
-import { DomainCollegeVerificationService } from "./college/DomainCollegeVerificationService";
 import type { ConfessionService } from "./confessions/ConfessionService";
 import { LocalConfessionService } from "./confessions/LocalConfessionService";
 import type { DuoPartnerService } from "./duo/DuoPartnerService";
@@ -32,8 +29,6 @@ import type { UsernameService } from "./username/UsernameService";
 export const authService: AuthService = new HttpAuthService();
 export const otpService: OtpService = new HttpOtpService();
 export const livenessService: LivenessService = new MockLivenessService();
-export const collegeVerificationService: CollegeVerificationService =
-  new DomainCollegeVerificationService(COLLEGE_EMAIL_DOMAIN);
 export const profileRepository: ProfileRepository = new LocalProfileRepository(
   PROFILES,
 );
@@ -57,6 +52,6 @@ export const resetConfessionsDemo = (): void => localConfessions.reset();
 
 export type { ConfessionReportReason } from "./confessions/ConfessionService";
 
-export type { SessionUser, SignInResult } from "./auth/AuthService";
+export type { CollegeSummary, MemberUser, SessionUser, SignInResult } from "./auth/AuthService";
 export type { OtpChallenge } from "./otp/OtpService";
 export type { LivenessChallenge, LivenessStep } from "./liveness/LivenessService";

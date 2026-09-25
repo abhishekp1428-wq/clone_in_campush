@@ -4,7 +4,13 @@ import { HttpOtpService } from "@/services/otp/HttpOtpService";
 import { jsonResponse, problemResponse, sentBody, stubApi } from "@/test/http";
 import { HttpAuthService } from "./HttpAuthService";
 
-const USER = { id: "0192f7a0-0000-7000-8000-000000000001", email: "a@mitsgwl.ac.in", createdAt: "2026-09-24T10:00:00Z" };
+const COLLEGE = { id: "0192f5c0-0000-7000-8000-00000000c011", slug: "mits-gwalior", name: "MITS Gwalior", city: "Gwalior" };
+const USER = {
+  id: "0192f7a0-0000-7000-8000-000000000001",
+  email: "a@mitsgwl.ac.in",
+  createdAt: "2026-09-24T10:00:00Z",
+  college: COLLEGE,
+};
 
 const challengeDto = {
   challengeId: "0192f7a0-0000-7000-8000-00000000c0de",

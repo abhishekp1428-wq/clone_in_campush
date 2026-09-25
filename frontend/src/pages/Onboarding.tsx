@@ -44,7 +44,7 @@ const CHAPTER_MS = { normal: 950, reduced: 250 };
 
 export default function Onboarding() {
   const navigate = useNavigate();
-  const { id: userId } = useSignedInUser();
+  const { id: userId, college } = useSignedInUser();
   const {
     completeOnboarding,
     onboardingComplete,
@@ -65,6 +65,7 @@ export default function Onboarding() {
         : "intro";
     const data: OnboardingData = {
       ...createEmptyOnboardingData(),
+      college: college.name,
       ...draft?.data,
     };
     return {

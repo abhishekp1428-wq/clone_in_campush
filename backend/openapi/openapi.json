@@ -86,6 +86,36 @@
         "title": "ClientConfig",
         "type": "object"
       },
+      "CollegeSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "city": {
+            "title": "City",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "city"
+        ],
+        "title": "CollegeSummary",
+        "type": "object"
+      },
       "GoogleSignInRequest": {
         "additionalProperties": false,
         "properties": {
@@ -119,6 +149,16 @@
       "MeResponse": {
         "additionalProperties": false,
         "properties": {
+          "college": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CollegeSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "createdAt": {
             "format": "date-time",
             "title": "Createdat",
@@ -137,9 +177,46 @@
         "required": [
           "id",
           "email",
-          "createdAt"
+          "createdAt",
+          "college"
         ],
         "title": "MeResponse",
+        "type": "object"
+      },
+      "MembershipMethod": {
+        "enum": [
+          "email_otp",
+          "google_hd"
+        ],
+        "title": "MembershipMethod",
+        "type": "string"
+      },
+      "MembershipResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "college": {
+            "$ref": "#/components/schemas/CollegeSummary"
+          },
+          "method": {
+            "$ref": "#/components/schemas/MembershipMethod"
+          },
+          "verifiedAt": {
+            "format": "date-time",
+            "title": "Verifiedat",
+            "type": "string"
+          },
+          "verifiedEmail": {
+            "title": "Verifiedemail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "college",
+          "verifiedEmail",
+          "method",
+          "verifiedAt"
+        ],
+        "title": "MembershipResponse",
         "type": "object"
       },
       "OtpClientConfig": {
@@ -308,6 +385,16 @@
       "SessionUser": {
         "additionalProperties": false,
         "properties": {
+          "college": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CollegeSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "createdAt": {
             "format": "date-time",
             "title": "Createdat",
@@ -326,7 +413,8 @@
         "required": [
           "id",
           "email",
-          "createdAt"
+          "createdAt",
+          "college"
         ],
         "title": "SessionUser",
         "type": "object"
@@ -345,6 +433,67 @@
           "email"
         ],
         "title": "StartEmailRequest",
+        "type": "object"
+      },
+      "SupportedCollege": {
+        "additionalProperties": false,
+        "description": "A campus students can join: public, shown on the sign-up screens.",
+        "properties": {
+          "city": {
+            "title": "City",
+            "type": "string"
+          },
+          "emailDomains": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Emaildomains",
+            "type": "array"
+          },
+          "googleSignIn": {
+            "title": "Googlesignin",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "city",
+          "emailDomains",
+          "googleSignIn"
+        ],
+        "title": "SupportedCollege",
+        "type": "object"
+      },
+      "SupportedCollegesResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "colleges": {
+            "items": {
+              "$ref": "#/components/schemas/SupportedCollege"
+            },
+            "title": "Colleges",
+            "type": "array"
+          }
+        },
+        "required": [
+          "colleges"
+        ],
+        "title": "SupportedCollegesResponse",
         "type": "object"
       },
       "VerifyEmailRequest": {
@@ -1115,6 +1264,115 @@
         ]
       }
     },
+    "/v1/colleges": {
+      "get": {
+        "operationId": "list_colleges_v1_colleges_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportedCollegesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Campuses students can join, with their email domains",
+        "tags": [
+          "colleges"
+        ]
+      }
+    },
     "/v1/me": {
       "get": {
         "operationId": "me_v1_me_get",
@@ -1221,6 +1479,115 @@
         "summary": "The signed-in account",
         "tags": [
           "me"
+        ]
+      }
+    },
+    "/v1/me/college": {
+      "get": {
+        "operationId": "my_college_v1_me_college_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembershipResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "The signed-in student's verified college",
+        "tags": [
+          "colleges"
         ]
       }
     },
