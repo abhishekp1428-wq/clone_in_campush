@@ -20,8 +20,17 @@ from app.core.audit import record_audit
 from app.core.crypto import FieldCipher
 from app.core.errors import AppError, conflict, not_found
 from app.db.enums import SelectionCategory, UserStatus
-from app.db.models import Block, College, Profile, ProfilePrompt, ProfileSelection, User
+from app.db.models import (
+    Block,
+    College,
+    MediaAsset,
+    Profile,
+    ProfilePrompt,
+    ProfileSelection,
+    User,
+)
 from app.modules.colleges.service import membership_of
+from app.modules.media.service import PHOTO_LIMITS, profile_photo_assets
 from app.modules.profiles import onboarding_service, private_service
 from app.modules.profiles.catalog import (
     CAMPUS_LOCATION_OPTIONS,
@@ -69,11 +78,12 @@ def username_taken() -> AppError:
 
 @dataclass
 class ProfileBundle:
-    """A profile with its selections and prompts (never private data)."""
+    """A profile with its selections, prompts and processed photos (never private data)."""
 
     profile: Profile
     selections: dict[SelectionCategory, list[str]] = field(default_factory=dict)
     prompts: list[ProfilePrompt] = field(default_factory=list)
+    photos: list[MediaAsset] = field(default_factory=list)
 
     def values(self, category: SelectionCategory) -> list[str]:
         return self.selections.get(category, [])
@@ -84,8 +94,12 @@ class ProfileBundle:
 
 
 def completeness(bundle: ProfileBundle) -> int:
-    """How filled-in the profile is (photos join the score in Phase 8)."""
-    score = 70
+    """How filled-in the profile is: the required answers and two photos make 60."""
+    score = 60
+    if len(bundle.photos) >= 3:
+        score += 5
+    if len(bundle.photos) >= 4:
+        score += 5
     if len(bundle.profile.bio) > 40:
         score += 10
     if len(bundle.values(SelectionCategory.INTEREST)) >= 4:
@@ -118,7 +132,23 @@ async def load_bundle(db: AsyncSession, user_id: uuid.UUID) -> ProfileBundle | N
             )
         ).all()
     )
+    bundle.photos = await profile_photo_assets(db, user_id)
     return bundle
+
+
+async def profile_is_complete(db: AsyncSession, user_id: uuid.UUID) -> bool:
+    completed = await db.scalar(
+        select(Profile.onboarding_completed_at).where(Profile.user_id == user_id)
+    )
+    return completed is not None
+
+
+async def refresh_completeness(db: AsyncSession, user_id: uuid.UUID) -> None:
+    """Recomputes the stored score after a change outside the profile row (photos)."""
+    bundle = await load_bundle(db, user_id)
+    if bundle is not None:
+        bundle.profile.completeness = completeness(bundle)
+        await db.flush()
 
 
 def _replace_selections(
@@ -217,6 +247,9 @@ async def complete_onboarding(
     bio = check_bio(body.bio, problems)
     if "username" not in problems.fields and not await username_free(db, username, user_id):
         problems.add("username", "That username is taken.")
+    # Photos are uploaded and ordered beforehand (PUT /v1/profile/me/photos).
+    if len(await profile_photo_assets(db, user_id)) < PHOTO_LIMITS[0]:
+        problems.add("photos", f"Add at least {PHOTO_LIMITS[0]} photos.")
     problems.raise_if_any()
 
     now = datetime.now(UTC)

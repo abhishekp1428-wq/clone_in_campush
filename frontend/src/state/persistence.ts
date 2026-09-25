@@ -1,9 +1,8 @@
 // The slice of app state saved to localStorage for each signed-in student
 // (keyed by their server user id), plus its defaults and loader. The profile
-// itself lives on the server (Phase 7); only its photos stay on the device
-// until Phase 8. Fields from earlier builds that no longer exist (the local
-// profile, matches, notifications, super-likes, the prototype's account email
-// and sign-up draft) are simply ignored.
+// and its photos live on the server (Phases 7 and 8). Fields from earlier builds
+// that no longer exist (the local profile and photos, matches, notifications,
+// super-likes, the prototype's account email and sign-up draft) are simply ignored.
 import { PLAN_IDS, planFor } from "@/config/plans";
 import { freshQuota } from "@/lib/likeQuota";
 import {
@@ -36,8 +35,6 @@ import {
 } from "./social";
 
 export interface PersistedAppState {
-  /** Profile photos chosen on this device (they move to the server in Phase 8). */
-  profilePhotos: string[];
   settings: AppSettings;
   plan: PlanId | null;
   social: SocialState;
@@ -57,7 +54,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
 
 export function initialAppState(now: number): PersistedAppState {
   return {
-    profilePhotos: [],
     settings: DEFAULT_SETTINGS,
     plan: null,
     social: initialSocialState(planFor(null), now),
@@ -142,10 +138,7 @@ export function loadAppState(userId: string, now: number = Date.now()): Persiste
 export function parseAppState(stored: unknown, now: number): PersistedAppState {
   if (!isRecord(stored)) return initialAppState(now);
   const plan = isOneOf(stored.plan, PLAN_IDS) ? stored.plan : null;
-  // Builds before Phase 7 kept the photos inside a local profile.
-  const legacyProfile = isRecord(stored.currentUser) ? stored.currentUser : {};
   return {
-    profilePhotos: readStringList(stored.profilePhotos ?? legacyProfile.photos),
     settings: parseSettings(stored.settings),
     plan,
     social: parseSocial(stored, plan, now),

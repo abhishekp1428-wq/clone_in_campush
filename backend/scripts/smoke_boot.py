@@ -43,6 +43,13 @@ def main() -> int:
         "REDIS_URL": os.environ.get("SMOKE_REDIS_URL", "redis://localhost:6379/0"),
         "AUTH_SECRET": "smoke-test-only-auth-secret-0123456789",
         "FIELD_ENCRYPTION_KEYS": "s1:smoke-test-only-field-encryption-key-000000",
+        # The docker compose store; the embedded photo worker starts and must stop cleanly.
+        "MEDIA_BUCKET": "campus-crush-media-local",
+        "MEDIA_S3_ENDPOINT_URL": os.environ.get("SMOKE_S3_ENDPOINT", "http://127.0.0.1:9000"),
+        "MEDIA_ACCESS_KEY_ID": "campus-crush-local",
+        "MEDIA_SECRET_ACCESS_KEY": "campus-crush-local-only",
+        "MEDIA_MODERATION_PROVIDER": "local_dev",
+        "MEDIA_WORKER": "embedded",
         "CORS_ALLOWED_ORIGINS": "http://localhost:5173",
     }
     flags = subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0

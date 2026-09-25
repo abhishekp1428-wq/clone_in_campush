@@ -21,6 +21,7 @@ import {
   authService,
   duoPartnerService,
   duoSync,
+  mediaService,
   profileRepository,
   profileService,
   resetConfessionsDemo,
@@ -56,6 +57,7 @@ import type {
   MusicReactionEmoji,
   PlanId,
   ProfileId,
+  ProfilePhoto,
 } from "@/types";
 import { AppContext, type AppContextValue, type SessionState } from "./app-context";
 import * as activities from "./duo/activities";
@@ -124,15 +126,19 @@ function reactionDelay(profile: DiscoveryProfile, seed: string, live: readonly [
   return live[0] + (stableHash(`${profile.id}:${seed}`) % (live[1] - live[0] + 1));
 }
 
+/** The signed URLs of photos last an hour; the profile is re-read well within that. */
+const PROFILE_REFRESH_MS = 20 * 60 * 1000;
+const NO_PHOTOS: readonly ProfilePhoto[] = [];
+
 /**
  * Global app state: the session, the signed-in student, their plan and
  * settings, and the social state (discovery decisions, like quota and Duos).
  *
  * Who is signed in comes only from the server (GET /v1/auth/session at start-up,
  * and the result of each sign-in); any 401 from the API signs the student out
- * here. The student's profile is the server's (GET /v1/profile/me); until later
- * phases move them too, their photos and social state are kept in localStorage
- * under their server user id, so they are only ever loaded for that student. Social transitions live in
+ * here. The student's profile and photos are the server's (GET /v1/profile/me);
+ * until later phases move it too, their social state is kept in localStorage
+ * under their server user id, so it is only ever loaded for that student. Social transitions live in
  * social.ts and state/duo/ as pure functions; this provider owns the clock that
  * drives simulated partners and publishes every Duo event on DuoSync.
  */
@@ -149,7 +155,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // The server's copy of the student's profile; null until onboarding is done.
   const [ownProfile, setOwnProfile] = useState<OwnProfile | null>(null);
-  const [profilePhotos, setProfilePhotos] = useState(initial.profilePhotos);
+  const profilePhotos: readonly ProfilePhoto[] = ownProfile?.photos ?? NO_PHOTOS;
   const [settings, setSettings] = useState(initial.settings);
   const [plan, setPlan] = useState(initial.plan);
 
@@ -164,9 +170,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const currentUser = useMemo(
     () =>
       ownProfile
-        ? { ...userProfileFrom(ownProfile, profilePhotos), email: accountEmail ?? undefined }
+        ? { ...userProfileFrom(ownProfile), email: accountEmail ?? undefined }
         : null,
-    [ownProfile, profilePhotos, accountEmail],
+    [ownProfile, accountEmail],
   );
   const viewerRef = useRef(currentUser);
   useEffect(() => {
@@ -202,11 +208,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     pendingSave.current = {
       owner,
-      state: { profilePhotos, settings, plan, social },
+      state: { settings, plan, social },
     };
     const cancel = whenIdle(flushSave, SAVE_WITHIN_MS);
     return cancel;
-  }, [owner, profilePhotos, settings, plan, social, flushSave]);
+  }, [owner, settings, plan, social, flushSave]);
 
   useEffect(() => {
     const onHide = () => {
@@ -254,7 +260,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       flushSave();
       const state = user ? loadAppState(user.id) : initialAppState(Date.now());
       setOwnProfile(profile);
-      setProfilePhotos(state.profilePhotos);
       setSettings(state.settings);
       setPlan(state.plan);
       planRef.current = state.plan;
@@ -340,6 +345,43 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const completeOnboarding = useCallback((profile: OwnProfile) => setOwnProfile(profile), []);
+
+  // Photo URLs are signed and expire (an hour at most): re-read the profile well
+  // before then, and when the app comes back to the foreground after a while.
+  const profileReadAt = useRef(0);
+  useEffect(() => {
+    if (ownProfile) profileReadAt.current = Date.now();
+  }, [ownProfile]);
+  const profileLoaded = ownProfile !== null;
+  useEffect(() => {
+    if (!profileLoaded) return;
+    const refresh = () => {
+      if (Date.now() - profileReadAt.current < PROFILE_REFRESH_MS) return;
+      profileReadAt.current = Date.now();
+      profileService
+        .getOwnProfile()
+        .then((fresh) => {
+          if (fresh && sessionRef.current.status === "signedIn") setOwnProfile(fresh);
+        })
+        .catch(() => undefined); // the next refresh tries again
+    };
+    const timer = window.setInterval(refresh, PROFILE_REFRESH_MS);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [profileLoaded]);
+
+  const saveProfilePhotos = useCallback(async (ids: readonly string[]) => {
+    await mediaService.setProfilePhotos(ids);
+    // The photos changed the profile (its completeness, its main photo): read it back.
+    const fresh = await profileService.getOwnProfile();
+    if (fresh) setOwnProfile(fresh);
+  }, []);
 
   const saveProfile = useCallback(
     async (changes: ProfileChanges) => {
@@ -953,7 +995,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       completeOnboarding,
       saveProfile,
       profilePhotos,
-      setProfilePhotos,
+      saveProfilePhotos,
       updateSettings,
       logOut,
       resetDemo,
@@ -1026,6 +1068,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       completeOnboarding,
       saveProfile,
       profilePhotos,
+      saveProfilePhotos,
       updateSettings,
       logOut,
       resetDemo,

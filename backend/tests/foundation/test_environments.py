@@ -51,10 +51,13 @@ _REQUIRED = (
     f"REDIS_URL={TEST_REDIS_URL}\n"
     f"AUTH_SECRET={TEST_AUTH_SECRET}\n"
     f"FIELD_ENCRYPTION_KEYS={TEST_FIELD_KEYS}\n"
-    # `development` (used below) is an AWS environment: real liveness only.
+    "MEDIA_BUCKET=campus-crush-media-test\n"
+    # `development` (used below) is an AWS environment: real liveness and moderation only.
     "LIVENESS_PROVIDER=aws_rekognition\n"
     "LIVENESS_REGION=ap-south-1\n"
     f"LIVENESS_CLIENT_ROLE_ARN={TEST_LIVENESS_ROLE_ARN}\n"
+    "MEDIA_MODERATION_PROVIDER=aws_rekognition\n"
+    "MEDIA_MODERATION_REGION=ap-south-1\n"
 )
 
 
@@ -81,6 +84,7 @@ def test_load_settings_reads_the_process_environment(monkeypatch: pytest.MonkeyP
     monkeypatch.setenv("REDIS_URL", TEST_REDIS_URL)
     monkeypatch.setenv("AUTH_SECRET", TEST_AUTH_SECRET)
     monkeypatch.setenv("FIELD_ENCRYPTION_KEYS", TEST_FIELD_KEYS)
+    monkeypatch.setenv("MEDIA_BUCKET", "campus-crush-media-test")
     monkeypatch.setenv("LOG_LEVEL", "WARNING")
     settings = load_settings()
     assert settings.app_env.value == "test"

@@ -23,7 +23,7 @@ import {
   createEmptyOnboardingData,
   isStepComplete,
 } from "@/lib/onboarding";
-import { profileService } from "@/services";
+import { mediaService, profileService } from "@/services";
 import { describeError, isApiError } from "@/services/api";
 import { useApp, useSignedInUser } from "@/state/useApp";
 import type {
@@ -67,8 +67,17 @@ const STEP_FOR_FIELD: Readonly<Record<string, OnboardingStepKey>> = {
   prompts: "prompt1",
   "prompts.0": "prompt1",
   "prompts.1": "prompt2",
+  photos: "photos",
   bio: "bio",
 };
+
+/** The photo list was refused (a photo gone, or still processing): back to the photos. */
+const PHOTO_PROBLEMS: readonly string[] = [
+  "photo_not_found",
+  "photo_not_ready",
+  "photos_duplicate",
+  "photos_maximum",
+];
 
 function firstStepWithProblem(fields: Readonly<Record<string, string>>): number | null {
   const indexes = Object.keys(fields)
@@ -87,8 +96,6 @@ export default function Onboarding() {
     onboardingComplete,
     plan: chosenPlan,
     choosePlan,
-    profilePhotos,
-    setProfilePhotos,
   } = useApp();
   const reduce = useReducedMotion();
   const later = useTimeouts();
@@ -103,7 +110,6 @@ export default function Onboarding() {
   const [data, setData] = useState<OnboardingData>(() => ({
     ...createEmptyOnboardingData(),
     college: college.name,
-    photos: [...profilePhotos],
   }));
   const [chapterIndex, setChapterIndex] = useState(0);
   const [dir, setDir] = useState(1);
@@ -124,13 +130,19 @@ export default function Onboarding() {
     }
   }, [onboardingComplete, chosenPlan, navigate]);
 
+  // The photos are the profile's photos on the server: each change (a new
+  // upload, the order, a removal) is saved as it happens, one save at a time.
+  const savedPhotoIds = useRef("");
+  const photoSaves = useRef<Promise<void>>(Promise.resolve());
+  const photoIds = useMemo(() => data.photos.map((photo) => photo.id), [data.photos]);
+
   // Resume from the server: another device, a closed browser, a refresh.
   useEffect(() => {
     if (onboardingComplete) return;
     let cancelled = false;
     setLoading("loading");
-    profileService.getOnboarding().then(
-      async (progress) => {
+    Promise.all([profileService.getOnboarding(), mediaService.getProfilePhotos()]).then(
+      async ([progress, photos]) => {
         if (cancelled) return;
         if (progress.completed) {
           // Finished on another device since this session started.
@@ -142,7 +154,8 @@ export default function Onboarding() {
           return;
         }
         // Nothing saved yet keeps the app's own starting answers (the campus city…).
-        if (progress.saved) setData((current) => ({ ...current, ...progress.data }));
+        savedPhotoIds.current = photos.map((photo) => photo.id).join(",");
+        setData((current) => ({ ...current, ...(progress.saved ? progress.data : {}), photos }));
         setPhase(progress.phase);
         setStepIndex(progress.phase === "question" ? progress.stepIndex : 0);
         setLoading("ready");
@@ -167,10 +180,17 @@ export default function Onboarding() {
     return () => window.clearTimeout(timer);
   }, [loading, onboardingComplete, phase, stepIndex, data]);
 
-  // Photos stay on this device until Phase 8.
   useEffect(() => {
-    if (loading === "ready") setProfilePhotos(data.photos);
-  }, [loading, data.photos, setProfilePhotos]);
+    if (loading !== "ready" || onboardingComplete) return;
+    const key = photoIds.join(",");
+    if (key === savedPhotoIds.current) return;
+    photoSaves.current = photoSaves.current
+      .then(() => mediaService.setProfilePhotos(photoIds))
+      .then(() => {
+        savedPhotoIds.current = key;
+      })
+      .catch(() => undefined); // the next change, or finishing, saves them again
+  }, [loading, onboardingComplete, photoIds]);
 
   const patch = (changes: Partial<OnboardingData>) =>
     setData((d) => ({ ...d, ...changes }));
@@ -280,6 +300,9 @@ export default function Onboarding() {
     if (confirming) return;
     setConfirming(true);
     try {
+      await photoSaves.current;
+      await mediaService.setProfilePhotos(photoIds);
+      savedPhotoIds.current = photoIds.join(",");
       completeOnboarding(await profileService.completeOnboarding(data));
       setPhase("celebration");
     } catch (error) {
@@ -292,7 +315,11 @@ export default function Onboarding() {
           return;
         }
       }
-      if (isApiError(error) && error.code === "profile_invalid") {
+      if (isApiError(error) && PHOTO_PROBLEMS.includes(error.code)) {
+        toast({ title: "Your photos need another look", description: error.message });
+        setEditingFromPreview(true);
+        goStep(stepIndexOf("photos"));
+      } else if (isApiError(error) && error.code === "profile_invalid") {
         const problem = Object.values(error.fields)[0];
         toast({ title: "Some answers need another look", description: problem });
         const first = firstStepWithProblem(error.fields);

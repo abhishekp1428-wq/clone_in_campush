@@ -11,6 +11,7 @@ from tests.auth.conftest import (
     AuthHarness,
     auth,  # noqa: F401 (re-exported pytest fixture)
 )
+from tests.media.helpers import ensure_profile_photos
 
 
 def new_email() -> str:
@@ -65,7 +66,12 @@ def valid_answers(**overrides: Any) -> dict[str, Any]:
     return answers
 
 
-async def complete(harness: AuthHarness, **overrides: Any) -> tuple[int, dict[str, Any]]:
+async def complete(
+    harness: AuthHarness, *, photos: int = 2, **overrides: Any
+) -> tuple[int, dict[str, Any]]:
+    """Completes onboarding, first making sure the profile has ``photos`` photos
+    (uploaded and processed for real, as the app does)."""
+    await ensure_profile_photos(harness, photos)
     response = await harness.client.post(
         "/v1/profile/onboarding/complete", json=valid_answers(**overrides)
     )

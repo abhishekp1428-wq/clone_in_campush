@@ -14,7 +14,6 @@ import {
   PROMPT_SET_2,
   type MultiSelectStepKey,
 } from "@/config/onboarding";
-import { DEMO_PHOTO_POOL } from "@/data/demoPhotos";
 import { useCustomOptions } from "@/hooks/useCustomOptions";
 import { findOption } from "@/lib/customAnswers";
 import { MIN_AGE, sanitizeDisplayName } from "@/lib/onboarding";
@@ -244,7 +243,8 @@ function StepAnswer({
           <PhotoGrid
             photos={data.photos}
             onChange={(photos) => onPatch({ photos })}
-            pool={DEMO_PHOTO_POOL}
+            // A photo still uploading holds Continue until it's in.
+            onBusyChange={onBlockedChange}
           />
           <p className="mt-3 text-xs text-muted-foreground">
             {data.photos.length < PHOTO_LIMITS.min

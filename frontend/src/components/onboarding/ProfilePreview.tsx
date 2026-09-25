@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, type PanInfo } from "framer-motion";
 import { useState } from "react";
 import { Badge, type BadgeTone } from "@/components/ui/Bits";
-import { PREVIEW_PLACEHOLDER_PHOTO } from "@/data/demoPhotos";
+import { FALLBACK_PHOTO } from "@/data/demoPhotos";
 import { useImageFallback } from "@/hooks/useImageFallback";
 import { placeLine } from "@/lib/place";
 import { cn } from "@/lib/utils";
@@ -39,7 +39,7 @@ function TagRow({ label, items, tone = "default" }: TagRowProps) {
 export function ProfilePreview({ profile }: { profile: ProfilePreviewModel }) {
   const [index, setIndex] = useState(0);
   const photos =
-    profile.photos.length > 0 ? profile.photos : [PREVIEW_PLACEHOLDER_PHOTO];
+    profile.photos.length > 0 ? profile.photos : [FALLBACK_PHOTO];
   const current = useImageFallback(photos[index]);
   const go = (delta: number) =>
     setIndex((i) => (i + delta + photos.length) % photos.length);

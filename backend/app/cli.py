@@ -6,9 +6,11 @@
     python -m app.cli colleges activate|deactivate --slug iiitm-gwalior
     python -m app.cli colleges domain-activate|domain-deactivate --domain iiitm.ac.in
     python -m app.cli colleges domain-google --domain iiitm.ac.in --allow|--deny
+    python -m app.cli media setup-local-bucket
 
 In staging and production these run as a one-off ECS task with the app's
-configuration (see docs/production/phase-05/MANUAL_SETUP.md).
+configuration (see docs/production/phase-05/MANUAL_SETUP.md). The media bucket
+there is created by infrastructure, not by this CLI (MW-022).
 """
 
 from __future__ import annotations
@@ -20,8 +22,9 @@ from collections.abc import Awaitable, Callable, Sequence
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import load_settings
+from app.core.config import AppEnv, Settings, load_settings
 from app.db.database import Database
+from app.infra.storage import ObjectStorage, ObjectStorageError
 from app.modules.colleges import admin
 
 
@@ -57,7 +60,29 @@ def _parser() -> argparse.ArgumentParser:
     choice = google.add_mutually_exclusive_group(required=True)
     choice.add_argument("--allow", action="store_true")
     choice.add_argument("--deny", action="store_true")
+
+    media = groups.add_parser("media", help="the photo store")
+    media_commands = media.add_subparsers(dest="command", required=True)
+    media_commands.add_parser(
+        "setup-local-bucket",
+        help="create the local (docker compose) bucket with CORS and lifecycle rules",
+    )
     return parser
+
+
+async def setup_local_bucket(settings: Settings) -> str:
+    if settings.app_env not in (AppEnv.LOCAL, AppEnv.TEST) or not settings.media_s3_endpoint_url:
+        raise admin.CollegeAdminError(
+            "setup-local-bucket is only for a local store (APP_ENV local/test with "
+            "MEDIA_S3_ENDPOINT_URL); deployed buckets come from infrastructure"
+        )
+    try:
+        await ObjectStorage(settings).configure_local_bucket(settings.cors_allowed_origins)
+    except ObjectStorageError as exc:
+        raise admin.CollegeAdminError(
+            f"the store at {settings.media_s3_endpoint_url} refused or is down"
+        ) from exc
+    return f"bucket {settings.media_bucket} ready"
 
 
 def _describe(listing: admin.CollegeListing) -> str:
@@ -108,8 +133,12 @@ async def _done(action: Awaitable[object]) -> str:
 
 async def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
-    database = Database(load_settings())
+    settings = load_settings()
+    database = Database(settings)
     try:
+        if args.group == "media":
+            print(await setup_local_bucket(settings))
+            return 0
         async with database.session() as db:
             print(await _run(args, db))
     except admin.CollegeAdminError as exc:

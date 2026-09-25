@@ -21,6 +21,7 @@ import type {
   MusicReactionEmoji,
   PlanId,
   ProfileId,
+  ProfilePhoto,
   UserProfile,
 } from "@/types";
 import type { LastPass, LikeOutcome, SocialFlags } from "./social";
@@ -66,9 +67,10 @@ export interface AppContextValue {
   completeOnboarding(profile: OwnProfile): void;
   /** Edit profile, on the server (rejects with ApiError: profile_invalid, profile_version_conflict…). */
   saveProfile(changes: ProfileChanges): Promise<void>;
-  /** Profile photos stay on this device until Phase 8. */
-  profilePhotos: readonly string[];
-  setProfilePhotos(photos: string[]): void;
+  /** The profile's photos, from the server, in order (the first is the main photo). */
+  profilePhotos: readonly ProfilePhoto[];
+  /** Saves the photos and their order on the server; photos left out are deleted. */
+  saveProfilePhotos(ids: readonly string[]): Promise<void>;
   updateSettings(patch: Partial<AppSettings>): void;
   /** Developer reset: discovery history, matches, Duos and filters; likes refill. */
   resetDiscoveryDemo(): void;

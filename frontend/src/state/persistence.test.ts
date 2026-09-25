@@ -16,22 +16,27 @@ describe("per-student storage", () => {
   beforeEach(() => window.localStorage.clear());
 
   it("keeps each student's state apart", () => {
-    saveAppState(ALICE, { ...initialAppState(0), plan: "free", profilePhotos: ["local-photo:a"] });
+    saveAppState(ALICE, {
+      ...initialAppState(0),
+      plan: "free",
+      settings: { ...initialAppState(0).settings, appearance: "dark" },
+    });
 
     expect(loadAppState(ALICE, 0).plan).toBe("free");
-    expect(loadAppState(ALICE, 0).profilePhotos).toEqual(["local-photo:a"]);
+    expect(loadAppState(ALICE, 0).settings.appearance).toBe("dark");
     expect(loadAppState(BOB, 0).plan).toBeNull();
-    expect(loadAppState(BOB, 0).profilePhotos).toEqual([]);
+    expect(loadAppState(BOB, 0).settings.appearance).toBe("light");
   });
 
-  it("keeps the photos of a profile saved before Phase 7", () => {
+  it("drops the profile and photos earlier builds kept on the device", () => {
     writeStoredJson(userScopedKey(STORAGE_KEYS.appState, ALICE), {
       onboardingComplete: true,
       currentUser: { name: "Alice", photos: ["local-photo:old"], redFlags: ["flaky"] },
+      profilePhotos: ["local-photo:a"],
     });
-    const state = loadAppState(ALICE, 0);
-    expect(state.profilePhotos).toEqual(["local-photo:old"]);
-    expect(JSON.stringify(state)).not.toContain("flaky");
+    const state = JSON.stringify(loadAppState(ALICE, 0));
+    expect(state).not.toContain("local-photo");
+    expect(state).not.toContain("flaky");
   });
 
   it("removes data earlier builds kept on the device", () => {
@@ -39,9 +44,12 @@ describe("per-student storage", () => {
     writeStoredJson(STORAGE_KEYS.appState, { onboardingComplete: true });
     writeStoredJson(STORAGE_KEYS.onboardingDraft, { phase: "question" });
     window.localStorage.setItem(`${STORAGE_KEYS.onboardingDraft}:${ALICE}`, "{}");
+    window.localStorage.setItem("campus_crush_photos_v1", '{"a":"data:image/jpeg;base64,AAAA"}');
     saveAppState(ALICE, initialAppState(0));
 
     removeRetiredStorage();
+
+    expect(window.localStorage.getItem("campus_crush_photos_v1")).toBeNull();
 
     expect(window.localStorage.getItem("campus_crush_accounts_v1")).toBeNull();
     expect(readStoredJson(STORAGE_KEYS.appState)).toBeUndefined();

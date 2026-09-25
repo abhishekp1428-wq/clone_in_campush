@@ -161,8 +161,8 @@ export function identityLabel(identity: string, selfDescription: string): string
   return IDENTITIES.find((option) => option.value === identity)?.label ?? identity;
 }
 
-/** The app's profile object from the server's copy, with this device's photos (until Phase 8). */
-export function userProfileFrom(own: OwnProfile, photos: string[]): UserProfile {
+/** The app's profile object from the server's copy. */
+export function userProfileFrom(own: OwnProfile): UserProfile {
   return {
     name: own.name,
     username: own.username,
@@ -184,7 +184,7 @@ export function userProfileFrom(own: OwnProfile, photos: string[]): UserProfile 
     campusRhythm: own.campusRhythm,
     firstHangout: own.firstHangout,
     prompts: own.prompts.map((prompt) => ({ q: prompt.question, a: prompt.answer })),
-    photos,
+    photos: own.photos.map((photo) => photo.url),
     bio: own.bio,
     preferences: ["everyone"],
     completeness: own.completeness,
@@ -225,6 +225,6 @@ export function buildProfilePreview(
     campusRhythm: data.campusRhythm,
     firstHangout: data.firstHangout,
     prompts: answeredPrompts(data),
-    photos: data.photos,
+    photos: data.photos.map((photo) => photo.url),
   };
 }

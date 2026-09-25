@@ -1,12 +1,13 @@
-// Turning a photo picked on this device into one small enough to keep locally:
-// decoded (upright, per its EXIF orientation), scaled down and re-encoded as JPEG.
+// Turning a photo picked on this device into the file the app uploads:
+// decoded (upright, per its EXIF orientation), scaled down and re-encoded as
+// JPEG. Re-encoding also drops the original's metadata (location, camera) before
+// anything leaves the phone. The server checks and re-encodes it again anyway.
 
-/** Longest side of a stored photo, in px: sharp on a phone-sized card at 3x density. */
-const MAX_EDGE = 1080;
-const START_QUALITY = 0.82;
-/** Stored photos are stepped down until their data URL is about this long. */
-const TARGET_LENGTH = 350_000;
-const MAX_FILE_BYTES = 25 * 1024 * 1024;
+/** Longest side of an uploaded photo, in px: the server keeps up to 1280. */
+const MAX_EDGE = 2048;
+const QUALITY = 0.88;
+/** The largest file the app accepts from the device (the server's limit too). */
+export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 /** JPEG has no transparency: see-through images get the app's cream instead of black. */
 const MATTE = "#faf7f2";
 
@@ -59,20 +60,8 @@ async function decode(file: File): Promise<Decoded> {
   };
 }
 
-function readAsDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () =>
-      typeof reader.result === "string"
-        ? resolve(reader.result)
-        : reject(new PhotoPrepError("unreadable"));
-    reader.onerror = () => reject(new PhotoPrepError("unreadable"));
-    reader.readAsDataURL(blob);
-  });
-}
-
-async function encode(image: Decoded, maxEdge: number, quality: number): Promise<string> {
-  const scale = Math.min(1, maxEdge / Math.max(image.width, image.height));
+async function encode(image: Decoded): Promise<Blob> {
+  const scale = Math.min(1, MAX_EDGE / Math.max(image.width, image.height));
   const width = Math.max(1, Math.round(image.width * scale));
   const height = Math.max(1, Math.round(image.height * scale));
   const canvas = document.createElement("canvas");
@@ -86,28 +75,19 @@ async function encode(image: Decoded, maxEdge: number, quality: number): Promise
   context.drawImage(image.source, 0, 0, width, height);
   // toBlob encodes asynchronously, so a big photo doesn't freeze the screen.
   const blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, "image/jpeg", quality),
+    canvas.toBlob(resolve, "image/jpeg", QUALITY),
   );
-  if (!blob) throw new PhotoPrepError("unreadable");
-  return readAsDataUrl(blob);
+  if (!blob || blob.type !== "image/jpeg") throw new PhotoPrepError("unreadable");
+  return blob;
 }
 
-/** A picked photo, ready to store: a JPEG data URL of at most MAX_EDGE px. */
-export async function preparePhoto(file: File): Promise<string> {
+/** A picked photo, ready to upload: a JPEG of at most MAX_EDGE px on its longest side. */
+export async function preparePhoto(file: File): Promise<Blob> {
   if (!file.type.startsWith("image/")) throw new PhotoPrepError("not-image");
   if (file.size > MAX_FILE_BYTES) throw new PhotoPrepError("too-large");
   const image = await decode(file);
   try {
-    let edge = MAX_EDGE;
-    let quality = START_QUALITY;
-    let dataUrl = await encode(image, edge, quality);
-    // Very detailed photos can still be heavy; step down a little until they fit.
-    for (let tries = 0; dataUrl.length > TARGET_LENGTH && tries < 3; tries++) {
-      edge = Math.round(edge * 0.82);
-      quality = Math.max(0.6, quality - 0.08);
-      dataUrl = await encode(image, edge, quality);
-    }
-    return dataUrl;
+    return await encode(image);
   } finally {
     image.release();
   }

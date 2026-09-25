@@ -59,7 +59,7 @@ async def read_red_flags(
     ).all()
     # Catalogue order (as the app lists them): rows written together share a timestamp.
     chosen = {row.red_flag_id for row in rows if row.red_flag_id}
-    ids = [red_flag for red_flag in RED_FLAG_IDS if red_flag in chosen]
+    ids: list[str] = [red_flag for red_flag in RED_FLAG_IDS if red_flag in chosen]
     custom = next(
         (
             cipher.decrypt(row.custom_text_encrypted, purpose=PURPOSE, owner=str(user_id))

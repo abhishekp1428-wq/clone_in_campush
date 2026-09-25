@@ -79,13 +79,15 @@ def test_deployed_environments_require_tls_and_https(env: str) -> None:
 
 
 def test_development_and_local_accept_plain_connections() -> None:
-    real_liveness = {
+    real_providers = {
         "liveness_provider": "aws_rekognition",
         "liveness_region": "ap-south-1",
         "liveness_client_role_arn": TEST_LIVENESS_ROLE_ARN,
+        "media_moderation_provider": "aws_rekognition",
+        "media_moderation_region": "ap-south-1",
     }
     for env in ("local", "development", "test"):
-        assert make_settings(app_env=env, **real_liveness).app_env.value == env
+        assert make_settings(app_env=env, **real_providers).app_env.value == env
 
 
 def test_secrets_are_not_printed() -> None:

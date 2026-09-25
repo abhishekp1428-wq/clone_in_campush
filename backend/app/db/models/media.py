@@ -30,6 +30,8 @@ class MediaAsset(Base):
     __tablename__ = "media_assets"
     __table_args__ = (
         Index("ix_media_assets_owner_id_status", "owner_id", "status"),
+        # The worker's sweep: unused uploads, and deleted assets whose objects remain.
+        Index("ix_media_assets_status_updated_at", "status", "updated_at"),
         CheckConstraint("declared_bytes > 0", name="declared_bytes_positive"),
     )
 
@@ -56,6 +58,8 @@ class MediaAsset(Base):
     uploaded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When a deleted asset's objects were removed from the store.
+    purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at_column()
     updated_at: Mapped[datetime] = updated_at_column()
 

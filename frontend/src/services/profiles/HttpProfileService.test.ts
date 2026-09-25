@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createEmptyOnboardingData, userProfileFrom } from "@/lib/onboarding";
-import { ownProfile } from "@/test/fixtures";
+import { ownProfile, photo } from "@/test/fixtures";
 import { jsonResponse, problemResponse, sentBody, stubApi } from "@/test/http";
 import type { OnboardingData } from "@/types";
 import { HttpProfileService } from "./HttpProfileService";
@@ -29,7 +29,7 @@ function answers(): OnboardingData {
     firstHangout: ["Campus walk"],
     prompt1: { q: "My ideal Sunday is…", a: "Chai." },
     prompt2: { q: "I'm surprisingly good at…", a: "Chess." },
-    photos: ["local-photo:1", "local-photo:2"],
+    photos: [photo("0192f5c0-0000-7000-8000-0000000000b1"), photo("0192f5c0-0000-7000-8000-0000000000b2")],
     bio: "Tea, trees and puns.",
   };
 }
@@ -109,15 +109,14 @@ describe("HttpProfileService", () => {
 });
 
 describe("userProfileFrom", () => {
-  it("builds the app's profile from the server's, with this device's photos", () => {
-    const profile = userProfileFrom(ownProfile({ identity: "self-describe", selfDescription: "Genderfluid" }), [
-      "local-photo:1",
-    ]);
+  it("builds the app's profile from the server's, photos included", () => {
+    const own = ownProfile({ identity: "self-describe", selfDescription: "Genderfluid" });
+    const profile = userProfileFrom(own);
     expect(profile).toMatchObject({
       name: "Aarushi Sharma",
       gender: "Genderfluid",
       college: "MITS Gwalior",
-      photos: ["local-photo:1"],
+      photos: own.photos.map((p) => p.url),
       prompts: [{ q: "My ideal Sunday is…", a: "Chai." }],
       version: 1,
     });

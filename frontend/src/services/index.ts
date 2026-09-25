@@ -11,6 +11,8 @@ import type { DuoSync } from "./duo/DuoSync";
 import { LocalDuoSync } from "./duo/LocalDuoSync";
 import { MockDuoPartnerService } from "./duo/MockDuoPartnerService";
 import { HttpLivenessService } from "./liveness/HttpLivenessService";
+import { HttpMediaService } from "./media/HttpMediaService";
+import type { MediaService } from "./media/MediaService";
 import type { LivenessService } from "./liveness/LivenessService";
 import { MockMovieService } from "./movie/MockMovieService";
 import type { MovieService } from "./movie/MovieService";
@@ -18,8 +20,6 @@ import { MockMusicService } from "./music/MockMusicService";
 import type { MusicService } from "./music/MusicService";
 import { HttpOtpService } from "./otp/HttpOtpService";
 import type { OtpService } from "./otp/OtpService";
-import { LocalPhotoStore } from "./photos/LocalPhotoStore";
-import type { PhotoStore } from "./photos/PhotoStore";
 import type { ProfileRepository } from "./profiles/ProfileRepository";
 import { LocalProfileRepository } from "./profiles/LocalProfileRepository";
 import { HttpProfileService } from "./profiles/HttpProfileService";
@@ -41,7 +41,8 @@ export const duoPartnerService: DuoPartnerService = new MockDuoPartnerService();
 export const duoSync: DuoSync = new LocalDuoSync();
 export const musicService: MusicService = new MockMusicService();
 export const movieService: MovieService = new MockMovieService();
-export const photoStore: PhotoStore = new LocalPhotoStore();
+/** Photo uploads and the profile's photos (server and object storage). */
+export const mediaService: MediaService = new HttpMediaService();
 
 const localConfessions = new LocalConfessionService();
 /** The campus confessions wall (this device's side of it, for now). */

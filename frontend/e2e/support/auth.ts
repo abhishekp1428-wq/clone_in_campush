@@ -1,5 +1,6 @@
 // Helpers for the sign-in specs: unique addresses and reading codes from Mailpit.
 import { expect, type Page } from "@playwright/test";
+import { giveProfilePhotos } from "./photos";
 
 const MAILPIT_API = process.env.E2E_MAILPIT_API ?? "http://localhost:8025/api/v1";
 
@@ -77,11 +78,12 @@ export async function passHumanCheck(page: Page): Promise<void> {
 }
 
 /**
- * Finishes onboarding through the API (for specs about something else; the
- * onboarding spec answers every question through the UI). Reload afterwards so
- * the app picks the profile up.
+ * Finishes onboarding through the API, two real photos included (for specs
+ * about something else; the onboarding spec answers every question through the
+ * UI). Reload afterwards so the app picks the profile up.
  */
 export async function createProfile(page: Page, username: string): Promise<void> {
+  await giveProfilePhotos(page, 2);
   const status = await page.evaluate(async (handle) => {
     const response = await fetch("/v1/profile/onboarding/complete", {
       method: "POST",

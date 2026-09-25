@@ -1,6 +1,6 @@
 # Continuous integration: every push and pull request runs the same checks that
-# gate each phase locally. No secrets are needed; the database and Valkey run
-# as service containers.
+# gate each phase locally. No secrets are needed; the database, Valkey, Mailpit
+# and the S3-compatible object store run as service containers.
 name: ci
 
 on:
@@ -38,9 +38,22 @@ jobs:
         options: >-
           --health-cmd "valkey-cli ping"
           --health-interval 5s --health-timeout 3s --health-retries 20
+      # Real SMTP delivery for the email transport tests.
+      mailpit:
+        image: axllent/mailpit:v1.31.2
+        ports: ["1025:1025", "8025:8025"]
+      # The S3-compatible store from docker-compose.yml (photos, Phase 8).
+      object-storage:
+        image: rustfs/rustfs:latest
+        env:
+          RUSTFS_ACCESS_KEY: campus-crush-local
+          RUSTFS_SECRET_KEY: campus-crush-local-only
+          RUSTFS_VOLUMES: /data
+        ports: ["9000:9000"]
     env:
       TEST_DATABASE_URL: postgresql+asyncpg://campus_crush:campus_crush_local_only@localhost:5432/campus_crush_test
       TEST_REDIS_URL: redis://localhost:6379/15
+      TEST_S3_ENDPOINT: http://127.0.0.1:9000
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -48,6 +61,13 @@ jobs:
           version: "0.11.6"
       - name: Install Python 3.11.9 and dependencies
         run: uv sync --frozen --python 3.11.9
+      - name: Wait for the object store
+        run: |
+          for i in $(seq 1 30); do
+            curl -s -o /dev/null http://127.0.0.1:9000/ && exit 0
+            sleep 2
+          done
+          echo "object store did not start" && exit 1
       - name: Lint
         run: uv run ruff check .
       - name: Format
@@ -83,7 +103,7 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  # Browser tests against the real API, database, Valkey and email (Mailpit).
+  # Browser tests against the real API, database, Valkey, email (Mailpit) and photos (RustFS).
   e2e:
     runs-on: ubuntu-24.04
     needs: [backend, frontend]
@@ -107,6 +127,14 @@ jobs:
       mailpit:
         image: axllent/mailpit:v1.31.2
         ports: ["1025:1025", "8025:8025"]
+      # The S3-compatible store from docker-compose.yml (photos, Phase 8).
+      object-storage:
+        image: rustfs/rustfs:latest
+        env:
+          RUSTFS_ACCESS_KEY: campus-crush-local
+          RUSTFS_SECRET_KEY: campus-crush-local-only
+          RUSTFS_VOLUMES: /data
+        ports: ["9000:9000"]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -115,6 +143,13 @@ jobs:
       - name: Install the API (Python 3.11.9)
         working-directory: backend
         run: uv sync --frozen --python 3.11.9
+      - name: Wait for the object store
+        run: |
+          for i in $(seq 1 30); do
+            curl -s -o /dev/null http://127.0.0.1:9000/ && exit 0
+            sleep 2
+          done
+          echo "object store did not start" && exit 1
       - uses: actions/setup-node@v4
         with:
           node-version: "24"

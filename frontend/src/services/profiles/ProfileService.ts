@@ -8,7 +8,7 @@ export type OwnProfile = components["schemas"]["OwnProfileResponse"];
 export interface OnboardingProgress {
   phase: OnboardingDraftPhase;
   stepIndex: number;
-  /** Answers so far (without photos, which stay on the device until Phase 8, and without the college, which is the verified one). */
+  /** Answers so far (without photos, which are the profile's photos on the server, and without the college, which is the verified one). */
   data: Omit<OnboardingData, "photos" | "college">;
   /** False when nothing was saved yet: then `data` holds no answers at all. */
   saved: boolean;

@@ -1,7 +1,8 @@
 import { defineConfig } from "@playwright/test";
 
-// Browser tests against the real stack: the FastAPI app (its own database and
-// Redis db), the Vite dev server proxying /v1 to it, and Mailpit for email.
+// Browser tests against the real stack: the FastAPI app (its own database,
+// Redis db and photo bucket), the Vite dev server proxying /v1 to it, Mailpit
+// for email and the docker compose object store (RustFS) for photos.
 // Needs `docker compose up -d` in backend/. See docs/production/phase-04/TESTING.md.
 
 const API_PORT = 8010;
@@ -54,6 +55,14 @@ export default defineConfig({
         AUTH_OTP_IP_LIMIT: "1000",
         AUTH_VERIFY_IP_LIMIT: "1000",
         GOOGLE_CLIENT_ID: "",
+        // Photos: the browser uploads to and loads from the local store directly.
+        MEDIA_BUCKET: "campus-crush-media-e2e",
+        MEDIA_REGION: "us-east-1",
+        MEDIA_S3_ENDPOINT_URL: process.env.E2E_S3_ENDPOINT ?? "http://127.0.0.1:9000",
+        MEDIA_ACCESS_KEY_ID: "campus-crush-local",
+        MEDIA_SECRET_ACCESS_KEY: "campus-crush-local-only",
+        MEDIA_MODERATION_PROVIDER: "local_dev",
+        MEDIA_WORKER: "embedded",
         LOG_LEVEL: "WARNING",
       },
     },

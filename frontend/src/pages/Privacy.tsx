@@ -18,15 +18,15 @@ export default function Privacy() {
       <DocSection title="Where your information lives">
         <p>
           Your account and profile are kept on the Campus Crush server: your college email, which
-          college it proved, whether you passed the live check, your profile answers, and the
-          sign-in sessions of your devices. Your red flags are stored encrypted and only ever
-          shown to you.
+          college it proved, whether you passed the live check, your profile answers and photos,
+          and the sign-in sessions of your devices. Your red flags are stored encrypted and only
+          ever shown to you.
         </p>
         <p>
-          A few things are still saved only in this browser, on this device, for now: your
-          photos, your likes and passes, your matches and Duos, and your confessions. Logging in
-          on another phone brings your profile back but not those, and clearing this browser's
-          site data erases them.
+          A few things are still saved only in this browser, on this device, for now: your likes
+          and passes, your matches and Duos, and your confessions. Logging in on another phone
+          brings your profile back but not those, and clearing this browser's site data erases
+          them.
         </p>
       </DocSection>
 
@@ -68,9 +68,19 @@ export default function Privacy() {
 
       <DocSection title="Photos">
         <p>
-          Photos you upload stay in this browser. The demo photos on bundled profiles load from
-          public photo services (pravatar.cc and picsum.photos), which see an ordinary request
-          from your browser, like any website would.
+          Photos you upload are stored privately with Amazon Web Services, not on a public page.
+          Before a photo goes on your profile, Campus Crush makes a fresh copy of it without its
+          hidden details (location, camera, date), and an automated check looks for content our
+          guidelines don't allow. Only signed-in, verified students can see profile photos, through
+          links that stop working after an hour.
+        </p>
+        <p>
+          Removing a photo deletes it. Photos you upload but never put on your profile are deleted
+          after a day.
+        </p>
+        <p>
+          The demo photos on bundled profiles load from public photo services (pravatar.cc and
+          picsum.photos), which see an ordinary request from your browser, like any website would.
         </p>
       </DocSection>
 

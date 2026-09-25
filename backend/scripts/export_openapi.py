@@ -28,6 +28,7 @@ def main() -> None:
         "redis_url": "redis://localhost:6379/0",
         "auth_secret": "schema-generation-only-placeholder-0000",  # not a secret
         "field_encryption_keys": "s1:schema-generation-only-placeholder-00000000",
+        "media_bucket": "campus-crush-media-schema",
         "google_client_id": "schema.apps.googleusercontent.com",
         "log_level": "WARNING",
     }

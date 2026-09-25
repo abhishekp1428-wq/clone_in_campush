@@ -1,4 +1,5 @@
-// Remote demo photos used by the prototype in place of real uploads.
+// Remote demo photos for the bundled sample profiles (Discover until Phase 9,
+// and the landing page). A student's own photos are always their uploads.
 // Every <img> that shows one of these renders through SafeImage, which swaps in
 // FALLBACK_PHOTO when the remote host can't be reached.
 
@@ -11,37 +12,6 @@ export const facePhoto = (image: number) => pravatar(image);
 /** A lifestyle photo for mock profiles. */
 export const lifestylePhoto = (seed: string) => picsum(`lumi-${seed}`, 820, 1040);
 
-// Faces here are never a bundled student's own face (see data/profiles.ts), so
-// nobody who adds a demo photo ends up wearing someone else's.
-
-/** Photos the onboarding "Add" button picks from, in order. */
-export const DEMO_PHOTO_POOL = [
-  pravatar(68),
-  pravatar(36),
-  pravatar(57),
-  pravatar(56),
-  picsum("campus-me-a", 820, 1040),
-  picsum("campus-me-b", 820, 1040),
-  picsum("campus-me-c", 820, 1040),
-  picsum("campus-me-d", 820, 1040),
-] as const;
-
-/** Once the pool is used up, onboarding adds a freshly seeded photo. */
-export const generatedDemoPhoto = () =>
-  picsum(`me-${Date.now()}`, 820, 1040);
-
-/** Photos Edit profile's "Add" button cycles through. */
-export const PROFILE_PHOTO_CHOICES = [
-  pravatar(68),
-  pravatar(36),
-  picsum("lumi-me-a", 820, 1040),
-  picsum("lumi-me-b", 820, 1040),
-  picsum("lumi-me-c", 820, 1040),
-  picsum("lumi-me-d", 820, 1040),
-] as const;
-
-/** Shown by the profile preview before any photo has been added. */
-export const PREVIEW_PLACEHOLDER_PHOTO = picsum("profile-preview", 820, 1040);
 
 /**
  * Local stand-in for any photo that fails to load (offline, blocked host,

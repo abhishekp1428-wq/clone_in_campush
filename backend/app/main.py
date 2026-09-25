@@ -11,8 +11,9 @@ and Redis connection pools (closed on shutdown for a graceful exit).
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 from starlette.middleware.cors import CORSMiddleware
@@ -32,14 +33,19 @@ from app.core.request_context import REQUEST_ID_HEADER
 from app.db.database import Database
 from app.infra.email import build_email_sender
 from app.infra.redis import RedisProvider
+from app.infra.storage import ObjectStorage
 from app.modules.auth.google import GoogleTokenVerifier
 from app.modules.auth.otp import OtpService
 from app.modules.health.router import router as health_router
+from app.modules.media.moderation import build_moderation_provider
+from app.modules.media.service import MediaUrls
+from app.modules.media.worker import MediaProcessor
 from app.modules.verification.providers import build_liveness_provider
 
 log = get_logger(__name__)
 
 DOCS_URL = "/docs"
+WORKER_STOP_SECONDS = 20.0
 REDOC_URL = "/redoc"
 OPENAPI_URL = "/openapi.json"
 
@@ -65,11 +71,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         app.state.liveness_provider = build_liveness_provider(settings)
         app.state.field_cipher = FieldCipher(settings.field_keyring)
+        app.state.media_storage = ObjectStorage(settings)
+        app.state.media_urls = MediaUrls(
+            app.state.media_storage, app.state.redis.client, settings.media_view_url_ttl_seconds
+        )
+        app.state.media_processor = MediaProcessor(
+            app.state.db,
+            app.state.media_storage,
+            build_moderation_provider(settings),
+            settings,
+        )
+        worker: asyncio.Task[None] | None = None
+        if settings.media_worker == "embedded":
+            worker = asyncio.create_task(app.state.media_processor.run())
         log.info("startup", **settings.safe_summary())
         try:
             yield
         finally:
             log.info("shutdown_started")
+            if worker is not None:
+                # Let a photo being processed finish; its job is retried if it can't.
+                app.state.media_processor.stop()
+                try:
+                    await asyncio.wait_for(worker, WORKER_STOP_SECONDS)
+                except TimeoutError:
+                    worker.cancel()
+                    with suppress(asyncio.CancelledError):
+                        await worker
             await app.state.redis.close()
             await app.state.db.dispose()
             log.info("shutdown_complete")

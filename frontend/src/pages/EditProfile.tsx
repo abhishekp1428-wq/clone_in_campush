@@ -20,6 +20,7 @@ import {
   MULTI_SELECT_STEPS,
   ONBOARDING_INTERESTS,
   ONBOARDING_VIBES,
+  PHOTO_LIMITS,
   PROGRAMS,
   PROMPT_SET_1,
   PROMPT_SET_2,
@@ -27,13 +28,12 @@ import {
   YEARS,
   type CustomAnswerCopy,
 } from "@/config/onboarding";
-import { PROFILE_PHOTO_CHOICES } from "@/data/demoPhotos";
 import { useCustomOptions } from "@/hooks/useCustomOptions";
 import { cleanCustomAnswer, toPromptQuestion } from "@/lib/customAnswers";
 import { sanitizeCity, sanitizeDisplayName } from "@/lib/onboarding";
 import { describeError, isApiError } from "@/services/api";
 import { useApp } from "@/state/useApp";
-import type { Prompt, UserProfile } from "@/types";
+import type { ProfilePhoto, Prompt, UserProfile } from "@/types";
 
 // Edit profile uses the same answer lists as onboarding, so Discover, Duo and
 // shared context always compare like with like.
@@ -65,6 +65,18 @@ function tidyPrompts(prompts: readonly Prompt[]): Prompt[] {
     return q ? [{ q: toPromptQuestion(q), a: prompt.a }] : [];
   });
 }
+
+/** The photo list was refused (a photo gone, too few, still processing). */
+const PHOTO_PROBLEMS: readonly string[] = [
+  "photos_minimum",
+  "photos_maximum",
+  "photos_duplicate",
+  "photo_not_found",
+  "photo_not_ready",
+];
+
+const sameOrder = (a: readonly ProfilePhoto[], b: readonly ProfilePhoto[]) =>
+  a.length === b.length && a.every((photo, i) => photo.id === b[i]?.id);
 
 const SECTION_HEADING =
   "text-xs font-semibold uppercase tracking-wider text-muted-foreground";
@@ -121,8 +133,11 @@ function PillChoices({
 export default function EditProfile() {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { currentUser, saveProfile, setProfilePhotos } = useApp();
+  const { currentUser, saveProfile, profilePhotos, saveProfilePhotos } = useApp();
   const [form, setForm] = useState<UserProfile | null>(currentUser);
+  // Photos upload straight away but only replace the profile's on Save.
+  const [photos, setPhotos] = useState<ProfilePhoto[]>(() => [...profilePhotos]);
+  const [photosBusy, setPhotosBusy] = useState(false);
   /** True while the username is being checked, or is taken. */
   const [usernameBlocked, setUsernameBlocked] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -149,12 +164,16 @@ export default function EditProfile() {
       ),
     });
 
-  /** The server checks every change; photos stay on this device until Phase 8. */
+  const tooFewPhotos = photos.length < PHOTO_LIMITS.min;
+
+  /** The server checks every change: the photos first, then the answers. */
   const save = async () => {
-    if (saving) return;
+    if (saving || photosBusy || tooFewPhotos) return;
     setSaving(true);
     try {
-      setProfilePhotos(form.photos);
+      if (!sameOrder(photos, profilePhotos)) {
+        await saveProfilePhotos(photos.map((photo) => photo.id));
+      }
       await saveProfile({
         name: form.name,
         username: form.username,
@@ -182,7 +201,9 @@ export default function EditProfile() {
       toast({ title: "Profile updated", description: "Your changes are saved." });
       navigate(ROUTES.profile);
     } catch (error) {
-      if (isApiError(error) && error.code === "profile_invalid") {
+      if (isApiError(error) && PHOTO_PROBLEMS.includes(error.code)) {
+        toast({ title: "Your photos need another look", description: error.message });
+      } else if (isApiError(error) && error.code === "profile_invalid") {
         toast({
           title: "Some changes need another look",
           description: Object.values(error.fields)[0] ?? describeError(error),
@@ -219,7 +240,12 @@ export default function EditProfile() {
           type="button"
           onClick={() => void save()}
           disabled={
-            saving || usernameBlocked || form.name.trim().length < 2 || form.city.trim().length < 2
+            saving ||
+            photosBusy ||
+            tooFewPhotos ||
+            usernameBlocked ||
+            form.name.trim().length < 2 ||
+            form.city.trim().length < 2
           }
           aria-busy={saving}
           className="flex items-center gap-1.5 rounded-full bg-foreground px-4 py-2 text-sm font-semibold text-background transition-opacity tap disabled:opacity-40"
@@ -233,11 +259,16 @@ export default function EditProfile() {
         {/* Photos */}
         <h2 className={SECTION_HEADING}>Photos</h2>
         <PhotoGrid
-          photos={form.photos}
-          onChange={(photos) => set({ photos })}
-          pool={PROFILE_PHOTO_CHOICES}
+          photos={photos}
+          onChange={setPhotos}
+          onBusyChange={setPhotosBusy}
           className="mt-3"
         />
+        {tooFewPhotos && (
+          <p className="mt-3 text-xs text-muted-foreground">
+            Keep at least {PHOTO_LIMITS.min} photos on your profile.
+          </p>
+        )}
 
         {/* Bio */}
         <h2 className={`mt-6 ${SECTION_HEADING}`}>Bio</h2>
@@ -503,7 +534,7 @@ export default function EditProfile() {
         <button
           type="button"
           onClick={() => void save()}
-          disabled={saving}
+          disabled={saving || photosBusy || tooFewPhotos}
           aria-busy={saving}
           className="mt-8 mb-10 flex w-full items-center justify-center gap-2 rounded-full bg-foreground py-4 text-sm font-semibold text-background tap disabled:opacity-70"
         >

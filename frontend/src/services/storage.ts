@@ -6,8 +6,6 @@
 export const STORAGE_KEYS = {
   appState: "campus_crush_state_v1",
   onboardingDraft: "campus_crush_onboarding_draft_v1",
-  /** Photos uploaded from this device, kept apart so the app state stays small. */
-  photos: "campus_crush_photos_v1",
   /** This device's side of the confessions wall: its posts, loves and reports. */
   confessions: "campus_crush_confessions_v1",
 } as const;
@@ -21,6 +19,8 @@ const RETIRED_KEYS = [
   "campus_crush_accounts_v1",
   STORAGE_KEYS.appState,
   STORAGE_KEYS.onboardingDraft,
+  // Photos kept in the browser before Phase 8 moved them to the server.
+  "campus_crush_photos_v1",
 ] as const;
 
 /** Per-student keys retired since: onboarding drafts moved to the server in Phase 7. */

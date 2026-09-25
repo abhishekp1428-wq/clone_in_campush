@@ -1,8 +1,10 @@
 """Runs the API for the browser end-to-end tests (started by Playwright).
 
-Uses its own database (``campus_crush_e2e``) and Redis logical database 14, so
+Uses its own database (``campus_crush_e2e``), Redis logical database 14 and
+photo bucket (``campus-crush-media-e2e`` in the docker compose store), so
 browser tests never touch development data. Before serving it migrates the
-database to head and clears the rate-limit counters in its Redis database.
+database to head, clears the rate-limit counters in its Redis database, and
+creates the bucket with its CORS and lifecycle rules.
 
     DATABASE_URL=... REDIS_URL=.../14 python scripts/serve_e2e.py --port 8010
 """
@@ -10,6 +12,7 @@ database to head and clears the rate-limit counters in its Redis database.
 from __future__ import annotations
 
 import argparse
+import asyncio
 import subprocess
 import sys
 from pathlib import Path
@@ -21,9 +24,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from app.core.config import load_settings  # noqa: E402
+from app.infra.storage import ObjectStorage  # noqa: E402
 
 E2E_DATABASE = "campus_crush_e2e"
 E2E_REDIS_DB = "/14"
+E2E_BUCKET = "campus-crush-media-e2e"
 
 
 def main() -> None:
@@ -39,6 +44,8 @@ def main() -> None:
         sys.exit(f"refusing to run: DATABASE_URL must point at {E2E_DATABASE}")
     if not redis_url.endswith(E2E_REDIS_DB):
         sys.exit(f"refusing to run: REDIS_URL must use Redis database {E2E_REDIS_DB[1:]}")
+    if settings.media_bucket != E2E_BUCKET or not settings.media_s3_endpoint_url:
+        sys.exit(f"refusing to run: MEDIA_BUCKET must be {E2E_BUCKET} in the local store")
 
     subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=ROOT, check=True)
     client = redis.Redis.from_url(redis_url)
@@ -46,6 +53,7 @@ def main() -> None:
         client.flushdb()
     finally:
         client.close()
+    asyncio.run(ObjectStorage(settings).configure_local_bucket(settings.cors_allowed_origins))
 
     uvicorn.run(
         "app.main:create_app",

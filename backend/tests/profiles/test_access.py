@@ -64,7 +64,7 @@ async def test_public_profiles_hide_private_and_personal_fields(auth: AuthHarnes
     assert set(public) == {
         "username", "name", "age", "college", "program", "year", "city", "campusLocation",
         "intention", "customIntention", "interests", "vibes", "campusRhythm", "firstHangout",
-        "prompts", "bio", "verified",
+        "prompts", "bio", "photos", "verified",
     }  # fmt: skip
     body = response.text
     for secret in (*RED_FLAG_WORDS, "birthDate", "email", "@example.edu", "identity"):

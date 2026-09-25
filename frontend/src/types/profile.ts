@@ -2,6 +2,18 @@ import type { IntentId } from "./onboarding";
 
 export type ProfileId = string;
 
+/**
+ * One of the student's own processed photos, from the server. The URLs are
+ * signed and expire; the app re-reads the profile before they do.
+ */
+export interface ProfilePhoto {
+  id: string;
+  url: string;
+  thumbnailUrl: string;
+  width: number;
+  height: number;
+}
+
 /** A question/answer pair shown on a profile ("My ideal Sunday is…"). */
 export interface Prompt {
   q: string;

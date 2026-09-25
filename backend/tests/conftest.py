@@ -39,6 +39,11 @@ TEST_SMTP_PORT = int(os.environ.get("TEST_SMTP_PORT", "1025"))
 TEST_MAILPIT_API = os.environ.get("TEST_MAILPIT_API", "http://localhost:8025/api/v1")
 TEST_LIVENESS_ROLE_ARN = "arn:aws:iam::123456789012:role/campus-crush-liveness-client"
 TEST_FIELD_KEYS = "t1:test-only-field-encryption-key-0123456789abcdef"
+# The docker compose object store (RustFS); tests use their own bucket.
+TEST_S3_ENDPOINT = os.environ.get("TEST_S3_ENDPOINT", "http://127.0.0.1:9000")
+TEST_MEDIA_BUCKET = "campus-crush-media-test"
+TEST_S3_ACCESS_KEY = "campus-crush-local"
+TEST_S3_SECRET_KEY = "campus-crush-local-only"
 
 # Nothing in the process environment may leak into test settings.
 for _name in list(os.environ):
@@ -51,7 +56,7 @@ for _name in list(os.environ):
         "FIELD_ENCRYPTION_KEYS",
         "GOOGLE_CLIENT_ID",
         "EMAIL_TRANSPORT",
-    }:
+    } or _name.upper().startswith("MEDIA_"):
         del os.environ[_name]
 
 
@@ -70,6 +75,13 @@ def deployed_overrides(env: str = "production") -> dict[str, Any]:
         "liveness_region": "ap-south-1",
         "liveness_client_role_arn": TEST_LIVENESS_ROLE_ARN,
         "field_encryption_keys": "k1:Qm9vc3RlZC1yYW5kb20ta2V5LW1hdGVyaWFsLWZvci1wcm9kdWN0aW9u",
+        "media_bucket": f"campus-crush-media-{env}",
+        "media_region": "ap-south-1",
+        "media_s3_endpoint_url": None,
+        "media_access_key_id": None,
+        "media_secret_access_key": None,
+        "media_moderation_provider": "aws_rekognition",
+        "media_moderation_region": "ap-south-1",
     }
 
 
@@ -85,6 +97,13 @@ def make_settings(**overrides: Any) -> Settings:
         "field_encryption_keys": TEST_FIELD_KEYS,
         "smtp_host": TEST_SMTP_HOST,
         "smtp_port": TEST_SMTP_PORT,
+        "media_bucket": TEST_MEDIA_BUCKET,
+        "media_region": "us-east-1",
+        "media_s3_endpoint_url": TEST_S3_ENDPOINT,
+        "media_access_key_id": TEST_S3_ACCESS_KEY,
+        "media_secret_access_key": TEST_S3_SECRET_KEY,
+        # Tests drive processing themselves (MediaProcessor.drain) for determinism.
+        "media_worker": "external",
     }
     values.update(overrides)
     return Settings(_env_file=None, **values)
@@ -123,6 +142,17 @@ async def migrated_database() -> str:
     await run_alembic(TEST_DATABASE_URL, "downgrade", "base")
     await run_alembic(TEST_DATABASE_URL, "upgrade", "head")
     return TEST_DATABASE_URL
+
+
+@pytest.fixture(scope="session")
+async def media_bucket() -> str:
+    """The test bucket in the docker compose object store, created once per
+    session with the same CORS and lifecycle rules production gets."""
+    from app.infra.storage import ObjectStorage
+
+    settings = make_settings()
+    await ObjectStorage(settings).configure_local_bucket(settings.cors_allowed_origins)
+    return settings.media_bucket
 
 
 @pytest.fixture

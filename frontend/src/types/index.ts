@@ -74,5 +74,5 @@ export type {
   GenderPreference,
   NotificationSettings,
 } from "./preferences";
-export type { DiscoveryProfile, ProfileId, Prompt } from "./profile";
+export type { DiscoveryProfile, ProfileId, ProfilePhoto, Prompt } from "./profile";
 export type { UserProfile } from "./user";

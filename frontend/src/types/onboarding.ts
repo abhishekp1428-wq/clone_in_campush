@@ -1,4 +1,4 @@
-import type { Prompt } from "./profile";
+import type { ProfilePhoto, Prompt } from "./profile";
 
 export type OnboardingStepKey =
   | "name"
@@ -99,7 +99,8 @@ export interface OnboardingData {
   firstHangout: string[];
   prompt1: Prompt;
   prompt2: Prompt;
-  photos: string[];
+  /** Processed on the server, in order; the first is the main photo. */
+  photos: ProfilePhoto[];
   bio: string;
 }
 

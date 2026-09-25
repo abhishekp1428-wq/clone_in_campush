@@ -19,6 +19,8 @@ from app.db.enums import SelectionCategory
 from app.db.models import College
 from app.modules.auth.deps import IpHashDep, RateLimiterDep
 from app.modules.colleges.schemas import CollegeSummary
+from app.modules.media.deps import MediaUrlsDep
+from app.modules.media.schemas import PhotoOut
 from app.modules.profiles import onboarding_service, private_service
 from app.modules.profiles.rules import Problems, check_red_flags
 from app.modules.profiles.schemas import (
@@ -77,7 +79,9 @@ def _prompts(bundle: ProfileBundle) -> list[PromptOut]:
     ]
 
 
-def own_response(bundle: ProfileBundle, college: College) -> OwnProfileResponse:
+def own_response(
+    bundle: ProfileBundle, college: College, photos: list[PhotoOut]
+) -> OwnProfileResponse:
     profile = bundle.profile
     intention, custom = _intent(bundle)
     if profile.onboarding_completed_at is None:  # load_bundle only returns finished profiles
@@ -104,6 +108,7 @@ def own_response(bundle: ProfileBundle, college: College) -> OwnProfileResponse:
         first_hangout=bundle.values(SelectionCategory.HANGOUT),
         prompts=_prompts(bundle),
         bio=profile.bio,
+        photos=photos,
         completeness=profile.completeness,
         onboarding_completed_at=profile.onboarding_completed_at,
         version=profile.version,
@@ -111,7 +116,7 @@ def own_response(bundle: ProfileBundle, college: College) -> OwnProfileResponse:
 
 
 def public_response(
-    bundle: ProfileBundle, college: College, verified: bool
+    bundle: ProfileBundle, college: College, verified: bool, photos: list[PhotoOut]
 ) -> PublicProfileResponse:
     profile = bundle.profile
     intention, custom = _intent(bundle)
@@ -132,6 +137,7 @@ def public_response(
         first_hangout=bundle.values(SelectionCategory.HANGOUT),
         prompts=_prompts(bundle),
         bio=profile.bio,
+        photos=photos,
         verified=verified,
     )
 
@@ -187,20 +193,23 @@ async def finish_onboarding(
     db: SessionDep,
     cipher: FieldCipherDep,
     ip_hash: IpHashDep,
+    urls: MediaUrlsDep,
 ) -> OwnProfileResponse:
     bundle = await complete_onboarding(db, cipher, student.user.id, body, ip_hash)
-    return own_response(bundle, student.college)
+    return own_response(bundle, student.college, await urls.photos(bundle.photos))
 
 
 # --- own profile ---------------------------------------------------------------------------------
 
 
 @router.get("/profile/me", response_model=OwnProfileResponse, summary="The student's own profile")
-async def get_own_profile(student: CurrentStudentDep, db: SessionDep) -> OwnProfileResponse:
+async def get_own_profile(
+    student: CurrentStudentDep, db: SessionDep, urls: MediaUrlsDep
+) -> OwnProfileResponse:
     bundle = await load_bundle(db, student.user.id)
     if bundle is None:
         raise profile_not_found()
-    return own_response(bundle, student.college)
+    return own_response(bundle, student.college, await urls.photos(bundle.photos))
 
 
 @router.patch(
@@ -209,10 +218,14 @@ async def get_own_profile(student: CurrentStudentDep, db: SessionDep) -> OwnProf
     summary="Edit profile (send the version you read; 409 if it changed meanwhile)",
 )
 async def update_own_profile(
-    body: ProfileEdit, student: CurrentStudentDep, db: SessionDep, ip_hash: IpHashDep
+    body: ProfileEdit,
+    student: CurrentStudentDep,
+    db: SessionDep,
+    ip_hash: IpHashDep,
+    urls: MediaUrlsDep,
 ) -> OwnProfileResponse:
     bundle = await edit_profile(db, student.user.id, body, ip_hash)
-    return own_response(bundle, student.college)
+    return own_response(bundle, student.college, await urls.photos(bundle.photos))
 
 
 @router.get(
@@ -279,7 +292,8 @@ async def usernames_availability(
     summary="Another student's public profile (never private preferences)",
 )
 async def get_public_profile(
-    username: str, student: CurrentStudentDep, db: SessionDep
+    username: str, student: CurrentStudentDep, db: SessionDep, urls: MediaUrlsDep
 ) -> PublicProfileResponse:
     view = await public_profile(db, student.user.id, username)
-    return public_response(view.bundle, view.college, view.verified)
+    photos = await urls.photos(view.bundle.photos)
+    return public_response(view.bundle, view.college, view.verified, photos)

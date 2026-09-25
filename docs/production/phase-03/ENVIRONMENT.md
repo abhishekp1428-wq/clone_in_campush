@@ -94,7 +94,24 @@ Legend: **R** = required, **S** = secret (AWS Secrets Manager in staging/product
 |---|---|---|---|---|
 | `FIELD_ENCRYPTION_KEYS` | ✔ | ✔ | — | `id:secret` pairs, comma-separated, first one active; each secret ≥ 32 characters (deployed: ≥ 43 random, no placeholder markers). Encrypts red flags in own words and onboarding drafts (MW-021) |
 
-*(Phases 8–10 add their groups below.)*
+### Media (P8)
+
+| Variable | R | S | Default | Rules |
+|---|---|---|---|---|
+| `MEDIA_BUCKET` | ✔ | | — | The environment's private photo bucket (a valid S3 name); staging/production may not use a name containing `local` (MW-022) |
+| `MEDIA_REGION` | | | `ap-south-1` | The bucket's region (`us-east-1` for the local store) |
+| `MEDIA_S3_ENDPOINT_URL` | | | empty (Amazon S3) | **Local only**: the docker compose store, `http://localhost:9000`. Refused in staging/production |
+| `MEDIA_ACCESS_KEY_ID` / `MEDIA_SECRET_ACCESS_KEY` | | local only | empty | **Local only**, with `MEDIA_S3_ENDPOINT_URL` (the compose store's keys). Refused without it: in AWS the task role signs (MW-023) |
+| `MEDIA_MAX_UPLOAD_BYTES` | | | `26214400` (25 MB) | 1–50 MB; the app's own limit |
+| `MEDIA_UPLOAD_URL_TTL_SECONDS` | | | `600` | 60–3600; how long an upload form works |
+| `MEDIA_VIEW_URL_TTL_SECONDS` | | | `3600` | 300–43200; viewing URLs are reused for half of it |
+| `MEDIA_UPLOAD_DAILY_LIMIT` | | | `60` | Uploads a student may start per day |
+| `MEDIA_MODERATION_PROVIDER` | ✔ deployed | | `local_dev` | `aws_rekognition` or `local_dev`; **`local_dev` is refused outside `local` and `test`** |
+| `MEDIA_MODERATION_REGION` | with Rekognition | | empty | Where `DetectModerationLabels` runs, e.g. `ap-south-1` |
+| `MEDIA_MODERATION_MIN_CONFIDENCE` | | | `80` | 50–100 (MW-024) |
+| `MEDIA_WORKER` | | | `embedded` | `embedded` (the API processes photos) or `external` (a separate `python -m app.worker` service does, MW-026) |
+
+*(Phases 9–10 add their groups below.)*
 
 ## Frontend (build time, all public)
 
@@ -113,4 +130,5 @@ Legend: **R** = required, **S** = secret (AWS Secrets Manager in staging/product
 | `TEST_MAILPIT_API` | `http://localhost:8025/api/v1` |
 | `E2E_DATABASE_URL` | local `campus_crush_e2e` (Playwright's API) |
 | `E2E_REDIS_URL` | `redis://localhost:6379/14` |
+| `TEST_S3_ENDPOINT` / `E2E_S3_ENDPOINT` | `http://127.0.0.1:9000` (the compose store; buckets `campus-crush-media-test` / `-e2e`) |
 | `E2E_MAILPIT_API` | `http://localhost:8025/api/v1` |

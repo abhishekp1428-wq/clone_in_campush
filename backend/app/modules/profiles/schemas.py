@@ -20,6 +20,7 @@ from pydantic import Field
 from app.core.schemas import ApiModel
 from app.db.enums import Identity
 from app.modules.colleges.schemas import CollegeSummary
+from app.modules.media.schemas import PhotoOut
 
 IntentValue = Literal[
     "something_real",
@@ -49,8 +50,9 @@ _List = list[str]
 
 
 class ProfileAnswers(ApiModel):
-    """Everything onboarding asks, except photos (Phase 8) and the college
-    (which is the verified membership, never an answer)."""
+    """Everything onboarding asks, except photos (uploaded and ordered through
+    /v1/profile/me/photos; completion needs at least two) and the college (the
+    verified membership, never an answer)."""
 
     name: str = Field(max_length=200)
     username: str = Field(max_length=40)
@@ -119,6 +121,8 @@ class OwnProfileResponse(ApiModel):
     first_hangout: _List
     prompts: list[PromptOut]
     bio: str
+    # Processed photos in order; the first is the main photo.
+    photos: list[PhotoOut]
     completeness: int
     onboarding_completed_at: datetime
     version: int
@@ -141,6 +145,7 @@ class PublicProfileResponse(ApiModel):
     first_hangout: _List
     prompts: list[PromptOut]
     bio: str
+    photos: list[PhotoOut]
     # College email and live check both passed.
     verified: bool
 

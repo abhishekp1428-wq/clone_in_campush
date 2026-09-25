@@ -1,0 +1,50 @@
+"""The photo processing worker as its own process.
+
+    python -m app.worker
+
+Use it when the API runs with ``MEDIA_WORKER=external`` (a separate ECS
+service, scaled on its own). It reads the same configuration as the API and
+stops cleanly on SIGTERM/SIGINT: the photo in progress finishes first.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import signal
+import sys
+from contextlib import suppress
+
+from app.core.config import load_settings
+from app.core.logging import configure_logging
+from app.db.database import Database
+from app.infra.storage import ObjectStorage
+from app.modules.media.moderation import build_moderation_provider
+from app.modules.media.worker import MediaProcessor
+
+
+async def main() -> int:
+    settings = load_settings()
+    configure_logging(
+        level=settings.log_level,
+        fmt=settings.effective_log_format,
+        app_name=f"{settings.app_name}-worker",
+        environment=settings.app_env.value,
+    )
+    database = Database(settings)
+    processor = MediaProcessor(
+        database, ObjectStorage(settings), build_moderation_provider(settings), settings
+    )
+    loop = asyncio.get_running_loop()
+    for signum in (signal.SIGTERM, signal.SIGINT):
+        # Not on Windows, where Ctrl+C ends the run instead.
+        with suppress(NotImplementedError, RuntimeError):
+            loop.add_signal_handler(signum, processor.stop)
+    try:
+        await processor.run()
+    finally:
+        await database.dispose()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(asyncio.run(main()))

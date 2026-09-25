@@ -10,6 +10,7 @@ from fastapi import APIRouter
 
 from app.modules.auth.router import router as auth_router
 from app.modules.colleges.router import router as colleges_router
+from app.modules.media.router import router as media_router
 from app.modules.meta.router import router as meta_router
 from app.modules.profiles.router import router as profiles_router
 from app.modules.users.router import router as users_router
@@ -26,4 +27,5 @@ def build_v1_router() -> APIRouter:
     router.include_router(colleges_router)
     router.include_router(verification_router)
     router.include_router(profiles_router)
+    router.include_router(media_router)
     return router

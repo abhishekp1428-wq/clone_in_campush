@@ -95,6 +95,6 @@ async def open_harness(
 
 
 @pytest.fixture
-async def auth(db_engine: AsyncEngine) -> AsyncIterator[AuthHarness]:
+async def auth(db_engine: AsyncEngine, media_bucket: str) -> AsyncIterator[AuthHarness]:
     async for harness in open_harness(db_engine):
         yield harness

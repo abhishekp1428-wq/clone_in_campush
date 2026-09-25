@@ -30,6 +30,8 @@ from app.core.crypto import parse_keyring
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 _ROLE_ARN = re.compile(r"^arn:aws[a-z-]*:iam::\d{12}:role/[\w+=,.@/-]{1,512}$")
+_BUCKET = re.compile(r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")
+MEBIBYTE = 1024 * 1024
 LOCAL_ENV_FILE = BACKEND_ROOT / ".env"
 
 
@@ -138,6 +140,30 @@ class Settings(BaseSettings):
     # drafts): "id:secret" pairs, comma-separated, the first one active.
     field_encryption_keys: SecretStr
 
+    # --- media (Phase 8) ------------------------------------------------------------------
+    # One private bucket. Browsers upload straight to it with a short-lived presigned
+    # POST and view photos through short-lived presigned GET URLs.
+    media_bucket: str
+    media_region: str = "ap-south-1"
+    # Only for an S3-compatible store on the developer's machine (RustFS in docker
+    # compose). Empty means Amazon S3. Refused in staging and production.
+    media_s3_endpoint_url: str | None = None
+    # Only with MEDIA_S3_ENDPOINT_URL. Deployed environments use the task role.
+    media_access_key_id: str | None = None
+    media_secret_access_key: SecretStr | None = None
+    media_max_upload_bytes: int = Field(default=25 * MEBIBYTE, ge=MEBIBYTE, le=50 * MEBIBYTE)
+    media_upload_url_ttl_seconds: int = Field(default=600, ge=60, le=3600)
+    media_view_url_ttl_seconds: int = Field(default=3600, ge=300, le=43_200)
+    media_upload_daily_limit: int = Field(default=60, ge=1, le=1000)
+    # `aws_rekognition` (DetectModerationLabels) everywhere except local development
+    # and tests, which may use the explicit `local_dev` stand-in that approves all.
+    media_moderation_provider: Literal["aws_rekognition", "local_dev"] = "local_dev"
+    media_moderation_region: str | None = None
+    media_moderation_min_confidence: float = Field(default=80.0, ge=50.0, le=100.0)
+    # `embedded`: the API process also runs the processing worker. `external`: a
+    # separate `python -m app.worker` service does (the API only queues jobs).
+    media_worker: Literal["embedded", "external"] = "embedded"
+
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod
     def _parse_origins(cls, value: object) -> object:
@@ -186,6 +212,10 @@ class Settings(BaseSettings):
         "ses_region",
         "liveness_region",
         "liveness_client_role_arn",
+        "media_s3_endpoint_url",
+        "media_access_key_id",
+        "media_secret_access_key",
+        "media_moderation_region",
         mode="before",
     )
     @classmethod
@@ -209,6 +239,47 @@ class Settings(BaseSettings):
                     "LIVENESS_PROVIDER=aws_rekognition requires LIVENESS_CLIENT_ROLE_ARN "
                     "(arn:aws:iam::<account>:role/<name>)"
                 )
+        return self
+
+    @field_validator("media_bucket")
+    @classmethod
+    def _validate_bucket(cls, value: str) -> str:
+        if not _BUCKET.match(value) or ".." in value:
+            raise ValueError("MEDIA_BUCKET must be a valid S3 bucket name")
+        return value
+
+    @field_validator("media_s3_endpoint_url")
+    @classmethod
+    def _validate_endpoint(cls, value: str | None) -> str | None:
+        if value is not None and (
+            not value.startswith(("http://", "https://")) or value.endswith("/")
+        ):
+            raise ValueError("MEDIA_S3_ENDPOINT_URL must be scheme://host[:port]")
+        return value
+
+    @model_validator(mode="after")
+    def _validate_media(self) -> Self:
+        local = self.app_env in (AppEnv.LOCAL, AppEnv.TEST)
+        keys = (self.media_access_key_id is None, self.media_secret_access_key is None)
+        if keys[0] != keys[1]:
+            raise ValueError(
+                "MEDIA_ACCESS_KEY_ID and MEDIA_SECRET_ACCESS_KEY go together (or neither)"
+            )
+        if self.media_access_key_id is not None and self.media_s3_endpoint_url is None:
+            raise ValueError(
+                "MEDIA_ACCESS_KEY_ID is only for a local MEDIA_S3_ENDPOINT_URL; "
+                "Amazon S3 is reached with the task role"
+            )
+        if self.media_moderation_provider == "local_dev":
+            if not local:
+                raise ValueError(
+                    "MEDIA_MODERATION_PROVIDER=local_dev is only for local and test, "
+                    f"not {self.app_env}"
+                )
+        elif not self.media_moderation_region:
+            raise ValueError(
+                "MEDIA_MODERATION_PROVIDER=aws_rekognition requires MEDIA_MODERATION_REGION"
+            )
         return self
 
     @model_validator(mode="after")
@@ -236,6 +307,10 @@ class Settings(BaseSettings):
                 raise ValueError(f"{self.app_env} requires EMAIL_TRANSPORT=ses and SES_REGION")
             if self.session_cookie_secure is False:
                 raise ValueError(f"{self.app_env} requires secure session cookies")
+            if self.media_s3_endpoint_url is not None:
+                raise ValueError(f"{self.app_env} stores media in Amazon S3 (no endpoint URL)")
+            if "local" in self.media_bucket:
+                raise ValueError(f"{self.app_env} requires its own MEDIA_BUCKET")
             for entry in self.field_encryption_keys.get_secret_value().split(","):
                 secret = entry.partition(":")[2].strip().lower()
                 if len(secret) < 43 or any(m in secret for m in ("local", "change-me", "test")):
@@ -272,6 +347,10 @@ class Settings(BaseSettings):
             "email_transport": self.email_transport,
             "google_sign_in": self.google_client_id is not None,
             "liveness_provider": self.liveness_provider,
+            "media_bucket": self.media_bucket,
+            "media_store": "s3-compatible" if self.media_s3_endpoint_url else "amazon-s3",
+            "media_moderation_provider": self.media_moderation_provider,
+            "media_worker": self.media_worker,
         }
 
     # --- derived values -----------------------------------------------------------------

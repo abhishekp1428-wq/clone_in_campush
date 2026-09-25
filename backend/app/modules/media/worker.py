@@ -1,0 +1,402 @@
+"""Photo processing worker.
+
+Jobs live in PostgreSQL (``media_processing_jobs``) and are claimed with
+``FOR UPDATE SKIP LOCKED``, so any number of workers can run side by side
+without two taking the same job. Each job:
+
+1. reads the uploaded original from the store (bounded to the upload limit);
+2. checks and re-encodes it (``images.process``: signature, decoders, pixel
+   budget, EXIF orientation, metadata stripped, "large" and "small" JPEGs);
+3. asks the moderation provider about the large variant;
+4. writes the variants, marks the photo ready, and deletes the original.
+
+A photo that isn't usable is **rejected** with a reason and its original is
+deleted. A problem on our side (store or moderation unreachable) is retried
+with backoff; after ``MAX_ATTEMPTS`` the photo is **failed**, which the student
+can retry (the original is kept for a day). A worker that dies mid-job leaves
+the job "running"; after ``STALE_AFTER`` another worker takes it over.
+
+The same loop also sweeps: uploads never completed, photos never put on a
+profile (after a day), and deleted photos whose objects are still stored.
+
+It runs inside the API (``MEDIA_WORKER=embedded``) or as its own service
+(``python -m app.worker``, ``MEDIA_WORKER=external`` on the API).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import socket
+import time
+import uuid
+from contextlib import suppress
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from enum import Enum
+from typing import Any
+
+from sqlalchemy import and_, exists, or_, select, update
+
+from app.core.config import Settings
+from app.core.logging import get_logger
+from app.db.database import Database
+from app.db.enums import JobStatus, MediaStatus
+from app.db.models import MediaAsset, MediaProcessingJob, ProfilePhoto
+from app.infra.storage import ObjectStorage, ObjectStorageError
+from app.modules.media import images
+from app.modules.media.moderation import ModerationProvider, ModerationUnavailableError
+from app.modules.media.service import (
+    VARIANT_CACHE_CONTROL,
+    VARIANT_CONTENT_TYPE,
+    purge,
+    variant_key,
+)
+
+log = get_logger(__name__)
+
+MAX_ATTEMPTS = 4
+BACKOFF_SECONDS = (10, 60, 300)
+STALE_AFTER = timedelta(minutes=10)
+UNUSED_AFTER = timedelta(hours=24)
+UPLOAD_GRACE = timedelta(hours=1)
+SWEEP_EVERY_SECONDS = 300.0
+POLL_SECONDS = 2.0
+SWEEP_BATCH = 100
+
+
+@dataclass(frozen=True)
+class ClaimedJob:
+    id: uuid.UUID
+    asset_id: uuid.UUID
+    attempts: int
+
+
+class Settled(Enum):
+    DONE = "done"
+    LOST_JOB = "lost_job"  # another worker took the job over
+    ASSET_GONE = "asset_gone"  # the student deleted the photo meanwhile
+
+
+class MediaProcessor:
+    def __init__(
+        self,
+        database: Database,
+        storage: ObjectStorage,
+        moderation: ModerationProvider,
+        settings: Settings,
+    ) -> None:
+        self.database = database
+        self.storage = storage
+        self.moderation = moderation
+        self.max_bytes = settings.media_max_upload_bytes
+        self.worker_id = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"[-64:]
+        self._wake = asyncio.Event()
+        self._stop = asyncio.Event()
+
+    # --- the loop --------------------------------------------------------------------------
+
+    def notify(self) -> None:
+        """A job was just queued: don't wait for the next poll."""
+        self._wake.set()
+
+    def stop(self) -> None:
+        self._stop.set()
+        self._wake.set()
+
+    async def run(self) -> None:
+        log.info("media_worker_started", worker=self.worker_id)
+        last_sweep = float("-inf")
+        while not self._stop.is_set():
+            worked = False
+            try:
+                worked = await self.process_next()
+                if time.monotonic() - last_sweep >= SWEEP_EVERY_SECONDS:
+                    last_sweep = time.monotonic()
+                    await self.sweep()
+            except Exception:
+                log.exception("media_worker_error")
+            if not worked and not self._stop.is_set():
+                self._wake.clear()
+                with suppress(TimeoutError):
+                    await asyncio.wait_for(self._wake.wait(), timeout=POLL_SECONDS)
+        log.info("media_worker_stopped", worker=self.worker_id)
+
+    async def drain(self) -> int:
+        """Processes every job that is due now (tests and one-off runs)."""
+        count = 0
+        while await self.process_next():
+            count += 1
+        return count
+
+    # --- one job ---------------------------------------------------------------------------
+
+    async def _claim(self) -> ClaimedJob | None:
+        now = datetime.now(UTC)
+        due = (
+            select(MediaProcessingJob.id)
+            .where(
+                or_(
+                    and_(
+                        MediaProcessingJob.status == JobStatus.QUEUED,
+                        MediaProcessingJob.available_at <= now,
+                    ),
+                    and_(
+                        MediaProcessingJob.status == JobStatus.RUNNING,
+                        MediaProcessingJob.locked_at < now - STALE_AFTER,
+                    ),
+                )
+            )
+            .order_by(MediaProcessingJob.available_at)
+            .limit(1)
+            .with_for_update(skip_locked=True)
+            .scalar_subquery()
+        )
+        async with self.database.session() as db:
+            row = (
+                await db.execute(
+                    update(MediaProcessingJob)
+                    .where(MediaProcessingJob.id == due)
+                    .values(
+                        status=JobStatus.RUNNING,
+                        attempts=MediaProcessingJob.attempts + 1,
+                        locked_at=now,
+                        locked_by=self.worker_id,
+                    )
+                    .returning(
+                        MediaProcessingJob.id,
+                        MediaProcessingJob.media_asset_id,
+                        MediaProcessingJob.attempts,
+                    )
+                )
+            ).first()
+            await db.commit()
+        if row is None:
+            return None
+        return ClaimedJob(id=row[0], asset_id=row[1], attempts=row[2])
+
+    async def process_next(self) -> bool:
+        """Claims and processes one due job. False when there was none."""
+        job = await self._claim()
+        if job is None:
+            return False
+        started = time.monotonic()
+        outcome = await self._process(job)
+        log.info(
+            "media_job_finished",
+            job_id=str(job.id),
+            asset_id=str(job.asset_id),
+            attempt=job.attempts,
+            outcome=outcome,
+            duration_ms=round((time.monotonic() - started) * 1000),
+        )
+        return True
+
+    async def _process(self, job: ClaimedJob) -> str:
+        async with self.database.session() as db:
+            asset = await db.get(MediaAsset, job.asset_id)
+        if asset is None or asset.status is not MediaStatus.PROCESSING:
+            await self._settle(job, {"status": JobStatus.DONE}, None)
+            return "skipped"
+        if job.attempts > MAX_ATTEMPTS:  # it keeps dying mid-job: don't try forever
+            return await self._fail(job, "worker_interrupted")
+        try:
+            data = await self.storage.read(asset.original_key, self.max_bytes)
+            if data is None:
+                return await self._reject(job, asset, "upload_missing")
+            if len(data) > self.max_bytes:
+                return await self._reject(job, asset, "too_large")
+            processed = await asyncio.to_thread(images.process, data, asset.content_type)
+            verdict = await self.moderation.check(processed.variants["large"])
+            if not verdict.approved:
+                return await self._reject(job, asset, "not_allowed", verdict.record())
+            keys = {name: variant_key(asset.id, name) for name in processed.variants}
+            for name, blob in processed.variants.items():
+                await self.storage.write(
+                    keys[name], blob, VARIANT_CONTENT_TYPE, VARIANT_CACHE_CONTROL
+                )
+        except images.UnusablePhotoError as rejected:
+            return await self._reject(job, asset, rejected.code)
+        except ObjectStorageError:
+            return await self._retry_later(job, "storage_unavailable")
+        except ModerationUnavailableError:
+            return await self._retry_later(job, "moderation_unavailable")
+        except Exception:
+            log.exception("media_job_error", job_id=str(job.id))
+            return await self._retry_later(job, "unexpected_error")
+
+        settled = await self._settle(
+            job,
+            {"status": JobStatus.DONE},
+            {
+                "status": MediaStatus.READY,
+                "variants": keys,
+                "width": processed.width,
+                "height": processed.height,
+                "processed_at": datetime.now(UTC),
+                "moderation": verdict.record(),
+                "failure_code": None,
+            },
+        )
+        if settled is Settled.ASSET_GONE:
+            await self._delete_objects([*keys.values(), asset.original_key])
+        elif settled is Settled.DONE:
+            await self._delete_objects([asset.original_key])
+        return "ready" if settled is Settled.DONE else settled.value
+
+    # --- outcomes --------------------------------------------------------------------------
+
+    async def _settle(
+        self, job: ClaimedJob, job_values: dict[str, Any], asset_values: dict[str, Any] | None
+    ) -> Settled:
+        """Records an outcome, if the job is still this worker's and the photo is
+        still waiting for it."""
+        async with self.database.session() as db:
+            ours = (
+                await db.execute(
+                    update(MediaProcessingJob)
+                    .where(
+                        MediaProcessingJob.id == job.id,
+                        MediaProcessingJob.locked_by == self.worker_id,
+                        MediaProcessingJob.status == JobStatus.RUNNING,
+                    )
+                    .values(**job_values)
+                    .returning(MediaProcessingJob.id)
+                )
+            ).first()
+            if ours is None:
+                await db.rollback()
+                return Settled.LOST_JOB
+            if asset_values is not None:
+                changed = (
+                    await db.execute(
+                        update(MediaAsset)
+                        .where(
+                            MediaAsset.id == job.asset_id,
+                            MediaAsset.status == MediaStatus.PROCESSING,
+                        )
+                        .values(**asset_values)
+                        .returning(MediaAsset.id)
+                    )
+                ).first()
+                if changed is None:
+                    await db.commit()
+                    return Settled.ASSET_GONE
+            await db.commit()
+        return Settled.DONE
+
+    async def _reject(
+        self,
+        job: ClaimedJob,
+        asset: MediaAsset,
+        code: str,
+        moderation: dict[str, object] | None = None,
+    ) -> str:
+        settled = await self._settle(
+            job,
+            {"status": JobStatus.DONE, "last_error_code": code},
+            {
+                "status": MediaStatus.REJECTED,
+                "failure_code": code,
+                "processed_at": datetime.now(UTC),
+                "moderation": moderation,
+            },
+        )
+        if settled is not Settled.LOST_JOB:
+            await self._delete_objects([asset.original_key])
+        return f"rejected:{code}"
+
+    async def _retry_later(self, job: ClaimedJob, code: str) -> str:
+        if job.attempts >= MAX_ATTEMPTS:
+            return await self._fail(job, code)
+        delay = BACKOFF_SECONDS[min(job.attempts, len(BACKOFF_SECONDS)) - 1]
+        await self._settle(
+            job,
+            {
+                "status": JobStatus.QUEUED,
+                "available_at": datetime.now(UTC) + timedelta(seconds=delay),
+                "last_error_code": code,
+                "locked_at": None,
+                "locked_by": None,
+            },
+            None,
+        )
+        return f"retry:{code}"
+
+    async def _fail(self, job: ClaimedJob, code: str) -> str:
+        # The original stays (for a day) so the student can retry without re-uploading.
+        await self._settle(
+            job,
+            {"status": JobStatus.FAILED, "last_error_code": code},
+            {"status": MediaStatus.FAILED, "failure_code": "processing_failed"},
+        )
+        return f"failed:{code}"
+
+    async def _delete_objects(self, keys: list[str]) -> None:
+        # On failure, the bucket's lifecycle rule and the sweep remove what's left.
+        with suppress(ObjectStorageError):
+            await self.storage.delete(keys)
+
+    # --- the sweep -------------------------------------------------------------------------
+
+    async def sweep(self) -> None:
+        now = datetime.now(UTC)
+        async with self.database.session() as db:
+            abandoned = (
+                await db.scalars(
+                    select(MediaAsset.id)
+                    .where(
+                        MediaAsset.status == MediaStatus.PENDING_UPLOAD,
+                        MediaAsset.upload_expires_at < now - UPLOAD_GRACE,
+                    )
+                    .limit(SWEEP_BATCH)
+                    .with_for_update(skip_locked=True)
+                )
+            ).all()
+            # Never on a profile. The row lock plus the updated_at check keep this
+            # from racing a profile save that is attaching the same photo (that save
+            # locks the row and touches updated_at).
+            unused = (
+                await db.scalars(
+                    select(MediaAsset.id)
+                    .where(
+                        MediaAsset.status.in_(
+                            [MediaStatus.READY, MediaStatus.REJECTED, MediaStatus.FAILED]
+                        ),
+                        MediaAsset.updated_at < now - UNUSED_AFTER,
+                        ~exists().where(ProfilePhoto.media_asset_id == MediaAsset.id),
+                    )
+                    .limit(SWEEP_BATCH)
+                    .with_for_update(of=MediaAsset, skip_locked=True)
+                )
+            ).all()
+            if abandoned:
+                await db.execute(
+                    update(MediaAsset)
+                    .where(MediaAsset.id.in_(abandoned))
+                    .values(
+                        status=MediaStatus.DELETED, deleted_at=now, failure_code="upload_expired"
+                    )
+                )
+            if unused:
+                await db.execute(
+                    update(MediaAsset)
+                    .where(MediaAsset.id.in_(unused))
+                    .values(status=MediaStatus.DELETED, deleted_at=now)
+                )
+            await db.commit()
+            leftovers = (
+                await db.scalars(
+                    select(MediaAsset)
+                    .where(MediaAsset.status == MediaStatus.DELETED, MediaAsset.purged_at.is_(None))
+                    .limit(SWEEP_BATCH)
+                )
+            ).all()
+            await purge(db, self.storage, leftovers)
+        if abandoned or unused or leftovers:
+            log.info(
+                "media_sweep",
+                abandoned=len(abandoned),
+                unused=len(unused),
+                purged=len(leftovers),
+            )
