@@ -7,7 +7,8 @@ import { PLANS } from "@/config/plans";
 import type { Plan, PlanId } from "@/types";
 
 // "Choose how you want to explore." — free is always a clear, easy path.
-// Paid selection shows a tasteful demo confirmation (no real payment).
+// Paid plans can't be bought yet (payments come later), so choosing one says so
+// honestly and starts on Free; the server decides every student's plan.
 export function PlanScreen({ onChoose }: { onChoose: (plan: Plan) => void }) {
   const [selectedId, setSelectedId] = useState<PlanId | null>(null);
   const plan = PLANS.find((p) => p.id === selectedId);
@@ -49,10 +50,10 @@ export function PlanScreen({ onChoose }: { onChoose: (plan: Plan) => void }) {
                     <ShieldCheck className="h-4 w-4 shrink-0 text-primary-ink" />
                     <span>
                       <span className="font-semibold">
-                        {plan.name} selected.
+                        {plan.name} isn't available yet.
                       </span>{" "}
                       <span className="text-muted-foreground">
-                        Payment will be connected in the full version.
+                        Payments open soon. You'll start on Free, no card needed.
                       </span>
                     </span>
                   </div>
@@ -62,7 +63,7 @@ export function PlanScreen({ onChoose }: { onChoose: (plan: Plan) => void }) {
                   onClick={() => onChoose(plan)}
                   className="w-full rounded-full bg-foreground py-4 text-sm font-semibold text-background transition hover:bg-foreground/90 tap"
                 >
-                  {plan.id === "free" ? "Start free" : "Continue to Discover"}
+                  Start free
                 </button>
               </motion.div>
             ) : (

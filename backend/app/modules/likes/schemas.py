@@ -1,0 +1,68 @@
+"""Likes, quota, plans and matches DTOs."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Literal
+
+from app.core.schemas import ApiModel
+from app.db.enums import PlanPeriod
+from app.modules.discovery.schemas import DiscoveryCard, ProfileTarget
+
+LikeOutcome = Literal["liked", "matched", "no_likes"]
+
+
+class PlanOut(ApiModel):
+    """A plan as the product sells it. Prices are in paise (₹1 = 100)."""
+
+    id: str
+    name: str
+    price_paise: int
+    currency: str
+    period: PlanPeriod
+    likes_per_period: int
+    badge: str | None
+    is_default: bool
+
+
+class PlansOut(ApiModel):
+    items: list[PlanOut]
+
+
+class LikeQuotaOut(ApiModel):
+    """The student's likes for the current period. The server decides; the app
+    only shows it. ``period_start``/``period_end`` are when the period began
+    and when likes refill (a period begins with the first like after the last
+    one ended, so before that it shows the full allowance from now)."""
+
+    plan_id: str
+    allowance: int
+    used: int
+    remaining: int
+    period_start: datetime
+    period_end: datetime
+
+
+class LikeRequest(ProfileTarget):
+    pass
+
+
+class LikeResult(ApiModel):
+    # liked: the like counts (or already did). matched: they like the student too.
+    # no_likes: none left this period; nothing was saved.
+    outcome: LikeOutcome
+    quota: LikeQuotaOut
+    match_id: uuid.UUID | None
+
+
+class MatchOut(ApiModel):
+    match_id: uuid.UUID
+    created_at: datetime
+    card: DiscoveryCard
+
+
+class MatchesOut(ApiModel):
+    items: list[MatchOut]
+    # More, older matches: pass it back as ``cursor``. Opaque and bound to the student.
+    next_cursor: str | None

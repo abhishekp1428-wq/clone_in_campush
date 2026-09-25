@@ -4,7 +4,7 @@
 
 | Gate item | Evidence | Result |
 |---|---|---|
-| Real sign-in: email code | `/v1/auth/email/start|resend|verify`; SMTP to Mailpit locally, SES v2 when deployed; E2E reads real emails | ✅ |
+| Real sign-in: email code | `/v1/auth/email/start`, `/resend`, `/verify`; SMTP to Mailpit locally, SES v2 when deployed; E2E reads real emails | ✅ |
 | Real sign-in: Google | ID token verified with google-auth (signature, aud, iss, exp, email_verified); linking rules; hidden until configured | ✅ (live Google needs MW-013) |
 | Server sessions | Opaque `HttpOnly` cookie, hash stored, sliding 30 days, immediate revocation, 401 → signed out in the app | ✅ |
 | Abuse controls | Attempt cap, TTL, single use, resend cooldown and cap, per-email and per-IP limits (Redis), CSRF origin check | ✅ |

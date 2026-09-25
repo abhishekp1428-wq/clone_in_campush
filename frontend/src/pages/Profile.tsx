@@ -12,7 +12,7 @@ import { ROUTES, type AppPath } from "@/app/routes";
 import { Badge } from "@/components/ui/Bits";
 import { SafeImage } from "@/components/ui/SafeImage";
 import { periodLabel, planFor } from "@/config/plans";
-import { formatResetDay, quotaResetsAt } from "@/lib/likeQuota";
+import { formatResetDay } from "@/lib/likeQuota";
 import { placeLine } from "@/lib/place";
 import { useApp } from "@/state/useApp";
 
@@ -123,11 +123,14 @@ export default function Profile() {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold">
-            {currentPlan.name} · {likeQuota.remaining} of {currentPlan.likes} likes left{" "}
-            {periodLabel(currentPlan.period)}
+            {likeQuota === null
+              ? "Likes & plan"
+              : `${currentPlan.name} · ${likeQuota.remaining} of ${likeQuota.allowance} likes left ${periodLabel(currentPlan.period)}`}
           </span>
           <span className="block text-xs text-muted-foreground">
-            Refreshes {formatResetDay(quotaResetsAt(likeQuota, currentPlan))}
+            {likeQuota === null
+              ? "Checking your likes…"
+              : `Refreshes ${formatResetDay(likeQuota.periodEnd)}`}
           </span>
         </span>
         <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />

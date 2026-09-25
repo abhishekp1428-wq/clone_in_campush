@@ -2,7 +2,7 @@
 // it may come from an older build, be hand-edited, or be corrupted. Each parser
 // returns a well-formed domain value, defaulting or dropping whatever doesn't fit,
 // so bad storage can never crash rendering.
-import type { DiscoveryFilters, IntentId, LikeQuota, Prompt } from "@/types";
+import type { DiscoveryFilters, IntentId, Prompt } from "@/types";
 import { readIntentFilter } from "./intent";
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -74,13 +74,5 @@ export function parseFilters(value: unknown): DiscoveryFilters {
     interests: readStringList(record.interests),
     vibes: readStringList(record.vibes),
     rhythms: readStringList(record.rhythms),
-  };
-}
-
-export function parseLikeQuota(value: unknown): LikeQuota | null {
-  if (!isRecord(value) || !isFiniteNumber(value.remaining)) return null;
-  return {
-    remaining: Math.max(0, Math.floor(value.remaining)),
-    periodStart: readNumber(value.periodStart, 0),
   };
 }

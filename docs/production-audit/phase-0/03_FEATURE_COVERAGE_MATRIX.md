@@ -67,7 +67,7 @@
 | localStorage | liked, passed, blocked, lastPass, quota, preferences all in `campus_crush_state_v1` | `state/persistence.ts:129-151` | VERIFIED |
 | Simulated matching | Match iff `profile.likesUser` | `social.ts:144` | VERIFIED, MOCKED |
 | Viewer discoverable? | **No.** The viewer never appears in anyone's deck (single-player simulation) | architecture | VERIFIED |
-| Gender model | Onboarding offers 5 identities + custom, but `DiscoveryProfile.gender` is `"woman" | "man"` and "Show me" filters only on that | `types/profile.ts:23`, `lib/discovery.ts:17-23` | VERIFIED; product gap G-27 |
+| Gender model | Onboarding offers 5 identities + custom, but `DiscoveryProfile.gender` is `"woman" \| "man"` and "Show me" filters only on that | `types/profile.ts:23`, `lib/discovery.ts:17-23` | VERIFIED; product gap G-27 |
 | Only discovery mechanism | Yes. No Explore, search or directory exists (AGENTS.md) | `AppShell` tabs | VERIFIED; **keep it this way** |
 
 **What the backend must own (TARGET):**

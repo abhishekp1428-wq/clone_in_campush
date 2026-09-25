@@ -106,7 +106,13 @@ class MediaUrls:
         return signed | fresh
 
     async def photos(self, assets: Sequence[MediaAsset]) -> list[PhotoOut]:
-        ready = [a for a in assets if a.status is MediaStatus.READY]
+        # Ready always has both variants (the worker writes them together); anything
+        # else is skipped rather than failing the whole response.
+        ready = [
+            a
+            for a in assets
+            if a.status is MediaStatus.READY and {"large", "small"} <= set(a.variants)
+        ]
         urls = await self.sign(
             [str(a.variants[name]) for a in ready for name in ("large", "small")]
         )

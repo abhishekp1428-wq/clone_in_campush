@@ -438,7 +438,7 @@ export default function Settings() {
                 onClick={() => setConfirm("discovery")}
                 className="min-h-11 underline underline-offset-2 transition hover:text-foreground"
               >
-                reset discovery demo
+                clear Duos on this device
               </button>
               <button
                 type="button"
@@ -451,14 +451,14 @@ export default function Settings() {
           ) : (
             <p>
               {confirm === "discovery"
-                ? "Clear likes, passes, matches, Duos and filters? Your profile and plan stay."
+                ? "Clear the Duos kept on this device? Your likes, matches, profile and plan stay."
                 : "Log out and erase every profile, match and confession on this device?"}{" "}
               <button
                 type="button"
                 onClick={() => {
                   if (confirm === "discovery") {
                     resetDiscoveryDemo();
-                    toast({ title: "Discovery demo reset", description: "Your profile and plan are kept." });
+                    toast({ title: "Duos cleared on this device", description: "Your likes and matches are kept." });
                   } else {
                     void leave(resetDemo);
                   }

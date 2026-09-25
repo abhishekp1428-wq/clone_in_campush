@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, ChevronDown, Heart } from "lucide-react";
-import { startTransition, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { duoPath, ROUTES } from "@/app/routes";
 import { LikesSheet, type LikesSheetMode } from "@/components/discovery/LikesSheet";
@@ -12,7 +12,6 @@ import { Verified } from "@/components/ui/Bits";
 import { EmptyState, Skeleton } from "@/components/ui/Feedback";
 import { Photo } from "@/components/ui/Photo";
 import { useToast } from "@/components/ui/use-toast";
-import { planFor } from "@/config/plans";
 import { useOverlayParam } from "@/hooks/useOverlayParam";
 import { useLikesReceived } from "@/hooks/useLikesReceived";
 import { useViewedCard } from "@/hooks/useViewedCard";
@@ -45,12 +44,11 @@ export default function Matches() {
   const {
     duos,
     currentUser,
-    plan,
-    likedIds,
     likeQuota,
     flags,
     setFlag,
     likeProfile,
+    refreshMatches,
     blockProfile,
   } = useApp();
   const likes = useLikesReceived();
@@ -59,13 +57,13 @@ export default function Matches() {
   const [viewId, openView, closeView] = useOverlayParam("view");
   const [match, setMatch] = useState<DiscoveryCard | null>(null);
   const [likesSheet, setLikesSheet] = useState<LikesSheetMode | null>(null);
-  const outOfLikes = likeQuota.remaining <= 0;
+  const outOfLikes = likeQuota !== null && likeQuota.remaining <= 0;
+  // Someone may have liked the student back elsewhere: the server's matches are the truth.
+  useEffect(() => {
+    refreshMatches().catch(() => undefined);
+  }, [refreshMatches]);
 
-  // Liked back on this device is answered (the server learns about likes in Phase 10).
-  const likesYouCards = useMemo(
-    () => likes.cards.filter((card) => !likedIds.includes(card.profile.id)),
-    [likes.cards, likedIds],
-  );
+  const likesYouCards = likes.cards;
   const likesYou = useMemo(() => likesYouCards.map((card) => card.profile), [likesYouCards]);
 
   const sections = useMemo(() => {
@@ -84,8 +82,7 @@ export default function Matches() {
   const viewedCard = useViewedCard(viewable, likesYouCards);
   const viewed = viewedCard.card?.profile ?? null;
   // Someone who likes you and is still waiting gets Pass / Like; past matches are read-only.
-  const viewedDecided =
-    !viewedCard.actionable || (viewed ? likedIds.includes(viewed.id) : true);
+  const viewedDecided = !viewedCard.actionable;
   const open = (duo: Duo) => navigate(duoPath(duo.id));
   const total = duos.length;
 
@@ -96,16 +93,23 @@ export default function Matches() {
       return;
     }
     closeView();
-    startTransition(() => {
-      const outcome = likeProfile(profile);
-      if (outcome === "matched") {
-        const card = likesYouCards.find((c) => c.profile.id === profile.id);
-        if (card) setMatch(card);
-        setFlag("firstMatchSeen");
-      } else if (outcome === "noLikes") {
-        setLikesSheet("blocked");
-      }
-    });
+    const card = likesYouCards.find((c) => c.profile.id === profile.id) ?? viewedCard.card;
+    likes.remove(profile.id);
+    likeProfile(profile).then(
+      (outcome) => {
+        if (outcome === "matched") {
+          if (card) setMatch(card);
+          setFlag("firstMatchSeen");
+        } else if (outcome === "noLikes") {
+          likes.retry(); // nothing was saved: they're still waiting
+          setLikesSheet("blocked");
+        }
+      },
+      (error: unknown) => {
+        likes.retry();
+        toast({ title: "Couldn't send that like", description: describeError(error) });
+      },
+    );
   };
 
   return (
@@ -302,7 +306,6 @@ export default function Matches() {
       <LikesSheet
         mode={likesSheet}
         quota={likeQuota}
-        plan={planFor(plan)}
         onClose={() => setLikesSheet(null)}
       />
       <MatchMoment

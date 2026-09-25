@@ -5,9 +5,9 @@ photo bucket (``campus-crush-media-e2e`` in the docker compose store), so
 browser tests never touch development data. Before serving it migrates the
 database to head, removes every account left from earlier runs (each run starts
 with nobody signed up), clears the rate-limit counters in its Redis database,
-creates the bucket with its CORS and lifecycle rules, and adds a second campus
-(``e2e-discover.ac.in``) that only the Discover spec joins, so its students see
-only each other.
+creates the bucket with its CORS and lifecycle rules, and adds a campus for each
+spec whose students must see only each other (``e2e-discover.ac.in`` for the
+Discover spec, ``e2e-likes.ac.in`` for the likes spec).
 
     DATABASE_URL=... REDIS_URL=.../14 python scripts/serve_e2e.py --port 8010
 """
@@ -36,7 +36,10 @@ from app.modules.colleges import admin  # noqa: E402
 E2E_DATABASE = "campus_crush_e2e"
 E2E_REDIS_DB = "/14"
 E2E_BUCKET = "campus-crush-media-e2e"
-DISCOVER_CAMPUS = ("e2e-discover", "E2E Discover College", "e2e-discover.ac.in")
+SPEC_CAMPUSES = (
+    ("e2e-discover", "E2E Discover College", "e2e-discover.ac.in"),
+    ("e2e-likes", "E2E Likes College", "e2e-likes.ac.in"),
+)
 
 
 async def reset_accounts(settings: Settings) -> None:
@@ -46,12 +49,12 @@ async def reset_accounts(settings: Settings) -> None:
         async with database.session() as db:
             await db.execute(text("TRUNCATE users, audit_logs CASCADE"))
             await db.commit()
-            slug, name, domain = DISCOVER_CAMPUS
-            try:
-                await admin.add_college(db, slug=slug, name=name, city="Gwalior")
-                await admin.add_domain(db, slug=slug, domain=domain, allow_google_sign_in=False)
-            except admin.CollegeAdminError:
-                await db.rollback()  # there from an earlier run
+            for slug, name, domain in SPEC_CAMPUSES:
+                try:
+                    await admin.add_college(db, slug=slug, name=name, city="Gwalior")
+                    await admin.add_domain(db, slug=slug, domain=domain, allow_google_sign_in=False)
+                except admin.CollegeAdminError:
+                    await db.rollback()  # there from an earlier run
     finally:
         await database.dispose()
 

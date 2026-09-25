@@ -1,4 +1,5 @@
 import { motion } from "framer-motion";
+import { useId } from "react";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Plan, PlanId } from "@/types";
@@ -12,12 +13,16 @@ interface PlanCardProps {
 }
 
 export function PlanCard({ plan, selected, onSelect, current = false }: PlanCardProps) {
+  const details = useId();
   return (
     <motion.button
       type="button"
       onClick={() => onSelect(plan.id)}
       whileTap={{ scale: 0.985 }}
       aria-pressed={selected}
+      // A short name to find it by; the tagline and features describe it.
+      aria-label={`${plan.name}, ${plan.price}, ${plan.quota}${current ? ", your current plan" : ""}`}
+      aria-describedby={details}
       className={cn(
         "relative w-full rounded-3xl border p-5 text-left transition-[border-color,box-shadow] duration-200",
         selected
@@ -40,15 +45,17 @@ export function PlanCard({ plan, selected, onSelect, current = false }: PlanCard
         <p className="font-display text-xl">{plan.price}</p>
       </div>
       <p className="mt-1 text-xs font-semibold text-primary-ink">{plan.quota}</p>
-      <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{plan.tagline}</p>
-      <ul className="mt-3 space-y-1.5">
-        {plan.features.map((feature) => (
-          <li key={feature} className="flex items-center gap-2 text-xs text-foreground/80">
-            <Check className="h-3.5 w-3.5 shrink-0 text-primary-ink" />
-            {feature}
-          </li>
-        ))}
-      </ul>
+      <div id={details}>
+        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{plan.tagline}</p>
+        <ul className="mt-3 space-y-1.5">
+          {plan.features.map((feature) => (
+            <li key={feature} className="flex items-center gap-2 text-xs text-foreground/80">
+              <Check className="h-3.5 w-3.5 shrink-0 text-primary-ink" aria-hidden />
+              {feature}
+            </li>
+          ))}
+        </ul>
+      </div>
     </motion.button>
   );
 }

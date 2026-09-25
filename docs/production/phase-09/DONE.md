@@ -1,6 +1,6 @@
 # Phase 9 gate: Discover
 
-**Status: COMPLETE** (2026-09-26). Likes and the quota are still on the device until Phase 10, as listed in [MOCK_AUDIT.md](MOCK_AUDIT.md).
+**Status: COMPLETE** (2026-09-25). Likes and the quota are still on the device until Phase 10, as listed in [MOCK_AUDIT.md](MOCK_AUDIT.md).
 
 | Gate item | Evidence | Result |
 |---|---|---|

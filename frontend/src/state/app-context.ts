@@ -24,7 +24,8 @@ import type {
   ProfilePhoto,
   UserProfile,
 } from "@/types";
-import type { LikeOutcome, SocialFlags } from "./social";
+import type { LikeOutcome } from "@/services/likes/LikesService";
+import type { SocialFlags } from "./social";
 
 /** Who is signed in on this browser, as the server says. */
 export type SessionState =
@@ -58,11 +59,13 @@ export interface AppContextValue {
   onboardingComplete: boolean;
   currentUser: UserProfile | null;
   settings: AppSettings;
+  /** The student's plan, as the server decides it (null until it has answered). */
   plan: PlanId | null;
   /** The signed-in student's verified email, when someone is signed in. */
   accountEmail: string | null;
-  /** Records the chosen plan and refills likes (demo: no payment). */
-  choosePlan(planId: PlanId): void;
+  /** The plan step after onboarding was seen (choosing there doesn't buy anything yet). */
+  planStepDone: boolean;
+  finishPlanStep(): void;
   /** The server created the profile at the end of onboarding. */
   completeOnboarding(profile: OwnProfile): void;
   /** Edit profile, on the server (rejects with ApiError: profile_invalid, profile_version_conflict…). */
@@ -72,7 +75,7 @@ export interface AppContextValue {
   /** Saves the photos and their order on the server; photos left out are deleted. */
   saveProfilePhotos(ids: readonly string[]): Promise<void>;
   updateSettings(patch: Partial<AppSettings>): void;
-  /** Developer reset: discovery history, matches, Duos and filters; likes refill. */
+  /** Developer reset: clears this device's Duos (everything else is the server's). */
   resetDiscoveryDemo(): void;
 
   // Discovery
@@ -80,11 +83,12 @@ export interface AppContextValue {
   preferences: DiscoveryPreferences;
   /** Saves them on the server (rejects with ApiError: filters_invalid, network…). */
   updatePreferences(patch: Partial<DiscoveryPreferences>): Promise<void>;
-  /** Liked on this device (likes move to the server in Phase 10). */
-  likedIds: readonly ProfileId[];
-  /** Current quota, already refilled if its period rolled over. */
-  likeQuota: LikeQuota;
-  likeProfile(profile: DiscoveryProfile): LikeOutcome;
+  /** Likes this period, from the server (null until it has answered). */
+  likeQuota: LikeQuota | null;
+  /** Likes someone on the server; the outcome decides what the screen does next. */
+  likeProfile(profile: DiscoveryProfile): Promise<LikeOutcome>;
+  /** Reads the matches from the server again (new ones made on the other side). */
+  refreshMatches(): Promise<void>;
   /** Blocks someone on the server; their Duo goes too. */
   blockProfile(profileId: ProfileId): Promise<void>;
   /** Lets a blocked student back into Discover as someone new (their old Duo stays ended). */

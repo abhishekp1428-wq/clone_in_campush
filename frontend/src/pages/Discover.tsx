@@ -19,7 +19,6 @@ import {
 import { EmptyState, ProfileCardSkeleton } from "@/components/ui/Feedback";
 import { useToast } from "@/components/ui/use-toast";
 import { EMPTY_FILTERS } from "@/config/discovery";
-import { planFor } from "@/config/plans";
 import { useDiscoverDeck } from "@/hooks/useDiscoverDeck";
 import { useOverlayParam } from "@/hooks/useOverlayParam";
 import { useStableCallback } from "@/hooks/useStableCallback";
@@ -40,10 +39,8 @@ export default function Discover() {
   const { toast } = useToast();
   const {
     currentUser,
-    plan,
     preferences,
     updatePreferences,
-    likedIds,
     likeQuota,
     flags,
     setFlag,
@@ -66,10 +63,11 @@ export default function Discover() {
   const introDone = intro !== "playing";
   const topCard = useRef<SwipeCardHandle>(null);
 
-  // Liked on this device: the server learns about likes in Phase 10.
-  const likedSet = useMemo(() => new Set<ProfileId>(likedIds), [likedIds]);
-  const deck = useDiscoverDeck(preferences, likedSet);
-  const outOfLikes = likeQuota.remaining <= 0;
+  // Likes on their way to the server: a refill mustn't bring those people back.
+  const [inFlight, setInFlight] = useState<ReadonlySet<ProfileId>>(() => new Set());
+  const deck = useDiscoverDeck(preferences, inFlight);
+  // The server decides every like; this only saves a pointless request.
+  const outOfLikes = likeQuota !== null && likeQuota.remaining <= 0;
   const top = deck.cards[0];
 
   // Reported or blocked from their profile: closing it is a history step (not
@@ -78,7 +76,8 @@ export default function Discover() {
   const viewable = viewId && !gone.has(viewId) ? viewId : null;
   const viewed = useViewedCard(viewable, deck.cards);
   const viewedProfile = viewed.card?.profile ?? null;
-  const viewedDecided = !viewed.actionable || (viewedProfile ? likedSet.has(viewedProfile.id) : true);
+  const viewedDecided =
+    !viewed.actionable || (viewedProfile ? inFlight.has(viewedProfile.id) : true);
 
   const countFor = useCallback(
     (prefs: DiscoveryPreferences, signal: AbortSignal) => discoveryService.count(prefs, signal),
@@ -88,20 +87,38 @@ export default function Discover() {
   // ------------------------------------------------------------- actions
 
   const commitLike = (profile: DiscoveryProfile, fromDetail: boolean) => {
-    const outcome = likeProfile(profile);
-    if (outcome === "noLikes") {
-      setLikesSheet("blocked");
-      return;
-    }
-    const card = deck.remove(profile.id);
+    const card =
+      deck.remove(profile.id) ??
+      (viewed.card?.profile.id === profile.id ? viewed.card : undefined);
     if (profile.id === restoredId) setRestoredId(null);
     setLastPassId(null); // Undo only ever takes back the last decision
     setPassKey(null);
-    if (outcome === "matched" && card) {
-      setMatch(card);
-      // The first-ever match explains what a Duo is; later ones don't need to.
-      setFlag("firstMatchSeen");
-    } else if (fromDetail) toast({ title: "Like sent" });
+    setInFlight((current) => new Set(current).add(profile.id));
+    const settle = () =>
+      setInFlight((current) => {
+        const next = new Set(current);
+        next.delete(profile.id);
+        return next;
+      });
+    likeProfile(profile).then(
+      (outcome) => {
+        settle();
+        if (outcome === "noLikes") {
+          // Nothing was spent or saved: they're still there to like later.
+          if (card) deck.putFront(card);
+          setLikesSheet("blocked");
+        } else if (outcome === "matched" && card) {
+          setMatch(card);
+          // The first-ever match explains what a Duo is; later ones don't need to.
+          setFlag("firstMatchSeen");
+        } else if (fromDetail) toast({ title: "Like sent" });
+      },
+      (error: unknown) => {
+        settle();
+        if (card) deck.putFront(card);
+        toast({ title: "Couldn't send that like", description: describeError(error) });
+      },
+    );
   };
 
   const commitPass = (profile: DiscoveryProfile) => {
@@ -226,7 +243,7 @@ export default function Discover() {
     // Exactly one screen tall, so the action buttons always sit above the floating nav.
     <div className="flex min-h-app-tab flex-col px-4 pt-[max(1rem,env(safe-area-inset-top))]">
       <DiscoverHeader
-        likesRemaining={likeQuota.remaining}
+        likesRemaining={likeQuota?.remaining ?? null}
         onLikes={() => setLikesSheet("info")}
       />
 
@@ -332,7 +349,6 @@ export default function Discover() {
       <LikesSheet
         mode={likesSheet}
         quota={likeQuota}
-        plan={planFor(plan)}
         onClose={() => setLikesSheet(null)}
       />
       <MatchMoment

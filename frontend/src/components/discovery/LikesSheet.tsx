@@ -2,17 +2,17 @@ import { Heart } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { BottomSheet } from "@/components/ui/BottomSheet";
-import { periodLabel } from "@/config/plans";
-import { formatResetDay, quotaResetsAt } from "@/lib/likeQuota";
-import type { LikeQuota, Plan } from "@/types";
+import { periodLabel, planFor } from "@/config/plans";
+import { formatResetDay } from "@/lib/likeQuota";
+import type { LikeQuota } from "@/types";
 
 /** "info": the viewer tapped the likes counter. "blocked": they tried to like at zero. */
 export type LikesSheetMode = "info" | "blocked";
 
 interface LikesSheetProps {
   mode: LikesSheetMode | null;
-  quota: LikeQuota;
-  plan: Plan;
+  /** The server's count (null until it has answered). */
+  quota: LikeQuota | null;
   onClose: () => void;
 }
 
@@ -20,10 +20,10 @@ interface LikesSheetProps {
  * Likes and plan, without pressure. At zero likes the viewer can still browse,
  * view profiles and use their Duos; this sheet says so and offers Crush+.
  */
-export function LikesSheet({ mode, quota, plan, onClose }: LikesSheetProps) {
+export function LikesSheet({ mode, quota, onClose }: LikesSheetProps) {
   const navigate = useNavigate();
-  const out = quota.remaining <= 0;
-  const resetDay = formatResetDay(quotaResetsAt(quota, plan));
+  const plan = planFor(quota?.planId ?? null);
+  const out = mode === "blocked" || (quota !== null && quota.remaining <= 0);
   const title =
     mode === "blocked"
       ? "You're out of likes for now."
@@ -62,7 +62,11 @@ export function LikesSheet({ mode, quota, plan, onClose }: LikesSheetProps) {
         </div>
       }
     >
-      {out ? (
+      {quota === null ? (
+        <p className="text-sm text-muted-foreground" role="status">
+          Checking your likes…
+        </p>
+      ) : out ? (
         <p className="text-sm text-muted-foreground">
           You can keep discovering while your likes reset. Viewing profiles, passing
           and your Duos are always free.
@@ -77,7 +81,7 @@ export function LikesSheet({ mode, quota, plan, onClose }: LikesSheetProps) {
               {quota.remaining}
               <span className="font-body text-sm text-muted-foreground">
                 {" "}
-                of {plan.likes} left {periodLabel(plan.period)}
+                of {quota.allowance} left {periodLabel(plan.period)}
               </span>
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
@@ -86,9 +90,11 @@ export function LikesSheet({ mode, quota, plan, onClose }: LikesSheetProps) {
           </div>
         </div>
       )}
-      <p className="mt-4 text-xs text-muted-foreground">
-        {plan.name} · Your {plan.likes} likes refresh on {resetDay}.
-      </p>
+      {quota !== null && (
+        <p className="mt-4 text-xs text-muted-foreground">
+          {plan.name} · Your {quota.allowance} likes refresh on {formatResetDay(quota.periodEnd)}.
+        </p>
+      )}
     </BottomSheet>
   );
 }

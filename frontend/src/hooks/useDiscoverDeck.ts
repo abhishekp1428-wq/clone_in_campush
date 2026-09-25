@@ -25,8 +25,8 @@ export interface DiscoverDeck {
  * out; decisions made meanwhile drop out server-side, so a page never repeats
  * anyone. New preferences start it over.
  *
- * `hidden` are people already decided on this device that the server can't
- * know about yet (likes, until Phase 10 moves them to the server).
+ * `hidden` are people whose like is still on its way to the server: a refill
+ * mustn't bring them back before the server has it.
  */
 export function useDiscoverDeck(
   preferences: DiscoveryPreferences,

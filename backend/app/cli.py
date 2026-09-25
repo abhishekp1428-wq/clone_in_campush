@@ -7,6 +7,9 @@
     python -m app.cli colleges domain-activate|domain-deactivate --domain iiitm.ac.in
     python -m app.cli colleges domain-google --domain iiitm.ac.in --allow|--deny
     python -m app.cli media setup-local-bucket
+    python -m app.cli plans grant --email a@college.edu --plan crush_plus_weekly --days 7 [--note …]
+    python -m app.cli plans revoke --email a@college.edu
+    python -m app.cli plans show --email a@college.edu
 
 In staging and production these run as a one-off ECS task with the app's
 configuration (see docs/production/phase-05/MANUAL_SETUP.md). The media bucket
@@ -26,6 +29,7 @@ from app.core.config import AppEnv, Settings, load_settings
 from app.db.database import Database
 from app.infra.storage import ObjectStorage, ObjectStorageError
 from app.modules.colleges import admin
+from app.modules.likes import admin as plan_admin
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -60,6 +64,17 @@ def _parser() -> argparse.ArgumentParser:
     choice = google.add_mutually_exclusive_group(required=True)
     choice.add_argument("--allow", action="store_true")
     choice.add_argument("--deny", action="store_true")
+
+    plans = groups.add_parser("plans", help="paid plans granted by an operator (no payments yet)")
+    plan_commands = plans.add_subparsers(dest="command", required=True)
+    grant = plan_commands.add_parser("grant", help="give a student a paid plan for some days")
+    grant.add_argument("--email", required=True)
+    grant.add_argument("--plan", required=True, help="crush_plus_weekly or crush_plus_monthly")
+    grant.add_argument("--days", required=True, type=int)
+    grant.add_argument("--note")
+    for name in ("revoke", "show"):
+        command = plan_commands.add_parser(name, help=f"{name} a student's plan")
+        command.add_argument("--email", required=True)
 
     media = groups.add_parser("media", help="the photo store")
     media_commands = media.add_subparsers(dest="command", required=True)
@@ -121,6 +136,16 @@ async def _run(args: argparse.Namespace, db: AsyncSession) -> str:
     return await handlers[args.command]()
 
 
+async def _plans(args: argparse.Namespace, db: AsyncSession) -> str:
+    if args.command == "grant":
+        return await plan_admin.grant(
+            db, email=args.email, plan_id=args.plan, days=args.days, note=args.note
+        )
+    if args.command == "revoke":
+        return await plan_admin.revoke(db, email=args.email)
+    return await plan_admin.show(db, email=args.email)
+
+
 async def _list(db: AsyncSession) -> str:
     listings = await admin.list_colleges(db)
     return "\n".join(_describe(listing) for listing in listings) or "no colleges"
@@ -140,8 +165,11 @@ async def main(argv: Sequence[str] | None = None) -> int:
             print(await setup_local_bucket(settings))
             return 0
         async with database.session() as db:
-            print(await _run(args, db))
-    except admin.CollegeAdminError as exc:
+            if args.group == "plans":
+                print(await _plans(args, db))
+            else:
+                print(await _run(args, db))
+    except (admin.CollegeAdminError, plan_admin.PlanAdminError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     finally:

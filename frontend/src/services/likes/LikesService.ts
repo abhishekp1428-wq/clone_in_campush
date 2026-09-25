@@ -1,0 +1,32 @@
+import type { DiscoveryCard } from "@/services/discovery/DiscoveryService";
+import type { LikeQuota, ProfileId } from "@/types";
+
+/** liked: it counts (or already did); matched: they like the student too; noLikes: none left. */
+export type LikeOutcome = "liked" | "matched" | "noLikes";
+
+export interface LikeResult {
+  outcome: LikeOutcome;
+  quota: LikeQuota;
+  /** Set when it's a match. */
+  matchId: string | null;
+}
+
+export interface ServerMatch {
+  matchId: string;
+  /** Epoch ms. */
+  createdAt: number;
+  card: DiscoveryCard;
+}
+
+/**
+ * Likes, the quota and matches: the server is the only authority. The app
+ * shows the quota but never decides whether a like is allowed. Failures are
+ * ApiErrors: `profile_not_found`, `already_passed`, `profile_required`.
+ */
+export interface LikesService {
+  /** Likes someone. Retries of one tap reuse its key, so a like is never spent twice. */
+  like(id: ProfileId): Promise<LikeResult>;
+  quota(): Promise<LikeQuota>;
+  matches(): Promise<ServerMatch[]>;
+  unmatch(matchId: string): Promise<void>;
+}

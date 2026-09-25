@@ -17,15 +17,27 @@ describe("per-student storage", () => {
 
   it("keeps each student's state apart", () => {
     saveAppState(ALICE, {
-      ...initialAppState(0),
-      plan: "free",
-      settings: { ...initialAppState(0).settings, appearance: "dark" },
+      ...initialAppState(),
+      settings: { ...initialAppState().settings, appearance: "dark" },
     });
 
-    expect(loadAppState(ALICE, 0).plan).toBe("free");
-    expect(loadAppState(ALICE, 0).settings.appearance).toBe("dark");
-    expect(loadAppState(BOB, 0).plan).toBeNull();
-    expect(loadAppState(BOB, 0).settings.appearance).toBe("light");
+    expect(loadAppState(ALICE).settings.appearance).toBe("dark");
+    expect(loadAppState(BOB).settings.appearance).toBe("light");
+  });
+
+  it("keeps no likes, quota or plan on the device (the server has them)", () => {
+    writeStoredJson(userScopedKey(STORAGE_KEYS.appState, ALICE), {
+      plan: "crush_plus_monthly",
+      social: { likedIds: ["someone"], likeQuota: { remaining: 99, periodStart: 0 } },
+    });
+    const state = loadAppState(ALICE);
+    const saved = JSON.stringify(state);
+    expect(saved).not.toContain("likeQuota");
+    expect(saved).not.toContain("someone");
+    expect(saved).not.toContain("crush_plus_monthly");
+    // Having chosen a plan meant the plan step was done.
+    expect(state.social.flags.planStepDone).toBe(true);
+    expect(initialAppState().social.flags.planStepDone).toBe(false);
   });
 
   it("drops the profile and photos earlier builds kept on the device", () => {
@@ -34,7 +46,7 @@ describe("per-student storage", () => {
       currentUser: { name: "Alice", photos: ["local-photo:old"], redFlags: ["flaky"] },
       profilePhotos: ["local-photo:a"],
     });
-    const state = JSON.stringify(loadAppState(ALICE, 0));
+    const state = JSON.stringify(loadAppState(ALICE));
     expect(state).not.toContain("local-photo");
     expect(state).not.toContain("flaky");
   });
@@ -45,7 +57,7 @@ describe("per-student storage", () => {
     writeStoredJson(STORAGE_KEYS.onboardingDraft, { phase: "question" });
     window.localStorage.setItem(`${STORAGE_KEYS.onboardingDraft}:${ALICE}`, "{}");
     window.localStorage.setItem("campus_crush_photos_v1", '{"a":"data:image/jpeg;base64,AAAA"}');
-    saveAppState(ALICE, initialAppState(0));
+    saveAppState(ALICE, initialAppState());
 
     removeRetiredStorage();
 
@@ -59,8 +71,8 @@ describe("per-student storage", () => {
   });
 
   it("erases every student's data on the developer reset", () => {
-    saveAppState(ALICE, initialAppState(0));
-    saveAppState(BOB, initialAppState(0));
+    saveAppState(ALICE, initialAppState());
+    saveAppState(BOB, initialAppState());
     writeStoredJson(STORAGE_KEYS.confessions, []);
 
     removeAllStudentData();

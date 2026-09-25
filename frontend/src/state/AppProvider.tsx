@@ -7,7 +7,6 @@ import {
   type ReactNode,
 } from "react";
 import { DEFAULT_PREFERENCES } from "@/config/discovery";
-import { planFor } from "@/config/plans";
 import {
   choiceQuestion,
   pickChoiceQuestions,
@@ -16,13 +15,13 @@ import {
 } from "@/lib/activities";
 import { stableHash } from "@/lib/hash";
 import { whenIdle } from "@/lib/idle";
-import { refreshQuota } from "@/lib/likeQuota";
 import { userProfileFrom } from "@/lib/onboarding";
 import {
   authService,
   duoPartnerService,
   discoveryService,
   duoSync,
+  likesService,
   mediaService,
   profileCache,
   profileService,
@@ -57,7 +56,7 @@ import type {
   MessageReactionEmoji,
   MoviePickRound,
   MusicReactionEmoji,
-  PlanId,
+  LikeQuota,
   ProfileId,
   ProfilePhoto,
 } from "@/types";
@@ -72,9 +71,7 @@ import {
 } from "./persistence";
 import {
   applyBlock,
-  applyUnblock,
   applyDue,
-  applyLike,
   applyMarkMomentsSeen,
   applyMarkSeen,
   applyMute,
@@ -82,6 +79,7 @@ import {
   applySendMessage,
   applySetStarter,
   applyUnmatch,
+  withDuoFor,
   findDuo,
   momentEvents,
   nextDueAt,
@@ -143,7 +141,7 @@ const NO_PHOTOS: readonly ProfilePhoto[] = [];
  */
 export function AppProvider({ children }: { children: ReactNode }) {
   // Nothing is known until the server answers; signed-out state is never saved.
-  const [initial] = useState(() => initialAppState(Date.now()));
+  const [initial] = useState(() => initialAppState());
   const [session, setSession] = useState<SessionState>({ status: "loading" });
   const [sessionAttempt, setSessionAttempt] = useState(0);
   const owner = session.status === "signedIn" ? session.user.id : null;
@@ -158,14 +156,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState(initial.settings);
   // Discover's "Show me" and filters are the server's (the deck applies them there).
   const [preferences, setPreferences] = useState<DiscoveryPreferences>(DEFAULT_PREFERENCES);
-  const [plan, setPlan] = useState(initial.plan);
+  // Likes this period and the plan are the server's (GET /v1/me/like-quota).
+  const [likeQuota, setLikeQuota] = useState<LikeQuota | null>(null);
+  const plan = likeQuota?.planId ?? null;
+  // The server's match for each partner (a Duo's profile id → its match id).
+  const matchIds = useRef(new Map<ProfileId, string>());
 
   // Social state is read synchronously by actions (a like needs to know at once
   // whether it matched), so it lives in a ref mirrored into React state.
   const [social, setSocial] = useState(initial.social);
   const socialRef = useRef(social);
-  // Only choosePlan and resetDemo change the plan; both update this ref too.
-  const planRef = useRef(initial.plan);
   const accountEmail = session.status === "signedIn" ? session.user.email : null;
   const onboardingComplete = ownProfile !== null;
   const currentUser = useMemo(
@@ -209,11 +209,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     pendingSave.current = {
       owner,
-      state: { settings, plan, social },
+      state: { settings, social },
     };
     const cancel = whenIdle(flushSave, SAVE_WITHIN_MS);
     return cancel;
-  }, [owner, settings, plan, social, flushSave]);
+  }, [owner, settings, social, flushSave]);
 
   useEffect(() => {
     const onHide = () => {
@@ -259,13 +259,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const enterSession = useCallback(
     (user: MemberUser | null, profile: OwnProfile | null): PersistedAppState => {
       flushSave();
-      const state = user ? loadAppState(user.id) : initialAppState(Date.now());
+      const state = user ? loadAppState(user.id) : initialAppState();
       setOwnProfile(profile);
       setPreferences(DEFAULT_PREFERENCES);
       if (!user) profileCache.clear();
       setSettings(state.settings);
-      setPlan(state.plan);
-      planRef.current = state.plan;
+      setLikeQuota(null);
+      matchIds.current = new Map();
       replaceSocial(state.social);
       setSession(user ? { status: "signedIn", user } : { status: "signedOut" });
       return state;
@@ -415,18 +415,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const choosePlan = useCallback(
-    (planId: PlanId) => {
-      setPlan(planId);
-      planRef.current = planId;
-      const chosen = planFor(planId);
-      commit({
-        ...socialRef.current,
-        likeQuota: { remaining: chosen.likes, periodStart: Date.now() },
-      });
-    },
-    [commit],
-  );
 
   /** Developer tool: signs out and erases every student's data on this device. */
   const resetDemo = useCallback(async () => {
@@ -439,7 +427,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [enterSession]);
 
   const resetDiscoveryDemo = useCallback(() => {
-    commit(resetSocialState(planFor(planRef.current), Date.now()));
+    commit(resetSocialState(socialRef.current));
   }, [commit]);
 
   // ----------------------------------------------------------- discovery
@@ -470,15 +458,69 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPreferences(saved);
   }, []);
 
+  // The quota, once the student has a profile (Discover needs one), and again
+  // when the period ends (the server refills it; the device's clock plays no part).
+  const [quotaAttempt, setQuotaAttempt] = useState(0);
+  useEffect(() => {
+    if (!profileLoaded) return;
+    let cancelled = false;
+    let retry: number | undefined;
+    likesService.quota().then(
+      (quota) => {
+        if (!cancelled) setLikeQuota(quota);
+      },
+      () => {
+        // Discover still works (the server decides every like); ask again shortly.
+        if (!cancelled) retry = window.setTimeout(() => setQuotaAttempt((n) => n + 1), 15_000);
+      },
+    );
+    return () => {
+      cancelled = true;
+      window.clearTimeout(retry);
+    };
+  }, [profileLoaded, owner, quotaAttempt]);
+  const periodEnd = likeQuota?.periodEnd ?? null;
+  useEffect(() => {
+    if (periodEnd === null) return;
+    const wait = Math.min(Math.max(periodEnd - Date.now() + 1_000, 1_000), 86_400_000);
+    const timer = window.setTimeout(() => setQuotaAttempt((n) => n + 1), wait);
+    return () => window.clearTimeout(timer);
+  }, [periodEnd]);
+
+  /** Makes sure every server match has its Duo here, and ends Duos whose match ended. */
+  const refreshMatches = useCallback(async () => {
+    const asked = Date.now();
+    const matches = await likesService.matches();
+    const current = new Set<ProfileId>();
+    let state = socialRef.current;
+    for (const match of matches) {
+      profileCache.remember(match.card.profile);
+      matchIds.current.set(match.card.profile.id, match.matchId);
+      current.add(match.card.profile.id);
+      state = withDuoFor(state, match.card.profile.id, match.createdAt);
+    }
+    const now = Date.now();
+    for (const duo of state.duos) {
+      // A Duo made while the list was on its way (a like that just matched) isn't in it yet.
+      if (duo.status === "active" && duo.createdAt < asked && !current.has(duo.profileId)) {
+        state = applyUnmatch(state, duo.id, now);
+      }
+    }
+    commit(state);
+  }, [commit]);
+  useEffect(() => {
+    if (profileLoaded) refreshMatches().catch(() => undefined);
+  }, [profileLoaded, owner, refreshMatches]);
+
   const likeProfile = useCallback(
-    (profile: DiscoveryProfile) => {
-      const result = applyLike(
-        socialRef.current,
-        profile,
-        planFor(planRef.current),
-        Date.now(),
-      );
-      commit(result.state);
+    async (profile: DiscoveryProfile) => {
+      const result = await likesService.like(profile.id);
+      setLikeQuota(result.quota);
+      if (result.outcome === "matched") {
+        profileCache.remember(profile);
+        if (result.matchId) matchIds.current.set(profile.id, result.matchId);
+        commit(withDuoFor(socialRef.current, profile.id, Date.now()));
+      }
       return result.outcome;
     },
     [commit],
@@ -492,13 +534,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [commit],
   );
 
-  const unblockProfile = useCallback(
-    async (profileId: ProfileId) => {
-      await discoveryService.unblock(profileId);
-      commit(applyUnblock(socialRef.current, profileId));
-    },
-    [commit],
-  );
+  const unblockProfile = useCallback(async (profileId: ProfileId) => {
+    await discoveryService.unblock(profileId);
+  }, []);
 
   // ---------------------------------------------------------------- duos
 
@@ -570,7 +608,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const unmatch = useCallback(
-    (duoId: DuoId) => commit(applyUnmatch(socialRef.current, duoId, Date.now())),
+    (duoId: DuoId) => {
+      const duo = socialRef.current.duos.find((d) => d.id === duoId);
+      const matchId = duo ? matchIds.current.get(duo.profileId) : undefined;
+      // Ends it for both on the server; if that fails, the next sync still shows it ended here.
+      if (matchId) likesService.unmatch(matchId).catch(() => undefined);
+      commit(applyUnmatch(socialRef.current, duoId, Date.now()));
+    },
     [commit],
   );
 
@@ -986,10 +1030,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [commit],
   );
 
-  const likeQuota = useMemo(
-    () => refreshQuota(social.likeQuota, planFor(plan), clock),
-    [social.likeQuota, plan, clock],
-  );
+  const finishPlanStep = useCallback(() => setFlag("planStepDone"), [setFlag]);
 
   const value = useMemo<AppContextValue>(
     () => ({
@@ -1002,7 +1043,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       settings,
       plan,
       accountEmail,
-      choosePlan,
+      planStepDone: social.flags.planStepDone,
+      finishPlanStep,
       completeOnboarding,
       saveProfile,
       profilePhotos,
@@ -1013,9 +1055,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       resetDiscoveryDemo,
       preferences,
       updatePreferences,
-      likedIds: social.likedIds,
       likeQuota,
       likeProfile,
+      refreshMatches,
       blockProfile,
       unblockProfile,
       duos: social.duos,
@@ -1069,7 +1111,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       settings,
       plan,
       accountEmail,
-      choosePlan,
+      finishPlanStep,
       completeOnboarding,
       saveProfile,
       profilePhotos,
@@ -1083,6 +1125,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updatePreferences,
       likeQuota,
       likeProfile,
+      refreshMatches,
       blockProfile,
       unblockProfile,
       clock,

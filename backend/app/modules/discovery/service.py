@@ -129,7 +129,7 @@ class Viewer:
     traits: Traits
 
 
-async def _traits(db: AsyncSession, rows: Sequence[Any]) -> dict[uuid.UUID, Traits]:
+async def traits_of(db: AsyncSession, rows: Sequence[Any]) -> dict[uuid.UUID, Traits]:
     """Traits for (user_id, program, year, intent_id) rows, with their selections."""
     ids = [row.user_id for row in rows]
     chosen: dict[uuid.UUID, dict[SelectionCategory, list[str]]] = {i: {} for i in ids}
@@ -169,7 +169,7 @@ async def viewer_for(db: AsyncSession, user_id: uuid.UUID, college: College) -> 
     ).one_or_none()
     if row is None:
         raise forbidden("profile_required", "Finish your profile to use Discover.")
-    traits = await _traits(db, [row])
+    traits = await traits_of(db, [row])
     return Viewer(user_id=user_id, college=college, traits=traits[user_id])
 
 
@@ -363,7 +363,7 @@ async def _ranked(
     db: AsyncSession, viewer: Viewer, conditions: Sequence[ColumnElement[bool]]
 ) -> list[Ranked]:
     rows = (await db.execute(_candidates(*conditions).limit(MAX_CANDIDATES))).all()
-    traits = await _traits(db, rows)
+    traits = await traits_of(db, rows)
     ranked: list[Ranked] = []
     for row in rows:
         signals = shared_signals(viewer.traits, traits[row.user_id])
@@ -471,7 +471,7 @@ async def count(db: AsyncSession, viewer: Viewer, preferences: DiscoveryPreferen
 # --- one profile -------------------------------------------------------------------------------
 
 
-async def _target(
+async def visible_account(
     db: AsyncSession, viewer_id: uuid.UUID, college_id: uuid.UUID, public_id: uuid.UUID
 ) -> uuid.UUID:
     """The account behind a public id, if the viewer can see them."""
@@ -483,6 +483,20 @@ async def _target(
     if user_id is None:
         raise profile_not_found()
     return user_id
+
+
+async def visible_rows(
+    db: AsyncSession, viewer: Viewer, user_ids: Sequence[uuid.UUID]
+) -> list[Any]:
+    """Of ``user_ids``, the ones the viewer can see, as candidate rows (one query)."""
+    if not user_ids:
+        return []
+    rows = await db.execute(
+        _candidates(
+            *_visible(viewer.user_id, viewer.college.id), Profile.user_id.in_(list(user_ids))
+        )
+    )
+    return list(rows.all())
 
 
 async def _decided(db: AsyncSession, viewer_id: uuid.UUID, other_id: uuid.UUID) -> bool:
@@ -504,7 +518,7 @@ async def _decided(db: AsyncSession, viewer_id: uuid.UUID, other_id: uuid.UUID) 
 async def profile_view(
     db: AsyncSession, urls: MediaUrls, viewer: Viewer, public_id: uuid.UUID
 ) -> tuple[DiscoveryCard, bool]:
-    other_id = await _target(db, viewer.user_id, viewer.college.id, public_id)
+    other_id = await visible_account(db, viewer.user_id, viewer.college.id, public_id)
     rows = (
         await db.execute(
             select(Profile.user_id, Profile.program, Profile.year, Profile.intent_id).where(
@@ -512,7 +526,7 @@ async def profile_view(
             )
         )
     ).all()
-    traits = await _traits(db, rows)
+    traits = await traits_of(db, rows)
     signals = shared_signals(viewer.traits, traits[other_id])
     (card,) = await cards(db, urls, viewer.college, [(other_id, signals)])
     return card, not await _decided(db, viewer.user_id, other_id)
@@ -550,7 +564,7 @@ async def pass_profile(
 ) -> None:
     """ "Not now". Passing twice is harmless; passing someone already liked isn't possible.
     The pass becomes the one thing Undo can take back (BR-27)."""
-    other_id = await _target(db, viewer.user_id, viewer.college.id, public_id)
+    other_id = await visible_account(db, viewer.user_id, viewer.college.id, public_id)
     liked = await db.scalar(
         select(exists().where(Like.from_user_id == viewer.user_id, Like.to_user_id == other_id))
     )
@@ -588,7 +602,7 @@ async def undo_last_pass(
     if public_id is None:
         raise nothing
     try:
-        await _target(db, viewer.user_id, viewer.college.id, public_id)
+        await visible_account(db, viewer.user_id, viewer.college.id, public_id)
     except AppError as exc:  # hidden since (blocked, suspended, no longer on campus)
         raise nothing from exc
     removed = (
@@ -632,7 +646,7 @@ async def likes_received(db: AsyncSession, urls: MediaUrls, viewer: Viewer) -> l
             .limit(MAX_LIKES_RECEIVED)
         )
     ).all()
-    traits = await _traits(db, rows)
+    traits = await traits_of(db, rows)
     items = [(row.user_id, shared_signals(viewer.traits, traits[row.user_id])) for row in rows]
     return await cards(db, urls, viewer.college, items)
 

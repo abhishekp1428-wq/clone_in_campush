@@ -11,6 +11,8 @@ import type { DuoPartnerService } from "./duo/DuoPartnerService";
 import type { DuoSync } from "./duo/DuoSync";
 import { LocalDuoSync } from "./duo/LocalDuoSync";
 import { MockDuoPartnerService } from "./duo/MockDuoPartnerService";
+import { HttpLikesService } from "./likes/HttpLikesService";
+import type { LikesService } from "./likes/LikesService";
 import { HttpLivenessService } from "./liveness/HttpLivenessService";
 import { HttpMediaService } from "./media/HttpMediaService";
 import type { MediaService } from "./media/MediaService";
@@ -31,6 +33,8 @@ export const otpService: OtpService = new HttpOtpService();
 export const livenessService: LivenessService = new HttpLivenessService();
 /** Discover, people who like you, blocks and reports (server). */
 export const discoveryService: DiscoveryService = new HttpDiscoveryService();
+/** Likes, the quota and matches (server). */
+export const likesService: LikesService = new HttpLikesService();
 /** The student's own profile and onboarding (server). */
 export const profileService: ProfileService = new HttpProfileService();
 export const usernameService: UsernameService = new HttpUsernameService();
@@ -59,6 +63,7 @@ export type {
   ReportReason,
 } from "./discovery/DiscoveryService";
 export { profileCache } from "./discovery/profileCache";
+export type { LikeOutcome, LikeResult, ServerMatch } from "./likes/LikesService";
 export type { OnboardingProgress, OwnProfile, ProfileChanges } from "./profiles/ProfileService";
 export type { OtpChallenge } from "./otp/OtpService";
 export type { LivenessOutcome, LivenessSession } from "./liveness/LivenessService";

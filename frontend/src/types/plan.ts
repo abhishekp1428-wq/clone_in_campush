@@ -18,9 +18,17 @@ export interface Plan {
   badge?: string;
 }
 
-/** Likes left in the current period. Only likes spend it; passing and browsing never do. */
+/**
+ * Likes in the current period, as the server counts them (the app never decides
+ * whether a like is allowed). Only likes spend it; passing and browsing never do.
+ */
 export interface LikeQuota {
+  planId: PlanId;
+  allowance: number;
+  used: number;
   remaining: number;
-  /** Epoch ms when the current period started. */
+  /** Epoch ms when the current period started (or starts, before the first like). */
   periodStart: number;
+  /** Epoch ms when likes refill. */
+  periodEnd: number;
 }

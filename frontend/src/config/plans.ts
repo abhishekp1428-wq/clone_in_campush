@@ -1,8 +1,9 @@
 import type { Plan, PlanId, PlanPeriod } from "@/types";
 
-// Plan options shown after onboarding and on the Plan page. Frontend-only for
-// now: no payment is taken. Only likes spend the quota; passing and browsing
-// never do (see lib/likeQuota.ts).
+// How the plans are presented (the landing page, Help, onboarding and the Plan
+// page). The numbers mirror the server's `plans` table, which alone decides
+// every quota; backend/tests/likes/test_plan_catalogue.py keeps the two in step.
+// Paid plans can't be bought yet: payments come in a later phase.
 export const PLANS: readonly Plan[] = [
   {
     id: "free",

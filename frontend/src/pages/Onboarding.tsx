@@ -31,7 +31,6 @@ import type {
   OnboardingMultiSelectField,
   OnboardingPromptField,
   OnboardingStepKey,
-  Plan,
   Prompt,
 } from "@/types";
 
@@ -94,8 +93,8 @@ export default function Onboarding() {
   const {
     completeOnboarding,
     onboardingComplete,
-    plan: chosenPlan,
-    choosePlan,
+    planStepDone,
+    finishPlanStep,
   } = useApp();
   const reduce = useReducedMotion();
   const later = useTimeouts();
@@ -124,11 +123,11 @@ export default function Onboarding() {
   // Someone who already finished everything goes straight to Discover.
   const redirected = useRef(false);
   useEffect(() => {
-    if (onboardingComplete && chosenPlan !== null && !redirected.current) {
+    if (onboardingComplete && planStepDone && !redirected.current) {
       redirected.current = true;
       navigate(ROUTES.discover, { replace: true });
     }
-  }, [onboardingComplete, chosenPlan, navigate]);
+  }, [onboardingComplete, planStepDone, navigate]);
 
   // The photos are the profile's photos on the server: each change (a new
   // upload, the order, a removal) is saved as it happens, one save at a time.
@@ -336,8 +335,9 @@ export default function Onboarding() {
   };
 
   // Discover plays the "You're all set" arrival, so go straight there.
-  const finishWithPlan = (plan: Plan) => {
-    choosePlan(plan.id);
+  // Plans can't be bought yet: every choice starts on the plan the server gives (Free).
+  const finishWithPlan = () => {
+    finishPlanStep();
     navigate(ROUTES.discover, { replace: true });
   };
 

@@ -1,20 +1,16 @@
 // The slice of app state saved to localStorage for each signed-in student
 // (keyed by their server user id), plus its defaults and loader. The profile
 // and its photos live on the server (Phases 7 and 8), and so do discovery
-// preferences, passes and blocks (Phase 9). Fields from earlier builds that no
-// longer exist (the local profile and photos, preferences, passes, blocks, the
-// last pass, matches, notifications, super-likes, the prototype's account email
-// and sign-up draft) are simply ignored.
-import { PLAN_IDS, planFor } from "@/config/plans";
-import { freshQuota } from "@/lib/likeQuota";
+// preferences, passes and blocks (Phase 9), likes, the quota, the plan and
+// matches (Phase 10). Fields from earlier builds that no longer exist (the local
+// profile and photos, preferences, passes, blocks, the last pass, likes, the
+// quota, the chosen plan, notifications, super-likes, the prototype's account
+// email and sign-up draft) are simply ignored.
 import {
-  isOneOf,
   isRecord,
-  parseLikeQuota,
   readBoolean,
   readList,
   readOneOf,
-  readStringList,
 } from "@/lib/parse";
 import { parseDuo } from "@/lib/parseDuo";
 import {
@@ -24,7 +20,7 @@ import {
   userScopedKey,
   writeStoredJson,
 } from "@/services/storage";
-import type { AppSettings, PlanId } from "@/types";
+import type { AppSettings } from "@/types";
 import {
   DEFAULT_FLAGS,
   initialSocialState,
@@ -34,7 +30,6 @@ import {
 
 export interface PersistedAppState {
   settings: AppSettings;
-  plan: PlanId | null;
   social: SocialState;
 }
 
@@ -50,11 +45,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   incognito: false,
 };
 
-export function initialAppState(now: number): PersistedAppState {
+export function initialAppState(): PersistedAppState {
   return {
     settings: DEFAULT_SETTINGS,
-    plan: null,
-    social: initialSocialState(planFor(null), now),
+    social: initialSocialState(),
   };
 }
 
@@ -75,50 +69,38 @@ function parseSettings(value: unknown): AppSettings {
   };
 }
 
-function parseFlags(value: unknown): SocialFlags {
-  if (!isRecord(value)) return DEFAULT_FLAGS;
+function parseFlags(value: unknown, choseAPlan: boolean): SocialFlags {
+  if (!isRecord(value)) return { ...DEFAULT_FLAGS, planStepDone: choseAPlan };
   return {
+    // Builds before Phase 10 kept the chosen plan itself; choosing one was the step.
+    planStepDone: readBoolean(value.planStepDone, choseAPlan),
     discoverIntroSeen: readBoolean(value.discoverIntroSeen, false),
     firstDuoWelcomeSeen: readBoolean(value.firstDuoWelcomeSeen, false),
     firstMatchSeen: readBoolean(value.firstMatchSeen, false),
   };
 }
 
-function parseSocial(
-  stored: Record<string, unknown>,
-  plan: PlanId | null,
-  now: number,
-): SocialState {
+function parseSocial(stored: Record<string, unknown>): SocialState {
   const value = isRecord(stored.social) ? stored.social : {};
-  // Builds before Duos stored a bare `likesRemaining` number next to `plan`.
-  const legacyLikes =
-    typeof stored.likesRemaining === "number"
-      ? { remaining: Math.max(0, Math.floor(stored.likesRemaining)), periodStart: now }
-      : null;
   return {
-    likedIds: readStringList(value.likedIds),
-    likeQuota:
-      parseLikeQuota(value.likeQuota) ?? legacyLikes ?? freshQuota(planFor(plan), now),
     duos: readList(value.duos, parseDuo),
-    flags: parseFlags(value.flags),
+    flags: parseFlags(value.flags, typeof stored.plan === "string"),
   };
 }
 
 const stateKey = (userId: string) => userScopedKey(STORAGE_KEYS.appState, userId);
 
 /** Reads a student's saved state, repairing or defaulting anything malformed. */
-export function loadAppState(userId: string, now: number = Date.now()): PersistedAppState {
-  return parseAppState(readStoredJson(stateKey(userId)), now);
+export function loadAppState(userId: string): PersistedAppState {
+  return parseAppState(readStoredJson(stateKey(userId)));
 }
 
 /** Validates a saved state, repairing or defaulting anything malformed. */
-export function parseAppState(stored: unknown, now: number): PersistedAppState {
-  if (!isRecord(stored)) return initialAppState(now);
-  const plan = isOneOf(stored.plan, PLAN_IDS) ? stored.plan : null;
+export function parseAppState(stored: unknown): PersistedAppState {
+  if (!isRecord(stored)) return initialAppState();
   return {
     settings: parseSettings(stored.settings),
-    plan,
-    social: parseSocial(stored, plan, now),
+    social: parseSocial(stored),
   };
 }
 

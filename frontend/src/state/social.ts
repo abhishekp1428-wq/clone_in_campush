@@ -1,31 +1,29 @@
-// The student's likes and Duos, as pure transitions (who is in Discover, passes,
-// undo, blocks and preferences are the server's since Phase 9; likes and quota
-// move there in Phase 10). Every function takes the current
+// The student's Duos, as pure transitions (Discover, passes, undo, blocks,
+// preferences, likes, the quota and matches are the server's; the Duo itself
+// is still a local preview). Every function takes the current
 // state and an explicit `now` and returns the next state, so the rules can be
 // reasoned about (and later tested) without React. AppProvider owns the timers
 // and the partner service and calls into these. Duo-level rules live in
 // state/duo/ (model, activities, rooms, scheduler); this file is their entry point.
 import { newId } from "@/lib/ids";
-import { freshQuota, refreshQuota } from "@/lib/likeQuota";
 import type { PartnerReply } from "@/services/duo/DuoPartnerService";
 import type {
   ConversationStarter,
-  DiscoveryProfile,
   Duo,
   DuoEvent,
   DuoId,
-  LikeQuota,
   Message,
   MessageReactionEmoji,
-  Plan,
   ProfileId,
 } from "@/types";
-import { EMPTY_MOVIE, EMPTY_MUSIC, schedule } from "./duo/model";
+import { EMPTY_MOVIE, EMPTY_MUSIC, newDuo, schedule } from "./duo/model";
 import { dueForDuo, nextDueForDuo } from "./duo/scheduler";
 
 export { duoIdFor } from "./duo/model";
 
 export interface SocialFlags {
+  /** The plan step after onboarding is done (plans themselves are the server's). */
+  planStepDone: boolean;
   /** The "You're all set" moment has played on Discover. */
   discoverIntroSeen: boolean;
   /** The first-ever Duo has shown its welcome. */
@@ -35,29 +33,23 @@ export interface SocialFlags {
 }
 
 export interface SocialState {
-  likedIds: ProfileId[];
-  likeQuota: LikeQuota;
   duos: Duo[];
   flags: SocialFlags;
 }
 
 export const DEFAULT_FLAGS: SocialFlags = {
+  planStepDone: false,
   discoverIntroSeen: false,
   firstDuoWelcomeSeen: false,
   firstMatchSeen: false,
 };
 
-export function initialSocialState(plan: Plan, now: number): SocialState {
+export function initialSocialState(): SocialState {
   return {
-    likedIds: [],
-    likeQuota: freshQuota(plan, now),
     duos: [],
     flags: DEFAULT_FLAGS,
   };
 }
-
-const addId = (ids: readonly ProfileId[], id: ProfileId) =>
-  ids.includes(id) ? [...ids] : [...ids, id];
 
 export function findDuo(state: SocialState, duoId: DuoId): Duo | undefined {
   return state.duos.find((duo) => duo.id === duoId);
@@ -91,37 +83,12 @@ export function updateDuoWith<T>(
   return { state: updateDuo(state, duoId, () => result.duo), value: result.value };
 }
 
-// ---------------------------------------------------------------- discovery
+// ---------------------------------------------------------------- matches
 
-export type LikeOutcome = "matched" | "liked" | "noLikes";
-
-/** Refills the like quota if its period has rolled over. */
-function withFreshQuota(state: SocialState, plan: Plan, now: number): SocialState {
-  const likeQuota = refreshQuota(state.likeQuota, plan, now);
-  return likeQuota === state.likeQuota ? state : { ...state, likeQuota };
-}
-
-/**
- * Likes `profile`, spending one like. With no likes left nothing changes.
- * Whether it's mutual is the server's to say (Phase 10), so a like here is never
- * a match: nothing on the device can know whether someone likes you back.
- */
-export function applyLike(
-  current: SocialState,
-  profile: DiscoveryProfile,
-  plan: Plan,
-  now: number,
-): { state: SocialState; outcome: LikeOutcome } {
-  const state = withFreshQuota(current, plan, now);
-  if (state.likedIds.includes(profile.id)) return { state, outcome: "liked" };
-  if (state.likeQuota.remaining <= 0) return { state, outcome: "noLikes" };
-
-  const next: SocialState = {
-    ...state,
-    likedIds: addId(state.likedIds, profile.id),
-    likeQuota: { ...state.likeQuota, remaining: state.likeQuota.remaining - 1 },
-  };
-  return { state: next, outcome: "liked" };
+/** A Duo on this device for a match the server made (never twice for one person). */
+export function withDuoFor(state: SocialState, profileId: ProfileId, now: number): SocialState {
+  if (state.duos.some((duo) => duo.profileId === profileId)) return state;
+  return { ...state, duos: [newDuo(profileId, now), ...state.duos] };
 }
 
 /**
@@ -132,13 +99,6 @@ export function applyBlock(state: SocialState, profileId: ProfileId): SocialStat
   return { ...state, duos: state.duos.filter((duo) => duo.profileId !== profileId) };
 }
 
-/**
- * After the server unblocked someone: they start over as someone new, so a like
- * kept on this device is forgotten too. The Duo a block ended doesn't come back.
- */
-export function applyUnblock(state: SocialState, profileId: ProfileId): SocialState {
-  return { ...state, likedIds: state.likedIds.filter((id) => id !== profileId) };
-}
 
 // --------------------------------------------------------------------- duos
 
@@ -332,10 +292,7 @@ export function momentEvents(prev: SocialState, next: SocialState): DuoEvent[] {
 
 // -------------------------------------------------------------------- reset
 
-/**
- * Developer reset: clears discovery history, matches, Duos and filters and
- * refills likes for the current plan. The profile and plan choice stay.
- */
-export function resetSocialState(plan: Plan, now: number): SocialState {
-  return initialSocialState(plan, now);
+/** Developer reset: clears this device's Duos (the plan step and tips stay seen). */
+export function resetSocialState(state: SocialState): SocialState {
+  return { ...initialSocialState(), flags: state.flags };
 }

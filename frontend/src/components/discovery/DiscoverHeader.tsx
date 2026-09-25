@@ -6,13 +6,14 @@ import { cn } from "@/lib/utils";
 import { useSignedInUser } from "@/state/useApp";
 
 interface DiscoverHeaderProps {
-  likesRemaining: number;
+  /** From the server; null until it has answered. */
+  likesRemaining: number | null;
   onLikes: () => void;
 }
 
 /** Compact, campus-aware header; the card below stays the hero. */
 export function DiscoverHeader({ likesRemaining, onLikes }: DiscoverHeaderProps) {
-  const out = likesRemaining <= 0;
+  const out = likesRemaining !== null && likesRemaining <= 0;
   const { college } = useSignedInUser();
   return (
     <header>
@@ -39,7 +40,7 @@ export function DiscoverHeader({ likesRemaining, onLikes }: DiscoverHeaderProps)
                 exit={{ y: 10, opacity: 0 }}
                 transition={{ duration: 0.2 }}
               >
-                {likesLeftLabel(likesRemaining)}
+                {likesRemaining === null ? "Likes" : likesLeftLabel(likesRemaining)}
               </motion.span>
             </AnimatePresence>
           </span>

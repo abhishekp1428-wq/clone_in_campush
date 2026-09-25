@@ -44,7 +44,7 @@ function toProfile(dto: ProfileDto): DiscoveryProfile {
 }
 
 /** The server's card; its signals keep the server's order and gain their words here. */
-function toCard(dto: CardDto): DiscoveryCard {
+export function toCard(dto: CardDto): DiscoveryCard {
   const profile = toProfile(dto.profile);
   profileCache.remember(profile);
   return {
