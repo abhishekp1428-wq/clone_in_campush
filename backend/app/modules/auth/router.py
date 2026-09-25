@@ -76,6 +76,7 @@ def _session_user(user: User, college: College | None) -> SessionUser:
         email=user.email,
         created_at=user.created_at,
         college=CollegeSummary.of(college) if college else None,
+        human_verified=user.human_verified_at is not None,
     )
 
 

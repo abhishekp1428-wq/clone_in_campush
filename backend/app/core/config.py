@@ -2,9 +2,7 @@
 
 Every setting the API reads comes from here. Business code receives a
 ``Settings`` object (via ``request.app.state.settings`` or dependency
-injection) and never reads ``os.environ`` directly. Modules that need several
-related values expose a small typed view built from ``Settings`` (for example
-``app/modules/auth/config.py``).
+injection) and never reads ``os.environ`` directly.
 
 Values come from environment variables. For local development only, an
 optional ``backend/.env`` file is also read (it is gitignored and excluded from
@@ -19,6 +17,7 @@ Variables are documented in ``docs/production/phase-03/ENVIRONMENT.md`` and
 
 from __future__ import annotations
 
+import re
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, Literal, Self
@@ -28,6 +27,7 @@ from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
+_ROLE_ARN = re.compile(r"^arn:aws[a-z-]*:iam::\d{12}:role/[\w+=,.@/-]{1,512}$")
 LOCAL_ENV_FILE = BACKEND_ROOT / ".env"
 
 
@@ -119,6 +119,18 @@ class Settings(BaseSettings):
     # OAuth client id of the web app. Empty disables "Continue with Google".
     google_client_id: str | None = None
 
+    # --- human verification (Phase 6) ------------------------------------------------------
+    # `aws_rekognition` (Amazon Rekognition Face Liveness) everywhere except local
+    # development and tests, which may use the explicit `local_dev` stand-in.
+    liveness_provider: Literal["aws_rekognition", "local_dev"] = "local_dev"
+    liveness_region: str | None = None
+    # Role the API assumes to give the browser short-lived credentials that can
+    # only call rekognition:StartFaceLivenessSession.
+    liveness_client_role_arn: str | None = None
+    liveness_confidence_threshold: float = Field(default=80.0, ge=50.0, le=100.0)
+    liveness_attempt_limit: int = Field(default=10, ge=1, le=100)
+    liveness_attempt_window_seconds: int = Field(default=86_400, ge=60, le=604_800)
+
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod
     def _parse_origins(cls, value: object) -> object:
@@ -155,10 +167,36 @@ class Settings(BaseSettings):
             raise ValueError("AUTH_SECRET must be at least 32 characters")
         return value
 
-    @field_validator("google_client_id", "session_cookie_domain", "ses_region", mode="before")
+    @field_validator(
+        "google_client_id",
+        "session_cookie_domain",
+        "ses_region",
+        "liveness_region",
+        "liveness_client_role_arn",
+        mode="before",
+    )
     @classmethod
     def _empty_as_none(cls, value: object) -> object:
         return None if isinstance(value, str) and not value.strip() else value
+
+    @model_validator(mode="after")
+    def _validate_liveness(self) -> Self:
+        if self.liveness_provider == "local_dev":
+            if self.app_env not in (AppEnv.LOCAL, AppEnv.TEST):
+                raise ValueError(
+                    f"LIVENESS_PROVIDER=local_dev is only for local and test, not {self.app_env}"
+                )
+        else:
+            if not self.liveness_region:
+                raise ValueError("LIVENESS_PROVIDER=aws_rekognition requires LIVENESS_REGION")
+            if not self.liveness_client_role_arn or not _ROLE_ARN.match(
+                self.liveness_client_role_arn
+            ):
+                raise ValueError(
+                    "LIVENESS_PROVIDER=aws_rekognition requires LIVENESS_CLIENT_ROLE_ARN "
+                    "(arn:aws:iam::<account>:role/<name>)"
+                )
+        return self
 
     @model_validator(mode="after")
     def _validate_for_environment(self) -> Self:
@@ -209,6 +247,7 @@ class Settings(BaseSettings):
             "redis_tls": redis.scheme == "rediss",
             "email_transport": self.email_transport,
             "google_sign_in": self.google_client_id is not None,
+            "liveness_provider": self.liveness_provider,
         }
 
     # --- derived values -----------------------------------------------------------------

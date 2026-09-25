@@ -77,9 +77,9 @@ export default function LoginScreen() {
   const signedIn = (result: SignInResult) => {
     setSignedInHere(true);
     const { onboardingComplete: finished } = completeSignIn(result);
-    if (finished) navigate(ROUTES.discover, { replace: true });
-    else if (result.isNewUser) go("noAccount");
-    else navigate(ROUTES.signup, { replace: true });
+    if (result.isNewUser) go("noAccount");
+    else if (!result.user.humanVerified) navigate(ROUTES.signup, { replace: true });
+    else navigate(finished ? ROUTES.discover : ROUTES.onboarding, { replace: true });
   };
 
   const backActions: Record<LoginStep, () => void> = {
@@ -90,7 +90,12 @@ export default function LoginScreen() {
 
   // Already signed in on this browser: nothing to log in to.
   if (session.status === "signedIn" && !signedInHere) {
-    return <Navigate to={onboardingComplete ? ROUTES.discover : ROUTES.signup} replace />;
+    const next = !session.user.humanVerified
+      ? ROUTES.signup
+      : onboardingComplete
+        ? ROUTES.discover
+        : ROUTES.onboarding;
+    return <Navigate to={next} replace />;
   }
 
   const renderStep = (current: LoginStep): ReactNode => {

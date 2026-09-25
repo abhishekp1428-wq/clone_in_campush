@@ -293,6 +293,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [enterSession],
   );
 
+  const completeHumanVerification = useCallback(() => {
+    setSession((current) =>
+      current.status === "signedIn"
+        ? { status: "signedIn", user: { ...current.user, humanVerified: true } }
+        : current,
+    );
+  }, []);
+
   const retrySession = useCallback(() => {
     setSession({ status: "loading" });
     setSessionAttempt((attempt) => attempt + 1);
@@ -902,6 +910,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       session,
       retrySession,
       completeSignIn,
+      completeHumanVerification,
       onboardingComplete,
       currentUser,
       settings,
@@ -972,6 +981,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       session,
       retrySession,
       completeSignIn,
+      completeHumanVerification,
       onboardingComplete,
       currentUser,
       settings,

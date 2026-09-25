@@ -34,6 +34,7 @@ from app.infra.redis import RedisProvider
 from app.modules.auth.google import GoogleTokenVerifier
 from app.modules.auth.otp import OtpService
 from app.modules.health.router import router as health_router
+from app.modules.verification.providers import build_liveness_provider
 
 log = get_logger(__name__)
 
@@ -61,6 +62,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.google_verifier = (
             GoogleTokenVerifier(settings.google_client_id) if settings.google_client_id else None
         )
+        app.state.liveness_provider = build_liveness_provider(settings)
         log.info("startup", **settings.safe_summary())
         try:
             yield

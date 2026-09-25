@@ -1,114 +1,265 @@
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Loader2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { cn } from "@/lib/utils";
-import {
-  livenessService,
-  type LivenessChallenge,
-  type LivenessStep,
-} from "@/services";
+import type { ErrorState } from "@aws-amplify/ui-react-liveness";
+import { AlertCircle, Clock, Loader2, MonitorSmartphone } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { livenessService } from "@/services";
+import { describeError, isApiError } from "@/services/api";
+import type { LivenessSession } from "@/services/liveness/LivenessService";
+import { useApp } from "@/state/useApp";
 import { CameraDenied } from "./CameraDenied";
+import { LocalDevCheck } from "./liveness/LocalDevCheck";
 
-type CameraStatus = "requesting" | "live" | "denied" | "failed";
+// AWS's liveness component (with its face-detection runtime) loads only here.
+const RekognitionCheck = lazy(() => import("./liveness/RekognitionCheck"));
 
-const STEP_TEXT: Record<LivenessStep, string> = {
-  center: "Center your face",
-  look: "Look at the camera",
-  blink1: "Blink once",
-  blink2: "Nice. One more.",
-  more: "Almost there.",
-  checking: "Checking…",
-};
+type Phase =
+  | { kind: "preparing" }
+  | { kind: "running"; session: LivenessSession }
+  | { kind: "checking" }
+  | { kind: "denied" }
+  | { kind: "unsupported"; message: string }
+  | { kind: "failed"; hint: string }
+  | { kind: "expired" }
+  | { kind: "error"; message: string; session: LivenessSession | null; canRetry: boolean };
 
-/** Progress dots lit for each stage (three blinks in total). */
-const DOTS_LIT: Record<LivenessStep, number> = {
-  center: 0,
-  look: 0,
-  blink1: 1,
-  blink2: 2,
-  more: 3,
-  checking: 3,
-};
+const cameraAvailable = () =>
+  typeof navigator !== "undefined" &&
+  typeof navigator.mediaDevices?.getUserMedia === "function" &&
+  window.isSecureContext;
 
+const UNSUPPORTED_BROWSER =
+  "This browser can't run the check. Open Campus Crush in Chrome, Safari or Edge on a phone or computer with a camera.";
+
+/** What the student sees for each of the provider component's error states. */
+function phaseForProviderError(state: ErrorState): Phase {
+  switch (state) {
+    case "CAMERA_ACCESS_ERROR":
+    case "DEFAULT_CAMERA_NOT_FOUND_ERROR":
+      return { kind: "denied" };
+    case "CAMERA_FRAMERATE_ERROR":
+      return {
+        kind: "unsupported",
+        message: "Your camera isn't fast enough for the check. Try another device.",
+      };
+    case "MOBILE_LANDSCAPE_ERROR":
+      return { kind: "failed", hint: "Hold your phone upright, then try again." };
+    case "FACE_DISTANCE_ERROR":
+      return { kind: "failed", hint: "Move a little further from the camera and try again." };
+    case "MULTIPLE_FACES_ERROR":
+      return { kind: "failed", hint: "Make sure only your face is in the frame, then try again." };
+    case "TIMEOUT":
+    case "FRESHNESS_TIMEOUT":
+      return { kind: "failed", hint: "Center your face in the oval and try again." };
+    case "CONNECTION_TIMEOUT":
+    case "SERVER_ERROR":
+    case "RUNTIME_ERROR":
+      return {
+        kind: "error",
+        message: "The connection to the verification service dropped. Try again.",
+        session: null,
+        canRetry: true,
+      };
+  }
+}
+
+function startErrorPhase(error: unknown): Phase {
+  if (isApiError(error) && error.code === "rate_limited") {
+    return {
+      kind: "error",
+      message: "You've tried the check a lot today. Try again tomorrow.",
+      session: null,
+      canRetry: false,
+    };
+  }
+  return { kind: "error", message: describeError(error), session: null, canRetry: true };
+}
+
+/** The dark camera frame, with a centred message for every state that isn't the live check. */
+function Frame({ children }: { children: ReactNode }) {
+  return (
+    <div className="relative mt-6 aspect-[3/4] w-full max-w-sm overflow-hidden rounded-[1.7rem] bg-foreground ring-1 ring-black/5 soft-shadow">
+      {children}
+    </div>
+  );
+}
+
+function FrameMessage({ icon, title, body }: { icon: ReactNode; title: string; body?: string }) {
+  return (
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center text-white/80">
+      {icon}
+      <p className="text-base font-semibold text-white" aria-live="polite">
+        {title}
+      </p>
+      {body && <p className="max-w-[30ch] text-xs leading-relaxed text-white/70">{body}</p>}
+    </div>
+  );
+}
+
+/**
+ * The human check. The API starts a liveness session with the provider; the
+ * provider's camera component runs the check; the API then asks the provider
+ * for the verdict and records it. Only the API's decision counts.
+ */
 export function CameraStep({ onDone }: { onDone: () => void }) {
-  const reduce = useReducedMotion();
-  const [status, setStatus] = useState<CameraStatus>("requesting");
-  const [step, setStep] = useState<LivenessStep>("center");
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const challengeRef = useRef<LivenessChallenge | null>(null);
-  const mounted = useRef(false);
+  const { completeHumanVerification } = useApp();
+  const [phase, setPhase] = useState<Phase>(() =>
+    cameraAvailable() ? { kind: "preparing" } : { kind: "unsupported", message: UNSUPPORTED_BROWSER },
+  );
+  const [attempt, setAttempt] = useState(0);
   const onDoneRef = useRef(onDone);
   useEffect(() => {
     onDoneRef.current = onDone;
   }, [onDone]);
+  const decisionRef = useRef<AbortController | null>(null);
+  useEffect(() => () => decisionRef.current?.abort(), []);
 
-  const stopStream = useCallback(() => {
-    streamRef.current?.getTracks().forEach((track) => track.stop());
-    streamRef.current = null;
-  }, []);
+  const passed = useCallback(() => {
+    completeHumanVerification();
+    onDoneRef.current();
+  }, [completeHumanVerification]);
 
-  const startChallenge = useCallback((stream: MediaStream) => {
-    challengeRef.current?.cancel();
-    setStep("center");
-    setStatus("live");
-    challengeRef.current = livenessService.runChallenge(stream, {
-      onStep: setStep,
-      onPass: () => onDoneRef.current(),
-      onFail: () => setStatus("failed"),
-    });
-  }, []);
-
-  const request = useCallback(async () => {
-    setStatus("requesting");
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user" },
-        audio: false,
-      });
-      // The student may have left while the permission prompt was open.
-      if (!mounted.current) {
-        stream.getTracks().forEach((track) => track.stop());
-        return;
-      }
-      streamRef.current = stream;
-      stream
-        .getVideoTracks()[0]
-        ?.addEventListener("ended", () => challengeRef.current?.fail());
-      startChallenge(stream);
-    } catch {
-      if (mounted.current) setStatus("denied");
-    }
-  }, [startChallenge]);
-
+  // A new provider session for every attempt.
   useEffect(() => {
-    mounted.current = true;
-    void request();
+    if (!cameraAvailable()) return;
+    let cancelled = false;
+    setPhase({ kind: "preparing" });
+    livenessService.startSession().then(
+      (session) => {
+        if (!cancelled) setPhase({ kind: "running", session });
+      },
+      (error: unknown) => {
+        if (cancelled) return;
+        if (isApiError(error) && error.code === "already_human_verified") passed();
+        else setPhase(startErrorPhase(error));
+      },
+    );
     return () => {
-      mounted.current = false;
-      challengeRef.current?.cancel();
-      stopStream();
+      cancelled = true;
     };
-  }, [request, stopStream]);
+  }, [attempt, passed]);
 
-  // Attach the stream once the video element is mounted.
-  useEffect(() => {
-    if (status === "live" && videoRef.current && streamRef.current) {
-      videoRef.current.srcObject = streamRef.current;
-    }
-  }, [status]);
+  const decide = useCallback(
+    async (session: LivenessSession) => {
+      decisionRef.current?.abort();
+      const controller = new AbortController();
+      decisionRef.current = controller;
+      setPhase({ kind: "checking" });
+      try {
+        const outcome = await livenessService.decide(session.id, controller.signal);
+        if (controller.signal.aborted) return;
+        if (outcome.status === "succeeded") passed();
+        else if (outcome.status === "expired") setPhase({ kind: "expired" });
+        else setPhase({ kind: "failed", hint: "No worries. Center your face and try again." });
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        // The check itself may have succeeded: retrying asks for the same decision again.
+        setPhase({ kind: "error", message: describeError(error), session, canRetry: true });
+      }
+    },
+    [passed],
+  );
 
   const retry = () => {
-    const stream = streamRef.current;
-    if (stream?.getVideoTracks().some((track) => track.readyState === "live")) {
-      startChallenge(stream);
-    } else {
-      stopStream();
-      void request();
-    }
+    if (phase.kind === "error" && phase.session) void decide(phase.session);
+    else setAttempt((n) => n + 1);
   };
 
-  const showCamera = status === "live" || status === "failed";
+  const retryButton = (label = "Try again") => (
+    <div className="mt-4 text-center">
+      <button
+        type="button"
+        onClick={retry}
+        className="rounded-full bg-foreground px-6 py-2.5 text-sm font-semibold text-background transition hover:brightness-110 tap"
+      >
+        {label}
+      </button>
+    </div>
+  );
+
+  const body = (): ReactNode => {
+    switch (phase.kind) {
+      case "running":
+        return phase.session.provider === "aws_rekognition" ? (
+          <div className="mt-6 w-full max-w-sm overflow-hidden rounded-[1.7rem] ring-1 ring-black/5 soft-shadow">
+            <Suspense
+              fallback={
+                <div className="flex aspect-[3/4] flex-col items-center justify-center gap-3 bg-foreground text-white/80">
+                  <Loader2 className="h-6 w-6 animate-spin" />
+                  <p className="text-sm font-medium">Getting your check ready…</p>
+                </div>
+              }
+            >
+              <RekognitionCheck
+                session={phase.session}
+                onFinished={() => void decide(phase.session)}
+                onError={(state) => setPhase(phaseForProviderError(state))}
+                onCancel={() => setAttempt((n) => n + 1)}
+              />
+            </Suspense>
+          </div>
+        ) : (
+          <LocalDevCheck onFinished={() => void decide(phase.session)} />
+        );
+      case "preparing":
+        return (
+          <Frame>
+            <FrameMessage icon={<Loader2 className="h-6 w-6 animate-spin" />} title="Getting your check ready…" />
+          </Frame>
+        );
+      case "checking":
+        return (
+          <Frame>
+            <FrameMessage icon={<Loader2 className="h-6 w-6 animate-spin" />} title="Checking…" />
+          </Frame>
+        );
+      case "denied":
+        return (
+          <Frame>
+            <CameraDenied onRetry={() => setAttempt((n) => n + 1)} />
+          </Frame>
+        );
+      case "unsupported":
+        return (
+          <Frame>
+            <FrameMessage
+              icon={<MonitorSmartphone className="h-6 w-6" />}
+              title="This device can't do the check."
+              body={phase.message}
+            />
+          </Frame>
+        );
+      case "failed":
+        return (
+          <>
+            <Frame>
+              <FrameMessage icon={<AlertCircle className="h-6 w-6" />} title="We didn't catch that." body={phase.hint} />
+            </Frame>
+            {retryButton()}
+          </>
+        );
+      case "expired":
+        return (
+          <>
+            <Frame>
+              <FrameMessage
+                icon={<Clock className="h-6 w-6" />}
+                title="That check timed out."
+                body="Each check has to start within a few minutes. Start a new one."
+              />
+            </Frame>
+            {retryButton()}
+          </>
+        );
+      case "error":
+        return (
+          <>
+            <Frame>
+              <FrameMessage icon={<AlertCircle className="h-6 w-6" />} title="Something went wrong." body={phase.message} />
+            </Frame>
+            {phase.canRetry && retryButton()}
+          </>
+        );
+    }
+  };
 
   return (
     <div className="flex flex-1 flex-col">
@@ -117,89 +268,7 @@ export function CameraStep({ onDone }: { onDone: () => void }) {
         Center your face and follow the on-screen guidance.
       </p>
 
-      <div className="relative mt-6 aspect-[3/4] w-full max-w-sm overflow-hidden rounded-[1.7rem] bg-foreground ring-1 ring-black/5 soft-shadow">
-        {showCamera && (
-          <>
-            <video
-              ref={videoRef}
-              autoPlay
-              muted
-              playsInline
-              aria-label="Your camera preview"
-              className="h-full w-full object-cover"
-            />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-black/15" />
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <motion.div
-                animate={
-                  reduce || step === "checking" || status === "failed"
-                    ? {}
-                    : { scale: [1, 1.05, 1], opacity: [0.85, 1, 0.85] }
-                }
-                transition={{
-                  duration: 2.8,
-                  repeat: Infinity,
-                  ease: "easeInOut",
-                }}
-                className={cn(
-                  "h-40 w-40 rounded-full border-2 transition-colors duration-500",
-                  step === "checking" ? "border-white/25" : "border-white/60",
-                )}
-              />
-            </div>
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center p-5 text-center">
-              <AnimatePresence mode="wait">
-                <motion.p
-                  key={step + status}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.22 }}
-                  aria-live="polite"
-                  className="text-base font-semibold text-white"
-                >
-                  {status === "failed" ? "We didn't catch that." : STEP_TEXT[step]}
-                </motion.p>
-              </AnimatePresence>
-              <div className="mt-3 flex gap-2">
-                {[0, 1, 2].map((i) => (
-                  <span
-                    key={i}
-                    className={cn(
-                      "h-2 w-2 rounded-full transition-all duration-300",
-                      i < DOTS_LIT[step] && status !== "failed"
-                        ? "scale-110 bg-white"
-                        : "bg-white/30",
-                    )}
-                  />
-                ))}
-              </div>
-            </div>
-          </>
-        )}
-        {status === "requesting" && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white/80">
-            <Loader2 className="h-6 w-6 animate-spin" />
-            <p className="text-sm font-medium">Starting your camera…</p>
-          </div>
-        )}
-        {status === "denied" && <CameraDenied onRetry={() => void request()} />}
-      </div>
-
-      {status === "failed" && (
-        <div className="mt-4 text-center">
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            No worries. Center your face and try again.
-          </p>
-          <button
-            type="button"
-            onClick={retry}
-            className="mt-3 rounded-full bg-foreground px-6 py-2.5 text-sm font-semibold text-background transition hover:brightness-110 tap"
-          >
-            Try again
-          </button>
-        </div>
-      )}
+      {body()}
 
       <p className="mt-auto pt-4 text-center text-[0.7rem] leading-relaxed text-muted-foreground">
         Your camera is used only for this verification step. It's not part of

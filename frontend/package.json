@@ -19,7 +19,9 @@
     "api:types": "openapi-typescript ../backend/openapi/openapi.json -o src/services/api/schema.gen.ts"
   },
   "dependencies": {
+    "@aws-amplify/ui-react-liveness": "3.6.9",
     "@radix-ui/react-toast": "^1.2.2",
+    "aws-amplify": "6.22.0",
     "canvas-confetti": "^1.9.4",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

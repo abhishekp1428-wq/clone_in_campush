@@ -75,6 +75,9 @@ class AppError(Exception):
         self.fields = dict(fields) if fields else None
         self.retry_after = retry_after
         self.headers = dict(headers) if headers else {}
+        # The body's retryAfter and the Retry-After header always agree.
+        if retry_after is not None:
+            self.headers.setdefault("Retry-After", str(retry_after))
 
 
 # --- constructors for the status codes the API uses -----------------------------------
@@ -109,9 +112,7 @@ def unprocessable(
 def too_many_requests(
     retry_after: int, code: str = "rate_limited", title: str = "Too many requests."
 ) -> AppError:
-    return AppError(
-        429, code, title, retry_after=retry_after, headers={"Retry-After": str(retry_after)}
-    )
+    return AppError(429, code, title, retry_after=retry_after)
 
 
 def service_unavailable(

@@ -47,7 +47,13 @@ export default function SignUpScreen() {
   const later = useTimeouts();
   const clientConfig = useClientConfig();
 
-  // Someone already signed in has proven their email: pick up after that step.
+  // Where to start, decided once when the screen opens. Someone already signed
+  // in has proven their email: pick up after that step. Someone who has also
+  // passed the human check has nothing left to do here.
+  const [entryRedirect] = useState(() => {
+    if (session.status !== "signedIn" || !session.user.humanVerified) return null;
+    return onboardingComplete ? ROUTES.discover : ROUTES.onboarding;
+  });
   const [step, setStep] = useState<SignUpStep>(() =>
     session.status === "signedIn" ? "verified" : "join",
   );
@@ -61,8 +67,6 @@ export default function SignUpScreen() {
     message: null,
     email: null,
   });
-  /** Set once a sign-in in this flow succeeded, so a finished profile isn't redirected mid-step. */
-  const [signedInHere, setSignedInHere] = useState(false);
 
   const mounted = useRef(true);
   useEffect(() => {
@@ -83,11 +87,14 @@ export default function SignUpScreen() {
    */
   const signedIn = useCallback(
     (result: SignInResult) => {
-      setSignedInHere(true);
       const { onboardingComplete: finished } = completeSignIn(result);
-      if (finished) {
+      if (finished && result.user.humanVerified) {
         toast({ title: "Welcome back", description: "You already have an account, so you're logged in." });
         navigate(ROUTES.discover, { replace: true });
+        return;
+      }
+      if (result.user.humanVerified) {
+        navigate(ROUTES.onboarding, { replace: true });
         return;
       }
       go("verified");
@@ -149,10 +156,7 @@ export default function SignUpScreen() {
     verifiedFinal: undefined,
   };
 
-  // A finished profile has nothing to sign up for.
-  if (session.status === "signedIn" && onboardingComplete && !signedInHere) {
-    return <Navigate to={ROUTES.discover} replace />;
-  }
+  if (entryRedirect) return <Navigate to={entryRedirect} replace />;
 
   const googleClientId = clientConfig?.googleClientId ?? null;
 

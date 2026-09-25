@@ -17,24 +17,29 @@ export default function Privacy() {
     >
       <DocSection title="Where your information lives">
         <p>
-          Everything you add — your profile and photos, your likes and passes, your matches and
-          Duos, your confessions — is saved in this browser, on this device. None of it is sent to
-          a Campus Crush server; there isn't one yet.
+          Your account is kept on the Campus Crush server: your college email, which college it
+          proved, whether you passed the live check, and the sign-in sessions of your devices.
         </p>
         <p>
-          That also means logging in on another phone starts fresh, and clearing this browser's
-          site data erases it.
+          Everything else you add — your profile and photos, your likes and passes, your matches
+          and Duos, your confessions — is still saved in this browser, on this device, for now.
+          That means logging in on another phone starts your profile fresh, and clearing this
+          browser's site data erases it.
         </p>
       </DocSection>
 
       <DocSection title="Verification">
         <p>
-          Your college email is how Campus Crush knows you're a student. In this prototype no email
-          is sent: the one-time code is shown on screen instead.
+          Your college email is how Campus Crush knows you're a student: we email a one-time code to
+          it each time you join or log in. Signing in with Google works only for accounts your
+          college manages.
         </p>
         <p>
-          The live check uses your camera only while it's on screen. It doesn't take pictures,
-          record, save or upload anything, and the camera turns off as soon as the check ends.
+          The live check uses your camera only while it's on screen. The video goes straight to
+          Amazon Web Services' face liveness service, which checks that a real person is there. It
+          doesn't identify you. Campus Crush keeps only the result (passed or not, with a
+          confidence score), never the video or a picture from it, and the camera turns off as soon
+          as the check ends.
         </p>
       </DocSection>
 
@@ -77,8 +82,8 @@ export default function Privacy() {
             back.
           </li>
           <li>
-            Erase everything on this device, accounts included, with Settings → Developer → Erase
-            all demo data.
+            Log out and erase what this device saved with Settings → Developer → Erase all demo
+            data.
           </li>
         </ul>
         <p>

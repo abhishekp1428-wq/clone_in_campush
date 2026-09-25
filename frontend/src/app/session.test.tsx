@@ -6,6 +6,7 @@ import { api } from "@/services/api";
 import { AppProvider } from "@/state/AppProvider";
 import { initialAppState, saveAppState } from "@/state/persistence";
 import { jsonResponse, problemResponse, stubApi } from "@/test/http";
+import { RequireHumanVerified } from "./RequireHumanVerified";
 import { RequireOnboarding } from "./RequireOnboarding";
 import { RequireSession } from "./RequireSession";
 
@@ -15,6 +16,7 @@ const ALICE = {
   email: "alice@mitsgwl.ac.in",
   createdAt: "2026-09-24T10:00:00Z",
   college: MITS,
+  humanVerified: true,
 };
 const BOB_ID = "0192f7a0-0000-7000-8000-000000000b0b";
 
@@ -35,10 +37,13 @@ function renderAt(path: string) {
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/welcome" element={<p>welcome</p>} />
+          <Route path="/signup" element={<p>signup</p>} />
           <Route element={<RequireSession />}>
-            <Route path="/onboarding" element={<p>onboarding</p>} />
-            <Route element={<RequireOnboarding />}>
-              <Route path="/discover" element={<Discover />} />
+            <Route element={<RequireHumanVerified />}>
+              <Route path="/onboarding" element={<p>onboarding</p>} />
+              <Route element={<RequireOnboarding />}>
+                <Route path="/discover" element={<Discover />} />
+              </Route>
             </Route>
           </Route>
         </Routes>
@@ -89,6 +94,15 @@ describe("session routing", () => {
     });
     renderAt("/discover");
     expect(await screen.findByText("welcome")).toBeInTheDocument();
+  });
+
+  it("sends a student who hasn't passed the human check back to sign-up", async () => {
+    stubApi({
+      "GET /v1/auth/session": () =>
+        jsonResponse(200, { authenticated: true, user: { ...ALICE, humanVerified: false } }),
+    });
+    renderAt("/onboarding");
+    expect(await screen.findByText("signup")).toBeInTheDocument();
   });
 
   it("ends a session whose account never verified a college", async () => {

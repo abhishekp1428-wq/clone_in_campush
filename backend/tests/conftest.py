@@ -37,6 +37,7 @@ TEST_AUTH_SECRET = "test-only-auth-secret-0123456789abcdef"
 TEST_SMTP_HOST = os.environ.get("TEST_SMTP_HOST", "localhost")
 TEST_SMTP_PORT = int(os.environ.get("TEST_SMTP_PORT", "1025"))
 TEST_MAILPIT_API = os.environ.get("TEST_MAILPIT_API", "http://localhost:8025/api/v1")
+TEST_LIVENESS_ROLE_ARN = "arn:aws:iam::123456789012:role/campus-crush-liveness-client"
 
 # Nothing in the process environment may leak into test settings.
 for _name in list(os.environ):
@@ -63,6 +64,9 @@ def deployed_overrides(env: str = "production") -> dict[str, Any]:
         "auth_secret": "9f2c1e7a4b8d3f60c5a1e9b7d2f4a8c6e1b3d5f7a9c2e4b6d8f0a1c3e5b7d9f1",
         "email_transport": "ses",
         "ses_region": "ap-south-1",
+        "liveness_provider": "aws_rekognition",
+        "liveness_region": "ap-south-1",
+        "liveness_client_role_arn": TEST_LIVENESS_ROLE_ARN,
     }
 
 

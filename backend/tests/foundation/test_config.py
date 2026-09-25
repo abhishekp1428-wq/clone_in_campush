@@ -8,7 +8,13 @@ import pytest
 from pydantic import ValidationError
 
 from app.core.config import AppEnv, Settings
-from tests.conftest import TEST_DATABASE_URL, TEST_REDIS_URL, deployed_overrides, make_settings
+from tests.conftest import (
+    TEST_DATABASE_URL,
+    TEST_LIVENESS_ROLE_ARN,
+    TEST_REDIS_URL,
+    deployed_overrides,
+    make_settings,
+)
 
 
 def test_valid_test_configuration_loads() -> None:
@@ -73,8 +79,13 @@ def test_deployed_environments_require_tls_and_https(env: str) -> None:
 
 
 def test_development_and_local_accept_plain_connections() -> None:
+    real_liveness = {
+        "liveness_provider": "aws_rekognition",
+        "liveness_region": "ap-south-1",
+        "liveness_client_role_arn": TEST_LIVENESS_ROLE_ARN,
+    }
     for env in ("local", "development", "test"):
-        assert make_settings(app_env=env).app_env.value == env
+        assert make_settings(app_env=env, **real_liveness).app_env.value == env
 
 
 def test_secrets_are_not_printed() -> None:

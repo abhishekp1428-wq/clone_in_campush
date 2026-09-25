@@ -48,6 +48,8 @@ class SessionUser(ApiModel):
     # The college their email (or Google account) proved; null only for
     # accounts from before college verification existed.
     college: CollegeSummary | None
+    # Passed the liveness check (Phase 6). Separate from college verification.
+    human_verified: bool
 
 
 class AuthResult(ApiModel):

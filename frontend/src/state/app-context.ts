@@ -43,6 +43,8 @@ export interface AppContextValue {
    * on this device and reports whether their profile is already finished.
    */
   completeSignIn(result: SignInResult): { onboardingComplete: boolean };
+  /** The server just decided the liveness check passed: reflect it in the session. */
+  completeHumanVerification(): void;
   /** Ends the session on the server (rejects with ApiError if that fails). */
   logOut(): Promise<void>;
   /** Developer tool: logs out and erases every student's data on this device. */

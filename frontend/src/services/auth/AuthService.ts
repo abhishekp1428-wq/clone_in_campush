@@ -17,6 +17,8 @@ export interface SessionUser {
    * null only for accounts from before college verification existed.
    */
   college: CollegeSummary | null;
+  /** Passed the liveness check (decided by the server). Separate from the college. */
+  humanVerified: boolean;
 }
 
 /** A signed-in student whose college the server has verified. */

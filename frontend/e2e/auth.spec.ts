@@ -1,5 +1,5 @@
-// Phase 4 milestone: sign-in end to end against the real API, database, Redis
-// and email (Mailpit). No part of the sign-in path is stubbed.
+// Phase 4–5 milestones: sign-in and college verification end to end against the
+// real API, database, Redis and email (Mailpit). No part of the path is stubbed.
 import { expect, test } from "./support/test";
 import {
   enterCode,
@@ -7,6 +7,7 @@ import {
   latestCode,
   mailFor,
   newStudentEmail,
+  passHumanCheck,
   sessionUserId,
 } from "./support/auth";
 
@@ -21,8 +22,7 @@ test("a new student joins with an emailed code and stays signed in", async ({ pa
   // Reload: the server still knows them, so sign-up resumes after the email step.
   await page.reload();
   await expect(page.getByRole("heading", { name: "Your campus account is verified." })).toBeVisible();
-  await page.goto("/onboarding");
-  await expect(page.getByRole("button", { name: "Let's go" })).toBeVisible();
+  await passHumanCheck(page);
 
   // Close the browser and come back: the persistent cookie restores the session.
   const saved = await context.storageState();
@@ -120,6 +120,7 @@ test("a returning student logs in and gets their profile back; logging out ends 
   context,
 }) => {
   const email = await joinWithEmail(page);
+  await passHumanCheck(page);
   // Until profiles move to the server (Phase 7) a finished profile lives in this
   // browser under the student's server id; stand one in for the 16 onboarding steps.
   const userId = await sessionUserId(page);

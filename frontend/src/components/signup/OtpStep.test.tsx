@@ -10,6 +10,7 @@ const USER = {
   email: "a@mitsgwl.ac.in",
   createdAt: "2026-09-24T10:00:00Z",
   college: COLLEGE,
+  humanVerified: false,
 };
 
 function challenge(overrides: Partial<OtpChallenge> = {}): OtpChallenge {

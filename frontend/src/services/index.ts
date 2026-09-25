@@ -11,8 +11,8 @@ import type { DuoPartnerService } from "./duo/DuoPartnerService";
 import type { DuoSync } from "./duo/DuoSync";
 import { LocalDuoSync } from "./duo/LocalDuoSync";
 import { MockDuoPartnerService } from "./duo/MockDuoPartnerService";
+import { HttpLivenessService } from "./liveness/HttpLivenessService";
 import type { LivenessService } from "./liveness/LivenessService";
-import { MockLivenessService } from "./liveness/MockLivenessService";
 import { MockMovieService } from "./movie/MockMovieService";
 import type { MovieService } from "./movie/MovieService";
 import { MockMusicService } from "./music/MockMusicService";
@@ -28,7 +28,7 @@ import type { UsernameService } from "./username/UsernameService";
 
 export const authService: AuthService = new HttpAuthService();
 export const otpService: OtpService = new HttpOtpService();
-export const livenessService: LivenessService = new MockLivenessService();
+export const livenessService: LivenessService = new HttpLivenessService();
 export const profileRepository: ProfileRepository = new LocalProfileRepository(
   PROFILES,
 );
@@ -54,4 +54,4 @@ export type { ConfessionReportReason } from "./confessions/ConfessionService";
 
 export type { CollegeSummary, MemberUser, SessionUser, SignInResult } from "./auth/AuthService";
 export type { OtpChallenge } from "./otp/OtpService";
-export type { LivenessChallenge, LivenessStep } from "./liveness/LivenessService";
+export type { LivenessOutcome, LivenessSession } from "./liveness/LivenessService";

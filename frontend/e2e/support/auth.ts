@@ -60,6 +60,22 @@ export async function joinWithEmail(page: Page, email = newStudentEmail()): Prom
   return email;
 }
 
+/**
+ * From "Your campus account is verified." through the human check to
+ * onboarding. The E2E API runs the local-development liveness provider; the
+ * server still creates, decides and records the check.
+ */
+export async function passHumanCheck(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "One quick check." })).toBeVisible();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("Local development check")).toBeVisible();
+  await page.getByRole("button", { name: "Finish check" }).click();
+  await expect(page.getByRole("heading", { name: "You're verified." })).toBeVisible();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("button", { name: "Let's go" })).toBeVisible();
+}
+
 /** The signed-in student's server id, as the app sees it. */
 export async function sessionUserId(page: Page): Promise<string> {
   const session = await page.evaluate(async () => {

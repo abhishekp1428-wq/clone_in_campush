@@ -23,6 +23,11 @@ export default defineConfig({
     // The Microsoft Edge installed on the machine (CI installs it with `npx playwright install msedge`).
     channel: "msedge",
     trace: "retain-on-failure",
+    // The human check uses the camera: Chromium's synthetic camera, permission granted.
+    permissions: ["camera"],
+    launchOptions: {
+      args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
+    },
   },
   webServer: [
     {

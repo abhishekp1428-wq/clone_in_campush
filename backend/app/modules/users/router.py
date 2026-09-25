@@ -24,6 +24,7 @@ class MeResponse(ApiModel):
     email: str
     created_at: datetime
     college: CollegeSummary | None
+    human_verified: bool
 
 
 @router.get("/me", response_model=MeResponse, summary="The signed-in account")
@@ -37,4 +38,5 @@ async def me(current: CurrentUserDep, db: SessionDep) -> MeResponse:
         email=user.email,
         created_at=user.created_at,
         college=CollegeSummary.of(membership[1]) if membership else None,
+        human_verified=user.human_verified_at is not None,
     )

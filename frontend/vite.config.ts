@@ -30,6 +30,16 @@ export default defineConfig(({ mode }) => {
           codeSplitting: {
             groups: [
               {
+                // AWS's Face Liveness component and its face-detection runtime:
+                // only the sign-up camera step loads them (see CameraStep).
+                name: "liveness",
+                test: /node_modules[\\/](@aws-amplify|aws-amplify|@aws-sdk|@aws-crypto|@smithy|@tensorflow|@mediapipe)[\\/]/,
+                priority: 30,
+                // Don't pull helpers they share with the app (tslib, uuid…) in here:
+                // that would make every page depend on this chunk.
+                includeDependenciesRecursively: false,
+              },
+              {
                 name: "react",
                 test: /node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom|@remix-run)[\\/]/,
                 priority: 20,
@@ -42,8 +52,11 @@ export default defineConfig(({ mode }) => {
                 priority: 15,
               },
               {
+                // Libraries the first page load needs. Libraries reached only
+                // through lazy imports stay with the lazy chunk that uses them.
                 name: "vendor",
                 test: /node_modules[\\/]/,
+                tags: ["$initial"],
                 priority: 10,
               },
             ],

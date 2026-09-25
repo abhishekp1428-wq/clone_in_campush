@@ -78,7 +78,17 @@ Legend: **R** = required, **S** = secret (AWS Secrets Manager in staging/product
 |---|---|---|---|---|
 | `FORWARDED_ALLOW_IPS` | ✔ deployed | | `127.0.0.1` (image default) | The VPC CIDR of the load balancer, e.g. `10.0.0.0/16`. **Never `*`**: the client could then choose the IP used for rate limits (MW-014) |
 
-*(Phases 5–10 add their groups below.)*
+### Human verification (P6)
+
+| Variable | R | S | Default | Rules |
+|---|---|---|---|---|
+| `LIVENESS_PROVIDER` | ✔ deployed | | `local_dev` | `aws_rekognition` or `local_dev`; **`local_dev` is refused outside `local` and `test`** |
+| `LIVENESS_REGION` | with Rekognition | | empty | A Face Liveness region, e.g. `ap-south-1` |
+| `LIVENESS_CLIENT_ROLE_ARN` | with Rekognition | | empty | `arn:aws:iam::<account>:role/<name>`; the role the browser's 15-minute credentials come from (MW-018) |
+| `LIVENESS_CONFIDENCE_THRESHOLD` | | | `80` | 50–100 |
+| `LIVENESS_ATTEMPT_LIMIT` / `LIVENESS_ATTEMPT_WINDOW_SECONDS` | | | `10` / `86400` | Checks a student may start per window |
+
+*(Phases 7–10 add their groups below.)*
 
 ## Frontend (build time, all public)
 
