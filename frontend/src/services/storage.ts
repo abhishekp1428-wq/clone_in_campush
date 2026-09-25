@@ -1,11 +1,10 @@
-// The browser storage the prototype persists into. All access goes through these
+// The browser storage the app persists into. All access goes through these
 // helpers so storage failures (private mode, quota, disabled storage) degrade to
 // in-memory state instead of crashing.
 
 /** Changing a key orphans data already saved in users' browsers. */
 export const STORAGE_KEYS = {
   appState: "campus_crush_state_v1",
-  accounts: "campus_crush_accounts_v1",
   onboardingDraft: "campus_crush_onboarding_draft_v1",
   /** Photos uploaded from this device, kept apart so the app state stays small. */
   photos: "campus_crush_photos_v1",
@@ -13,10 +12,32 @@ export const STORAGE_KEYS = {
   confessions: "campus_crush_confessions_v1",
 } as const;
 
+/**
+ * Written by builds before server sign-in: the prototype's on-device "accounts"
+ * and the unowned app state and onboarding draft. Nothing proves whose they
+ * were, so they are removed rather than handed to whoever signs in next.
+ */
+const RETIRED_KEYS = [
+  "campus_crush_accounts_v1",
+  STORAGE_KEYS.appState,
+  STORAGE_KEYS.onboardingDraft,
+] as const;
+
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];
 
+/** Keys whose data belongs to one signed-in student; each is stored per user id. */
+export type UserScopedBase = typeof STORAGE_KEYS.appState | typeof STORAGE_KEYS.onboardingDraft;
+export type UserScopedKey = `${UserScopedBase}:${string}`;
+
+type AnyKey = StorageKey | UserScopedKey;
+
+/** The key holding `base` for the student with server id `userId`. */
+export function userScopedKey(base: UserScopedBase, userId: string): UserScopedKey {
+  return `${base}:${userId}`;
+}
+
 /** Parsed JSON for `key`, or undefined when it's missing, unreadable or not JSON. */
-export function readStoredJson(key: StorageKey): unknown {
+export function readStoredJson(key: AnyKey): unknown {
   try {
     const raw = window.localStorage.getItem(key);
     return raw === null ? undefined : (JSON.parse(raw) as unknown);
@@ -26,7 +47,7 @@ export function readStoredJson(key: StorageKey): unknown {
 }
 
 /** Saves `value` as JSON; false when storage is full or unavailable. */
-export function tryWriteStoredJson(key: StorageKey, value: unknown): boolean {
+export function tryWriteStoredJson(key: AnyKey, value: unknown): boolean {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
     return true;
@@ -35,15 +56,51 @@ export function tryWriteStoredJson(key: StorageKey, value: unknown): boolean {
   }
 }
 
-export function writeStoredJson(key: StorageKey, value: unknown): void {
+export function writeStoredJson(key: AnyKey, value: unknown): void {
   // Storage full or unavailable: the in-memory state stays authoritative.
   tryWriteStoredJson(key, value);
 }
 
-export function removeStored(key: StorageKey): void {
+export function removeStored(key: AnyKey): void {
   try {
     window.localStorage.removeItem(key);
   } catch {
     // Storage unavailable: nothing to remove.
+  }
+}
+
+/** Every stored key for `base`, across all students who used this browser. */
+export function userScopedKeys(base: UserScopedBase): UserScopedKey[] {
+  const prefix = `${base}:`;
+  const keys: UserScopedKey[] = [];
+  try {
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i);
+      if (key?.startsWith(prefix)) keys.push(key as UserScopedKey);
+    }
+  } catch {
+    // Storage unavailable: nothing stored.
+  }
+  return keys;
+}
+
+/** Removes data from builds before server sign-in (see RETIRED_KEYS). */
+export function removeRetiredStorage(): void {
+  for (const key of RETIRED_KEYS) {
+    try {
+      window.localStorage.removeItem(key);
+    } catch {
+      // Storage unavailable: nothing to remove.
+    }
+  }
+}
+
+/** Developer reset: removes every signed-in student's saved data from this browser. */
+export function removeAllStudentData(): void {
+  for (const key of [
+    ...userScopedKeys(STORAGE_KEYS.appState),
+    ...userScopedKeys(STORAGE_KEYS.onboardingDraft),
+  ]) {
+    removeStored(key);
   }
 }

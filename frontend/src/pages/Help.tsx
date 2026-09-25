@@ -3,7 +3,6 @@ import { ROUTES } from "@/app/routes";
 import { DocSection, DocumentPage, Faq } from "@/components/layout/DocumentPage";
 import { COLLEGE_EMAIL_DOMAIN, COLLEGE_NAME } from "@/config/campus";
 import { PLANS } from "@/config/plans";
-import { otpService } from "@/services";
 
 const linkClass = "font-semibold text-primary-ink underline underline-offset-2";
 
@@ -27,12 +26,6 @@ export default function Help() {
             Your college email is your key. Every time you log in, a fresh code goes to it, so
             there's nothing to remember and nothing to leak.
           </p>
-          {otpService.demoCode && (
-            <p>
-              In this prototype no email is actually sent: the code is always{" "}
-              <span className="font-semibold text-foreground">{otpService.demoCode}</span>.
-            </p>
-          )}
         </Faq>
         <Faq q="I logged out. How do I get back in?">
           <p>

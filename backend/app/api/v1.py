@@ -8,8 +8,16 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
+from app.modules.auth.router import router as auth_router
+from app.modules.meta.router import router as meta_router
+from app.modules.users.router import router as users_router
+
 API_V1_PREFIX = "/v1"
 
 
 def build_v1_router() -> APIRouter:
-    return APIRouter(prefix=API_V1_PREFIX)
+    router = APIRouter(prefix=API_V1_PREFIX)
+    router.include_router(meta_router)
+    router.include_router(auth_router)
+    router.include_router(users_router)
+    return router

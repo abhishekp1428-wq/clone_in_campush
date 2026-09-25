@@ -1,14 +1,9 @@
 import { motion, useReducedMotion } from "framer-motion";
-import { Check, CloudOff, Loader2, XCircle } from "lucide-react";
+import { Check, CloudOff, Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
 
-/** Where the "Continue with Google" flow currently stands. */
-export type GoogleStatus =
-  | "connecting"
-  | "verifying"
-  | "verified"
-  | "wrong"
-  | "error";
+/** Where the "Continue with Google" flow stands once Google has returned an account. */
+export type GoogleStatus = "verifying" | "verified" | "error";
 
 interface CenterStateProps {
   icon: ReactNode;
@@ -36,32 +31,17 @@ function CenterState({ icon, title, sub, children }: CenterStateProps) {
 
 interface GoogleResultStepProps {
   status: GoogleStatus;
-  /** The Google account being checked, when known. */
-  email: string | null;
+  /** For `error`: what went wrong, in plain words. */
+  message: string | null;
+  /** Back to the form, where Google's button starts a new attempt. */
   onRetry: () => void;
-  onAnotherAccount: () => void;
   onUseEmail: () => void;
 }
 
-export function GoogleResultStep({
-  status,
-  email,
-  onRetry,
-  onAnotherAccount,
-  onUseEmail,
-}: GoogleResultStepProps) {
+export function GoogleResultStep({ status, message, onRetry, onUseEmail }: GoogleResultStepProps) {
   const reduce = useReducedMotion();
 
   switch (status) {
-    case "connecting":
-      return (
-        <CenterState
-          icon={<Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />}
-          title="Connecting to Google…"
-          sub="Getting your account picker ready."
-        />
-      );
-
     case "verifying":
       return (
         <CenterState
@@ -103,40 +83,12 @@ export function GoogleResultStep({
         </div>
       );
 
-    case "wrong":
-      return (
-        <CenterState
-          icon={<XCircle className="h-6 w-6 text-destructive" />}
-          title="This isn't a college account."
-          sub="Campus Crush is currently available to students with a verified college email."
-        >
-          <p className="mt-4 rounded-xl bg-muted px-3.5 py-2 text-xs text-muted-foreground">
-            Signed in as{" "}
-            <span className="break-all font-semibold text-foreground">{email}</span>
-          </p>
-          <button
-            type="button"
-            onClick={onAnotherAccount}
-            className="mt-5 w-full max-w-xs rounded-full bg-foreground py-3.5 text-sm font-semibold text-background transition hover:brightness-110 tap"
-          >
-            Try another Google account
-          </button>
-          <button
-            type="button"
-            onClick={onUseEmail}
-            className="mt-3 text-sm font-medium text-muted-foreground underline underline-offset-2 transition hover:text-foreground"
-          >
-            Use college email instead
-          </button>
-        </CenterState>
-      );
-
     case "error":
       return (
         <CenterState
           icon={<CloudOff className="h-6 w-6 text-muted-foreground" />}
-          title="Couldn't connect to Google."
-          sub="Something interrupted the sign-in. You can try again or use your college email instead."
+          title="Couldn't sign in with Google."
+          sub={message ?? "Something interrupted the sign-in. You can try again or use your college email instead."}
         >
           <button
             type="button"

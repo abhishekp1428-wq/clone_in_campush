@@ -32,10 +32,23 @@ TEST_DATABASE_URL = os.environ.get(
 )
 TEST_REDIS_URL = os.environ.get("TEST_REDIS_URL", "redis://localhost:6379/15")
 TEST_ORIGIN = "http://localhost:5173"
+TEST_AUTH_SECRET = "test-only-auth-secret-0123456789abcdef"
+# Mailpit (docker compose) receives the test emails; its API is used to read them.
+TEST_SMTP_HOST = os.environ.get("TEST_SMTP_HOST", "localhost")
+TEST_SMTP_PORT = int(os.environ.get("TEST_SMTP_PORT", "1025"))
+TEST_MAILPIT_API = os.environ.get("TEST_MAILPIT_API", "http://localhost:8025/api/v1")
 
 # Nothing in the process environment may leak into test settings.
 for _name in list(os.environ):
-    if _name.upper() in {"APP_ENV", "DATABASE_URL", "REDIS_URL", "CORS_ALLOWED_ORIGINS"}:
+    if _name.upper() in {
+        "APP_ENV",
+        "DATABASE_URL",
+        "REDIS_URL",
+        "CORS_ALLOWED_ORIGINS",
+        "AUTH_SECRET",
+        "GOOGLE_CLIENT_ID",
+        "EMAIL_TRANSPORT",
+    }:
         del os.environ[_name]
 
 
@@ -47,6 +60,9 @@ def deployed_overrides(env: str = "production") -> dict[str, Any]:
         "cors_allowed_origins": "https://app.example.com",
         "database_url": "postgresql+asyncpg://app:pw@db.example.invalid:5432/cc?ssl=require",
         "redis_url": "rediss://cache.example.invalid:6379",
+        "auth_secret": "9f2c1e7a4b8d3f60c5a1e9b7d2f4a8c6e1b3d5f7a9c2e4b6d8f0a1c3e5b7d9f1",
+        "email_transport": "ses",
+        "ses_region": "ap-south-1",
     }
 
 
@@ -58,6 +74,9 @@ def make_settings(**overrides: Any) -> Settings:
         "log_level": "WARNING",
         "log_format": "json",
         "cors_allowed_origins": TEST_ORIGIN,
+        "auth_secret": TEST_AUTH_SECRET,
+        "smtp_host": TEST_SMTP_HOST,
+        "smtp_port": TEST_SMTP_PORT,
     }
     values.update(overrides)
     return Settings(_env_file=None, **values)

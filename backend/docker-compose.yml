@@ -39,7 +39,7 @@ services:
   # SMTP server that captures every email locally (web UI on :8025).
   # Used in local/test environments only: the API sends real SMTP to it.
   mailpit:
-    image: axllent/mailpit:latest
+    image: axllent/mailpit:v1.31.2
     ports:
       - "1025:1025"
       - "8025:8025"

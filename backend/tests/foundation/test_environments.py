@@ -10,7 +10,13 @@ from pathlib import Path
 import pytest
 
 from app.core.config import Settings, load_settings
-from tests.conftest import TEST_DATABASE_URL, TEST_REDIS_URL, make_settings, running_app
+from tests.conftest import (
+    TEST_AUTH_SECRET,
+    TEST_DATABASE_URL,
+    TEST_REDIS_URL,
+    make_settings,
+    running_app,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BACKEND_ROOT = REPO_ROOT / "backend"
@@ -38,13 +44,16 @@ def _template_entries(path: Path) -> dict[str, str]:
     return entries
 
 
+_REQUIRED = (
+    f"DATABASE_URL={TEST_DATABASE_URL}\n"
+    f"REDIS_URL={TEST_REDIS_URL}\n"
+    f"AUTH_SECRET={TEST_AUTH_SECRET}\n"
+)
+
+
 def test_env_file_is_read(tmp_path: Path) -> None:
     env_file = tmp_path / ".env"
-    env_file.write_text(
-        f"APP_ENV=development\nDATABASE_URL={TEST_DATABASE_URL}\nREDIS_URL={TEST_REDIS_URL}\n"
-        "LOG_LEVEL=DEBUG\n",
-        encoding="utf-8",
-    )
+    env_file.write_text(f"APP_ENV=development\n{_REQUIRED}LOG_LEVEL=DEBUG\n", encoding="utf-8")
     settings = Settings(_env_file=env_file)
     assert settings.app_env.value == "development"
     assert settings.log_level == "DEBUG"
@@ -54,10 +63,7 @@ def test_environment_variables_override_the_env_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     env_file = tmp_path / ".env"
-    env_file.write_text(
-        f"APP_ENV=local\nDATABASE_URL={TEST_DATABASE_URL}\nREDIS_URL={TEST_REDIS_URL}\n",
-        encoding="utf-8",
-    )
+    env_file.write_text(f"APP_ENV=local\n{_REQUIRED}", encoding="utf-8")
     monkeypatch.setenv("APP_ENV", "development")
     assert Settings(_env_file=env_file).app_env.value == "development"
 
@@ -66,6 +72,7 @@ def test_load_settings_reads_the_process_environment(monkeypatch: pytest.MonkeyP
     monkeypatch.setenv("APP_ENV", "test")
     monkeypatch.setenv("DATABASE_URL", TEST_DATABASE_URL)
     monkeypatch.setenv("REDIS_URL", TEST_REDIS_URL)
+    monkeypatch.setenv("AUTH_SECRET", TEST_AUTH_SECRET)
     monkeypatch.setenv("LOG_LEVEL", "WARNING")
     settings = load_settings()
     assert settings.app_env.value == "test"

@@ -1,5 +1,7 @@
-/** Decides whether an email or Google account belongs to the supported college. */
+/**
+ * Client-side hint for the sign-up form: does this look like an address on the
+ * supported campus domain? The server makes the real decision.
+ */
 export interface CollegeVerificationService {
   isCollegeEmail(email: string): boolean;
-  verifyGoogleAccount(email: string): Promise<{ verified: boolean }>;
 }

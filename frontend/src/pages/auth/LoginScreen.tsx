@@ -1,34 +1,50 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Loader2, Mail, SearchX } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { TextField } from "@/components/auth/TextField";
 import { OtpStep } from "@/components/signup/OtpStep";
+import { NOT_A_COLLEGE_EMAIL, signInProblem, type AuthProblem } from "@/lib/authErrors";
 import { EASE_OUT_QUINT, STEP_SLIDE_VARIANTS } from "@/lib/motion";
-import { collegeVerificationService, otpService } from "@/services";
+import {
+  collegeVerificationService,
+  otpService,
+  type OtpChallenge,
+  type SignInResult,
+} from "@/services";
 import { useApp } from "@/state/useApp";
 
 type LoginStep = "email" | "code" | "noAccount";
 
 /**
  * Log in the way you joined: your college email and a one-time code, no
- * password. The code proves the email is yours; your account then comes back
- * with everything in it. An email with no account yet can go straight on to
- * joining, already verified.
+ * password. The code proves the email is yours and the server signs you in;
+ * your profile then comes back. An email that had no account yet has one now,
+ * so it goes straight on to joining.
  */
 export default function LoginScreen() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { logInWithVerifiedEmail } = useApp();
+  const { session, onboardingComplete, completeSignIn } = useApp();
   const reduce = useReducedMotion();
   const [step, setStep] = useState<LoginStep>("email");
   const [dir, setDir] = useState(1);
   const [email, setEmail] = useState("");
-  const [error, setError] = useState(false);
+  const [problem, setProblem] = useState<AuthProblem | null>(null);
   const [sending, setSending] = useState(false);
-  const [expiresAt, setExpiresAt] = useState(0);
+  const [challenge, setChallenge] = useState<OtpChallenge | null>(null);
+  /** Set once this screen signed someone in, so it isn't redirected mid-step. */
+  const [signedInHere, setSignedInHere] = useState(false);
+
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const go = (next: LoginStep, direction = 1) => {
     setDir(direction);
@@ -48,26 +64,34 @@ export default function LoginScreen() {
     if (sending) return;
     const clean = email.trim().toLowerCase();
     if (!collegeVerificationService.isCollegeEmail(clean)) {
-      setError(true);
+      setProblem({
+        title: NOT_A_COLLEGE_EMAIL.title,
+        detail: "It's the one you joined Campus Crush with.",
+      });
       return;
     }
-    setError(false);
+    setProblem(null);
     setSending(true);
-    const dispatch = await otpService.sendCode(clean);
-    setSending(false);
-    setEmail(clean);
-    setExpiresAt(dispatch.expiresAt);
-    go("code");
+    try {
+      const issued = await otpService.start(clean);
+      if (!mounted.current) return;
+      setEmail(issued.email);
+      setChallenge(issued);
+      go("code");
+    } catch (error) {
+      if (mounted.current) setProblem(signInProblem(error));
+    } finally {
+      if (mounted.current) setSending(false);
+    }
   };
 
-  // The code proved the email is theirs: bring their account back.
-  const restore = async () => {
-    const account = await logInWithVerifiedEmail(email);
-    if (!account) {
-      go("noAccount");
-      return;
-    }
-    navigate(account.profile ? ROUTES.discover : ROUTES.onboarding, { replace: true });
+  // The server signed them in: bring their profile back, or carry on joining.
+  const signedIn = (result: SignInResult) => {
+    setSignedInHere(true);
+    const { onboardingComplete: finished } = completeSignIn(result);
+    if (finished) navigate(ROUTES.discover, { replace: true });
+    else if (result.isNewUser) go("noAccount");
+    else navigate(ROUTES.signup, { replace: true });
   };
 
   const backActions: Record<LoginStep, () => void> = {
@@ -75,6 +99,11 @@ export default function LoginScreen() {
     code: () => go("email", -1),
     noAccount: () => go("email", -1),
   };
+
+  // Already signed in on this browser: nothing to log in to.
+  if (session.status === "signedIn" && !signedInHere) {
+    return <Navigate to={onboardingComplete ? ROUTES.discover : ROUTES.signup} replace />;
+  }
 
   const renderStep = (current: LoginStep): ReactNode => {
     switch (current) {
@@ -97,22 +126,22 @@ export default function LoginScreen() {
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value.toLowerCase());
-                  if (error) setError(false);
+                  if (problem) setProblem(null);
                 }}
                 placeholder="you@college.edu"
-                aria-invalid={error}
+                aria-invalid={problem !== null}
               />
               <div className="mt-2.5 min-h-[2.6rem]">
-                {error ? (
+                {problem ? (
                   <motion.p
                     initial={{ opacity: 0, y: -4 }}
                     animate={{ opacity: 1, y: 0 }}
                     role="alert"
                     className="rounded-xl bg-destructive/10 px-3.5 py-2.5 text-xs font-medium text-destructive"
                   >
-                    Use your college email.
+                    {problem.title}
                     <span className="mt-0.5 block font-normal text-muted-foreground">
-                      It's the one you joined Campus Crush with.
+                      {problem.detail}
                     </span>
                   </motion.p>
                 ) : (
@@ -152,14 +181,13 @@ export default function LoginScreen() {
           </form>
         );
       case "code":
-        return (
+        return challenge ? (
           <OtpStep
-            email={email}
-            expiresAt={expiresAt}
-            onVerified={() => void restore()}
+            challenge={challenge}
+            onVerified={signedIn}
             onChangeEmail={() => go("email", -1)}
           />
-        );
+        ) : null;
       case "noAccount":
         return (
           <div className="flex flex-1 flex-col">
@@ -175,7 +203,7 @@ export default function LoginScreen() {
             <motion.button
               type="button"
               whileTap={{ scale: 0.98 }}
-              onClick={() => navigate(ROUTES.signup, { replace: true, state: { verifiedEmail: email } })}
+              onClick={() => navigate(ROUTES.signup, { replace: true })}
               className="mt-8 flex w-full items-center justify-center gap-2 rounded-full bg-foreground py-4 text-sm font-semibold text-background transition-[filter] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
               Join with this email <ArrowRight className="h-4 w-4" aria-hidden />

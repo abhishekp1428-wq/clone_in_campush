@@ -23,7 +23,11 @@ import {
   profileRepository,
   resetConfessionsDemo,
 } from "@/services";
+import { describeError, onUnauthorized } from "@/services/api";
+import type { SessionUser, SignInResult } from "@/services/auth/AuthService";
 import type { PartnerReply } from "@/services/duo/DuoPartnerService";
+import { forgetGoogleSelection } from "@/services/google/googleIdentity";
+import { removeAllStudentData, removeRetiredStorage } from "@/services/storage";
 import type {
   ActivityKind,
   AppSettings,
@@ -45,15 +49,12 @@ import type {
   ProfileId,
   UserProfile,
 } from "@/types";
-import { AppContext, type AppContextValue } from "./app-context";
+import { AppContext, type AppContextValue, type SessionState } from "./app-context";
 import * as activities from "./duo/activities";
 import * as rooms from "./duo/rooms";
-import { clearOnboardingDraft } from "./onboardingDraft";
 import {
-  clearAppState,
-  DEFAULT_SETTINGS,
+  initialAppState,
   loadAppState,
-  parseAppState,
   saveAppState,
   type PersistedAppState,
 } from "./persistence";
@@ -73,7 +74,6 @@ import {
   applyUndo,
   applyUnmatch,
   findDuo,
-  initialSocialState,
   momentEvents,
   nextDueAt,
   resetSocialState,
@@ -117,21 +117,32 @@ function reactionDelay(profile: DiscoveryProfile, seed: string, live: readonly [
 }
 
 /**
- * Global app state: the signed-in student, their plan and settings, and the
- * social state (discovery decisions, like quota and Duos). Everything is
- * persisted to localStorage on change. Social transitions live in social.ts and
- * state/duo/ as pure functions; this provider owns the clock that drives
- * simulated partners and publishes every Duo event on DuoSync.
+ * Global app state: the session, the signed-in student, their plan and
+ * settings, and the social state (discovery decisions, like quota and Duos).
+ *
+ * Who is signed in comes only from the server (GET /v1/auth/session at start-up,
+ * and the result of each sign-in); any 401 from the API signs the student out
+ * here. Until later phases move them to the server, the student's profile and
+ * social state are kept in localStorage under their server user id, so they
+ * are only ever loaded for that same student. Social transitions live in
+ * social.ts and state/duo/ as pure functions; this provider owns the clock that
+ * drives simulated partners and publishes every Duo event on DuoSync.
  */
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [initial] = useState(() => loadAppState());
+  // Nothing is known until the server answers; signed-out state is never saved.
+  const [initial] = useState(() => initialAppState(Date.now()));
+  const [session, setSession] = useState<SessionState>({ status: "loading" });
+  const [sessionAttempt, setSessionAttempt] = useState(0);
+  const owner = session.status === "signedIn" ? session.user.id : null;
+  const sessionRef = useRef(session);
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
 
   const [onboardingComplete, setOnboardingComplete] = useState(initial.onboardingComplete);
   const [currentUser, setCurrentUser] = useState(initial.currentUser);
   const [settings, setSettings] = useState(initial.settings);
   const [plan, setPlan] = useState(initial.plan);
-  const [activeAccountEmail, setActiveAccountEmail] = useState(initial.activeAccountEmail);
-  const [signupDraft, setSignupDraft] = useState(initial.signupDraft);
 
   // Social state is read synchronously by actions (a like needs to know at once
   // whether it matched), so it lives in a ref mirrored into React state.
@@ -156,27 +167,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Persist in idle time rather than right after each change: a synchronous
   // localStorage write as a swipe's next card starts moving costs frames.
-  // Anything pending is flushed when the page is hidden or closed.
-  const pendingSave = useRef<PersistedAppState | null>(null);
+  // Anything pending is flushed when the page is hidden or closed, and before
+  // the signed-in student changes.
+  const pendingSave = useRef<{ owner: string; state: PersistedAppState } | null>(null);
   const flushSave = useCallback(() => {
-    if (!pendingSave.current) return;
-    saveAppState(pendingSave.current);
+    const pending = pendingSave.current;
+    if (!pending) return;
+    saveAppState(pending.owner, pending.state);
     pendingSave.current = null;
   }, []);
 
   useEffect(() => {
+    if (owner === null) {
+      pendingSave.current = null;
+      return;
+    }
     pendingSave.current = {
-      onboardingComplete,
-      currentUser,
-      settings,
-      activeAccountEmail,
-      signupDraft,
-      plan,
-      social,
+      owner,
+      state: { onboardingComplete, currentUser, settings, plan, social },
     };
     const cancel = whenIdle(flushSave, SAVE_WITHIN_MS);
     return cancel;
-  }, [onboardingComplete, currentUser, settings, activeAccountEmail, signupDraft, plan, social, flushSave]);
+  }, [owner, onboardingComplete, currentUser, settings, plan, social, flushSave]);
 
   useEffect(() => {
     const onHide = () => {
@@ -206,7 +218,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timer);
   }, [social, clock, commit]);
 
-  // ------------------------------------------------------------ account
+  // ------------------------------------------------------------ session
 
   /** Swaps in a whole social state (a restored account) without replaying its events. */
   const replaceSocial = useCallback((next: SocialState) => {
@@ -214,92 +226,80 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setSocial(next);
   }, []);
 
-  // Profiles saved before accounts existed still carry the email they signed up with.
-  const accountEmail = activeAccountEmail ?? currentUser?.email ?? (signupDraft?.email || null);
+  /**
+   * Makes `user` (or nobody) the signed-in student and loads what they had on
+   * this device. The previous student's unsaved changes are written first.
+   */
+  const enterSession = useCallback(
+    (user: SessionUser | null): PersistedAppState => {
+      flushSave();
+      const state = user ? loadAppState(user.id) : initialAppState(Date.now());
+      setOnboardingComplete(state.onboardingComplete);
+      setCurrentUser(state.currentUser);
+      setSettings(state.settings);
+      setPlan(state.plan);
+      planRef.current = state.plan;
+      replaceSocial(state.social);
+      setSession(user ? { status: "signedIn", user } : { status: "signedOut" });
+      return state;
+    },
+    [flushSave, replaceSocial],
+  );
+
+  // Start-up: ask the server who, if anyone, is signed in on this browser.
+  useEffect(() => {
+    removeRetiredStorage();
+    const controller = new AbortController();
+    authService.currentSession(controller.signal).then(
+      (user) => {
+        if (!controller.signal.aborted) enterSession(user);
+      },
+      (error: unknown) => {
+        if (!controller.signal.aborted) {
+          setSession({ status: "unavailable", message: describeError(error) });
+        }
+      },
+    );
+    return () => controller.abort();
+  }, [sessionAttempt, enterSession]);
+
+  // The server ended the session (expired, revoked, logged out elsewhere).
+  useEffect(
+    () =>
+      onUnauthorized(() => {
+        if (sessionRef.current.status === "signedIn") enterSession(null);
+      }),
+    [enterSession],
+  );
+
+  const retrySession = useCallback(() => {
+    setSession({ status: "loading" });
+    setSessionAttempt((attempt) => attempt + 1);
+  }, []);
+
+  const completeSignIn = useCallback(
+    (result: SignInResult) => ({
+      onboardingComplete: enterSession(result.user).onboardingComplete,
+    }),
+    [enterSession],
+  );
+
+  const accountEmail = session.status === "signedIn" ? session.user.email : null;
 
   const completeOnboarding = useCallback(
     (user: UserProfile) => {
-      const email = activeAccountEmail ?? (signupDraft?.email || null);
-      const profile = email && !user.email ? { ...user, email } : user;
-      setCurrentUser(profile);
+      setCurrentUser(accountEmail && !user.email ? { ...user, email: accountEmail } : user);
       setOnboardingComplete(true);
-      // The finished profile goes to the account, so logging in later restores it.
-      if (email) {
-        setActiveAccountEmail(email);
-        authService.openAccount(email, profile.name);
-        authService.saveProfile(email, profile);
-      }
     },
-    [activeAccountEmail, signupDraft],
+    [accountEmail],
   );
 
-  const logInWithVerifiedEmail = useCallback(
-    async (email: string) => {
-      const account = await authService.findAccount(email);
-      if (!account) return null;
-      setActiveAccountEmail(account.email);
-      setSignupDraft({ name: account.name, email: account.email, photo: account.photo });
-      const saved = account.progress === null ? null : parseAppState(account.progress, Date.now());
-      if (saved?.onboardingComplete && saved.currentUser) {
-        // Everything they had when they logged out.
-        setCurrentUser(saved.currentUser);
-        setOnboardingComplete(true);
-        setSettings(saved.settings);
-        setPlan(saved.plan);
-        planRef.current = saved.plan;
-        replaceSocial(saved.social);
-      } else if (account.profile) {
-        setCurrentUser(account.profile);
-        setOnboardingComplete(true);
-      }
-      return account;
-    },
-    [replaceSocial],
-  );
-
-  const beginVerifiedSignup = useCallback((email: string) => {
-    const verified = email.trim().toLowerCase();
-    setActiveAccountEmail(verified);
-    setSignupDraft((draft) => ({
-      name: draft?.name ?? "",
-      email: verified,
-      photo: draft?.photo ?? null,
-    }));
-    authService.openAccount(verified, "");
-  }, []);
-
-  /** Leaves this device signed out, as a fresh visitor. Saved accounts are untouched. */
-  const signOutOfDevice = useCallback(() => {
-    pendingSave.current = null;
-    clearAppState();
-    clearOnboardingDraft();
-    setOnboardingComplete(false);
-    setCurrentUser(null);
-    setSettings(DEFAULT_SETTINGS);
-    setActiveAccountEmail(null);
-    setSignupDraft(null);
-    setPlan(null);
-    planRef.current = null;
-    replaceSocial(initialSocialState(planFor(null), Date.now()));
-  }, [replaceSocial]);
-
-  const logOut = useCallback(() => {
-    if (accountEmail && currentUser) {
-      const progress: PersistedAppState = {
-        onboardingComplete,
-        currentUser,
-        settings,
-        activeAccountEmail: accountEmail,
-        signupDraft: null,
-        plan: planRef.current,
-        social: socialRef.current,
-      };
-      authService.openAccount(accountEmail, currentUser.name);
-      authService.saveProfile(accountEmail, currentUser);
-      authService.saveProgress(accountEmail, progress);
-    }
-    signOutOfDevice();
-  }, [accountEmail, currentUser, onboardingComplete, settings, signOutOfDevice]);
+  /** Ends the session on the server; this student's saved state stays on the device for them. */
+  const logOut = useCallback(async () => {
+    await authService.logOut();
+    forgetGoogleSelection();
+    enterSession(null);
+  }, [enterSession]);
 
   const updateCurrentUser = useCallback((patch: Partial<UserProfile>) => {
     setCurrentUser((user) => (user ? { ...user, ...patch } : user));
@@ -323,11 +323,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [commit],
   );
 
-  const resetDemo = useCallback(() => {
-    authService.forgetAll();
+  /** Developer tool: signs out and erases every student's data on this device. */
+  const resetDemo = useCallback(async () => {
+    await authService.logOut();
+    forgetGoogleSelection();
+    pendingSave.current = null;
+    removeAllStudentData();
     resetConfessionsDemo();
-    signOutOfDevice();
-  }, [signOutOfDevice]);
+    enterSession(null);
+  }, [enterSession]);
 
   const resetDiscoveryDemo = useCallback(() => {
     commit(resetSocialState(planFor(planRef.current), Date.now()));
@@ -876,18 +880,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AppContextValue>(
     () => ({
+      session,
+      retrySession,
+      completeSignIn,
       onboardingComplete,
       currentUser,
       settings,
       plan,
-      signupDraft,
       accountEmail,
       choosePlan,
       completeOnboarding,
       updateCurrentUser,
       updateSettings,
-      logInWithVerifiedEmail,
-      beginVerifiedSignup,
       logOut,
       resetDemo,
       resetDiscoveryDemo,
@@ -946,18 +950,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setFlag,
     }),
     [
+      session,
+      retrySession,
+      completeSignIn,
       onboardingComplete,
       currentUser,
       settings,
       plan,
-      signupDraft,
       accountEmail,
       choosePlan,
       completeOnboarding,
       updateCurrentUser,
       updateSettings,
-      logInWithVerifiedEmail,
-      beginVerifiedSignup,
       logOut,
       resetDemo,
       resetDiscoveryDemo,

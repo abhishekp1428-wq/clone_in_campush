@@ -1,7 +1,7 @@
 import { createContext } from "react";
 import type { ChoiceGameKind } from "@/lib/activities";
+import type { SessionUser, SignInResult } from "@/services/auth/AuthService";
 import type {
-  AccountSummary,
   ActivityKind,
   AppSettings,
   Choice,
@@ -20,36 +20,45 @@ import type {
   MusicReactionEmoji,
   PlanId,
   ProfileId,
-  SignupDraft,
   UserProfile,
 } from "@/types";
 import type { LastPass, LikeOutcome, SocialFlags } from "./social";
 
+/** Who is signed in on this browser, as the server says. */
+export type SessionState =
+  | { status: "loading" }
+  /** The API couldn't be reached to check; `message` says why in plain words. */
+  | { status: "unavailable"; message: string }
+  | { status: "signedOut" }
+  | { status: "signedIn"; user: SessionUser };
+
 export interface AppContextValue {
+  // Session
+  session: SessionState;
+  /** Asks the server again after "unavailable". */
+  retrySession(): void;
+  /**
+   * The server has signed the student in (code or Google): loads what they have
+   * on this device and reports whether their profile is already finished.
+   */
+  completeSignIn(result: SignInResult): { onboardingComplete: boolean };
+  /** Ends the session on the server (rejects with ApiError if that fails). */
+  logOut(): Promise<void>;
+  /** Developer tool: logs out and erases every student's data on this device. */
+  resetDemo(): Promise<void>;
+
   // Account and profile
   onboardingComplete: boolean;
   currentUser: UserProfile | null;
   settings: AppSettings;
   plan: PlanId | null;
-  signupDraft: SignupDraft | null;
-  /** The signed-in student's verified college email, when there is one. */
+  /** The signed-in student's verified email, when someone is signed in. */
   accountEmail: string | null;
   /** Records the chosen plan and refills likes (demo: no payment). */
   choosePlan(planId: PlanId): void;
   completeOnboarding(user: UserProfile): void;
   updateCurrentUser(patch: Partial<UserProfile>): void;
   updateSettings(patch: Partial<AppSettings>): void;
-  /**
-   * Once a one-time code has proven the email: restores that student's account
-   * (profile, plan, matches, Duos). Resolves null when the email has no account yet.
-   */
-  logInWithVerifiedEmail(email: string): Promise<AccountSummary | null>;
-  /** Opens the account for a verified college email and carries it into onboarding. */
-  beginVerifiedSignup(email: string): void;
-  /** Keeps everything with the student's account, then signs them out of this device. */
-  logOut(): void;
-  /** Erases everything on this device, saved accounts included. */
-  resetDemo(): void;
   /** Developer reset: discovery history, matches, Duos and filters; likes refill. */
   resetDiscoveryDemo(): void;
 

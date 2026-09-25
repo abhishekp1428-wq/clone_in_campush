@@ -1,0 +1,170 @@
+"""/v1/auth: sign in with an emailed code or Google, restore, log out."""
+
+from __future__ import annotations
+
+import math
+from datetime import UTC, datetime
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Request, Response, status
+
+from app.core.audit import record_audit
+from app.core.deps import SessionDep, SettingsDep
+from app.core.errors import PROBLEM_RESPONSES, not_found
+from app.core.origin import require_trusted_origin
+from app.core.rate_limit import Limit
+from app.db.models import User
+from app.modules.auth.deps import IpHashDep, OptionalUserDep, RateLimiterDep
+from app.modules.auth.google import GoogleTokenVerifier, sign_in_with_google
+from app.modules.auth.otp import IssuedChallenge, OtpService
+from app.modules.auth.schemas import (
+    AuthResult,
+    ChallengeResponse,
+    GoogleSignInRequest,
+    ResendRequest,
+    SessionResponse,
+    SessionUser,
+    StartEmailRequest,
+    VerifyEmailRequest,
+)
+from app.modules.auth.sessions import (
+    clear_session_cookie,
+    create_session,
+    revoke_session,
+    set_session_cookie,
+)
+
+router = APIRouter(
+    prefix="/auth",
+    tags=["auth"],
+    dependencies=[Depends(require_trusted_origin)],
+    responses=PROBLEM_RESPONSES,
+)
+
+
+def get_otp_service(request: Request) -> OtpService:
+    service: OtpService = request.app.state.otp_service
+    return service
+
+
+def get_google_verifier(request: Request) -> GoogleTokenVerifier | None:
+    verifier: GoogleTokenVerifier | None = request.app.state.google_verifier
+    return verifier
+
+
+OtpServiceDep = Annotated[OtpService, Depends(get_otp_service)]
+GoogleVerifierDep = Annotated[GoogleTokenVerifier | None, Depends(get_google_verifier)]
+
+
+def _challenge_response(issued: IssuedChallenge) -> ChallengeResponse:
+    now = datetime.now(UTC)
+    return ChallengeResponse(
+        challenge_id=issued.challenge.id,
+        email=issued.challenge.email,
+        expires_at=issued.challenge.expires_at,
+        resend_available_at=issued.resend_available_at,
+        expires_in_seconds=max(0, math.ceil((issued.challenge.expires_at - now).total_seconds())),
+        resend_after_seconds=max(0, math.ceil((issued.resend_available_at - now).total_seconds())),
+    )
+
+
+def _session_user(user: User) -> SessionUser:
+    return SessionUser(id=user.id, email=user.email, created_at=user.created_at)
+
+
+@router.post(
+    "/email/start",
+    response_model=ChallengeResponse,
+    summary="Email a one-time sign-in code",
+)
+async def start_email(
+    body: StartEmailRequest, db: SessionDep, otp: OtpServiceDep, ip_hash: IpHashDep
+) -> ChallengeResponse:
+    return _challenge_response(await otp.start(db, body.email, ip_hash))
+
+
+@router.post("/email/resend", response_model=ChallengeResponse, summary="Send a new code")
+async def resend_email(
+    body: ResendRequest, db: SessionDep, otp: OtpServiceDep, ip_hash: IpHashDep
+) -> ChallengeResponse:
+    return _challenge_response(await otp.resend(db, body.challenge_id, ip_hash))
+
+
+@router.post(
+    "/email/verify",
+    response_model=AuthResult,
+    summary="Check the code and sign in (sets the session cookie)",
+)
+async def verify_email(
+    body: VerifyEmailRequest,
+    request: Request,
+    response: Response,
+    db: SessionDep,
+    settings: SettingsDep,
+    otp: OtpServiceDep,
+    ip_hash: IpHashDep,
+) -> AuthResult:
+    result = await otp.verify(db, body.challenge_id, body.code, ip_hash)
+    token = create_session(
+        db, result.user.id, settings, user_agent=request.headers.get("user-agent"), ip_hash=ip_hash
+    )
+    await db.commit()
+    set_session_cookie(response, token, settings)
+    return AuthResult(user=_session_user(result.user), is_new_user=result.is_new_user)
+
+
+@router.post("/google", response_model=AuthResult, summary="Sign in with a Google ID token")
+async def google_sign_in(
+    body: GoogleSignInRequest,
+    request: Request,
+    response: Response,
+    db: SessionDep,
+    settings: SettingsDep,
+    verifier: GoogleVerifierDep,
+    limiter: RateLimiterDep,
+    ip_hash: IpHashDep,
+) -> AuthResult:
+    if verifier is None:
+        raise not_found("google_sign_in_unavailable", "Google sign-in isn't available.")
+    if ip_hash:
+        await limiter.hit(
+            Limit("google_ip", settings.auth_verify_ip_limit, settings.auth_rate_window_seconds),
+            ip_hash,
+        )
+    identity = await verifier.verify(body.credential)
+    user, created = await sign_in_with_google(db, identity, ip_hash)
+    token = create_session(
+        db, user.id, settings, user_agent=request.headers.get("user-agent"), ip_hash=ip_hash
+    )
+    await db.commit()
+    set_session_cookie(response, token, settings)
+    return AuthResult(user=_session_user(user), is_new_user=created)
+
+
+@router.get(
+    "/session",
+    response_model=SessionResponse,
+    summary="Who is signed in on this browser (for app start-up)",
+)
+async def current_session(user: OptionalUserDep, db: SessionDep) -> SessionResponse:
+    if user is None:
+        return SessionResponse(authenticated=False)
+    row = await db.get(User, user.id)
+    if row is None:  # deleted between resolving the session and now
+        return SessionResponse(authenticated=False)
+    return SessionResponse(authenticated=True, user=_session_user(row))
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT, summary="Sign out this browser")
+async def logout(
+    request: Request, db: SessionDep, settings: SettingsDep, ip_hash: IpHashDep
+) -> Response:
+    token = request.cookies.get(settings.session_cookie_name)
+    if token:
+        user_id = await revoke_session(db, token)
+        if user_id is not None:
+            record_audit(db, "auth.signed_out", actor_user_id=user_id, ip_hash=ip_hash)
+        await db.commit()
+    response = Response(status_code=status.HTTP_204_NO_CONTENT)
+    clear_session_cookie(response, settings)
+    return response

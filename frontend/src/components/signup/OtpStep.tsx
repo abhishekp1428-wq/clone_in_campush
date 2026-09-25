@@ -8,14 +8,20 @@ import {
   type KeyboardEvent,
 } from "react";
 import { useToast } from "@/components/ui/use-toast";
-import { OTP_CODE_LENGTH, RESEND_COOLDOWN_S } from "@/config/signup";
+import { OTP_CODE_LENGTH } from "@/config/signup";
 import { useTimeouts } from "@/hooks/useTimeouts";
 import { formatCountdown } from "@/lib/date";
 import { EASE_OUT_QUINT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { otpService } from "@/services";
+import { otpService, type OtpChallenge, type SignInResult } from "@/services";
+import { describeError, isApiError } from "@/services/api";
 
-type OtpStatus = "idle" | "verifying" | "success" | "wrong" | "expired";
+/**
+ * `wrong`: that code isn't it (more tries left). `expired`: ask for a new code.
+ * `locked`: too many wrong codes, a fresh code is needed. `failed`: the check
+ * itself didn't happen (offline, rate limited…); the same code can be retried.
+ */
+type OtpStatus = "idle" | "verifying" | "success" | "wrong" | "expired" | "locked" | "failed";
 
 const LAST_INDEX = OTP_CODE_LENGTH - 1;
 const FIRST_FOCUS_DELAY_MS = 500;
@@ -23,31 +29,30 @@ const SUCCESS_HOLD_MS = 900;
 const EXPIRY_CHECK_MS = 1000;
 
 const emptyDigits = () => Array<string>(OTP_CODE_LENGTH).fill("");
+const secondsUntil = (at: number) => Math.max(0, Math.ceil((at - Date.now()) / 1000));
 
 interface OtpStepProps {
-  email: string;
-  /** When the code sent for this screen stops being accepted (epoch ms). */
-  expiresAt: number;
-  onVerified: () => void;
+  /** The code the server just emailed. */
+  challenge: OtpChallenge;
+  /** The code was right: the server has signed the student in. */
+  onVerified: (result: SignInResult) => void;
   onChangeEmail: () => void;
 }
 
-export function OtpStep({
-  email,
-  expiresAt: initialExpiresAt,
-  onVerified,
-  onChangeEmail,
-}: OtpStepProps) {
+export function OtpStep({ challenge: initialChallenge, onVerified, onChangeEmail }: OtpStepProps) {
   const reduce = useReducedMotion();
   const { toast } = useToast();
   const later = useTimeouts();
+  const [challenge, setChallenge] = useState(initialChallenge);
   const [digits, setDigits] = useState(emptyDigits);
   const [status, setStatus] = useState<OtpStatus>("idle");
-  const [expiresAt, setExpiresAt] = useState(initialExpiresAt);
-  const [cooldown, setCooldown] = useState(RESEND_COOLDOWN_S);
+  /** The line under a problem ("4 attempts left.", "You seem to be offline…"). */
+  const [note, setNote] = useState("");
+  const [cooldown, setCooldown] = useState(() => secondsUntil(initialChallenge.resendAvailableAt));
   const [resending, setResending] = useState(false);
   const inputsRef = useRef<(HTMLInputElement | null)[]>([]);
   const mounted = useRef(true);
+  const email = challenge.email;
 
   useEffect(() => {
     mounted.current = true;
@@ -66,36 +71,56 @@ export function OtpStep({
   // Resend cooldown tick.
   useEffect(() => {
     if (cooldown === 0) return;
-    const id = window.setTimeout(() => setCooldown((c) => c - 1), 1000);
+    const id = window.setTimeout(() => setCooldown((c) => Math.max(0, c - 1)), 1000);
     return () => window.clearTimeout(id);
   }, [cooldown]);
 
-  // Code expiry.
+  // Code expiry (the server enforces it too; this keeps the screen honest).
   useEffect(() => {
-    if (status === "success" || status === "expired") return;
+    if (status === "success" || status === "expired" || status === "locked") return;
     const id = window.setInterval(() => {
-      if (Date.now() >= expiresAt) {
+      if (Date.now() >= challenge.expiresAt) {
         setStatus("expired");
         setDigits(emptyDigits());
       }
     }, EXPIRY_CHECK_MS);
     return () => window.clearInterval(id);
-  }, [expiresAt, status]);
+  }, [challenge.expiresAt, status]);
 
   const locked =
-    status === "verifying" || status === "expired" || status === "success";
+    status === "verifying" || status === "expired" || status === "locked" || status === "success";
+
+  const clearForRetry = () => {
+    setDigits(emptyDigits());
+    later(() => focusCell(0), 140);
+  };
 
   const submit = async (code: string) => {
     setStatus("verifying");
-    const ok = await otpService.verifyCode(email, code);
-    if (!mounted.current) return;
-    if (ok) {
+    try {
+      const result = await otpService.verify(challenge.challengeId, code);
+      if (!mounted.current) return;
       setStatus("success");
-      later(onVerified, SUCCESS_HOLD_MS);
-    } else {
-      setStatus("wrong");
-      setDigits(emptyDigits());
-      later(() => focusCell(0), 140);
+      later(() => onVerified(result), SUCCESS_HOLD_MS);
+    } catch (error) {
+      if (!mounted.current) return;
+      const errorCode = isApiError(error) ? error.code : "";
+      if (errorCode === "code_invalid" || errorCode === "validation_failed") {
+        setStatus("wrong");
+        setNote(isApiError(error) && error.detail ? error.detail : "Check the code in your email and try again.");
+        clearForRetry();
+      } else if (errorCode === "code_expired") {
+        setStatus("expired");
+        setDigits(emptyDigits());
+      } else if (errorCode === "code_attempts_exhausted") {
+        setStatus("locked");
+        setDigits(emptyDigits());
+        setCooldown(0);
+      } else {
+        setStatus("failed");
+        setNote(describeError(error));
+        clearForRetry();
+      }
     }
   };
 
@@ -104,7 +129,7 @@ export function OtpStep({
   const handleChange = (index: number, raw: string) => {
     if (locked) return;
     const clean = raw.replace(/\D/g, "");
-    if (status === "wrong") setStatus("idle");
+    if (status === "wrong" || status === "failed") setStatus("idle");
     if (!clean) {
       setDigits((d) => d.map((x, j) => (j === index ? "" : x)));
       return;
@@ -125,7 +150,7 @@ export function OtpStep({
       const previous = Math.max(0, index - 1);
       setDigits((d) => d.map((x, j) => (j === previous ? "" : x)));
       focusCell(previous);
-      if (status === "wrong") setStatus("idle");
+      if (status === "wrong" || status === "failed") setStatus("idle");
     }
     if (event.key === "ArrowLeft") focusCell(Math.max(0, index - 1));
     if (event.key === "ArrowRight") focusCell(Math.min(LAST_INDEX, index + 1));
@@ -148,19 +173,57 @@ export function OtpStep({
     if (next.every(Boolean)) void submit(next.join(""));
   };
 
+  // A locked challenge can't be resent: a fresh one is started for the same address.
   const resend = async () => {
     if (cooldown > 0 || resending) return;
     setResending(true);
-    const dispatch = await otpService.resendCode(email);
-    if (!mounted.current) return;
-    setResending(false);
-    setExpiresAt(dispatch.expiresAt);
-    setCooldown(RESEND_COOLDOWN_S);
-    setStatus("idle");
-    setDigits(emptyDigits());
-    toast({ title: "Code sent" });
-    later(() => focusCell(0), 100);
+    try {
+      const next =
+        status === "locked"
+          ? await otpService.start(email)
+          : await otpService.resend(challenge.challengeId);
+      if (!mounted.current) return;
+      setChallenge(next);
+      setCooldown(secondsUntil(next.resendAvailableAt));
+      setStatus("idle");
+      setNote("");
+      setDigits(emptyDigits());
+      toast({ title: "Code sent" });
+      later(() => focusCell(0), 100);
+    } catch (error) {
+      if (!mounted.current) return;
+      if (isApiError(error) && error.code === "code_attempts_exhausted") {
+        setStatus("locked");
+      } else if (isApiError(error) && error.code === "resend_too_soon" && error.retryAfter) {
+        setCooldown(error.retryAfter);
+      } else {
+        toast({
+          title: "Couldn't send a new code",
+          description:
+            isApiError(error) && error.code === "resend_limit_reached"
+              ? "Too many codes sent. Change the email or try again in a while."
+              : describeError(error),
+        });
+      }
+    } finally {
+      if (mounted.current) setResending(false);
+    }
   };
+
+  const problem =
+    status === "wrong"
+      ? { title: "That code doesn't look right.", sub: note, tone: "error" as const }
+      : status === "failed"
+        ? { title: "We couldn't check that code.", sub: note, tone: "error" as const }
+        : status === "expired"
+          ? { title: "This code has expired.", sub: "Request a new code to continue.", tone: "muted" as const }
+          : status === "locked"
+            ? {
+                title: "Too many wrong codes.",
+                sub: "Request a new code to continue.",
+                tone: "muted" as const,
+              }
+            : null;
 
   return (
     <div className="flex flex-1 flex-col">
@@ -201,9 +264,9 @@ export function OtpStep({
             onPaste={handlePaste}
             className={cn(
               "h-14 min-w-0 flex-1 rounded-2xl border bg-card text-center font-display text-2xl outline-none transition-all duration-200",
-              status === "wrong" && "border-destructive",
+              (status === "wrong" || status === "failed") && "border-destructive",
               status === "success" && "border-emerald-400 bg-emerald-500/10",
-              status === "expired" && "opacity-60",
+              (status === "expired" || status === "locked") && "opacity-60",
               digit && status !== "wrong" && status !== "success" && "border-foreground/30",
               "focus:border-foreground/50 focus:ring-2 focus:ring-foreground/10 disabled:cursor-not-allowed",
             )}
@@ -213,7 +276,7 @@ export function OtpStep({
 
       {/* Problems with the code appear right under it, easing the line below down. */}
       <AnimatePresence initial={false} mode="wait">
-        {(status === "wrong" || status === "expired") && (
+        {problem && (
           <motion.div
             key={status}
             initial={{ height: 0, opacity: 0 }}
@@ -223,7 +286,7 @@ export function OtpStep({
             className="overflow-hidden"
           >
             <div className="pt-3">
-              {status === "wrong" ? (
+              {problem.tone === "error" ? (
                 <motion.div
                   initial={{ x: 0 }}
                   animate={{ x: [0, -5, 5, -3, 0] }}
@@ -231,9 +294,9 @@ export function OtpStep({
                   role="alert"
                   className="rounded-xl bg-destructive/10 px-3.5 py-2.5 text-xs font-medium text-destructive"
                 >
-                  That code doesn't look right.
+                  {problem.title}
                   <span className="mt-0.5 block font-normal text-muted-foreground">
-                    Check the code in your email and try again.
+                    {problem.sub}
                   </span>
                 </motion.div>
               ) : (
@@ -241,9 +304,9 @@ export function OtpStep({
                   role="alert"
                   className="rounded-xl bg-muted px-3.5 py-2.5 text-xs font-medium text-foreground/80"
                 >
-                  This code has expired.
+                  {problem.title}
                   <span className="mt-0.5 block font-normal text-muted-foreground">
-                    Request a new code to continue.
+                    {problem.sub}
                   </span>
                 </div>
               )}
@@ -308,16 +371,6 @@ export function OtpStep({
           )}
         </AnimatePresence>
       </div>
-
-      {otpService.demoCode && (
-        <p className="mt-auto pt-6 text-center text-[0.7rem] leading-relaxed text-muted-foreground">
-          Demo mode — no email is sent. Use code{" "}
-          <span className="font-semibold tracking-wider text-foreground">
-            {otpService.demoCode}
-          </span>
-          .
-        </p>
-      )}
     </div>
   );
 }

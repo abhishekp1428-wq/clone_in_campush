@@ -5,7 +5,7 @@ import { COLLEGE_EMAIL_DOMAIN } from "@/config/campus";
 import { PROFILES } from "@/data/profiles";
 import { CONFESSION_AUTHORS } from "@/data/confessions";
 import type { AuthService } from "./auth/AuthService";
-import { LocalAuthService } from "./auth/LocalAuthService";
+import { HttpAuthService } from "./auth/HttpAuthService";
 import type { CollegeVerificationService } from "./college/CollegeVerificationService";
 import { DomainCollegeVerificationService } from "./college/DomainCollegeVerificationService";
 import type { ConfessionService } from "./confessions/ConfessionService";
@@ -14,16 +14,14 @@ import type { DuoPartnerService } from "./duo/DuoPartnerService";
 import type { DuoSync } from "./duo/DuoSync";
 import { LocalDuoSync } from "./duo/LocalDuoSync";
 import { MockDuoPartnerService } from "./duo/MockDuoPartnerService";
-import type { GoogleAuthService } from "./google/GoogleAuthService";
-import { MockGoogleAuthService } from "./google/MockGoogleAuthService";
 import type { LivenessService } from "./liveness/LivenessService";
 import { MockLivenessService } from "./liveness/MockLivenessService";
 import { MockMovieService } from "./movie/MockMovieService";
 import type { MovieService } from "./movie/MovieService";
 import { MockMusicService } from "./music/MockMusicService";
 import type { MusicService } from "./music/MusicService";
+import { HttpOtpService } from "./otp/HttpOtpService";
 import type { OtpService } from "./otp/OtpService";
-import { MockOtpService } from "./otp/MockOtpService";
 import { LocalPhotoStore } from "./photos/LocalPhotoStore";
 import type { PhotoStore } from "./photos/PhotoStore";
 import type { ProfileRepository } from "./profiles/ProfileRepository";
@@ -31,10 +29,9 @@ import { LocalProfileRepository } from "./profiles/LocalProfileRepository";
 import { LocalUsernameService } from "./username/LocalUsernameService";
 import type { UsernameService } from "./username/UsernameService";
 
-export const authService: AuthService = new LocalAuthService();
-export const otpService: OtpService = new MockOtpService();
+export const authService: AuthService = new HttpAuthService();
+export const otpService: OtpService = new HttpOtpService();
 export const livenessService: LivenessService = new MockLivenessService();
-export const googleAuthService: GoogleAuthService = new MockGoogleAuthService();
 export const collegeVerificationService: CollegeVerificationService =
   new DomainCollegeVerificationService(COLLEGE_EMAIL_DOMAIN);
 export const profileRepository: ProfileRepository = new LocalProfileRepository(
@@ -60,5 +57,6 @@ export const resetConfessionsDemo = (): void => localConfessions.reset();
 
 export type { ConfessionReportReason } from "./confessions/ConfessionService";
 
-export type { GoogleSignInSession } from "./google/GoogleAuthService";
+export type { SessionUser, SignInResult } from "./auth/AuthService";
+export type { OtpChallenge } from "./otp/OtpService";
 export type { LivenessChallenge, LivenessStep } from "./liveness/LivenessService";

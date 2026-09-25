@@ -1,19 +1,27 @@
-import type { AccountSummary, UserProfile } from "@/types";
+/** The signed-in student as the server knows them. */
+export interface SessionUser {
+  id: string;
+  /** Their verified email (normalised by the server). */
+  email: string;
+  createdAt: string;
+}
+
+/** What a successful sign-in (code or Google) returns. The session cookie is set by then. */
+export interface SignInResult {
+  user: SessionUser;
+  /** True when this sign-in created the account. */
+  isNewUser: boolean;
+}
 
 /**
- * Student accounts. There are no passwords: owning the college email is the
- * credential, proven with a one-time code (see OtpService) at sign-up and at
- * every login. Callers only reach these methods once the email is verified.
+ * Student sessions. The server owns them: the browser holds only an HttpOnly
+ * cookie it can't read, so "who is signed in" always comes from here.
  */
 export interface AuthService {
-  /** Opens the account for a verified email; an existing one is kept as it is. */
-  openAccount(email: string, name: string): void;
-  /** The account for a verified email, or null when it has none yet. */
-  findAccount(email: string): Promise<AccountSummary | null>;
-  /** Attaches a finished profile to an account so a later login restores it. */
-  saveProfile(email: string, profile: UserProfile): void;
-  /** Keeps a student's progress with their account when they log out. */
-  saveProgress(email: string, progress: unknown): void;
-  /** Forgets every account (the demo's full reset). */
-  forgetAll(): void;
+  /** The student signed in on this browser, or null. Throws ApiError when the API is unreachable. */
+  currentSession(signal?: AbortSignal): Promise<SessionUser | null>;
+  /** Exchanges a Google ID token (from Google Identity Services) for a session. */
+  signInWithGoogle(credential: string): Promise<SignInResult>;
+  /** Ends this browser's session on the server. */
+  logOut(): Promise<void>;
 }

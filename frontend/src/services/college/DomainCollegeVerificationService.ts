@@ -1,13 +1,8 @@
-// Prototype check: an account "belongs" to the college when its email is on the
-// college domain. A real service would confirm enrolment server-side.
-import { simulateLatency } from "@/services/latency";
+// Domain check used to give instant feedback in the email forms. It decides
+// nothing: the server checks every address itself.
 import type { CollegeVerificationService } from "./CollegeVerificationService";
 
-const GOOGLE_CHECK_LATENCY_MS = 900;
-
-export class DomainCollegeVerificationService
-  implements CollegeVerificationService
-{
+export class DomainCollegeVerificationService implements CollegeVerificationService {
   private readonly domain: string;
 
   constructor(domain: string) {
@@ -16,10 +11,5 @@ export class DomainCollegeVerificationService
 
   isCollegeEmail(email: string): boolean {
     return email.trim().toLowerCase().endsWith(`@${this.domain}`);
-  }
-
-  async verifyGoogleAccount(email: string): Promise<{ verified: boolean }> {
-    await simulateLatency(GOOGLE_CHECK_LATENCY_MS);
-    return { verified: this.isCollegeEmail(email) };
   }
 }

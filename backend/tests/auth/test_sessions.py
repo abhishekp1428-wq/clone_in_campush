@@ -1,0 +1,170 @@
+"""Server-side sessions: restore, expiry, sliding refresh, revocation, logout."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from fastapi import Response
+from sqlalchemy import select, update
+
+from app.core.security import sha256_hex
+from app.db.enums import UserStatus
+from app.db.models import AuditLog, User, UserSession
+from app.modules.auth.sessions import clear_session_cookie, set_session_cookie
+from tests.auth.conftest import AuthHarness
+from tests.conftest import deployed_overrides, make_settings
+
+pytestmark = pytest.mark.integration
+
+
+def _email() -> str:
+    return f"student-{uuid.uuid4().hex[:8]}@example.edu"
+
+
+async def _session_row(auth: AuthHarness) -> UserSession:
+    auth.db.expire_all()
+    token = auth.client.cookies["cc_session"]
+    row = await auth.db.scalar(
+        select(UserSession).where(UserSession.token_hash == sha256_hex(token))
+    )
+    assert row is not None
+    return row
+
+
+async def test_protected_endpoints_require_a_session(auth: AuthHarness) -> None:
+    response = await auth.client.get("/v1/me")
+    assert response.status_code == 401
+    assert response.json()["code"] == "unauthenticated"
+    assert response.headers["content-type"] == "application/problem+json"
+
+
+async def test_an_unknown_cookie_reads_as_an_ended_session(auth: AuthHarness) -> None:
+    auth.client.cookies.set("cc_session", "forged-token-value")
+    response = await auth.client.get("/v1/me")
+    assert response.status_code == 401
+    assert response.json()["code"] == "session_expired"
+
+
+async def test_session_endpoint_reports_signed_out_without_error(auth: AuthHarness) -> None:
+    response = await auth.client.get("/v1/auth/session")
+    assert response.status_code == 200
+    assert response.json() == {"authenticated": False, "user": None}
+
+
+async def test_the_cookie_restores_the_session(auth: AuthHarness) -> None:
+    email = _email()
+    signed_in = await auth.sign_in(email)
+
+    me = await auth.client.get("/v1/me")
+    assert me.status_code == 200
+    assert me.json() == signed_in["user"]
+    session = await auth.client.get("/v1/auth/session")
+    assert session.json() == {"authenticated": True, "user": signed_in["user"]}
+    assert "set-cookie" not in me.headers  # no refresh needed for a fresh session
+
+
+async def test_expired_sessions_are_refused(auth: AuthHarness) -> None:
+    await auth.sign_in(_email())
+    row = await _session_row(auth)
+    await auth.db.execute(
+        update(UserSession)
+        .where(UserSession.id == row.id)
+        .values(expires_at=datetime.now(UTC) - timedelta(seconds=1))
+    )
+    await auth.db.commit()
+
+    response = await auth.client.get("/v1/me")
+    assert response.status_code == 401
+    assert response.json()["code"] == "session_expired"
+    assert (await auth.client.get("/v1/auth/session")).json()["authenticated"] is False
+
+
+async def test_activity_slides_the_expiry_forward(auth: AuthHarness) -> None:
+    await auth.sign_in(_email())
+    row = await _session_row(auth)
+    two_days_ago = datetime.now(UTC) - timedelta(days=2)
+    await auth.db.execute(
+        update(UserSession)
+        .where(UserSession.id == row.id)
+        .values(last_seen_at=two_days_ago, expires_at=two_days_ago + timedelta(days=30))
+    )
+    await auth.db.commit()
+
+    response = await auth.client.get("/v1/me")
+    assert response.status_code == 200
+    assert "Max-Age=2592000" in response.headers["set-cookie"]  # cookie lifetime renewed
+    refreshed = await _session_row(auth)
+    assert refreshed.expires_at > datetime.now(UTC) + timedelta(days=29)
+    assert refreshed.last_seen_at > two_days_ago
+
+
+async def test_logout_revokes_the_session_and_clears_the_cookie(auth: AuthHarness) -> None:
+    await auth.sign_in(_email())
+    token = auth.client.cookies["cc_session"]
+    session_id = (await _session_row(auth)).id
+
+    response = await auth.client.post("/v1/auth/logout")
+    assert response.status_code == 204
+    cleared = response.headers["set-cookie"]
+    assert cleared.startswith('cc_session=""') or cleared.startswith("cc_session=;")
+    assert "Max-Age=0" in cleared
+
+    auth.db.expire_all()
+    revoked = await auth.db.get(UserSession, session_id)
+    assert revoked is not None
+    assert revoked.revoked_at is not None
+    assert await auth.db.scalar(select(AuditLog).where(AuditLog.action == "auth.signed_out"))
+
+    # Replaying the old cookie (e.g. a copy taken before logout) no longer works.
+    auth.client.cookies.set("cc_session", token)
+    assert (await auth.client.get("/v1/me")).status_code == 401
+
+
+async def test_logout_without_a_session_still_succeeds(auth: AuthHarness) -> None:
+    response = await auth.client.post("/v1/auth/logout")
+    assert response.status_code == 204
+
+
+async def test_logout_ends_only_this_browser(auth: AuthHarness) -> None:
+    email = _email()
+    await auth.sign_in(email)
+    laptop = auth.client.cookies["cc_session"]
+    auth.client.cookies.clear()
+    await auth.sign_in(email)
+    await auth.client.post("/v1/auth/logout")
+    auth.client.cookies.set("cc_session", laptop)
+    assert (await auth.client.get("/v1/me")).status_code == 200
+
+
+async def test_suspending_an_account_ends_its_sessions(auth: AuthHarness) -> None:
+    await auth.sign_in(_email())
+    await auth.db.execute(update(User).values(status=UserStatus.SUSPENDED))
+    await auth.db.commit()
+    assert (await auth.client.get("/v1/me")).status_code == 401
+
+
+def test_cookie_is_secure_when_deployed() -> None:
+    response = Response()
+    set_session_cookie(response, "t", make_settings(**deployed_overrides()))
+    cookie = response.headers["set-cookie"]
+    assert "Secure" in cookie
+    assert "HttpOnly" in cookie
+    assert "SameSite=lax" in cookie
+
+
+def test_cookie_attributes_match_when_cleared() -> None:
+    settings = make_settings(**deployed_overrides(), session_cookie_domain="app.example.com")
+    response = Response()
+    clear_session_cookie(response, settings)
+    cookie = response.headers["set-cookie"]
+    assert "Domain=app.example.com" in cookie
+    assert "Secure" in cookie
+    assert "Max-Age=0" in cookie
+
+
+def test_cookie_is_not_secure_on_local_http() -> None:
+    response = Response()
+    set_session_cookie(response, "t", make_settings(app_env="local"))
+    assert "Secure" not in response.headers["set-cookie"]

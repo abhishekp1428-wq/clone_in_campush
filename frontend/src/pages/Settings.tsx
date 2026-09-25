@@ -7,6 +7,7 @@ import {
   HelpCircle,
   Info,
   Lock,
+  Loader2,
   LogOut,
   Mail,
   Palette,
@@ -22,6 +23,7 @@ import { SafeImage } from "@/components/ui/SafeImage";
 import { useToast } from "@/components/ui/use-toast";
 import { cn } from "@/lib/utils";
 import { profileRepository } from "@/services";
+import { describeError } from "@/services/api";
 import { useApp } from "@/state/useApp";
 import type { NotificationSettings } from "@/types";
 
@@ -176,6 +178,19 @@ export default function Settings() {
   } = useApp();
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [blockedOpen, setBlockedOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+
+  /** Logging out (or erasing) ends the session on the server first; offline, nothing changes. */
+  const leave = async (action: () => Promise<void>) => {
+    if (leaving) return;
+    setLeaving(true);
+    try {
+      await action();
+    } catch (error) {
+      setLeaving(false);
+      toast({ title: "Couldn't log out", description: describeError(error) });
+    }
+  };
 
   const setNotification = (key: keyof NotificationSettings, value: boolean) =>
     updateSettings({
@@ -330,15 +345,20 @@ export default function Settings() {
 
         <button
           type="button"
-          onClick={logOut}
-          className="mt-6 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-card text-sm font-semibold text-foreground ring-1 ring-border transition-colors hover:bg-muted tap"
+          onClick={() => void leave(logOut)}
+          disabled={leaving}
+          aria-busy={leaving}
+          className="mt-6 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-card text-sm font-semibold text-foreground ring-1 ring-border transition-colors hover:bg-muted disabled:opacity-70 tap"
         >
-          <LogOut className="h-4 w-4" aria-hidden /> Log out
+          {leaving ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+          ) : (
+            <LogOut className="h-4 w-4" aria-hidden />
+          )}{" "}
+          Log out
         </button>
         <p className="mt-2 text-center text-xs leading-relaxed text-muted-foreground">
-          {accountEmail
-            ? "Your profile, matches and Duos stay with your account. Log back in with your college email."
-            : "This profile isn't linked to a college email, so logging out ends it on this device."}
+          Your profile, matches and Duos stay with your account. Log back in with your college email.
         </p>
 
         <p className="mt-8 text-center text-[0.7rem] text-muted-foreground">
@@ -369,7 +389,7 @@ export default function Settings() {
             <p>
               {confirm === "discovery"
                 ? "Clear likes, passes, matches, Duos and filters? Your profile and plan stay."
-                : "Erase every account, profile, match and confession on this device?"}{" "}
+                : "Log out and erase every profile, match and confession on this device?"}{" "}
               <button
                 type="button"
                 onClick={() => {
@@ -377,7 +397,7 @@ export default function Settings() {
                     resetDiscoveryDemo();
                     toast({ title: "Discovery demo reset", description: "Your profile and plan are kept." });
                   } else {
-                    resetDemo();
+                    void leave(resetDemo);
                   }
                   setConfirm(null);
                 }}

@@ -26,9 +26,13 @@ from app.core.middleware import (
     RequestContextMiddleware,
     SecurityHeadersMiddleware,
 )
+from app.core.rate_limit import RateLimiter
 from app.core.request_context import REQUEST_ID_HEADER
 from app.db.database import Database
+from app.infra.email import build_email_sender
 from app.infra.redis import RedisProvider
+from app.modules.auth.google import GoogleTokenVerifier
+from app.modules.auth.otp import OtpService
 from app.modules.health.router import router as health_router
 
 log = get_logger(__name__)
@@ -51,6 +55,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.db = Database(settings)
         app.state.redis = RedisProvider(settings)
+        app.state.rate_limiter = RateLimiter(app.state.redis.client)
+        app.state.email_sender = build_email_sender(settings)
+        app.state.otp_service = OtpService(settings, app.state.rate_limiter, app.state.email_sender)
+        app.state.google_verifier = (
+            GoogleTokenVerifier(settings.google_client_id) if settings.google_client_id else None
+        )
         log.info("startup", **settings.safe_summary())
         try:
             yield

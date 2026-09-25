@@ -1,19 +1,25 @@
 import { motion } from "framer-motion";
 import { ArrowRight, Loader2, Mail } from "lucide-react";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { TextField } from "@/components/auth/TextField";
-import { GoogleIcon } from "@/components/brand/GoogleIcon";
+
+/** A problem shown under the email field. */
+export interface FormProblem {
+  title: string;
+  detail: string;
+}
 
 interface JoinCampusFormProps {
   email: string;
   onEmailChange: (email: string) => void;
   onVerify: () => void;
   sending: boolean;
-  /** Show the "use your college email" error. */
-  error: boolean;
-  onGoogle: () => void;
+  /** Shown under the field, e.g. "Use your college email." or a sending failure. */
+  problem: FormProblem | null;
+  /** The "Continue with Google" control, or null when Google sign-in is off. */
+  google: ReactNode;
   onLogin: () => void;
 }
 
@@ -22,8 +28,8 @@ export function JoinCampusForm({
   onEmailChange,
   onVerify,
   sending,
-  error,
-  onGoogle,
+  problem,
+  google,
   onLogin,
 }: JoinCampusFormProps) {
   // noValidate: the screen shows its own error instead of the browser's bubble.
@@ -49,20 +55,19 @@ export function JoinCampusForm({
           value={email}
           onChange={(e) => onEmailChange(e.target.value.toLowerCase())}
           placeholder="you@college.edu"
-          aria-invalid={error}
+          aria-invalid={problem !== null}
         />
         <div className="mt-2.5 min-h-[2.6rem]">
-          {error ? (
+          {problem ? (
             <motion.p
               initial={{ opacity: 0, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
               role="alert"
               className="rounded-xl bg-destructive/10 px-3.5 py-2.5 text-xs font-medium text-destructive"
             >
-              Use your college email.
+              {problem.title}
               <span className="mt-0.5 block font-normal text-muted-foreground">
-                Campus Crush is currently limited to students with a verified
-                college email.
+                {problem.detail}
               </span>
             </motion.p>
           ) : (
@@ -90,20 +95,16 @@ export function JoinCampusForm({
         )}
       </motion.button>
 
-      <div className="my-5 flex items-center gap-3" aria-hidden>
-        <span className="h-px flex-1 bg-border" />
-        <span className="text-xs text-muted-foreground">or</span>
-        <span className="h-px flex-1 bg-border" />
-      </div>
-
-      <button
-        type="button"
-        onClick={onGoogle}
-        className="flex w-full items-center justify-center gap-2.5 rounded-full border border-border bg-card py-4 text-sm font-semibold text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background tap"
-      >
-        <GoogleIcon className="h-5 w-5" />
-        Continue with Google
-      </button>
+      {google && (
+        <>
+          <div className="my-5 flex items-center gap-3" aria-hidden>
+            <span className="h-px flex-1 bg-border" />
+            <span className="text-xs text-muted-foreground">or</span>
+            <span className="h-px flex-1 bg-border" />
+          </div>
+          {google}
+        </>
+      )}
 
       <div className="mt-auto pt-6">
         <button

@@ -1,0 +1,56 @@
+"""Auth request/response models."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+
+from pydantic import Field
+
+from app.core.schemas import ApiModel
+
+
+class StartEmailRequest(ApiModel):
+    # Validated and normalised by the service (so the error code is stable).
+    email: str = Field(min_length=3, max_length=320)
+
+
+class ChallengeResponse(ApiModel):
+    challenge_id: uuid.UUID
+    email: str
+    expires_at: datetime
+    resend_available_at: datetime
+    # The same two moments relative to the response, so clients don't depend on
+    # the device clock being right.
+    expires_in_seconds: int
+    resend_after_seconds: int
+
+
+class ResendRequest(ApiModel):
+    challenge_id: uuid.UUID
+
+
+class VerifyEmailRequest(ApiModel):
+    challenge_id: uuid.UUID
+    code: str = Field(pattern=r"^\d{6}$")
+
+
+class GoogleSignInRequest(ApiModel):
+    # The ID token (JWT) returned by Google Identity Services.
+    credential: str = Field(min_length=20, max_length=4096)
+
+
+class SessionUser(ApiModel):
+    id: uuid.UUID
+    email: str
+    created_at: datetime
+
+
+class AuthResult(ApiModel):
+    user: SessionUser
+    is_new_user: bool
+
+
+class SessionResponse(ApiModel):
+    authenticated: bool
+    user: SessionUser | None = None

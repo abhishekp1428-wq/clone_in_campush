@@ -1,4 +1,5 @@
-// The in-progress onboarding answers, saved so a refresh resumes the questions.
+// The in-progress onboarding answers, saved per student so a refresh resumes
+// the questions.
 import { TOTAL_STEPS } from "@/config/onboarding";
 import { readIntent } from "@/lib/intent";
 import { isRedFlagId } from "@/lib/onboarding";
@@ -13,6 +14,7 @@ import {
   readStoredJson,
   removeStored,
   STORAGE_KEYS,
+  userScopedKey,
   writeStoredJson,
 } from "@/services/storage";
 import type {
@@ -91,8 +93,10 @@ function parseDraftData(value: unknown): Partial<OnboardingData> {
   return data;
 }
 
-export function loadOnboardingDraft(): StoredOnboardingDraft | null {
-  const stored = readStoredJson(STORAGE_KEYS.onboardingDraft);
+const draftKey = (userId: string) => userScopedKey(STORAGE_KEYS.onboardingDraft, userId);
+
+export function loadOnboardingDraft(userId: string): StoredOnboardingDraft | null {
+  const stored = readStoredJson(draftKey(userId));
   if (!isRecord(stored)) return null;
   const stepIndex = Math.trunc(readNumber(stored.stepIndex, 0));
   return {
@@ -102,10 +106,10 @@ export function loadOnboardingDraft(): StoredOnboardingDraft | null {
   };
 }
 
-export function saveOnboardingDraft(draft: OnboardingDraft): void {
-  writeStoredJson(STORAGE_KEYS.onboardingDraft, draft);
+export function saveOnboardingDraft(userId: string, draft: OnboardingDraft): void {
+  writeStoredJson(draftKey(userId), draft);
 }
 
-export function clearOnboardingDraft(): void {
-  removeStored(STORAGE_KEYS.onboardingDraft);
+export function clearOnboardingDraft(userId: string): void {
+  removeStored(draftKey(userId));
 }

@@ -41,6 +41,7 @@ def main() -> int:
             "postgresql+asyncpg://campus_crush:campus_crush_local_only@localhost:5432/campus_crush",
         ),
         "REDIS_URL": os.environ.get("SMOKE_REDIS_URL", "redis://localhost:6379/0"),
+        "AUTH_SECRET": "smoke-test-only-auth-secret-0123456789",
         "CORS_ALLOWED_ORIGINS": "http://localhost:5173",
     }
     flags = subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0
@@ -78,7 +79,8 @@ def main() -> int:
         spec_status, spec = _get("/openapi.json")
         print(f"live: {status} {body}")
         print(f"ready: {ready_status} {ready}")
-        print(f"openapi: {spec_status} paths={len(spec.get('paths', {}))}")
+        paths = spec.get("paths")
+        print(f"openapi: {spec_status} paths={len(paths) if isinstance(paths, dict) else 0}")
     finally:
         if sys.platform == "win32":
             process.send_signal(signal.CTRL_BREAK_EVENT)

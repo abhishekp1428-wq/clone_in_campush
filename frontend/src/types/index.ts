@@ -75,4 +75,4 @@ export type {
   NotificationSettings,
 } from "./preferences";
 export type { DiscoveryProfile, ProfileId, Prompt } from "./profile";
-export type { AccountSummary, SignupDraft, UserProfile } from "./user";
+export type { UserProfile } from "./user";

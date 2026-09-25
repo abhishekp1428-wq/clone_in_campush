@@ -25,3 +25,9 @@ Secrets inventory (grows by phase; values never written anywhere in the reposito
 |---|---|---|
 | `DATABASE_URL` (app role) + migrator URL | 1–2 | development, staging, production |
 | `REDIS_URL` (with auth token) | 1 | development, staging, production |
+| `AUTH_SECRET` | 4 | development, staging, production (a different value in each) |
+| `SMTP_PASSWORD` | 4 | only if an authenticated SMTP relay is ever used instead of SES (not planned) |
+
+Rotating `AUTH_SECRET` (Phase 4): deploy the new value. Codes sent in the last 10 minutes stop working (students request a new one), and rate-limit counters and audit IP hashes restart under the new key. Sessions are unaffected: their tokens are stored as unkeyed SHA-256 hashes.
+
+Not secrets, by design: `GOOGLE_CLIENT_ID` (public; Google sign-in uses ID-token verification, so there is no client secret), and SES access (the ECS task role grants `ses:SendEmail`; there are no keys).

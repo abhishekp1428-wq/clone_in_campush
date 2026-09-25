@@ -26,7 +26,7 @@ import {
   loadOnboardingDraft,
   saveOnboardingDraft,
 } from "@/state/onboardingDraft";
-import { useApp } from "@/state/useApp";
+import { useApp, useSignedInUser } from "@/state/useApp";
 import type {
   OnboardingData,
   OnboardingMultiSelectField,
@@ -44,9 +44,9 @@ const CHAPTER_MS = { normal: 950, reduced: 250 };
 
 export default function Onboarding() {
   const navigate = useNavigate();
+  const { id: userId } = useSignedInUser();
   const {
     completeOnboarding,
-    signupDraft,
     onboardingComplete,
     plan: chosenPlan,
     choosePlan,
@@ -56,7 +56,7 @@ export default function Onboarding() {
 
   // Where to start: a finished profile goes to plan selection; otherwise resume the draft.
   const [initial] = useState(() => {
-    const draft = loadOnboardingDraft();
+    const draft = loadOnboardingDraft(userId);
     const resumeQuestions = !onboardingComplete && draft?.phase === "question";
     const phase: Phase = onboardingComplete
       ? "plans"
@@ -66,9 +66,6 @@ export default function Onboarding() {
     const data: OnboardingData = {
       ...createEmptyOnboardingData(),
       ...draft?.data,
-      name: draft?.data.name || signupDraft?.name || "",
-      photos:
-        draft?.data.photos ?? (signupDraft?.photo ? [signupDraft.photo] : []),
     };
     return {
       phase,
@@ -103,8 +100,8 @@ export default function Onboarding() {
   useEffect(() => {
     if (onboardingComplete) return;
     if (phase !== "intro" && phase !== "question") return;
-    saveOnboardingDraft({ phase, stepIndex, data });
-  }, [phase, stepIndex, data, onboardingComplete]);
+    saveOnboardingDraft(userId, { phase, stepIndex, data });
+  }, [userId, phase, stepIndex, data, onboardingComplete]);
 
   const patch = (changes: Partial<OnboardingData>) =>
     setData((d) => ({ ...d, ...changes }));
@@ -213,7 +210,7 @@ export default function Onboarding() {
 
   // Discover plays the "You're all set" arrival, so go straight there.
   const finishWithPlan = (plan: Plan) => {
-    clearOnboardingDraft();
+    clearOnboardingDraft(userId);
     choosePlan(plan.id);
     navigate(ROUTES.discover, { replace: true });
   };

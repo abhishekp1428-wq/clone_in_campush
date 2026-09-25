@@ -15,12 +15,11 @@ uv sync                           # creates backend/.venv and installs dependenc
 docker compose up -d              # PostgreSQL, Valkey, Mailpit, RustFS (S3)
 copy .env.example .env            # then adjust values if needed (never commit .env)
 .venv\Scripts\alembic upgrade head
-.venv\Scripts\python -m app.cli seed dev      # optional: local-only demo data
 .venv\Scripts\uvicorn app.main:create_app --factory --reload --port 8000
 ```
 
 The frontend dev server (`npm run dev` in `frontend/`) proxies `/v1` to
-`http://localhost:8000`.
+`http://localhost:8000`. Sign-in codes arrive in Mailpit (below).
 
 | URL | What |
 |---|---|
@@ -34,11 +33,15 @@ The frontend dev server (`npm run dev` in `frontend/`) proxies `/v1` to
 ```powershell
 .venv\Scripts\ruff check .                 # lint
 .venv\Scripts\ruff format --check .        # formatting
-.venv\Scripts\mypy app tests               # strict type checking
+.venv\Scripts\mypy app tests scripts migrations  # strict type checking
 .venv\Scripts\python -m pytest             # unit + integration tests (needs docker compose up)
 .venv\Scripts\python scripts\smoke_boot.py # boots Uvicorn, probes it, stops it gracefully
 .venv\Scripts\python scripts\export_openapi.py  # refresh openapi/openapi.json
 ```
+
+Browser end-to-end tests live in `frontend/` (`npm run test:e2e`); Playwright
+starts this API itself through `scripts/serve_e2e.py` on its own database
+(`campus_crush_e2e`). See `docs/production/phase-04/TESTING.md`.
 
 ## Layout
 

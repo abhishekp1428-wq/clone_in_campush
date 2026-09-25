@@ -20,8 +20,12 @@ const LandingPage = lazy(() => import("@/landing/LandingPage"));
  */
 function Surface() {
   const { pathname } = useLocation();
-  const { onboardingComplete } = useApp();
+  const { onboardingComplete, session } = useApp();
 
+  // Until the server says who is signed in, no screen can be chosen correctly.
+  if (session.status === "loading") {
+    return <div className="min-h-screen bg-background" aria-busy />;
+  }
   if (pathname === ROUTES.root && !onboardingComplete) {
     return (
       <Suspense fallback={<div className="min-h-screen bg-background" />}>

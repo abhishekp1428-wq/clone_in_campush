@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -21,13 +22,15 @@ from app.main import create_app  # noqa: E402
 
 def main() -> None:
     # Placeholder connection strings: generating the schema never connects.
-    settings = Settings(
-        _env_file=None,
-        app_env="test",
-        database_url="postgresql+asyncpg://schema:schema@localhost:5432/schema",
-        redis_url="redis://localhost:6379/0",
-        log_level="WARNING",
-    )
+    values: dict[str, Any] = {
+        "app_env": "test",
+        "database_url": "postgresql+asyncpg://schema:schema@localhost:5432/schema",
+        "redis_url": "redis://localhost:6379/0",
+        "auth_secret": "schema-generation-only-placeholder-0000",  # not a secret
+        "google_client_id": "schema.apps.googleusercontent.com",
+        "log_level": "WARNING",
+    }
+    settings = Settings(_env_file=None, **values)
     spec = create_app(settings).openapi()
     target = ROOT / "openapi" / "openapi.json"
     target.parent.mkdir(exist_ok=True)

@@ -87,6 +87,38 @@ class Settings(BaseSettings):
     redis_url: SecretStr
     redis_timeout_seconds: float = Field(default=2.0, gt=0, le=30)
 
+    # --- authentication (Phase 4) -------------------------------------------------------
+    # Server-side key for HMAC-ing one-time codes and IP addresses. At least 32 chars.
+    auth_secret: SecretStr
+    auth_otp_ttl_seconds: int = Field(default=600, ge=60, le=1800)
+    auth_otp_max_attempts: int = Field(default=5, ge=1, le=10)
+    auth_otp_resend_cooldown_seconds: int = Field(default=30, ge=10, le=300)
+    auth_otp_max_sends: int = Field(default=5, ge=1, le=10)
+    # Sign-in codes requested per email / per IP address within the window below.
+    auth_otp_email_limit: int = Field(default=5, ge=1, le=100)
+    auth_otp_ip_limit: int = Field(default=30, ge=1, le=1000)
+    auth_verify_ip_limit: int = Field(default=60, ge=1, le=1000)
+    auth_rate_window_seconds: int = Field(default=900, ge=60, le=86_400)
+    session_ttl_days: int = Field(default=30, ge=1, le=90)
+    session_cookie_name: str = Field(default="cc_session", pattern=r"^[A-Za-z0-9_-]{1,32}$")
+    session_cookie_secure: bool | None = None
+    session_cookie_domain: str | None = None
+
+    # --- email (Phase 4) ----------------------------------------------------------------
+    email_transport: Literal["smtp", "ses"] = "smtp"
+    email_from: str = "Campus Crush <no-reply@campuscrush.local>"
+    smtp_host: str = "localhost"
+    smtp_port: int = Field(default=1025, ge=1, le=65535)
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_starttls: bool = False
+    ses_region: str | None = None
+    ses_configuration_set: str | None = None
+
+    # --- Google sign-in (Phase 4) ---------------------------------------------------------
+    # OAuth client id of the web app. Empty disables "Continue with Google".
+    google_client_id: str | None = None
+
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod
     def _parse_origins(cls, value: object) -> object:
@@ -116,6 +148,18 @@ class Settings(BaseSettings):
             raise ValueError("REDIS_URL must start with redis:// or rediss://")
         return value
 
+    @field_validator("auth_secret")
+    @classmethod
+    def _validate_auth_secret(cls, value: SecretStr) -> SecretStr:
+        if len(value.get_secret_value()) < 32:
+            raise ValueError("AUTH_SECRET must be at least 32 characters")
+        return value
+
+    @field_validator("google_client_id", "session_cookie_domain", "ses_region", mode="before")
+    @classmethod
+    def _empty_as_none(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
+
     @model_validator(mode="after")
     def _validate_for_environment(self) -> Self:
         if self.app_env.is_deployed:
@@ -132,7 +176,22 @@ class Settings(BaseSettings):
                 )
             if self.database_echo:
                 raise ValueError("DATABASE_ECHO must be off outside local development")
+            secret = self.auth_secret.get_secret_value().lower()
+            if len(secret) < 48 or any(m in secret for m in ("local", "change-me", "test")):
+                raise ValueError(
+                    f"{self.app_env} requires a generated AUTH_SECRET (48+ random characters)"
+                )
+            if self.email_transport != "ses" or not self.ses_region:
+                raise ValueError(f"{self.app_env} requires EMAIL_TRANSPORT=ses and SES_REGION")
+            if self.session_cookie_secure is False:
+                raise ValueError(f"{self.app_env} requires secure session cookies")
         return self
+
+    @property
+    def effective_session_cookie_secure(self) -> bool:
+        if self.session_cookie_secure is not None:
+            return self.session_cookie_secure
+        return self.app_env.is_deployed
 
     def safe_summary(self) -> dict[str, object]:
         """Non-secret configuration facts for the startup log (hosts without credentials)."""
@@ -148,6 +207,8 @@ class Settings(BaseSettings):
             "database_name": database.path.lstrip("/"),
             "redis_host": redis.hostname,
             "redis_tls": redis.scheme == "rediss",
+            "email_transport": self.email_transport,
+            "google_sign_in": self.google_client_id is not None,
         }
 
     # --- derived values -----------------------------------------------------------------

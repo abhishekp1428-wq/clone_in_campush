@@ -19,7 +19,12 @@ COPY migrations ./migrations
 COPY alembic.ini ./
 USER app
 EXPOSE 8000
+# X-Forwarded-For is only believed from these proxies. Deployments set it to the
+# VPC CIDR the load balancer lives in (never "*": Uvicorn would then take the
+# left-most entry, which the client controls, and per-IP rate limits could be
+# dodged). See docs/production/phase-04/SECURITY.md.
+ENV FORWARDED_ALLOW_IPS=127.0.0.1
 # Uvicorn stops accepting connections on SIGTERM and waits for in-flight requests.
 CMD ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", \
-     "--proxy-headers", "--forwarded-allow-ips", "*", "--no-server-header", \
+     "--proxy-headers", "--no-server-header", \
      "--timeout-graceful-shutdown", "20"]

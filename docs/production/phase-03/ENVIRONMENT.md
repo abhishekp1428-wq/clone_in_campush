@@ -36,7 +36,49 @@ Legend: **R** = required, **S** = secret (AWS Secrets Manager in staging/product
 | `REDIS_URL` | ✔ | ✔ | — | `redis://` or `rediss://`; staging/production must use `rediss://` |
 | `REDIS_TIMEOUT_SECONDS` | | | `2` | |
 
-*(Phases 4–10 add their groups below.)*
+### Authentication (P4)
+
+| Variable | R | S | Default | Rules |
+|---|---|---|---|---|
+| `AUTH_SECRET` | ✔ | ✔ | — | ≥ 32 characters; staging/production ≥ 48 random characters and not a placeholder (no `local`, `change-me`, `test`). HMAC key for sign-in codes and IP hashes |
+| `AUTH_OTP_TTL_SECONDS` | | | `600` | 60–1800 |
+| `AUTH_OTP_MAX_ATTEMPTS` | | | `5` | 1–10 wrong codes per challenge (across resends) |
+| `AUTH_OTP_RESEND_COOLDOWN_SECONDS` | | | `30` | 10–300 |
+| `AUTH_OTP_MAX_SENDS` | | | `5` | 1–10 emails per challenge |
+| `AUTH_OTP_EMAIL_LIMIT` | | | `5` | Code requests per email per window |
+| `AUTH_OTP_IP_LIMIT` | | | `30` | Code requests (and resends) per IP per window |
+| `AUTH_VERIFY_IP_LIMIT` | | | `60` | Code checks (and Google sign-ins) per IP per window |
+| `AUTH_RATE_WINDOW_SECONDS` | | | `900` | 60–86400 |
+| `SESSION_TTL_DAYS` | | | `30` | 1–90; sliding (activity renews it, at most daily) |
+| `SESSION_COOKIE_NAME` | | | `cc_session` | `[A-Za-z0-9_-]{1,32}` |
+| `SESSION_COOKIE_SECURE` | | | on in staging/production | `false` is refused in staging/production |
+| `SESSION_COOKIE_DOMAIN` | | | empty (host-only) | Leave empty unless the app spans subdomains |
+
+### Email (P4)
+
+| Variable | R | S | Default | Rules |
+|---|---|---|---|---|
+| `EMAIL_TRANSPORT` | | | `smtp` | `smtp` or `ses`; staging/production **must** be `ses` |
+| `EMAIL_FROM` | | | `Campus Crush <no-reply@campuscrush.local>` | A verified SES identity when deployed (MW-010) |
+| `SMTP_HOST` / `SMTP_PORT` | | | `localhost` / `1025` | Mailpit locally |
+| `SMTP_USERNAME` / `SMTP_PASSWORD` | | password ✔ | empty | Only for an authenticated SMTP relay |
+| `SMTP_STARTTLS` | | | `false` | |
+| `SES_REGION` | when `ses` | | empty | e.g. `ap-south-1`; credentials come from the ECS task role (no keys) |
+| `SES_CONFIGURATION_SET` | | | empty | For bounce/complaint event publishing (MW-011) |
+
+### Google sign-in (P4)
+
+| Variable | R | S | Default | Rules |
+|---|---|---|---|---|
+| `GOOGLE_CLIENT_ID` | | | empty (Google sign-in hidden) | OAuth 2.0 **web** client id; public (served to the app by `/v1/meta/client-config`). No client secret is used |
+
+### Process (read by Uvicorn, not by the app) (P4)
+
+| Variable | R | S | Default | Rules |
+|---|---|---|---|---|
+| `FORWARDED_ALLOW_IPS` | ✔ deployed | | `127.0.0.1` (image default) | The VPC CIDR of the load balancer, e.g. `10.0.0.0/16`. **Never `*`**: the client could then choose the IP used for rate limits (MW-014) |
+
+*(Phases 5–10 add their groups below.)*
 
 ## Frontend (build time, all public)
 
@@ -51,3 +93,8 @@ Legend: **R** = required, **S** = secret (AWS Secrets Manager in staging/product
 |---|---|
 | `TEST_DATABASE_URL` | local `campus_crush_test` |
 | `TEST_REDIS_URL` | `redis://localhost:6379/15` |
+| `TEST_SMTP_HOST` / `TEST_SMTP_PORT` | `localhost` / `1025` (Mailpit) |
+| `TEST_MAILPIT_API` | `http://localhost:8025/api/v1` |
+| `E2E_DATABASE_URL` | local `campus_crush_e2e` (Playwright's API) |
+| `E2E_REDIS_URL` | `redis://localhost:6379/14` |
+| `E2E_MAILPIT_API` | `http://localhost:8025/api/v1` |

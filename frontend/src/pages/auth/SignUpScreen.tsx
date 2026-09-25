@@ -1,27 +1,27 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { CameraStep } from "@/components/signup/CameraStep";
-import { GoogleOAuthPopup } from "@/components/signup/GoogleOAuthPopup";
-import {
-  GoogleResultStep,
-  type GoogleStatus,
-} from "@/components/signup/GoogleResultStep";
+import { GoogleResultStep, type GoogleStatus } from "@/components/signup/GoogleResultStep";
+import { GoogleSignInButton } from "@/components/signup/GoogleSignInButton";
 import { HumanIntroStep } from "@/components/signup/HumanIntroStep";
 import { JoinCampusForm } from "@/components/signup/JoinCampusForm";
 import { OtpStep } from "@/components/signup/OtpStep";
 import { VerificationSuccessStep } from "@/components/signup/VerificationSuccessStep";
 import { VerifiedStep } from "@/components/signup/VerifiedStep";
 import { useToast } from "@/components/ui/use-toast";
+import { useClientConfig } from "@/hooks/useClientConfig";
 import { useTimeouts } from "@/hooks/useTimeouts";
+import { NOT_A_COLLEGE_EMAIL, signInProblem, type AuthProblem } from "@/lib/authErrors";
 import { EASE_OUT_QUINT, STEP_SLIDE_VARIANTS } from "@/lib/motion";
-import { isRecord } from "@/lib/parse";
 import {
+  authService,
   collegeVerificationService,
-  googleAuthService,
   otpService,
+  type OtpChallenge,
+  type SignInResult,
 } from "@/services";
 import { useApp } from "@/state/useApp";
 
@@ -36,164 +36,123 @@ type SignUpStep =
 
 interface GoogleState {
   status: GoogleStatus;
-  email: string | null;
+  message: string | null;
 }
 
 /** Pause on "College verified ✓" before moving on. */
 const GOOGLE_VERIFIED_HOLD_MS = 1100;
 
-/** A college email Login already verified with a code, handed over to join. */
-function handedOverEmail(state: unknown): string | null {
-  if (!isRecord(state) || typeof state.verifiedEmail !== "string") return null;
-  return collegeVerificationService.isCollegeEmail(state.verifiedEmail) ? state.verifiedEmail : null;
-}
-
 export default function SignUpScreen() {
   const navigate = useNavigate();
-  const location = useLocation();
   const { toast } = useToast();
-  const { signupDraft, beginVerifiedSignup, logInWithVerifiedEmail } = useApp();
+  const { session, onboardingComplete, completeSignIn } = useApp();
   const reduce = useReducedMotion();
   const later = useTimeouts();
+  const clientConfig = useClientConfig();
 
-  const [handedOver] = useState(() => handedOverEmail(location.state));
-  const [step, setStep] = useState<SignUpStep>(handedOver ? "verified" : "join");
+  // Someone already signed in has proven their email: pick up after that step.
+  const [step, setStep] = useState<SignUpStep>(() =>
+    session.status === "signedIn" ? "verified" : "join",
+  );
   const [dir, setDir] = useState(1);
-  const [email, setEmail] = useState(handedOver ?? signupDraft?.email ?? "");
-  /** The college email this sign-up has proven — by code, by Google, or at Login. */
-  const [verifiedEmail, setVerifiedEmail] = useState<string | null>(handedOver);
-  const [emailError, setEmailError] = useState(false);
+  const [email, setEmail] = useState("");
+  const [problem, setProblem] = useState<AuthProblem | null>(null);
   const [sending, setSending] = useState(false);
-  const [otpExpiresAt, setOtpExpiresAt] = useState(0);
-  const [google, setGoogle] = useState<GoogleState>({
-    status: "connecting",
-    email: null,
-  });
-  const [googlePopupOpen, setGooglePopupOpen] = useState(false);
-  const [googleSession] = useState(() => googleAuthService.startSignIn());
+  const [challenge, setChallenge] = useState<OtpChallenge | null>(null);
+  const [google, setGoogle] = useState<GoogleState>({ status: "verifying", message: null });
+  /** Set once a sign-in in this flow succeeded, so a finished profile isn't redirected mid-step. */
+  const [signedInHere, setSignedInHere] = useState(false);
 
-  // The in-flight Google attempt; aborted when the student backs out of it.
-  const attemptRef = useRef<AbortController | null>(null);
-  useEffect(() => () => attemptRef.current?.abort(), []);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const go = useCallback((next: SignUpStep, direction = 1) => {
     setDir(direction);
     setStep(next);
   }, []);
 
-  const newAttempt = () => {
-    attemptRef.current = new AbortController();
-    return attemptRef.current.signal;
-  };
-  const cancelGoogleAttempt = () => attemptRef.current?.abort();
+  /**
+   * The server has signed them in. Someone whose profile is already finished
+   * is taken straight back to Discover; everyone else goes on to the human check.
+   */
+  const signedIn = useCallback(
+    (result: SignInResult) => {
+      setSignedInHere(true);
+      const { onboardingComplete: finished } = completeSignIn(result);
+      if (finished) {
+        toast({ title: "Welcome back", description: "You already have an account, so you're logged in." });
+        navigate(ROUTES.discover, { replace: true });
+        return;
+      }
+      go("verified");
+    },
+    [completeSignIn, go, navigate, toast],
+  );
 
   // — College email path —
-  const verifyEmail = async () => {
+  const sendCode = async () => {
     if (sending) return;
     const clean = email.trim().toLowerCase();
     if (!collegeVerificationService.isCollegeEmail(clean)) {
-      setEmailError(true);
+      setProblem(NOT_A_COLLEGE_EMAIL);
       return;
     }
-    setEmailError(false);
+    setProblem(null);
     setSending(true);
-    const dispatch = await otpService.sendCode(clean);
-    setSending(false);
-    setOtpExpiresAt(dispatch.expiresAt);
-    setEmail(clean);
-    go("otp");
-  };
-
-  /**
-   * The email is proven theirs. Someone who already has a profile is logged
-   * straight back in rather than starting a second one; everyone else goes on
-   * to the human check.
-   */
-  const emailVerified = async (proven: string, signal?: AbortSignal) => {
-    const account = await logInWithVerifiedEmail(proven);
-    if (signal?.aborted) return;
-    if (account?.profile) {
-      toast({ title: "Welcome back", description: "You already have an account, so you're logged in." });
-      navigate(ROUTES.discover, { replace: true });
-      return;
+    try {
+      const issued = await otpService.start(clean);
+      if (!mounted.current) return;
+      setChallenge(issued);
+      setEmail(issued.email);
+      go("otp");
+    } catch (error) {
+      if (mounted.current) setProblem(signInProblem(error));
+    } finally {
+      if (mounted.current) setSending(false);
     }
-    setVerifiedEmail(proven);
-    go("verified");
   };
 
-  // — Google path —
-  const runGoogleAccount = async (accountEmail: string) => {
-    const signal = newAttempt();
-    setGoogle({ status: "verifying", email: accountEmail });
+  // — Google path: Google's button hands us an ID token; only the API can verify it. —
+  const googleCredential = async (credential: string) => {
+    setGoogle({ status: "verifying", message: null });
     go("googleResult");
-    const { verified } =
-      await collegeVerificationService.verifyGoogleAccount(accountEmail);
-    if (signal.aborted) return;
-    if (verified) {
-      setGoogle((g) => ({ ...g, status: "verified" }));
-      later(() => {
-        if (!signal.aborted) void emailVerified(accountEmail.trim().toLowerCase(), signal);
-      }, GOOGLE_VERIFIED_HOLD_MS);
-    } else {
-      setGoogle((g) => ({ ...g, status: "wrong" }));
+    try {
+      const result = await authService.signInWithGoogle(credential);
+      if (!mounted.current) return;
+      setGoogle({ status: "verified", message: null });
+      later(() => signedIn(result), GOOGLE_VERIFIED_HOLD_MS);
+    } catch (error) {
+      if (!mounted.current) return;
+      const { title, detail } = signInProblem(error);
+      setGoogle({ status: "error", message: `${title} ${detail}` });
     }
   };
 
-  const startGoogle = async () => {
-    const signal = newAttempt();
-    setGoogle({ status: "connecting", email: null });
-    go("googleResult");
-    const result = await googleSession.connect(signal);
-    if (signal.aborted) return;
-    if (!result.ok) {
-      setGoogle({ status: "error", email: null });
-      return;
-    }
-    go("join", -1);
-    setGooglePopupOpen(true);
-  };
-
-  const connectAnotherAccount = async (customEmail: string) => {
-    setGooglePopupOpen(false);
-    const signal = newAttempt();
-    setGoogle({ status: "connecting", email: customEmail });
-    go("googleResult");
-    const result = await googleSession.connectAccount(customEmail, signal);
-    if (signal.aborted) return;
-    if (!result.ok) {
-      setGoogle((g) => ({ ...g, status: "error" }));
-      return;
-    }
-    void runGoogleAccount(customEmail);
-  };
-
-  // After a connection error: re-check the account if we know it, else start over.
-  const retryGoogleConnect = () => {
-    if (google.email) void runGoogleAccount(google.email);
-    else void startGoogle();
-  };
-
-  const closeGooglePopup = useCallback(() => setGooglePopupOpen(false), []);
-
-  // Their account opens here, once both the email and the human check are done.
-  const finish = () => {
-    beginVerifiedSignup(verifiedEmail ?? email);
-    navigate(ROUTES.onboarding, { replace: true });
-  };
+  // Their profile starts here, once both the email and the human check are done.
+  const finish = () => navigate(ROUTES.onboarding, { replace: true });
 
   // Deliberate back navigation — progress is never silently destroyed.
   const backActions: Record<SignUpStep, (() => void) | undefined> = {
     join: () => navigate(ROUTES.welcome),
     otp: () => go("join", -1),
-    googleResult: () => {
-      cancelGoogleAttempt();
-      go("join", -1);
-    },
+    googleResult: google.status === "verified" ? undefined : () => go("join", -1),
     verified: () => go("join", -1),
     humanIntro: () => go("verified", -1),
     camera: () => go("humanIntro", -1),
     verifiedFinal: undefined,
   };
+
+  // A finished profile has nothing to sign up for.
+  if (session.status === "signedIn" && onboardingComplete && !signedInHere) {
+    return <Navigate to={ROUTES.discover} replace />;
+  }
+
+  const googleClientId = clientConfig?.googleClientId ?? null;
 
   const renderStep = (current: SignUpStep): ReactNode => {
     switch (current) {
@@ -203,36 +162,36 @@ export default function SignUpScreen() {
             email={email}
             onEmailChange={(value) => {
               setEmail(value);
-              if (emailError) setEmailError(false);
+              if (problem) setProblem(null);
             }}
-            onVerify={() => void verifyEmail()}
+            onVerify={() => void sendCode()}
             sending={sending}
-            error={emailError}
-            onGoogle={() => void startGoogle()}
+            problem={problem}
+            google={
+              googleClientId ? (
+                <GoogleSignInButton
+                  clientId={googleClientId}
+                  onCredential={(credential) => void googleCredential(credential)}
+                />
+              ) : null
+            }
             onLogin={() => navigate(ROUTES.login)}
           />
         );
       case "otp":
-        return (
+        return challenge ? (
           <OtpStep
-            email={email}
-            expiresAt={otpExpiresAt}
-            onVerified={() => void emailVerified(email)}
+            challenge={challenge}
+            onVerified={signedIn}
             onChangeEmail={() => go("join", -1)}
           />
-        );
+        ) : null;
       case "googleResult":
         return (
           <GoogleResultStep
             status={google.status}
-            email={google.email}
-            onRetry={retryGoogleConnect}
-            onAnotherAccount={() => {
-              cancelGoogleAttempt();
-              setGoogle({ status: "connecting", email: null });
-              go("join", -1);
-              setGooglePopupOpen(true);
-            }}
+            message={google.message}
+            onRetry={() => go("join", -1)}
             onUseEmail={() => go("join", -1)}
           />
         );
@@ -265,15 +224,6 @@ export default function SignUpScreen() {
           {renderStep(step)}
         </motion.div>
       </AnimatePresence>
-      <GoogleOAuthPopup
-        open={googlePopupOpen}
-        onSelect={(accountEmail) => {
-          setGooglePopupOpen(false);
-          void runGoogleAccount(accountEmail);
-        }}
-        onUseAnother={(customEmail) => void connectAnotherAccount(customEmail)}
-        onClose={closeGooglePopup}
-      />
     </AuthShell>
   );
 }

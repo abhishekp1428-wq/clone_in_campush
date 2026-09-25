@@ -1,0 +1,31 @@
+"""/v1/me: the signed-in account. Later phases add college, verification and
+onboarding state to this response."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+
+from fastapi import APIRouter
+
+from app.core.deps import SessionDep
+from app.core.errors import PROBLEM_RESPONSES, unauthorized
+from app.core.schemas import ApiModel
+from app.db.models import User
+from app.modules.auth.deps import CurrentUserDep
+
+router = APIRouter(tags=["me"], responses=PROBLEM_RESPONSES)
+
+
+class MeResponse(ApiModel):
+    id: uuid.UUID
+    email: str
+    created_at: datetime
+
+
+@router.get("/me", response_model=MeResponse, summary="The signed-in account")
+async def me(current: CurrentUserDep, db: SessionDep) -> MeResponse:
+    user = await db.get(User, current.id)
+    if user is None:
+        raise unauthorized()
+    return MeResponse(id=user.id, email=user.email, created_at=user.created_at)

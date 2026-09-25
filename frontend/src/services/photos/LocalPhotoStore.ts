@@ -5,6 +5,7 @@ import {
   readStoredJson,
   STORAGE_KEYS,
   tryWriteStoredJson,
+  userScopedKeys,
 } from "@/services/storage";
 import type { PhotoStore } from "./PhotoStore";
 
@@ -69,8 +70,13 @@ export class LocalPhotoStore implements PhotoStore {
     const photos = this.all();
     if (photos.size === 0) return;
     const inUse = new Set<string>(this.savedHere);
-    for (const key of Object.values(STORAGE_KEYS)) {
-      if (key !== STORAGE_KEYS.photos) collectPhotoIds(readStoredJson(key), inUse);
+    collectPhotoIds(readStoredJson(STORAGE_KEYS.confessions), inUse);
+    // Every student who used this browser keeps their own photos.
+    for (const key of [
+      ...userScopedKeys(STORAGE_KEYS.appState),
+      ...userScopedKeys(STORAGE_KEYS.onboardingDraft),
+    ]) {
+      collectPhotoIds(readStoredJson(key), inUse);
     }
     let removed = false;
     for (const id of [...photos.keys()]) {

@@ -28,6 +28,7 @@ import Splash from "@/pages/Splash";
 import Welcome from "@/pages/Welcome";
 import { useApp } from "@/state/useApp";
 import { RequireOnboarding } from "./RequireOnboarding";
+import { RequireSession } from "./RequireSession";
 import { ROUTES } from "./routes";
 
 function AppRoutes() {
@@ -40,33 +41,36 @@ function AppRoutes() {
       */}
       <Route path={ROUTES.root} element={<Splash />} />
       <Route path={ROUTES.welcome} element={<Welcome />} />
-      <Route path={ROUTES.onboarding} element={<Onboarding />} />
       <Route path={ROUTES.login} element={<LoginScreen />} />
       <Route path={ROUTES.signup} element={<SignUpScreen />} />
       {/* Reading pages anyone can open, signed in or not. */}
       <Route path={ROUTES.help} element={<Help />} />
       <Route path={ROUTES.privacy} element={<Privacy />} />
       <Route path={ROUTES.guidelines} element={<Guidelines />} />
-      <Route element={<RequireOnboarding />}>
-        {/* The four tabs (and Profile's sub-pages) share the bottom navigation. */}
-        <Route element={<AppShell />}>
-          <Route index element={<Discover />} />
-          <Route path={ROUTES.discover} element={<Discover />} />
-          <Route path={ROUTES.matches} element={<Matches />} />
-          <Route path={ROUTES.confessions} element={<Confessions />} />
-          <Route path={ROUTES.profile} element={<Profile />} />
-          <Route path={ROUTES.editProfile} element={<EditProfile />} />
-          <Route path={ROUTES.settings} element={<Settings />} />
-          <Route path={ROUTES.preferences} element={<Preferences />} />
-          <Route path={ROUTES.plan} element={<PlanPage />} />
-        </Route>
-        {/* A Duo is entered from a match; it has no tab of its own. */}
-        <Route path={ROUTES.duo} element={<DuoLayout />}>
-          <Route index element={<DuoHome />} />
-          <Route path="chat" element={<DuoChat />} />
-          <Route path="moments" element={<DuoMoments />} />
-          <Route path="room/:room" element={<DuoRoom />} />
-          <Route path="play/:activity" element={<DuoActivity />} />
+      {/* Everything below needs a server session. */}
+      <Route element={<RequireSession />}>
+        <Route path={ROUTES.onboarding} element={<Onboarding />} />
+        <Route element={<RequireOnboarding />}>
+          {/* The four tabs (and Profile's sub-pages) share the bottom navigation. */}
+          <Route element={<AppShell />}>
+            <Route index element={<Discover />} />
+            <Route path={ROUTES.discover} element={<Discover />} />
+            <Route path={ROUTES.matches} element={<Matches />} />
+            <Route path={ROUTES.confessions} element={<Confessions />} />
+            <Route path={ROUTES.profile} element={<Profile />} />
+            <Route path={ROUTES.editProfile} element={<EditProfile />} />
+            <Route path={ROUTES.settings} element={<Settings />} />
+            <Route path={ROUTES.preferences} element={<Preferences />} />
+            <Route path={ROUTES.plan} element={<PlanPage />} />
+          </Route>
+          {/* A Duo is entered from a match; it has no tab of its own. */}
+          <Route path={ROUTES.duo} element={<DuoLayout />}>
+            <Route index element={<DuoHome />} />
+            <Route path="chat" element={<DuoChat />} />
+            <Route path="moments" element={<DuoMoments />} />
+            <Route path="room/:room" element={<DuoRoom />} />
+            <Route path="play/:activity" element={<DuoActivity />} />
+          </Route>
         </Route>
       </Route>
       <Route path="*" element={<NotFound />} />

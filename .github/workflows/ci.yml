@@ -53,7 +53,7 @@ jobs:
       - name: Format
         run: uv run ruff format --check .
       - name: Type check
-        run: uv run mypy app tests migrations
+        run: uv run mypy app tests scripts migrations
       - name: Tests (unit + integration)
         run: uv run pytest -q
       - name: OpenAPI contract is up to date
@@ -74,7 +74,64 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - name: API types match the OpenAPI contract
+        run: |
+          npm run api:types
+          git diff --exit-code -- src/services/api/schema.gen.ts
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  # Browser tests against the real API, database, Valkey and email (Mailpit).
+  e2e:
+    runs-on: ubuntu-24.04
+    needs: [backend, frontend]
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: campus_crush
+          POSTGRES_PASSWORD: campus_crush_local_only
+          POSTGRES_DB: campus_crush_e2e
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U campus_crush -d campus_crush_e2e"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+      valkey:
+        image: valkey/valkey:8-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+      mailpit:
+        image: axllent/mailpit:v1.31.2
+        ports: ["1025:1025", "8025:8025"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.6"
+      - name: Install the API (Python 3.11.9)
+        working-directory: backend
+        run: uv sync --frozen --python 3.11.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install the web app and Microsoft Edge
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps msedge
+      - name: End-to-end tests
+        working-directory: frontend
+        run: npm run test:e2e
+      - name: Keep traces of failures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: frontend/test-results/
+          retention-days: 7

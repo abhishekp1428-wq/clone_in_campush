@@ -1,0 +1,68 @@
+"""User lookup and creation during sign-in."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+from email_validator import EmailNotValidError, validate_email
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.errors import forbidden, unprocessable
+from app.db.enums import AuthProvider, UserStatus
+from app.db.models import AuthIdentity, User
+
+
+def normalize_email(raw: str) -> str:
+    """Syntax check + normalisation (Unicode NFC, IDNA, lower-case).
+    The whole address is lower-cased: college mail systems treat it case-insensitively."""
+    try:
+        result = validate_email(raw.strip(), check_deliverability=False)
+    except EmailNotValidError as exc:
+        raise unprocessable(
+            "invalid_email", "Enter a valid email address.", fields={"email": "invalid"}
+        ) from exc
+    return result.normalized.lower()
+
+
+def email_domain(email: str) -> str:
+    return email.rsplit("@", 1)[1]
+
+
+def ensure_active(user: User) -> None:
+    if user.status is UserStatus.SUSPENDED:
+        raise forbidden("account_suspended", "This account is suspended.")
+    if user.status is UserStatus.DELETED:
+        raise forbidden("account_deleted", "This account was deleted.")
+
+
+async def find_or_create_user(session: AsyncSession, email: str) -> tuple[User, bool]:
+    """Returns the user for a *proven* email, creating it if needed (race-safe)."""
+    inserted = await session.execute(
+        insert(User)
+        .values(email=email, status=UserStatus.ACTIVE)
+        .on_conflict_do_nothing(index_elements=[User.email])
+        .returning(User.id)
+    )
+    created = inserted.scalar_one_or_none() is not None
+    user = (await session.execute(select(User).where(User.email == email))).scalar_one()
+    ensure_active(user)
+    user.last_login_at = datetime.now(UTC)
+    return user, created
+
+
+async def link_identity(
+    session: AsyncSession, user: User, provider: AuthProvider, subject: str, email: str
+) -> None:
+    """Records (or refreshes) the sign-in method on the user."""
+    now = datetime.now(UTC)
+    await session.execute(
+        insert(AuthIdentity)
+        .values(user_id=user.id, provider=provider, subject=subject, email=email, last_used_at=now)
+        .on_conflict_do_update(
+            index_elements=[AuthIdentity.provider, AuthIdentity.subject],
+            set_={"last_used_at": now, "email": email},
+            where=AuthIdentity.user_id == user.id,
+        )
+    )

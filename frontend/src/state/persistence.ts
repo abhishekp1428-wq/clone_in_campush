@@ -1,6 +1,7 @@
-// The slice of app state saved to localStorage, plus its defaults and loader.
-// Fields from earlier builds that no longer exist (matches, notifications,
-// super-likes) are simply ignored; their ids never collide with current profiles.
+// The slice of app state saved to localStorage for each signed-in student
+// (keyed by their server user id), plus its defaults and loader. Fields from
+// earlier builds that no longer exist (matches, notifications, super-likes,
+// the prototype's account email and sign-up draft) are simply ignored.
 import { PLAN_IDS, planFor } from "@/config/plans";
 import { freshQuota } from "@/lib/likeQuota";
 import {
@@ -13,7 +14,6 @@ import {
   readList,
   readNumber,
   readOneOf,
-  readString,
   readStringList,
 } from "@/lib/parse";
 import { parseDuo } from "@/lib/parseDuo";
@@ -21,15 +21,10 @@ import {
   readStoredJson,
   removeStored,
   STORAGE_KEYS,
+  userScopedKey,
   writeStoredJson,
 } from "@/services/storage";
-import type {
-  AppSettings,
-  DiscoveryPreferences,
-  PlanId,
-  SignupDraft,
-  UserProfile,
-} from "@/types";
+import type { AppSettings, DiscoveryPreferences, PlanId, UserProfile } from "@/types";
 import {
   DEFAULT_FLAGS,
   DEFAULT_PREFERENCES,
@@ -43,9 +38,6 @@ export interface PersistedAppState {
   onboardingComplete: boolean;
   currentUser: UserProfile | null;
   settings: AppSettings;
-  /** The verified college email of the signed-in student's account, if any. */
-  activeAccountEmail: string | null;
-  signupDraft: SignupDraft | null;
   plan: PlanId | null;
   social: SocialState;
 }
@@ -62,13 +54,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   incognito: false,
 };
 
-function initialAppState(now: number): PersistedAppState {
+export function initialAppState(now: number): PersistedAppState {
   return {
     onboardingComplete: false,
     currentUser: null,
     settings: DEFAULT_SETTINGS,
-    activeAccountEmail: null,
-    signupDraft: null,
     plan: null,
     social: initialSocialState(planFor(null), now),
   };
@@ -100,15 +90,6 @@ function parseSettings(value: unknown): AppSettings {
     },
     readReceipts: readBoolean(value.readReceipts, DEFAULT_SETTINGS.readReceipts),
     incognito: readBoolean(value.incognito, DEFAULT_SETTINGS.incognito),
-  };
-}
-
-function parseSignupDraft(value: unknown): SignupDraft | null {
-  if (!isRecord(value)) return null;
-  return {
-    name: readString(value.name),
-    email: readString(value.email),
-    photo: typeof value.photo === "string" ? value.photo : null,
   };
 }
 
@@ -150,15 +131,14 @@ function parseSocial(
   };
 }
 
-/** Reads the saved state, repairing or defaulting anything malformed. */
-export function loadAppState(now: number = Date.now()): PersistedAppState {
-  return parseAppState(readStoredJson(STORAGE_KEYS.appState), now);
+const stateKey = (userId: string) => userScopedKey(STORAGE_KEYS.appState, userId);
+
+/** Reads a student's saved state, repairing or defaulting anything malformed. */
+export function loadAppState(userId: string, now: number = Date.now()): PersistedAppState {
+  return parseAppState(readStoredJson(stateKey(userId)), now);
 }
 
-/**
- * Validates a saved state — this device's, or the progress an account kept
- * when its student logged out — repairing or defaulting anything malformed.
- */
+/** Validates a saved state, repairing or defaulting anything malformed. */
 export function parseAppState(stored: unknown, now: number): PersistedAppState {
   if (!isRecord(stored)) return initialAppState(now);
   const plan = isOneOf(stored.plan, PLAN_IDS) ? stored.plan : null;
@@ -166,18 +146,15 @@ export function parseAppState(stored: unknown, now: number): PersistedAppState {
     onboardingComplete: readBoolean(stored.onboardingComplete, false),
     currentUser: parseUserProfile(stored.currentUser),
     settings: parseSettings(stored.settings),
-    activeAccountEmail:
-      typeof stored.activeAccountEmail === "string" ? stored.activeAccountEmail : null,
-    signupDraft: parseSignupDraft(stored.signupDraft),
     plan,
     social: parseSocial(stored, plan, now),
   };
 }
 
-export function saveAppState(state: PersistedAppState): void {
-  writeStoredJson(STORAGE_KEYS.appState, state);
+export function saveAppState(userId: string, state: PersistedAppState): void {
+  writeStoredJson(stateKey(userId), state);
 }
 
-export function clearAppState(): void {
-  removeStored(STORAGE_KEYS.appState);
+export function clearAppState(userId: string): void {
+  removeStored(stateKey(userId));
 }
