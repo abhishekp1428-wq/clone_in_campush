@@ -31,11 +31,11 @@
 | Kind | What | How | Environments |
 |---|---|---|---|
 | Reference data | Plans (Free ₹0 7/week, Crush+ ₹29 25/week, Crush+ Monthly ₹99 100/month) | In the migration (`op.bulk_insert`) | all |
-| College configuration | Colleges and their email domains | Operator command `python -m app.cli college upsert …` (Phase 5): real configuration, not demo data | all (per environment, manual task) |
-| Development seed data | Demo colleges/students/photos for trying the app | `python -m app.cli seed dev` (Phases 5 and 9) | **local, development only**. `app/db/seeding.py` refuses (raises) in test, staging and production |
+| College configuration | Colleges and their email domains (the launch college is in migration `5b0c8e1d2a47`) | Operator commands `python -m app.cli colleges add` / `add-domain` (Phase 5): real configuration, not demo data | all (per environment, manual task) |
+| Development seed data | Demo students with processed photos on a campus, for trying Discover locally | `python -m app.cli seed dev [--count 8] [--college mits-gwalior]`; `seed remove-dev` deletes them (`app/dev_seed.py`, added in the Phase 1–10 final pass) | **local, development only**. `app/db/seeding.py` refuses (raises) in test, staging and production |
 | Test fixtures | Rows a test needs | `tests/db/factories.py` and per-test helpers; all non-reference tables are truncated after each test | test database `campus_crush_test` only |
 
 Development profiles can therefore never appear in production:
 - no production code path creates them;
 - the seed command refuses to run there;
-- the seed rows are marked as seed data (Phase 9).
+- the seed rows are marked as seed data: every demo account's address starts with the reserved `dev-seed-`, and its photos' moderation record says `dev_seed` (never moderated).

@@ -1,13 +1,18 @@
 # Architecture
 
-Campus Crush is a **mobile-only**, **frontend-only** React + TypeScript prototype.
-There is no backend: screens talk to service interfaces whose current
-implementations are local mocks, and app state persists to `localStorage`.
-The one exception to mobile-only is the public landing page (`src/landing/`),
-a responsive website shown to signed-out visitors at `/`.
+Campus Crush is a **mobile-only** React + TypeScript app on top of the FastAPI
+backend in `../backend` (documented in `../docs/production/`). The server owns
+accounts, sessions, college and human verification, the profile and onboarding,
+photos, Discover, likes, the like quota, plans and matches: the app shows what
+it says and never decides those on the device. Still on-device previews: what
+happens inside a Duo (with a simulated partner), Duo media and Confessions
+(see "What is still local"). The one exception to mobile-only is the public
+landing page (`src/landing/`), a responsive website shown to signed-out
+visitors at `/`.
 
 Stack: React 18, TypeScript (strict), Vite 8, React Router 6, Tailwind CSS 3,
-framer-motion 11, lucide-react icons, Radix Toast.
+framer-motion 11, lucide-react icons, Radix Toast; Vitest and Testing Library;
+Playwright (Edge) for the end-to-end specs in `e2e/`.
 
 ## How the app starts
 
@@ -84,8 +89,8 @@ After onboarding the app has four tabs, and nothing else in the bottom nav:
 
 A **Duo** is the private space two matched students share, entered from a match
 (never a tab): a home, seven rooms to do things in, a conversation and the
-moments you've collected. A like on someone who already likes you creates the
-match *and* its Duo. Nothing in a Duo is public — no scores, levels, streaks or
+moments you've collected. A like on someone who already likes you makes the
+match on the server, and the app opens its Duo. Nothing in a Duo is public — no scores, levels, streaks or
 rankings, and nothing is shared outside the two of them.
 
 ## Routing
@@ -147,17 +152,20 @@ src/
                 3·2·1 reveal and one screen per activity
     safety/     Report and block flows
     plan/       Plan card (onboarding + Plan page)
-  services/     Service interfaces + local/mock implementations (see below)
-  state/        AppProvider/useApp, social.ts (pure discovery + Duo transitions), persistence
+  services/     Service interfaces, their HTTP implementations (api/ is the typed client) and
+                the local ones still in use for Duos, Duo media and confessions (see below)
+  state/        AppProvider/useApp, social.ts and duo/ (pure Duo transitions), persistence
   types/        Domain types (single source of truth)
-  data/         Mock profiles, activity content, simulated partner scripts
+  data/         Bundled students (landing and welcome illustrations only), Duo activity
+                content, the simulated partner's scripts
   config/       Product configuration (campus, onboarding, discovery filters, plans, activities)
-  hooks/        useTimeouts, useImageFallback, useCustomOptions, useOverlayParam,
-                useBackNavigation, useSimulatedLoad
-  lib/          Pure helpers: shared context, discovery queue, Duo views and room
+  hooks/        useDiscoverDeck, useViewedCard, useLikesReceived (the server's Discover),
+                useTimeouts, useImageFallback, useCustomOptions, useOverlayParam,
+                useBackNavigation, useSimulatedLoad (the Duo home only)
+  lib/          Pure helpers: shared-context wording, card layouts, Duo views and room
                 recommendations, activity rules, media lookups, custom answers, username
                 rules, intents (ids ↔ words, old answers migrated), the place line
-                ("MITS Gwalior · Hostel"), confession rules, like quota, dates, parsers,
+                ("MITS Gwalior · Hostel"), confession rules, like-quota wording, dates, parsers,
                 motion presets, idle scheduling; image.ts prepares uploaded photos
   landing/      The public landing page (see "The landing page"): sections/ one file per
                 beat of the page, screens/ the app screens shown inside its phone, components/
@@ -170,67 +178,72 @@ Services never import UI.
 
 ## State
 
-`state/AppProvider.tsx` holds the global state and exposes it through `useApp()`:
-the signed-in profile, plan and settings, and the **social state**: discovery
-decisions (liked / passed / blocked ids and the last pass, for Undo), discovery
-preferences, the like quota, every Duo, and a few one-time flags.
+`state/AppProvider.tsx` holds the global state and exposes it through `useApp()`.
+Most of it is a view of the server:
 
-The social rules are pure functions in `state/social.ts` (`applyLike`,
-`applyPass`, `applyUndo`, `applySendMessage`, `applyReveal`, `applyDue`, …):
-each takes the state and an explicit `now` and returns the next state. The
-provider keeps the state in a ref mirrored to React state, so an action like a
-like can report synchronously whether it matched. It also owns one timer that
-wakes up for the next simulated partner event (typing, a reply, an activity
-answer that arrives later) and applies everything due.
+- **The session.** On startup the provider asks `authService.currentSession()`
+  (the server's HttpOnly cookie). A 401 from any request signs the app out
+  (`onUnauthorized` in `services/api`).
+- **The student's own data:** the profile (`profileService`, refreshed every 20
+  minutes so its signed photo URLs stay fresh), Discover's "Show me" and filters
+  (`discoveryService`), the like quota and plan (`likesService.quota()`, asked
+  again when the period ends and every 15 s after a failure) and the matches
+  (`likesService.matches()`, every page).
+- **The social state, still on this device** (per student): every Duo (its
+  conversation, activity runs, moments, rooms and the simulated partner's
+  pending events) and a few one-time flags. A Duo exists here only for a server
+  match: `refreshMatches` adds the missing ones and ends those whose match ended.
+
+Discover's deck isn't in the provider: `useDiscoverDeck` pages the server's
+feed, `useViewedCard` loads one profile for the profile view, and
+`useLikesReceived` lists the people who like you.
+
+The Duo rules are pure functions in `state/social.ts` and `state/duo/`
+(`applySendMessage`, `applyReveal`, `applyDue`, …): each takes the state and an
+explicit `now` and returns the next state. The provider keeps the social state
+in a ref mirrored to React state, and owns one timer that wakes up for the next
+simulated partner event (typing, a reply, an activity answer that arrives
+later) and applies everything due.
 
 Persistence (`state/persistence.ts`):
 
-- Saved to `localStorage` on every change under `campus_crush_state_v1`.
-  Older builds' fields (matches, notifications, super-likes) are ignored; a
-  stored `likesRemaining` is carried into the new like quota.
-- Loaded **once** at startup and **validated field by field** (`lib/parse.ts`),
-  including every Duo, message, activity run and moment: malformed or partial
-  data is repaired or dropped, never allowed to crash rendering. A screen that
-  still fails is caught by an `ErrorBoundary` that offers "Try again" and
-  "Clear demo data".
-- The onboarding draft is saved separately (`state/onboardingDraft.ts`,
-  `campus_crush_onboarding_draft_v1`) so a refresh resumes the questions.
-- Photos uploaded from the device are kept apart from the state
-  (`photoStore`, `campus_crush_photos_v1`): profiles and drafts hold a short
-  `local-photo:<id>` reference, so saving the state stays cheap. After startup,
-  stored photos that no saved profile, account or draft references are pruned.
-- Settings → "Developer: reset discovery demo" clears discovery history,
-  matches, Duos and filters and refills likes, keeping the profile and plan.
+- Settings and the social state are saved to `localStorage` per student
+  (`userScopedKey`), in idle time and when the page hides.
+- They are loaded once per session and **validated field by field**
+  (`lib/parse.ts`), including every Duo, message, activity run and moment:
+  malformed or partial data is repaired or dropped, never allowed to crash
+  rendering. A screen that still fails is caught by an `ErrorBoundary` that
+  offers "Try again" and "Clear this device's Duos".
+- Fields from earlier builds are ignored: likes, the quota, the plan, passes,
+  blocks, preferences, the prototype's on-device accounts, drafts and photos
+  all live on the server now, and `services/storage.ts` removes retired keys.
+- Settings → This device: "clear Duos on this device", and "log out and clear
+  this device" (everything this app saved in this browser; the account stays).
 
-### Accounts, logging out and logging in
+### Accounts, sessions, logging in and out
 
-There are no passwords: owning the college email is the credential, proven with
-a one-time code (`otpService`) at sign-up and at every login.
+There are no passwords: owning the college email is the credential, proven
+with a one-time code the server emails (`otpService`), or a Google ID token for
+campuses on Google Workspace (the button shows only when the server enables it).
 
-- **Sign-up** verifies the email (code or Google), then the human check; its
-  last step calls `beginVerifiedSignup(email)`, which opens the account
-  (`authService.openAccount`). Finishing onboarding attaches the profile, with
-  the email on it (`completeOnboarding`).
-- **Log out** (Settings) saves the student's whole state with their account as
-  opaque `progress` (`authService.saveProgress`) and leaves this device signed
-  out. **Log in** (`/login`: email → code) calls `logInWithVerifiedEmail`, which
-  restores that progress through the same validation as startup
-  (`parseAppState`): profile, plan, matches, Duos. An email with no account
-  gets "No account for that email" and can continue into sign-up already
-  verified; signing up with an email that already has a profile logs in.
-- **Erase all demo data** (Settings → Developer) is the full reset: accounts,
-  state, drafts and this device's confessions.
-- `accountEmail` is the signed-in student's verified email (Settings shows it).
-  Profiles saved before accounts existed fall back to the email they signed up
-  with; one with none says "Not linked", and logging it out ends it.
+- **Sign-up:** email → code → the server records the college the address
+  proves → the live check (`livenessService`: Amazon Rekognition Face Liveness
+  when deployed, the server's local stand-in in development) → onboarding.
+  Route guards follow the session's flags (`RequireHumanVerified`,
+  `RequireOnboarding`); every endpoint checks the same things again.
+- **Log out** ends the server session. The device keeps the student's Duos for
+  when they come back. **Log in** is email → code, and everything on the server
+  comes back on any device.
 
 ## Onboarding
 
 The questions are data: `STEPS` in `config/onboarding.ts` drives the shell's
 progress bar, the chapter breaks and the preview's "Edit your profile" rows, so
 adding or merging a question is a config change plus a case in `QuestionStep`.
-Answers live in one `OnboardingData` draft that survives a refresh, and each
-step's rule is a branch of `isStepComplete` (pure, in `lib/onboarding.ts`).
+Answers live in one `OnboardingData` draft that `profileService` saves on the
+server as the student goes, so a refresh or another device resumes it. Each
+step's rule is a branch of `isStepComplete` (pure, in `lib/onboarding.ts`), and
+finishing sends every answer, which the server checks again.
 
 There are 16 questions. Several carry more than one answer or need care:
 
@@ -267,23 +280,31 @@ categories.
 
 ## Discovery
 
-- **Shared context** (`lib/sharedContext.ts`) compares the viewer's onboarding
-  answers with another student's: shared hangout ideas, interests, intention,
-  campus rhythm, program, year and vibe. Signals are ranked by an internal
-  weight; the UI only ever shows a few, as human sentences
-  (`getWhyYoureSeeingThem`, `whySummary`, `sharedChips`). There is no score.
-- **The queue** (`lib/discovery.ts`) excludes anyone liked, passed, blocked or
-  matched, applies the filters, and orders by the hidden relevance score with a
-  stable tie-break. Each profile has a fixed card layout (`cardVariantFor`:
-  photo-, prompt-, shared-context- or gallery-led).
-- **Likes** spend the plan's quota (`lib/likeQuota.ts`: 7/week free, 25/week
-  Crush+, 100/month Crush+ Monthly; periods refill locally). Passing, viewing
-  and Duos never spend it. At zero, Like explains and offers Crush+; browsing
-  continues.
+- **The deck is the server's** (`discoveryService.feed`). Who can be seen is
+  decided there: the same campus, a verified account with a finished profile
+  and a photo, and no block either way. People already passed on, liked or
+  matched are left out, and "Show me" and the filters narrow the rest. The
+  order and the reasons come back as `{kind, values}` signals.
+  `lib/sharedContext.ts` words them ("2 shared interests", "You both chose
+  Campus walk"). There is no score. Pages of 10 carry an encrypted cursor, and
+  `useDiscoverDeck` asks for the next page before the deck runs out.
+- **Pass** (with Undo of the last pass), block, unblock and report are server
+  calls. The card leaves at once and comes back if the call fails.
+- **Likes** (`likesService.like`) spend one of the plan's likes on the server (7 a
+  week on Free, 25 a week on Crush+, 100 a month on Crush+ Monthly), which also
+  detects a mutual like and makes the match. The app shows the count it gets
+  back and never decides whether a like is allowed. At zero, Like explains when
+  likes refill, and browsing continues. Passing, viewing and Duos never spend a
+  like. Paid plans can't be bought yet.
+- Each card has a fixed layout (`cardVariantFor` in `lib/discovery.ts`: photo-,
+  prompt-, shared-context- or gallery-led).
 - The card stack fills the height between the header and the action bar;
   container queries on `.swipe-deck` trim secondary lines on short screens.
 
 ## Duos: rooms, activities and moments
+
+A Duo opens for a match the server made. Everything inside it is still kept
+on this device, with the other person simulated (see "What is still local").
 
 A `Duo` (`types/duo.ts`) holds everything two people have together: the
 conversation, activity runs, shared moments, a suggested conversation starter,
@@ -397,28 +418,28 @@ the app: **Join** opens `/signup`, **Log in** opens `/login`.
 
 ## Services (the backend boundary)
 
-Screens never call a provider directly. They import instances from
-`services/index.ts`, the composition root, and depend only on the interfaces:
+Screens never call the network or a provider directly. They import instances
+from `services/index.ts`, the composition root, and depend only on the
+interfaces:
 
-| Service                      | Interface                                 | Current implementation              |
-| ---------------------------- | ----------------------------------------- | ----------------------------------- |
-| `authService`                | `auth/AuthService.ts`                     | `LocalAuthService` — accounts on this device, passwordless |
-| `otpService`                 | `otp/OtpService.ts`                       | `MockOtpService` — fixed code `123456`, no email sent |
-| `googleAuthService`          | `google/GoogleAuthService.ts`             | `MockGoogleAuthService` — simulated chooser |
-| `collegeVerificationService` | `college/CollegeVerificationService.ts`   | `DomainCollegeVerificationService` — email-domain check |
-| `livenessService`            | `liveness/LivenessService.ts`             | `MockLivenessService` — timed script, always passes |
-| `profileRepository`          | `profiles/ProfileRepository.ts`           | `LocalProfileRepository` — bundled profiles |
-| `usernameService`            | `username/UsernameService.ts`             | `LocalUsernameService` — handles taken by the bundled students and the confessions wall |
-| `confessionService`          | `confessions/ConfessionService.ts`        | `LocalConfessionService` — bundled campus posts plus this device's posts, loves and reports |
-| `duoPartnerService`          | `duo/DuoPartnerService.ts`                | `MockDuoPartnerService` — the simulated other person in a Duo |
-| `duoSync`                    | `duo/DuoSync.ts`                          | `LocalDuoSync` — publishes `duo:*` events in this tab only |
-| `musicService`               | `music/MusicService.ts`                   | `MockMusicService` — demo tracks synthesised in the browser |
-| `movieService`               | `movie/MovieService.ts`                   | `MockMovieService` — demo screenings drawn in the browser |
-| `photoStore`                 | `photos/PhotoStore.ts`                    | `LocalPhotoStore` — uploaded photos in this browser's storage |
+| Service              | Implementation           | What it talks to |
+| -------------------- | ------------------------ | ---------------- |
+| `authService`        | `HttpAuthService`        | The session, Google sign-in, log out (`/v1/auth`) |
+| `otpService`         | `HttpOtpService`         | Emailed one-time codes (`/v1/auth/email`) |
+| `livenessService`    | `HttpLivenessService`    | The server's live-check sessions and decisions (`/v1/verification/liveness`) |
+| `profileService`     | `HttpProfileService`     | The own profile, the onboarding draft and its completion, edits (`/v1/profile`) |
+| `usernameService`    | `HttpUsernameService`    | Whether a handle is free |
+| `mediaService`       | `HttpMediaService`       | Presigned uploads to object storage, processing status, the profile's photos (`/v1/media`) |
+| `discoveryService`   | `HttpDiscoveryService`   | Feed, profile view, pass and undo, people who like you, blocks, reports, preferences, counts |
+| `likesService`       | `HttpLikesService`       | Likes, the quota, matches, unmatch |
+| `confessionService`  | `LocalConfessionService` | **Local preview**: bundled campus posts plus this device's |
+| `duoPartnerService`  | `MockDuoPartnerService`  | **Local preview**: the simulated other person in a Duo |
+| `duoSync`            | `LocalDuoSync`           | **Local preview**: `duo:*` events in this tab only |
+| `musicService`       | `MockMusicService`       | **Local preview**: demo tracks synthesised in the browser |
+| `movieService`       | `MockMovieService`       | **Local preview**: demo screenings drawn in the browser |
 
-Mocks add small delays (`services/latency.ts`) so the UI shows its real loading
-states. `OtpService.demoCode` is only set by the mock, so the "Demo code" hint
-disappears automatically once a real provider is plugged in.
+Google's own script (`services/google/googleIdentity.ts`) is loaded by the
+Google button, which shows only when the server has enabled Google sign-in.
 
 There is no streaming and nothing licensed: `MockMusicService` synthesises its
 tracks with Web Audio (`services/audio/SynthPlayer.ts`) and `MockMovieService`
@@ -426,37 +447,32 @@ draws its "screenings" on a canvas with a quieter score. Both say so in the UI
 through `sourceLabel`, and both are behind player interfaces a real provider
 (with its own licensing and sign-in) could implement. Nothing plays until a tap.
 
-### Plugging in a real backend
+### The API client
 
-1. Implement the interface, e.g. `class ApiOtpService implements OtpService`.
-2. Swap the instance in `services/index.ts`. UI code doesn't change.
-3. Configuration for real providers should come from `import.meta.env.VITE_*`
-   read inside the implementation, with a clear error if missing. Never commit secrets.
-
-Likes, matches, Duos, messages and activity answers currently live in the local
-store. When a real API owns them, keep the transitions in `state/social.ts` as
-the client-side model and have `AppProvider` call a service for each action;
-`DuoPartnerService` is the seam where real-time partner events would arrive.
-
-`LocalAuthService` keeps accounts (profile plus saved progress) in this
-browser's `localStorage`, and "verification" is the mock one-time code. It
-drives the prototype's sign-up, log out and login, and is **not** an
-authentication system: a real one issues sessions from a server once the code
-is checked there, and keeps the progress server-side.
+`services/api/client.ts` is the only place that calls `fetch` for the API. It
+sends requests to the same origin (`/v1`, proxied to the API in development),
+with the session cookie, JSON, an `X-Request-ID` and a 15 s timeout. It retries
+GETs after network or server errors, and writes only when they carry an
+idempotency key. Problems (RFC 9457) become `ApiError`s with the server's
+stable `code`, field errors and request id. `describeError` turns them into
+words for toasts, and a 401 notifies `onUnauthorized`. Types come from
+`schema.gen.ts`, generated from the backend's OpenAPI (`npm run api:types`).
 
 ## Types and data
 
 - Domain types live in `src/types/` (`DiscoveryProfile`, `UserProfile`, `Duo`,
   `Message`, `DuoActivityRun`, `SharedMoment`, `DiscoveryPreferences`,
   `LikeQuota`, `Plan`, `OnboardingData`, …). Import them with `import type`.
+  Service implementations map the API's DTOs onto them.
 - Everyone's profile uses the onboarding answer vocabulary
-  (`config/onboarding.ts`): the viewer's answers, the mock students, Edit
-  profile and the discovery filters all draw from the same lists, so shared
-  context compares like with like and edits flow into Discover and Duo.
-- Mock students (`data/profiles.ts`, all fictional, all at the configured
-  college) are authored with literal types, so a typo in an interest, vibe,
-  rhythm, hangout, program or year is a compile error. The college name comes
-  from `config/campus.ts`.
+  (`config/onboarding.ts`, kept equal to the server's catalogue by a backend
+  test): the viewer's answers, other students, Edit profile and the discovery
+  filters all draw from the same lists, so shared context compares like with
+  like.
+- Bundled students (`data/profiles.ts`, all fictional) only illustrate the
+  landing page and the welcome screen. They are authored with literal types, so
+  a typo in an interest, vibe, rhythm, hangout, program or year is a compile
+  error.
 - **Custom answers.** Every choice question in onboarding (program through the
   second prompt) and in Edit profile ends with "Add your own" (`AddOwn`), so a
   student can answer in their own words. Typed answers are tidied and matched
@@ -465,9 +481,11 @@ is checked there, and keeps the progress server-side.
   prompts get the built-in prompts' trailing "…" (`lib/customAnswers.ts`,
   `hooks/useCustomOptions.ts`). Custom answers show on the profile but only
   count as shared context when someone else wrote exactly the same thing.
-- **Photos** can be uploaded from the device (`PhotoGrid`): each is decoded
-  upright, scaled to at most 1080 px and re-encoded as JPEG (`lib/image.ts`),
-  then kept by `photoStore`. "Add a demo photo" still adds a stock photo.
+- **Photos** (`PhotoGrid`): each is decoded upright, scaled to at most 2048 px
+  and re-encoded as JPEG (`lib/image.ts`), then uploaded straight to object
+  storage with a presigned form (`mediaService`). The server checks, strips,
+  moderates and resizes it, and the grid follows its status (processing, ready,
+  failed with a reason and Retry).
 
 ## Base44 removal
 
@@ -484,8 +502,8 @@ at runtime, in configuration or in the lockfile depends on Base44.
 - Strict TypeScript (`strict`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`).
   No `any`, no `@ts-ignore`.
 - Photos render through `Photo` (shimmer, fade-in) or `SafeImage`, both of
-  which fall back to a local placeholder if a remote image fails. Both go
-  through `useImageFallback`, which also resolves uploaded (`local-photo:`) photos.
+  which fall back to a neutral placeholder (never someone else's photo) if an
+  image fails. Both go through `useImageFallback`.
 - Sheets use `BottomSheet` (backdrop, spring, Escape, focus handling, scroll lock).
 - **Contrast (WCAG AA).** Brand coral (`--primary`) reads 3.2:1 on cream: fine
   for fills, icons and large display type, not for small text. Small coral text
@@ -501,8 +519,9 @@ at runtime, in configuration or in the lockfile depends on Base44.
 - Reading pages (Help, Privacy, Community guidelines) use `DocumentPage`,
   `DocSection` and `Faq` (`components/layout/DocumentPage.tsx`), and state only
   what the app actually does.
-- Each bundled student's face photo (`faceImage` in `data/profiles.ts`) must
-  plausibly be them and be used by nobody else, including the demo photo pools.
+- Bundled students only illustrate the landing and welcome screens. Each one's
+  face photo (`faceImage` in `data/profiles.ts`) must plausibly be them and be
+  used by nobody else.
 - Motion: springs in `lib/motion.ts`; micro 0.12–0.22 s, standard 0.2–0.4 s,
   major 0.4–0.7 s, Match Moment and reveals 0.7–1.4 s. Every animation checks
   `useReducedMotion()` and falls back to short fades.
@@ -521,7 +540,7 @@ at runtime, in configuration or in the lockfile depends on Base44.
   low priority in `index.html`. Extended Latin downloads only when a character
   needs it (₹ does). To add a style, add its woff2 for both subsets and a rule
   for each. Running locally without internet, the app now keeps its type.
-- Before committing: `npm run lint` and `npm run build`.
+- Before committing: `npm run lint`, `npm run build` and `npm run test`.
 
 ## Keeping it smooth
 
@@ -565,37 +584,37 @@ These rules keep it that way:
   4 fps while paused.
 - Springs are near critically damped (`lib/motion.ts`) so nothing wobbles.
 
-## Known issues and prototype limits
+## What is still local, and known issues
 
+- **Inside a Duo, the other person is simulated.** A match is real (the
+  server's), but the Duo it opens runs on this device. The partner's joins,
+  replies, answers, reactions and invitations are `PartnerEvent`s scheduled here
+  and applied by one timer, and `LocalDuoSync` publishes `duo:*` events inside
+  this tab only. Nothing reaches the other student. The Duo's settings say so
+  ("In this preview, {name}'s replies, answers and presence are simulated"). The
+  real Duo (realtime, chat, activities) is later work on the server's match id
+  (MW-032 in `docs/production/phase-1-10/MANUAL_WORK_REQUIRED.md`, which blocks
+  public launch).
+- **The confessions wall is on this device.** The campus posts are bundled;
+  what you post, love or report is kept in this browser
+  (`campus_crush_confessions_v1`), and "log out and clear this device" clears it.
+  A report hides a post for you only. Posts that tag an @handle or carry an
+  email address or phone number are held back.
+- **Media is demo media.** Tracks are synthesised with Web Audio and a
+  "screening" is a canvas animation with a quiet synth score — there is no
+  streaming, no external account and nothing licensed. The room says so.
+- **Paid plans can't be bought yet.** Everyone is on Free unless an operator
+  grants a plan; the plan screens say payments open soon.
 - **Splash never shows.** Before onboarding, `/` is the landing page. After
   it, the `index` (Discover) route outranks the `/` Splash route, so `/` shows
   Discover directly. To show the splash, delete the `index` route in
   `app/AppScreens.tsx`.
-- **Accounts live on this device.** Logging out and back in restores
-  everything, but only in the same browser: a new phone starts fresh. The
-  Privacy page says so.
 - Theme (dark mode), incognito, read receipts and the notification toggles are
   stored but not applied yet (muting a Duo does hide its badge).
-- Reports stay on the device; nothing is sent anywhere.
-- Uploaded photos live in this browser's `localStorage` (about 5 MB per site;
-  each photo is kept under ~350 KB). If it fills up, the upload says so and
-  nothing else is affected. A real build uploads them to object storage.
 - Past matches only contain Duos you unmatched; a Duo never goes "inactive" on
   its own yet.
-- **A Duo's "real time" is simulated.** The partner's joins, replies, reactions
-  and invitations are `PartnerEvent`s scheduled on the device and applied by one
-  timer; `LocalDuoSync` publishes `duo:*` events inside this tab only. Nothing
-  reaches another device, and pending events are dropped when the state loads.
-- **The confessions wall is on this device.** The campus posts are bundled;
-  what you post, love or report is kept in this browser
-  (`campus_crush_confessions_v1`) and "Reset demo" clears it. A report hides a
-  post for you; a real build sends it to moderation. Posts that tag an
-  @handle or carry an email address or phone number are held back.
-- **Red flags are collected, not used.** They're kept on the profile, private,
-  for future preference features; nothing reads them yet.
+- **Red flags are collected, not used.** They're kept on the server, encrypted
+  and private, for future preference features; nothing reads them yet.
 - **The "What they're looking for" filter is still there.** It's the viewer's
-  own opt-in narrowing in Discovery preferences (now keyed by intent id); a
-  student's intent never hides them by itself.
-- **Media is demo media.** Tracks are synthesised with Web Audio and a
-  "screening" is a canvas animation with a quiet synth score — there is no
-  streaming, no external account and nothing licensed. The room says so.
+  own opt-in narrowing (applied by the server); a student's intent never hides
+  them by default. Whether it stays is an open product decision (MW-033).

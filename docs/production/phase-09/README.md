@@ -5,7 +5,7 @@ Discover now comes from the server. It decides who a student can see, in what or
 | What | Details |
 |---|---|
 | Who can be seen | Other students on the same campus (their verified membership) with an active account that passed the live check, a finished profile and at least one processed photo. Anyone who blocked the student, or whom the student blocked or reported, is left out. |
-| Who is in the deck | Everyone who can be seen, minus the people the student has already passed on, liked or matched with. "Show me" and the filters narrow it. Intent and distance are never filters. |
+| Who is in the deck | Everyone who can be seen, minus the people the student has already passed on, liked or matched with. "Show me" and the filters narrow it. Distance is never used. Intent narrows the deck only when the viewer opts into the "What they're looking for" filter; a student's intent never hides them by default (a product decision is open: MW-033). |
 | Order | The hidden sum of shared-signal weights (the app's own rules, BR-37), then a per-viewer stable shuffle. No score, weight or rank ever leaves the server. |
 | Shared context | The server returns `{kind, values}` signals (interests, hangout, intention, rhythm, program, year, vibe), most useful first. The app words them ("2 shared interests", "You both chose Campus walk"). They are computed from public answers only, never red flags. |
 | Pages | 10 cards at a time with an **encrypted keyset cursor**, which is bound to the student and their preferences. Decisions made between pages drop out, so nobody is served twice. |

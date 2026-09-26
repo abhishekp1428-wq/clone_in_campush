@@ -2,16 +2,23 @@
 
 ## Project context
 
-Campus Crush is a mobile-only, frontend-only React + TypeScript prototype. There
-is no backend: screens use service interfaces backed by local mocks, and state
-persists to `localStorage`. Read [ARCHITECTURE.md](./ARCHITECTURE.md) before
-making structural changes.
+Campus Crush is a mobile-only React + TypeScript app backed by the FastAPI
+backend in `../backend`. The server owns sign-in, college and human
+verification, the profile and onboarding, photos, Discover, likes, the like
+quota, plans and matches; the app shows what the server says. Duos (their
+conversation, rooms and activities, with a simulated partner), Duo media and
+Confessions are still on-device previews. Read [ARCHITECTURE.md](./ARCHITECTURE.md)
+before making structural changes, and `../docs/production/` for the backend.
 
 ## Commands
 
-- `npm install` then `npm run dev` to run locally (no env vars or accounts needed).
-- `npm run lint` and `npm run build` (type-checks, then builds) must pass before
-  finishing a change.
+- `npm install` then `npm run dev`. The dev server proxies `/v1` to the API,
+  which must be running (see `../backend/README.md`).
+- `npm run lint`, `npm run build` (type-checks, then builds) and `npm run test`
+  (Vitest) must pass before finishing a change. `npm run test:e2e` runs the
+  Playwright specs against the real stack (it starts its own API).
+- After a backend API change: export the OpenAPI document in `../backend`
+  (`scripts/export_openapi.py`), then `npm run api:types`.
 
 ## Conventions
 
@@ -36,6 +43,15 @@ making structural changes.
   Domain types live in `src/types/`.
 - Talk to external concerns through `src/services/` interfaces; swap
   implementations only in `src/services/index.ts`. Services never import UI.
+  HTTP goes through `src/services/api` (typed by `schema.gen.ts`, generated from
+  the backend's OpenAPI): never call `fetch` from components or hooks.
+- **The server decides.** Identity, college, verification, the profile, photos,
+  who Discover shows, likes, the quota, the plan and matches come from the API.
+  Never decide them on the device, never keep a local copy that could grant
+  something (a count, a plan, a liked id), and never fall back to local or
+  bundled data when a request fails: show the loading, empty or error state.
+- A write that could be retried (a like, an unmatch) sends an idempotency key:
+  one per user action, reused by that action's retries.
 - Use `ROUTES`, `duoPath()`, `duoChatPath()`, `duoRoomPath()`,
   `duoActivityPath()`, `duoMomentsPath()` from `src/app/routes.ts` for navigation.
 - The bottom nav is Discover · Matches · Confessions · Profile only. Don't add
@@ -48,11 +64,13 @@ making structural changes.
 - Store intents and red flags as their ids (`IntentId`, `RedFlagId`), never as
   the words on screen; words live in `config/onboarding.ts`. Red flags are
   private: never render them anywhere but their owner's own onboarding step.
-- Discovery and Duo rules are pure functions in `src/state/social.ts` and
-  `src/state/duo/`; derived views belong in `src/lib/` (`sharedContext`,
-  `discovery`, `duo`, `duoRecommendations`, `activities`). Never show a
-  compatibility score, relationship level, streak or ranking, and never nag:
-  recommendations always give a plain, human reason.
+- Discover's order and reasons are the server's: the app words its
+  `{kind, values}` signals (`lib/sharedContext.ts`) and never computes a
+  ranking. Duo rules are pure functions in `src/state/duo/` and
+  `src/state/social.ts`; derived Duo views belong in `src/lib/` (`duo`,
+  `duoRecommendations`, `activities`). Never show a compatibility score,
+  relationship level, streak or ranking, and never nag: recommendations always
+  give a plain, human reason.
 - New Duo rooms and activities plug into the framework described in
   ARCHITECTURE.md ("Duos: rooms, activities and moments"). Record a shared
   moment only for something the two of them actually did together.
@@ -62,29 +80,33 @@ making structural changes.
   screenings are drawn on a canvas, and the UI says so (`sourceLabel`). Never
   stream, embed or scrape a real provider, and never start sound without a tap.
 - Read and write browser storage only through `src/services/storage.ts`, and
-  validate anything read back (see `src/lib/parse.ts`).
-- Render photos with `Photo` or `SafeImage` (or `useImageFallback`, which also
-  resolves uploaded `local-photo:` references). Keep uploads in `photoStore`;
-  never put image data into the app state.
+  validate anything read back (see `src/lib/parse.ts`). Browser storage holds
+  only what is still local (settings, Duos, flags), never anything the server owns.
+- Render photos with `Photo` or `SafeImage` (or `useImageFallback`). Photos are
+  uploaded through `mediaService` to object storage and shown by the server's
+  signed URLs; never put image data into the app state or browser storage.
 - Choice questions (onboarding, Edit profile) end with `AddOwn`; list the
   student's own answers with `useCustomOptions`.
 - Onboarding questions are configuration (`config/onboarding.ts` `STEPS`) and
   their rules are branches of `isStepComplete`; see ARCHITECTURE.md
-  ("Onboarding"). Username shape rules live in `lib/username.ts`, and whether a
-  handle is free is always asked of `usernameService`.
+  ("Onboarding"). The server checks every answer again. Username shape rules
+  live in `lib/username.ts`, and whether a handle is free is always asked of
+  `usernameService`.
 - Every animation must respect `useReducedMotion()`.
 - Keep text readable (WCAG AA): small coral text is `text-primary-ink`, gold text
   `text-gold-ink`, white words on a coral fill need `bg-primary-strong` or
   `gradient-rose-deep`. Brand coral itself is for fills, icons and big type.
 - Never disable zoom in the viewport; keep text fields at 16px or more, and tap
   targets at 44px where the layout allows (24px minimum).
-- Logins are passwordless (college email + one-time code) through
-  `authService`; Log out keeps everything with the account. Don't add passwords.
+- Logins are passwordless (college email + a one-time code the server emails,
+  or Google for Workspace campuses) through `authService`; the session is the
+  server's HttpOnly cookie. Don't add passwords.
 - Don't leave dead ends: a row with a chevron must open something, and a link
   must go somewhere real. Reading pages use `DocumentPage` and describe only
-  what the app does.
-- A bundled student's face photo must plausibly be them and be used by nobody
-  else (see `data/profiles.ts`).
+  what the app does; change them when what the server keeps changes.
+- Bundled students (`data/profiles.ts`) only illustrate the landing and welcome
+  screens. Never show them in the app as if they were real students. Each one's
+  face photo must plausibly be them and be used by nobody else.
 - Follow "Keeping it smooth" in ARCHITECTURE.md: transform/opacity only, no CSS
   `transition` or CSS entrance animation on framer-transformed elements (wrap
   them in `Rise`), no `backdrop-filter` or big `blur()` over moving content, no

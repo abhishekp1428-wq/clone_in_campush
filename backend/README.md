@@ -15,11 +15,23 @@ uv sync                           # creates backend/.venv and installs dependenc
 docker compose up -d              # PostgreSQL, Valkey, Mailpit, RustFS (S3)
 copy .env.example .env            # then adjust values if needed (never commit .env)
 .venv\Scripts\alembic upgrade head
+.venv\Scripts\python -m app.cli media setup-local-bucket   # the photo bucket in RustFS
 .venv\Scripts\uvicorn app.main:create_app --factory --reload --port 8000
 ```
 
 The frontend dev server (`npm run dev` in `frontend/`) proxies `/v1` to
-`http://localhost:8000`. Sign-in codes arrive in Mailpit (below).
+`http://localhost:8000`. Sign-in codes arrive in Mailpit (below). Sign up with
+any address at `@mitsgwl.ac.in`; the live check uses the local stand-in.
+
+Discover is empty until other students exist. For demo classmates (real
+accounts with processed photos, local and development only):
+
+```powershell
+.venv\Scripts\python -m app.cli seed dev --count 8   # dev-seed-1..8@mitsgwl.ac.in
+.venv\Scripts\python -m app.cli seed remove-dev      # deletes them and their photos
+```
+
+You can sign in as a demo student too: the code arrives in Mailpit.
 
 | URL | What |
 |---|---|
@@ -48,6 +60,9 @@ starts this API itself through `scripts/serve_e2e.py` on its own database
 ```
 app/
   main.py            application factory (create_app), lifespan
+  cli.py             operator commands (colleges, plans, media, seed)
+  worker.py          the photo worker as its own process (MEDIA_WORKER=external)
+  dev_seed.py        demo students for local development (refused elsewhere)
   core/              config, logging, errors, middleware, dependencies
   db/                engine/session provider, models, base
   infra/             Redis, object storage, email, external providers
