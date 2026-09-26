@@ -7,7 +7,8 @@ database to head, removes every account left from earlier runs (each run starts
 with nobody signed up), clears the rate-limit counters in its Redis database,
 creates the bucket with its CORS and lifecycle rules, and adds a campus for each
 spec whose students must see only each other (``e2e-discover.ac.in`` for the
-Discover spec, ``e2e-likes.ac.in`` for the likes spec).
+Discover spec, ``e2e-likes.ac.in`` for the likes spec, ``e2e-journey.ac.in``
+for the cross-phase journey).
 
     DATABASE_URL=... REDIS_URL=.../14 python scripts/serve_e2e.py --port 8010
 """
@@ -39,6 +40,7 @@ E2E_BUCKET = "campus-crush-media-e2e"
 SPEC_CAMPUSES = (
     ("e2e-discover", "E2E Discover College", "e2e-discover.ac.in"),
     ("e2e-likes", "E2E Likes College", "e2e-likes.ac.in"),
+    ("e2e-journey", "E2E Journey College", "e2e-journey.ac.in"),
 )
 
 

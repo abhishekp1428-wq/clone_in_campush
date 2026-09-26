@@ -52,8 +52,8 @@ export interface AppContextValue {
   completeHumanVerification(): void;
   /** Ends the session on the server (rejects with ApiError if that fails). */
   logOut(): Promise<void>;
-  /** Developer tool: logs out and erases every student's data on this device. */
-  resetDemo(): Promise<void>;
+  /** Logs out and erases everything this app saved on this device (the account stays on the server). */
+  clearThisDevice(): Promise<void>;
 
   // Account and profile
   onboardingComplete: boolean;
@@ -75,8 +75,8 @@ export interface AppContextValue {
   /** Saves the photos and their order on the server; photos left out are deleted. */
   saveProfilePhotos(ids: readonly string[]): Promise<void>;
   updateSettings(patch: Partial<AppSettings>): void;
-  /** Developer reset: clears this device's Duos (everything else is the server's). */
-  resetDiscoveryDemo(): void;
+  /** Clears the Duos kept on this device (likes and matches are the server's). */
+  clearDeviceDuos(): void;
 
   // Discovery
   /** "Show me" and the filters, as saved on the server. */

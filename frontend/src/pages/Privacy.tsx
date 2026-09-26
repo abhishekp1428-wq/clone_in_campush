@@ -5,15 +5,14 @@ import { DocSection, DocumentPage } from "@/components/layout/DocumentPage";
 const linkClass = "font-semibold text-primary-ink underline underline-offset-2";
 
 /**
- * What the prototype does with a student's information, stated exactly. When a
- * real backend arrives (see ARCHITECTURE.md, "Plugging in a real backend"),
- * this page has to change with it.
+ * What Campus Crush does with a student's information, stated exactly. When
+ * what the server keeps (or the device saves) changes, this page changes with it.
  */
 export default function Privacy() {
   return (
     <DocumentPage
       title="Privacy"
-      intro="Campus Crush is a prototype. This page says plainly what it does with your information today — no more, no less."
+      intro="This page says plainly what Campus Crush does with your information today — no more, no less."
     >
       <DocSection title="Where your information lives">
         <p>
@@ -23,10 +22,15 @@ export default function Privacy() {
           ever shown to you.
         </p>
         <p>
-          A few things are still saved only in this browser, on this device, for now: your likes
-          and passes, your matches and Duos, and your confessions. Logging in on another phone
-          brings your profile back but not those, and clearing this browser's site data erases
-          them.
+          Your likes, passes, blocks and reports, your Discover preferences, your plan and your
+          matches are kept on the server too. Reports are kept for Campus Crush to review; the
+          person you report isn't told.
+        </p>
+        <p>
+          Two things are still saved only in this browser, on this device, for now: what happens
+          inside your Duos (the conversation, rooms and moments) and your confessions. Logging in
+          on another phone brings everything else back but not those, and clearing this browser's
+          site data erases them.
         </p>
       </DocSection>
 
@@ -62,7 +66,7 @@ export default function Privacy() {
           <li>Your red flags. They're private preferences.</li>
           <li>Your birthday (only your age).</li>
           <li>Your email address.</li>
-          <li>Who you passed on, and who you've blocked.</li>
+          <li>Who you passed on, reported or blocked.</li>
         </ul>
       </DocSection>
 
@@ -79,8 +83,9 @@ export default function Privacy() {
           after a day.
         </p>
         <p>
-          The demo photos on bundled profiles load from public photo services (pravatar.cc and
-          picsum.photos), which see an ordinary request from your browser, like any website would.
+          The illustrations on the landing and welcome screens (sample students, not real ones)
+          load from public photo services (pravatar.cc and picsum.photos), which see an ordinary
+          request from your browser, like any website would.
         </p>
       </DocSection>
 
@@ -94,8 +99,8 @@ export default function Privacy() {
             back.
           </li>
           <li>
-            Log out and erase what this device saved with Settings → Developer → Erase all demo
-            data.
+            Log out and erase what this device saved with Settings → This device → Log out and
+            clear this device.
           </li>
         </ul>
         <p>

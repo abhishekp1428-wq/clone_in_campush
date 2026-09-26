@@ -8,14 +8,17 @@
 // * Strict: it fails the test on any browser console error or uncaught page
 //   error, so a broken screen can't pass just because its text showed. A spec
 //   that provokes an HTTP error on purpose (a wrong code → 422) declares it with
-//   `browserErrors.allowStatus(422)`; the browser logs those as errors too.
+//   `browserErrors.allowStatus(422)`, and one that cuts the network on purpose
+//   with `browserErrors.allowNetworkFailures()`; the browser logs those as errors too.
 import { expect, test as base, type BrowserContext } from "@playwright/test";
 
 interface BrowserErrors {
   allowStatus(status: number): void;
+  allowNetworkFailures(): void;
 }
 
 const FAILED_RESOURCE = /status of (\d{3})/;
+const NETWORK_FAILURE = /net::ERR_INTERNET_DISCONNECTED/;
 const LOCAL = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//;
 // A 1×1 transparent PNG.
 const PLACEHOLDER_IMAGE = Buffer.from(
@@ -42,15 +45,22 @@ export const test = base.extend<{ browserErrors: BrowserErrors }>({
   browserErrors: [
     async ({ page }, use) => {
       const allowed = new Set<number>();
+      let networkFailuresAllowed = false;
       const errors: string[] = [];
       page.on("console", (message) => {
         if (message.type() !== "error") return;
         const status = FAILED_RESOURCE.exec(message.text())?.[1];
         if (status && allowed.has(Number(status))) return;
+        if (networkFailuresAllowed && NETWORK_FAILURE.test(message.text())) return;
         errors.push(message.text());
       });
       page.on("pageerror", (error) => errors.push(error.message));
-      await use({ allowStatus: (status) => allowed.add(status) });
+      await use({
+        allowStatus: (status) => allowed.add(status),
+        allowNetworkFailures: () => {
+          networkFailuresAllowed = true;
+        },
+      });
       expect(errors, "browser console errors").toEqual([]);
     },
     { auto: true },

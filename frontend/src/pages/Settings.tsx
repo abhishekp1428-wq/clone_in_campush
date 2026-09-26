@@ -229,8 +229,8 @@ export default function Settings() {
     currentUser,
     accountEmail,
     logOut,
-    resetDemo,
-    resetDiscoveryDemo,
+    clearThisDevice,
+    clearDeviceDuos,
   } = useApp();
   const blockedList = useBlockedList();
   const [confirm, setConfirm] = useState<Confirm>(null);
@@ -401,7 +401,7 @@ export default function Settings() {
           <Row
             icon={Info}
             label="About Campus Crush"
-            sub="Version 1.0 · Prototype"
+            sub="Version 1.0"
             right={<span className="text-xs text-muted-foreground">v1.0</span>}
           />
         </Card>
@@ -425,14 +425,14 @@ export default function Settings() {
         </p>
 
         <p className="mt-8 text-center text-[0.7rem] text-muted-foreground">
-          Campus Crush · A design prototype · Made with care ✦
+          Campus Crush · Made with care ✦
         </p>
 
-        {/* Developer tools: kept deliberately quiet, and each asks first. */}
+        {/* This device's own data: kept deliberately quiet, and each asks first. */}
         <div className="mt-3 text-center text-[0.7rem] text-muted-foreground">
           {confirm === null ? (
             <p className="flex flex-wrap items-center justify-center gap-x-3">
-              <span>Developer:</span>
+              <span>This device:</span>
               <button
                 type="button"
                 onClick={() => setConfirm("discovery")}
@@ -445,28 +445,28 @@ export default function Settings() {
                 onClick={() => setConfirm("erase")}
                 className="min-h-11 underline underline-offset-2 transition hover:text-foreground"
               >
-                erase all demo data
+                log out and clear this device
               </button>
             </p>
           ) : (
             <p>
               {confirm === "discovery"
                 ? "Clear the Duos kept on this device? Your likes, matches, profile and plan stay."
-                : "Log out and erase every profile, match and confession on this device?"}{" "}
+                : "Log out and clear everything this app saved on this device? Your account stays."}{" "}
               <button
                 type="button"
                 onClick={() => {
                   if (confirm === "discovery") {
-                    resetDiscoveryDemo();
+                    clearDeviceDuos();
                     toast({ title: "Duos cleared on this device", description: "Your likes and matches are kept." });
                   } else {
-                    void leave(resetDemo);
+                    void leave(clearThisDevice);
                   }
                   setConfirm(null);
                 }}
                 className="min-h-11 font-semibold text-destructive underline underline-offset-2"
               >
-                {confirm === "discovery" ? "Reset" : "Erase"}
+                {confirm === "discovery" ? "Clear" : "Log out and clear"}
               </button>{" "}
               ·{" "}
               <button

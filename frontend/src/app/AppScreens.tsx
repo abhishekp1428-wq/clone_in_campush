@@ -84,12 +84,12 @@ function AppRoutes() {
 
 /** If a screen crashes (e.g. unexpected stored data), recover without losing the app. */
 function ScreenErrorFallback({ reset }: { reset: () => void }) {
-  const { resetDiscoveryDemo } = useApp();
+  const { clearDeviceDuos } = useApp();
   return (
     <div className="flex min-h-app flex-col items-center justify-center px-8 text-center">
       <p className="font-display text-2xl">Something didn't load right.</p>
       <p className="mt-2 max-w-xs text-sm text-muted-foreground">
-        Try again. If it keeps happening, clearing this device's demo data usually fixes it.
+        Try again. If it keeps happening, clearing the Duos saved on this device usually fixes it.
       </p>
       <div className="mt-6 flex w-full max-w-xs flex-col gap-2">
         <button
@@ -102,12 +102,12 @@ function ScreenErrorFallback({ reset }: { reset: () => void }) {
         <button
           type="button"
           onClick={() => {
-            resetDiscoveryDemo();
+            clearDeviceDuos();
             reset();
           }}
           className="min-h-12 rounded-full text-sm font-semibold ring-1 ring-border"
         >
-          Clear demo data
+          Clear this device's Duos
         </button>
       </div>
     </div>

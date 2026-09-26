@@ -29,8 +29,9 @@ export default function Help() {
         </Faq>
         <Faq q="I logged out. How do I get back in?">
           <p>
-            Tap Log in and enter your college email. After the code, your profile comes back on
-            any device; your plan, matches and Duos come back on the device you used them on.
+            Tap Log in and enter your college email. After the code, your profile, likes, plan
+            and matches come back on any device. What happened inside a Duo comes back only on the
+            device you used it on, for now.
           </p>
         </Faq>
       </DocSection>
@@ -45,8 +46,9 @@ export default function Help() {
         </Faq>
         <Faq q="What happens when I like someone?">
           <p>
-            Nothing they can see, until they like you back. Then it's a match, and the two of you
-            get a Duo. People who have already liked you wait at the top of Matches.
+            They'll find you at the top of their Matches, among the people who like them. If they
+            like you back, it's a match, and the two of you get a Duo. In the same way, people who
+            have already liked you wait at the top of your Matches.
           </p>
         </Faq>
         <Faq q="How many likes do I get?">
@@ -59,8 +61,9 @@ export default function Help() {
             ))}
           </ul>
           <p>
-            Only likes count. Browsing, passing and viewing profiles are always free. Change plan
-            in Profile → Likes &amp; plan (the prototype takes no payment).
+            Only likes count. Browsing, passing and viewing profiles are always free. Your likes
+            refill when your week (or month) is up; Profile → Likes &amp; plan shows when. Everyone
+            is on Free for now: paid plans open soon.
           </p>
         </Faq>
         <Faq q="I passed on someone by mistake.">

@@ -1,4 +1,4 @@
-/** Google "G" logo, used on the (simulated) Google sign-in controls. */
+/** Google "G" logo, used on the Google sign-in button. */
 export function GoogleIcon({ className = "w-5 h-5" }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" aria-hidden="true">

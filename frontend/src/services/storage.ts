@@ -101,7 +101,7 @@ export function removeRetiredStorage(): void {
   }
 }
 
-/** Developer reset: removes every signed-in student's saved data from this browser. */
+/** "Log out and clear this device": removes every student's saved data from this browser. */
 export function removeAllStudentData(): void {
   for (const key of userScopedKeys(STORAGE_KEYS.appState)) removeStored(key);
 }

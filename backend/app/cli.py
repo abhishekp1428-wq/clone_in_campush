@@ -10,10 +10,13 @@
     python -m app.cli plans grant --email a@college.edu --plan crush_plus_weekly --days 7 [--note …]
     python -m app.cli plans revoke --email a@college.edu
     python -m app.cli plans show --email a@college.edu
+    python -m app.cli seed dev [--count 8] [--college mits-gwalior]
+    python -m app.cli seed remove-dev
 
 In staging and production these run as a one-off ECS task with the app's
 configuration (see docs/production/phase-05/MANUAL_SETUP.md). The media bucket
-there is created by infrastructure, not by this CLI (MW-022).
+there is created by infrastructure, not by this CLI (MW-022). ``seed`` is
+development data and refuses to run anywhere but local and development.
 """
 
 from __future__ import annotations
@@ -25,8 +28,11 @@ from collections.abc import Awaitable, Callable, Sequence
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import dev_seed
 from app.core.config import AppEnv, Settings, load_settings
+from app.core.crypto import FieldCipher
 from app.db.database import Database
+from app.db.seeding import SeedingNotAllowedError
 from app.infra.storage import ObjectStorage, ObjectStorageError
 from app.modules.colleges import admin
 from app.modules.likes import admin as plan_admin
@@ -75,6 +81,13 @@ def _parser() -> argparse.ArgumentParser:
     for name in ("revoke", "show"):
         command = plan_commands.add_parser(name, help=f"{name} a student's plan")
         command.add_argument("--email", required=True)
+
+    seed = groups.add_parser("seed", help="development data (local and development only)")
+    seed_commands = seed.add_subparsers(dest="command", required=True)
+    dev = seed_commands.add_parser("dev", help="demo students with photos on a campus")
+    dev.add_argument("--count", type=int, default=8)
+    dev.add_argument("--college", default=dev_seed.DEFAULT_COLLEGE, help="the college's slug")
+    seed_commands.add_parser("remove-dev", help="delete every demo student and their photos")
 
     media = groups.add_parser("media", help="the photo store")
     media_commands = media.add_subparsers(dest="command", required=True)
@@ -146,6 +159,21 @@ async def _plans(args: argparse.Namespace, db: AsyncSession) -> str:
     return await plan_admin.show(db, email=args.email)
 
 
+async def _seed(args: argparse.Namespace, db: AsyncSession, settings: Settings) -> str:
+    storage = ObjectStorage(settings)
+    if args.command == "remove-dev":
+        return f"removed {await dev_seed.remove_students(db, storage, settings)} demo students"
+    seeded = await dev_seed.seed_students(
+        db,
+        storage,
+        FieldCipher(settings.field_keyring),
+        settings,
+        count=args.count,
+        college_slug=args.college,
+    )
+    return dev_seed.summary(seeded)
+
+
 async def _list(db: AsyncSession) -> str:
     listings = await admin.list_colleges(db)
     return "\n".join(_describe(listing) for listing in listings) or "no colleges"
@@ -167,9 +195,17 @@ async def main(argv: Sequence[str] | None = None) -> int:
         async with database.session() as db:
             if args.group == "plans":
                 print(await _plans(args, db))
+            elif args.group == "seed":
+                print(await _seed(args, db, settings))
             else:
                 print(await _run(args, db))
-    except (admin.CollegeAdminError, plan_admin.PlanAdminError) as exc:
+    except (
+        admin.CollegeAdminError,
+        plan_admin.PlanAdminError,
+        dev_seed.SeedError,
+        SeedingNotAllowedError,
+        ObjectStorageError,
+    ) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     finally:

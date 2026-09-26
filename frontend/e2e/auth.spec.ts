@@ -126,7 +126,7 @@ test("a returning student logs in and gets their profile back; logging out ends 
 
   await page.goto("/settings");
   const beforeLogout = (await context.cookies()).find((c) => c.name === "cc_session");
-  await page.getByRole("button", { name: "Log out" }).click();
+  await page.getByRole("button", { name: "Log out", exact: true }).click();
   await expect(page).toHaveURL(/\/welcome$/);
 
   // The old cookie no longer works anywhere: the server revoked the session.

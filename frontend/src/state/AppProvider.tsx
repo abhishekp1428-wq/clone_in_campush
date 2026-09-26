@@ -417,7 +417,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
 
   /** Developer tool: signs out and erases every student's data on this device. */
-  const resetDemo = useCallback(async () => {
+  const clearThisDevice = useCallback(async () => {
     await authService.logOut();
     forgetGoogleSelection();
     pendingSave.current = null;
@@ -426,7 +426,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     enterSession(null, null);
   }, [enterSession]);
 
-  const resetDiscoveryDemo = useCallback(() => {
+  const clearDeviceDuos = useCallback(() => {
     commit(resetSocialState(socialRef.current));
   }, [commit]);
 
@@ -1051,8 +1051,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       saveProfilePhotos,
       updateSettings,
       logOut,
-      resetDemo,
-      resetDiscoveryDemo,
+      clearThisDevice,
+      clearDeviceDuos,
       preferences,
       updatePreferences,
       likeQuota,
@@ -1118,8 +1118,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       saveProfilePhotos,
       updateSettings,
       logOut,
-      resetDemo,
-      resetDiscoveryDemo,
+      clearThisDevice,
+      clearDeviceDuos,
       social,
       preferences,
       updatePreferences,
