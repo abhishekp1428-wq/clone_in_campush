@@ -21,7 +21,16 @@ function withDuos(...duos: Duo[]): SocialState {
   return { ...initialSocialState(), duos };
 }
 
-const message = { id: "m1", from: "me" as const, text: "Hi!", time: T0, status: "sent" as const, reactions: [] };
+const message = {
+  id: "m1",
+  clientId: "c1",
+  seq: 1,
+  from: "me" as const,
+  text: "Hi!",
+  time: T0,
+  status: "sent" as const,
+  reactions: [],
+};
 
 describe("withServerDuo", () => {
   it("adds the server's Duo under the server's id", () => {

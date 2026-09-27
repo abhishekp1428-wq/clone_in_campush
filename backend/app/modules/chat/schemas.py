@@ -1,0 +1,90 @@
+"""Duo chat DTOs (MS1 to MS4) and the conversation summary.
+
+Messages are always relative to the student reading them: ``from`` is ``me`` or
+``them``, never an account id. ``clientMessageId`` is only on the student's own
+messages (it's how a pending message on their device finds its sent copy).
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Literal
+
+from pydantic import Field
+
+from app.core.schemas import ApiModel
+from app.db.enums import MessageReactionKind
+
+ReactionEmoji = Literal["❤️", "😂", "✨", "👍"]
+Side = Literal["me", "them"]
+
+EMOJI: dict[MessageReactionKind, ReactionEmoji] = {
+    MessageReactionKind.HEART: "❤️",
+    MessageReactionKind.LAUGH: "😂",
+    MessageReactionKind.SPARKLES: "✨",
+    MessageReactionKind.THUMBS_UP: "👍",
+}
+KIND: dict[str, MessageReactionKind] = {emoji: kind for kind, emoji in EMOJI.items()}
+
+MESSAGE_MAX = 500
+CLIENT_ID_PATTERN = r"^[A-Za-z0-9_-]{8,64}$"
+
+
+class ReactionOut(ApiModel):
+    emoji: ReactionEmoji
+    sender: Side = Field(alias="from")
+
+
+class MessageOut(ApiModel):
+    id: uuid.UUID
+    seq: int
+    sender: Side = Field(alias="from")
+    text: str
+    created_at: datetime
+    reactions: list[ReactionOut]
+    client_message_id: str | None
+
+
+class MessagesPage(ApiModel):
+    """Messages in ``seq`` order. ``hasOlder``: there are earlier ones (page with
+    ``before``). ``partnerReadUpTo``: how far the other member has read, only when
+    both have read receipts on (decision D4); otherwise null."""
+
+    items: list[MessageOut]
+    has_older: bool
+    partner_read_up_to: int | None
+
+
+class MessageCreate(ApiModel):
+    client_message_id: str = Field(pattern=CLIENT_ID_PATTERN)
+    text: str = Field(max_length=4 * MESSAGE_MAX)
+
+
+class ReactionSet(ApiModel):
+    emoji: ReactionEmoji | None
+
+
+class ReadUpTo(ApiModel):
+    up_to_seq: int = Field(ge=0)
+
+
+class LastMessage(ApiModel):
+    sender: Side = Field(alias="from")
+    text: str
+    created_at: datetime
+
+
+class ConversationSummary(ApiModel):
+    """A Duo's conversation at a glance (Matches, the Duo home). ``lastSeq`` 0: no
+    messages yet. ``unread``: messages from the other member after the student's
+    read point."""
+
+    last_seq: int
+    last: LastMessage | None
+    unread: int
+    partner_read_up_to: int | None
+
+    @classmethod
+    def empty(cls) -> ConversationSummary:
+        return cls(last_seq=0, last=None, unread=0, partner_read_up_to=None)

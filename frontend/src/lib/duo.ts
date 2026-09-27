@@ -13,6 +13,7 @@ import type {
   DuoRoomId,
   SharedMoment,
   ProfileId,
+  Participant,
 } from "@/types";
 import { formatDuration, movieById, trackById } from "./media";
 
@@ -25,6 +26,13 @@ export interface DuoAttention {
   /** An invitation from the partner that's waiting for an answer. */
   invitation: DuoInvitation | null;
   any: boolean;
+}
+
+/** The newest message: the loaded conversation's, else the server's summary. */
+export function lastMessageOf(duo: Duo): { from: Participant; text: string; time: number } | null {
+  const loaded = duo.messages[duo.messages.length - 1];
+  if (loaded) return { from: loaded.from, text: loaded.text, time: loaded.time };
+  return duo.conversation.last;
 }
 
 /** The open Duo with that person, if there is one. */
@@ -44,9 +52,8 @@ export function duoAttention(duo: Duo): DuoAttention {
   const seen = duo.lastSeenAt;
   const active = duo.status === "active";
   const isNew = active && seen === 0;
-  const unreadMessages = active
-    ? duo.messages.filter((m) => m.from === "them" && m.time > seen).length
-    : 0;
+  // The server counts them (messages from the other person after the viewer's read point).
+  const unreadMessages = active ? duo.conversation.unread : 0;
   const activityReady =
     active &&
     duo.runs.some(
@@ -97,7 +104,9 @@ export function matchSections(duos: readonly Duo[]): MatchSections {
   for (const duo of duos) {
     if (duo.status === "ended") sections.past.push(duo);
     else if (hasDoneSomething(duo)) sections.activeDuos.push(duo);
-    else if (duo.messages.length > 0) sections.conversations.push(duo);
+    else if (duo.conversation.lastSeq > 0 || duo.messages.length > 0) {
+      sections.conversations.push(duo);
+    }
     else sections.newMatches.push(duo);
   }
   sections.newMatches.sort(byRecent);

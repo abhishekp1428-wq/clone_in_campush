@@ -20,6 +20,7 @@ describe("HttpDuoService", () => {
           version: 2,
           partner: { profile: publicProfile(), signals: [] },
           me: MEMBER,
+          conversation: { lastSeq: 0, last: null, unread: 0, partnerReadUpTo: null },
         }),
     });
     const duo = await new HttpDuoService().get(DUO);

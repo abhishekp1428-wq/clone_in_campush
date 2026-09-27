@@ -8,6 +8,8 @@ Every frame is one JSON object with a ``type``. The app sends commands:
   Duo screen opened or closed. Joining is authorised like ``GET /v1/duos/{id}``.
 - ``{"type": "room:enter", "duoId": …, "room": "music"}`` / ``room:leave``: which room
   of a joined Duo the student is in.
+- ``{"type": "typing", "duoId": …}``: the student is typing in a joined Duo's chat
+  (sent at most every 3 s; passed on to the other member, never stored).
 
 The server sends events, each with the server's time ``at``:
 
@@ -16,7 +18,8 @@ The server sends events, each with the server's time ``at``:
   ``type`` and ``duoId``) in answer to a join;
 - ``presence:update``: the other member's presence in a Duo (never one's own);
 - ``match:new`` (to the person who was liked back), ``duo:ended`` (to both members,
-  without a reason), ``session:revoked`` (then the connection closes with 4401).
+  without a reason), ``session:revoked`` (then the connection closes with 4401);
+- ``typing``, ``message:new``, ``message:reaction``, ``message:read`` (Phase 13).
 """
 
 from __future__ import annotations
@@ -36,6 +39,7 @@ IDLE_TIMEOUT_SECONDS = 75.0
 OUTBOUND_QUEUE = 256
 MAX_CONNECTIONS_PER_USER = 10
 REVALIDATE_SECONDS = 60.0
+TYPING_EVERY_SECONDS = 3.0
 
 # Close codes (4000 to 4999 are the application's; the app decides what to do by them).
 CLOSE_UNAUTHORIZED = 4401  # not signed in, signed out, or the account was restricted: sign in
@@ -84,8 +88,13 @@ class RoomLeave(ApiModel):
     room: RoomId
 
 
+class Typing(ApiModel):
+    type: Literal["typing"]
+    duo_id: uuid.UUID
+
+
 Command = Annotated[
-    Ping | Visibility | DuoJoin | DuoLeave | RoomEnter | RoomLeave,
+    Ping | Visibility | DuoJoin | DuoLeave | RoomEnter | RoomLeave | Typing,
     Field(discriminator="type"),
 ]
 COMMAND: TypeAdapter[Command] = TypeAdapter(Command)

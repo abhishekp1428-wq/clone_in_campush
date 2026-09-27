@@ -269,13 +269,3 @@ export function reactToMessage(duo: Duo, messageId: string, emoji: MessageReacti
   };
 }
 
-export function partnerReactsToMessage(duo: Duo, messageId: string, emoji: MessageReactionEmoji, at: number): Duo {
-  return {
-    ...duo,
-    messages: duo.messages.map((message) =>
-      message.id === messageId && !message.reactions.some((r) => r.from === "them")
-        ? { ...message, reactions: [...message.reactions, { emoji, from: "them", at }] }
-        : message,
-    ),
-  };
-}

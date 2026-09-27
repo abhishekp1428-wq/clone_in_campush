@@ -24,24 +24,16 @@ import type {
   DiscoveryProfile,
   DuoRoomId,
   HangoutPicks,
-  Message,
-  MessageReactionEmoji,
   MusicReactionEmoji,
 } from "@/types";
 import type {
   DuoPartnerService,
   PartnerAnswer,
-  PartnerReply,
   PartnerTwoTruths,
 } from "./DuoPartnerService";
 
 /** How long a "later" partner takes to answer an activity. */
 const LATER_ANSWER_MS = 15_000;
-/** Chat: live partners type within a second and reply within ~1.8 s. */
-const LIVE_TYPING_MS: readonly [number, number] = [550, 900];
-const LIVE_REPLY_MS: readonly [number, number] = [1300, 1800];
-const LATER_TYPING_MS = 6_000;
-const LATER_REPLY_MS = 9_000;
 const THINK_MS: readonly [number, number] = [1000, 2500];
 /** Bingo marks a partner makes: never too few to be fun, never all of them. */
 const BINGO_MARKS: readonly [number, number] = [4, 6];
@@ -238,17 +230,6 @@ export class MockDuoPartnerService implements DuoPartnerService {
     return best(candidates, traitsOf(profile), `queue:${profile.id}`)?.id ?? null;
   }
 
-  messageReaction(profile: DiscoveryProfile, message: Message): MessageReactionEmoji | null {
-    if (message.from !== "me") return null;
-    const text = message.text.toLowerCase();
-    if (/haha|lol|😂|🤣|funny/.test(text)) return "😂";
-    if (/❤|😍|🥹|love|cute/.test(text)) return "❤️";
-    const roll = stableHash(`msg-react:${profile.id}:${message.id}`) % 4;
-    if (roll === 0) return "✨";
-    if (roll === 1) return "👍";
-    return null;
-  }
-
   screeningReactions(
     profile: DiscoveryProfile,
     movieId: string,
@@ -278,18 +259,4 @@ export class MockDuoPartnerService implements DuoPartnerService {
     return !(scriptFor(profile).declines ?? []).includes(room);
   }
 
-  nextReply(profile: DiscoveryProfile, repliesSoFar: number): PartnerReply | null {
-    const script = scriptFor(profile);
-    const text = script.replies[repliesSoFar];
-    if (text === undefined) return null;
-    if (script.pace === "later") {
-      return { text, typingAfterMs: LATER_TYPING_MS, replyAfterMs: LATER_REPLY_MS };
-    }
-    const seed = `${profile.id}:${repliesSoFar}`;
-    return {
-      text,
-      typingAfterMs: between(LIVE_TYPING_MS, `type:${seed}`),
-      replyAfterMs: between(LIVE_REPLY_MS, `reply:${seed}`),
-    };
-  }
 }

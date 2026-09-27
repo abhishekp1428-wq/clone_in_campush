@@ -67,6 +67,7 @@ from app.db.models import (
     QuotaPeriod,
     User,
 )
+from app.modules.chat.summary import summaries
 from app.modules.discovery.service import (
     Viewer,
     cards,
@@ -484,6 +485,7 @@ async def matches(
             )
         ).all()
     }
+    conversations = await summaries(db, cipher, viewer.user_id, rows)
     result: list[MatchOut] = []
     for row in rows_visible:
         card = by_public.get(row.public_id)
@@ -496,6 +498,7 @@ async def matches(
                 created_at=match.created_at,
                 version=match.version,
                 me=DuoMemberState.of(states.get(match.id)),
+                conversation=conversations[match.id],
                 card=card,
             )
         )

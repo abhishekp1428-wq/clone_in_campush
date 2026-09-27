@@ -4,6 +4,7 @@
 import { ACTIVITIES } from "@/config/activities";
 import { newId } from "@/lib/ids";
 import type {
+  ConversationSummary,
   ActivityKind,
   Duo,
   DuoActivityRun,
@@ -17,6 +18,14 @@ import type {
   SharedMoment,
   TimedRun,
 } from "@/types";
+
+/** A conversation nothing has been said in (or not heard from the server yet). */
+export const EMPTY_CONVERSATION: ConversationSummary = {
+  lastSeq: 0,
+  last: null,
+  unread: 0,
+  partnerReadUpTo: null,
+};
 
 export const EMPTY_MUSIC: DuoMusicState = {
   queue: [],
@@ -51,8 +60,7 @@ export function newDuo(id: DuoId, profileId: ProfileId, now: number): Duo {
     moments: [],
     starter: null,
     savedPlanRunId: null,
-    pendingReply: null,
-    partnerReplies: 0,
+    conversation: EMPTY_CONVERSATION,
     music: EMPTY_MUSIC,
     movie: EMPTY_MOVIE,
     invitations: [],

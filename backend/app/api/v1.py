@@ -9,6 +9,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from app.modules.auth.router import router as auth_router
+from app.modules.chat.router import router as chat_router
 from app.modules.colleges.router import router as colleges_router
 from app.modules.discovery.router import router as discovery_router
 from app.modules.duos.router import router as duos_router
@@ -36,6 +37,7 @@ def build_v1_router() -> APIRouter:
     router.include_router(discovery_router)
     router.include_router(likes_router)
     router.include_router(duos_router)
+    router.include_router(chat_router)
     router.include_router(moderation_router)
     router.include_router(realtime_router)
     return router

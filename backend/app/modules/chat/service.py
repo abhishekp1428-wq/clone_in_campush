@@ -1,0 +1,299 @@
+"""The conversation inside a Duo (MS1 to MS4).
+
+- **Sending** takes the Duo's row lock, so the Duo's ``seq`` goes up by one per
+  message and two messages sent at once get distinct, ordered numbers. The
+  client names each message (``clientMessageId``): sending again with the same
+  id returns the first message (a retry after a lost response never duplicates);
+  the same id with different text is refused.
+- **Text** is 1 to 500 characters after trimming (Unicode NFC), without control
+  characters other than line breaks, and is encrypted before it is stored.
+- **Reading** moves a member's read point forward only. The other member is
+  told (``message.read``) only when both have read receipts on (decision D4).
+- **Reactions**: at most one per person per message; ``null`` takes it back.
+
+Every call is for the Duo's two members while it's open and they can interact
+(``duos.service.member_duo``: 404 for anyone else, 410 once ended). A message
+someone reported, or that a moderator removed, isn't shown to them (reported:
+to the reporter; removed: to both).
+"""
+
+from __future__ import annotations
+
+import unicodedata
+import uuid
+from typing import Any
+
+from sqlalchemy import delete, select, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.crypto import FieldCipher
+from app.core.errors import AppError, not_found, unprocessable
+from app.core.rate_limit import Limit
+from app.db.models import DuoMember, DuoMessage, MessageReaction
+from app.infra.outbox import emit
+from app.modules.chat.schemas import (
+    EMOJI,
+    KIND,
+    MESSAGE_MAX,
+    MessageCreate,
+    MessageOut,
+    MessagesPage,
+    ReactionEmoji,
+    ReactionOut,
+)
+from app.modules.chat.summary import decrypt_text, encrypt_text, receipts_on, visible_to
+from app.modules.duos.service import member_duo
+
+MESSAGE_SENT = "message.sent"
+MESSAGE_REACTION = "message.reaction"
+MESSAGE_READ = "message.read"
+
+SEND_LIMIT = Limit("chat-send", max_hits=30, window_seconds=60)
+REACT_LIMIT = Limit("chat-react", max_hits=60, window_seconds=60)
+READ_LIMIT = Limit("chat-read", max_hits=240, window_seconds=60)
+PAGE_DEFAULT = 50
+PAGE_MAX = 100
+_LINE_BREAKS = frozenset("\n")
+
+
+def clean_text(raw: str) -> str:
+    text = unicodedata.normalize("NFC", raw).strip()
+    if not text:
+        raise unprocessable("message_empty", "Write something first.", fields={"text": "empty"})
+    if len(text) > MESSAGE_MAX:
+        raise unprocessable(
+            "message_too_long",
+            f"Keep it under {MESSAGE_MAX} characters.",
+            fields={"text": "too_long"},
+        )
+    if any(unicodedata.category(c) == "Cc" and c not in _LINE_BREAKS for c in text):
+        raise unprocessable(
+            "message_invalid", "That message has characters it can't.", fields={"text": "invalid"}
+        )
+    return text
+
+
+def message_not_found() -> AppError:
+    return not_found("message_not_found", "That message isn't available.")
+
+
+async def _reactions(
+    db: AsyncSession, viewer_id: uuid.UUID, message_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, list[ReactionOut]]:
+    found: dict[uuid.UUID, list[ReactionOut]] = {message_id: [] for message_id in message_ids}
+    if not message_ids:
+        return found
+    rows = await db.scalars(
+        select(MessageReaction)
+        .where(MessageReaction.message_id.in_(message_ids))
+        .order_by(MessageReaction.created_at)
+    )
+    for reaction in rows.all():
+        found[reaction.message_id].append(
+            ReactionOut(
+                emoji=EMOJI[reaction.reaction],
+                sender="me" if reaction.user_id == viewer_id else "them",
+            )
+        )
+    return found
+
+
+def message_out(
+    cipher: FieldCipher,
+    viewer_id: uuid.UUID,
+    message: DuoMessage,
+    reactions: list[ReactionOut] | None = None,
+) -> MessageOut:
+    mine = message.sender_id == viewer_id
+    return MessageOut(
+        id=message.id,
+        seq=message.seq,
+        sender="me" if mine else "them",
+        text=decrypt_text(cipher, message),
+        created_at=message.created_at,
+        reactions=reactions or [],
+        client_message_id=message.client_message_id if mine else None,
+    )
+
+
+# --- sending ---------------------------------------------------------------------------------
+
+
+async def send(
+    db: AsyncSession,
+    cipher: FieldCipher,
+    viewer_id: uuid.UUID,
+    duo_id: uuid.UUID,
+    body: MessageCreate,
+) -> tuple[MessageOut, bool]:
+    """The message, and whether it was created now (False: a retry)."""
+    text = clean_text(body.text)
+    match, _partner = await member_duo(db, viewer_id, duo_id, lock=True)
+    existing = await db.scalar(
+        select(DuoMessage).where(
+            DuoMessage.match_id == match.id,
+            DuoMessage.sender_id == viewer_id,
+            DuoMessage.client_message_id == body.client_message_id,
+        )
+    )
+    if existing is not None:
+        if decrypt_text(cipher, existing) != text:
+            raise unprocessable(
+                "client_message_id_reused",
+                "That message id was already used for another message.",
+            )
+        reactions = await _reactions(db, viewer_id, [existing.id])
+        await db.commit()
+        return message_out(cipher, viewer_id, existing, reactions[existing.id]), False
+    match.message_seq += 1
+    message = DuoMessage(
+        match_id=match.id,
+        sender_id=viewer_id,
+        client_message_id=body.client_message_id,
+        seq=match.message_seq,
+        body=encrypt_text(cipher, match.id, text),
+    )
+    db.add(message)
+    await db.flush()
+    # Ids only: the realtime gateway reads the message itself (text never sits in the outbox).
+    emit(
+        db,
+        MESSAGE_SENT,
+        {
+            "duoId": str(match.id),
+            "messageId": str(message.id),
+            "seq": message.seq,
+            "senderId": str(viewer_id),
+        },
+    )
+    await db.commit()
+    await db.refresh(message)
+    return message_out(cipher, viewer_id, message), True
+
+
+# --- reading ---------------------------------------------------------------------------------
+
+
+async def page(
+    db: AsyncSession,
+    cipher: FieldCipher,
+    viewer_id: uuid.UUID,
+    duo_id: uuid.UUID,
+    *,
+    before: int | None,
+    after: int | None,
+    limit: int,
+) -> MessagesPage:
+    """The newest messages (or those before ``before``, or after ``after``), in order."""
+    match, partner = await member_duo(db, viewer_id, duo_id)
+    query = select(DuoMessage).where(DuoMessage.match_id == match.id, *visible_to(viewer_id))
+    if after is not None:
+        rows = list(
+            (
+                await db.scalars(
+                    query.where(DuoMessage.seq > after).order_by(DuoMessage.seq).limit(limit)
+                )
+            ).all()
+        )
+        has_older = False
+    else:
+        if before is not None:
+            query = query.where(DuoMessage.seq < before)
+        newest_first = list(
+            (await db.scalars(query.order_by(DuoMessage.seq.desc()).limit(limit + 1))).all()
+        )
+        has_older = len(newest_first) > limit
+        rows = list(reversed(newest_first[:limit]))
+    reactions = await _reactions(db, viewer_id, [row.id for row in rows])
+    partner_member = await db.get(DuoMember, (match.id, partner))
+    partner_read = (
+        (partner_member.last_read_seq if partner_member else 0)
+        if await receipts_on(db, viewer_id, partner)
+        else None
+    )
+    return MessagesPage(
+        items=[message_out(cipher, viewer_id, row, reactions[row.id]) for row in rows],
+        has_older=has_older,
+        partner_read_up_to=partner_read,
+    )
+
+
+async def mark_read(
+    db: AsyncSession, viewer_id: uuid.UUID, duo_id: uuid.UUID, up_to_seq: int
+) -> int:
+    """Moves the student's read point forward (never back). Returns where it is."""
+    match, partner = await member_duo(db, viewer_id, duo_id)
+    target = min(up_to_seq, match.message_seq)
+    moved = (
+        await db.execute(
+            update(DuoMember)
+            .where(
+                DuoMember.match_id == match.id,
+                DuoMember.user_id == viewer_id,
+                DuoMember.last_read_seq < target,
+            )
+            .values(last_read_seq=target)
+            .returning(DuoMember.last_read_seq)
+        )
+    ).first()
+    if moved is not None and await receipts_on(db, viewer_id, partner):
+        emit(
+            db,
+            MESSAGE_READ,
+            {"duoId": str(match.id), "readerId": str(viewer_id), "upToSeq": target},
+        )
+    await db.commit()
+    if moved is not None:
+        return target
+    member = await db.get(DuoMember, (match.id, viewer_id))
+    return member.last_read_seq if member else 0
+
+
+async def react(
+    db: AsyncSession,
+    cipher: FieldCipher,
+    viewer_id: uuid.UUID,
+    duo_id: uuid.UUID,
+    message_id: uuid.UUID,
+    emoji: ReactionEmoji | None,
+) -> MessageOut:
+    match, _partner = await member_duo(db, viewer_id, duo_id)
+    message = await db.scalar(
+        select(DuoMessage).where(
+            DuoMessage.id == message_id,
+            DuoMessage.match_id == match.id,
+            *visible_to(viewer_id),
+        )
+    )
+    if message is None:
+        raise message_not_found()
+    reaction: dict[str, Any] = {"message_id": message.id, "user_id": viewer_id}
+    if emoji is None:
+        await db.execute(
+            delete(MessageReaction).where(
+                MessageReaction.message_id == message.id, MessageReaction.user_id == viewer_id
+            )
+        )
+    else:
+        await db.execute(
+            insert(MessageReaction)
+            .values(**reaction, reaction=KIND[emoji])
+            .on_conflict_do_update(
+                index_elements=[MessageReaction.message_id, MessageReaction.user_id],
+                set_={"reaction": KIND[emoji]},
+            )
+        )
+    emit(
+        db,
+        MESSAGE_REACTION,
+        {
+            "duoId": str(match.id),
+            "messageId": str(message.id),
+            "userId": str(viewer_id),
+            "reaction": KIND[emoji].value if emoji else None,
+        },
+    )
+    await db.commit()
+    reactions = await _reactions(db, viewer_id, [message.id])
+    return message_out(cipher, viewer_id, message, reactions[message.id])

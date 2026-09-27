@@ -170,6 +170,49 @@
         "title": "CollegeSummary",
         "type": "object"
       },
+      "ConversationSummary": {
+        "additionalProperties": false,
+        "description": "A Duo's conversation at a glance (Matches, the Duo home). ``lastSeq`` 0: no\nmessages yet. ``unread``: messages from the other member after the student's\nread point.",
+        "properties": {
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastMessage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastSeq": {
+            "title": "Lastseq",
+            "type": "integer"
+          },
+          "partnerReadUpTo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partnerreadupto"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lastSeq",
+          "last",
+          "unread",
+          "partnerReadUpTo"
+        ],
+        "title": "ConversationSummary",
+        "type": "object"
+      },
       "DiscoveryCard": {
         "additionalProperties": false,
         "properties": {
@@ -585,6 +628,9 @@
         "additionalProperties": false,
         "description": "A Duo as its member sees it now (DU1). Later phases add the conversation,\nactivities, rooms and moments. ``version`` changes whenever the shared part\ndoes; the student's own state (``me``) changes only by their own actions.",
         "properties": {
+          "conversation": {
+            "$ref": "#/components/schemas/ConversationSummary"
+          },
           "createdAt": {
             "format": "date-time",
             "title": "Createdat",
@@ -611,7 +657,8 @@
           "createdAt",
           "version",
           "partner",
-          "me"
+          "me",
+          "conversation"
         ],
         "title": "DuoSnapshot",
         "type": "object"
@@ -651,6 +698,35 @@
         ],
         "title": "Identity",
         "type": "string"
+      },
+      "LastMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "from": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "From",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "text",
+          "createdAt"
+        ],
+        "title": "LastMessage",
+        "type": "object"
       },
       "LikeQuotaOut": {
         "additionalProperties": false,
@@ -912,6 +988,9 @@
           "card": {
             "$ref": "#/components/schemas/DiscoveryCard"
           },
+          "conversation": {
+            "$ref": "#/components/schemas/ConversationSummary"
+          },
           "createdAt": {
             "format": "date-time",
             "title": "Createdat",
@@ -935,6 +1014,7 @@
           "createdAt",
           "version",
           "me",
+          "conversation",
           "card"
         ],
         "title": "MatchOut",
@@ -1105,6 +1185,122 @@
           "verifiedAt"
         ],
         "title": "MembershipResponse",
+        "type": "object"
+      },
+      "MessageCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "clientMessageId": {
+            "pattern": "^[A-Za-z0-9_-]{8,64}$",
+            "title": "Clientmessageid",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 2000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clientMessageId",
+          "text"
+        ],
+        "title": "MessageCreate",
+        "type": "object"
+      },
+      "MessageOut": {
+        "additionalProperties": false,
+        "properties": {
+          "clientMessageId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clientmessageid"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "from": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "From",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reactions": {
+            "items": {
+              "$ref": "#/components/schemas/ReactionOut"
+            },
+            "title": "Reactions",
+            "type": "array"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "seq",
+          "from",
+          "text",
+          "createdAt",
+          "reactions",
+          "clientMessageId"
+        ],
+        "title": "MessageOut",
+        "type": "object"
+      },
+      "MessagesPage": {
+        "additionalProperties": false,
+        "description": "Messages in ``seq`` order. ``hasOlder``: there are earlier ones (page with\n``before``). ``partnerReadUpTo``: how far the other member has read, only when\nboth have read receipts on (decision D4); otherwise null.",
+        "properties": {
+          "hasOlder": {
+            "title": "Hasolder",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MessageOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "partnerReadUpTo": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partnerreadupto"
+          }
+        },
+        "required": [
+          "items",
+          "hasOlder",
+          "partnerReadUpTo"
+        ],
+        "title": "MessagesPage",
         "type": "object"
       },
       "OnboardingState": {
@@ -2286,6 +2482,77 @@
         "title": "PublicProfileResponse",
         "type": "object"
       },
+      "ReactionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "emoji": {
+            "enum": [
+              "\u2764\ufe0f",
+              "\ud83d\ude02",
+              "\u2728",
+              "\ud83d\udc4d"
+            ],
+            "title": "Emoji",
+            "type": "string"
+          },
+          "from": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "From",
+            "type": "string"
+          }
+        },
+        "required": [
+          "emoji",
+          "from"
+        ],
+        "title": "ReactionOut",
+        "type": "object"
+      },
+      "ReactionSet": {
+        "additionalProperties": false,
+        "properties": {
+          "emoji": {
+            "anyOf": [
+              {
+                "enum": [
+                  "\u2764\ufe0f",
+                  "\ud83d\ude02",
+                  "\u2728",
+                  "\ud83d\udc4d"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emoji"
+          }
+        },
+        "required": [
+          "emoji"
+        ],
+        "title": "ReactionSet",
+        "type": "object"
+      },
+      "ReadUpTo": {
+        "additionalProperties": false,
+        "properties": {
+          "upToSeq": {
+            "minimum": 0.0,
+            "title": "Uptoseq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "upToSeq"
+        ],
+        "title": "ReadUpTo",
+        "type": "object"
+      },
       "ReadyResponse": {
         "properties": {
           "checks": {
@@ -2317,7 +2584,7 @@
       },
       "ReportCreate": {
         "additionalProperties": false,
-        "description": "A report about a person (``profile``: their profile id) or about a Duo the\nstudent is in (``duo``: the Duo's id; it's about the other person there).\nWhat they write goes to moderators only.",
+        "description": "A report about a person (``profile``: their profile id), about a Duo the\nstudent is in (``duo``: the Duo's id; it's about the other person there), or\nabout a message the other person sent in one of their Duos (``message``: its\nid; it disappears for the reporter). What they write goes to moderators only.",
         "properties": {
           "detail": {
             "default": "",
@@ -2336,7 +2603,8 @@
           "subjectType": {
             "enum": [
               "profile",
-              "duo"
+              "duo",
+              "message"
             ],
             "title": "Subjecttype",
             "type": "string"
@@ -2445,6 +2713,38 @@
           "profileComplete"
         ],
         "title": "SessionUser",
+        "type": "object"
+      },
+      "SettingsOut": {
+        "additionalProperties": false,
+        "properties": {
+          "readReceipts": {
+            "title": "Readreceipts",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "readReceipts"
+        ],
+        "title": "SettingsOut",
+        "type": "object"
+      },
+      "SettingsPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "readReceipts": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Readreceipts"
+          }
+        },
+        "title": "SettingsPatch",
         "type": "object"
       },
       "SharedSignalOut": {
@@ -4815,6 +5115,621 @@
         ]
       }
     },
+    "/v1/duos/{duo_id}/messages": {
+      "get": {
+        "operationId": "get_messages_v1_duos__duo_id__messages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "duo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Duo Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessagesPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The Duo has ended."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Messages in order, a page at a time (MS1)",
+        "tags": [
+          "chat"
+        ]
+      },
+      "post": {
+        "operationId": "post_message_v1_duos__duo_id__messages_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "duo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Duo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "A retry: the message sent the first time"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The Duo has ended."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Send a message; the same clientMessageId again returns the first (MS2)",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/v1/duos/{duo_id}/messages/read": {
+      "post": {
+        "operationId": "post_read_v1_duos__duo_id__messages_read_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "duo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Duo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadUpTo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadUpTo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The Duo has ended."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "The student has read up to this message (MS4); it only moves forward",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/v1/duos/{duo_id}/messages/{message_id}/reaction": {
+      "put": {
+        "operationId": "put_reaction_v1_duos__duo_id__messages__message_id__reaction_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "duo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Duo Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Message Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReactionSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The Duo has ended."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Set or clear the student's reaction on a message (MS3)",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
     "/v1/duos/{duo_id}/seen": {
       "post": {
         "operationId": "post_seen_v1_duos__duo_id__seen_post",
@@ -5995,6 +6910,232 @@
         "summary": "Likes left this period, and when they refill (L3)",
         "tags": [
           "likes"
+        ]
+      }
+    },
+    "/v1/me/settings": {
+      "get": {
+        "operationId": "get_settings_v1_me_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "The student's settings (U2)",
+        "tags": [
+          "me"
+        ]
+      },
+      "patch": {
+        "operationId": "patch_settings_v1_me_settings_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Change some of the student's settings (U2)",
+        "tags": [
+          "me"
         ]
       }
     },

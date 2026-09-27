@@ -1,6 +1,7 @@
 import { ArrowRight, MessageCircle, Sparkles } from "lucide-react";
 import { Photo } from "@/components/ui/Photo";
 import { formatListTime } from "@/lib/date";
+import { lastMessageOf } from "@/lib/duo";
 import { cn } from "@/lib/utils";
 import type { Duo, DuoParticipant } from "@/types";
 
@@ -18,7 +19,7 @@ export function ConversationPreview({
   unread: number;
   onOpen: () => void;
 }) {
-  const last = duo.messages[duo.messages.length - 1];
+  const last = lastMessageOf(duo);
   return (
     <button
       type="button"

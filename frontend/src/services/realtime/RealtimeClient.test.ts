@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PING_MS, RealtimeClient, type RealtimeStatus, type ServerEvent } from "./RealtimeClient";
+import { PING_MS, RealtimeClient, TYPING_EVERY_MS, type RealtimeStatus, type ServerEvent } from "./RealtimeClient";
 
 /** A stand-in for the browser's WebSocket: records what's sent, and lets a test
  * play the server (open, send events, close with a code). */
@@ -119,6 +119,20 @@ describe("RealtimeClient", () => {
       { type: "room:enter", duoId: DUO, room: "games" },
       { type: "duo:join", duoId: DUO },
       { type: "room:enter", duoId: DUO, room: "games" },
+    ]);
+  });
+
+  it("says typing at most every few seconds per Duo", () => {
+    client.start();
+    latest().ready();
+    client.typing(DUO, 0);
+    client.typing(DUO, 1_000); // too soon: not sent
+    client.typing("other-duo", 1_000);
+    client.typing(DUO, TYPING_EVERY_MS);
+    expect(latest().sent).toEqual([
+      { type: "typing", duoId: DUO },
+      { type: "typing", duoId: "other-duo" },
+      { type: "typing", duoId: DUO },
     ]);
   });
 

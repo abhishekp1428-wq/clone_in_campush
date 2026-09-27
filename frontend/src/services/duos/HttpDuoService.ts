@@ -1,6 +1,7 @@
 import { api } from "@/services/api";
 import type { components } from "@/services/api/schema.gen";
 import type { ReportReason } from "@/services/discovery/DiscoveryService";
+import { toConversation } from "@/services/chat/HttpChatService";
 import { toCard } from "@/services/discovery/HttpDiscoveryService";
 import type { DuoId } from "@/types";
 import type { DuoMemberState, DuoService, DuoSnapshot } from "./DuoService";
@@ -29,6 +30,7 @@ export class HttpDuoService implements DuoService {
       version: dto.version,
       partner: toCard(dto.partner),
       me: toMemberState(dto.me),
+      conversation: toConversation(dto.conversation),
     };
   }
 

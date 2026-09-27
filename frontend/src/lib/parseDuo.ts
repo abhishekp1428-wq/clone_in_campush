@@ -19,14 +19,10 @@ import type {
   GuessMeRound,
   HangoutPicks,
   InvitationStatus,
-  Message,
-  MessageReaction,
-  MessageReactionEmoji,
   MomentKind,
   MoviePickRound,
   MusicReactionEmoji,
   PartnerEvent,
-  PendingReply,
   QueueItem,
   SharedMoment,
   TrackReaction,
@@ -44,6 +40,7 @@ import {
   readString,
   readStringList,
 } from "./parse";
+import { EMPTY_CONVERSATION } from "@/state/duo/model";
 
 const RUN_STATUSES: readonly ActivityRunStatus[] = [
   "inProgress",
@@ -52,7 +49,6 @@ const RUN_STATUSES: readonly ActivityRunStatus[] = [
   "completed",
 ];
 const PARTICIPANTS = ["me", "them"] as const;
-const MESSAGE_REACTIONS: readonly MessageReactionEmoji[] = ["❤️", "😂", "✨", "👍"];
 const MUSIC_REACTIONS: readonly MusicReactionEmoji[] = ["♥", "✨", "😂", "🔥"];
 const INVITATION_STATUSES: readonly InvitationStatus[] = [
   "sent",
@@ -69,52 +65,9 @@ const readKind = (value: unknown): ActivityKind | null =>
 
 // ------------------------------------------------------------ conversation
 
-function parseMessageReaction(value: unknown): MessageReaction | null {
-  if (!isRecord(value) || !isOneOf(value.emoji, MESSAGE_REACTIONS) || !isOneOf(value.from, PARTICIPANTS)) {
-    return null;
-  }
-  return { emoji: value.emoji, from: value.from, at: readNumber(value.at, 0) };
-}
-
-function parseMessage(value: unknown): Message | null {
-  if (
-    !isRecord(value) ||
-    !isString(value.id) ||
-    !isOneOf(value.from, PARTICIPANTS) ||
-    !isString(value.text) ||
-    !isFiniteNumber(value.time)
-  ) {
-    return null;
-  }
-  // At most one reaction per person.
-  const reactions = readList(value.reactions, parseMessageReaction).filter(
-    (reaction, i, all) => all.findIndex((other) => other.from === reaction.from) === i,
-  );
-  return {
-    id: value.id,
-    from: value.from,
-    text: value.text,
-    time: value.time,
-    status: readOneOf(value.status, ["sent", "read", "failed"], "sent"),
-    reactions,
-  };
-}
-
 function parseStarter(value: unknown): ConversationStarter | null {
   if (!isRecord(value) || !isString(value.context) || !isString(value.text)) return null;
   return { context: value.context, text: value.text };
-}
-
-function parsePendingReply(value: unknown): PendingReply | null {
-  if (
-    !isRecord(value) ||
-    !isFiniteNumber(value.typingAt) ||
-    !isFiniteNumber(value.dueAt) ||
-    !isString(value.text)
-  ) {
-    return null;
-  }
-  return { typingAt: value.typingAt, dueAt: value.dueAt, text: value.text };
 }
 
 // --------------------------------------------------------------------- runs
@@ -344,10 +297,6 @@ function parsePartnerEvent(value: unknown): PartnerEvent | null {
         : null;
     case "queue_add":
       return isString(value.trackId) ? { type: "queue_add", trackId: value.trackId, dueAt } : null;
-    case "message_reaction":
-      return isString(value.messageId) && isOneOf(value.emoji, MESSAGE_REACTIONS)
-        ? { type: "message_reaction", messageId: value.messageId, emoji: value.emoji, dueAt }
-        : null;
     case "invite": {
       const room = readRoom(value.room);
       return room ? { type: "invite", room, activity: readKind(value.activity), dueAt } : null;
@@ -391,13 +340,14 @@ export function parseDuo(value: unknown): Duo | null {
     status: readOneOf(value.status, ["active", "ended"], "active"),
     endedAt: readNullableNumber(value.endedAt),
     muted: readBoolean(value.muted, false),
-    messages: readList(value.messages, parseMessage),
+    // The conversation is the server's: it's loaded when the chat opens. Messages
+    // saved by earlier builds (with the simulated partner's replies) are dropped.
+    messages: [],
+    conversation: EMPTY_CONVERSATION,
     runs: readList(value.runs, parseRun),
     moments: readList(value.moments, parseMoment),
     starter: parseStarter(value.starter),
     savedPlanRunId: isString(value.savedPlanRunId) ? value.savedPlanRunId : null,
-    pendingReply: parsePendingReply(value.pendingReply),
-    partnerReplies: readNumber(value.partnerReplies, 0),
     music: parseMusic(value.music),
     movie: parseMovie(value.movie),
     invitations: readList(value.invitations, parseInvitation),

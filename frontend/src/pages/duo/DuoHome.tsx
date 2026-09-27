@@ -110,12 +110,8 @@ export default function DuoHome() {
   const [resume] = resumeItems(duo, partner.name, player.playing && player.trackId !== null);
   const incoming = pendingInvitation(duo);
   const sent = [...duo.invitations].reverse().find((inv) => inv.from === "me") ?? null;
-  const typing = duo.pendingReply !== null && clock >= duo.pendingReply.typingAt;
-  const trailingFromThem = (() => {
-    let count = 0;
-    for (let i = duo.messages.length - 1; i >= 0 && duo.messages[i]?.from === "them"; i--) count += 1;
-    return count;
-  })();
+  const typing = app.isPartnerTyping(duo.id);
+  const unreadFromThem = duo.conversation.unread;
   const savedPlan = duo.runs.find(
     (run): run is FirstHangoutRun => run.id === duo.savedPlanRunId && run.kind === "first_hangout",
   );
@@ -238,7 +234,7 @@ export default function DuoHome() {
                 duo={duo}
                 partner={partner}
                 typing={typing}
-                unread={trailingFromThem}
+                unread={unreadFromThem}
                 onOpen={openChat}
               />
             </DuoSection>,

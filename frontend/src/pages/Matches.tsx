@@ -21,6 +21,7 @@ import {
   duoAttention,
   duoSummary,
   lastActivityTitle,
+  lastMessageOf,
   matchSections,
 } from "@/lib/duo";
 import { deriveSharedSignals } from "@/lib/sharedContext";
@@ -449,7 +450,7 @@ function ConversationRow({
   item: DuoItem;
   onOpen: (duo: Duo) => void;
 }) {
-  const last = duo.messages[duo.messages.length - 1];
+  const last = lastMessageOf(duo);
   const unread = duoAttention(duo).unreadMessages > 0 && !duo.muted;
   return (
     <button

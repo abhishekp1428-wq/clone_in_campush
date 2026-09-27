@@ -2,6 +2,7 @@ import { PLAN_IDS } from "@/config/plans";
 import { api } from "@/services/api";
 import type { components } from "@/services/api/schema.gen";
 import { toCard } from "@/services/discovery/HttpDiscoveryService";
+import { toConversation } from "@/services/chat/HttpChatService";
 import { toMemberState } from "@/services/duos/HttpDuoService";
 import type { LikeQuota, PlanId } from "@/types";
 import type { LikeResult, LikesService, ServerMatch } from "./LikesService";
@@ -54,6 +55,7 @@ export class HttpLikesService implements LikesService {
           createdAt: Date.parse(item.createdAt),
           version: item.version,
           me: toMemberState(item.me),
+          conversation: toConversation(item.conversation),
           card: toCard(item.card),
         });
       }

@@ -87,6 +87,17 @@ class ReportSubject(StrEnum):
     PROFILE = "profile"
     # Reported from inside a Duo: the case can reach that Duo's content.
     DUO = "duo"
+    # One message in a Duo (Phase 13).
+    MESSAGE = "message"
+
+
+class MessageReactionKind(StrEnum):
+    """The four reactions on a message, stored as keys (the API speaks the emoji)."""
+
+    HEART = "heart"
+    LAUGH = "laugh"
+    SPARKLES = "sparkles"
+    THUMBS_UP = "thumbs_up"
 
 
 class ReportReason(StrEnum):

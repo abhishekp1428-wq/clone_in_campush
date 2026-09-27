@@ -197,9 +197,16 @@ Most of it is a view of the server:
   server about it (`syncDuo`: `duoService.get`); a 410 ends it here. "Seen" is
   sent a few seconds after the first look (`duoService.markSeen`); mute is saved
   on the server and the switch moves back if that fails.
-- **The social state, still on this device** (per student): what's inside each
-  Duo (its conversation, activity runs, moments, rooms and the simulated
-  partner's pending events) and a few one-time flags.
+- **The conversation is the server's** (`chatService`, Phase 13): `DuoChat`
+  loads it (`openConversation`) and marks it read (`readConversation`); sends
+  are optimistic ("sending" → "sent"/"failed", "tap to retry" resends the same
+  client id); `message:new`, `message:reaction`, `message:read`,
+  `message:removed` and `typing` arrive over the live connection. Matches and
+  the Duo home read each Duo's `conversation` summary (last message, unread).
+  Messages are never saved on the device.
+- **The social state, still on this device** (per student): what else is
+  inside each Duo (activity runs, moments, rooms and the simulated partner's
+  pending events) and a few one-time flags.
 
 Discover's deck isn't in the provider: `useDiscoverDeck` pages the server's
 feed, `useViewedCard` loads one profile for the profile view, and
@@ -454,6 +461,8 @@ interfaces:
 | `duoService`         | `HttpDuoService`         | A Duo's snapshot, seen, mute, and reports made inside it (`/v1/duos`, `/v1/reports`) |
 | `confessionService`  | `LocalConfessionService` | **Local preview**: bundled campus posts plus this device's |
 | `duoPartnerService`  | `MockDuoPartnerService`  | **Local preview**: the simulated other person in a Duo |
+| `chatService`        | `HttpChatService`        | A Duo's conversation: pages, sends, reactions, read (`/v1/duos/{id}/messages`) |
+| `settingsService`    | `HttpSettingsService`    | Settings the server keeps: read receipts (`/v1/me/settings`) |
 | `realtime`           | `RealtimeClient`         | The live connection (`/v1/realtime`): presence, `match:new`, `duo:ended`, `session:revoked` |
 | `duoSync`            | `SocketDuoSync`          | `duo:*` events: this tab's own, and the other person's presence from the server |
 | `musicService`       | `MockMusicService`       | **Local preview**: demo tracks synthesised in the browser |
@@ -610,10 +619,11 @@ These rules keep it that way:
 - **Inside a Duo, the other person is simulated.** A match is real (the
   server's), and so are who is in a Duo, whether it's open, seen, mute and
   presence (Phases 11–12), but what happens inside it runs on this device. The
-  partner's replies, answers, reactions and invitations are `PartnerEvent`s
-  scheduled here and applied by one timer; nothing of that reaches the other
-  student. The Duo's settings say so ("In this preview, {name}'s replies and
-  answers are simulated"). The
+  partner's activity answers, track reactions and invitations are
+  `PartnerEvent`s scheduled here and applied by one timer; nothing of that
+  reaches the other student. The Duo's settings say so ("In this preview,
+  {name}'s answers in activities are simulated"). Chat and presence are real
+  (Phases 12–13). The
   real Duo (realtime, chat, activities) is later work on the server's match id
   (MW-032 in `docs/production/phase-1-10/MANUAL_WORK_REQUIRED.md`, which blocks
   public launch).

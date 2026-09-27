@@ -11,10 +11,10 @@
     python -m app.cli plans revoke --email a@college.edu
     python -m app.cli plans show --email a@college.edu
     python -m app.cli moderation cases [--status open|closed] [--limit 50]
-    python -m app.cli moderation case --id <case id>
+    python -m app.cli moderation case --id <case id> --operator "name"
     python -m app.cli moderation act --case <case id>
         --action dismiss|warn|remove_content|suspend|ban
-        --reason "…" --operator "name" [--content photo:<photo id>]
+        --reason "…" --operator "name" [--content photo:<id> | message:<id>]
     python -m app.cli moderation suspend|ban|restore --email a@college.edu
         --reason "…" --operator "name"
     python -m app.cli outbox failed [--limit 50]
@@ -104,12 +104,17 @@ def _parser() -> argparse.ArgumentParser:
     listing.add_argument("--limit", type=int, default=50)
     one = case_commands.add_parser("case", help="one case: its reports and the reported student")
     one.add_argument("--id", required=True, type=uuid.UUID)
+    one.add_argument(
+        "--operator", required=True, help="who is looking (a reported message is shown)"
+    )
     act = case_commands.add_parser("act", help="decide a case (and close it)")
     act.add_argument("--case", required=True, type=uuid.UUID)
     act.add_argument("--action", required=True, choices=[a.value for a in moderation.CASE_ACTIONS])
     act.add_argument("--reason", required=True)
     act.add_argument("--operator", required=True, help="who is deciding (kept with the decision)")
-    act.add_argument("--content", help="for remove_content: photo:<photo id>")
+    act.add_argument(
+        "--content", help="for remove_content: photo:<photo id> or message:<message id>"
+    )
     for name in ("suspend", "ban", "restore"):
         command = case_commands.add_parser(name, help=f"{name} an account")
         command.add_argument("--email", required=True)
@@ -208,7 +213,12 @@ async def _moderation(args: argparse.Namespace, db: AsyncSession, settings: Sett
             db, status=CaseStatus(args.status), limit=args.limit
         )
     if args.command == "case":
-        return await moderation_admin.show_case(db, case_id=args.id)
+        return await moderation_admin.show_case(
+            db,
+            case_id=args.id,
+            cipher=FieldCipher(settings.field_keyring),
+            operator=args.operator,
+        )
     operator = moderation.Operator(label=args.operator)
     if args.command == "act":
         decision = await moderation.act_on_case(

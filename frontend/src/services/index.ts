@@ -3,6 +3,8 @@
 // replacing a mock with a real provider is a one-line change here.
 import type { AuthService } from "./auth/AuthService";
 import { HttpAuthService } from "./auth/HttpAuthService";
+import type { ChatService } from "./chat/ChatService";
+import { HttpChatService } from "./chat/HttpChatService";
 import type { ConfessionService } from "./confessions/ConfessionService";
 import type { DiscoveryService } from "./discovery/DiscoveryService";
 import { HttpDiscoveryService } from "./discovery/HttpDiscoveryService";
@@ -27,6 +29,8 @@ import { HttpOtpService } from "./otp/HttpOtpService";
 import type { OtpService } from "./otp/OtpService";
 import { HttpProfileService } from "./profiles/HttpProfileService";
 import { RealtimeClient } from "./realtime/RealtimeClient";
+import { HttpSettingsService } from "./settings/HttpSettingsService";
+import type { SettingsService } from "./settings/SettingsService";
 import type { ProfileService } from "./profiles/ProfileService";
 import { HttpUsernameService } from "./username/HttpUsernameService";
 import type { UsernameService } from "./username/UsernameService";
@@ -40,6 +44,10 @@ export const discoveryService: DiscoveryService = new HttpDiscoveryService();
 export const likesService: LikesService = new HttpLikesService();
 /** The Duo each match opens: membership, seen, mute and reports (server). */
 export const duoService: DuoService = new HttpDuoService();
+/** The conversation inside a Duo (server). */
+export const chatService: ChatService = new HttpChatService();
+/** The settings the server keeps (read receipts). */
+export const settingsService: SettingsService = new HttpSettingsService();
 /** The student's own profile and onboarding (server). */
 export const profileService: ProfileService = new HttpProfileService();
 export const usernameService: UsernameService = new HttpUsernameService();

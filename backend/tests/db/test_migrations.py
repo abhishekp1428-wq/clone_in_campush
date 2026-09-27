@@ -41,8 +41,9 @@ async def test_schema_round_trip(migrated_database: str, db_engine: AsyncEngine)
         private_tables = await connection.scalar(
             text("SELECT count(*) FROM pg_tables WHERE schemaname = 'private'")
         )
-    # Phase 11 added duo_members, moderation_cases, moderation_actions, outbox_events.
-    assert public_tables == 30
+    # Phase 11 added duo_members, moderation_cases, moderation_actions, outbox_events;
+    # Phase 13 duo_messages, message_reactions, user_settings.
+    assert public_tables == 33
     assert private_tables == 2
 
 

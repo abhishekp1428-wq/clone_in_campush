@@ -1,9 +1,9 @@
 """Reports (R1) and the moderation cases they open.
 
-A student can report someone on their campus (``profile``) or the other person
-in one of their Duos (``duo``; the case can then reach that Duo's content,
-decision D6). Messages and confessions become subjects when they exist on the
-server (Phases 13 and 17).
+A student can report someone on their campus (``profile``), the other person in
+one of their Duos (``duo``; the case can then reach that Duo's content, decision
+D6), or one message the other person sent them (``message``: it disappears for
+the reporter). Confessions become subjects in Phase 17.
 
 - One report per reporter per subject: reporting again changes nothing.
 - The reported person disappears from the reporter's Discover (BR-29). A report
@@ -23,10 +23,10 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import record_audit
-from app.core.errors import unprocessable
+from app.core.errors import not_found, unprocessable
 from app.core.rate_limit import Limit
 from app.db.enums import CaseStatus, ReportSubject
-from app.db.models import Match, ModerationCase, Report
+from app.db.models import DuoMessage, Match, ModerationCase, Report
 from app.modules.discovery.service import campus_profile
 from app.modules.duos import lifecycle
 from app.modules.duos.service import duo_not_found
@@ -47,6 +47,23 @@ async def _duo_partner(db: AsyncSession, reporter_id: uuid.UUID, duo_id: uuid.UU
     if match is None:
         raise duo_not_found()
     return lifecycle.partner_of(match, reporter_id)
+
+
+async def _message_sender(
+    db: AsyncSession, reporter_id: uuid.UUID, message_id: uuid.UUID
+) -> uuid.UUID:
+    """Who sent a message in one of the reporter's Duos."""
+    sender = await db.scalar(
+        select(DuoMessage.sender_id)
+        .join(Match, Match.id == DuoMessage.match_id)
+        .where(
+            DuoMessage.id == message_id,
+            or_(Match.user_low_id == reporter_id, Match.user_high_id == reporter_id),
+        )
+    )
+    if sender is None:
+        raise not_found("message_not_found", "That message isn't available.")
+    return sender
 
 
 async def _open_case(
@@ -87,6 +104,10 @@ async def file_report(
         subject_id = body.subject_id
         subject_user_id = await _duo_partner(db, reporter_id, body.subject_id)
         target_type = "duo"
+    elif subject is ReportSubject.MESSAGE:
+        subject_id = body.subject_id
+        subject_user_id = await _message_sender(db, reporter_id, body.subject_id)
+        target_type = "message"
     else:
         subject_user_id = await campus_profile(db, college_id, body.subject_id)
         subject_id = subject_user_id

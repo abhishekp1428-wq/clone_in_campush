@@ -17,6 +17,7 @@ import sys
 from contextlib import suppress
 
 from app.core.config import load_settings
+from app.core.crypto import FieldCipher
 from app.core.logging import configure_logging
 from app.db.database import Database
 from app.infra.outbox import OutboxDispatcher
@@ -42,7 +43,9 @@ async def main() -> int:
     redis = RedisProvider(settings)
     dispatcher = OutboxDispatcher(database)
     # Events for students are published to every API instance through Valkey.
-    realtime_publisher.register(dispatcher, redis.client)
+    realtime_publisher.register(
+        dispatcher, redis.client, database, FieldCipher(settings.field_keyring)
+    )
 
     def stop() -> None:
         processor.stop()

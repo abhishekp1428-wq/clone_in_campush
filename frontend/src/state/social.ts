@@ -5,19 +5,19 @@
 // reasoned about (and later tested) without React. AppProvider owns the timers
 // and the partner service and calls into these. Duo-level rules live in
 // state/duo/ (model, activities, rooms, scheduler); this file is their entry point.
-import { newId } from "@/lib/ids";
-import type { PartnerReply } from "@/services/duo/DuoPartnerService";
 import type { DuoMemberState } from "@/services/duos/DuoService";
 import type {
   ConversationStarter,
+  ConversationSummary,
   Duo,
   DuoEvent,
   DuoId,
   Message,
   MessageReactionEmoji,
+  MessageSender,
   ProfileId,
 } from "@/types";
-import { EMPTY_MOVIE, EMPTY_MUSIC, newDuo, schedule } from "./duo/model";
+import { EMPTY_CONVERSATION, EMPTY_MOVIE, EMPTY_MUSIC, newDuo } from "./duo/model";
 import { dueForDuo, nextDueForDuo } from "./duo/scheduler";
 
 export interface SocialFlags {
@@ -158,11 +158,11 @@ export function applyUnmatch(state: SocialState, duoId: DuoId, now: number): Soc
     status: "ended",
     endedAt: now,
     messages: [],
+    conversation: EMPTY_CONVERSATION,
     runs: [],
     moments: [],
     starter: null,
     savedPlanRunId: null,
-    pendingReply: null,
     music: EMPTY_MUSIC,
     movie: EMPTY_MOVIE,
     invitations: [],
@@ -198,93 +198,177 @@ export function applySetStarter(
   );
 }
 
-export interface SendOptions {
-  online: boolean;
-  reply: PartnerReply | null;
-  /** How the partner reacts to this message, if at all. */
-  reaction: (message: Message) => MessageReactionEmoji | null;
+// ------------------------------------------------------------ conversation
+//
+// The conversation is the server's. These keep the loaded part of it (and the
+// viewer's own messages still on their way) in step with what the server says.
+
+/** A message's place: by the server's seq, the viewer's pending ones after. */
+function inOrder(messages: Message[]): Message[] {
+  return [...messages].sort((a, b) => {
+    if (a.seq !== null && b.seq !== null) return a.seq - b.seq;
+    if (a.seq !== null) return -1;
+    if (b.seq !== null) return 1;
+    return a.time - b.time;
+  });
+}
+
+/** Own messages the other person has read show as "read" (only with receipts). */
+function withReadMarks(messages: Message[], partnerReadUpTo: number | null): Message[] {
+  if (partnerReadUpTo === null) return messages;
+  return messages.map((message) =>
+    message.from === "me" && message.seq !== null && message.seq <= partnerReadUpTo && message.status === "sent"
+      ? { ...message, status: "read" }
+      : message,
+  );
+}
+
+function lastOf(messages: Message[]): ConversationSummary["last"] {
+  const last = [...messages].reverse().find((message) => message.seq !== null);
+  return last ? { from: last.from, text: last.text, time: last.time } : null;
+}
+
+/** The server's summary of a Duo's conversation (the matches list, a snapshot). */
+export function withConversation(
+  state: SocialState,
+  duoId: DuoId,
+  summary: ConversationSummary,
+): SocialState {
+  return updateDuo(state, duoId, (duo) => ({
+    ...duo,
+    conversation: summary,
+    messages: withReadMarks(duo.messages, summary.partnerReadUpTo),
+  }));
 }
 
 /**
- * Sends a message. Offline sends are kept as "failed" so they can be retried.
- * When a reply plan is given (and none is already on its way), the partner
- * starts typing and answers after a short delay, and may react to it.
+ * Messages from the server (a page, a send's answer, a live message): each
+ * replaces the copy with the same id, or the viewer's pending copy with the same
+ * client id; the rest are added in order. `partnerReadUpTo`: from a page (undefined
+ * leaves it as it was).
  */
-export function applySendMessage(
+export function withServerMessages(
   state: SocialState,
   duoId: DuoId,
-  text: string,
-  now: number,
-  options: SendOptions,
+  incoming: readonly Message[],
+  partnerReadUpTo?: number | null,
 ): SocialState {
+  if (incoming.length === 0 && partnerReadUpTo === undefined) return state;
   return updateDuo(state, duoId, (duo) => {
-    const message: Message = {
-      id: newId("msg", now),
-      from: "me",
-      text,
-      time: now,
-      status: options.online ? "sent" : "failed",
-      reactions: [],
-    };
-    return withReply(
-      {
-        ...duo,
-        messages: [...duo.messages, message],
-        starter: null,
-        lastActivityAt: now,
-        lastSeenAt: now,
+    let messages = [...duo.messages];
+    for (const message of incoming) {
+      const index = messages.findIndex(
+        (m) => m.id === message.id || (message.clientId !== null && m.clientId === message.clientId),
+      );
+      const kept = index >= 0 ? messages[index] : undefined;
+      // A copy already marked read stays read.
+      const merged: Message = kept?.status === "read" ? { ...message, status: "read" } : message;
+      if (index >= 0) messages[index] = merged;
+      else messages.push(merged);
+    }
+    const readUpTo = partnerReadUpTo === undefined ? duo.conversation.partnerReadUpTo : partnerReadUpTo;
+    messages = withReadMarks(inOrder(messages), readUpTo);
+    const lastSeq = Math.max(duo.conversation.lastSeq, ...messages.map((m) => m.seq ?? 0));
+    const newest = messages.reduce((latest, m) => Math.max(latest, m.time), duo.lastActivityAt);
+    return {
+      ...duo,
+      messages,
+      starter: incoming.some((m) => m.from === "me") ? null : duo.starter,
+      lastActivityAt: newest,
+      conversation: {
+        ...duo.conversation,
+        lastSeq,
+        last: lastOf(messages) ?? duo.conversation.last,
+        partnerReadUpTo: readUpTo,
       },
-      message,
-      now,
-      options,
-    );
+    };
   });
 }
 
-export function applyRetryMessage(
+/** A message from the other person arrived live: one more unread (until the chat reads it). */
+export function withUnreadFromThem(state: SocialState, duoId: DuoId): SocialState {
+  return updateDuo(state, duoId, (duo) => ({
+    ...duo,
+    conversation: { ...duo.conversation, unread: duo.conversation.unread + 1 },
+  }));
+}
+
+/** The viewer's own message, on its way to the server. */
+export function withPendingMessage(
+  state: SocialState,
+  duoId: DuoId,
+  message: Message,
+): SocialState {
+  return updateDuo(state, duoId, (duo) => ({
+    ...duo,
+    messages: inOrder([...duo.messages.filter((m) => m.clientId !== message.clientId), message]),
+    starter: null,
+    lastActivityAt: message.time,
+    lastSeenAt: message.time,
+  }));
+}
+
+/** A message of the viewer's changes state before the server has it ("sending" or "failed"). */
+export function withMessageStatus(
+  state: SocialState,
+  duoId: DuoId,
+  clientId: string,
+  status: "sending" | "failed",
+): SocialState {
+  return updateDuo(state, duoId, (duo) => ({
+    ...duo,
+    messages: duo.messages.map((m) => (m.clientId === clientId && m.seq === null ? { ...m, status } : m)),
+  }));
+}
+
+/** The other person has read the viewer's messages up to `upToSeq`. */
+export function withPartnerRead(state: SocialState, duoId: DuoId, upToSeq: number): SocialState {
+  return updateDuo(state, duoId, (duo) => {
+    const readUpTo = Math.max(duo.conversation.partnerReadUpTo ?? 0, upToSeq);
+    return {
+      ...duo,
+      messages: withReadMarks(duo.messages, readUpTo),
+      conversation: { ...duo.conversation, partnerReadUpTo: readUpTo },
+    };
+  });
+}
+
+/** The viewer has read up to `upToSeq`: what's left unread is what came after. */
+export function withViewerRead(state: SocialState, duoId: DuoId, upToSeq: number): SocialState {
+  return updateDuo(state, duoId, (duo) => {
+    const unread = duo.messages.filter((m) => m.from === "them" && (m.seq ?? 0) > upToSeq).length;
+    return unread === duo.conversation.unread
+      ? duo
+      : { ...duo, conversation: { ...duo.conversation, unread } };
+  });
+}
+
+/** Someone's reaction on a message changed (null: taken back). */
+export function withMessageReaction(
   state: SocialState,
   duoId: DuoId,
   messageId: string,
-  now: number,
-  options: SendOptions,
+  from: MessageSender,
+  emoji: MessageReactionEmoji | null,
+  at: number,
 ): SocialState {
-  if (!options.online) return state;
-  return updateDuo(state, duoId, (duo) => {
-    const message = duo.messages.find((m) => m.id === messageId);
-    if (!message) return duo;
-    const retried: Message = { ...message, status: "sent", time: now };
-    return withReply(
-      {
-        ...duo,
-        messages: duo.messages.map((m) => (m.id === messageId ? retried : m)),
-        lastActivityAt: now,
-      },
-      retried,
-      now,
-      options,
-    );
-  });
+  return updateDuo(state, duoId, (duo) => ({
+    ...duo,
+    messages: duo.messages.map((message) => {
+      if (message.id !== messageId) return message;
+      const others = message.reactions.filter((r) => r.from !== from);
+      return { ...message, reactions: emoji ? [...others, { emoji, from, at }] : others };
+    }),
+  }));
 }
 
-function withReply(duo: Duo, message: Message, now: number, { online, reply, reaction }: SendOptions): Duo {
-  if (!online) return duo;
-  let next = duo;
-  const emoji = reaction(message);
-  if (emoji) {
-    // They react just before their reply lands (or on its own, if they're done replying).
-    const dueAt = reply && !duo.pendingReply ? now + reply.replyAfterMs - 250 : now + 1600;
-    next = schedule(next, { type: "message_reaction", messageId: message.id, emoji, dueAt });
-  }
-  if (!reply || next.pendingReply) return next;
-  return {
-    ...next,
-    pendingReply: {
-      typingAt: now + reply.typingAfterMs,
-      dueAt: now + reply.replyAfterMs,
-      text: reply.text,
-    },
-    partnerReplies: next.partnerReplies + 1,
-  };
+/** A message was taken out of the conversation (a moderator). */
+export function withoutMessage(state: SocialState, duoId: DuoId, messageId: string): SocialState {
+  return updateDuo(state, duoId, (duo) =>
+    duo.messages.some((m) => m.id === messageId)
+      ? { ...duo, messages: duo.messages.filter((m) => m.id !== messageId) }
+      : duo,
+  );
 }
 
 // ---------------------------------------------------------------- scheduler

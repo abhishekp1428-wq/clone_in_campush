@@ -13,8 +13,19 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.enums import CaseStatus, MediaStatus
-from app.db.models import MediaAsset, ModerationAction, ModerationCase, ProfilePhoto, Report, User
+from app.core.audit import record_audit
+from app.core.crypto import FieldCipher
+from app.db.enums import CaseStatus, MediaStatus, ReportSubject
+from app.db.models import (
+    DuoMessage,
+    MediaAsset,
+    ModerationAction,
+    ModerationCase,
+    ProfilePhoto,
+    Report,
+    User,
+)
+from app.modules.chat.summary import decrypt_text
 from app.modules.moderation.actions import ModerationError
 
 
@@ -48,7 +59,15 @@ async def list_cases(db: AsyncSession, *, status: CaseStatus, limit: int) -> str
     return "\n".join(lines) or f"no {status.value} cases"
 
 
-async def show_case(db: AsyncSession, *, case_id: uuid.UUID) -> str:
+async def show_case(
+    db: AsyncSession,
+    *,
+    case_id: uuid.UUID,
+    cipher: FieldCipher | None = None,
+    operator: str | None = None,
+) -> str:
+    """One case. A reported message's text is shown only with the key (``cipher``),
+    and every such view is audited with the operator's name."""
     case = await db.get(ModerationCase, case_id)
     if case is None:
         raise ModerationError("no such case")
@@ -73,6 +92,23 @@ async def show_case(db: AsyncSession, *, case_id: uuid.UUID) -> str:
         )
         if report.detail:
             lines.append(f'    "{report.detail}"')
+    if case.subject_type is ReportSubject.MESSAGE and cipher is not None:
+        message = await db.get(DuoMessage, case.subject_id)
+        if message is not None:
+            lines += [
+                "",
+                f"the reported message (#{message.seq}):",
+                f"  {decrypt_text(cipher, message)}",
+            ]
+            lines.append(f"  remove it with --content message:{message.id}")
+            record_audit(
+                db,
+                "moderation.content_viewed",
+                target_type="message",
+                target_id=message.id,
+                details={"operator": operator or "unknown", "case": str(case.id)},
+            )
+            await db.commit()
     if case.subject_user_id is not None:
         photos = (
             await db.scalars(

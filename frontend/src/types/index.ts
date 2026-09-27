@@ -36,7 +36,7 @@ export type {
   OurQuestionsRun,
   Participant,
   PartnerEvent,
-  PendingReply,
+  ConversationSummary,
   QueueItem,
   SharedMoment,
   SongSwapRun,

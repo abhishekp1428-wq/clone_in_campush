@@ -9,7 +9,8 @@
 //   whether the app is visible) and says it again after every reconnect, so a
 //   reconnect is invisible to screens. What was missed while disconnected is
 //   re-read from REST by whoever listens to `ready`.
-import type { DuoId, DuoPresenceState, DuoRoomId } from "@/types";
+import type { components } from "@/services/api/schema.gen";
+import type { DuoId, DuoPresenceState, DuoRoomId, MessageReactionEmoji, Participant } from "@/types";
 
 export type RealtimeStatus =
   | "idle" // not started (signed out)
@@ -32,7 +33,19 @@ export type ServerEvent =
   | { type: "match:new"; duoId: DuoId; at: string }
   | { type: "duo:ended"; duoId: DuoId; at: string }
   | { type: "session:revoked"; at: string }
-  | { type: "error"; code: string; command: string; duoId?: DuoId; at: string };
+  | { type: "error"; code: string; command: string; duoId?: DuoId; at: string }
+  | { type: "typing"; duoId: DuoId; at: string }
+  | { type: "message:new"; duoId: DuoId; message: components["schemas"]["MessageOut"]; at: string }
+  | {
+      type: "message:reaction";
+      duoId: DuoId;
+      messageId: string;
+      emoji: MessageReactionEmoji | null;
+      from: Participant;
+      at: string;
+    }
+  | { type: "message:read"; duoId: DuoId; upToSeq: number; at: string }
+  | { type: "message:removed"; duoId: DuoId; messageId: string; at: string };
 
 type Command =
   | { type: "ping" }
@@ -40,9 +53,12 @@ type Command =
   | { type: "duo:join"; duoId: DuoId }
   | { type: "duo:leave"; duoId: DuoId }
   | { type: "room:enter"; duoId: DuoId; room: DuoRoomId }
-  | { type: "room:leave"; duoId: DuoId; room: DuoRoomId };
+  | { type: "room:leave"; duoId: DuoId; room: DuoRoomId }
+  | { type: "typing"; duoId: DuoId };
 
 export const PING_MS = 25_000;
+/** "Typing" is said at most this often per Duo (the server drops anything more). */
+export const TYPING_EVERY_MS = 3_000;
 const BACKOFF_MS = [1_000, 2_000, 4_000, 8_000, 15_000, 30_000];
 const CLOSE_UNAUTHORIZED = 4401;
 const CLOSE_FORBIDDEN = 4403;
@@ -64,6 +80,11 @@ const SERVER_EVENTS: ReadonlySet<string> = new Set([
   "duo:ended",
   "session:revoked",
   "error",
+  "typing",
+  "message:new",
+  "message:reaction",
+  "message:read",
+  "message:removed",
 ]);
 
 function isServerEvent(value: unknown): value is ServerEvent {
@@ -96,6 +117,7 @@ export class RealtimeClient {
   private readonly duos = new Set<DuoId>();
   private room: { duoId: DuoId; room: DuoRoomId } | null = null;
   private visible = true;
+  private readonly typedAt = new Map<DuoId, number>();
 
   private readonly options: RealtimeOptions;
 
@@ -164,6 +186,13 @@ export class RealtimeClient {
   leaveRoom(duoId: DuoId, room: DuoRoomId): void {
     if (this.room?.duoId === duoId && this.room.room === room) this.room = null;
     this.send({ type: "room:leave", duoId, room });
+  }
+
+  /** The student is typing in this Duo's chat (said at most every few seconds). */
+  typing(duoId: DuoId, now: number = Date.now()): void {
+    if (now - (this.typedAt.get(duoId) ?? -Infinity) < TYPING_EVERY_MS) return;
+    this.typedAt.set(duoId, now);
+    this.send({ type: "typing", duoId });
   }
 
   setVisible(visible: boolean): void {

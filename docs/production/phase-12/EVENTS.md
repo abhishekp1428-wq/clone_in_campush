@@ -15,6 +15,7 @@ time (ISO 8601) when the thing happened.
 | `duo:leave` | `duoId` | — | leaves the Duo's room; if the student was in one of its rooms, their presence there ends |
 | `room:enter` | `duoId`, `room` (`music`, `movie`, `games`, `questions`, `hangout`, `campus`, `moments`) | the Duo joined on this connection, and the Duo check again | presence becomes `in_activity` in that room, and is sent to the other member |
 | `room:leave` | `duoId`, `room` | — | presence goes back to `online` (or `away`) |
+| `typing` (Phase 13) | `duoId` | the Duo joined, and the Duo check | passes `typing` on to the other member, at most every 3 s; nothing is stored |
 
 A frame outside this protocol closes the connection: malformed JSON, an
 unknown `type` or a missing field (1008), a binary frame (1003), more than
@@ -32,6 +33,11 @@ unknown `type` or a missing field (1008), a binary frame (1003), more than
 | `duo:ended` | `duoId` (never why) | every connection of both members; they also leave the Duo's room | unmatch, block or ban (the outbox event `duo.ended`) | the match's status (database) |
 | `session:revoked` | — | the connections of that session (a logout) or that student (a suspension or ban); they then close with 4401 | the outbox events `session.revoked` and `account.restricted`, or the 60 s re-check | the session (database) |
 | `error` | `code`, `command`, `duoId` | the connection | a command that isn't allowed: `duo_not_found`, `duo_ended`, or `duo_not_joined` (a room entered before joining its Duo) | none |
+| `typing` (Phase 13) | `duoId` | the other member's connections that joined the Duo | they're typing | none |
+| `message:new` (Phase 13) | `duoId`, `message` (as `GET …/messages` shows it to that member) | every connection of both members | a message was sent (the outbox event `message.sent`) | `duo_messages` (encrypted) |
+| `message:reaction` (Phase 13) | `duoId`, `messageId`, `emoji` or null, `from` | both members | a reaction was set or taken back | `message_reactions` |
+| `message:read` (Phase 13) | `duoId`, `upToSeq` | the other member | the member read up to `upToSeq`, with both members' receipts on | `duo_members.last_read_seq` |
+| `message:removed` (Phase 13) | `duoId`, `messageId` | both members | a moderator removed it | `duo_messages.removed_at` |
 
 ## Close codes
 

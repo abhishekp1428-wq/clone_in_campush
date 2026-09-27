@@ -44,7 +44,16 @@ function openersFor(signals: readonly SharedSignal[]): string[] {
 /** The conversation inside a Duo. There is no Messages tab: this lives here. */
 export default function DuoChat() {
   const { duo, signals, partner, me, presence } = useDuoContext();
-  const { sendMessage, retryMessage, setStarter, reactToMessage, clock } = useApp();
+  const {
+    sendMessage,
+    retryMessage,
+    setStarter,
+    reactToMessage,
+    openConversation,
+    readConversation,
+    sendTyping,
+    isPartnerTyping,
+  } = useApp();
   const navigate = useNavigate();
   const reduce = useReducedMotion();
   const back = useBackNavigation(duoPath(duo.id));
@@ -55,7 +64,22 @@ export default function DuoChat() {
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
-  const typing = duo.pendingReply !== null && clock >= duo.pendingReply.typingAt;
+  const typing = isPartnerTyping(duo.id);
+
+  // The conversation is the server's: load it when the chat opens.
+  useEffect(() => {
+    openConversation(duo.id).catch(() => undefined); // offline: what's here stays; a reconnect re-reads
+  }, [duo.id, openConversation]);
+
+  // Whatever arrives while the chat is in front of the student has been read.
+  useEffect(() => {
+    const read = () => {
+      if (document.visibilityState === "visible") readConversation(duo.id);
+    };
+    read();
+    document.addEventListener("visibilitychange", read);
+    return () => document.removeEventListener("visibilitychange", read);
+  }, [duo.id, duo.messages.length, readConversation]);
   const openers = useMemo(() => openersFor(signals), [signals]);
   const lastMine = [...duo.messages].reverse().find((m) => m.from === "me");
 
@@ -249,7 +273,10 @@ export default function DuoChat() {
         <input
           ref={inputRef}
           value={draft}
-          onChange={(event) => setDraft(event.target.value.slice(0, MESSAGE_LIMIT))}
+          onChange={(event) => {
+            setDraft(event.target.value.slice(0, MESSAGE_LIMIT));
+            if (event.target.value.trim()) sendTyping(duo.id);
+          }}
           onKeyDown={handleKey}
           placeholder="Message…"
           aria-label={`Message ${partner.name}`}
@@ -379,7 +406,7 @@ function MessageBubble({
       ) : (
         showReceipt && (
           <span className="mt-1 text-[0.66rem] text-muted-foreground">
-            {message.status === "read" ? "Read" : "Sent"}
+            {message.status === "read" ? "Read" : message.status === "sending" ? "Sending…" : "Sent"}
           </span>
         )
       )}

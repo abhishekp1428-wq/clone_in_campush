@@ -10,7 +10,7 @@ import uuid
 
 from fastapi import APIRouter, Depends
 
-from app.core.deps import SessionDep
+from app.core.deps import FieldCipherDep, SessionDep
 from app.core.errors import PROBLEM_RESPONSES, problem_doc
 from app.core.origin import require_trusted_origin
 from app.modules.auth.deps import RateLimiterDep
@@ -30,9 +30,13 @@ router = APIRouter(
 
 @router.get("/{duo_id}", response_model=DuoSnapshot, summary="The Duo as the student sees it (DU1)")
 async def get_duo(
-    duo_id: uuid.UUID, viewer: ViewerDep, db: SessionDep, urls: MediaUrlsDep
+    duo_id: uuid.UUID,
+    viewer: ViewerDep,
+    db: SessionDep,
+    urls: MediaUrlsDep,
+    cipher: FieldCipherDep,
 ) -> DuoSnapshot:
-    return await service.snapshot(db, urls, viewer, duo_id)
+    return await service.snapshot(db, urls, cipher, viewer, duo_id)
 
 
 @router.post(

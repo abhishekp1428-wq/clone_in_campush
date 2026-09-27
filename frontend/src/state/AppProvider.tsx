@@ -19,6 +19,7 @@ import { UNKNOWN_PRESENCE } from "@/lib/duo";
 import { userProfileFrom } from "@/lib/onboarding";
 import {
   authService,
+  chatService,
   duoPartnerService,
   discoveryService,
   duoService,
@@ -29,18 +30,19 @@ import {
   profileService,
   realtime,
   resetConfessionsDemo,
+  settingsService,
   type RealtimeStatus,
   type OwnProfile,
   type ProfileChanges,
 } from "@/services";
 import { describeError, isApiError, onUnauthorized } from "@/services/api";
+import { toMessage } from "@/services/chat/HttpChatService";
 import {
   isMember,
   type MemberUser,
   type SessionUser,
   type SignInResult,
 } from "@/services/auth/AuthService";
-import type { PartnerReply } from "@/services/duo/DuoPartnerService";
 import { forgetGoogleSelection } from "@/services/google/googleIdentity";
 import { removeAllStudentData, removeRetiredStorage } from "@/services/storage";
 import type {
@@ -58,6 +60,7 @@ import type {
   DuoRoomId,
   GuessMeRound,
   HangoutPicks,
+  Message,
   MessageReactionEmoji,
   MoviePickRound,
   MusicReactionEmoji,
@@ -80,8 +83,6 @@ import {
   applyMarkMomentsSeen,
   applyMarkSeen,
   applyMute,
-  applyRetryMessage,
-  applySendMessage,
   applySetStarter,
   applyUnmatch,
   withServerDuo,
@@ -91,7 +92,15 @@ import {
   resetSocialState,
   updateDuo,
   updateDuoWith,
-  type SendOptions,
+  withConversation,
+  withMessageReaction,
+  withMessageStatus,
+  withoutMessage,
+  withPartnerRead,
+  withPendingMessage,
+  withServerMessages,
+  withUnreadFromThem,
+  withViewerRead,
   type SocialFlags,
   type SocialState,
 } from "./social";
@@ -106,8 +115,8 @@ const PARTNER_INVITE_MS = 9_000;
 const LATER_MS = 15_000;
 /** "Seen" reaches the server at most this often per Duo (the device shows it at once). */
 const SEEN_SYNC_MS = 4_000;
-
-const isOnline = () => (typeof navigator === "undefined" ? true : navigator.onLine);
+/** "typing…" stays up this long after the other person last typed. */
+const PARTNER_TYPING_MS = 6_000;
 
 function duoProfile(state: SocialState, duoId: DuoId): DiscoveryProfile | undefined {
   const duo = findDuo(state, duoId);
@@ -421,10 +430,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     enterSession(null, null);
   }, [enterSession]);
 
-  const updateSettings = useCallback(
-    (patch: Partial<AppSettings>) => setSettings((current) => ({ ...current, ...patch })),
-    [],
-  );
+  const settingsRef = useRef(settings);
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
+
+  /** Read receipts are the server's (they decide what the other person is told); the rest stay here until Phase 18. */
+  const updateSettings = useCallback((patch: Partial<AppSettings>) => {
+    const before = settingsRef.current;
+    setSettings((current) => ({ ...current, ...patch }));
+    if (patch.readReceipts !== undefined && patch.readReceipts !== before.readReceipts) {
+      settingsService.update({ readReceipts: patch.readReceipts }).catch(() => {
+        setSettings((current) => ({ ...current, readReceipts: before.readReceipts }));
+      });
+    }
+  }, []);
 
 
   /** Developer tool: signs out and erases every student's data on this device. */
@@ -442,6 +462,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [commit]);
 
   // ----------------------------------------------------------- discovery
+
+  // Read receipts are the server's: take its word once signed in with a profile.
+  useEffect(() => {
+    if (!profileLoaded) return;
+    let cancelled = false;
+    settingsService.get().then(
+      (saved) => {
+        if (!cancelled) setSettings((current) => ({ ...current, readReceipts: saved.readReceipts }));
+      },
+      () => undefined, // the switch shows what this device last knew
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [profileLoaded, owner]);
 
   // The saved preferences, once the student has a profile (Discover needs one).
   useEffect(() => {
@@ -517,6 +552,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         createdAt: match.createdAt,
         me: match.me,
       });
+      state = withConversation(state, match.matchId, match.conversation);
     }
     const now = Date.now();
     for (const duo of state.duos) {
@@ -634,14 +670,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       try {
         const snapshot = await duoService.get(duoId, signal);
         profileCache.remember(snapshot.partner.profile);
-        commit(
-          withServerDuo(socialRef.current, {
-            duoId,
-            profileId: snapshot.partner.profile.id,
-            createdAt: snapshot.createdAt,
-            me: snapshot.me,
-          }),
-        );
+        const state = withServerDuo(socialRef.current, {
+          duoId,
+          profileId: snapshot.partner.profile.id,
+          createdAt: snapshot.createdAt,
+          me: snapshot.me,
+        });
+        commit(withConversation(state, duoId, snapshot.conversation));
       } catch (error) {
         if (!isApiError(error)) throw error;
         if (error.status === 410) commit(applyUnmatch(socialRef.current, duoId, Date.now()));
@@ -707,39 +742,117 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // -------------------------------------------------------- conversation
 
-  const sendOptions = useCallback((state: SocialState, duoId: DuoId): SendOptions => {
-    const duo = findDuo(state, duoId);
-    const profile = duoProfile(state, duoId);
-    const reply: PartnerReply | null =
-      duo && profile ? duoPartnerService.nextReply(profile, duo.partnerReplies) : null;
-    return {
-      online: isOnline(),
-      reply,
-      reaction: (message) => (profile ? duoPartnerService.messageReaction(profile, message) : null),
+  // The conversation is the server's. The chat loads it; the socket keeps it current.
+  const loadedChats = useRef(new Set<DuoId>());
+  // The newest seq this app has told the server the student read, per Duo.
+  const readSent = useRef(new Map<DuoId, number>());
+  // Duos where the other person is typing right now (from the socket; it fades).
+  const [typingIn, setTypingIn] = useState<ReadonlySet<DuoId>>(() => new Set());
+  const typingTimers = useRef(new Map<DuoId, number>());
+
+  const setTyping = useCallback((duoId: DuoId, typing: boolean) => {
+    window.clearTimeout(typingTimers.current.get(duoId));
+    typingTimers.current.delete(duoId);
+    if (typing) {
+      typingTimers.current.set(
+        duoId,
+        window.setTimeout(() => setTyping(duoId, false), PARTNER_TYPING_MS),
+      );
+    }
+    setTypingIn((current) => {
+      if (current.has(duoId) === typing) return current;
+      const next = new Set(current);
+      if (typing) next.add(duoId);
+      else next.delete(duoId);
+      return next;
+    });
+  }, []);
+  useEffect(() => {
+    const timers = typingTimers.current;
+    return () => {
+      for (const timer of timers.values()) window.clearTimeout(timer);
+      timers.clear();
     };
   }, []);
 
+  /** The chat opened (or the app came back online): the newest messages, or what's new since. */
+  const openConversation = useCallback(
+    async (duoId: DuoId) => {
+      const duo = findDuo(socialRef.current, duoId);
+      const loaded = duo?.messages.reduce((latest, m) => Math.max(latest, m.seq ?? 0), 0) ?? 0;
+      const page = await chatService.page(
+        duoId,
+        loadedChats.current.has(duoId) && loaded > 0 ? { after: loaded } : {},
+      );
+      loadedChats.current.add(duoId);
+      commit(withServerMessages(socialRef.current, duoId, page.messages, page.partnerReadUpTo));
+    },
+    [commit],
+  );
+
+  /** What's loaded in this Duo's chat has been seen (how the other person gets "Read"). */
+  const readConversation = useCallback(
+    (duoId: DuoId) => {
+      const duo = findDuo(socialRef.current, duoId);
+      if (!duo) return;
+      const newest = duo.messages.reduce(
+        (latest, m) => (m.from === "them" ? Math.max(latest, m.seq ?? 0) : latest),
+        0,
+      );
+      commit(withViewerRead(socialRef.current, duoId, newest));
+      if (newest <= (readSent.current.get(duoId) ?? 0)) return;
+      readSent.current.set(duoId, newest);
+      chatService.markRead(duoId, newest).catch(() => readSent.current.delete(duoId));
+    },
+    [commit],
+  );
+
+  /** Sends one message (named by the app, so a retry never makes a second one). */
+  const deliver = useCallback(
+    async (duoId: DuoId, clientId: string, text: string) => {
+      try {
+        const message = await chatService.send(duoId, clientId, text);
+        commit(withServerMessages(socialRef.current, duoId, [message]));
+      } catch (error) {
+        commit(withMessageStatus(socialRef.current, duoId, clientId, "failed"));
+        if (isApiError(error) && error.status === 410) {
+          commit(applyUnmatch(socialRef.current, duoId, Date.now()));
+        }
+      }
+    },
+    [commit],
+  );
+
   const sendMessage = useCallback(
     (duoId: DuoId, text: string) => {
-      const state = socialRef.current;
       const now = Date.now();
-      const next = applySendMessage(state, duoId, text, now, sendOptions(state, duoId));
-      const messages = findDuo(next, duoId)?.messages ?? [];
-      const message = messages[messages.length - 1];
-      commit(
-        next,
-        message ? [{ type: "duo:message_sent", duoId, who: "me", messageId: message.id, at: now }] : [],
-      );
+      const clientId = crypto.randomUUID();
+      const message: Message = {
+        id: clientId,
+        clientId,
+        seq: null,
+        from: "me",
+        text,
+        time: now,
+        status: "sending",
+        reactions: [],
+      };
+      commit(withPendingMessage(socialRef.current, duoId, message), [
+        { type: "duo:message_sent", duoId, who: "me", messageId: clientId, at: now },
+      ]);
+      void deliver(duoId, clientId, text);
     },
-    [commit, sendOptions],
+    [commit, deliver],
   );
 
   const retryMessage = useCallback(
     (duoId: DuoId, messageId: string) => {
-      const state = socialRef.current;
-      commit(applyRetryMessage(state, duoId, messageId, Date.now(), sendOptions(state, duoId)));
+      const message = findDuo(socialRef.current, duoId)?.messages.find((m) => m.id === messageId);
+      if (!message || message.clientId === null || message.seq !== null) return;
+      commit(withMessageStatus(socialRef.current, duoId, message.clientId, "sending"));
+      void deliver(duoId, message.clientId, message.text);
     },
-    [commit, sendOptions],
+    [commit, deliver],
   );
 
   const setStarter = useCallback(
@@ -748,15 +861,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [commit],
   );
 
+  /** Sets the student's reaction (the same emoji again takes it back); saved on the server. */
   const reactToMessage = useCallback(
     (duoId: DuoId, messageId: string, emoji: MessageReactionEmoji) => {
+      const message = findDuo(socialRef.current, duoId)?.messages.find((m) => m.id === messageId);
+      if (!message || message.seq === null) return;
+      const mine = message.reactions.find((reaction) => reaction.from === "me");
+      const next = mine?.emoji === emoji ? null : emoji;
       const now = Date.now();
-      commit(updateDuo(socialRef.current, duoId, (duo) => rooms.reactToMessage(duo, messageId, emoji, now)), [
-        { type: "duo:reaction_added", duoId, who: "me", target: { kind: "message", messageId }, emoji, at: now },
-      ]);
+      commit(
+        withMessageReaction(socialRef.current, duoId, messageId, "me", next, now),
+        next
+          ? [{ type: "duo:reaction_added", duoId, who: "me", target: { kind: "message", messageId }, emoji: next, at: now }]
+          : [],
+      );
+      chatService.react(duoId, messageId, next).then(
+        (saved) => commit(withServerMessages(socialRef.current, duoId, [saved])),
+        () =>
+          commit(
+            withMessageReaction(socialRef.current, duoId, messageId, "me", mine?.emoji ?? null, mine?.at ?? now),
+          ),
+      );
     },
     [commit],
   );
+
+  /** The student is typing in this Duo's chat (the other person sees "typing…"). */
+  const sendTyping = useCallback((duoId: DuoId) => realtime.typing(duoId), []);
+
+  const isPartnerTyping = useCallback((duoId: DuoId) => typingIn.has(duoId), [typingIn]);
 
   // ---------------------------------------------------------- activities
 
@@ -1067,7 +1200,43 @@ export function AppProvider({ children }: { children: ReactNode }) {
         switch (event.type) {
           case "ready":
             readyCount.current += 1;
-            if (readyCount.current > 1) refreshMatches().catch(() => undefined);
+            if (readyCount.current > 1) {
+              refreshMatches().catch(() => undefined);
+              for (const duoId of loadedChats.current) openConversation(duoId).catch(() => undefined);
+            }
+            return;
+          case "message:new": {
+            const message = toMessage(event.message);
+            const known = findDuo(socialRef.current, event.duoId)?.messages.some((m) => m.id === message.id);
+            let state = withServerMessages(socialRef.current, event.duoId, [message]);
+            if (message.from === "them" && !known) {
+              state = withUnreadFromThem(state, event.duoId);
+              setTyping(event.duoId, false);
+            }
+            commit(
+              state,
+              message.from === "them" && !known
+                ? [{ type: "duo:message_sent", duoId: event.duoId, who: "them", messageId: message.id, at: message.time }]
+                : [],
+            );
+            return;
+          }
+          case "message:reaction":
+            commit(
+              withMessageReaction(socialRef.current, event.duoId, event.messageId, event.from, event.emoji, Date.parse(event.at)),
+              event.emoji && event.from === "them"
+                ? [{ type: "duo:reaction_added", duoId: event.duoId, who: "them", target: { kind: "message", messageId: event.messageId }, emoji: event.emoji, at: Date.parse(event.at) }]
+                : [],
+            );
+            return;
+          case "message:read":
+            commit(withPartnerRead(socialRef.current, event.duoId, event.upToSeq));
+            return;
+          case "message:removed":
+            commit(withoutMessage(socialRef.current, event.duoId, event.messageId));
+            return;
+          case "typing":
+            setTyping(event.duoId, true);
             return;
           case "match:new":
             refreshMatches().catch(() => undefined);
@@ -1094,7 +1263,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             return;
         }
       }),
-    [commit, refreshMatches, enterSession],
+    [commit, refreshMatches, enterSession, openConversation, setTyping],
   );
 
   // The server closed the connection saying "sign in": check with a REST call.
@@ -1234,6 +1403,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       unmatch,
       sendMessage,
       retryMessage,
+      openConversation,
+      readConversation,
+      sendTyping,
+      isPartnerTyping,
       setStarter,
       reactToMessage,
       startChoiceGame,
@@ -1304,6 +1477,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       unmatch,
       sendMessage,
       retryMessage,
+      openConversation,
+      readConversation,
+      sendTyping,
+      isPartnerTyping,
       setStarter,
       reactToMessage,
       startChoiceGame,

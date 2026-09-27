@@ -9,6 +9,7 @@ from pydantic import model_validator
 
 from app.core.schemas import ApiModel
 from app.db.models import DuoMember
+from app.modules.chat.schemas import ConversationSummary
 from app.modules.discovery.schemas import DiscoveryCard
 
 
@@ -40,6 +41,7 @@ class DuoSnapshot(ApiModel):
     version: int
     partner: DiscoveryCard
     me: DuoMemberState
+    conversation: ConversationSummary
 
 
 class DuoSeen(ApiModel):

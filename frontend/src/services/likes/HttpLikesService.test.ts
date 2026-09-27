@@ -103,6 +103,14 @@ describe("HttpLikesService", () => {
               me: later
                 ? { lastSeenAt: null, momentsSeenAt: null, muted: false }
                 : { lastSeenAt: "2026-09-25T10:00:00Z", momentsSeenAt: null, muted: true },
+              conversation: later
+                ? { lastSeq: 0, last: null, unread: 0, partnerReadUpTo: null }
+                : {
+                    lastSeq: 4,
+                    last: { from: "them", text: "See you at 5!", createdAt: "2026-09-25T11:00:00Z" },
+                    unread: 2,
+                    partnerReadUpTo: 3,
+                  },
               card: { profile: publicProfile(), signals: [] },
             },
           ],
@@ -126,6 +134,14 @@ describe("HttpLikesService", () => {
       muted: true,
     });
     expect(matches[1]?.me.lastSeenAt).toBeNull();
+    // And the conversation at a glance.
+    expect(matches[0]?.conversation).toEqual({
+      lastSeq: 4,
+      last: { from: "them", text: "See you at 5!", time: Date.parse("2026-09-25T11:00:00Z") },
+      unread: 2,
+      partnerReadUpTo: 3,
+    });
+    expect(matches[1]?.conversation.last).toBeNull();
   });
 
   it("unmatches by match id", async () => {

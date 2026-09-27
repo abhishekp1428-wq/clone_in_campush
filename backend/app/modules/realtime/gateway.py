@@ -66,11 +66,13 @@ from app.modules.realtime.protocol import (
     RATE_MAX_MESSAGES,
     RATE_WINDOW_SECONDS,
     REVALIDATE_SECONDS,
+    TYPING_EVERY_SECONDS,
     DuoJoin,
     DuoLeave,
     Ping,
     RoomEnter,
     RoomLeave,
+    Typing,
     Visibility,
     event,
 )
@@ -134,6 +136,7 @@ class _Session:
         self.redis = app.state.redis.client
         self.presence = PresenceStore(self.redis)
         self._recent: deque[float] = deque()
+        self._typed: dict[uuid.UUID, float] = {}
 
     # --- the connection's life -------------------------------------------------------------------
 
@@ -259,6 +262,8 @@ class _Session:
                 await self._announce([command.duo_id])
         elif isinstance(command, RoomEnter):
             await self._enter(command.duo_id, command.room)
+        elif isinstance(command, Typing):
+            await self._typing(command.duo_id)
         elif isinstance(command, RoomLeave) and conn.room == (command.duo_id, command.room):
             conn.room = None
             await self._store_presence()
@@ -305,6 +310,22 @@ class _Session:
         if before is not None and before[0] != duo_id:
             affected.append(before[0])
         await self._announce(affected)
+
+    async def _typing(self, duo_id: uuid.UUID) -> None:
+        """Passes "typing" on to the other member, at most every few seconds; never stored."""
+        conn = self.connection
+        if duo_id not in conn.duos:
+            return
+        now = time.monotonic()
+        if now - self._typed.get(duo_id, float("-inf")) < TYPING_EVERY_SECONDS:
+            return
+        self._typed[duo_id] = now
+        if await self._allowed(duo_id, "typing") is None:
+            return
+        with suppress(Exception):  # typing is best effort
+            await to_duo(
+                self.redis, duo_id, event("typing", duoId=str(duo_id)), except_user=conn.user_id
+            )
 
     # --- presence and checks ---------------------------------------------------------------------
 

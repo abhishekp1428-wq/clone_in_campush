@@ -114,6 +114,14 @@ export interface AppContextValue {
   unmatch(duoId: DuoId): void;
 
   // Conversation
+  /** The chat opened (or the app reconnected): load the newest messages, or what's new. */
+  openConversation(duoId: DuoId): Promise<void>;
+  /** Everything loaded in this chat has been seen: tell the server (read receipts). */
+  readConversation(duoId: DuoId): void;
+  /** The student is typing (the other person sees "typing…"). */
+  sendTyping(duoId: DuoId): void;
+  /** Whether the other person is typing in this Duo right now. */
+  isPartnerTyping(duoId: DuoId): boolean;
   sendMessage(duoId: DuoId, text: string): void;
   retryMessage(duoId: DuoId, messageId: string): void;
   setStarter(duoId: DuoId, starter: ConversationStarter | null): void;

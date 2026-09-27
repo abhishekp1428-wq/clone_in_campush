@@ -86,7 +86,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         app.state.outbox = OutboxDispatcher(app.state.db)
         # Committed changes students hear about live (match:new, duo:ended, evictions).
-        realtime_publisher.register(app.state.outbox, app.state.redis.client)
+        realtime_publisher.register(
+            app.state.outbox, app.state.redis.client, app.state.db, app.state.field_cipher
+        )
         app.state.realtime = RealtimeHub(settings)
         await app.state.realtime.start()
         workers: list[tuple[asyncio.Task[None], MediaProcessor | OutboxDispatcher]] = []

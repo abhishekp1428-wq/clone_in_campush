@@ -1,6 +1,6 @@
 import type { DiscoveryCard } from "@/services/discovery/DiscoveryService";
 import type { DuoMemberState } from "@/services/duos/DuoService";
-import type { LikeQuota, ProfileId } from "@/types";
+import type { ConversationSummary, LikeQuota, ProfileId } from "@/types";
 
 /** liked: it counts (or already did); matched: they like the student too; noLikes: none left. */
 export type LikeOutcome = "liked" | "matched" | "noLikes";
@@ -21,6 +21,8 @@ export interface ServerMatch {
   version: number;
   /** The student's own state in the Duo: seen and muted. */
   me: DuoMemberState;
+  /** The conversation at a glance: last message, unread, how far the other person has read. */
+  conversation: ConversationSummary;
   card: DiscoveryCard;
 }
 

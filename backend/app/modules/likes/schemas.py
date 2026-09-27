@@ -8,6 +8,7 @@ from typing import Literal
 
 from app.core.schemas import ApiModel
 from app.db.enums import PlanPeriod
+from app.modules.chat.schemas import ConversationSummary
 from app.modules.discovery.schemas import DiscoveryCard, ProfileTarget
 from app.modules.duos.schemas import DuoMemberState
 
@@ -65,6 +66,8 @@ class MatchOut(ApiModel):
     version: int
     # The student's own state in the Duo.
     me: DuoMemberState
+    # The conversation at a glance (last message, unread, how far they've read).
+    conversation: ConversationSummary
     card: DiscoveryCard
 
 

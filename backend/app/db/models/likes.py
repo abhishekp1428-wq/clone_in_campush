@@ -68,6 +68,10 @@ class Match(Base):
     )
     # Bumped by every change a Duo snapshot shows, so a client can tell it's stale.
     version: Mapped[int] = mapped_column(BigInteger, nullable=False, default=1, server_default="1")
+    # The last message seq given out in this Duo (sends take the row's lock).
+    message_seq: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=0, server_default="0"
+    )
     # For moderators only: members are told "ended", never why.
     end_reason: Mapped[MatchEndReason | None] = mapped_column(
         str_enum(MatchEndReason, "match_end_reason")
@@ -94,6 +98,10 @@ class DuoMember(Base):
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     moments_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     muted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # How far they've read the conversation (a message seq; only moves forward).
+    last_read_seq: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=0, server_default="0"
+    )
     created_at: Mapped[datetime] = created_at_column()
     updated_at: Mapped[datetime] = updated_at_column()
 

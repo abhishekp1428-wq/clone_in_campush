@@ -1,5 +1,5 @@
 import type { DiscoveryCard, ReportReason } from "@/services/discovery/DiscoveryService";
-import type { DuoId } from "@/types";
+import type { ConversationSummary, DuoId } from "@/types";
 
 /** The student's own state in a Duo (never shown to the other person). */
 export interface DuoMemberState {
@@ -18,6 +18,7 @@ export interface DuoSnapshot {
   version: number;
   partner: DiscoveryCard;
   me: DuoMemberState;
+  conversation: ConversationSummary;
 }
 
 /**

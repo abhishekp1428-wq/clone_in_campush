@@ -105,7 +105,9 @@ export function parseAppState(stored: unknown): PersistedAppState {
 }
 
 export function saveAppState(userId: string, state: PersistedAppState): void {
-  writeStoredJson(stateKey(userId), state);
+  // The conversation is the server's (and private): it's never written to the device.
+  const duos = state.social.duos.map((duo) => ({ ...duo, messages: [], conversation: undefined }));
+  writeStoredJson(stateKey(userId), { ...state, social: { ...state.social, duos } });
 }
 
 export function clearAppState(userId: string): void {

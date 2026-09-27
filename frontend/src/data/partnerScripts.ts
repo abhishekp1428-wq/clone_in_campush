@@ -10,8 +10,6 @@ export interface PartnerScript {
   pace: PartnerPace;
   /** Written answers (Our Questions and Campus Memories), by question id. */
   answers: Readonly<Partial<Record<string, string>>>;
-  /** Chat replies, used in order; the partner stops replying after the last one. */
-  replies: readonly string[];
   /** Two true things and one that isn't, for Two Truths. */
   twoTruths?: { statements: readonly [string, string, string]; lieIndex: 0 | 1 | 2 };
   /** The room they invite the viewer to once the Duo gets going. */
@@ -38,11 +36,6 @@ export const PARTNER_SCRIPTS: Readonly<Partial<Record<string, PartnerScript>>> =
       "cm-snack": "Bread pakora from the stall by the main gate. Get it hot.",
       "cm-chaos": "A fire drill during the fest rehearsal. Nobody knew which alarm was real.",
     },
-    replies: [
-      "Okay, I like where this is going 😄",
-      "Wait, tell me more. I'm curious now.",
-      "Chai this week? I know the best spot.",
-    ],
     twoTruths: {
       statements: [
         "I've pulled an all-nighter for a photography project.",
@@ -70,11 +63,6 @@ export const PARTNER_SCRIPTS: Readonly<Partial<Record<string, PartnerScript>>> =
       "cm-snack": "Egg rolls from the night canteen. Non-negotiable.",
       "cm-chaos": "The server room flooded two hours before our demo. We demoed from a hotspot.",
     },
-    replies: [
-      "Ha, solid answer.",
-      "Okay, you've got my attention. Go on.",
-      "We should grab food once hackathon week is over.",
-    ],
     twoTruths: {
       statements: [
         "I once coded for 30 hours straight.",
@@ -103,11 +91,6 @@ export const PARTNER_SCRIPTS: Readonly<Partial<Record<string, PartnerScript>>> =
       "cm-snack": "Mango ice candy from the cart near the library.",
       "cm-chaos": "The paint spill before the art show. We called it an 'installation'.",
     },
-    replies: [
-      "Oh, I love that.",
-      "Okay, now I have follow-up questions 🙈",
-      "Sunset walk sometime? I'll show you my spot.",
-    ],
     twoTruths: {
       statements: [
         "I've drawn a portrait of every friend I've made here.",
@@ -135,11 +118,6 @@ export const PARTNER_SCRIPTS: Readonly<Partial<Record<string, PartnerScript>>> =
       "cm-snack": "Masala omelette from the hostel mess. Ask for extra chilli.",
       "cm-chaos": "The whole team missed the bus to a tournament and hitchhiked on a tractor.",
     },
-    replies: [
-      "Haha, fair enough.",
-      "Okay, that's actually a great point.",
-      "Come watch our next match. I'll make it worth it.",
-    ],
     twoTruths: {
       statements: [
         "I've cooked dinner for 30 people at once.",
@@ -168,11 +146,6 @@ export const PARTNER_SCRIPTS: Readonly<Partial<Record<string, PartnerScript>>> =
       "cm-snack": "Pani puri outside the back gate. The uncle knows my order.",
       "cm-chaos": "The sound system died mid-performance, so the whole crowd sang the song.",
     },
-    replies: [
-      "Okay, you're funny. Noted.",
-      "Wait, same!",
-      "Food hunt this weekend? I have a list.",
-    ],
     twoTruths: {
       statements: [
         "I've danced on stage with a sprained ankle.",
@@ -200,11 +173,6 @@ export const PARTNER_SCRIPTS: Readonly<Partial<Record<string, PartnerScript>>> =
       "cm-snack": "Hot chocolate from the vending machine on the third floor. Don't judge.",
       "cm-chaos": "A power cut during a lecture on electricity. The professor kept going.",
     },
-    replies: [
-      "That's a really thoughtful answer.",
-      "I've been thinking about what you said, honestly.",
-      "If the sky's clear this week, the roof has the best view.",
-    ],
     twoTruths: {
       statements: [
         "I can name every constellation visible from campus.",
@@ -232,11 +200,6 @@ export const PARTNER_SCRIPTS: Readonly<Partial<Record<string, PartnerScript>>> =
       "cm-snack": "Sprout chaat from the stall near the sports complex.",
       "cm-chaos": "A monkey stole our shuttlecock mid-match. We lost the point.",
     },
-    replies: [
-      "Haha, respect.",
-      "Okay, that's a green flag.",
-      "Walk after class tomorrow?",
-    ],
     twoTruths: {
       statements: [
         "I've won a badminton final.",
@@ -252,7 +215,6 @@ export const PARTNER_SCRIPTS: Readonly<Partial<Record<string, PartnerScript>>> =
 export const FALLBACK_SCRIPT: PartnerScript = {
   pace: "live",
   answers: {},
-  replies: ["Haha, okay. Tell me more.", "I like that answer."],
 };
 
 /** Used when a script has no answer for a question. */

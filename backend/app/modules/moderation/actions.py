@@ -7,8 +7,8 @@ and why, plus an audit entry, in the same transaction as its effect:
 - **warn**: recorded, and delivered to the student in the app (the
   ``moderation.warned`` event; notifications arrive in Phase 18).
 - **remove content**: ``photo:<asset id>`` takes one photo off the reported
-  student's profile and deletes it (messages and confessions join in Phases 13
-  and 17).
+  student's profile and deletes it; ``message:<message id>`` takes one of their
+  messages out of the Duo for both (confessions join in Phase 17).
 - **suspend**: the student is signed out everywhere and disappears for
   everyone (Discover, matches, Duos) until restored.
 - **ban**: as suspend, and permanently: their Duos end for both.
@@ -36,7 +36,15 @@ from app.db.enums import (
     ReportStatus,
     UserStatus,
 )
-from app.db.models import MediaAsset, ModerationAction, ModerationCase, Report, User, UserSession
+from app.db.models import (
+    DuoMessage,
+    MediaAsset,
+    ModerationAction,
+    ModerationCase,
+    Report,
+    User,
+    UserSession,
+)
 from app.infra.outbox import emit
 from app.infra.storage import ObjectStorage
 from app.modules.duos import lifecycle
@@ -44,6 +52,7 @@ from app.modules.media.service import delete_asset, purge
 from app.modules.profiles.service import refresh_completeness
 
 ACCOUNT_RESTRICTED = "account.restricted"
+MESSAGE_REMOVED = "message.removed"
 MODERATION_WARNED = "moderation.warned"
 REASON_MAX = 500
 CASE_ACTIONS = (
@@ -201,20 +210,39 @@ async def act_on_account(
 # --- cases -----------------------------------------------------------------------------------
 
 
-def _photo_ref(content_ref: str | None) -> uuid.UUID:
+def _content_ref(content_ref: str | None) -> tuple[str, uuid.UUID]:
     kind, _, value = (content_ref or "").partition(":")
     try:
-        if kind != "photo":
+        if kind not in ("photo", "message"):
             raise ValueError(kind)
-        return uuid.UUID(value)
+        return kind, uuid.UUID(value)
     except ValueError as exc:
-        raise ModerationError("say what to remove: --content photo:<photo id>") from exc
+        raise ModerationError(
+            "say what to remove: --content photo:<photo id> or message:<message id>"
+        ) from exc
+
+
+async def _remove_message(db: AsyncSession, sender_id: uuid.UUID, message_id: uuid.UUID) -> str:
+    message = await db.scalar(
+        select(DuoMessage)
+        .where(DuoMessage.id == message_id, DuoMessage.sender_id == sender_id)
+        .with_for_update()
+    )
+    if message is None:
+        raise ModerationError("that message isn't the reported student's")
+    if message.removed_at is None:
+        message.removed_at = datetime.now(UTC)
+        emit(
+            db,
+            MESSAGE_REMOVED,
+            {"duoId": str(message.match_id), "messageId": str(message.id)},
+        )
+    return f"message:{message.id}"
 
 
 async def _remove_photo(
-    db: AsyncSession, owner_id: uuid.UUID, content_ref: str | None
+    db: AsyncSession, owner_id: uuid.UUID, asset_id: uuid.UUID
 ) -> tuple[str, MediaAsset]:
-    asset_id = _photo_ref(content_ref)
     owned = await db.scalar(
         select(MediaAsset.id).where(MediaAsset.id == asset_id, MediaAsset.owner_id == owner_id)
     )
@@ -261,7 +289,11 @@ async def act_on_case(
     elif action is ModerationActionKind.WARN:
         summary = "warned"
     elif action is ModerationActionKind.REMOVE_CONTENT:
-        stored_ref, removed = await _remove_photo(db, target, content_ref)
+        kind, content_id = _content_ref(content_ref)
+        if kind == "message":
+            stored_ref = await _remove_message(db, target, content_id)
+        else:
+            stored_ref, removed = await _remove_photo(db, target, content_id)
         summary = f"removed {stored_ref}"
     else:
         user = await _locked_user(db, target)

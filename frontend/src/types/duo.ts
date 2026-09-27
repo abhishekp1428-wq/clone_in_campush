@@ -58,7 +58,8 @@ export type ActivityStatus = "notStarted" | ActivityRunStatus;
 // ------------------------------------------------------------ conversation
 
 export type MessageSender = Participant;
-export type MessageStatus = "sent" | "read" | "failed";
+/** "sending" until the server has it; "read" once the other person has (if receipts). */
+export type MessageStatus = "sending" | "sent" | "read" | "failed";
 
 /** Reactions anyone can leave on a message. */
 export type MessageReactionEmoji = "❤️" | "😂" | "✨" | "👍";
@@ -70,7 +71,12 @@ export interface MessageReaction {
 }
 
 export interface Message {
+  /** The server's id; while it's being sent, the app's own (`clientId`). */
   id: string;
+  /** The viewer's own messages: the id the app gave it (a retry resends it). */
+  clientId: string | null;
+  /** Its place in the Duo's conversation; null until the server has it. */
+  seq: number | null;
   from: MessageSender;
   text: string;
   /** Epoch ms. */
@@ -88,11 +94,15 @@ export interface ConversationStarter {
   text: string;
 }
 
-/** A simulated partner reply that is on its way. */
-export interface PendingReply {
-  typingAt: number;
-  dueAt: number;
-  text: string;
+/** A Duo's conversation at a glance, as the server last said (Matches, the Duo home). */
+export interface ConversationSummary {
+  /** The Duo's last message seq; 0 = nothing said yet. */
+  lastSeq: number;
+  last: { from: MessageSender; text: string; time: number } | null;
+  /** Messages from the other person the viewer hasn't read. */
+  unread: number;
+  /** How far the other person has read; null when either has read receipts off. */
+  partnerReadUpTo: number | null;
 }
 
 // -------------------------------------------------------------- activities
@@ -337,7 +347,6 @@ export interface DuoPresence {
 export type PartnerEvent =
   | { type: "track_reaction"; trackId: string; emoji: MusicReactionEmoji; dueAt: number }
   | { type: "queue_add"; trackId: string; dueAt: number }
-  | { type: "message_reaction"; messageId: string; emoji: MessageReactionEmoji; dueAt: number }
   | { type: "invite"; room: DuoRoomId; activity: ActivityKind | null; dueAt: number }
   | { type: "invitation_seen"; invitationId: string; dueAt: number }
   | { type: "invitation_response"; invitationId: string; accept: boolean; dueAt: number };
@@ -361,15 +370,15 @@ export interface Duo {
   /** When the viewer unmatched; set only for ended Duos. */
   endedAt: number | null;
   muted: boolean;
+  /** The conversation as loaded from the server (the chat loads it; never saved here). */
   messages: Message[];
   runs: DuoActivityRun[];
   moments: SharedMoment[];
   starter: ConversationStarter | null;
   /** A first-hangout run saved as "our plan". */
   savedPlanRunId: string | null;
-  pendingReply: PendingReply | null;
-  /** Simulated replies sent so far (the mock partner stops after a few). */
-  partnerReplies: number;
+  /** The server's summary of the conversation. */
+  conversation: ConversationSummary;
   music: DuoMusicState;
   movie: DuoMovieState;
   invitations: DuoInvitation[];

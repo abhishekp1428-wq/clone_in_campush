@@ -28,10 +28,15 @@ export default function Privacy() {
           isn't told. When a moderator decides on a report, that decision and its reason are kept.
         </p>
         <p>
-          Two things are still saved only in this browser, on this device, for now: what happens
-          inside your Duos (the conversation, rooms and moments) and your confessions. Logging in
-          on another phone brings everything else back but not those, and clearing this browser's
-          site data erases them.
+          Your Duo conversations are kept on the server too, encrypted, and only the two of you
+          can read them. A moderator sees a message only if one of you reports it. Once a Duo ends,
+          neither of you can open it again.
+        </p>
+        <p>
+          Two things are still saved only in this browser, on this device, for now: the rest of
+          what happens inside your Duos (rooms, activities and moments) and your confessions.
+          Logging in on another phone brings everything else back but not those, and clearing this
+          browser's site data erases them.
         </p>
       </DocSection>
 

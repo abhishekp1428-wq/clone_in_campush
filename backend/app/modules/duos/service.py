@@ -20,10 +20,12 @@ from sqlalchemy import or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.crypto import FieldCipher
 from app.core.errors import AppError, gone, not_found
 from app.core.rate_limit import Limit
 from app.db.enums import MatchStatus
 from app.db.models import DuoMember, Match
+from app.modules.chat.summary import summaries
 from app.modules.discovery.service import Viewer, cards, partner_rows, traits_of
 from app.modules.discovery.shared_context import shared_signals
 from app.modules.duos import lifecycle
@@ -61,7 +63,7 @@ async def member_duo(
 
 
 async def snapshot(
-    db: AsyncSession, urls: MediaUrls, viewer: Viewer, duo_id: uuid.UUID
+    db: AsyncSession, urls: MediaUrls, cipher: FieldCipher, viewer: Viewer, duo_id: uuid.UUID
 ) -> DuoSnapshot:
     match, partner = await member_duo(db, viewer.user_id, duo_id)
     rows = await partner_rows(db, viewer.user_id, [partner])
@@ -74,12 +76,14 @@ async def snapshot(
     if not built:
         raise duo_not_found()
     member = await db.get(DuoMember, (match.id, viewer.user_id))
+    conversation = (await summaries(db, cipher, viewer.user_id, [match]))[match.id]
     return DuoSnapshot(
         id=match.id,
         created_at=match.created_at,
         version=match.version,
         partner=built[0],
         me=DuoMemberState.of(member),
+        conversation=conversation,
     )
 
 
