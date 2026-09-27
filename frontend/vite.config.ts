@@ -10,7 +10,8 @@ export default defineConfig(({ mode }) => {
   // where the CDN routes /v1 to the API).
   const apiTarget = env.DEV_API_TARGET || "http://localhost:8000";
   const proxy = {
-    "/v1": { target: apiTarget, changeOrigin: false },
+    // `ws`: the realtime connection (/v1/realtime) is a WebSocket upgrade.
+    "/v1": { target: apiTarget, changeOrigin: false, ws: true },
     "/health": { target: apiTarget, changeOrigin: false },
   };
 

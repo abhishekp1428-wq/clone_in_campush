@@ -1,7 +1,7 @@
-// Rooms, as pure transitions on one Duo: coming and going (and the partner
-// joining), the Music Room's queue and reactions, the Movie Room's screening,
-// invitations, and reactions on messages. The partner's side is scheduled as
-// PartnerEvents and applied by the scheduler when due.
+// Rooms, as pure transitions on one Duo: coming and going, the Music Room's queue
+// and reactions, the Movie Room's screening, invitations, and reactions on
+// messages. Where the other person is comes from the server (presence); what they
+// still do here is scheduled as PartnerEvents until later phases make it real.
 import { STARTER_QUEUE } from "@/data/music";
 import { songLovedMoment, songLovedStarter, sceneStarter } from "@/lib/activities";
 import { newId } from "@/lib/ids";
@@ -17,42 +17,16 @@ import type {
   QueueItem,
   TrackReaction,
 } from "@/types";
-import { schedule, unschedule, withMoment } from "./model";
+import { schedule, withMoment } from "./model";
 
 /** Invitations wait this long for an answer, then expire. */
 export const INVITATION_TTL_MS = 24 * 60 * 60 * 1000;
 
-// -------------------------------------------------------------- presence
+// ---------------------------------------------------------------- visits
 
-/**
- * The viewer opened a room. A live partner joins shortly after (`joinInMs`);
- * one who answers later isn't around (`joinInMs` null).
- */
-export function enterRoom(duo: Duo, room: DuoRoomId, now: number, joinInMs: number | null): Duo {
-  let next: Duo = { ...duo, roomVisits: { ...duo.roomVisits, [room]: now } };
-  if (joinInMs !== null && next.partnerRoom !== room) {
-    next = unschedule(next, (event) => event.type !== "join_room");
-    next = schedule(next, { type: "join_room", room, dueAt: now + joinInMs });
-  }
-  return next;
-}
-
-/** The viewer left a room; the partner (simulated) leaves with them. */
-export function leaveRoom(duo: Duo, room: DuoRoomId): Duo {
-  let next = unschedule(
-    duo,
-    (event) =>
-      !(event.type === "join_room" && event.room === room) &&
-      !(event.type === "media_follow" && event.media === (room === "movie" ? "movie" : "music")),
-  );
-  if (next.partnerRoom === room) next = { ...next, partnerRoom: null };
-  if (room === "music" && next.music.partnerListening) {
-    next = { ...next, music: { ...next.music, partnerListening: false } };
-  }
-  if (room === "movie" && next.movie.partnerWatching) {
-    next = { ...next, movie: { ...next.movie, partnerWatching: false } };
-  }
-  return next;
+/** The viewer opened a room (for "Continue" and the rooms' order). */
+export function enterRoom(duo: Duo, room: DuoRoomId, now: number): Duo {
+  return { ...duo, roomVisits: { ...duo.roomVisits, [room]: now } };
 }
 
 // ------------------------------------------------------------ Music Room
@@ -178,45 +152,6 @@ export function partnerQueues(duo: Duo, trackId: string, at: number): Duo {
   };
 }
 
-/**
- * The viewer played or paused. A partner who's in the room follows along a
- * moment later; one who likes the song may react to it while it plays.
- */
-export function mediaChanged(
-  duo: Duo,
-  media: "music" | "movie",
-  playing: boolean,
-  now: number,
-  follow: { inMs: number; reaction: { trackId: string; emoji: MusicReactionEmoji; inMs: number } | null } | null,
-): Duo {
-  let next = unschedule(duo, (event) => !(event.type === "media_follow" && event.media === media));
-  const room: DuoRoomId = media === "music" ? "music" : "movie";
-  // They count as in the room once they're on their way there.
-  const joining = next.partnerEvents.some(
-    (event) => event.type === "join_room" && event.room === room,
-  );
-  if (!follow || (next.partnerRoom !== room && !joining)) return next;
-  // If they're still on their way, they follow just after they arrive.
-  const join = next.partnerEvents.find((event) => event.type === "join_room" && event.room === room);
-  const at = Math.max(now + follow.inMs, join ? join.dueAt + 300 : 0);
-  next = schedule(next, { type: "media_follow", media, playing, dueAt: at });
-  const reaction = follow.reaction;
-  if (playing && reaction && !reactionsFor(next, reaction.trackId, "them")) {
-    const pending = next.partnerEvents.some(
-      (event) => event.type === "track_reaction" && event.trackId === reaction.trackId,
-    );
-    if (!pending) {
-      next = schedule(next, {
-        type: "track_reaction",
-        trackId: reaction.trackId,
-        emoji: reaction.emoji,
-        dueAt: now + reaction.inMs,
-      });
-    }
-  }
-  return next;
-}
-
 // ------------------------------------------------------------ Movie Room
 
 export function saveMoviePosition(duo: Duo, positionMs: number): Duo {
@@ -299,8 +234,6 @@ export function respondToInvitation(duo: Duo, invitationId: string, accept: bool
   if (!invitation || invitation.status !== "pending") return duo;
   return {
     ...duo,
-    // Joining puts you in the room they're already in.
-    partnerRoom: accept ? invitation.room : duo.partnerRoom,
     invitations: duo.invitations.map((inv) =>
       inv.id === invitationId
         ? { ...inv, status: accept ? "accepted" : "declined", respondedAt: now }

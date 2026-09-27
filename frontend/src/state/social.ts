@@ -167,7 +167,6 @@ export function applyUnmatch(state: SocialState, duoId: DuoId, now: number): Soc
     movie: EMPTY_MOVIE,
     invitations: [],
     partnerEvents: [],
-    partnerRoom: null,
     roomVisits: {},
   }));
 }

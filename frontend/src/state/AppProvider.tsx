@@ -15,6 +15,7 @@ import {
 } from "@/lib/activities";
 import { stableHash } from "@/lib/hash";
 import { whenIdle } from "@/lib/idle";
+import { UNKNOWN_PRESENCE } from "@/lib/duo";
 import { userProfileFrom } from "@/lib/onboarding";
 import {
   authService,
@@ -26,7 +27,9 @@ import {
   mediaService,
   profileCache,
   profileService,
+  realtime,
   resetConfessionsDemo,
+  type RealtimeStatus,
   type OwnProfile,
   type ProfileChanges,
 } from "@/services";
@@ -51,6 +54,7 @@ import type {
   Duo,
   DuoEvent,
   DuoId,
+  DuoPresence,
   DuoRoomId,
   GuessMeRound,
   HangoutPicks,
@@ -164,6 +168,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const plan = likeQuota?.planId ?? null;
   // Duos whose "seen" is waiting to reach the server (see syncSeen).
   const seenTimers = useRef(new Map<DuoId, number>());
+  // The live connection's state, and where the other person in each Duo is (the server's).
+  const [realtimeStatus, setRealtimeStatus] = useState<RealtimeStatus>(realtime.status);
+  const [presence, setPresence] = useState<Readonly<Record<DuoId, DuoPresence>>>({});
 
   // Social state is read synchronously by actions (a like needs to know at once
   // whether it matched), so it lives in a ref mirrored into React state.
@@ -939,29 +946,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // --------------------------------------------------------------- rooms
 
+  /** The viewer is in a room: recorded here, and told to the other person (presence). */
   const enterRoom = useCallback(
-    (duoId: DuoId, room: DuoRoomId) =>
+    (duoId: DuoId, room: DuoRoomId) => {
+      realtime.enterRoom(duoId, room);
       onDuo(
         duoId,
         (duo, partner, now) => {
-          const live = duoPartnerService.pace(partner) === "live";
-          let next = rooms.enterRoom(duo, room, now, live ? duoPartnerService.joinDelayMs(partner, `${duo.id}:${room}`) : null);
+          let next = rooms.enterRoom(duo, room, now);
           if (room === "music") {
             next = rooms.ensureQueue(next, duoPartnerService.queueReply(partner, []), now);
           }
           return next;
         },
         [{ type: "duo:joined", duoId, who: "me", room, at: Date.now() }],
-      ),
+      );
+    },
     [onDuo],
   );
 
   const leaveRoom = useCallback(
-    (duoId: DuoId, room: DuoRoomId) =>
-      onDuo(duoId, (duo) => rooms.leaveRoom(duo, room), [
-        { type: "duo:left", duoId, who: "me", room, at: Date.now() },
-      ]),
-    [onDuo],
+    (duoId: DuoId, room: DuoRoomId) => {
+      realtime.leaveRoom(duoId, room);
+      duoSync.publish({ type: "duo:left", duoId, who: "me", room, at: Date.now() });
+    },
+    [],
   );
 
   const playQueueItem = useCallback(
@@ -1011,26 +1020,100 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [commit],
   );
 
+  /** The viewer played or paused (the other person follows along once Phase 15 syncs playback). */
   const mediaChanged = useCallback(
-    (duoId: DuoId, media: "music" | "movie", playing: boolean, trackId?: string) => {
-      const now = Date.now();
-      onDuo(
+    (duoId: DuoId, media: "music" | "movie", playing: boolean) => {
+      duoSync.publish({
+        type: playing ? "duo:media_play" : "duo:media_pause",
         duoId,
-        (duo, partner) => {
-          if (duoPartnerService.pace(partner) !== "live") return rooms.mediaChanged(duo, media, playing, now, null);
-          const emoji = media === "music" && trackId ? duoPartnerService.trackReaction(partner, trackId) : null;
-          return rooms.mediaChanged(duo, media, playing, now, {
-            inMs: duoPartnerService.joinDelayMs(partner, `follow:${media}:${playing}`),
-            reaction:
-              emoji && trackId
-                ? { trackId, emoji, inMs: 6_000 + (stableHash(`${partner.id}:${trackId}`) % 3_000) }
-                : null,
-          });
-        },
-        [{ type: playing ? "duo:media_play" : "duo:media_pause", duoId, who: "me", media, at: now }],
-      );
+        who: "me",
+        media,
+        at: Date.now(),
+      });
     },
-    [onDuo],
+    [],
+  );
+
+  // ------------------------------------------------------------ realtime
+
+  // The live connection belongs to a verified student (it needs a college and the
+  // live check), and ends with the session.
+  const liveAllowed = session.status === "signedIn" && session.user.humanVerified;
+  useEffect(() => realtime.onStatus(setRealtimeStatus), []);
+  useEffect(() => {
+    if (!liveAllowed) return;
+    realtime.start();
+    realtime.setVisible(document.visibilityState === "visible");
+    const onVisibility = () => realtime.setVisible(document.visibilityState === "visible");
+    const onOnline = () => realtime.retryNow();
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("online", onOnline);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("online", onOnline);
+      realtime.stop();
+      setPresence({});
+    };
+  }, [liveAllowed, owner]);
+
+  // What the server says live. After a reconnect, what was missed is re-read.
+  const readyCount = useRef(0);
+  useEffect(() => {
+    readyCount.current = 0;
+  }, [owner]);
+  useEffect(
+    () =>
+      realtime.on((event) => {
+        switch (event.type) {
+          case "ready":
+            readyCount.current += 1;
+            if (readyCount.current > 1) refreshMatches().catch(() => undefined);
+            return;
+          case "match:new":
+            refreshMatches().catch(() => undefined);
+            return;
+          case "duo:ended":
+            window.clearTimeout(seenTimers.current.get(event.duoId));
+            seenTimers.current.delete(event.duoId);
+            commit(applyUnmatch(socialRef.current, event.duoId, Date.parse(event.at)));
+            setPresence((current) => {
+              const { [event.duoId]: _ended, ...rest } = current;
+              return rest;
+            });
+            return;
+          case "presence:update":
+            setPresence((current) => ({
+              ...current,
+              [event.duoId]: { state: event.state, room: event.room },
+            }));
+            return;
+          case "session:revoked":
+            if (sessionRef.current.status === "signedIn") enterSession(null, null);
+            return;
+          default:
+            return;
+        }
+      }),
+    [commit, refreshMatches, enterSession],
+  );
+
+  // The server closed the connection saying "sign in": check with a REST call.
+  useEffect(() => {
+    if (realtimeStatus !== "unauthorized") return;
+    authService.currentSession().then(
+      (user) => {
+        if (!user && sessionRef.current.status === "signedIn") enterSession(null, null);
+      },
+      () => undefined,
+    );
+  }, [realtimeStatus, enterSession]);
+
+  const presenceOf = useCallback(
+    (duoId: DuoId): DuoPresence => {
+      const known = presence[duoId] ?? UNKNOWN_PRESENCE;
+      return realtimeStatus === "reconnecting" ? { ...known, reconnecting: true } : known;
+    },
+    [presence, realtimeStatus],
   );
 
   const saveMoviePosition = useCallback(
@@ -1142,6 +1225,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       unblockProfile,
       duos: social.duos,
       clock,
+      realtimeStatus,
+      presenceOf,
       syncDuo,
       markDuoSeen,
       markMomentsSeen,
@@ -1210,6 +1295,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       blockProfile,
       unblockProfile,
       clock,
+      realtimeStatus,
+      presenceOf,
       syncDuo,
       markDuoSeen,
       markMomentsSeen,

@@ -20,9 +20,11 @@ from app.core.config import load_settings
 from app.core.logging import configure_logging
 from app.db.database import Database
 from app.infra.outbox import OutboxDispatcher
+from app.infra.redis import RedisProvider
 from app.infra.storage import ObjectStorage
 from app.modules.media.moderation import build_moderation_provider
 from app.modules.media.worker import MediaProcessor
+from app.modules.realtime import publisher as realtime_publisher
 
 
 async def main() -> int:
@@ -37,7 +39,10 @@ async def main() -> int:
     processor = MediaProcessor(
         database, ObjectStorage(settings), build_moderation_provider(settings), settings
     )
+    redis = RedisProvider(settings)
     dispatcher = OutboxDispatcher(database)
+    # Events for students are published to every API instance through Valkey.
+    realtime_publisher.register(dispatcher, redis.client)
 
     def stop() -> None:
         processor.stop()
@@ -51,6 +56,7 @@ async def main() -> int:
     try:
         await asyncio.gather(processor.run(), dispatcher.run())
     finally:
+        await redis.close()
         await database.dispose()
     return 0
 

@@ -23,6 +23,8 @@ from app.db.enums import UserStatus
 from app.db.models import User, UserSession
 
 _REFRESH_AFTER = timedelta(days=1)
+# Outbox topic: a session ended (logout); its realtime connections close.
+SESSION_REVOKED = "session.revoked"
 
 
 @dataclass(frozen=True)
@@ -87,14 +89,38 @@ async def resolve_session(
     return ResolvedSession(session_id=user_session.id, user=user, refreshed=refreshed)
 
 
-async def revoke_session(db: AsyncSession, token: str) -> uuid.UUID | None:
-    result = await db.execute(
-        update(UserSession)
-        .where(UserSession.token_hash == sha256_hex(token), UserSession.revoked_at.is_(None))
-        .values(revoked_at=datetime.now(UTC))
-        .returning(UserSession.user_id)
-    )
-    return result.scalar_one_or_none()
+@dataclass(frozen=True)
+class RevokedSession:
+    session_id: uuid.UUID
+    user_id: uuid.UUID
+
+
+async def revoke_session(db: AsyncSession, token: str) -> RevokedSession | None:
+    row = (
+        await db.execute(
+            update(UserSession)
+            .where(UserSession.token_hash == sha256_hex(token), UserSession.revoked_at.is_(None))
+            .values(revoked_at=datetime.now(UTC))
+            .returning(UserSession.id, UserSession.user_id)
+        )
+    ).first()
+    return RevokedSession(session_id=row[0], user_id=row[1]) if row else None
+
+
+async def session_is_live(db: AsyncSession, session_id: uuid.UUID) -> bool:
+    """Whether a session (already resolved once, e.g. by a realtime connection) still
+    counts: not revoked or expired, and its account still active."""
+    row = (
+        await db.execute(
+            select(UserSession.revoked_at, UserSession.expires_at, User.status)
+            .join(User, User.id == UserSession.user_id)
+            .where(UserSession.id == session_id)
+        )
+    ).one_or_none()
+    if row is None:
+        return False
+    revoked_at, expires_at, status = row
+    return revoked_at is None and expires_at > datetime.now(UTC) and status is UserStatus.ACTIVE
 
 
 def set_session_cookie(response: Response, token: str, settings: Settings) -> None:

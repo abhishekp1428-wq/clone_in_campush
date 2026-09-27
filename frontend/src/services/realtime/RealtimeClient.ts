@@ -1,0 +1,256 @@
+// The one realtime connection a signed-in app keeps (GET /v1/realtime, a WebSocket).
+// The session cookie authenticates it; nothing secret goes in the URL.
+//
+// - It reconnects on its own (backoff with jitter, sooner when the device comes
+//   back online), except when the server says the student must sign in (4401)
+//   or isn't allowed (4403).
+// - It pings every 25 s (the server closes a silent connection after 75 s).
+// - It remembers what the app asked for (the Duo that's open, the room it's in,
+//   whether the app is visible) and says it again after every reconnect, so a
+//   reconnect is invisible to screens. What was missed while disconnected is
+//   re-read from REST by whoever listens to `ready`.
+import type { DuoId, DuoPresenceState, DuoRoomId } from "@/types";
+
+export type RealtimeStatus =
+  | "idle" // not started (signed out)
+  | "connecting" // the first connection
+  | "open"
+  | "reconnecting" // it dropped; trying again
+  | "unauthorized"; // the server says: sign in again (it won't reconnect)
+
+export type ServerEvent =
+  | { type: "ready"; at: string }
+  | { type: "pong"; at: string }
+  | { type: "duo:joined"; duoId: DuoId; version: number; at: string }
+  | {
+      type: "presence:update";
+      duoId: DuoId;
+      state: DuoPresenceState;
+      room: DuoRoomId | null;
+      at: string;
+    }
+  | { type: "match:new"; duoId: DuoId; at: string }
+  | { type: "duo:ended"; duoId: DuoId; at: string }
+  | { type: "session:revoked"; at: string }
+  | { type: "error"; code: string; command: string; duoId?: DuoId; at: string };
+
+type Command =
+  | { type: "ping" }
+  | { type: "visibility"; visible: boolean }
+  | { type: "duo:join"; duoId: DuoId }
+  | { type: "duo:leave"; duoId: DuoId }
+  | { type: "room:enter"; duoId: DuoId; room: DuoRoomId }
+  | { type: "room:leave"; duoId: DuoId; room: DuoRoomId };
+
+export const PING_MS = 25_000;
+const BACKOFF_MS = [1_000, 2_000, 4_000, 8_000, 15_000, 30_000];
+const CLOSE_UNAUTHORIZED = 4401;
+const CLOSE_FORBIDDEN = 4403;
+
+type SocketFactory = (url: string) => WebSocket;
+
+export interface RealtimeOptions {
+  url?: string;
+  socket?: SocketFactory;
+  random?: () => number;
+}
+
+const SERVER_EVENTS: ReadonlySet<string> = new Set([
+  "ready",
+  "pong",
+  "duo:joined",
+  "presence:update",
+  "match:new",
+  "duo:ended",
+  "session:revoked",
+  "error",
+]);
+
+function isServerEvent(value: unknown): value is ServerEvent {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "type" in value &&
+    typeof value.type === "string" &&
+    SERVER_EVENTS.has(value.type)
+  );
+}
+
+/** The realtime endpoint next to the API (the app's own origin in development). */
+export function realtimeUrl(): string {
+  const api = (import.meta.env.VITE_API_ORIGIN ?? "").replace(/\/+$/, "");
+  const base = api || `${window.location.protocol}//${window.location.host}`;
+  return `${base.replace(/^http/, "ws")}/v1/realtime`;
+}
+
+export class RealtimeClient {
+  private socket: WebSocket | null = null;
+  private wanted = false;
+  private attempt = 0;
+  private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+  private pingTimer: ReturnType<typeof setInterval> | undefined;
+  private currentStatus: RealtimeStatus = "idle";
+  private readonly statusListeners = new Set<(status: RealtimeStatus) => void>();
+  private readonly eventListeners = new Set<(event: ServerEvent) => void>();
+  // What the app asked for, said again after every reconnect.
+  private readonly duos = new Set<DuoId>();
+  private room: { duoId: DuoId; room: DuoRoomId } | null = null;
+  private visible = true;
+
+  private readonly options: RealtimeOptions;
+
+  constructor(options: RealtimeOptions = {}) {
+    this.options = options;
+  }
+
+  get status(): RealtimeStatus {
+    return this.currentStatus;
+  }
+
+  onStatus(listener: (status: RealtimeStatus) => void): () => void {
+    this.statusListeners.add(listener);
+    return () => this.statusListeners.delete(listener);
+  }
+
+  on(listener: (event: ServerEvent) => void): () => void {
+    this.eventListeners.add(listener);
+    return () => this.eventListeners.delete(listener);
+  }
+
+  /** Connects (for a signed-in student). Calling it again is harmless. */
+  start(): void {
+    if (this.wanted) return;
+    this.wanted = true;
+    this.attempt = 0;
+    this.connect("connecting");
+  }
+
+  /** Disconnects for good (signed out). Forgets what was joined. */
+  stop(): void {
+    this.wanted = false;
+    this.duos.clear();
+    this.room = null;
+    clearTimeout(this.reconnectTimer);
+    this.teardown();
+    this.setStatus("idle");
+  }
+
+  /** The device came back online: don't wait for the backoff. */
+  retryNow(): void {
+    if (!this.wanted || this.currentStatus !== "reconnecting") return;
+    clearTimeout(this.reconnectTimer);
+    this.connect("reconnecting");
+  }
+
+  joinDuo(duoId: DuoId): void {
+    this.duos.add(duoId);
+    this.send({ type: "duo:join", duoId });
+    // A room screen may have said where it is before the Duo was joined (React runs a
+    // child's effects first): say it again now that the server will accept it.
+    if (this.room?.duoId === duoId) this.send({ type: "room:enter", ...this.room });
+  }
+
+  leaveDuo(duoId: DuoId): void {
+    this.duos.delete(duoId);
+    if (this.room?.duoId === duoId) this.room = null;
+    this.send({ type: "duo:leave", duoId });
+  }
+
+  enterRoom(duoId: DuoId, room: DuoRoomId): void {
+    this.room = { duoId, room };
+    this.send({ type: "room:enter", duoId, room });
+  }
+
+  leaveRoom(duoId: DuoId, room: DuoRoomId): void {
+    if (this.room?.duoId === duoId && this.room.room === room) this.room = null;
+    this.send({ type: "room:leave", duoId, room });
+  }
+
+  setVisible(visible: boolean): void {
+    if (this.visible === visible) return;
+    this.visible = visible;
+    this.send({ type: "visibility", visible });
+  }
+
+  // ------------------------------------------------------------------ internals
+
+  private connect(status: RealtimeStatus): void {
+    this.teardown();
+    this.setStatus(status);
+    const url = this.options.url ?? realtimeUrl();
+    const socket = this.options.socket ? this.options.socket(url) : new WebSocket(url);
+    this.socket = socket;
+    socket.onmessage = (message: MessageEvent) => {
+      if (typeof message.data !== "string") return;
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(message.data);
+      } catch {
+        return;
+      }
+      if (isServerEvent(parsed)) this.receive(parsed);
+    };
+    socket.onclose = (close: CloseEvent) => {
+      if (this.socket !== socket) return;
+      this.socket = null;
+      clearInterval(this.pingTimer);
+      this.closed(close.code);
+    };
+  }
+
+  private receive(event: ServerEvent): void {
+    if (event.type === "ready") {
+      this.attempt = 0;
+      this.setStatus("open");
+      clearInterval(this.pingTimer);
+      this.pingTimer = setInterval(() => this.send({ type: "ping" }), PING_MS);
+      // Say again what this app had asked for before the (re)connect.
+      if (!this.visible) this.send({ type: "visibility", visible: false });
+      for (const duoId of this.duos) this.send({ type: "duo:join", duoId });
+      if (this.room) this.send({ type: "room:enter", ...this.room });
+    }
+    if (event.type === "error" && event.duoId && event.command === "duo:join") {
+      this.duos.delete(event.duoId);
+    }
+    for (const listener of [...this.eventListeners]) listener(event);
+  }
+
+  private closed(code: number): void {
+    if (!this.wanted) return;
+    if (code === CLOSE_UNAUTHORIZED || code === CLOSE_FORBIDDEN) {
+      this.wanted = false;
+      this.setStatus("unauthorized");
+      return;
+    }
+    const base = BACKOFF_MS[Math.min(this.attempt, BACKOFF_MS.length - 1)] ?? 30_000;
+    const jitter = 0.7 + 0.6 * (this.options.random ?? Math.random)();
+    this.attempt += 1;
+    this.setStatus("reconnecting");
+    this.reconnectTimer = setTimeout(() => this.connect("reconnecting"), Math.round(base * jitter));
+  }
+
+  private send(command: Command): void {
+    if (this.socket && this.socket.readyState === WebSocket.OPEN && this.currentStatus === "open") {
+      this.socket.send(JSON.stringify(command));
+    }
+  }
+
+  private teardown(): void {
+    clearInterval(this.pingTimer);
+    const socket = this.socket;
+    this.socket = null;
+    if (socket) {
+      socket.onmessage = null;
+      socket.onclose = null;
+      if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) {
+        socket.close(1000);
+      }
+    }
+  }
+
+  private setStatus(status: RealtimeStatus): void {
+    if (this.currentStatus === status) return;
+    this.currentStatus = status;
+    for (const listener of [...this.statusListeners]) listener(status);
+  }
+}

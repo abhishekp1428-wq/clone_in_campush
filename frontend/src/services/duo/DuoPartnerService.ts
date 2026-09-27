@@ -41,8 +41,6 @@ export interface PartnerTwoTruths {
 export interface DuoPartnerService {
   /** "live" partners respond within a couple of seconds; "later" ones after a while. */
   pace(profile: DiscoveryProfile): PartnerPace;
-  /** How long a live partner takes to join a room with the viewer (ms). */
-  joinDelayMs(profile: DiscoveryProfile, seed: string): number;
   /** How long a live partner takes over a choice before it's revealed (ms). */
   thinkingMs(profile: DiscoveryProfile, seed: string): number;
 

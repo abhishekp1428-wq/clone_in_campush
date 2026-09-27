@@ -281,13 +281,11 @@ export function lastActivityTitle(duo: Duo): string | null {
  * stored: someone who replies within seconds is "online"; one who answers
  * later is "away"; anyone who joined you in a room is "in activity" there.
  */
-export function partnerPresence(duo: Duo, pace: "live" | "later"): DuoPresence {
-  if (duo.status !== "active") return { state: "offline", room: null };
-  if (duo.partnerRoom) return { state: "in_activity", room: duo.partnerRoom };
-  return { state: pace === "live" ? "online" : "away", room: null };
-}
+/** Not heard from the server (yet): offline. */
+export const UNKNOWN_PRESENCE: DuoPresence = { state: "offline", room: null };
 
 export function presenceLine(presence: DuoPresence, name: string): string {
+  if (presence.reconnecting) return "Reconnecting…";
   switch (presence.state) {
     case "in_activity":
       return presence.room ? `${name} is in the ${ROOMS[presence.room].title}` : `${name} is here`;

@@ -41,6 +41,8 @@ from app.modules.health.router import router as health_router
 from app.modules.media.moderation import build_moderation_provider
 from app.modules.media.service import MediaUrls
 from app.modules.media.worker import MediaProcessor
+from app.modules.realtime import publisher as realtime_publisher
+from app.modules.realtime.hub import RealtimeHub
 from app.modules.verification.providers import build_liveness_provider
 
 log = get_logger(__name__)
@@ -83,6 +85,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             settings,
         )
         app.state.outbox = OutboxDispatcher(app.state.db)
+        # Committed changes students hear about live (match:new, duo:ended, evictions).
+        realtime_publisher.register(app.state.outbox, app.state.redis.client)
+        app.state.realtime = RealtimeHub(settings)
+        await app.state.realtime.start()
         workers: list[tuple[asyncio.Task[None], MediaProcessor | OutboxDispatcher]] = []
         if settings.media_worker == "embedded":
             processor = app.state.media_processor
@@ -95,6 +101,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             yield
         finally:
             log.info("shutdown_started")
+            # Open sockets close first (1001: the app reconnects to another instance).
+            await app.state.realtime.stop()
             # Let a photo or event in progress finish; its job is retried if it can't.
             for _task, runner in workers:
                 runner.stop()

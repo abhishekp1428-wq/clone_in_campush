@@ -16,6 +16,7 @@ from app.core.errors import PROBLEM_RESPONSES, not_found
 from app.core.origin import require_trusted_origin
 from app.core.rate_limit import Limit
 from app.db.models import College, Profile, User
+from app.infra.outbox import emit
 from app.modules.auth.deps import IpHashDep, OptionalUserDep, RateLimiterDep
 from app.modules.auth.google import GoogleTokenVerifier, sign_in_with_google
 from app.modules.auth.otp import IssuedChallenge, OtpService
@@ -30,6 +31,7 @@ from app.modules.auth.schemas import (
     VerifyEmailRequest,
 )
 from app.modules.auth.sessions import (
+    SESSION_REVOKED,
     clear_session_cookie,
     create_session,
     revoke_session,
@@ -181,9 +183,15 @@ async def logout(
 ) -> Response:
     token = request.cookies.get(settings.session_cookie_name)
     if token:
-        user_id = await revoke_session(db, token)
-        if user_id is not None:
-            record_audit(db, "auth.signed_out", actor_user_id=user_id, ip_hash=ip_hash)
+        revoked = await revoke_session(db, token)
+        if revoked is not None:
+            record_audit(db, "auth.signed_out", actor_user_id=revoked.user_id, ip_hash=ip_hash)
+            # This browser's live connections close too (the realtime gateway).
+            emit(
+                db,
+                SESSION_REVOKED,
+                {"sessionId": str(revoked.session_id), "userId": str(revoked.user_id)},
+            )
         await db.commit()
     response = Response(status_code=status.HTTP_204_NO_CONTENT)
     clear_session_cookie(response, settings)

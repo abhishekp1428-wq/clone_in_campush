@@ -57,7 +57,6 @@ export function newDuo(id: DuoId, profileId: ProfileId, now: number): Duo {
     movie: EMPTY_MOVIE,
     invitations: [],
     partnerEvents: [],
-    partnerRoom: null,
     roomVisits: {},
   };
 }

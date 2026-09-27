@@ -357,11 +357,21 @@ it an icon and a screen in `DuoRoom.tsx`.
 The other person in a Duo is simulated by `MockDuoPartnerService`: choices lean
 on their own profile answers, "later" partners answer activities after a delay
 (so waiting and reveal states can be seen), and chat replies stop after a few.
-They also join you in rooms, follow what's playing, react to tracks, add to the
-queue and invite you somewhere — each as a `PartnerEvent` queued on the Duo with
-a due time, applied by the one scheduler in `AppProvider`. Every commit
-publishes `duo:*` events through `duoSync` (`LocalDuoSync` today), which is
-where a real-time transport would attach.
+They also react to tracks, add to the queue and invite you somewhere, each as a
+`PartnerEvent` queued on the Duo with a due time, applied by the one scheduler in
+`AppProvider`. Where they *are* is not simulated any more: presence is the
+server's (below). Every commit publishes `duo:*` events through `duoSync`
+(`SocketDuoSync`), which also turns the other person's presence from the server
+into `duo:joined` / `duo:left`.
+
+**The live connection** (`services/realtime/RealtimeClient.ts`, one WebSocket to
+`/v1/realtime` per signed-in, verified student; protocol in
+`docs/production/phase-12/EVENTS.md`): it reconnects with backoff, pings every
+25 s, reports visibility, and re-joins the open Duo and room after every
+reconnect. `AppProvider` keeps each Duo's presence from `presence:update`
+(`presenceOf`; "Reconnecting…" while the socket is down), re-reads the matches
+on `match:new` and after a reconnect, ends a Duo on `duo:ended`, and signs out on
+`session:revoked`. `DuoLayout` joins the Duo's live room while it's open.
 
 **Shared moments** are only recorded for things that actually happened together
 (a reveal, both loving the same song, a film chosen, a plan agreed) — never for
@@ -444,7 +454,8 @@ interfaces:
 | `duoService`         | `HttpDuoService`         | A Duo's snapshot, seen, mute, and reports made inside it (`/v1/duos`, `/v1/reports`) |
 | `confessionService`  | `LocalConfessionService` | **Local preview**: bundled campus posts plus this device's |
 | `duoPartnerService`  | `MockDuoPartnerService`  | **Local preview**: the simulated other person in a Duo |
-| `duoSync`            | `LocalDuoSync`           | **Local preview**: `duo:*` events in this tab only |
+| `realtime`           | `RealtimeClient`         | The live connection (`/v1/realtime`): presence, `match:new`, `duo:ended`, `session:revoked` |
+| `duoSync`            | `SocketDuoSync`          | `duo:*` events: this tab's own, and the other person's presence from the server |
 | `musicService`       | `MockMusicService`       | **Local preview**: demo tracks synthesised in the browser |
 | `movieService`       | `MockMovieService`       | **Local preview**: demo screenings drawn in the browser |
 
@@ -597,11 +608,12 @@ These rules keep it that way:
 ## What is still local, and known issues
 
 - **Inside a Duo, the other person is simulated.** A match is real (the
-  server's), but the Duo it opens runs on this device. The partner's joins,
-  replies, answers, reactions and invitations are `PartnerEvent`s scheduled here
-  and applied by one timer, and `LocalDuoSync` publishes `duo:*` events inside
-  this tab only. Nothing reaches the other student. The Duo's settings say so
-  ("In this preview, {name}'s replies, answers and presence are simulated"). The
+  server's), and so are who is in a Duo, whether it's open, seen, mute and
+  presence (Phases 11–12), but what happens inside it runs on this device. The
+  partner's replies, answers, reactions and invitations are `PartnerEvent`s
+  scheduled here and applied by one timer; nothing of that reaches the other
+  student. The Duo's settings say so ("In this preview, {name}'s replies and
+  answers are simulated"). The
   real Duo (realtime, chat, activities) is later work on the server's match id
   (MW-032 in `docs/production/phase-1-10/MANUAL_WORK_REQUIRED.md`, which blocks
   public launch).

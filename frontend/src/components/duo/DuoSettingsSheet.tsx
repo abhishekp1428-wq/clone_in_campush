@@ -73,8 +73,8 @@ export function DuoSettingsSheet({
             </Row>
           </div>
           <p className="px-1 text-center text-[0.72rem] leading-relaxed text-muted-foreground">
-            Everything in this Duo stays between you two. In this preview, {name}'s replies,
-            answers and presence are simulated.
+            Everything in this Duo stays between you two. In this preview, {name}'s replies
+            and answers are simulated.
           </p>
         </div>
       )}

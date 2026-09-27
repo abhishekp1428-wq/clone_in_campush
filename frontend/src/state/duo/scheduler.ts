@@ -80,21 +80,6 @@ function answerRuns(duo: Duo, now: number, events: DuoEvent[]): Duo {
 function applyPartnerEvent(duo: Duo, event: PartnerEvent, events: DuoEvent[]): Duo {
   const at = event.dueAt;
   switch (event.type) {
-    case "join_room":
-      events.push({ type: "duo:joined", duoId: duo.id, who: "them", room: event.room, at });
-      return { ...duo, partnerRoom: event.room };
-    case "media_follow": {
-      events.push({
-        type: event.playing ? "duo:media_play" : "duo:media_pause",
-        duoId: duo.id,
-        who: "them",
-        media: event.media,
-        at,
-      });
-      return event.media === "music"
-        ? { ...duo, music: { ...duo.music, partnerListening: event.playing } }
-        : { ...duo, movie: { ...duo.movie, partnerWatching: event.playing } };
-    }
     case "track_reaction":
       events.push({
         type: "duo:reaction_added",
@@ -160,7 +145,6 @@ function applyPartnerEvent(duo: Duo, event: PartnerEvent, events: DuoEvent[]): D
       return {
         ...duo,
         lastActivityAt: at,
-        partnerRoom: event.accept ? invitation.room : duo.partnerRoom,
         invitations: duo.invitations.map((inv) =>
           inv.id === invitation.id
             ? { ...inv, status: event.accept ? "accepted" : "declined", respondedAt: at }

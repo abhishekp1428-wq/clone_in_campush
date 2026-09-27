@@ -42,8 +42,6 @@ const LIVE_TYPING_MS: readonly [number, number] = [550, 900];
 const LIVE_REPLY_MS: readonly [number, number] = [1300, 1800];
 const LATER_TYPING_MS = 6_000;
 const LATER_REPLY_MS = 9_000;
-/** Room joins and activity answers from live partners. */
-const JOIN_MS: readonly [number, number] = [700, 1500];
 const THINK_MS: readonly [number, number] = [1000, 2500];
 /** Bingo marks a partner makes: never too few to be fun, never all of them. */
 const BINGO_MARKS: readonly [number, number] = [4, 6];
@@ -143,10 +141,6 @@ function scriptFor(profile: DiscoveryProfile): PartnerScript {
 export class MockDuoPartnerService implements DuoPartnerService {
   pace(profile: DiscoveryProfile): PartnerPace {
     return scriptFor(profile).pace;
-  }
-
-  joinDelayMs(profile: DiscoveryProfile, seed: string): number {
-    return between(JOIN_MS, `join:${profile.id}:${seed}`);
   }
 
   thinkingMs(profile: DiscoveryProfile, seed: string): number {

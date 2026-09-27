@@ -1,0 +1,240 @@
+"""The realtime hub: this instance's connections, and fan-out between instances.
+
+Every API instance subscribes to one Valkey pub/sub channel. Anything that must
+reach students (an outbox event, a presence change) is **published** to it as an
+envelope naming its audience, and every instance delivers it to its own
+matching connections:
+
+- ``{"kind": "event", "users": [...], "event": {...}}``: every connection of
+  those students;
+- ``{"kind": "event", "duo": id, "except": user, "event": {...}}``: every
+  connection that joined that Duo, except the student it's about;
+- ``{"kind": "leave_duo", "duo": id}``: connections leave that Duo's room (it ended);
+- ``{"kind": "evict", "users": [...]}`` / ``{"kind": "evict", "session": id}``:
+  those connections get ``session:revoked`` and close with 4401.
+
+Pub/sub doesn't keep messages: a connection that misses one (it was
+reconnecting) catches up from REST after it reconnects. Nothing depends on the
+socket for correctness. One channel for everything is enough at campus scale;
+per-room channels are the next step if it isn't.
+
+Each connection has a bounded outbound queue; one that falls too far behind is
+closed (1013) rather than buffered without limit.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import uuid
+from collections import defaultdict
+from contextlib import suppress
+from dataclasses import dataclass, field
+from typing import Any
+
+from redis.asyncio import Redis
+from redis.exceptions import RedisError
+
+from app.core.config import Settings
+from app.core.logging import get_logger
+from app.modules.realtime.protocol import (
+    CLOSE_GOING_AWAY,
+    CLOSE_TRY_LATER,
+    CLOSE_UNAUTHORIZED,
+    OUTBOUND_QUEUE,
+    event,
+)
+
+log = get_logger(__name__)
+
+CHANNEL = "campus-crush:realtime"
+RESUBSCRIBE_SECONDS = 2.0
+
+
+# --- publishing (any process: the API, the worker) ----------------------------------------------
+
+
+async def publish(redis: Redis, envelope: dict[str, Any]) -> None:
+    """Sends an envelope to every instance. Raises if Valkey can't be reached, so an
+    outbox handler is retried."""
+    await redis.publish(CHANNEL, json.dumps(envelope, separators=(",", ":")))
+
+
+async def to_users(redis: Redis, users: list[uuid.UUID], message: dict[str, Any]) -> None:
+    await publish(redis, {"kind": "event", "users": [str(u) for u in users], "event": message})
+
+
+async def to_duo(
+    redis: Redis, duo_id: uuid.UUID, message: dict[str, Any], *, except_user: uuid.UUID | None
+) -> None:
+    await publish(
+        redis,
+        {
+            "kind": "event",
+            "duo": str(duo_id),
+            "except": str(except_user) if except_user else None,
+            "event": message,
+        },
+    )
+
+
+# --- connections on this instance ---------------------------------------------------------------
+
+
+@dataclass(eq=False)
+class Connection:
+    """One open socket. Its own tasks write to the socket; anything else enqueues."""
+
+    user_id: uuid.UUID
+    session_id: uuid.UUID
+    id: str = field(default_factory=lambda: uuid.uuid4().hex)
+    outbound: asyncio.Queue[dict[str, Any]] = field(
+        default_factory=lambda: asyncio.Queue(maxsize=OUTBOUND_QUEUE)
+    )
+    duos: set[uuid.UUID] = field(default_factory=set)
+    room: tuple[uuid.UUID, str] | None = None
+    visible: bool = True
+    close_code: int | None = None
+    closing: asyncio.Event = field(default_factory=asyncio.Event)
+
+    def send(self, message: dict[str, Any]) -> None:
+        if self.closing.is_set():
+            return
+        try:
+            self.outbound.put_nowait(message)
+        except asyncio.QueueFull:
+            # Too far behind: what's queued is dropped and it reconnects and resyncs.
+            log.warning("realtime_slow_consumer", connection=self.id)
+            while not self.outbound.empty():
+                self.outbound.get_nowait()
+            self.close(CLOSE_TRY_LATER)
+
+    def close(self, code: int) -> None:
+        """Asks the connection to close once what's queued is sent."""
+        if not self.closing.is_set():
+            self.close_code = code
+            self.closing.set()
+
+    def leave_duo(self, duo_id: uuid.UUID) -> bool:
+        """Leaves a Duo's room; True if it was in it."""
+        if duo_id not in self.duos:
+            return False
+        self.duos.discard(duo_id)
+        if self.room and self.room[0] == duo_id:
+            self.room = None
+        return True
+
+
+class RealtimeHub:
+    def __init__(self, settings: Settings) -> None:
+        # Pub/sub blocks on reads, so it gets its own connection without a read timeout.
+        self._client = Redis.from_url(
+            settings.redis_url.get_secret_value(),
+            socket_connect_timeout=settings.redis_timeout_seconds,
+            socket_timeout=None,
+            health_check_interval=30,
+        )
+        self._by_user: dict[uuid.UUID, set[Connection]] = defaultdict(set)
+        self._listener: asyncio.Task[None] | None = None
+        self._subscribed = asyncio.Event()
+
+    def add(self, connection: Connection) -> None:
+        self._by_user[connection.user_id].add(connection)
+
+    def remove(self, connection: Connection) -> None:
+        connections = self._by_user.get(connection.user_id)
+        if connections is not None:
+            connections.discard(connection)
+            if not connections:
+                del self._by_user[connection.user_id]
+
+    def count(self, user_id: uuid.UUID) -> int:
+        return len(self._by_user.get(user_id, ()))
+
+    def connections(self) -> list[Connection]:
+        return [c for connections in self._by_user.values() for c in connections]
+
+    def deliver(self, envelope: dict[str, Any]) -> None:
+        """Delivers one envelope to this instance's matching connections."""
+        kind = envelope.get("kind")
+        if kind == "event":
+            message = envelope.get("event")
+            if not isinstance(message, dict):
+                return
+            if "users" in envelope:
+                for user in _ids(envelope["users"]):
+                    for connection in list(self._by_user.get(user, ())):
+                        connection.send(message)
+            elif "duo" in envelope:
+                duo = _id(envelope["duo"])
+                skip = _id(envelope.get("except"))
+                for connection in self.connections():
+                    if duo in connection.duos and connection.user_id != skip:
+                        connection.send(message)
+        elif kind == "leave_duo":
+            duo = _id(envelope.get("duo"))
+            if duo is not None:
+                for connection in self.connections():
+                    connection.leave_duo(duo)
+        elif kind == "evict":
+            session = _id(envelope.get("session"))
+            users = set(_ids(envelope.get("users", [])))
+            for connection in self.connections():
+                if connection.user_id in users or connection.session_id == session:
+                    connection.send(event("session:revoked"))
+                    connection.close(CLOSE_UNAUTHORIZED)
+
+    # --- the subscription ------------------------------------------------------------------------
+
+    async def start(self) -> None:
+        self._listener = asyncio.create_task(self._listen())
+
+    async def wait_subscribed(self) -> None:
+        """Returns once this instance receives what's published (startup, tests)."""
+        await self._subscribed.wait()
+
+    async def stop(self) -> None:
+        for connection in self.connections():
+            connection.close(CLOSE_GOING_AWAY)
+        if self._listener is not None:
+            self._listener.cancel()
+            with suppress(asyncio.CancelledError):
+                await self._listener
+        await self._client.aclose()
+
+    async def _listen(self) -> None:
+        while True:
+            pubsub = self._client.pubsub(ignore_subscribe_messages=True)
+            try:
+                await pubsub.subscribe(CHANNEL)
+                self._subscribed.set()
+                while True:
+                    message = await pubsub.get_message(timeout=1.0)
+                    if message is None or message.get("type") != "message":
+                        continue
+                    try:
+                        envelope = json.loads(message["data"])
+                    except (TypeError, ValueError):
+                        continue
+                    if isinstance(envelope, dict):
+                        self.deliver(envelope)
+            except (RedisError, OSError):
+                self._subscribed.clear()
+                log.warning("realtime_subscription_lost")
+                await asyncio.sleep(RESUBSCRIBE_SECONDS)
+            finally:
+                with suppress(RedisError, OSError, RuntimeError):
+                    await pubsub.aclose()  # type: ignore[no-untyped-call]
+
+
+def _id(value: object) -> uuid.UUID | None:
+    try:
+        return uuid.UUID(str(value)) if value else None
+    except ValueError:
+        return None
+
+
+def _ids(values: object) -> list[uuid.UUID]:
+    if not isinstance(values, list):
+        return []
+    return [uid for uid in (_id(v) for v in values) if uid is not None]

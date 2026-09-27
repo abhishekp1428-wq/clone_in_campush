@@ -13,12 +13,11 @@ import { duoRoomPath, ROUTES } from "@/app/routes";
 import { firstName, type DuoContext } from "@/components/duo/duoContext";
 import { ROOM_ICONS, ROOM_TONES } from "@/components/duo/icons";
 import { useStableCallback } from "@/hooks/useStableCallback";
-import { partnerPresence } from "@/lib/duo";
 import { EASE_OUT_QUINT } from "@/lib/motion";
 import { isRecord } from "@/lib/parse";
 import { deriveSharedSignals } from "@/lib/sharedContext";
 import { cn } from "@/lib/utils";
-import { duoPartnerService, movieService, musicService, profileCache } from "@/services";
+import { duoPartnerService, movieService, musicService, profileCache, realtime } from "@/services";
 import { useApp } from "@/state/useApp";
 import type { DuoRoomId } from "@/types";
 
@@ -45,7 +44,7 @@ export default function DuoLayout() {
   const navigate = useNavigate();
   const navigationType = useNavigationType();
   const reduce = useReducedMotion();
-  const { duos, currentUser, markDuoSeen, syncDuo } = useApp();
+  const { duos, currentUser, markDuoSeen, syncDuo, presenceOf } = useApp();
   const rootRef = useRef<HTMLDivElement>(null);
   const [launch, setLaunch] = useState<Launch | null>(null);
 
@@ -69,6 +68,14 @@ export default function DuoLayout() {
   useEffect(() => {
     if (activeId) markDuoSeen(activeId);
   }, [activeId, activityKey, markDuoSeen]);
+
+  // While the Duo is open, this app is in its live room: the other person's presence
+  // (and, later, everything they do) arrives here.
+  useEffect(() => {
+    if (!activeId) return;
+    realtime.joinDuo(activeId);
+    return () => realtime.leaveDuo(activeId);
+  }, [activeId]);
 
   // Leaving the Duo stops playback: music and screenings never follow you out.
   useEffect(
@@ -132,7 +139,7 @@ export default function DuoLayout() {
     partner: { role: "them", name: profile.name, photo: profile.photos[0] },
     me: { role: "me", name: firstName(currentUser), photo: currentUser?.photos[0] },
     pace,
-    presence: partnerPresence(active, pace),
+    presence: presenceOf(active.id),
     openRoom,
   };
 

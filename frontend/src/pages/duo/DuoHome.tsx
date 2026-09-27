@@ -213,7 +213,7 @@ export default function DuoHome() {
                 </button>
               }
             >
-              <RoomRail rooms={rooms} reasons={reasons} partnerRoom={duo.partnerRoom} onOpen={open} />
+              <RoomRail rooms={rooms} reasons={reasons} partnerRoom={presence.state === "in_activity" && !presence.reconnecting ? presence.room : null} onOpen={open} />
               {hidden > 0 && (
                 <p className="mt-1 text-xs text-muted-foreground">
                   More rooms open up as you go.{" "}

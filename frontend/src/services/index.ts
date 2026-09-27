@@ -11,7 +11,7 @@ import type { DuoPartnerService } from "./duo/DuoPartnerService";
 import type { DuoSync } from "./duo/DuoSync";
 import type { DuoService } from "./duos/DuoService";
 import { HttpDuoService } from "./duos/HttpDuoService";
-import { LocalDuoSync } from "./duo/LocalDuoSync";
+import { SocketDuoSync } from "./duo/SocketDuoSync";
 import { MockDuoPartnerService } from "./duo/MockDuoPartnerService";
 import { HttpLikesService } from "./likes/HttpLikesService";
 import type { LikesService } from "./likes/LikesService";
@@ -26,6 +26,7 @@ import type { MusicService } from "./music/MusicService";
 import { HttpOtpService } from "./otp/HttpOtpService";
 import type { OtpService } from "./otp/OtpService";
 import { HttpProfileService } from "./profiles/HttpProfileService";
+import { RealtimeClient } from "./realtime/RealtimeClient";
 import type { ProfileService } from "./profiles/ProfileService";
 import { HttpUsernameService } from "./username/HttpUsernameService";
 import type { UsernameService } from "./username/UsernameService";
@@ -43,8 +44,10 @@ export const duoService: DuoService = new HttpDuoService();
 export const profileService: ProfileService = new HttpProfileService();
 export const usernameService: UsernameService = new HttpUsernameService();
 export const duoPartnerService: DuoPartnerService = new MockDuoPartnerService();
-/** The real-time channel between the two people in a Duo (local only for now). */
-export const duoSync: DuoSync = new LocalDuoSync();
+/** The live connection a signed-in app keeps (presence, matches, ended Duos). */
+export const realtime = new RealtimeClient();
+/** Events between the two people in a Duo: this tab's own, and the other person's (server). */
+export const duoSync: DuoSync = new SocketDuoSync(realtime);
 export const musicService: MusicService = new MockMusicService();
 export const movieService: MovieService = new MockMovieService();
 /** Photo uploads and the profile's photos (server and object storage). */
@@ -69,6 +72,7 @@ export type {
 export { profileCache } from "./discovery/profileCache";
 export type { LikeOutcome, LikeResult, ServerMatch } from "./likes/LikesService";
 export type { DuoMemberState, DuoSnapshot } from "./duos/DuoService";
+export type { RealtimeStatus, ServerEvent } from "./realtime/RealtimeClient";
 export type { OnboardingProgress, OwnProfile, ProfileChanges } from "./profiles/ProfileService";
 export type { OtpChallenge } from "./otp/OtpService";
 export type { LivenessOutcome, LivenessSession } from "./liveness/LivenessService";

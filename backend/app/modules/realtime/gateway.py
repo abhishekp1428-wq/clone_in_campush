@@ -1,0 +1,360 @@
+"""The realtime gateway: ``GET /v1/realtime``, a WebSocket per open app.
+
+The handshake:
+
+1. The ``Origin`` must be one of the app's origins (``CORS_ALLOWED_ORIGINS``);
+   otherwise the upgrade is refused before it's accepted, so another site can't
+   open a socket with the student's cookie (cross-site WebSocket hijacking).
+2. The session cookie must name a live session of a verified student (a
+   college and a passed live check, as ``CurrentStudentDep``). No token is ever
+   put in the URL. Otherwise the socket is accepted and closed at once with 4401
+   (sign in) or 4403 (not allowed), so the app knows not to keep reconnecting.
+
+After that, three tasks run per connection until any of them ends:
+
+- **receive**: frames from the app, with the limits in ``protocol.py`` (size,
+  rate, JSON commands only, and a ping at least every 75 s);
+- **send**: the connection's outbound queue, in order; then the close frame;
+- **keepalive**: refreshes presence every 20 s and, every 60 s, re-checks the
+  session and every joined Duo (the outbox evicts at once; this is the backstop).
+
+Every command naming a Duo is authorised again when it arrives: the student must
+be a member, the Duo open, and the two able to interact (``duos.service``).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import time
+import uuid
+from collections import deque
+from contextlib import suppress
+from dataclasses import dataclass
+from typing import Any
+
+from fastapi import APIRouter, FastAPI, WebSocket
+from pydantic import ValidationError
+from sqlalchemy import or_, select
+
+from app.core.errors import AppError
+from app.core.logging import get_logger
+from app.db.enums import MatchStatus
+from app.db.models import Match
+from app.modules.auth.sessions import resolve_session, session_is_live
+from app.modules.colleges.service import membership_of
+from app.modules.duos.service import member_duo
+from app.modules.realtime.hub import Connection, RealtimeHub, to_duo
+from app.modules.realtime.presence import (
+    REFRESH_SECONDS,
+    ConnectionPresence,
+    PresenceStore,
+)
+from app.modules.realtime.protocol import (
+    CLOSE_FORBIDDEN,
+    CLOSE_IDLE,
+    CLOSE_POLICY,
+    CLOSE_RATE_LIMITED,
+    CLOSE_TOO_BIG,
+    CLOSE_TOO_MANY_CONNECTIONS,
+    CLOSE_UNAUTHORIZED,
+    CLOSE_UNSUPPORTED,
+    COMMAND,
+    IDLE_TIMEOUT_SECONDS,
+    MAX_CONNECTIONS_PER_USER,
+    MAX_FRAME_BYTES,
+    RATE_MAX_MESSAGES,
+    RATE_WINDOW_SECONDS,
+    REVALIDATE_SECONDS,
+    DuoJoin,
+    DuoLeave,
+    Ping,
+    RoomEnter,
+    RoomLeave,
+    Visibility,
+    event,
+)
+
+log = get_logger(__name__)
+
+router = APIRouter(tags=["realtime"])
+
+# How long a closing connection may take to send what's still queued.
+FLUSH_SECONDS = 2.0
+
+
+@dataclass(frozen=True)
+class _Student:
+    user_id: uuid.UUID
+    session_id: uuid.UUID
+
+
+async def _authenticate(app: FastAPI, websocket: WebSocket) -> _Student | int:
+    """The signed-in, verified student, or the close code that says why not."""
+    settings = app.state.settings
+    token = websocket.cookies.get(settings.session_cookie_name)
+    if not token:
+        return CLOSE_UNAUTHORIZED
+    async with app.state.db.session() as db:
+        resolved = await resolve_session(db, token, settings)
+        if resolved is None:
+            return CLOSE_UNAUTHORIZED
+        found = await membership_of(db, resolved.user.id)
+        if found is None or not found[1].is_active or resolved.user.human_verified_at is None:
+            return CLOSE_FORBIDDEN
+        return _Student(user_id=resolved.user.id, session_id=resolved.session_id)
+
+
+@router.websocket("/realtime")
+async def realtime(websocket: WebSocket) -> None:
+    app: FastAPI = websocket.app
+    if websocket.headers.get("origin") not in app.state.settings.cors_allowed_origins:
+        log.warning("realtime_origin_refused")
+        await websocket.close(code=CLOSE_FORBIDDEN)  # before accepting: an HTTP 403
+        return
+    await websocket.accept()
+    student = await _authenticate(app, websocket)
+    if isinstance(student, int):
+        await websocket.close(code=student)
+        return
+    hub: RealtimeHub = app.state.realtime
+    if hub.count(student.user_id) >= MAX_CONNECTIONS_PER_USER:
+        await websocket.close(code=CLOSE_TOO_MANY_CONNECTIONS)
+        return
+    connection = Connection(user_id=student.user_id, session_id=student.session_id)
+    await _Session(app, websocket, connection).run()
+
+
+class _Session:
+    def __init__(self, app: FastAPI, websocket: WebSocket, connection: Connection) -> None:
+        self.app = app
+        self.websocket = websocket
+        self.connection = connection
+        self.hub: RealtimeHub = app.state.realtime
+        self.redis = app.state.redis.client
+        self.presence = PresenceStore(self.redis)
+        self._recent: deque[float] = deque()
+
+    # --- the connection's life -------------------------------------------------------------------
+
+    async def run(self) -> None:
+        conn = self.connection
+        self.hub.add(conn)
+        tasks: list[asyncio.Task[None]] = []
+        try:
+            await self._store_presence()
+            conn.send(event("ready"))
+            await self._announce()
+            sender = asyncio.create_task(self._send())
+            tasks = [
+                asyncio.create_task(self._receive()),
+                asyncio.create_task(self._keepalive()),
+                sender,
+            ]
+            await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            # Whatever ended it, what's queued (e.g. session:revoked) goes out before the close.
+            conn.close(conn.close_code or 1000)
+            with suppress(TimeoutError, Exception):
+                await asyncio.wait_for(asyncio.shield(sender), FLUSH_SECONDS)
+        finally:
+            for task in tasks:
+                task.cancel()
+            for task in tasks:
+                with suppress(asyncio.CancelledError, Exception):
+                    await task
+            self.hub.remove(conn)
+            await self.presence.remove(conn.user_id, conn.id)
+            with suppress(Exception):
+                await self._announce()
+            with suppress(RuntimeError, OSError):
+                await self.websocket.close(code=conn.close_code or 1000)
+
+    async def _receive(self) -> None:
+        conn = self.connection
+        while not conn.closing.is_set():
+            try:
+                message = await asyncio.wait_for(self.websocket.receive(), IDLE_TIMEOUT_SECONDS)
+            except TimeoutError:
+                conn.close(CLOSE_IDLE)
+                return
+            if message["type"] == "websocket.disconnect":
+                conn.close(1000)
+                return
+            text = message.get("text")
+            if text is None:
+                conn.close(CLOSE_UNSUPPORTED)
+                return
+            if len(text.encode("utf-8")) > MAX_FRAME_BYTES:
+                conn.close(CLOSE_TOO_BIG)
+                return
+            if self._rate_exceeded():
+                log.warning("realtime_rate_limited", connection=conn.id)
+                conn.close(CLOSE_RATE_LIMITED)
+                return
+            try:
+                command = COMMAND.validate_json(text)
+            except ValidationError:
+                conn.close(CLOSE_POLICY)
+                return
+            await self._handle(command)
+
+    async def _send(self) -> None:
+        conn = self.connection
+        while True:
+            while not conn.outbound.empty():
+                await self._write(conn.outbound.get_nowait())
+            if conn.closing.is_set():
+                return
+            getter = asyncio.ensure_future(conn.outbound.get())
+            closing = asyncio.ensure_future(conn.closing.wait())
+            try:
+                await asyncio.wait({getter, closing}, return_when=asyncio.FIRST_COMPLETED)
+            finally:
+                closing.cancel()
+                if not getter.done():
+                    getter.cancel()
+            if not getter.cancelled():
+                await self._write(getter.result())
+
+    async def _write(self, message: dict[str, Any]) -> None:
+        await self.websocket.send_text(json.dumps(message, separators=(",", ":")))
+
+    async def _keepalive(self) -> None:
+        conn = self.connection
+        last_check = time.monotonic()
+        while not conn.closing.is_set():
+            with suppress(TimeoutError):
+                await asyncio.wait_for(conn.closing.wait(), REFRESH_SECONDS)
+            if conn.closing.is_set():
+                return
+            await self._store_presence()
+            if time.monotonic() - last_check >= REVALIDATE_SECONDS:
+                last_check = time.monotonic()
+                await self._revalidate()
+
+    def _rate_exceeded(self) -> bool:
+        now = time.monotonic()
+        while self._recent and now - self._recent[0] > RATE_WINDOW_SECONDS:
+            self._recent.popleft()
+        self._recent.append(now)
+        return len(self._recent) > RATE_MAX_MESSAGES
+
+    # --- commands --------------------------------------------------------------------------------
+
+    async def _handle(self, command: Any) -> None:
+        conn = self.connection
+        if isinstance(command, Ping):
+            conn.send(event("pong"))
+        elif isinstance(command, Visibility):
+            if conn.visible != command.visible:
+                conn.visible = command.visible
+                await self._store_presence()
+                await self._announce()
+        elif isinstance(command, DuoJoin):
+            await self._join(command.duo_id)
+        elif isinstance(command, DuoLeave):
+            left_room = conn.room is not None and conn.room[0] == command.duo_id
+            if conn.leave_duo(command.duo_id) and left_room:
+                await self._store_presence()
+                await self._announce([command.duo_id])
+        elif isinstance(command, RoomEnter):
+            await self._enter(command.duo_id, command.room)
+        elif isinstance(command, RoomLeave) and conn.room == (command.duo_id, command.room):
+            conn.room = None
+            await self._store_presence()
+            await self._announce([command.duo_id])
+
+    async def _allowed(self, duo_id: uuid.UUID, command: str) -> tuple[int, uuid.UUID] | None:
+        """(version, partner) if the student may use this Duo now; else tells them why."""
+        try:
+            async with self.app.state.db.session() as db:
+                match, partner = await member_duo(db, self.connection.user_id, duo_id)
+                return match.version, partner
+        except AppError as error:
+            self.connection.leave_duo(duo_id)
+            self.connection.send(
+                event("error", code=error.code, command=command, duoId=str(duo_id))
+            )
+            return None
+
+    async def _join(self, duo_id: uuid.UUID) -> None:
+        allowed = await self._allowed(duo_id, "duo:join")
+        if allowed is None:
+            return
+        version, partner = allowed
+        self.connection.duos.add(duo_id)
+        self.connection.send(event("duo:joined", duoId=str(duo_id), version=version))
+        now = await self.presence.of(partner, duo_id)
+        self.connection.send(
+            event("presence:update", duoId=str(duo_id), state=now.state, room=now.room)
+        )
+
+    async def _enter(self, duo_id: uuid.UUID, room: str) -> None:
+        conn = self.connection
+        if duo_id not in conn.duos:
+            conn.send(
+                event("error", code="duo_not_joined", command="room:enter", duoId=str(duo_id))
+            )
+            return
+        if await self._allowed(duo_id, "room:enter") is None:
+            return
+        before = conn.room
+        conn.room = (duo_id, room)
+        await self._store_presence()
+        affected = [duo_id]
+        if before is not None and before[0] != duo_id:
+            affected.append(before[0])
+        await self._announce(affected)
+
+    # --- presence and checks ---------------------------------------------------------------------
+
+    async def _store_presence(self) -> None:
+        conn = self.connection
+        await self.presence.put(
+            conn.user_id,
+            conn.id,
+            ConnectionPresence(
+                visible=conn.visible,
+                duo_id=conn.room[0] if conn.room else None,
+                room=conn.room[1] if conn.room else None,
+            ),
+        )
+
+    async def _announce(self, duos: list[uuid.UUID] | None = None) -> None:
+        """Tells the other member of each of the student's Duos where they are now."""
+        user_id = self.connection.user_id
+        if duos is None:
+            async with self.app.state.db.session() as db:
+                duos = list(
+                    (
+                        await db.scalars(
+                            select(Match.id).where(
+                                Match.status == MatchStatus.ACTIVE,
+                                or_(Match.user_low_id == user_id, Match.user_high_id == user_id),
+                            )
+                        )
+                    ).all()
+                )
+        for duo_id in duos:
+            now = await self.presence.of(user_id, duo_id)
+            try:
+                await to_duo(
+                    self.redis,
+                    duo_id,
+                    event("presence:update", duoId=str(duo_id), state=now.state, room=now.room),
+                    except_user=user_id,
+                )
+            except Exception:  # presence is best effort; the app shows "offline"
+                log.warning("presence_publish_failed")
+                return
+
+    async def _revalidate(self) -> None:
+        conn = self.connection
+        async with self.app.state.db.session() as db:
+            live = await session_is_live(db, conn.session_id)
+        if not live:
+            conn.send(event("session:revoked"))
+            conn.close(CLOSE_UNAUTHORIZED)
+            return
+        for duo_id in list(conn.duos):
+            await self._allowed(duo_id, "duo:join")

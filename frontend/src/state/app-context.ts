@@ -12,6 +12,7 @@ import type {
   DiscoveryProfile,
   Duo,
   DuoId,
+  DuoPresence,
   DuoRoomId,
   GuessMeRound,
   HangoutPicks,
@@ -25,6 +26,7 @@ import type {
   UserProfile,
 } from "@/types";
 import type { LikeOutcome } from "@/services/likes/LikesService";
+import type { RealtimeStatus } from "@/services/realtime/RealtimeClient";
 import type { SocialFlags } from "./social";
 
 /** Who is signed in on this browser, as the server says. */
@@ -98,6 +100,10 @@ export interface AppContextValue {
   duos: readonly Duo[];
   /** Advances whenever a simulated partner event fires (typing, replies, answers). */
   clock: number;
+  /** The live connection: "open", or "reconnecting" while it's down. */
+  realtimeStatus: RealtimeStatus;
+  /** Where the other person in a Duo is, as the server said (offline until it has). */
+  presenceOf(duoId: DuoId): DuoPresence;
   /** Checks one Duo with the server (on opening it): its partner, and whether it ended. */
   syncDuo(duoId: DuoId, signal?: AbortSignal): Promise<void>;
   markDuoSeen(duoId: DuoId): void;

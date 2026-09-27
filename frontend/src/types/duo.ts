@@ -278,7 +278,8 @@ export interface DuoMusicState {
   currentItemId: string | null;
   positionMs: number;
   reactions: TrackReaction[];
-  /** Whether the partner is (simulated as) listening along right now. */
+  /** Whether the partner is listening along right now (real once the server syncs
+   * playback; until then never set). */
   partnerListening: boolean;
 }
 
@@ -288,7 +289,8 @@ export interface DuoMovieState {
   movieId: string | null;
   positionMs: number;
   subtitles: boolean;
-  /** Whether the partner is (simulated as) watching along right now. */
+  /** Whether the partner is watching along right now (real once the server syncs
+   * playback; until then never set). */
   partnerWatching: boolean;
   /** The "That scene…" discussion has been had for this movie. */
   sceneDiscussed: boolean;
@@ -316,11 +318,13 @@ export interface DuoInvitation {
 
 export type DuoPresenceState = "online" | "in_activity" | "away" | "offline";
 
-/** Where the partner is, as the prototype simulates it (derived, never stored). */
+/** Where the other person is, as the server says (live, never stored). */
 export interface DuoPresence {
   state: DuoPresenceState;
   /** The room they're in, when in an activity. */
   room: DuoRoomId | null;
+  /** This app's connection is down: the state above may be out of date. */
+  reconnecting?: boolean;
 }
 
 // --------------------------------------------------- simulated partner side
@@ -331,8 +335,6 @@ export interface DuoPresence {
  * real-time channel instead (see services/duo/DuoSync.ts).
  */
 export type PartnerEvent =
-  | { type: "join_room"; room: DuoRoomId; dueAt: number }
-  | { type: "media_follow"; media: "music" | "movie"; playing: boolean; dueAt: number }
   | { type: "track_reaction"; trackId: string; emoji: MusicReactionEmoji; dueAt: number }
   | { type: "queue_add"; trackId: string; dueAt: number }
   | { type: "message_reaction"; messageId: string; emoji: MessageReactionEmoji; dueAt: number }
@@ -373,8 +375,6 @@ export interface Duo {
   invitations: DuoInvitation[];
   /** What the simulated partner will do next, in time order. */
   partnerEvents: PartnerEvent[];
-  /** The room the partner is in right now (simulated), if any. */
-  partnerRoom: DuoRoomId | null;
   /** When each room was last opened, for "Continue" and rotation. */
   roomVisits: Partial<Record<DuoRoomId, number>>;
 }

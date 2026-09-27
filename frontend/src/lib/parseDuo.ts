@@ -338,14 +338,6 @@ function parsePartnerEvent(value: unknown): PartnerEvent | null {
   if (!isRecord(value) || !isFiniteNumber(value.dueAt)) return null;
   const dueAt = value.dueAt;
   switch (value.type) {
-    case "join_room": {
-      const room = readRoom(value.room);
-      return room ? { type: "join_room", room, dueAt } : null;
-    }
-    case "media_follow":
-      return isOneOf(value.media, ["music", "movie"] as const) && typeof value.playing === "boolean"
-        ? { type: "media_follow", media: value.media, playing: value.playing, dueAt }
-        : null;
     case "track_reaction":
       return isString(value.trackId) && isOneOf(value.emoji, MUSIC_REACTIONS)
         ? { type: "track_reaction", trackId: value.trackId, emoji: value.emoji, dueAt }
@@ -384,9 +376,6 @@ function parseRoomVisits(value: unknown): Partial<Record<DuoRoomId, number>> {
 
 // ---------------------------------------------------------------------- Duo
 
-/** Presence and following along are live, so they don't survive a reload. */
-const LIVE_EVENTS: ReadonlySet<PartnerEvent["type"]> = new Set(["join_room", "media_follow"]);
-
 export function parseDuo(value: unknown): Duo | null {
   if (!isRecord(value) || !isString(value.id) || !isString(value.profileId)) return null;
   const createdAt = readNumber(value.createdAt, 0);
@@ -412,10 +401,11 @@ export function parseDuo(value: unknown): Duo | null {
     music: parseMusic(value.music),
     movie: parseMovie(value.movie),
     invitations: readList(value.invitations, parseInvitation),
-    partnerEvents: readList(value.partnerEvents, parsePartnerEvent)
-      .filter((event) => !LIVE_EVENTS.has(event.type))
-      .sort((a, b) => a.dueAt - b.dueAt),
-    partnerRoom: null,
+    // Saved by earlier builds, presence ("join_room") and following along
+    // ("media_follow") aren't PartnerEvents any more and are dropped here.
+    partnerEvents: readList(value.partnerEvents, parsePartnerEvent).sort(
+      (a, b) => a.dueAt - b.dueAt,
+    ),
     roomVisits: parseRoomVisits(value.roomVisits),
   };
 }
