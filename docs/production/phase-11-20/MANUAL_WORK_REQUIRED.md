@@ -1,0 +1,14 @@
+# Phases 11–20: manual work required
+
+This register continues the Phase 1–10 register
+(`docs/production/phase-1-10/MANUAL_WORK_REQUIRED.md`, MW-001 to MW-034),
+with the same columns. When an item there is resolved in these phases, its
+status is updated there.
+
+Secret values never appear here.
+
+| Task ID | Phase | Service / provider | Why it is needed | Where to do it | What value / configuration | Environment | Secret? | Expected result | How to verify | Blocks | Status |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| MW-035 | 11 | Trust & Safety: moderation operators and policy | Moderation decisions (warn, remove a photo, suspend, ban, restore) are made by named people through the operator CLI until the console exists (Phase 20). Each decision records who made it and why | Name the people allowed to act. Write the policy: what earns a warning, a suspension or a ban, and how an appeal works. They run `python -m app.cli moderation …` as a one-off ECS task with the API's task definition and database secret | People and a written policy; `--operator` is each person's own name, never a shared one | staging, production | no | Reports are worked on a fixed cadence, and every decision names a person and a reason | `moderation cases` shows no open case older than the agreed cadence. `SELECT actor_label, count(*) FROM moderation_actions GROUP BY 1` shows only named people | production | OPEN |
+| MW-036 | 11 | CloudWatch: alarm on failed outbox events | An event that fails every retry means a consumer (realtime, notifications, content removal) is broken, and students won't hear about matches or ended Duos | CloudWatch Logs → the API and worker log groups → metric filter on `{ $.event = "outbox_event_failed" }` → alarm at 1 or more in 5 minutes, sent to the on-call topic | A metric filter and an alarm | staging, production | no | A failed event pages someone | Staging: register a handler that always raises (or stop Valkey once Phase 12 exists), emit one event, and wait for the alarm. Then fix it and run `python -m app.cli outbox retry --all` | production | OPEN |
+| MW-037 | 11 | ECS: outbox delivery placement | Outbox events are delivered inside the API by default (`OUTBOX_WORKER=embedded`). Once realtime and notifications depend on them, a dedicated worker keeps delivery steady while the API scales | Optional: set `OUTBOX_WORKER=external` on the API, and run `python -m app.worker` as its own ECS service (the same service as MW-026, which does photos too) | `OUTBOX_WORKER=external`, plus the worker service | production | no | Events keep flowing when API tasks restart | The worker's logs show `outbox_dispatcher_started`, and `SELECT count(*) FROM outbox_events WHERE dispatched_at IS NULL AND available_at < now() - interval '1 minute'` stays at 0 | — | OPEN (optional) |

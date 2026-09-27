@@ -507,6 +507,115 @@
         "title": "DraftPrompt",
         "type": "object"
       },
+      "DuoMemberSettings": {
+        "additionalProperties": false,
+        "description": "The student's own settings for one Duo (DU3).",
+        "properties": {
+          "muted": {
+            "title": "Muted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "muted"
+        ],
+        "title": "DuoMemberSettings",
+        "type": "object"
+      },
+      "DuoMemberState": {
+        "additionalProperties": false,
+        "description": "The student's own state in a Duo. Never shown to the other person.",
+        "properties": {
+          "lastSeenAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastseenat"
+          },
+          "momentsSeenAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Momentsseenat"
+          },
+          "muted": {
+            "title": "Muted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "lastSeenAt",
+          "momentsSeenAt",
+          "muted"
+        ],
+        "title": "DuoMemberState",
+        "type": "object"
+      },
+      "DuoSeen": {
+        "additionalProperties": false,
+        "description": "What the student has now seen (DU2). The server stamps its own time.",
+        "properties": {
+          "duo": {
+            "default": false,
+            "title": "Duo",
+            "type": "boolean"
+          },
+          "moments": {
+            "default": false,
+            "title": "Moments",
+            "type": "boolean"
+          }
+        },
+        "title": "DuoSeen",
+        "type": "object"
+      },
+      "DuoSnapshot": {
+        "additionalProperties": false,
+        "description": "A Duo as its member sees it now (DU1). Later phases add the conversation,\nactivities, rooms and moments. ``version`` changes whenever the shared part\ndoes; the student's own state (``me``) changes only by their own actions.",
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "me": {
+            "$ref": "#/components/schemas/DuoMemberState"
+          },
+          "partner": {
+            "$ref": "#/components/schemas/DiscoveryCard"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "createdAt",
+          "version",
+          "partner",
+          "me"
+        ],
+        "title": "DuoSnapshot",
+        "type": "object"
+      },
       "GenderPreference": {
         "enum": [
           "men",
@@ -812,11 +921,20 @@
             "format": "uuid",
             "title": "Matchid",
             "type": "string"
+          },
+          "me": {
+            "$ref": "#/components/schemas/DuoMemberState"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
           }
         },
         "required": [
           "matchId",
           "createdAt",
+          "version",
+          "me",
           "card"
         ],
         "title": "MatchOut",
@@ -2199,6 +2317,7 @@
       },
       "ReportCreate": {
         "additionalProperties": false,
+        "description": "A report about a person (``profile``: their profile id) or about a Duo the\nstudent is in (``duo``: the Duo's id; it's about the other person there).\nWhat they write goes to moderators only.",
         "properties": {
           "detail": {
             "default": "",
@@ -2215,7 +2334,10 @@
             "type": "string"
           },
           "subjectType": {
-            "const": "profile",
+            "enum": [
+              "profile",
+              "duo"
+            ],
             "title": "Subjecttype",
             "type": "string"
           }
@@ -4416,6 +4538,422 @@
         "summary": "One person's card, if the student can see them",
         "tags": [
           "discovery"
+        ]
+      }
+    },
+    "/v1/duos/{duo_id}": {
+      "get": {
+        "operationId": "get_duo_v1_duos__duo_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "duo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Duo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuoSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The Duo has ended."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "The Duo as the student sees it (DU1)",
+        "tags": [
+          "duos"
+        ]
+      }
+    },
+    "/v1/duos/{duo_id}/member-settings": {
+      "patch": {
+        "operationId": "patch_member_settings_v1_duos__duo_id__member_settings_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "duo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Duo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DuoMemberSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuoMemberState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The Duo has ended."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "The student's own settings for this Duo: mute (DU3)",
+        "tags": [
+          "duos"
+        ]
+      }
+    },
+    "/v1/duos/{duo_id}/seen": {
+      "post": {
+        "operationId": "post_seen_v1_duos__duo_id__seen_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "duo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Duo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DuoSeen"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuoMemberState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The Duo has ended."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "The student has seen the Duo, or its newest moments, now (DU2)",
+        "tags": [
+          "duos"
         ]
       }
     },
@@ -7545,9 +8083,9 @@
             "description": "Service temporarily unavailable."
           }
         },
-        "summary": "Report someone; they disappear from the reporter's Discover (R1)",
+        "summary": "Report someone, or the other person in a Duo; they leave the reporter's Discover (R1)",
         "tags": [
-          "discovery"
+          "safety"
         ]
       }
     },

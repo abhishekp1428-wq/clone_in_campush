@@ -1,10 +1,12 @@
-"""The photo processing worker as its own process.
+"""The background workers as their own process: photo processing and outbox delivery.
 
     python -m app.worker
 
-Use it when the API runs with ``MEDIA_WORKER=external`` (a separate ECS
-service, scaled on its own). It reads the same configuration as the API and
-stops cleanly on SIGTERM/SIGINT: the photo in progress finishes first.
+Use it when the API runs with ``MEDIA_WORKER=external`` or ``OUTBOX_WORKER=external``
+(a separate ECS service, scaled on its own). It runs both workers (several
+processes can: jobs and events are each claimed once), reads the same
+configuration as the API and stops cleanly on SIGTERM/SIGINT: the photo or event
+in progress finishes first.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ from contextlib import suppress
 from app.core.config import load_settings
 from app.core.logging import configure_logging
 from app.db.database import Database
+from app.infra.outbox import OutboxDispatcher
 from app.infra.storage import ObjectStorage
 from app.modules.media.moderation import build_moderation_provider
 from app.modules.media.worker import MediaProcessor
@@ -34,13 +37,19 @@ async def main() -> int:
     processor = MediaProcessor(
         database, ObjectStorage(settings), build_moderation_provider(settings), settings
     )
+    dispatcher = OutboxDispatcher(database)
+
+    def stop() -> None:
+        processor.stop()
+        dispatcher.stop()
+
     loop = asyncio.get_running_loop()
     for signum in (signal.SIGTERM, signal.SIGINT):
         # Not on Windows, where Ctrl+C ends the run instead.
         with suppress(NotImplementedError, RuntimeError):
-            loop.add_signal_handler(signum, processor.stop)
+            loop.add_signal_handler(signum, stop)
     try:
-        await processor.run()
+        await asyncio.gather(processor.run(), dispatcher.run())
     finally:
         await database.dispose()
     return 0

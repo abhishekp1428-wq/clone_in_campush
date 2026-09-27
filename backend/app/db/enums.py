@@ -13,7 +13,10 @@ from enum import StrEnum
 
 class UserStatus(StrEnum):
     ACTIVE = "active"
+    # Hidden from everyone and signed out until a moderator lifts it.
     SUSPENDED = "suspended"
+    # Permanently: signed out, their Duos ended.
+    BANNED = "banned"
     DELETED = "deleted"
 
 
@@ -82,6 +85,8 @@ class GenderPreference(StrEnum):
 
 class ReportSubject(StrEnum):
     PROFILE = "profile"
+    # Reported from inside a Duo: the case can reach that Duo's content.
+    DUO = "duo"
 
 
 class ReportReason(StrEnum):
@@ -102,6 +107,28 @@ class ReportStatus(StrEnum):
 class MatchStatus(StrEnum):
     ACTIVE = "active"
     ENDED = "ended"
+
+
+class MatchEndReason(StrEnum):
+    """Why a Duo ended. Kept for moderators; members only ever learn "ended"."""
+
+    UNMATCHED = "unmatched"
+    BLOCKED = "blocked"
+    BANNED = "banned"
+
+
+class CaseStatus(StrEnum):
+    OPEN = "open"
+    CLOSED = "closed"
+
+
+class ModerationActionKind(StrEnum):
+    DISMISS = "dismiss"
+    WARN = "warn"
+    REMOVE_CONTENT = "remove_content"
+    SUSPEND = "suspend"
+    BAN = "ban"
+    RESTORE = "restore"
 
 
 class PlanPeriod(StrEnum):

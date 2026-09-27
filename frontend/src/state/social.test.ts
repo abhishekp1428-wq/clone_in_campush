@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import type { Duo } from "@/types";
+import { newDuo } from "./duo/model";
+import { initialSocialState, withServerDuo, type ServerDuo, type SocialState } from "./social";
+
+const PROFILE = "5f0d6f5e-4c3a-4b8e-9a1d-2e3f4a5b6c7d";
+const DUO = "0b7c2d1e-9f8a-4c6b-8d5e-3a2b1c0d9e8f";
+const T0 = Date.parse("2026-09-24T08:30:00Z");
+
+function server(overrides: Partial<ServerDuo> = {}): ServerDuo {
+  return {
+    duoId: DUO,
+    profileId: PROFILE,
+    createdAt: T0,
+    me: { lastSeenAt: null, momentsSeenAt: null, muted: false },
+    ...overrides,
+  };
+}
+
+function withDuos(...duos: Duo[]): SocialState {
+  return { ...initialSocialState(), duos };
+}
+
+const message = { id: "m1", from: "me" as const, text: "Hi!", time: T0, status: "sent" as const, reactions: [] };
+
+describe("withServerDuo", () => {
+  it("adds the server's Duo under the server's id", () => {
+    const state = withServerDuo(initialSocialState(), server());
+    expect(state.duos.map((duo) => [duo.id, duo.profileId, duo.status])).toEqual([
+      [DUO, PROFILE, "active"],
+    ]);
+  });
+
+  it("renames a Duo kept under the old id, keeping what's on this device", () => {
+    const legacy = { ...newDuo(`duo-${PROFILE}`, PROFILE, T0), messages: [message] };
+    const state = withServerDuo(withDuos(legacy), server());
+    expect(state.duos).toHaveLength(1);
+    expect(state.duos[0]?.id).toBe(DUO);
+    expect(state.duos[0]?.messages).toEqual([message]);
+  });
+
+  it("takes mute from the server, and seen times only forward", () => {
+    const local = { ...newDuo(DUO, PROFILE, T0), lastSeenAt: T0 + 5_000, momentsSeenAt: T0 };
+    const state = withServerDuo(
+      withDuos(local),
+      server({ me: { lastSeenAt: T0 + 1_000, momentsSeenAt: T0 + 9_000, muted: true } }),
+    );
+    expect(state.duos[0]).toMatchObject({
+      muted: true,
+      lastSeenAt: T0 + 5_000, // the device had seen more than it had told the server
+      momentsSeenAt: T0 + 9_000,
+    });
+  });
+
+  it("starts afresh a Duo that ended here but is open on the server", () => {
+    const ended: Duo = { ...newDuo(DUO, PROFILE, T0), status: "ended", endedAt: T0 + 1 };
+    const state = withServerDuo(withDuos(ended), server({ createdAt: T0 + 60_000 }));
+    expect(state.duos[0]).toMatchObject({ id: DUO, status: "active", endedAt: null });
+  });
+
+  it("changes nothing when there's nothing new", () => {
+    const state = withServerDuo(initialSocialState(), server());
+    expect(withServerDuo(state, server())).toBe(state);
+    expect(withServerDuo(state, server({ me: null }))).toBe(state);
+  });
+});

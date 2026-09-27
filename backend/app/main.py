@@ -32,6 +32,7 @@ from app.core.rate_limit import RateLimiter
 from app.core.request_context import REQUEST_ID_HEADER
 from app.db.database import Database
 from app.infra.email import build_email_sender
+from app.infra.outbox import OutboxDispatcher
 from app.infra.redis import RedisProvider
 from app.infra.storage import ObjectStorage
 from app.modules.auth.google import GoogleTokenVerifier
@@ -81,23 +82,29 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             build_moderation_provider(settings),
             settings,
         )
-        worker: asyncio.Task[None] | None = None
+        app.state.outbox = OutboxDispatcher(app.state.db)
+        workers: list[tuple[asyncio.Task[None], MediaProcessor | OutboxDispatcher]] = []
         if settings.media_worker == "embedded":
-            worker = asyncio.create_task(app.state.media_processor.run())
+            processor = app.state.media_processor
+            workers.append((asyncio.create_task(processor.run()), processor))
+        if settings.outbox_worker == "embedded":
+            dispatcher = app.state.outbox
+            workers.append((asyncio.create_task(dispatcher.run()), dispatcher))
         log.info("startup", **settings.safe_summary())
         try:
             yield
         finally:
             log.info("shutdown_started")
-            if worker is not None:
-                # Let a photo being processed finish; its job is retried if it can't.
-                app.state.media_processor.stop()
+            # Let a photo or event in progress finish; its job is retried if it can't.
+            for _task, runner in workers:
+                runner.stop()
+            for task, _runner in workers:
                 try:
-                    await asyncio.wait_for(worker, WORKER_STOP_SECONDS)
+                    await asyncio.wait_for(task, WORKER_STOP_SECONDS)
                 except TimeoutError:
-                    worker.cancel()
+                    task.cancel()
                     with suppress(asyncio.CancelledError):
-                        await worker
+                        await task
             await app.state.redis.close()
             await app.state.db.dispose()
             log.info("shutdown_complete")

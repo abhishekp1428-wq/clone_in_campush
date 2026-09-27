@@ -25,9 +25,9 @@ import { useStableCallback } from "@/hooks/useStableCallback";
 import { useViewedCard } from "@/hooks/useViewedCard";
 import { cardVariantFor } from "@/lib/discovery";
 import { whyFromSignals } from "@/lib/sharedContext";
+import { activeDuoWith } from "@/lib/duo";
 import { discoveryService, type DiscoveryCard } from "@/services";
 import { describeError } from "@/services/api";
-import { duoIdFor } from "@/state/social";
 import { useApp } from "@/state/useApp";
 import type { DiscoveryPreferences, DiscoveryProfile, ProfileId } from "@/types";
 
@@ -38,6 +38,7 @@ export default function Discover() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const {
+    duos,
     currentUser,
     preferences,
     updatePreferences,
@@ -359,8 +360,9 @@ export default function Discover() {
         firstMatch={!flags.firstMatchSeen}
         onKeepDiscovering={() => setMatch(null)}
         onStartDuo={() => {
-          if (!match) return;
-          navigate(duoPath(duoIdFor(match.profile.id)), { state: { fromMatch: true } });
+          const duo = match ? activeDuoWith(duos, match.profile.id) : undefined;
+          if (duo) navigate(duoPath(duo.id), { state: { fromMatch: true } });
+          else navigate(ROUTES.matches);
         }}
       />
 

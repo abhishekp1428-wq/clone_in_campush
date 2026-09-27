@@ -29,6 +29,8 @@ def normalize_email(raw: str) -> str:
 def ensure_active(user: User) -> None:
     if user.status is UserStatus.SUSPENDED:
         raise forbidden("account_suspended", "This account is suspended.")
+    if user.status is UserStatus.BANNED:
+        raise forbidden("account_banned", "This account was closed for breaking the guidelines.")
     if user.status is UserStatus.DELETED:
         raise forbidden("account_deleted", "This account was deleted.")
 

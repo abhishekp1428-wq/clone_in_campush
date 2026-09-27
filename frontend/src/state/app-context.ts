@@ -98,10 +98,13 @@ export interface AppContextValue {
   duos: readonly Duo[];
   /** Advances whenever a simulated partner event fires (typing, replies, answers). */
   clock: number;
+  /** Checks one Duo with the server (on opening it): its partner, and whether it ended. */
+  syncDuo(duoId: DuoId, signal?: AbortSignal): Promise<void>;
   markDuoSeen(duoId: DuoId): void;
   /** The Duo home has shown its newest moments. */
   markMomentsSeen(duoId: DuoId): void;
-  setDuoMuted(duoId: DuoId, muted: boolean): void;
+  /** Saved on the server; rejects (and moves the switch back) if that fails. */
+  setDuoMuted(duoId: DuoId, muted: boolean): Promise<void>;
   unmatch(duoId: DuoId): void;
 
   // Conversation

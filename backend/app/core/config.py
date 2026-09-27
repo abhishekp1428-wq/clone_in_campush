@@ -163,6 +163,9 @@ class Settings(BaseSettings):
     # `embedded`: the API process also runs the processing worker. `external`: a
     # separate `python -m app.worker` service does (the API only queues jobs).
     media_worker: Literal["embedded", "external"] = "embedded"
+    # The same for delivering outbox events (matches, ended Duos, restrictions) to
+    # their consumers. `external`: `python -m app.worker` delivers them.
+    outbox_worker: Literal["embedded", "external"] = "embedded"
 
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod
@@ -351,6 +354,7 @@ class Settings(BaseSettings):
             "media_store": "s3-compatible" if self.media_s3_endpoint_url else "amazon-s3",
             "media_moderation_provider": self.media_moderation_provider,
             "media_worker": self.media_worker,
+            "outbox_worker": self.outbox_worker,
         }
 
     # --- derived values -----------------------------------------------------------------

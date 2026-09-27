@@ -66,8 +66,9 @@ class Block(Base):
 
 
 class Report(Base):
-    """A report about another user's content. The reporter's identity is never shown
-    to the reported person; the subject disappears from the reporter's Discover."""
+    """A report about another user or their content. The reporter's identity is never
+    shown to the reported person; the person disappears from the reporter's Discover.
+    Reports about one subject share a moderation case."""
 
     __tablename__ = "reports"
     __table_args__ = (
@@ -94,6 +95,9 @@ class Report(Base):
     detail: Mapped[str | None] = mapped_column(String(300))
     status: Mapped[ReportStatus] = mapped_column(
         str_enum(ReportStatus, "report_status"), nullable=False, default=ReportStatus.OPEN
+    )
+    case_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("moderation_cases.id", ondelete="SET NULL"), index=True
     )
     created_at: Mapped[datetime] = created_at_column()
     updated_at: Mapped[datetime] = updated_at_column()

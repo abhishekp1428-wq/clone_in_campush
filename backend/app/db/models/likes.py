@@ -1,4 +1,4 @@
-"""Likes, like quotas and matches (module ``likes``)."""
+"""Likes, like quotas, matches and the Duo each match opens (modules ``likes``, ``duos``)."""
 
 from __future__ import annotations
 
@@ -6,6 +6,8 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    BigInteger,
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -18,7 +20,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, created_at_column, str_enum, updated_at_column, uuid_pk
-from app.db.enums import MatchStatus
+from app.db.enums import MatchEndReason, MatchStatus
 
 
 class Like(Base):
@@ -42,13 +44,15 @@ class Like(Base):
 
 
 class Match(Base):
-    """A mutual like. One row per pair, stored with the smaller user id first, so the
-    unique constraint makes a duplicate match impossible (Phase 0 BR-26)."""
+    """A mutual like, and the Duo it opens (the match id *is* the Duo id). One row
+    per pair, stored with the smaller user id first, so the unique constraint makes
+    a duplicate match impossible (Phase 0 BR-26)."""
 
     __tablename__ = "matches"
     __table_args__ = (
         UniqueConstraint("user_low_id", "user_high_id"),
         CheckConstraint("user_low_id < user_high_id", name="ordered_pair"),
+        CheckConstraint("version >= 1", name="version_positive"),
         Index("ix_matches_user_high_id", "user_high_id"),
     )
 
@@ -62,8 +66,36 @@ class Match(Base):
     status: Mapped[MatchStatus] = mapped_column(
         str_enum(MatchStatus, "match_status"), nullable=False, default=MatchStatus.ACTIVE
     )
+    # Bumped by every change a Duo snapshot shows, so a client can tell it's stale.
+    version: Mapped[int] = mapped_column(BigInteger, nullable=False, default=1, server_default="1")
+    # For moderators only: members are told "ended", never why.
+    end_reason: Mapped[MatchEndReason | None] = mapped_column(
+        str_enum(MatchEndReason, "match_end_reason")
+    )
+    ended_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at_column()
+
+
+class DuoMember(Base):
+    """One person's own state in a Duo: when they last looked, and whether it's muted."""
+
+    __tablename__ = "duo_members"
+    __table_args__ = (Index("ix_duo_members_user_id", "user_id"),)
+
+    match_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("matches.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    moments_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    muted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = created_at_column()
+    updated_at: Mapped[datetime] = updated_at_column()
 
 
 class QuotaPeriod(Base):

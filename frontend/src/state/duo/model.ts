@@ -7,6 +7,7 @@ import type {
   ActivityKind,
   Duo,
   DuoActivityRun,
+  DuoId,
   DuoMovieState,
   DuoMusicState,
   DuoRoomId,
@@ -16,8 +17,6 @@ import type {
   SharedMoment,
   TimedRun,
 } from "@/types";
-
-export const duoIdFor = (profileId: ProfileId) => `duo-${profileId}`;
 
 export const EMPTY_MUSIC: DuoMusicState = {
   queue: [],
@@ -35,9 +34,10 @@ export const EMPTY_MOVIE: DuoMovieState = {
   sceneDiscussed: false,
 };
 
-export function newDuo(profileId: ProfileId, now: number): Duo {
+/** A fresh Duo on this device for the server's Duo `id` (its match's id). */
+export function newDuo(id: DuoId, profileId: ProfileId, now: number): Duo {
   return {
-    id: duoIdFor(profileId),
+    id,
     profileId,
     createdAt: now,
     lastActivityAt: now,

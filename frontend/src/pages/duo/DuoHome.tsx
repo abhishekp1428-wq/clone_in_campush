@@ -36,7 +36,7 @@ import { duoMoodLine, pendingInvitation, resumeItems } from "@/lib/duo";
 import { getRecommendedDuoExperience, roomReasons, visibleRooms } from "@/lib/duoRecommendations";
 import { EASE_OUT_QUINT } from "@/lib/motion";
 import { isRecord } from "@/lib/parse";
-import { discoveryService } from "@/services";
+import { duoService } from "@/services";
 import { describeError } from "@/services/api";
 import { useApp } from "@/state/useApp";
 import type { ActivityKind, DuoRoomId, FirstHangoutRun, SharedMoment } from "@/types";
@@ -278,14 +278,17 @@ export default function DuoHome() {
         muted={duo.muted}
         onClose={() => setSettingsOpen(false)}
         onToggleMute={(muted) => {
-          app.setDuoMuted(duo.id, muted);
-          toast({ title: muted ? "Notifications muted" : "Notifications on" });
+          app.setDuoMuted(duo.id, muted).then(
+            () => toast({ title: muted ? "Notifications muted" : "Notifications on" }),
+            (error: unknown) =>
+              toast({ title: "Couldn't change that right now", description: describeError(error) }),
+          );
         }}
         onViewProfile={() => {
           setSettingsOpen(false);
           openView("profile");
         }}
-        onReport={(reason, detail) => discoveryService.report(profile.id, reason, detail)}
+        onReport={(reason, detail) => duoService.report(duo.id, reason, detail)}
         onBlock={() => {
           setSettingsOpen(false);
           app.blockProfile(profile.id).then(

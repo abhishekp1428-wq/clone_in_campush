@@ -99,6 +99,10 @@ describe("HttpLikesService", () => {
             {
               matchId: later ? OLDER : MATCH,
               createdAt: later ? "2026-09-20T08:30:00Z" : "2026-09-24T08:30:00Z",
+              version: later ? 1 : 3,
+              me: later
+                ? { lastSeenAt: null, momentsSeenAt: null, muted: false }
+                : { lastSeenAt: "2026-09-25T10:00:00Z", momentsSeenAt: null, muted: true },
               card: { profile: publicProfile(), signals: [] },
             },
           ],
@@ -114,6 +118,14 @@ describe("HttpLikesService", () => {
     expect(second.searchParams.get("cursor")).toBe("page-2");
     expect(matches[0]?.createdAt).toBe(Date.parse("2026-09-24T08:30:00Z"));
     expect(matches[0]?.card.profile.id).toBe(ID);
+    // The student's own Duo state is the server's.
+    expect(matches[0]?.version).toBe(3);
+    expect(matches[0]?.me).toEqual({
+      lastSeenAt: Date.parse("2026-09-25T10:00:00Z"),
+      momentsSeenAt: null,
+      muted: true,
+    });
+    expect(matches[1]?.me.lastSeenAt).toBeNull();
   });
 
   it("unmatches by match id", async () => {

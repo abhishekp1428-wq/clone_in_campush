@@ -60,12 +60,13 @@ starts this API itself through `scripts/serve_e2e.py` on its own database
 ```
 app/
   main.py            application factory (create_app), lifespan
-  cli.py             operator commands (colleges, plans, media, seed)
-  worker.py          the photo worker as its own process (MEDIA_WORKER=external)
+  cli.py             operator commands (colleges, plans, moderation, outbox, media, seed)
+  worker.py          photo processing and outbox delivery as their own process
+                     (MEDIA_WORKER / OUTBOX_WORKER=external)
   dev_seed.py        demo students for local development (refused elsewhere)
   core/              config, logging, errors, middleware, dependencies
   db/                engine/session provider, models, base
-  infra/             Redis, object storage, email, external providers
+  infra/             Redis, object storage, email, the outbox, external providers
   api/v1.py          /v1 router composition
   modules/<domain>/  one package per domain (router, schemas, service, models)
 migrations/          Alembic migrations (the only way the schema changes)

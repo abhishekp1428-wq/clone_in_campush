@@ -102,8 +102,10 @@ def make_settings(**overrides: Any) -> Settings:
         "media_s3_endpoint_url": TEST_S3_ENDPOINT,
         "media_access_key_id": TEST_S3_ACCESS_KEY,
         "media_secret_access_key": TEST_S3_SECRET_KEY,
-        # Tests drive processing themselves (MediaProcessor.drain) for determinism.
+        # Tests drive processing and delivery themselves (MediaProcessor.drain,
+        # OutboxDispatcher.drain) for determinism.
         "media_worker": "external",
+        "outbox_worker": "external",
     }
     values.update(overrides)
     return Settings(_env_file=None, **values)

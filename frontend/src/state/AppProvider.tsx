@@ -20,6 +20,7 @@ import {
   authService,
   duoPartnerService,
   discoveryService,
+  duoService,
   duoSync,
   likesService,
   mediaService,
@@ -79,7 +80,7 @@ import {
   applySendMessage,
   applySetStarter,
   applyUnmatch,
-  withDuoFor,
+  withServerDuo,
   findDuo,
   momentEvents,
   nextDueAt,
@@ -99,6 +100,8 @@ const SAVE_WITHIN_MS = 400;
 const PARTNER_INVITE_MS = 9_000;
 /** How long a "later" partner takes to react or respond to anything. */
 const LATER_MS = 15_000;
+/** "Seen" reaches the server at most this often per Duo (the device shows it at once). */
+const SEEN_SYNC_MS = 4_000;
 
 const isOnline = () => (typeof navigator === "undefined" ? true : navigator.onLine);
 
@@ -159,8 +162,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Likes this period and the plan are the server's (GET /v1/me/like-quota).
   const [likeQuota, setLikeQuota] = useState<LikeQuota | null>(null);
   const plan = likeQuota?.planId ?? null;
-  // The server's match for each partner (a Duo's profile id → its match id).
-  const matchIds = useRef(new Map<ProfileId, string>());
+  // Duos whose "seen" is waiting to reach the server (see syncSeen).
+  const seenTimers = useRef(new Map<DuoId, number>());
 
   // Social state is read synchronously by actions (a like needs to know at once
   // whether it matched), so it lives in a ref mirrored into React state.
@@ -265,7 +268,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (!user) profileCache.clear();
       setSettings(state.settings);
       setLikeQuota(null);
-      matchIds.current = new Map();
+      for (const timer of seenTimers.current.values()) window.clearTimeout(timer);
+      seenTimers.current.clear();
       replaceSocial(state.social);
       setSession(user ? { status: "signedIn", user } : { status: "signedOut" });
       return state;
@@ -487,22 +491,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timer);
   }, [periodEnd]);
 
-  /** Makes sure every server match has its Duo here, and ends Duos whose match ended. */
+  /**
+   * The server's Duos are this device's: each has its Duo here (under the server's
+   * id, with the student's seen and mute state), and Duos the server no longer has
+   * open end here.
+   */
   const refreshMatches = useCallback(async () => {
     const asked = Date.now();
     const matches = await likesService.matches();
-    const current = new Set<ProfileId>();
+    const current = new Set<DuoId>();
     let state = socialRef.current;
     for (const match of matches) {
       profileCache.remember(match.card.profile);
-      matchIds.current.set(match.card.profile.id, match.matchId);
-      current.add(match.card.profile.id);
-      state = withDuoFor(state, match.card.profile.id, match.createdAt);
+      current.add(match.matchId);
+      state = withServerDuo(state, {
+        duoId: match.matchId,
+        profileId: match.card.profile.id,
+        createdAt: match.createdAt,
+        me: match.me,
+      });
     }
     const now = Date.now();
     for (const duo of state.duos) {
       // A Duo made while the list was on its way (a like that just matched) isn't in it yet.
-      if (duo.status === "active" && duo.createdAt < asked && !current.has(duo.profileId)) {
+      if (duo.status === "active" && duo.createdAt < asked && !current.has(duo.id)) {
         state = applyUnmatch(state, duo.id, now);
       }
     }
@@ -516,10 +528,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     async (profile: DiscoveryProfile) => {
       const result = await likesService.like(profile.id);
       setLikeQuota(result.quota);
-      if (result.outcome === "matched") {
+      if (result.outcome === "matched" && result.matchId) {
         profileCache.remember(profile);
-        if (result.matchId) matchIds.current.set(profile.id, result.matchId);
-        commit(withDuoFor(socialRef.current, profile.id, Date.now()));
+        commit(
+          withServerDuo(socialRef.current, {
+            duoId: result.matchId,
+            profileId: profile.id,
+            createdAt: Date.now(),
+            me: null,
+          }),
+        );
       }
       return result.outcome;
     },
@@ -580,6 +598,53 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [withPartner],
   );
 
+  // "Seen" goes to the server a few seconds after the first look, once for all the
+  // looks in between (the device shows it at once; a Duo kept open marks everything
+  // that arrives as seen).
+  const syncSeen = useCallback((duoId: DuoId) => {
+    if (seenTimers.current.has(duoId)) return;
+    const timer = window.setTimeout(() => {
+      seenTimers.current.delete(duoId);
+      duoService.markSeen(duoId, { duo: true }).catch(() => undefined); // the next look retries
+    }, SEEN_SYNC_MS);
+    seenTimers.current.set(duoId, timer);
+  }, []);
+  useEffect(() => {
+    const timers = seenTimers.current;
+    return () => {
+      for (const timer of timers.values()) window.clearTimeout(timer);
+      timers.clear();
+    };
+  }, []);
+
+  /**
+   * Asks the server about one Duo (opening it): the partner's card is refreshed,
+   * and a Duo the server has ended (410) ends here too. One that isn't available
+   * (404: the other person is suspended) is settled by re-reading the matches.
+   */
+  const syncDuo = useCallback(
+    async (duoId: DuoId, signal?: AbortSignal) => {
+      try {
+        const snapshot = await duoService.get(duoId, signal);
+        profileCache.remember(snapshot.partner.profile);
+        commit(
+          withServerDuo(socialRef.current, {
+            duoId,
+            profileId: snapshot.partner.profile.id,
+            createdAt: snapshot.createdAt,
+            me: snapshot.me,
+          }),
+        );
+      } catch (error) {
+        if (!isApiError(error)) throw error;
+        if (error.status === 410) commit(applyUnmatch(socialRef.current, duoId, Date.now()));
+        else if (error.status === 404) await refreshMatches().catch(() => undefined);
+        // Offline or a server problem: the Duo stays as this device has it.
+      }
+    },
+    [commit, refreshMatches],
+  );
+
   const markDuoSeen = useCallback(
     (duoId: DuoId) => {
       const now = Date.now();
@@ -593,26 +658,41 @@ export function AppProvider({ children }: { children: ReactNode }) {
         );
       }
       commit(next);
+      syncSeen(duoId);
+    },
+    [commit, syncSeen],
+  );
+
+  const markMomentsSeen = useCallback(
+    (duoId: DuoId) => {
+      const state = socialRef.current;
+      const next = applyMarkMomentsSeen(state, duoId, Date.now());
+      if (next === state) return;
+      commit(next);
+      duoService.markSeen(duoId, { moments: true }).catch(() => undefined);
     },
     [commit],
   );
 
-  const markMomentsSeen = useCallback(
-    (duoId: DuoId) => commit(applyMarkMomentsSeen(socialRef.current, duoId, Date.now())),
-    [commit],
-  );
-
+  /** Mutes or unmutes a Duo on the server; the switch moves at once and moves back on failure. */
   const setDuoMuted = useCallback(
-    (duoId: DuoId, muted: boolean) => commit(applyMute(socialRef.current, duoId, muted)),
+    async (duoId: DuoId, muted: boolean) => {
+      commit(applyMute(socialRef.current, duoId, muted));
+      try {
+        const saved = await duoService.setMuted(duoId, muted);
+        commit(applyMute(socialRef.current, duoId, saved.muted));
+      } catch (error) {
+        commit(applyMute(socialRef.current, duoId, !muted));
+        throw error;
+      }
+    },
     [commit],
   );
 
   const unmatch = useCallback(
     (duoId: DuoId) => {
-      const duo = socialRef.current.duos.find((d) => d.id === duoId);
-      const matchId = duo ? matchIds.current.get(duo.profileId) : undefined;
       // Ends it for both on the server; if that fails, the next sync still shows it ended here.
-      if (matchId) likesService.unmatch(matchId).catch(() => undefined);
+      likesService.unmatch(duoId).catch(() => undefined);
       commit(applyUnmatch(socialRef.current, duoId, Date.now()));
     },
     [commit],
@@ -1062,6 +1142,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       unblockProfile,
       duos: social.duos,
       clock,
+      syncDuo,
       markDuoSeen,
       markMomentsSeen,
       setDuoMuted,
@@ -1129,6 +1210,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       blockProfile,
       unblockProfile,
       clock,
+      syncDuo,
       markDuoSeen,
       markMomentsSeen,
       setDuoMuted,

@@ -45,13 +45,21 @@ export default function DuoLayout() {
   const navigate = useNavigate();
   const navigationType = useNavigationType();
   const reduce = useReducedMotion();
-  const { duos, currentUser, markDuoSeen } = useApp();
+  const { duos, currentUser, markDuoSeen, syncDuo } = useApp();
   const rootRef = useRef<HTMLDivElement>(null);
   const [launch, setLaunch] = useState<Launch | null>(null);
 
   const duo = duos.find((d) => d.id === duoId);
   const profile = duo ? profileCache.get(duo.profileId) : undefined;
   const active = duo?.status === "active" ? duo : undefined;
+
+  // The server has the last word: is this Duo still open, and who's in it now.
+  useEffect(() => {
+    if (!duoId) return;
+    const controller = new AbortController();
+    syncDuo(duoId, controller.signal).catch(() => undefined);
+    return () => controller.abort();
+  }, [duoId, syncDuo]);
 
   // Anything that arrives while the Duo is open counts as seen.
   const activeId = active?.id;

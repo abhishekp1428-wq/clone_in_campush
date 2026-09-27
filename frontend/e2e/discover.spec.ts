@@ -49,6 +49,8 @@ test("Discover shows real students, and every decision is the server's", async (
   page,
   browser,
 }) => {
+  // Three students made through the API (photos processed by the server) take a while.
+  test.setTimeout(120_000);
   const bob = await student(browser, BOB);
   const cara = await student(browser, CARA);
   await joinWithEmail(page, campusEmail());

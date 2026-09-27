@@ -110,6 +110,7 @@ Legend: **R** = required, **S** = secret (AWS Secrets Manager in staging/product
 | `MEDIA_MODERATION_REGION` | with Rekognition | | empty | Where `DetectModerationLabels` runs, e.g. `ap-south-1` |
 | `MEDIA_MODERATION_MIN_CONFIDENCE` | | | `80` | 50–100 (MW-024) |
 | `MEDIA_WORKER` | | | `embedded` | `embedded` (the API processes photos) or `external` (a separate `python -m app.worker` service does, MW-026) |
+| `OUTBOX_WORKER` | | | `embedded` | `embedded` (the API delivers outbox events) or `external` (`python -m app.worker` does). Both may run: events are claimed once (Phase 11) |
 
 *(Phases 9–10 add their groups below.)*
 

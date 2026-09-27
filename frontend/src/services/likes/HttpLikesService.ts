@@ -2,6 +2,7 @@ import { PLAN_IDS } from "@/config/plans";
 import { api } from "@/services/api";
 import type { components } from "@/services/api/schema.gen";
 import { toCard } from "@/services/discovery/HttpDiscoveryService";
+import { toMemberState } from "@/services/duos/HttpDuoService";
 import type { LikeQuota, PlanId } from "@/types";
 import type { LikeResult, LikesService, ServerMatch } from "./LikesService";
 
@@ -48,7 +49,13 @@ export class HttpLikesService implements LikesService {
       const query: string = cursor ? `?${new URLSearchParams({ cursor }).toString()}` : "";
       const page: Schemas["MatchesOut"] = await api.get<Schemas["MatchesOut"]>(`/v1/matches${query}`);
       for (const item of page.items) {
-        all.push({ matchId: item.matchId, createdAt: Date.parse(item.createdAt), card: toCard(item.card) });
+        all.push({
+          matchId: item.matchId,
+          createdAt: Date.parse(item.createdAt),
+          version: item.version,
+          me: toMemberState(item.me),
+          card: toCard(item.card),
+        });
       }
       cursor = page.nextCursor;
     } while (cursor !== null);

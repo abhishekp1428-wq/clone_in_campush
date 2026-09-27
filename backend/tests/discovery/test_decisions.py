@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from app.core.rate_limit import Limit
 from app.db.enums import MatchStatus
 from app.db.models import AuditLog, Like, Match, Pass, Report
-from app.modules.discovery import router as discovery_router
+from app.modules.moderation import reports as moderation_reports
 from tests.auth.conftest import AuthHarness
 from tests.discovery.conftest import (
     act_as,
@@ -172,7 +172,7 @@ async def test_reporting(auth: AuthHarness) -> None:
 async def test_reports_are_rate_limited(auth: AuthHarness, monkeypatch: pytest.MonkeyPatch) -> None:
     targets = [await make_student(auth) for _ in range(2)]
     await make_student(auth)
-    monkeypatch.setattr(discovery_router, "REPORTS_PER_DAY", Limit("report", 1, 86_400))
+    monkeypatch.setattr(moderation_reports, "REPORTS_PER_DAY", Limit("report", 1, 86_400))
     assert await report(auth, targets[0].public_id) == 204
     limited = await auth.client.post(
         "/v1/reports",

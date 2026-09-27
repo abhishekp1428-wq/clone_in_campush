@@ -30,8 +30,9 @@ people liking each other at once can't deadlock.
 4. The like is spent with ``UPDATE … SET used = used + 1 WHERE used <
    allowance``. The table's CHECK (``used <= allowance``) backs it up. At zero
    the outcome is ``no_likes`` and nothing is saved (BR-23).
-5. The like is saved. If they already like the student, the match is created
-   in the same transaction (one per pair, BR-25/26).
+5. The like is saved. If they already like the student, the match (and the
+   Duo it opens) is created in the same transaction (one per pair, BR-25/26),
+   with a ``match.created`` outbox event.
 
 Passing and viewing never touch the quota (BR-22).
 """
@@ -54,8 +55,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.crypto import DecryptionError, FieldCipher
 from app.core.errors import bad_request, conflict, not_found, unprocessable
 from app.core.rate_limit import Limit
-from app.db.enums import MatchStatus, PlanPeriod
+from app.db.enums import MatchEndReason, MatchStatus, PlanPeriod
 from app.db.models import (
+    DuoMember,
     Entitlement,
     IdempotencyKey,
     Like,
@@ -68,11 +70,13 @@ from app.db.models import (
 from app.modules.discovery.service import (
     Viewer,
     cards,
+    partner_rows,
     traits_of,
     visible_account,
-    visible_rows,
 )
 from app.modules.discovery.shared_context import shared_signals
+from app.modules.duos import lifecycle
+from app.modules.duos.schemas import DuoMemberState
 from app.modules.likes.schemas import LikeQuotaOut, LikeResult, MatchesOut, MatchOut, PlanOut
 from app.modules.media.service import MediaUrls
 
@@ -319,20 +323,25 @@ async def _match_between(db: AsyncSession, a: uuid.UUID, b: uuid.UUID) -> Match 
     return match
 
 
-async def _make_match(db: AsyncSession, a: uuid.UUID, b: uuid.UUID) -> Match:
-    """The pair's match, created (or, after a block was lifted, started again)."""
-    low, high = _pair(a, b)
+async def _make_match(db: AsyncSession, liker: uuid.UUID, other: uuid.UUID) -> Match:
+    """The pair's match and its Duo, created (or, after a block was lifted, started
+    again with fresh Duo state)."""
+    low, high = _pair(liker, other)
     await db.execute(
         insert(Match)
         .values(user_low_id=low, user_high_id=high, status=MatchStatus.ACTIVE)
         .on_conflict_do_nothing(index_elements=[Match.user_low_id, Match.user_high_id])
     )
-    match = await _match_between(db, a, b)
+    match = await _match_between(db, liker, other)
     if match is None:  # just inserted or already there
         raise RuntimeError("match missing after insert")
     if match.status is not MatchStatus.ACTIVE:
         match.status = MatchStatus.ACTIVE
         match.ended_at = None
+        match.end_reason = None
+        match.ended_by_id = None
+        match.version += 1
+    await lifecycle.started(db, match, liked_by=liker)
     return match
 
 
@@ -431,8 +440,10 @@ async def matches(
     viewer: Viewer,
     cursor: str | None = None,
 ) -> MatchesOut:
-    """The student's active matches, newest first, a page at a time, with each
-    person's card (only people they can still see: a block ends a match anyway)."""
+    """The student's active matches (their Duos), newest first, a page at a time,
+    with each person's card and the student's own state in the Duo. Only people
+    they can still see: a block ends a match anyway, and a suspended student
+    disappears until the suspension is lifted."""
     query = (
         select(Match)
         .where(
@@ -453,7 +464,7 @@ async def matches(
     others = {
         (m.user_high_id if m.user_low_id == viewer.user_id else m.user_low_id): m for m in rows
     }
-    rows_visible = await visible_rows(db, viewer, list(others))
+    rows_visible = await partner_rows(db, viewer.user_id, list(others))
     traits = await traits_of(db, rows_visible)
     built = await cards(
         db,
@@ -462,19 +473,39 @@ async def matches(
         [(row.user_id, shared_signals(viewer.traits, traits[row.user_id])) for row in rows_visible],
     )
     by_public = {card.profile.id: card for card in built}
+    states = {
+        member.match_id: member
+        for member in (
+            await db.scalars(
+                select(DuoMember).where(
+                    DuoMember.user_id == viewer.user_id,
+                    DuoMember.match_id.in_([match.id for match in rows]),
+                )
+            )
+        ).all()
+    }
     result: list[MatchOut] = []
     for row in rows_visible:
         card = by_public.get(row.public_id)
         if card is None:
             continue
         match = others[row.user_id]
-        result.append(MatchOut(match_id=match.id, created_at=match.created_at, card=card))
+        result.append(
+            MatchOut(
+                match_id=match.id,
+                created_at=match.created_at,
+                version=match.version,
+                me=DuoMemberState.of(states.get(match.id)),
+                card=card,
+            )
+        )
     result.sort(key=lambda item: (item.created_at, item.match_id), reverse=True)
     return MatchesOut(items=result, next_cursor=next_cursor)
 
 
 async def unmatch(db: AsyncSession, viewer_id: uuid.UUID, match_id: uuid.UUID) -> None:
-    """Ends a match for both (BR-32). Only its two people may; again changes nothing."""
+    """Ends a match and its Duo for both (BR-32). Only its two people may; again
+    changes nothing."""
     match = await db.scalar(
         select(Match)
         .where(
@@ -485,7 +516,5 @@ async def unmatch(db: AsyncSession, viewer_id: uuid.UUID, match_id: uuid.UUID) -
     )
     if match is None:
         raise not_found("match_not_found", "That match doesn't exist.")
-    if match.status is MatchStatus.ACTIVE:
-        match.status = MatchStatus.ENDED
-        match.ended_at = datetime.now(UTC)
+    await lifecycle.end(db, match, MatchEndReason.UNMATCHED, viewer_id)
     await db.commit()

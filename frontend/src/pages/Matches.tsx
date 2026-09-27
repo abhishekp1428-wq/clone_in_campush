@@ -16,12 +16,17 @@ import { useOverlayParam } from "@/hooks/useOverlayParam";
 import { useLikesReceived } from "@/hooks/useLikesReceived";
 import { useViewedCard } from "@/hooks/useViewedCard";
 import { formatListTime, formatShortDate } from "@/lib/date";
-import { duoAttention, duoSummary, lastActivityTitle, matchSections } from "@/lib/duo";
+import {
+  activeDuoWith,
+  duoAttention,
+  duoSummary,
+  lastActivityTitle,
+  matchSections,
+} from "@/lib/duo";
 import { deriveSharedSignals } from "@/lib/sharedContext";
 import { cn } from "@/lib/utils";
 import { discoveryService, profileCache, type DiscoveryCard } from "@/services";
 import { describeError } from "@/services/api";
-import { duoIdFor } from "@/state/social";
 import { useApp } from "@/state/useApp";
 import type { DiscoveryProfile, Duo } from "@/types";
 
@@ -316,8 +321,9 @@ export default function Matches() {
         firstMatch={!flags.firstMatchSeen}
         onKeepDiscovering={() => setMatch(null)}
         onStartDuo={() => {
-          if (!match) return;
-          navigate(duoPath(duoIdFor(match.profile.id)), { state: { fromMatch: true } });
+          const duo = match ? activeDuoWith(duos, match.profile.id) : undefined;
+          if (duo) navigate(duoPath(duo.id), { state: { fromMatch: true } });
+          else navigate(ROUTES.matches);
         }}
       />
     </div>

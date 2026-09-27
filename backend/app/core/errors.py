@@ -103,6 +103,10 @@ def conflict(code: str, title: str, detail: str | None = None) -> AppError:
     return AppError(409, code, title, detail)
 
 
+def gone(code: str, title: str, detail: str | None = None) -> AppError:
+    return AppError(410, code, title, detail)
+
+
 def unprocessable(
     code: str, title: str, fields: Mapping[str, str] | None = None, detail: str | None = None
 ) -> AppError:
@@ -164,6 +168,7 @@ _STATUS_CODES: dict[int, tuple[str, str]] = {
     405: ("method_not_allowed", "Method not allowed."),
     406: ("not_acceptable", "Not acceptable."),
     409: ("conflict", "Conflict."),
+    410: ("gone", "This no longer exists."),
     413: ("payload_too_large", "The request body is too large."),
     415: ("unsupported_media_type", "Unsupported media type."),
     422: ("validation_failed", "Some fields are not valid."),
@@ -234,3 +239,14 @@ PROBLEM_RESPONSES: dict[int | str, dict[str, Any]] = {
     for status, (_, title) in _STATUS_CODES.items()
     if status in (400, 401, 403, 404, 409, 422, 429, 503)
 }
+
+
+def problem_doc(status: int, description: str) -> dict[int | str, dict[str, Any]]:
+    """OpenAPI for one more problem status a router can answer with (e.g. 410)."""
+    return {
+        status: {
+            "model": Problem,
+            "description": description,
+            "content": {PROBLEM_CONTENT_TYPE: {}},
+        }
+    }

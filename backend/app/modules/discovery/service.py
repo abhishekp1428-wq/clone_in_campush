@@ -4,9 +4,10 @@
 
 - is someone else (Phase 0 BR-41);
 - belongs to the viewer's college (their verified membership);
-- has an active account that passed the live check;
+- has an active account that passed the live check (the shared interaction
+  policy, ``moderation.policy``);
 - has finished onboarding with at least one processed photo;
-- hasn't blocked the viewer and isn't blocked by them (BR-30);
+- hasn't blocked the viewer and isn't blocked by them (BR-30, the same policy);
 - hasn't been reported by the viewer (BR-29).
 
 **In the deck** also requires that the viewer hasn't passed, liked or matched
@@ -28,12 +29,11 @@ import json
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from typing import Any
 
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
-from sqlalchemy import ColumnElement, and_, delete, exists, func, or_, select, update
+from sqlalchemy import ColumnElement, and_, delete, exists, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -52,11 +52,9 @@ from app.core.errors import (
 from app.core.logging import get_logger
 from app.db.enums import (
     GenderPreference,
-    MatchStatus,
+    MatchEndReason,
     MediaStatus,
-    ReportSubject,
     SelectionCategory,
-    UserStatus,
 )
 from app.db.models import (
     Block,
@@ -78,11 +76,12 @@ from app.modules.discovery.schemas import (
     DiscoveryFilters,
     DiscoveryPreferences,
     EmptyReason,
-    ReportCreate,
     SharedSignalOut,
 )
 from app.modules.discovery.shared_context import Signal, Traits, relevance, shared_signals
+from app.modules.duos import lifecycle
 from app.modules.media.service import MediaUrls, profile_photos_for
+from app.modules.moderation.policy import account_usable, not_blocked_between
 from app.modules.profiles.catalog import (
     INTENT_IDS,
     PROGRAM_OPTIONS,
@@ -180,7 +179,7 @@ def _visible(viewer_id: uuid.UUID, college_id: uuid.UUID) -> list[ColumnElement[
     return [
         Profile.user_id != viewer_id,
         Profile.onboarding_completed_at.is_not(None),
-        User.status == UserStatus.ACTIVE,
+        account_usable(),
         User.human_verified_at.is_not(None),
         CollegeMembership.college_id == college_id,
         exists().where(
@@ -188,12 +187,7 @@ def _visible(viewer_id: uuid.UUID, college_id: uuid.UUID) -> list[ColumnElement[
             ProfilePhoto.media_asset_id == MediaAsset.id,
             MediaAsset.status == MediaStatus.READY,
         ),
-        ~exists().where(
-            or_(
-                and_(Block.blocker_id == viewer_id, Block.blocked_id == Profile.user_id),
-                and_(Block.blocker_id == Profile.user_id, Block.blocked_id == viewer_id),
-            )
-        ),
+        not_blocked_between(viewer_id, Profile.user_id),
         ~exists().where(Report.reporter_id == viewer_id, Report.subject_user_id == Profile.user_id),
     ]
 
@@ -485,15 +479,20 @@ async def visible_account(
     return user_id
 
 
-async def visible_rows(
-    db: AsyncSession, viewer: Viewer, user_ids: Sequence[uuid.UUID]
+async def partner_rows(
+    db: AsyncSession, viewer_id: uuid.UUID, user_ids: Sequence[uuid.UUID]
 ) -> list[Any]:
-    """Of ``user_ids``, the ones the viewer can see, as candidate rows (one query)."""
+    """Of ``user_ids`` (people the viewer shares a Duo with), the ones to show, as
+    candidate rows. A Duo lasts while the two can interact: a block ends it, a
+    suspension hides it, but a report doesn't (reporting isn't blocking)."""
     if not user_ids:
         return []
     rows = await db.execute(
         _candidates(
-            *_visible(viewer.user_id, viewer.college.id), Profile.user_id.in_(list(user_ids))
+            Profile.user_id.in_(list(user_ids)),
+            Profile.onboarding_completed_at.is_not(None),
+            account_usable(),
+            not_blocked_between(viewer_id, Profile.user_id),
         )
     )
     return list(rows.all())
@@ -654,7 +653,7 @@ async def likes_received(db: AsyncSession, urls: MediaUrls, viewer: Viewer) -> l
 # --- blocks and reports ------------------------------------------------------------------------
 
 
-async def _campus_profile(
+async def campus_profile(
     db: AsyncSession, college_id: uuid.UUID, public_id: uuid.UUID
 ) -> uuid.UUID:
     """Anyone with a profile on the campus (blocking and reporting also work on
@@ -676,8 +675,8 @@ async def block(
     public_id: uuid.UUID,
     ip_hash: str | None,
 ) -> uuid.UUID:
-    """Both disappear for each other everywhere; a match between them ends (BR-30)."""
-    other_id = await _campus_profile(db, college_id, public_id)
+    """Both disappear for each other everywhere; their Duo ends for both (BR-30)."""
+    other_id = await campus_profile(db, college_id, public_id)
     if other_id == viewer_id:
         raise unprocessable("cannot_block_self", "You can't block yourself.")
     created = (
@@ -689,15 +688,11 @@ async def block(
         )
     ).first()
     low, high = sorted((viewer_id, other_id))
-    await db.execute(
-        update(Match)
-        .where(
-            Match.user_low_id == low,
-            Match.user_high_id == high,
-            Match.status == MatchStatus.ACTIVE,
-        )
-        .values(status=MatchStatus.ENDED, ended_at=datetime.now(UTC))
+    match = await db.scalar(
+        select(Match).where(Match.user_low_id == low, Match.user_high_id == high).with_for_update()
     )
+    if match is not None:
+        await lifecycle.end(db, match, MatchEndReason.BLOCKED, viewer_id)
     if created:
         record_audit(
             db,
@@ -720,7 +715,7 @@ async def unblock(
 ) -> None:
     """They come back as someone new: the viewer's likes and passes of them are
     forgotten; an ended match stays ended (BR-31)."""
-    other_id = await _campus_profile(db, college_id, public_id)
+    other_id = await campus_profile(db, college_id, public_id)
     removed = (
         await db.execute(
             delete(Block)
@@ -766,47 +761,3 @@ async def blocked_by(
     return [
         (p, signed.get(photos[p.user_id][0].id) if photos[p.user_id] else None) for p in profiles
     ]
-
-
-async def report(
-    db: AsyncSession,
-    viewer_id: uuid.UUID,
-    college_id: uuid.UUID,
-    body: ReportCreate,
-    ip_hash: str | None,
-) -> uuid.UUID:
-    """Records a report for moderation and hides them from the reporter (BR-29).
-    Reporting the same person again changes nothing."""
-    other_id = await _campus_profile(db, college_id, body.subject_id)
-    if other_id == viewer_id:
-        raise unprocessable("cannot_report_self", "You can't report yourself.")
-    created = (
-        await db.execute(
-            insert(Report)
-            .values(
-                reporter_id=viewer_id,
-                subject_type=ReportSubject.PROFILE,
-                subject_id=other_id,
-                subject_user_id=other_id,
-                reason=body.reason,
-                detail=body.detail or None,
-            )
-            .on_conflict_do_nothing(
-                index_elements=[Report.reporter_id, Report.subject_type, Report.subject_id]
-            )
-            .returning(Report.id)
-        )
-    ).first()
-    if created:
-        # The reason only: what they wrote goes to moderators, not the audit log.
-        record_audit(
-            db,
-            "safety.reported",
-            actor_user_id=viewer_id,
-            target_type="user",
-            target_id=other_id,
-            ip_hash=ip_hash,
-            details={"reason": body.reason.value},
-        )
-    await db.commit()
-    return other_id

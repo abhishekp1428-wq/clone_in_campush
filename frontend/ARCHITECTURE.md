@@ -10,7 +10,7 @@ happens inside a Duo (with a simulated partner), Duo media and Confessions
 landing page (`src/landing/`), a responsive website shown to signed-out
 visitors at `/`.
 
-Stack: React 18, TypeScript (strict), Vite 8, React Router 6, Tailwind CSS 3,
+Stack: React 18, TypeScript (strict), Vite 8, React Router 7, Tailwind CSS 3,
 framer-motion 11, lucide-react icons, Radix Toast; Vitest and Testing Library;
 Playwright (Edge) for the end-to-end specs in `e2e/`.
 
@@ -188,11 +188,18 @@ Most of it is a view of the server:
   minutes so its signed photo URLs stay fresh), Discover's "Show me" and filters
   (`discoveryService`), the like quota and plan (`likesService.quota()`, asked
   again when the period ends and every 15 s after a failure) and the matches
-  (`likesService.matches()`, every page).
-- **The social state, still on this device** (per student): every Duo (its
-  conversation, activity runs, moments, rooms and the simulated partner's
-  pending events) and a few one-time flags. A Duo exists here only for a server
-  match: `refreshMatches` adds the missing ones and ends those whose match ended.
+  (`likesService.matches()`, every page), which are the student's Duos.
+- **Which Duos exist, and each one's seen and mute state, are the server's.** A
+  Duo's id is its match's id. `refreshMatches` keeps the device's Duos in step
+  (`withServerDuo`: adds missing ones, renames any saved under the old
+  `duo-<profileId>` id, takes mute from the server, only moves seen times
+  forward) and ends those the server no longer has open. Opening a Duo asks the
+  server about it (`syncDuo`: `duoService.get`); a 410 ends it here. "Seen" is
+  sent a few seconds after the first look (`duoService.markSeen`); mute is saved
+  on the server and the switch moves back if that fails.
+- **The social state, still on this device** (per student): what's inside each
+  Duo (its conversation, activity runs, moments, rooms and the simulated
+  partner's pending events) and a few one-time flags.
 
 Discover's deck isn't in the provider: `useDiscoverDeck` pages the server's
 feed, `useViewedCard` loads one profile for the profile view, and
@@ -303,8 +310,10 @@ categories.
 
 ## Duos: rooms, activities and moments
 
-A Duo opens for a match the server made. Everything inside it is still kept
-on this device, with the other person simulated (see "What is still local").
+A Duo opens for a match the server made, under the match's id; who is in it,
+whether it's still open, and each person's seen and mute state are the server's
+(`duoService`). Everything inside it is still kept on this device, with the
+other person simulated (see "What is still local").
 
 A `Duo` (`types/duo.ts`) holds everything two people have together: the
 conversation, activity runs, shared moments, a suggested conversation starter,
@@ -432,6 +441,7 @@ interfaces:
 | `mediaService`       | `HttpMediaService`       | Presigned uploads to object storage, processing status, the profile's photos (`/v1/media`) |
 | `discoveryService`   | `HttpDiscoveryService`   | Feed, profile view, pass and undo, people who like you, blocks, reports, preferences, counts |
 | `likesService`       | `HttpLikesService`       | Likes, the quota, matches, unmatch |
+| `duoService`         | `HttpDuoService`         | A Duo's snapshot, seen, mute, and reports made inside it (`/v1/duos`, `/v1/reports`) |
 | `confessionService`  | `LocalConfessionService` | **Local preview**: bundled campus posts plus this device's |
 | `duoPartnerService`  | `MockDuoPartnerService`  | **Local preview**: the simulated other person in a Duo |
 | `duoSync`            | `LocalDuoSync`           | **Local preview**: `duo:*` events in this tab only |

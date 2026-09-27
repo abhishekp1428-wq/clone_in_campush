@@ -10,12 +10,22 @@
     python -m app.cli plans grant --email a@college.edu --plan crush_plus_weekly --days 7 [--note …]
     python -m app.cli plans revoke --email a@college.edu
     python -m app.cli plans show --email a@college.edu
+    python -m app.cli moderation cases [--status open|closed] [--limit 50]
+    python -m app.cli moderation case --id <case id>
+    python -m app.cli moderation act --case <case id>
+        --action dismiss|warn|remove_content|suspend|ban
+        --reason "…" --operator "name" [--content photo:<photo id>]
+    python -m app.cli moderation suspend|ban|restore --email a@college.edu
+        --reason "…" --operator "name"
+    python -m app.cli outbox failed [--limit 50]
+    python -m app.cli outbox retry --id <event id> | --all
     python -m app.cli seed dev [--count 8] [--college mits-gwalior]
     python -m app.cli seed remove-dev
 
 In staging and production these run as a one-off ECS task with the app's
-configuration (see docs/production/phase-05/MANUAL_SETUP.md). The media bucket
-there is created by infrastructure, not by this CLI (MW-022). ``seed`` is
+configuration (see docs/production/phase-05/MANUAL_SETUP.md). Every moderation
+decision names its operator and a reason, and is kept (docs/production/phase-11).
+The media bucket there is created by infrastructure, not by this CLI (MW-022). ``seed`` is
 development data and refuses to run anywhere but local and development.
 """
 
@@ -24,6 +34,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import sys
+import uuid
 from collections.abc import Awaitable, Callable, Sequence
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -32,10 +43,14 @@ from app import dev_seed
 from app.core.config import AppEnv, Settings, load_settings
 from app.core.crypto import FieldCipher
 from app.db.database import Database
+from app.db.enums import CaseStatus, ModerationActionKind
 from app.db.seeding import SeedingNotAllowedError
+from app.infra import outbox
 from app.infra.storage import ObjectStorage, ObjectStorageError
 from app.modules.colleges import admin
 from app.modules.likes import admin as plan_admin
+from app.modules.moderation import actions as moderation
+from app.modules.moderation import admin as moderation_admin
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -81,6 +96,34 @@ def _parser() -> argparse.ArgumentParser:
     for name in ("revoke", "show"):
         command = plan_commands.add_parser(name, help=f"{name} a student's plan")
         command.add_argument("--email", required=True)
+
+    cases = groups.add_parser("moderation", help="reports, cases and account restrictions")
+    case_commands = cases.add_subparsers(dest="command", required=True)
+    listing = case_commands.add_parser("cases", help="cases, most recently updated first")
+    listing.add_argument("--status", choices=[s.value for s in CaseStatus], default="open")
+    listing.add_argument("--limit", type=int, default=50)
+    one = case_commands.add_parser("case", help="one case: its reports and the reported student")
+    one.add_argument("--id", required=True, type=uuid.UUID)
+    act = case_commands.add_parser("act", help="decide a case (and close it)")
+    act.add_argument("--case", required=True, type=uuid.UUID)
+    act.add_argument("--action", required=True, choices=[a.value for a in moderation.CASE_ACTIONS])
+    act.add_argument("--reason", required=True)
+    act.add_argument("--operator", required=True, help="who is deciding (kept with the decision)")
+    act.add_argument("--content", help="for remove_content: photo:<photo id>")
+    for name in ("suspend", "ban", "restore"):
+        command = case_commands.add_parser(name, help=f"{name} an account")
+        command.add_argument("--email", required=True)
+        command.add_argument("--reason", required=True)
+        command.add_argument("--operator", required=True)
+
+    events = groups.add_parser("outbox", help="events the system gave up delivering")
+    event_commands = events.add_subparsers(dest="command", required=True)
+    failed = event_commands.add_parser("failed", help="failed events, newest first")
+    failed.add_argument("--limit", type=int, default=50)
+    retry = event_commands.add_parser("retry", help="deliver failed events again")
+    which = retry.add_mutually_exclusive_group(required=True)
+    which.add_argument("--id", type=uuid.UUID)
+    which.add_argument("--all", action="store_true")
 
     seed = groups.add_parser("seed", help="development data (local and development only)")
     seed_commands = seed.add_subparsers(dest="command", required=True)
@@ -159,6 +202,50 @@ async def _plans(args: argparse.Namespace, db: AsyncSession) -> str:
     return await plan_admin.show(db, email=args.email)
 
 
+async def _moderation(args: argparse.Namespace, db: AsyncSession, settings: Settings) -> str:
+    if args.command == "cases":
+        return await moderation_admin.list_cases(
+            db, status=CaseStatus(args.status), limit=args.limit
+        )
+    if args.command == "case":
+        return await moderation_admin.show_case(db, case_id=args.id)
+    operator = moderation.Operator(label=args.operator)
+    if args.command == "act":
+        decision = await moderation.act_on_case(
+            db,
+            ObjectStorage(settings),
+            case_id=args.case,
+            action=ModerationActionKind(args.action),
+            reason=args.reason,
+            operator=operator,
+            content_ref=args.content,
+        )
+    else:
+        decision = await moderation.act_on_account(
+            db,
+            email=args.email,
+            action=ModerationActionKind(args.command),
+            reason=args.reason,
+            operator=operator,
+        )
+    return decision.summary
+
+
+async def _outbox(args: argparse.Namespace, db: AsyncSession) -> str:
+    if args.command == "retry":
+        count = await outbox.retry_failed(db, None if args.all else args.id)
+        return f"{count} event(s) back in line"
+    events = await outbox.failed_events(db, args.limit)
+    return (
+        "\n".join(
+            f"{event.id}  {event.topic}  {event.attempts} attempt(s)  {event.last_error}  "
+            f"failed {event.failed_at:%Y-%m-%d %H:%M}"
+            for event in events
+        )
+        or "no failed events"
+    )
+
+
 async def _seed(args: argparse.Namespace, db: AsyncSession, settings: Settings) -> str:
     storage = ObjectStorage(settings)
     if args.command == "remove-dev":
@@ -197,11 +284,16 @@ async def main(argv: Sequence[str] | None = None) -> int:
                 print(await _plans(args, db))
             elif args.group == "seed":
                 print(await _seed(args, db, settings))
+            elif args.group == "moderation":
+                print(await _moderation(args, db, settings))
+            elif args.group == "outbox":
+                print(await _outbox(args, db))
             else:
                 print(await _run(args, db))
     except (
         admin.CollegeAdminError,
         plan_admin.PlanAdminError,
+        moderation.ModerationError,
         dev_seed.SeedError,
         SeedingNotAllowedError,
         ObjectStorageError,

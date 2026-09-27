@@ -1,0 +1,67 @@
+"""Duos (DU1 to DU3): the private space a match opens.
+
+A Duo's id is its match's id (``matchId`` in ``GET /v1/matches``). Every
+endpoint needs a verified student who is one of the Duo's two members.
+"""
+
+from __future__ import annotations
+
+import uuid
+
+from fastapi import APIRouter, Depends
+
+from app.core.deps import SessionDep
+from app.core.errors import PROBLEM_RESPONSES, problem_doc
+from app.core.origin import require_trusted_origin
+from app.modules.auth.deps import RateLimiterDep
+from app.modules.discovery.router import ViewerDep
+from app.modules.duos import service
+from app.modules.duos.schemas import DuoMemberSettings, DuoMemberState, DuoSeen, DuoSnapshot
+from app.modules.media.deps import MediaUrlsDep
+from app.modules.verification.deps import CurrentStudentDep
+
+router = APIRouter(
+    prefix="/duos",
+    tags=["duos"],
+    dependencies=[Depends(require_trusted_origin)],
+    responses={**PROBLEM_RESPONSES, **problem_doc(410, "The Duo has ended.")},
+)
+
+
+@router.get("/{duo_id}", response_model=DuoSnapshot, summary="The Duo as the student sees it (DU1)")
+async def get_duo(
+    duo_id: uuid.UUID, viewer: ViewerDep, db: SessionDep, urls: MediaUrlsDep
+) -> DuoSnapshot:
+    return await service.snapshot(db, urls, viewer, duo_id)
+
+
+@router.post(
+    "/{duo_id}/seen",
+    response_model=DuoMemberState,
+    summary="The student has seen the Duo, or its newest moments, now (DU2)",
+)
+async def post_seen(
+    duo_id: uuid.UUID,
+    body: DuoSeen,
+    student: CurrentStudentDep,
+    db: SessionDep,
+    limiter: RateLimiterDep,
+) -> DuoMemberState:
+    await limiter.hit(service.SEEN_LIMIT, str(student.user.id))
+    return await service.mark_seen(db, student.user.id, duo_id, body)
+
+
+@router.patch(
+    "/{duo_id}/member-settings",
+    response_model=DuoMemberState,
+    summary="The student's own settings for this Duo: mute (DU3)",
+)
+async def patch_member_settings(
+    duo_id: uuid.UUID,
+    body: DuoMemberSettings,
+    student: CurrentStudentDep,
+    db: SessionDep,
+    limiter: RateLimiterDep,
+) -> DuoMemberState:
+    await limiter.hit(service.SETTINGS_LIMIT, str(student.user.id))
+    return await service.set_muted(db, student.user.id, duo_id, body.muted)

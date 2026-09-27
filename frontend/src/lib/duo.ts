@@ -12,6 +12,7 @@ import type {
   DuoPresence,
   DuoRoomId,
   SharedMoment,
+  ProfileId,
 } from "@/types";
 import { formatDuration, movieById, trackById } from "./media";
 
@@ -24,6 +25,11 @@ export interface DuoAttention {
   /** An invitation from the partner that's waiting for an answer. */
   invitation: DuoInvitation | null;
   any: boolean;
+}
+
+/** The open Duo with that person, if there is one. */
+export function activeDuoWith(duos: readonly Duo[], profileId: ProfileId): Duo | undefined {
+  return duos.find((duo) => duo.profileId === profileId && duo.status === "active");
 }
 
 export function pendingInvitation(duo: Duo): DuoInvitation | null {

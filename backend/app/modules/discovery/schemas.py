@@ -13,7 +13,7 @@ from typing import Literal
 from pydantic import Field
 
 from app.core.schemas import ApiModel
-from app.db.enums import GenderPreference, ReportReason
+from app.db.enums import GenderPreference
 from app.modules.discovery.shared_context import SignalKind
 from app.modules.profiles.schemas import IntentValue, PublicProfileResponse
 
@@ -92,10 +92,3 @@ class BlockedProfile(ApiModel):
 
 class BlockedList(ApiModel):
     items: list[BlockedProfile]
-
-
-class ReportCreate(ApiModel):
-    subject_type: Literal["profile"]
-    subject_id: uuid.UUID
-    reason: ReportReason
-    detail: str = Field(default="", max_length=300)

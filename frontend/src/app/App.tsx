@@ -50,7 +50,7 @@ export function App() {
       <MotionConfig reducedMotion="user">
         {/* Route changes render as React transitions: time-sliced, so building
             the next screen never blocks an animation that's still running. */}
-        <BrowserRouter future={{ v7_startTransition: true }}>
+        <BrowserRouter>
           <Surface />
         </BrowserRouter>
       </MotionConfig>

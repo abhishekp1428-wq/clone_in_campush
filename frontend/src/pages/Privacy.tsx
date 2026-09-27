@@ -23,8 +23,9 @@ export default function Privacy() {
         </p>
         <p>
           Your likes, passes, blocks and reports, your Discover preferences, your plan and your
-          matches are kept on the server too. Reports are kept for Campus Crush to review; the
-          person you report isn't told.
+          matches are kept on the server too, with, for each Duo, when you last opened it and
+          whether you muted it. Reports are kept for Campus Crush to review; the person you report
+          isn't told. When a moderator decides on a report, that decision and its reason are kept.
         </p>
         <p>
           Two things are still saved only in this browser, on this device, for now: what happens

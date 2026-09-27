@@ -48,6 +48,11 @@ export function signInProblem(error: unknown, screen: "join" | "login" = "join")
         title: "This account is suspended.",
         detail: "Contact support if you think this is a mistake.",
       };
+    case "account_banned":
+      return {
+        title: "This account was closed.",
+        detail: "It broke the community guidelines. Contact support if you think this is a mistake.",
+      };
     case "account_deleted":
       return { title: "This account was deleted.", detail: "It can't be used to sign in." };
     case "account_identity_mismatch":

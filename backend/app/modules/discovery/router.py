@@ -1,4 +1,4 @@
-"""Discover (D1 to D4), people who like you (L2), blocks (B1 to B3) and reports (R1).
+"""Discover (D1 to D4), people who like you (L2) and blocks (B1 to B3).
 
 Every endpoint needs a verified student; the ones about other people also need
 the viewer's own finished profile. People are referred to by their profile's
@@ -15,9 +15,8 @@ from fastapi import APIRouter, Depends, Query, status
 from app.core.deps import FieldCipherDep, RedisDep, SessionDep
 from app.core.errors import PROBLEM_RESPONSES
 from app.core.origin import require_trusted_origin
-from app.core.rate_limit import Limit
 from app.db.enums import GenderPreference
-from app.modules.auth.deps import IpHashDep, RateLimiterDep
+from app.modules.auth.deps import IpHashDep
 from app.modules.discovery import service
 from app.modules.discovery.schemas import (
     BlockedList,
@@ -30,7 +29,6 @@ from app.modules.discovery.schemas import (
     LikesReceived,
     ProfileTarget,
     ProfileView,
-    ReportCreate,
 )
 from app.modules.media.deps import MediaUrlsDep
 from app.modules.profiles.schemas import IntentValue
@@ -41,8 +39,6 @@ router = APIRouter(
     dependencies=[Depends(require_trusted_origin)],
     responses=PROBLEM_RESPONSES,
 )
-
-REPORTS_PER_DAY = Limit("report", 30, 86_400)
 
 
 async def viewer(student: CurrentStudentDep, db: SessionDep) -> service.Viewer:
@@ -214,21 +210,3 @@ async def get_blocks(student: CurrentStudentDep, db: SessionDep, urls: MediaUrls
             for profile, photo_url in blocked
         ]
     )
-
-
-@router.post(
-    "/reports",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Report someone; they disappear from the reporter's Discover (R1)",
-)
-async def post_report(
-    body: ReportCreate,
-    student: CurrentStudentDep,
-    db: SessionDep,
-    redis: RedisDep,
-    limiter: RateLimiterDep,
-    ip_hash: IpHashDep,
-) -> None:
-    await limiter.hit(REPORTS_PER_DAY, str(student.user.id))
-    other_id = await service.report(db, student.user.id, student.college.id, body, ip_hash)
-    await service.forget_undo(redis, student.user.id, other_id)

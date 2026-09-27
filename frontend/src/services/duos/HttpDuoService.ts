@@ -1,0 +1,66 @@
+import { api } from "@/services/api";
+import type { components } from "@/services/api/schema.gen";
+import type { ReportReason } from "@/services/discovery/DiscoveryService";
+import { toCard } from "@/services/discovery/HttpDiscoveryService";
+import type { DuoId } from "@/types";
+import type { DuoMemberState, DuoService, DuoSnapshot } from "./DuoService";
+
+type Schemas = components["schemas"];
+
+const time = (value: string | null | undefined): number | null =>
+  value ? Date.parse(value) : null;
+
+export function toMemberState(dto: Schemas["DuoMemberState"]): DuoMemberState {
+  return {
+    lastSeenAt: time(dto.lastSeenAt),
+    momentsSeenAt: time(dto.momentsSeenAt),
+    muted: dto.muted,
+  };
+}
+
+export class HttpDuoService implements DuoService {
+  async get(duoId: DuoId, signal?: AbortSignal): Promise<DuoSnapshot> {
+    const dto = await api.get<Schemas["DuoSnapshot"]>(`/v1/duos/${encodeURIComponent(duoId)}`, {
+      signal,
+    });
+    return {
+      id: dto.id,
+      createdAt: Date.parse(dto.createdAt),
+      version: dto.version,
+      partner: toCard(dto.partner),
+      me: toMemberState(dto.me),
+    };
+  }
+
+  async markSeen(duoId: DuoId, seen: { duo?: boolean; moments?: boolean }): Promise<DuoMemberState> {
+    const body: Schemas["DuoSeen"] = { duo: seen.duo ?? false, moments: seen.moments ?? false };
+    // Both requests set a value, so resending is harmless: the key only marks them
+    // safe to retry (the server stamps "seen" with its own clock).
+    const dto = await api.post<Schemas["DuoMemberState"]>(
+      `/v1/duos/${encodeURIComponent(duoId)}/seen`,
+      body,
+      { idempotencyKey: crypto.randomUUID(), retries: 1 },
+    );
+    return toMemberState(dto);
+  }
+
+  async setMuted(duoId: DuoId, muted: boolean): Promise<DuoMemberState> {
+    const body: Schemas["DuoMemberSettings"] = { muted };
+    const dto = await api.patch<Schemas["DuoMemberState"]>(
+      `/v1/duos/${encodeURIComponent(duoId)}/member-settings`,
+      body,
+      { idempotencyKey: crypto.randomUUID(), retries: 2 },
+    );
+    return toMemberState(dto);
+  }
+
+  async report(duoId: DuoId, reason: ReportReason, detail: string): Promise<void> {
+    const body: Schemas["ReportCreate"] = {
+      subjectType: "duo",
+      subjectId: duoId,
+      reason,
+      detail: detail.trim(),
+    };
+    await api.post<undefined>("/v1/reports", body);
+  }
+}

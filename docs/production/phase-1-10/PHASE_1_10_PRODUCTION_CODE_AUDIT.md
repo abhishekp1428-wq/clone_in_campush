@@ -28,7 +28,7 @@ a blocker in [MANUAL_WORK_REQUIRED.md](MANUAL_WORK_REQUIRED.md).
 | A-12 | Duo | Since matches are real, the simulated Duo partner writes replies and answers under a real student's name. It's disclosed only in Duo settings | **High (launch)** | **Tracked: MW-032, blocks public launch** |
 | A-13 | Confessions | The wall shows bundled posts as if students wrote them, and reports stay in the browser | **High (launch)** | **Tracked: MW-034, blocks public launch** |
 | A-14 | Discover | "Intent is a signal, not a filter", but an opt-in "What they're looking for" filter exists; Phase 9's README said otherwise | Medium (product rule) | Phase 9 README corrected. **Tracked: MW-033 (product decision before production)** |
-| A-15 | Dependencies | `react-router` 6: two moderate advisories (open redirect via a backslash path in `<Link>`/`navigate`; SSR deserialisation). The app never navigates to a user-supplied path and has no SSR, so neither is reachable today | Low | **Open**: upgrade to React Router 7 before production (a breaking upgrade; not done in this pass) |
+| A-15 | Dependencies | `react-router` 6: two moderate advisories (open redirect via a backslash path in `<Link>`/`navigate`; SSR deserialisation). The app never navigates to a user-supplied path and has no SSR, so neither is reachable today | Low | **Fixed in Phase 11**: `react-router-dom` 7.18.4; `npm audit` reports 0 vulnerabilities |
 | A-16 | Stale code | `lib/intent.ts` (old intent labels) and `pages/Splash.tsx` (never renders) | Info | Accepted; documented in ARCHITECTURE.md; delete after launch |
 | A-17 | Stale comments | "(simulated) Google sign-in", "Developer reset" | Info | **Fixed** |
 

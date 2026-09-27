@@ -9,6 +9,8 @@ import { HttpDiscoveryService } from "./discovery/HttpDiscoveryService";
 import { LocalConfessionService } from "./confessions/LocalConfessionService";
 import type { DuoPartnerService } from "./duo/DuoPartnerService";
 import type { DuoSync } from "./duo/DuoSync";
+import type { DuoService } from "./duos/DuoService";
+import { HttpDuoService } from "./duos/HttpDuoService";
 import { LocalDuoSync } from "./duo/LocalDuoSync";
 import { MockDuoPartnerService } from "./duo/MockDuoPartnerService";
 import { HttpLikesService } from "./likes/HttpLikesService";
@@ -35,6 +37,8 @@ export const livenessService: LivenessService = new HttpLivenessService();
 export const discoveryService: DiscoveryService = new HttpDiscoveryService();
 /** Likes, the quota and matches (server). */
 export const likesService: LikesService = new HttpLikesService();
+/** The Duo each match opens: membership, seen, mute and reports (server). */
+export const duoService: DuoService = new HttpDuoService();
 /** The student's own profile and onboarding (server). */
 export const profileService: ProfileService = new HttpProfileService();
 export const usernameService: UsernameService = new HttpUsernameService();
@@ -64,6 +68,7 @@ export type {
 } from "./discovery/DiscoveryService";
 export { profileCache } from "./discovery/profileCache";
 export type { LikeOutcome, LikeResult, ServerMatch } from "./likes/LikesService";
+export type { DuoMemberState, DuoSnapshot } from "./duos/DuoService";
 export type { OnboardingProgress, OwnProfile, ProfileChanges } from "./profiles/ProfileService";
 export type { OtpChallenge } from "./otp/OtpService";
 export type { LivenessOutcome, LivenessSession } from "./liveness/LivenessService";

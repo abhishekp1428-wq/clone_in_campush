@@ -9,6 +9,7 @@ from typing import Literal
 from app.core.schemas import ApiModel
 from app.db.enums import PlanPeriod
 from app.modules.discovery.schemas import DiscoveryCard, ProfileTarget
+from app.modules.duos.schemas import DuoMemberState
 
 LikeOutcome = Literal["liked", "matched", "no_likes"]
 
@@ -57,8 +58,13 @@ class LikeResult(ApiModel):
 
 
 class MatchOut(ApiModel):
+    # Also the Duo's id (GET /v1/duos/{matchId}).
     match_id: uuid.UUID
     created_at: datetime
+    # The Duo's version: it changes whenever its shared state does.
+    version: int
+    # The student's own state in the Duo.
+    me: DuoMemberState
     card: DiscoveryCard
 
 
