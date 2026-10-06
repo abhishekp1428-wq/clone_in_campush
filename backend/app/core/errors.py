@@ -107,6 +107,11 @@ def gone(code: str, title: str, detail: str | None = None) -> AppError:
     return AppError(410, code, title, detail)
 
 
+def too_early(code: str, title: str, detail: str | None = None) -> AppError:
+    """425: what was asked for isn't ready yet (a reveal before both have answered)."""
+    return AppError(425, code, title, detail)
+
+
 def unprocessable(
     code: str, title: str, fields: Mapping[str, str] | None = None, detail: str | None = None
 ) -> AppError:

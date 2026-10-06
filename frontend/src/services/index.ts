@@ -1,6 +1,8 @@
 // Composition root: the single place that decides which implementation backs each
 // service. UI code imports these instances and depends only on the interfaces, so
 // replacing a mock with a real provider is a one-line change here.
+import type { ActivityService } from "./activities/ActivityService";
+import { HttpActivityService } from "./activities/HttpActivityService";
 import type { AuthService } from "./auth/AuthService";
 import { HttpAuthService } from "./auth/HttpAuthService";
 import type { ChatService } from "./chat/ChatService";
@@ -9,12 +11,10 @@ import type { ConfessionService } from "./confessions/ConfessionService";
 import type { DiscoveryService } from "./discovery/DiscoveryService";
 import { HttpDiscoveryService } from "./discovery/HttpDiscoveryService";
 import { LocalConfessionService } from "./confessions/LocalConfessionService";
-import type { DuoPartnerService } from "./duo/DuoPartnerService";
 import type { DuoSync } from "./duo/DuoSync";
 import type { DuoService } from "./duos/DuoService";
 import { HttpDuoService } from "./duos/HttpDuoService";
 import { SocketDuoSync } from "./duo/SocketDuoSync";
-import { MockDuoPartnerService } from "./duo/MockDuoPartnerService";
 import { HttpLikesService } from "./likes/HttpLikesService";
 import type { LikesService } from "./likes/LikesService";
 import { HttpLivenessService } from "./liveness/HttpLivenessService";
@@ -46,12 +46,13 @@ export const likesService: LikesService = new HttpLikesService();
 export const duoService: DuoService = new HttpDuoService();
 /** The conversation inside a Duo (server). */
 export const chatService: ChatService = new HttpChatService();
+/** Duo activities: runs, sealed answers and reveals (server). */
+export const activityService: ActivityService = new HttpActivityService();
 /** The settings the server keeps (read receipts). */
 export const settingsService: SettingsService = new HttpSettingsService();
 /** The student's own profile and onboarding (server). */
 export const profileService: ProfileService = new HttpProfileService();
 export const usernameService: UsernameService = new HttpUsernameService();
-export const duoPartnerService: DuoPartnerService = new MockDuoPartnerService();
 /** The live connection a signed-in app keeps (presence, matches, ended Duos). */
 export const realtime = new RealtimeClient();
 /** Events between the two people in a Duo: this tab's own, and the other person's (server). */

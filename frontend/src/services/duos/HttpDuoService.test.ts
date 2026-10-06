@@ -21,6 +21,8 @@ describe("HttpDuoService", () => {
           partner: { profile: publicProfile(), signals: [] },
           me: MEMBER,
           conversation: { lastSeq: 0, last: null, unread: 0, partnerReadUpTo: null },
+          activity: { runs: 2, readyAt: "2026-09-26T09:00:00Z" },
+          savedPlanRunId: "run-plan",
         }),
     });
     const duo = await new HttpDuoService().get(DUO);
@@ -33,6 +35,8 @@ describe("HttpDuoService", () => {
       momentsSeenAt: null,
       muted: false,
     });
+    expect(duo.activity).toEqual({ runs: 2, readyAt: Date.parse("2026-09-26T09:00:00Z") });
+    expect(duo.savedPlanRunId).toBe("run-plan");
   });
 
   it("says when a Duo has ended or isn't theirs", async () => {

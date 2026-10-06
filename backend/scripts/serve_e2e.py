@@ -44,6 +44,7 @@ SPEC_CAMPUSES = (
     ("e2e-duos", "E2E Duos College", "e2e-duos.ac.in"),
     ("e2e-realtime", "E2E Realtime College", "e2e-realtime.ac.in"),
     ("e2e-chat", "E2E Chat College", "e2e-chat.ac.in"),
+    ("e2e-activities", "E2E Activities College", "e2e-activities.ac.in"),
 )
 
 

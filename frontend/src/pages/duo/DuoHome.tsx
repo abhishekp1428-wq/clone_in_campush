@@ -339,7 +339,7 @@ export default function DuoHome() {
 
 /** A first-hangout plan pinned with "Save this moment". */
 function SavedPlan({ run, partnerName }: { run: FirstHangoutRun; partnerName: string }) {
-  if (!run.theirs) return null;
+  if (!run.mine || !run.theirs) return null;
   const highlights = planHighlights(hangoutOverlap(run.mine, run.theirs));
   if (highlights.length === 0) return null;
   return (

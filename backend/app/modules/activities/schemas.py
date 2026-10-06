@@ -1,0 +1,286 @@
+"""Duo activity DTOs (AC1 to AC5).
+
+A run is always shown as one member sees it (``RunOut``): ``mine`` is theirs,
+``theirs`` is the other member's, and the other member's answer appears only
+once the activity's rules reveal it. Before that, all a member learns is *that*
+the other has answered (``partnerAnswered``), never what.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Annotated, Literal
+
+from pydantic import Field
+
+from app.core.schemas import ApiModel
+from app.db.enums import ActivityKind, MomentKind
+
+Side = Literal["me", "them"]
+# The run from the member's side: their move, waiting for the other, both in, or done.
+ViewerStatus = Literal["inProgress", "waitingForPartner", "readyToReveal", "completed"]
+
+COMMAND_ID_PATTERN = r"^[A-Za-z0-9_-]{8,64}$"
+ROUND_KEY_PATTERN = r"^[a-z0-9-]{1,40}$"
+
+
+# --- requests ----------------------------------------------------------------------------------
+
+
+class RunStart(ApiModel):
+    kind: ActivityKind
+
+
+class ChoiceAnswer(ApiModel):
+    """This or That, Would You Rather: the option picked (0 or 1)."""
+
+    type: Literal["choice"]
+    choice: int = Field(ge=0, le=1)
+
+
+class GuessAnswer(ApiModel):
+    """Guess Me (an option) and Two Truths (which statement isn't true)."""
+
+    type: Literal["guess"]
+    guess: int = Field(ge=0, le=9)
+
+
+class StatementsAnswer(ApiModel):
+    """Two Truths: the author's three statements, and which one isn't true."""
+
+    type: Literal["statements"]
+    statements: list[str] = Field(min_length=1, max_length=5)
+    lie_index: int = Field(ge=0, le=4)
+
+
+class TextAnswer(ApiModel):
+    """Our Questions, Campus Memories."""
+
+    type: Literal["text"]
+    text: str = Field(max_length=2000)
+
+
+class HangoutAnswer(ApiModel):
+    type: Literal["hangout"]
+    where: list[str] = Field(max_length=10)
+    mood: list[str] = Field(max_length=10)
+    when: list[str] = Field(max_length=10)
+
+
+class BingoAnswer(ApiModel):
+    type: Literal["bingo"]
+    marks: list[str] = Field(max_length=40)
+
+
+class TrackAnswer(ApiModel):
+    """Song Swap: the track picked for the other member."""
+
+    type: Literal["track"]
+    track_id: str = Field(max_length=80)
+
+
+class MovieAnswer(ApiModel):
+    """A round of "What should we watch?"."""
+
+    type: Literal["movie"]
+    movie_id: str = Field(max_length=80)
+
+
+Answer = Annotated[
+    ChoiceAnswer
+    | GuessAnswer
+    | StatementsAnswer
+    | TextAnswer
+    | HangoutAnswer
+    | BingoAnswer
+    | TrackAnswer
+    | MovieAnswer,
+    Field(discriminator="type"),
+]
+
+
+class AnswerIn(ApiModel):
+    """One sealed answer (AC2). ``clientCommandId`` names it: sending it again
+    returns the run as it is, without answering twice. ``roundKey`` says which
+    part of the run it answers (a question id, ``answer``, ``statements``…)."""
+
+    client_command_id: str = Field(pattern=COMMAND_ID_PATTERN)
+    round_key: str = Field(pattern=ROUND_KEY_PATTERN)
+    answer: Answer
+
+
+class NextRound(ApiModel):
+    """Another round of "What should we watch?", after round ``after``. Both members
+    asking at once get the same round."""
+
+    after: int = Field(ge=1, le=20)
+
+
+class ChooseMovie(ApiModel):
+    movie_id: str = Field(max_length=80)
+
+
+# --- responses ---------------------------------------------------------------------------------
+
+
+class MomentOut(ApiModel):
+    """The moment a run left in the Duo (the app words it from the run)."""
+
+    id: uuid.UUID
+    kind: MomentKind
+    created_at: datetime
+
+
+class RunBase(ApiModel):
+    id: uuid.UUID
+    status: ViewerStatus
+    started_by: Side
+    started_at: datetime
+    updated_at: datetime
+    completed_at: datetime | None
+    # Goes up with every change: of two copies of a run, the higher is newer.
+    version: int
+    moment: MomentOut | None
+
+
+class ChoiceRoundOut(ApiModel):
+    question_id: str
+    mine: int
+    theirs: int
+
+
+class SealedChoiceOut(ApiModel):
+    question_id: str
+    mine: int
+
+
+class ChoiceRunOut(RunBase):
+    """Rounds reveal one at a time, as soon as both have picked."""
+
+    kind: Literal["this_or_that", "would_you_rather"]
+    question_ids: list[str]
+    rounds: list[ChoiceRoundOut]
+    # The member's own picks the other hasn't matched yet.
+    sealed: list[SealedChoiceOut]
+    # Questions the other has picked on that the member hasn't: no pick shown.
+    partner_answered: list[str]
+
+
+class TwoTruthsRunOut(RunBase):
+    """The author writes three statements; the other finds the one that isn't true.
+    The guesser sees the statements, never which is the lie until they've guessed."""
+
+    kind: Literal["two_truths"]
+    author: Side
+    statements: list[str] | None
+    lie_index: int | None
+    guess: int | None
+
+
+class GuessMePromptOut(ApiModel):
+    question_id: str
+    # About the other member: their real answer among ones they didn't pick.
+    options: list[str]
+
+
+class GuessMeRoundOut(ApiModel):
+    question_id: str
+    options: list[str]
+    guess: int
+    answer: int
+
+
+class GuessMeRunOut(RunBase):
+    """Each member guesses the other's own profile answers; each guess is revealed
+    to the guesser as soon as it's made."""
+
+    kind: Literal["guess_me"]
+    question_ids: list[str]
+    prompts: list[GuessMePromptOut]
+    rounds: list[GuessMeRoundOut]
+    partner_answered: list[str]
+
+
+class WrittenRunOut(RunBase):
+    kind: Literal["our_questions", "campus_memory"]
+    question_id: str
+    mine: str | None
+    theirs: str | None
+    partner_answered: bool
+
+
+class HangoutPicksOut(ApiModel):
+    where: list[str]
+    mood: list[str]
+    when: list[str]
+
+
+class HangoutRunOut(RunBase):
+    kind: Literal["first_hangout"]
+    mine: HangoutPicksOut | None
+    theirs: HangoutPicksOut | None
+    partner_answered: bool
+    # Pinned to the Duo as "our plan" (AC4).
+    saved: bool
+
+
+class BingoRunOut(RunBase):
+    kind: Literal["campus_bingo"]
+    mine: list[str] | None
+    theirs: list[str] | None
+    partner_answered: bool
+
+
+class SongSwapRunOut(RunBase):
+    """Track ids: ``mine`` is the member's pick for the other; ``theirs`` is for them."""
+
+    kind: Literal["song_swap"]
+    mine: str | None
+    theirs: str | None
+    partner_answered: bool
+
+
+class MovieRoundOut(ApiModel):
+    option_ids: list[str]
+    mine: str | None
+    theirs: str | None
+    partner_picked: bool
+
+
+class MoviePickRunOut(RunBase):
+    """Rounds of films; each reveals once both have picked. It ends when one of you
+    settles on a film (``chosenId``); ``together``: you both picked it."""
+
+    kind: Literal["movie_pick"]
+    rounds: list[MovieRoundOut]
+    chosen_id: str | None
+    together: bool | None
+
+
+RunOut = Annotated[
+    ChoiceRunOut
+    | TwoTruthsRunOut
+    | GuessMeRunOut
+    | WrittenRunOut
+    | HangoutRunOut
+    | BingoRunOut
+    | SongSwapRunOut
+    | MoviePickRunOut,
+    Field(discriminator="kind"),
+]
+
+
+class RunsPage(ApiModel):
+    """Runs of a Duo, most recently changed first (AC5)."""
+
+    items: list[RunOut]
+
+
+class ActivitySummary(ApiModel):
+    """A Duo's activities at a glance (Matches, the Duo snapshot)."""
+
+    # Runs ever started in the Duo.
+    runs: int
+    # When a run last became ready to reveal and is still waiting for it; null if none.
+    ready_at: datetime | None

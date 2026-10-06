@@ -12,7 +12,7 @@ import {
   readList,
   readOneOf,
 } from "@/lib/parse";
-import { parseDuo } from "@/lib/parseDuo";
+import { parseDuo, SEALED_DUO } from "@/lib/parseDuo";
 import {
   readStoredJson,
   removeStored,
@@ -105,8 +105,16 @@ export function parseAppState(stored: unknown): PersistedAppState {
 }
 
 export function saveAppState(userId: string, state: PersistedAppState): void {
-  // The conversation is the server's (and private): it's never written to the device.
-  const duos = state.social.duos.map((duo) => ({ ...duo, messages: [], conversation: undefined }));
+  // The conversation and the activities are the server's (and private): never
+  // written to the device. The mark says nothing saved here was simulated.
+  const duos = state.social.duos.map((duo) => ({
+    ...duo,
+    messages: [],
+    conversation: undefined,
+    runs: [],
+    activity: undefined,
+    [SEALED_DUO]: true,
+  }));
   writeStoredJson(stateKey(userId), { ...state, social: { ...state.social, duos } });
 }
 

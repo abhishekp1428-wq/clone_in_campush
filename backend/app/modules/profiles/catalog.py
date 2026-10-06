@@ -41,6 +41,17 @@ INTENT_IDS: Final = (
     "something_real", "slow_burn", "talking_stage", "friends_first", "study_buddy_maybe_more",
     "casual_dating", "open_to_seeing_where_it_goes", "just_exploring",
 )  # fmt: skip
+# How each intent reads (the app's INTENT_COPY labels), for Guess Me's options.
+INTENT_LABELS: Final[dict[str, str]] = {
+    "something_real": "Something real",
+    "slow_burn": "Slow burn",
+    "talking_stage": "Talking stage",
+    "friends_first": "Friends first",
+    "study_buddy_maybe_more": "Study buddy → maybe more",
+    "casual_dating": "Casual dating",
+    "open_to_seeing_where_it_goes": "Open to seeing where it goes",
+    "just_exploring": "Just exploring",
+}
 RED_FLAG_IDS: Final = (
     "doesnt_respect_boundaries", "hot_and_cold", "never_takes_accountability",
     "one_sided_effort", "too_controlling", "puts_others_down", "flaky",

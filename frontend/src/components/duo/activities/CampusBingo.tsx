@@ -7,29 +7,28 @@ import { bingoOverlap } from "@/lib/activities";
 import { EASE_OUT_QUINT, SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useApp } from "@/state/useApp";
-import type { CampusBingoRun } from "@/types";
-import { ActivityShell, Portrait, ReadyToReveal, WaitingForPartner } from "./ActivityShell";
+import {
+  ActivityLoading,
+  ActivityProblem,
+  ActivityShell,
+  Portrait,
+  ReadyToReveal,
+  WaitingForPartner,
+} from "./ActivityShell";
 import type { ActivityScreenProps } from "./types";
+import { useRun } from "./useRun";
 
 /**
  * Campus Bingo: mark what you've done here, they mark theirs, and the squares
  * you both checked light up together.
  */
 export function CampusBingo({ duo, partner, me, presence, live, onClose, onTalk }: ActivityScreenProps) {
-  const { lockBingo, revealRun } = useApp();
-  const openRun = duo.runs.find(
-    (run): run is CampusBingoRun =>
-      run.kind === "campus_bingo" &&
-      (run.status === "waitingForPartner" || run.status === "readyToReveal"),
-  );
-  const [sessionRunId, setSessionRunId] = useState<string | null>(openRun?.id ?? null);
+  const { revealRun } = useApp();
+  const { run, error, busy, answer, act, restart } = useRun(duo, "campus_bingo");
   const [stage, setStage] = useState<"mark" | "countdown" | "revealed">("mark");
   const [marks, setMarks] = useState<string[]>([]);
 
-  const run = duo.runs.find(
-    (r): r is CampusBingoRun => r.id === sessionRunId && r.kind === "campus_bingo",
-  );
-  const revealed = run && (stage === "revealed" || (run.status === "completed" && stage !== "countdown"));
+  const revealed = run?.status === "completed" && stage !== "countdown";
   const shared = run && revealed ? bingoOverlap(run) : [];
   const sharedIds = new Set(shared.map((item) => item.id));
 
@@ -37,9 +36,8 @@ export function CampusBingo({ duo, partner, me, presence, live, onClose, onTalk 
     setMarks((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]));
 
   const lockIn = () => {
-    if (marks.length === 0) return;
-    const id = lockBingo(duo.id, marks);
-    if (id) setSessionRunId(id);
+    if (marks.length === 0 || busy) return;
+    answer("marks", { type: "bingo", marks }).catch(() => undefined);
   };
 
   const shell = (children: ReactNode) => (
@@ -53,35 +51,50 @@ export function CampusBingo({ duo, partner, me, presence, live, onClose, onTalk 
     </ActivityShell>
   );
 
-  if (run && run.status === "waitingForPartner") {
+  if (!run) {
+    return (
+      <ActivityLoading
+        title={ACTIVITIES.campus_bingo.title}
+        room="campus"
+        error={error}
+        onRetry={restart}
+        onClose={onClose}
+      />
+    );
+  }
+
+  if (run.status === "waitingForPartner") {
     return shell(
       <WaitingForPartner
         partner={partner}
         live={live}
-        lockedLabel={`${run.mine.length} marked`}
+        lockedLabel={`${run.mine?.length ?? 0} marked`}
         onBack={onClose}
       />,
     );
   }
 
-  if (run && (run.status === "readyToReveal" || stage === "countdown")) {
+  if (run.status === "readyToReveal" || stage === "countdown") {
     return shell(
-      <ReadyToReveal
-        partner={partner}
-        me={me}
-        line={`${partner.name} marked theirs too.`}
-        counting={stage === "countdown"}
-        onReveal={() => setStage("countdown")}
-        onCounted={() => {
-          revealRun(duo.id, run.id);
-          setStage("revealed");
-        }}
-      />,
+      <>
+        <ReadyToReveal
+          partner={partner}
+          me={me}
+          line={`${partner.name} marked theirs too.`}
+          counting={stage === "countdown"}
+          onReveal={() => setStage("countdown")}
+          onCounted={() => {
+            act((id) => revealRun(duo.id, id)).catch(() => undefined);
+            setStage("revealed");
+          }}
+        />
+        <ActivityProblem error={error} />
+      </>,
     );
   }
 
-  const mine = new Set(revealed && run ? run.mine : marks);
-  const theirs = new Set(revealed && run ? (run.theirs ?? []) : []);
+  const mine = new Set(revealed ? (run.mine ?? []) : marks);
+  const theirs = new Set(revealed ? (run.theirs ?? []) : []);
 
   return shell(
     <>
@@ -118,7 +131,7 @@ export function CampusBingo({ duo, partner, me, presence, live, onClose, onTalk 
               <button
                 type="button"
                 aria-pressed={checked}
-                disabled={Boolean(revealed)}
+                disabled={revealed}
                 onClick={() => toggle(item.id)}
                 className={cn(
                   "relative flex h-[5.6rem] w-full flex-col justify-end rounded-2xl p-2.5 text-left text-[0.72rem] leading-snug transition-colors",
@@ -179,18 +192,17 @@ export function CampusBingo({ duo, partner, me, presence, live, onClose, onTalk 
               </button>
             </motion.div>
           ) : (
-            <motion.button
-              key="lock"
-              type="button"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={lockIn}
-              disabled={marks.length === 0}
-              className="min-h-14 w-full rounded-full bg-white text-sm font-semibold text-foreground transition disabled:bg-white/20 disabled:text-white/50 tap"
-            >
-              {marks.length === 0 ? "Mark what you've done" : `Lock in ${marks.length}`}
-            </motion.button>
+            <motion.div key="lock" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <ActivityProblem error={error} />
+              <button
+                type="button"
+                onClick={lockIn}
+                disabled={marks.length === 0 || busy}
+                className="min-h-14 w-full rounded-full bg-white text-sm font-semibold text-foreground transition disabled:bg-white/20 disabled:text-white/50 tap"
+              >
+                {marks.length === 0 ? "Mark what you've done" : `Lock in ${marks.length}`}
+              </button>
+            </motion.div>
           )}
         </AnimatePresence>
       </div>

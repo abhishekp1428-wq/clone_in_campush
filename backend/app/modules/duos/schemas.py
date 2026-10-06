@@ -9,6 +9,7 @@ from pydantic import model_validator
 
 from app.core.schemas import ApiModel
 from app.db.models import DuoMember
+from app.modules.activities.schemas import ActivitySummary
 from app.modules.chat.schemas import ConversationSummary
 from app.modules.discovery.schemas import DiscoveryCard
 
@@ -42,6 +43,9 @@ class DuoSnapshot(ApiModel):
     partner: DiscoveryCard
     me: DuoMemberState
     conversation: ConversationSummary
+    activity: ActivitySummary
+    # The first-hangout run pinned as "our plan" (AC4), if any.
+    saved_plan_run_id: uuid.UUID | None
 
 
 class DuoSeen(ApiModel):

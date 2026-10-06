@@ -7,20 +7,13 @@ import {
   type ReactNode,
 } from "react";
 import { DEFAULT_PREFERENCES } from "@/config/discovery";
-import {
-  choiceQuestion,
-  pickChoiceQuestions,
-  pickGuessMeQuestions,
-  type ChoiceGameKind,
-} from "@/lib/activities";
-import { stableHash } from "@/lib/hash";
 import { whenIdle } from "@/lib/idle";
 import { UNKNOWN_PRESENCE } from "@/lib/duo";
 import { userProfileFrom } from "@/lib/onboarding";
 import {
+  activityService,
   authService,
   chatService,
-  duoPartnerService,
   discoveryService,
   duoService,
   duoSync,
@@ -36,6 +29,7 @@ import {
   type ProfileChanges,
 } from "@/services";
 import { describeError, isApiError, onUnauthorized } from "@/services/api";
+import { toRun } from "@/services/activities/HttpActivityService";
 import { toMessage } from "@/services/chat/HttpChatService";
 import {
   isMember,
@@ -46,30 +40,26 @@ import {
 import { forgetGoogleSelection } from "@/services/google/googleIdentity";
 import { removeAllStudentData, removeRetiredStorage } from "@/services/storage";
 import type {
+  ActivityAnswer,
   ActivityKind,
   AppSettings,
-  Choice,
-  ChoiceRound,
   ConversationStarter,
   DiscoveryPreferences,
   DiscoveryProfile,
   Duo,
+  DuoActivityRun,
   DuoEvent,
   DuoId,
   DuoPresence,
   DuoRoomId,
-  GuessMeRound,
-  HangoutPicks,
   Message,
   MessageReactionEmoji,
-  MoviePickRound,
   MusicReactionEmoji,
   LikeQuota,
   ProfileId,
   ProfilePhoto,
 } from "@/types";
 import { AppContext, type AppContextValue, type SessionState } from "./app-context";
-import * as activities from "./duo/activities";
 import * as rooms from "./duo/rooms";
 import {
   initialAppState,
@@ -92,12 +82,15 @@ import {
   resetSocialState,
   updateDuo,
   updateDuoWith,
+  withActivityRun,
+  withActivityRuns,
   withConversation,
   withMessageReaction,
   withMessageStatus,
   withoutMessage,
   withPartnerRead,
   withPendingMessage,
+  withSavedPlan,
   withServerMessages,
   withUnreadFromThem,
   withViewerRead,
@@ -109,10 +102,6 @@ import {
 const TIMER_SLACK_MS = 30;
 /** Longest a save may wait for idle time. */
 const SAVE_WITHIN_MS = 400;
-/** After your first activity together, the partner invites you somewhere this much later. */
-const PARTNER_INVITE_MS = 9_000;
-/** How long a "later" partner takes to react or respond to anything. */
-const LATER_MS = 15_000;
 /** "Seen" reaches the server at most this often per Duo (the device shows it at once). */
 const SEEN_SYNC_MS = 4_000;
 /** "typing…" stays up this long after the other person last typed. */
@@ -121,22 +110,6 @@ const PARTNER_TYPING_MS = 6_000;
 function duoProfile(state: SocialState, duoId: DuoId): DiscoveryProfile | undefined {
   const duo = findDuo(state, duoId);
   return duo ? profileCache.get(duo.profileId) : undefined;
-}
-
-/** `duo:activity_started` for a run the viewer just began. */
-const started = (duoId: DuoId, kind: ActivityKind) => (runId: string, now: number): DuoEvent[] => [
-  { type: "duo:activity_started", duoId, who: "me", kind, runId, at: now },
-];
-
-/** `duo:activity_response` for an answer the viewer just locked in. */
-const locked = (duoId: DuoId, kind: ActivityKind) => (runId: string, now: number): DuoEvent[] => [
-  { type: "duo:activity_response", duoId, who: "me", kind, runId, at: now },
-];
-
-/** A partner's reaction delay: a moment for live partners, a while for "later" ones. */
-function reactionDelay(profile: DiscoveryProfile, seed: string, live: readonly [number, number]): number {
-  if (duoPartnerService.pace(profile) === "later") return LATER_MS;
-  return live[0] + (stableHash(`${profile.id}:${seed}`) % (live[1] - live[0] + 1));
 }
 
 /** The signed URLs of photos last an hour; the profile is re-read well within that. */
@@ -153,7 +126,8 @@ const NO_PHOTOS: readonly ProfilePhoto[] = [];
  * until later phases move it too, their social state is kept in localStorage
  * under their server user id, so it is only ever loaded for that student. Social transitions live in
  * social.ts and state/duo/ as pure functions; this provider owns the clock that
- * drives simulated partners and publishes every Duo event on DuoSync.
+ * expires invitations and publishes every Duo event on DuoSync. Nothing here acts
+ * for the other person in a Duo: their side comes from the server.
  */
 export function AppProvider({ children }: { children: ReactNode }) {
   // Nothing is known until the server answers; signed-out state is never saved.
@@ -247,7 +221,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, [flushSave]);
 
-  // Simulated partners: apply whatever is due, then sleep until the next event.
+  // Invitations expire: apply whatever is due, then sleep until the next one.
   const [clock, setClock] = useState(() => Date.now());
   useEffect(() => {
     const now = Date.now();
@@ -551,6 +525,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         profileId: match.card.profile.id,
         createdAt: match.createdAt,
         me: match.me,
+        activity: match.activity,
       });
       state = withConversation(state, match.matchId, match.conversation);
     }
@@ -579,6 +554,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             profileId: profile.id,
             createdAt: Date.now(),
             me: null,
+            activity: null,
           }),
         );
       }
@@ -601,10 +577,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // ---------------------------------------------------------------- duos
 
-  /**
-   * Runs a Duo transition with the partner's profile at hand. After anything
-   * that finishes an activity, the partner may invite the viewer somewhere.
-   */
+  /** Runs a Duo transition with the other person's profile at hand. */
   const withPartner = useCallback(
     <T,>(
       duoId: DuoId,
@@ -615,18 +588,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const partner = duoProfile(state, duoId);
       if (!partner) return null;
       const now = Date.now();
-      const result = updateDuoWith(state, duoId, (duo) => {
-        const next = update(duo, partner, now);
-        return {
-          duo: rooms.maybeScheduleInvite(
-            next.duo,
-            duoPartnerService.inviteRoom(partner),
-            now,
-            PARTNER_INVITE_MS,
-          ),
-          value: next.value,
-        };
-      });
+      const result = updateDuoWith(state, duoId, (duo) => update(duo, partner, now));
       commit(result.state, result.value === null ? [] : events(result.value, now));
       return result.value;
     },
@@ -675,8 +637,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
           profileId: snapshot.partner.profile.id,
           createdAt: snapshot.createdAt,
           me: snapshot.me,
+          activity: snapshot.activity,
         });
-        commit(withConversation(state, duoId, snapshot.conversation));
+        commit(
+          withSavedPlan(
+            withConversation(state, duoId, snapshot.conversation),
+            duoId,
+            snapshot.savedPlanRunId,
+          ),
+        );
       } catch (error) {
         if (!isApiError(error)) throw error;
         if (error.status === 410) commit(applyUnmatch(socialRef.current, duoId, Date.now()));
@@ -689,17 +658,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const markDuoSeen = useCallback(
     (duoId: DuoId) => {
-      const now = Date.now();
-      const partner = duoProfile(socialRef.current, duoId);
-      let next = applyMarkSeen(socialRef.current, duoId, now);
-      // Opening the Duo is also when the partner might invite you somewhere,
-      // once the two of you have done something together.
-      if (partner) {
-        next = updateDuo(next, duoId, (duo) =>
-          rooms.maybeScheduleInvite(duo, duoPartnerService.inviteRoom(partner), now, PARTNER_INVITE_MS),
-        );
-      }
-      commit(next);
+      commit(applyMarkSeen(socialRef.current, duoId, Date.now()));
       syncSeen(duoId);
     },
     [commit, syncSeen],
@@ -893,183 +852,107 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // ---------------------------------------------------------- activities
 
-  const startChoiceGame = useCallback(
-    (duoId: DuoId, kind: ChoiceGameKind) =>
-      withPartner(
-        duoId,
-        (duo, _partner, now) => {
-          const played = new Set(
-            duo.runs.flatMap((run) => (run.kind === kind ? run.questionIds : [])),
-          );
-          const result = activities.startChoice(duo, kind, pickChoiceQuestions(kind, duo.id, played), now);
-          return { duo: result.duo, value: result.runId };
-        },
-        started(duoId, kind),
-      ),
-    [withPartner],
+  /** The other person's first name, for the words of a moment or starter. */
+  const partnerNameOf = useCallback(
+    (duoId: DuoId) => duoProfile(socialRef.current, duoId)?.name ?? "them",
+    [],
   );
 
-  const answerChoiceGame = useCallback(
-    (duoId: DuoId, kind: ChoiceGameKind, runId: string, questionId: string, mine: Choice) => {
-      const question = choiceQuestion(kind, questionId);
-      if (!question) return null;
-      return withPartner(duoId, (duo, partner, now) => {
-        const round: ChoiceRound = { questionId, mine, theirs: duoPartnerService.choice(partner, question) };
-        return { duo: activities.answerChoice(duo, kind, runId, round, partner.name, now), value: round };
-      });
+  /** A run as the server showed it, merged into its Duo (the higher version wins). */
+  const applyRun = useCallback(
+    (duoId: DuoId, run: DuoActivityRun, events: DuoEvent[] = []) => {
+      commit(withActivityRun(socialRef.current, duoId, run, partnerNameOf(duoId), Date.now()), events);
     },
-    [withPartner],
+    [commit, partnerNameOf],
   );
 
-  const startTwoTruths = useCallback(
-    (duoId: DuoId) =>
-      withPartner(
+  /**
+   * One call to the activities on the server. Its answer is the run as the viewer
+   * sees it now; a Duo that ended (410) ends here too. Failures reach the screen.
+   */
+  const activityCall = useCallback(
+    async (
+      duoId: DuoId,
+      call: () => Promise<DuoActivityRun>,
+      events: (run: DuoActivityRun) => DuoEvent[] = () => [],
+    ): Promise<DuoActivityRun> => {
+      try {
+        const run = await call();
+        applyRun(duoId, run, events(run));
+        return run;
+      } catch (error) {
+        if (isApiError(error) && error.status === 410) {
+          commit(applyUnmatch(socialRef.current, duoId, Date.now()));
+        }
+        throw error;
+      }
+    },
+    [applyRun, commit],
+  );
+
+  // Duos whose runs this app has loaded: re-read after a reconnect.
+  const loadedActivities = useRef(new Set<DuoId>());
+
+  /** The Duo's runs from the server (it opened, or the app reconnected). */
+  const loadActivities = useCallback(
+    async (duoId: DuoId) => {
+      const runs = await activityService.list(duoId, { limit: 100 });
+      loadedActivities.current.add(duoId);
+      commit(withActivityRuns(socialRef.current, duoId, runs, partnerNameOf(duoId), Date.now()));
+    },
+    [commit, partnerNameOf],
+  );
+
+  const startActivity = useCallback(
+    (duoId: DuoId, kind: ActivityKind) =>
+      activityCall(
         duoId,
-        (duo, partner, now) => {
-          const result = activities.startTwoTruths(duo, duoPartnerService.twoTruths(partner), now);
-          return { duo: result.duo, value: result.runId };
-        },
-        started(duoId, "two_truths"),
+        () => activityService.start(duoId, kind),
+        (run) =>
+          run.startedBy === "me"
+            ? [{ type: "duo:activity_started", duoId, who: "me", kind, runId: run.id, at: Date.now() }]
+            : [],
       ),
-    [withPartner],
+    [activityCall],
   );
 
-  const guessTwoTruths = useCallback(
-    (duoId: DuoId, runId: string, guess: number) =>
-      onDuo(duoId, (duo, partner, now) => activities.guessTwoTruths(duo, runId, guess, partner.name, now)),
-    [onDuo],
-  );
-
-  const startGuessMe = useCallback(
-    (duoId: DuoId) =>
-      withPartner(
+  const answerActivity = useCallback(
+    (duoId: DuoId, runId: string, roundKey: string, answer: ActivityAnswer, commandId: string) =>
+      activityCall(
         duoId,
-        (duo, _partner, now) => {
-          const played = new Set(duo.runs.flatMap((run) => (run.kind === "guess_me" ? run.questionIds : [])));
-          const result = activities.startGuessMe(duo, pickGuessMeQuestions(duo.id, played), now);
-          return { duo: result.duo, value: result.runId };
-        },
-        started(duoId, "guess_me"),
+        () => activityService.answer(duoId, runId, commandId, roundKey, answer),
+        (run) => [
+          { type: "duo:activity_response", duoId, who: "me", kind: run.kind, runId, at: Date.now() },
+        ],
       ),
-    [withPartner],
-  );
-
-  const answerGuessMe = useCallback(
-    (duoId: DuoId, runId: string, round: GuessMeRound) =>
-      onDuo(duoId, (duo, partner, now) => activities.answerGuessMe(duo, runId, round, partner.name, now)),
-    [onDuo],
-  );
-
-  const lockOurQuestion = useCallback(
-    (duoId: DuoId, questionId: string, answer: string) =>
-      withPartner(
-        duoId,
-        (duo, partner, now) => {
-          const result = activities.lockOurQuestion(
-            duo,
-            questionId,
-            answer,
-            duoPartnerService.ourQuestionAnswer(partner, questionId),
-            now,
-          );
-          return { duo: result.duo, value: result.runId };
-        },
-        locked(duoId, "our_questions"),
-      ),
-    [withPartner],
-  );
-
-  const lockCampusMemory = useCallback(
-    (duoId: DuoId, promptId: string, answer: string) =>
-      withPartner(
-        duoId,
-        (duo, partner, now) => {
-          const result = activities.lockCampusMemory(
-            duo,
-            promptId,
-            answer,
-            duoPartnerService.campusMemoryAnswer(partner, promptId),
-            now,
-          );
-          return { duo: result.duo, value: result.runId };
-        },
-        locked(duoId, "campus_memory"),
-      ),
-    [withPartner],
-  );
-
-  const lockHangout = useCallback(
-    (duoId: DuoId, picks: HangoutPicks) =>
-      withPartner(
-        duoId,
-        (duo, partner, now) => {
-          const result = activities.lockHangout(duo, picks, duoPartnerService.hangoutPicks(partner), now);
-          return { duo: result.duo, value: result.runId };
-        },
-        locked(duoId, "first_hangout"),
-      ),
-    [withPartner],
-  );
-
-  const lockBingo = useCallback(
-    (duoId: DuoId, marks: string[]) =>
-      withPartner(
-        duoId,
-        (duo, partner, now) => {
-          const result = activities.lockBingo(duo, marks, duoPartnerService.bingoMarks(partner), now);
-          return { duo: result.duo, value: result.runId };
-        },
-        locked(duoId, "campus_bingo"),
-      ),
-    [withPartner],
-  );
-
-  const lockSongSwap = useCallback(
-    (duoId: DuoId, trackId: string) =>
-      withPartner(
-        duoId,
-        (duo, partner, now) => {
-          const queued = duo.music.queue.map((item) => item.trackId);
-          const pick = duoPartnerService.songFor(partner, viewerRef.current, [...queued, trackId]);
-          const result = activities.lockSongSwap(duo, trackId, pick, now);
-          return { duo: result.duo, value: result.runId };
-        },
-        locked(duoId, "song_swap"),
-      ),
-    [withPartner],
+    [activityCall],
   );
 
   const revealRun = useCallback(
-    (duoId: DuoId, runId: string) => {
-      const kind = findDuo(socialRef.current, duoId)?.runs.find((run) => run.id === runId)?.kind;
-      onDuo(
+    (duoId: DuoId, runId: string) =>
+      activityCall(
         duoId,
-        (duo, partner, now) => activities.reveal(duo, runId, now, partner.name),
-        kind ? [{ type: "duo:activity_completed", duoId, kind, runId, at: Date.now() }] : [],
-      );
-    },
-    [onDuo],
+        () => activityService.reveal(duoId, runId),
+        (run) => [{ type: "duo:activity_completed", duoId, kind: run.kind, runId, at: Date.now() }],
+      ),
+    [activityCall],
   );
 
   const savePlan = useCallback(
-    (duoId: DuoId, runId: string) => onDuo(duoId, (duo) => activities.savePlan(duo, runId)),
-    [onDuo],
+    (duoId: DuoId, runId: string) => activityCall(duoId, () => activityService.savePlan(duoId, runId)),
+    [activityCall],
   );
 
-  const pickMovie = useCallback(
-    (duoId: DuoId, optionIds: string[], mine: string) =>
-      withPartner(duoId, (duo, partner, now) => {
-        const round: MoviePickRound = { optionIds, mine, theirs: duoPartnerService.moviePick(partner, optionIds) };
-        const result = activities.addMoviePickRound(duo, round, now);
-        return { duo: result.duo, value: { runId: result.runId, round } };
-      }),
-    [withPartner],
+  const nextMovieRound = useCallback(
+    (duoId: DuoId, runId: string, after: number) =>
+      activityCall(duoId, () => activityService.nextMovieRound(duoId, runId, after)),
+    [activityCall],
   );
 
   const chooseMovie = useCallback(
-    (duoId: DuoId, runId: string, movieId: string, together: boolean) =>
-      onDuo(duoId, (duo, _partner, now) => activities.chooseMovie(duo, runId, movieId, together, now)),
-    [onDuo],
+    (duoId: DuoId, runId: string, movieId: string) =>
+      activityCall(duoId, () => activityService.chooseMovie(duoId, runId, movieId)),
+    [activityCall],
   );
 
   const clearMovie = useCallback(
@@ -1085,12 +968,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       realtime.enterRoom(duoId, room);
       onDuo(
         duoId,
-        (duo, partner, now) => {
-          let next = rooms.enterRoom(duo, room, now);
-          if (room === "music") {
-            next = rooms.ensureQueue(next, duoPartnerService.queueReply(partner, []), now);
-          }
-          return next;
+        (duo, _partner, now) => {
+          const next = rooms.enterRoom(duo, room, now);
+          return room === "music" ? rooms.ensureQueue(next, now) : next;
         },
         [{ type: "duo:joined", duoId, who: "me", room, at: Date.now() }],
       );
@@ -1113,16 +993,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const addToQueue = useCallback(
     (duoId: DuoId, trackId: string) =>
-      onDuo(duoId, (duo, partner, now) => {
-        const queued = [...duo.music.queue.map((item) => item.trackId), trackId];
-        const back = duoPartnerService.queueReply(partner, queued);
-        return rooms.addToQueue(
-          duo,
-          trackId,
-          now,
-          back ? { trackId: back, inMs: reactionDelay(partner, `queue:${trackId}`, [2200, 3200]) } : null,
-        );
-      }),
+      onDuo(duoId, (duo, _partner, now) => rooms.addToQueue(duo, trackId, now)),
     [onDuo],
   );
 
@@ -1131,16 +1002,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const now = Date.now();
       onDuo(
         duoId,
-        (duo, partner) => {
-          const theirs = duoPartnerService.trackReaction(partner, trackId);
-          return rooms.reactToTrack(
-            duo,
-            trackId,
-            emoji,
-            now,
-            theirs ? { emoji: theirs, inMs: reactionDelay(partner, `react:${trackId}`, [1200, 2200]) } : null,
-          );
-        },
+        (duo) => rooms.reactToTrack(duo, trackId, emoji, now),
         [{ type: "duo:reaction_added", duoId, who: "me", target: { kind: "track", trackId }, emoji, at: now }],
       );
     },
@@ -1203,6 +1065,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             if (readyCount.current > 1) {
               refreshMatches().catch(() => undefined);
               for (const duoId of loadedChats.current) openConversation(duoId).catch(() => undefined);
+              for (const duoId of loadedActivities.current) loadActivities(duoId).catch(() => undefined);
             }
             return;
           case "message:new": {
@@ -1238,6 +1101,43 @@ export function AppProvider({ children }: { children: ReactNode }) {
           case "typing":
             setTyping(event.duoId, true);
             return;
+          case "activity:started":
+          case "activity:revealed":
+          case "activity:completed":
+          case "activity:updated": {
+            const run = toRun(event.run);
+            const at = Date.parse(event.at);
+            applyRun(
+              event.duoId,
+              run,
+              event.type === "activity:started" && run.startedBy === "them"
+                ? [{ type: "duo:activity_started", duoId: event.duoId, who: "them", kind: run.kind, runId: run.id, at }]
+                : event.type === "activity:revealed" || event.type === "activity:completed"
+                  ? [{ type: "duo:activity_completed", duoId: event.duoId, kind: run.kind, runId: run.id, at }]
+                  : [],
+            );
+            return;
+          }
+          case "activity:answered":
+          case "activity:ready": {
+            // No answer comes with these: re-read the run as the viewer may see it.
+            const { duoId, runId } = event;
+            if (event.type === "activity:answered" && event.by === "them") {
+              duoSync.publish({
+                type: "duo:activity_response",
+                duoId,
+                who: "them",
+                kind: event.kind,
+                runId,
+                at: Date.parse(event.at),
+              });
+            }
+            activityService.get(duoId, runId).then(
+              (run) => applyRun(duoId, run),
+              () => undefined, // the next load (opening the Duo, a reconnect) catches up
+            );
+            return;
+          }
           case "match:new":
             refreshMatches().catch(() => undefined);
             return;
@@ -1263,7 +1163,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             return;
         }
       }),
-    [commit, refreshMatches, enterSession, openConversation, setTyping],
+    [commit, refreshMatches, enterSession, openConversation, setTyping, applyRun, loadActivities],
   );
 
   // The server closed the connection saying "sign in": check with a REST call.
@@ -1299,7 +1199,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const discussScene = useCallback(
     (duoId: DuoId, movieId: string) => {
       const now = Date.now();
-      onDuo(duoId, (duo) => rooms.discussScene(duo, movieId, now), [
+      onDuo(duoId, (duo) => rooms.discussScene(duo, movieId), [
         { type: "duo:reaction_added", duoId, who: "me", target: { kind: "scene", movieId }, emoji: "💬", at: now },
       ]);
     },
@@ -1312,13 +1212,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (duoId: DuoId, room: DuoRoomId, activity: ActivityKind | null) =>
       withPartner(
         duoId,
-        (duo, partner, now) => {
-          const live = duoPartnerService.pace(partner) === "live";
-          const result = rooms.sendInvitation(duo, room, activity, now, {
-            accept: duoPartnerService.acceptsInvitation(partner, room),
-            seenInMs: live ? 700 : 4_000,
-            respondInMs: live ? duoPartnerService.thinkingMs(partner, `invite:${room}`) + 700 : LATER_MS,
-          });
+        (duo, _partner, now) => {
+          const result = rooms.sendInvitation(duo, room, activity, now);
           return { duo: result.duo, value: result.invitationId };
         },
         (invitationId, now) => [
@@ -1409,20 +1304,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       isPartnerTyping,
       setStarter,
       reactToMessage,
-      startChoiceGame,
-      answerChoiceGame,
-      startTwoTruths,
-      guessTwoTruths,
-      startGuessMe,
-      answerGuessMe,
-      lockOurQuestion,
-      lockCampusMemory,
-      lockHangout,
-      lockBingo,
-      lockSongSwap,
+      loadActivities,
+      startActivity,
+      answerActivity,
       revealRun,
       savePlan,
-      pickMovie,
+      nextMovieRound,
       chooseMovie,
       clearMovie,
       enterRoom,
@@ -1483,20 +1370,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       isPartnerTyping,
       setStarter,
       reactToMessage,
-      startChoiceGame,
-      answerChoiceGame,
-      startTwoTruths,
-      guessTwoTruths,
-      startGuessMe,
-      answerGuessMe,
-      lockOurQuestion,
-      lockCampusMemory,
-      lockHangout,
-      lockBingo,
-      lockSongSwap,
+      loadActivities,
+      startActivity,
+      answerActivity,
       revealRun,
       savePlan,
-      pickMovie,
+      nextMovieRound,
       chooseMovie,
       clearMovie,
       enterRoom,

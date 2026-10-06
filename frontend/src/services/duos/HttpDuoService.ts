@@ -1,3 +1,4 @@
+import { toActivitySummary } from "@/services/activities/HttpActivityService";
 import { api } from "@/services/api";
 import type { components } from "@/services/api/schema.gen";
 import type { ReportReason } from "@/services/discovery/DiscoveryService";
@@ -31,6 +32,8 @@ export class HttpDuoService implements DuoService {
       partner: toCard(dto.partner),
       me: toMemberState(dto.me),
       conversation: toConversation(dto.conversation),
+      activity: toActivitySummary(dto.activity),
+      savedPlanRunId: dto.savedPlanRunId ?? null,
     };
   }
 

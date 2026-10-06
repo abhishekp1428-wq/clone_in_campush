@@ -10,9 +10,10 @@ way.
 
 This is the React + TypeScript app. The FastAPI backend in [`../backend`](../backend)
 owns accounts, verification, profiles, photos, Discover, likes, the like quota,
-plans and matches. Still on-device previews: what happens inside a Duo (the
-other person's side is simulated, and the Duo's settings say so), Duo music and
-films (made in the browser, nothing streamed or licensed), and Confessions.
+plans, matches, and the Duo's conversation and activities. Still on-device
+previews: the Duo's rooms (the queue, the film and invitations don't reach the
+other person yet, and the Duo's settings say so), Duo music and films (made in
+the browser, nothing streamed or licensed), and Confessions.
 Production documentation is in [`../docs/production/`](../docs/production/).
 
 ## Run locally

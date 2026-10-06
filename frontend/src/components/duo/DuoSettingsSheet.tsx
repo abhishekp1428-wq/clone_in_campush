@@ -73,8 +73,9 @@ export function DuoSettingsSheet({
             </Row>
           </div>
           <p className="px-1 text-center text-[0.72rem] leading-relaxed text-muted-foreground">
-            Everything in this Duo stays between you two. In this preview, {name}'s answers in
-            activities are simulated.
+            Everything in this Duo stays between you two. Every answer in an activity is {name}'s
+            own. Room invitations, the music queue and the movie you're watching stay on this
+            device for now; {name} doesn't see them yet.
           </p>
         </div>
       )}

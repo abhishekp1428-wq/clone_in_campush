@@ -294,6 +294,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/duos/{duo_id}/activity-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The Duo's runs, most recently changed first (AC5) */
+        get: operations["get_runs_v1_duos__duo_id__activity_runs_get"];
+        put?: never;
+        /** Start an activity, or resume the Duo's open run of it (AC1) */
+        post: operations["post_run_v1_duos__duo_id__activity_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/duos/{duo_id}/activity-runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One run, as the student sees it (AC5) */
+        get: operations["get_run_v1_duos__duo_id__activity_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/duos/{duo_id}/activity-runs/{run_id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Seal an answer (AC2); the same clientCommandId again returns the run */
+        post: operations["post_answer_v1_duos__duo_id__activity_runs__run_id__answers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/duos/{duo_id}/activity-runs/{run_id}/choose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Settle on a film one of you picked; completes the movie pick */
+        post: operations["post_choose_v1_duos__duo_id__activity_runs__run_id__choose_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/duos/{duo_id}/activity-runs/{run_id}/reveal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reveal both answers once both are sealed (AC3); again returns the same */
+        post: operations["post_reveal_v1_duos__duo_id__activity_runs__run_id__reveal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/duos/{duo_id}/activity-runs/{run_id}/rounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Another round of "What should we watch?" (the same one if both ask) */
+        post: operations["post_round_v1_duos__duo_id__activity_runs__run_id__rounds_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/duos/{duo_id}/activity-runs/{run_id}/save-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pin a revealed first-hangout plan to the Duo (AC4) */
+        post: operations["post_save_plan_v1_duos__duo_id__activity_runs__run_id__save_plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/duos/{duo_id}/member-settings": {
         parameters: {
             query?: never;
@@ -816,11 +936,95 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * ActivityKind
+         * @description The ten Duo activities (Phase 14). The app's ``ActivityKind`` is the same list.
+         * @enum {string}
+         */
+        ActivityKind: "this_or_that" | "would_you_rather" | "two_truths" | "guess_me" | "our_questions" | "first_hangout" | "campus_bingo" | "campus_memory" | "song_swap" | "movie_pick";
+        /**
+         * ActivitySummary
+         * @description A Duo's activities at a glance (Matches, the Duo snapshot).
+         */
+        ActivitySummary: {
+            /** Readyat */
+            readyAt: string | null;
+            /** Runs */
+            runs: number;
+        };
+        /**
+         * AnswerIn
+         * @description One sealed answer (AC2). ``clientCommandId`` names it: sending it again
+         *     returns the run as it is, without answering twice. ``roundKey`` says which
+         *     part of the run it answers (a question id, ``answer``, ``statements``…).
+         */
+        AnswerIn: {
+            /** Answer */
+            answer: components["schemas"]["ChoiceAnswer"] | components["schemas"]["GuessAnswer"] | components["schemas"]["StatementsAnswer"] | components["schemas"]["TextAnswer"] | components["schemas"]["HangoutAnswer"] | components["schemas"]["BingoAnswer"] | components["schemas"]["TrackAnswer"] | components["schemas"]["MovieAnswer"];
+            /** Clientcommandid */
+            clientCommandId: string;
+            /** Roundkey */
+            roundKey: string;
+        };
         /** AuthResult */
         AuthResult: {
             /** Isnewuser */
             isNewUser: boolean;
             user: components["schemas"]["SessionUser"];
+        };
+        /** BingoAnswer */
+        BingoAnswer: {
+            /** Marks */
+            marks: string[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "bingo";
+        };
+        /** BingoRunOut */
+        BingoRunOut: {
+            /** Completedat */
+            completedAt: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "campus_bingo";
+            /** Mine */
+            mine: string[] | null;
+            moment: components["schemas"]["MomentOut"] | null;
+            /** Partneranswered */
+            partnerAnswered: boolean;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /**
+             * Startedby
+             * @enum {string}
+             */
+            startedBy: "me" | "them";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "inProgress" | "waitingForPartner" | "readyToReveal" | "completed";
+            /** Theirs */
+            theirs: string[] | null;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Version */
+            version: number;
         };
         /** BlockedList */
         BlockedList: {
@@ -864,6 +1068,82 @@ export interface components {
              * Format: date-time
              */
             resendAvailableAt: string;
+        };
+        /**
+         * ChoiceAnswer
+         * @description This or That, Would You Rather: the option picked (0 or 1).
+         */
+        ChoiceAnswer: {
+            /** Choice */
+            choice: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "choice";
+        };
+        /** ChoiceRoundOut */
+        ChoiceRoundOut: {
+            /** Mine */
+            mine: number;
+            /** Questionid */
+            questionId: string;
+            /** Theirs */
+            theirs: number;
+        };
+        /**
+         * ChoiceRunOut
+         * @description Rounds reveal one at a time, as soon as both have picked.
+         */
+        ChoiceRunOut: {
+            /** Completedat */
+            completedAt: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "this_or_that" | "would_you_rather";
+            moment: components["schemas"]["MomentOut"] | null;
+            /** Partneranswered */
+            partnerAnswered: string[];
+            /** Questionids */
+            questionIds: string[];
+            /** Rounds */
+            rounds: components["schemas"]["ChoiceRoundOut"][];
+            /** Sealed */
+            sealed: components["schemas"]["SealedChoiceOut"][];
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /**
+             * Startedby
+             * @enum {string}
+             */
+            startedBy: "me" | "them";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "inProgress" | "waitingForPartner" | "readyToReveal" | "completed";
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Version */
+            version: number;
+        };
+        /** ChooseMovie */
+        ChooseMovie: {
+            /** Movieid */
+            movieId: string;
         };
         /** ClientConfig */
         ClientConfig: {
@@ -1109,6 +1389,7 @@ export interface components {
          *     does; the student's own state (``me``) changes only by their own actions.
          */
         DuoSnapshot: {
+            activity: components["schemas"]["ActivitySummary"];
             conversation: components["schemas"]["ConversationSummary"];
             /**
              * Createdat
@@ -1122,6 +1403,8 @@ export interface components {
             id: string;
             me: components["schemas"]["DuoMemberState"];
             partner: components["schemas"]["DiscoveryCard"];
+            /** Savedplanrunid */
+            savedPlanRunId: string | null;
             /** Version */
             version: number;
         };
@@ -1134,6 +1417,154 @@ export interface components {
         GoogleSignInRequest: {
             /** Credential */
             credential: string;
+        };
+        /**
+         * GuessAnswer
+         * @description Guess Me (an option) and Two Truths (which statement isn't true).
+         */
+        GuessAnswer: {
+            /** Guess */
+            guess: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "guess";
+        };
+        /** GuessMePromptOut */
+        GuessMePromptOut: {
+            /** Options */
+            options: string[];
+            /** Questionid */
+            questionId: string;
+        };
+        /** GuessMeRoundOut */
+        GuessMeRoundOut: {
+            /** Answer */
+            answer: number;
+            /** Guess */
+            guess: number;
+            /** Options */
+            options: string[];
+            /** Questionid */
+            questionId: string;
+        };
+        /**
+         * GuessMeRunOut
+         * @description Each member guesses the other's own profile answers; each guess is revealed
+         *     to the guesser as soon as it's made.
+         */
+        GuessMeRunOut: {
+            /** Completedat */
+            completedAt: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "guess_me";
+            moment: components["schemas"]["MomentOut"] | null;
+            /** Partneranswered */
+            partnerAnswered: string[];
+            /** Prompts */
+            prompts: components["schemas"]["GuessMePromptOut"][];
+            /** Questionids */
+            questionIds: string[];
+            /** Rounds */
+            rounds: components["schemas"]["GuessMeRoundOut"][];
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /**
+             * Startedby
+             * @enum {string}
+             */
+            startedBy: "me" | "them";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "inProgress" | "waitingForPartner" | "readyToReveal" | "completed";
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Version */
+            version: number;
+        };
+        /** HangoutAnswer */
+        HangoutAnswer: {
+            /** Mood */
+            mood: string[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "hangout";
+            /** When */
+            when: string[];
+            /** Where */
+            where: string[];
+        };
+        /** HangoutPicksOut */
+        HangoutPicksOut: {
+            /** Mood */
+            mood: string[];
+            /** When */
+            when: string[];
+            /** Where */
+            where: string[];
+        };
+        /** HangoutRunOut */
+        HangoutRunOut: {
+            /** Completedat */
+            completedAt: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "first_hangout";
+            mine: components["schemas"]["HangoutPicksOut"] | null;
+            moment: components["schemas"]["MomentOut"] | null;
+            /** Partneranswered */
+            partnerAnswered: boolean;
+            /** Saved */
+            saved: boolean;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /**
+             * Startedby
+             * @enum {string}
+             */
+            startedBy: "me" | "them";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "inProgress" | "waitingForPartner" | "readyToReveal" | "completed";
+            theirs: components["schemas"]["HangoutPicksOut"] | null;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Version */
+            version: number;
         };
         /**
          * Identity
@@ -1270,6 +1701,7 @@ export interface components {
         };
         /** MatchOut */
         MatchOut: {
+            activity: components["schemas"]["ActivitySummary"];
             card: components["schemas"]["DiscoveryCard"];
             conversation: components["schemas"]["ConversationSummary"];
             /**
@@ -1394,6 +1826,110 @@ export interface components {
             items: components["schemas"]["MessageOut"][];
             /** Partnerreadupto */
             partnerReadUpTo: number | null;
+        };
+        /**
+         * MomentKind
+         * @description What a shared moment records: a finished activity, or something from a room.
+         * @enum {string}
+         */
+        MomentKind: "this_or_that" | "would_you_rather" | "two_truths" | "guess_me" | "our_questions" | "first_hangout" | "campus_bingo" | "campus_memory" | "song_swap" | "movie_pick" | "song_loved" | "movie_night";
+        /**
+         * MomentOut
+         * @description The moment a run left in the Duo (the app words it from the run).
+         */
+        MomentOut: {
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["MomentKind"];
+        };
+        /**
+         * MovieAnswer
+         * @description A round of "What should we watch?".
+         */
+        MovieAnswer: {
+            /** Movieid */
+            movieId: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "movie";
+        };
+        /**
+         * MoviePickRunOut
+         * @description Rounds of films; each reveals once both have picked. It ends when one of you
+         *     settles on a film (``chosenId``); ``together``: you both picked it.
+         */
+        MoviePickRunOut: {
+            /** Chosenid */
+            chosenId: string | null;
+            /** Completedat */
+            completedAt: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "movie_pick";
+            moment: components["schemas"]["MomentOut"] | null;
+            /** Rounds */
+            rounds: components["schemas"]["MovieRoundOut"][];
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /**
+             * Startedby
+             * @enum {string}
+             */
+            startedBy: "me" | "them";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "inProgress" | "waitingForPartner" | "readyToReveal" | "completed";
+            /** Together */
+            together: boolean | null;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Version */
+            version: number;
+        };
+        /** MovieRoundOut */
+        MovieRoundOut: {
+            /** Mine */
+            mine: string | null;
+            /** Optionids */
+            optionIds: string[];
+            /** Partnerpicked */
+            partnerPicked: boolean;
+            /** Theirs */
+            theirs: string | null;
+        };
+        /**
+         * NextRound
+         * @description Another round of "What should we watch?", after round ``after``. Both members
+         *     asking at once get the same round.
+         */
+        NextRound: {
+            /** After */
+            after: number;
         };
         /**
          * OnboardingState
@@ -1873,6 +2409,25 @@ export interface components {
              */
             challengeId: string;
         };
+        /** RunStart */
+        RunStart: {
+            kind: components["schemas"]["ActivityKind"];
+        };
+        /**
+         * RunsPage
+         * @description Runs of a Duo, most recently changed first (AC5).
+         */
+        RunsPage: {
+            /** Items */
+            items: (components["schemas"]["ChoiceRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"])[];
+        };
+        /** SealedChoiceOut */
+        SealedChoiceOut: {
+            /** Mine */
+            mine: number;
+            /** Questionid */
+            questionId: string;
+        };
         /** SessionResponse */
         SessionResponse: {
             /** Authenticated */
@@ -1923,10 +2478,72 @@ export interface components {
             /** Values */
             values: string[];
         };
+        /**
+         * SongSwapRunOut
+         * @description Track ids: ``mine`` is the member's pick for the other; ``theirs`` is for them.
+         */
+        SongSwapRunOut: {
+            /** Completedat */
+            completedAt: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "song_swap";
+            /** Mine */
+            mine: string | null;
+            moment: components["schemas"]["MomentOut"] | null;
+            /** Partneranswered */
+            partnerAnswered: boolean;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /**
+             * Startedby
+             * @enum {string}
+             */
+            startedBy: "me" | "them";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "inProgress" | "waitingForPartner" | "readyToReveal" | "completed";
+            /** Theirs */
+            theirs: string | null;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Version */
+            version: number;
+        };
         /** StartEmailRequest */
         StartEmailRequest: {
             /** Email */
             email: string;
+        };
+        /**
+         * StatementsAnswer
+         * @description Two Truths: the author's three statements, and which one isn't true.
+         */
+        StatementsAnswer: {
+            /** Lieindex */
+            lieIndex: number;
+            /** Statements */
+            statements: string[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "statements";
         };
         /**
          * SupportedCollege
@@ -1953,6 +2570,85 @@ export interface components {
         SupportedCollegesResponse: {
             /** Colleges */
             colleges: components["schemas"]["SupportedCollege"][];
+        };
+        /**
+         * TextAnswer
+         * @description Our Questions, Campus Memories.
+         */
+        TextAnswer: {
+            /** Text */
+            text: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "text";
+        };
+        /**
+         * TrackAnswer
+         * @description Song Swap: the track picked for the other member.
+         */
+        TrackAnswer: {
+            /** Trackid */
+            trackId: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "track";
+        };
+        /**
+         * TwoTruthsRunOut
+         * @description The author writes three statements; the other finds the one that isn't true.
+         *     The guesser sees the statements, never which is the lie until they've guessed.
+         */
+        TwoTruthsRunOut: {
+            /**
+             * Author
+             * @enum {string}
+             */
+            author: "me" | "them";
+            /** Completedat */
+            completedAt: string | null;
+            /** Guess */
+            guess: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "two_truths";
+            /** Lieindex */
+            lieIndex: number | null;
+            moment: components["schemas"]["MomentOut"] | null;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /**
+             * Startedby
+             * @enum {string}
+             */
+            startedBy: "me" | "them";
+            /** Statements */
+            statements: string[] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "inProgress" | "waitingForPartner" | "readyToReveal" | "completed";
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Version */
+            version: number;
         };
         /** UploadAuthorization */
         UploadAuthorization: {
@@ -1988,6 +2684,52 @@ export interface components {
             challengeId: string;
             /** Code */
             code: string;
+        };
+        /** WrittenRunOut */
+        WrittenRunOut: {
+            /** Completedat */
+            completedAt: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "campus_memory" | "our_questions";
+            /** Mine */
+            mine: string | null;
+            moment: components["schemas"]["MomentOut"] | null;
+            /** Partneranswered */
+            partnerAnswered: boolean;
+            /** Questionid */
+            questionId: string;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /**
+             * Startedby
+             * @enum {string}
+             */
+            startedBy: "me" | "them";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "inProgress" | "waitingForPartner" | "readyToReveal" | "completed";
+            /** Theirs */
+            theirs: string | null;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Version */
+            version: number;
         };
     };
     responses: never;
@@ -3660,6 +4402,982 @@ export interface operations {
             };
             /** @description Some fields are not valid. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_runs_v1_duos__duo_id__activity_runs_get: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["ActivityKind"] | null;
+                status?: ("open" | "completed") | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                duo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunsPage"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description The Duo has ended. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    post_run_v1_duos__duo_id__activity_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                duo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunStart"];
+            };
+        };
+        responses: {
+            /** @description The Duo's open run of this kind, resumed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description The Duo has ended. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_run_v1_duos__duo_id__activity_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                duo_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description The Duo has ended. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    post_answer_v1_duos__duo_id__activity_runs__run_id__answers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                duo_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerIn"];
+            };
+        };
+        responses: {
+            /** @description A retry: the answer was already sealed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description The Duo has ended. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not ready: both members need to answer first (`not_ready`). */
+            425: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    post_choose_v1_duos__duo_id__activity_runs__run_id__choose_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                duo_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChooseMovie"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description The Duo has ended. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    post_reveal_v1_duos__duo_id__activity_runs__run_id__reveal_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                duo_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description The Duo has ended. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not ready: both members need to answer first (`not_ready`). */
+            425: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    post_round_v1_duos__duo_id__activity_runs__run_id__rounds_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                duo_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NextRound"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description The Duo has ended. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not ready: both members need to answer first (`not_ready`). */
+            425: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    post_save_plan_v1_duos__duo_id__activity_runs__run_id__save_plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                duo_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description The Duo has ended. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not ready: both members need to answer first (`not_ready`). */
+            425: {
                 headers: {
                     [name: string]: unknown;
                 };

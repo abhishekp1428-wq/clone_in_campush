@@ -1,6 +1,5 @@
 import { useOutletContext } from "react-router-dom";
 import type { SharedSignal } from "@/lib/sharedContext";
-import type { PartnerPace } from "@/services/duo/DuoPartnerService";
 import type {
   DiscoveryProfile,
   Duo,
@@ -19,8 +18,6 @@ export interface DuoContext {
   /** The two people, as the UI shows them. */
   partner: DuoParticipant;
   me: DuoParticipant;
-  /** How the (simulated) partner responds: within seconds, or later. */
-  pace: PartnerPace;
   presence: DuoPresence;
   /** Opens a room with the card-to-room transition, from the tapped element. */
   openRoom: (room: DuoRoomId, from?: HTMLElement | null, path?: string) => void;

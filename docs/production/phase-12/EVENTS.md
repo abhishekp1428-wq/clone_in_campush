@@ -38,6 +38,12 @@ unknown `type` or a missing field (1008), a binary frame (1003), more than
 | `message:reaction` (Phase 13) | `duoId`, `messageId`, `emoji` or null, `from` | both members | a reaction was set or taken back | `message_reactions` |
 | `message:read` (Phase 13) | `duoId`, `upToSeq` | the other member | the member read up to `upToSeq`, with both members' receipts on | `duo_members.last_read_seq` |
 | `message:removed` (Phase 13) | `duoId`, `messageId` | both members | a moderator removed it | `duo_messages.removed_at` |
+| `activity:started` (Phase 14) | `duoId`, `run` (as `GET …/activity-runs/{id}` shows it to that member) | both members | a run was started (the outbox event `activity.changed`) | `activity_runs` |
+| `activity:answered` (Phase 14) | `duoId`, `runId`, `kind`, `roundKey`, `by` (`me` or `them`). **Never the answer** | both members | an answer was sealed; the app re-reads the run | `activity_answers` (encrypted) |
+| `activity:ready` (Phase 14) | `duoId`, `runId`, `kind` | both members | both have answered an activity revealed together | `activity_runs.status` |
+| `activity:revealed` (Phase 14) | `duoId`, `run` | both members | a round (choice games, movie pick) or the run (AC3) was revealed | `activity_runs`, `duo_moments` |
+| `activity:completed` (Phase 14) | `duoId`, `run` | both members | a run finished on its last answer (choice games, Guess Me, Two Truths) or a film was chosen | `activity_runs`, `duo_moments` |
+| `activity:updated` (Phase 14) | `duoId`, `run` | both members | a plan was saved, or a movie pick got another round | `activity_runs` |
 
 ## Close codes
 

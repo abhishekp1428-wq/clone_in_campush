@@ -40,6 +40,14 @@ def test_catalogue_matches_the_app(frontend: str, backend: tuple[str, ...]) -> N
     assert _array(frontend) == backend
 
 
+def test_intent_labels_match_the_app() -> None:
+    source = CONFIG.read_text(encoding="utf-8")
+    block = source[source.index("const INTENT_COPY") : source.index("export const INTENTS")]
+    labels = dict(re.findall(r'(\w+): \{\s*label: "([^"]+)"', block))
+    assert labels == catalog.INTENT_LABELS
+    assert tuple(catalog.INTENT_LABELS) == catalog.INTENT_IDS
+
+
 def test_limits_match_the_app() -> None:
     source = CONFIG.read_text(encoding="utf-8")
     expected = {

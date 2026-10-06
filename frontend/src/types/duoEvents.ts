@@ -13,10 +13,9 @@ export type ReactionTarget =
   | { kind: "scene"; movieId: string };
 
 /**
- * The events two people's apps would exchange in real time. The prototype
- * publishes them locally (the viewer's actions and the simulated partner's);
- * a real build sends and receives the same shapes over a socket, so screens
- * that listen for them don't change. See services/duo/DuoSync.ts.
+ * The events two people's apps exchange in real time: the viewer's own actions,
+ * published on this device, and the other person's, from the server's realtime
+ * connection. See services/duo/DuoSync.ts.
  */
 export type DuoEvent =
   | { type: "duo:joined"; duoId: DuoId; who: Participant; room: DuoRoomId; at: number }

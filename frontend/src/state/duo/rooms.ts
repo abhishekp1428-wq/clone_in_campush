@@ -1,9 +1,10 @@
 // Rooms, as pure transitions on one Duo: coming and going, the Music Room's queue
 // and reactions, the Movie Room's screening, invitations, and reactions on
-// messages. Where the other person is comes from the server (presence); what they
-// still do here is scheduled as PartnerEvents until later phases make it real.
+// messages. Where the other person is comes from the server (presence). Until
+// Phase 15 shares the rooms through the server, what happens here stays on this
+// device, and nothing in it acts for the other person.
 import { STARTER_QUEUE } from "@/data/music";
-import { songLovedMoment, songLovedStarter, sceneStarter } from "@/lib/activities";
+import { songLovedMoment, songLovedStarter } from "@/lib/activities";
 import { newId } from "@/lib/ids";
 import { movieById, trackById } from "@/lib/media";
 import type {
@@ -17,7 +18,7 @@ import type {
   QueueItem,
   TrackReaction,
 } from "@/types";
-import { schedule, withMoment } from "./model";
+import { withMoment } from "./model";
 
 /** Invitations wait this long for an answer, then expire. */
 export const INVITATION_TTL_MS = 24 * 60 * 60 * 1000;
@@ -35,15 +36,10 @@ function queueItem(trackId: string, addedBy: Participant, now: number): QueueIte
   return { id: newId("q", now), trackId, addedBy, addedAt: now };
 }
 
-/** A new Duo's queue starts with a song from each of you. */
-export function ensureQueue(duo: Duo, partnerPick: string | null, now: number): Duo {
+/** A new Duo's queue starts with the demo catalogue's first songs (added on this device). */
+export function ensureQueue(duo: Duo, now: number): Duo {
   if (duo.music.queue.length > 0) return duo;
-  const theirs = partnerPick ?? STARTER_QUEUE[0] ?? null;
-  const mine = STARTER_QUEUE.find((id) => id !== theirs) ?? null;
-  const queue = [
-    ...(theirs ? [queueItem(theirs, "them", now - 60_000)] : []),
-    ...(mine ? [queueItem(mine, "me", now)] : []),
-  ];
+  const queue = STARTER_QUEUE.map((trackId) => queueItem(trackId, "me", now));
   return {
     ...duo,
     music: { ...duo.music, queue, currentItemId: queue[0]?.id ?? null, positionMs: 0 },
@@ -60,19 +56,11 @@ export function saveMusicPosition(duo: Duo, positionMs: number): Duo {
   return rounded === duo.music.positionMs ? duo : { ...duo, music: { ...duo.music, positionMs: rounded } };
 }
 
-/**
- * Adds a song to the queue. The partner may add one back a moment later
- * (`reply`), which keeps the queue feeling shared.
- */
-export function addToQueue(
-  duo: Duo,
-  trackId: string,
-  now: number,
-  reply: { trackId: string; inMs: number } | null,
-): Duo {
+/** Adds a song to the queue. */
+export function addToQueue(duo: Duo, trackId: string, now: number): Duo {
   if (duo.music.queue.some((item) => item.trackId === trackId)) return duo;
   const item = queueItem(trackId, "me", now);
-  let next: Duo = {
+  return {
     ...duo,
     lastActivityAt: now,
     music: {
@@ -81,11 +69,6 @@ export function addToQueue(
       currentItemId: duo.music.currentItemId ?? item.id,
     },
   };
-  const alreadyReplying = next.partnerEvents.some((event) => event.type === "queue_add");
-  if (reply && !alreadyReplying && reply.trackId !== trackId) {
-    next = schedule(next, { type: "queue_add", trackId: reply.trackId, dueAt: now + reply.inMs });
-  }
-  return next;
 }
 
 function reactionsFor(duo: Duo, trackId: string, from: Participant): TrackReaction | undefined {
@@ -107,49 +90,17 @@ function withBothLoved(duo: Duo, trackId: string, now: number): Duo {
 }
 
 /**
- * Reacts to a song (the same emoji again takes it back). If the partner likes
- * it too they react a moment later (`partner`), and that makes a moment.
+ * Reacts to a song (the same emoji again takes it back). When both of you have
+ * reacted, that makes a moment.
  */
-export function reactToTrack(
-  duo: Duo,
-  trackId: string,
-  emoji: MusicReactionEmoji,
-  now: number,
-  partner: { emoji: MusicReactionEmoji; inMs: number } | null,
-): Duo {
+export function reactToTrack(duo: Duo, trackId: string, emoji: MusicReactionEmoji, now: number): Duo {
   const existing = reactionsFor(duo, trackId, "me");
   const others = duo.music.reactions.filter((r) => !(r.trackId === trackId && r.from === "me"));
   const reactions =
     existing?.emoji === emoji ? others : [...others, { trackId, from: "me" as const, emoji, at: now }];
-  let next: Duo = { ...duo, music: { ...duo.music, reactions } };
+  const next: Duo = { ...duo, music: { ...duo.music, reactions } };
   if (existing?.emoji === emoji) return next;
-  const partnerPending = next.partnerEvents.some(
-    (event) => event.type === "track_reaction" && event.trackId === trackId,
-  );
-  if (partner && !reactionsFor(next, trackId, "them") && !partnerPending) {
-    next = schedule(next, { type: "track_reaction", trackId, emoji: partner.emoji, dueAt: now + partner.inMs });
-  }
   return withBothLoved(next, trackId, now);
-}
-
-/** Applies a partner reaction to a song (from the scheduler). */
-export function partnerReactsToTrack(duo: Duo, trackId: string, emoji: MusicReactionEmoji, at: number): Duo {
-  if (reactionsFor(duo, trackId, "them")) return duo;
-  const next: Duo = {
-    ...duo,
-    music: { ...duo.music, reactions: [...duo.music.reactions, { trackId, from: "them", emoji, at }] },
-  };
-  return withBothLoved(next, trackId, at);
-}
-
-/** Adds the partner's song to the queue (from the scheduler). */
-export function partnerQueues(duo: Duo, trackId: string, at: number): Duo {
-  if (duo.music.queue.some((item) => item.trackId === trackId)) return duo;
-  return {
-    ...duo,
-    lastActivityAt: at,
-    music: { ...duo.music, queue: [...duo.music.queue, queueItem(trackId, "them", at)] },
-  };
 }
 
 // ------------------------------------------------------------ Movie Room
@@ -169,38 +120,23 @@ export function clearMovie(duo: Duo): Duo {
 }
 
 /**
- * "That scene…": you both reacted to the movie's big moment. Keeps the moment
- * and leaves a starter for the conversation.
+ * "That scene…": the viewer reacted to the movie's big moment. The shared moment
+ * ("you both reacted") needs the other person's own reaction, which Phase 15
+ * brings through the server.
  */
-export function discussScene(duo: Duo, movieId: string, now: number): Duo {
-  const movie = movieById(movieId);
-  if (!movie || duo.movie.sceneDiscussed) return duo;
-  const next = withMoment(
-    { ...duo, movie: { ...duo.movie, sceneDiscussed: true } },
-    {
-      room: "movie",
-      type: "movie_night",
-      runId: `scene:${movieId}`,
-      title: `You both reacted to ${movie.moment.label}.`,
-      detail: `${movie.title} · Movie Room`,
-    },
-    now,
-  );
-  return { ...next, starter: sceneStarter(movie) };
+export function discussScene(duo: Duo, movieId: string): Duo {
+  if (!movieById(movieId) || duo.movie.sceneDiscussed) return duo;
+  return { ...duo, movie: { ...duo.movie, sceneDiscussed: true } };
 }
 
 // ----------------------------------------------------------- invitations
 
-/**
- * Invites the partner to a room. It's delivered (pending) almost at once; a
- * live partner answers within seconds, a "later" one after a while.
- */
+/** An invitation to a room (it reaches the other person once Phase 15 sends it). */
 export function sendInvitation(
   duo: Duo,
   room: DuoRoomId,
   activity: ActivityKind | null,
   now: number,
-  partner: { accept: boolean; seenInMs: number; respondInMs: number },
 ): { duo: Duo; invitationId: string } {
   // One open invitation per room at a time.
   const open = duo.invitations.find(
@@ -217,14 +153,7 @@ export function sendInvitation(
     respondedAt: null,
     expiresAt: now + INVITATION_TTL_MS,
   };
-  let next: Duo = { ...duo, invitations: [...duo.invitations, invitation], lastActivityAt: now };
-  next = schedule(next, { type: "invitation_seen", invitationId: invitation.id, dueAt: now + partner.seenInMs });
-  next = schedule(next, {
-    type: "invitation_response",
-    invitationId: invitation.id,
-    accept: partner.accept,
-    dueAt: now + partner.respondInMs,
-  });
+  const next: Duo = { ...duo, invitations: [...duo.invitations, invitation], lastActivityAt: now };
   return { duo: next, invitationId: invitation.id };
 }
 
@@ -240,15 +169,6 @@ export function respondToInvitation(duo: Duo, invitationId: string, accept: bool
         : inv,
     ),
   };
-}
-
-/** After your first finished activity, the partner invites you somewhere (once). */
-export function maybeScheduleInvite(duo: Duo, room: DuoRoomId, now: number, inMs: number): Duo {
-  const finished = duo.runs.some((run) => run.status === "completed");
-  const invited = duo.invitations.some((inv) => inv.from === "them");
-  const queued = duo.partnerEvents.some((event) => event.type === "invite");
-  if (!finished || invited || queued) return duo;
-  return schedule(duo, { type: "invite", room, activity: null, dueAt: now + inMs });
 }
 
 // ------------------------------------------------------ message reactions

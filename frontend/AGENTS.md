@@ -5,9 +5,9 @@
 Campus Crush is a mobile-only React + TypeScript app backed by the FastAPI
 backend in `../backend`. The server owns sign-in, college and human
 verification, the profile and onboarding, photos, Discover, likes, the like
-quota, plans and matches; the app shows what the server says. Duos (their
-conversation, rooms and activities, with a simulated partner), Duo media and
-Confessions are still on-device previews. Read [ARCHITECTURE.md](./ARCHITECTURE.md)
+quota, plans, matches, and the Duo's conversation and activities; the app shows
+what the server says. The Duo's rooms, Duo media and Confessions are still
+on-device previews. Nothing may act or answer for the other person in a Duo. Read [ARCHITECTURE.md](./ARCHITECTURE.md)
 before making structural changes, and `../docs/production/` for the backend.
 
 ## Commands

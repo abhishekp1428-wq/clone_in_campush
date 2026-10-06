@@ -2,23 +2,23 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { ACTIVITIES } from "@/config/activities";
-import { OUR_QUESTION_ANSWER_LIMIT } from "@/data/duoActivities";
-import {
-  campusMemoryPrompt,
-  nextCampusMemory,
-  nextOurQuestion,
-  ourQuestion,
-} from "@/lib/activities";
+import { OUR_QUESTION_ANSWER_LIMIT, OUR_QUESTION_ANSWER_MIN } from "@/data/duoActivities";
+import { campusMemoryPrompt, ourQuestion } from "@/lib/activities";
 import { EASE_OUT_QUINT, SPRING } from "@/lib/motion";
 import { useApp } from "@/state/useApp";
-import type { CampusMemoryRun, DuoRoomId, OurQuestionsRun } from "@/types";
-import { ActivityShell, Portrait, ReadyToReveal, WaitingForPartner } from "./ActivityShell";
+import type { DuoRoomId } from "@/types";
+import {
+  ActivityLoading,
+  ActivityProblem,
+  ActivityShell,
+  Portrait,
+  ReadyToReveal,
+  WaitingForPartner,
+} from "./ActivityShell";
 import type { ActivityScreenProps } from "./types";
-
-const MIN_ANSWER = 3;
+import { useRun } from "./useRun";
 
 type WrittenKind = "our_questions" | "campus_memory";
-type WrittenRun = OurQuestionsRun | CampusMemoryRun;
 
 interface Copy {
   room: DuoRoomId;
@@ -47,7 +47,8 @@ const COPY: Readonly<Record<WrittenKind, Copy>> = {
 
 /**
  * One written question, answered separately and revealed side by side — the
- * Questions Room, and Campus Memories in the Campus Room.
+ * Questions Room, and Campus Memories in the Campus Room. The server picks the
+ * question and keeps each answer sealed until both are in.
  */
 export function WrittenAnswer({
   kind,
@@ -59,35 +60,24 @@ export function WrittenAnswer({
   onClose,
   onTalk,
 }: ActivityScreenProps & { kind: WrittenKind }) {
-  const { lockOurQuestion, lockCampusMemory, revealRun } = useApp();
+  const { revealRun } = useApp();
   const copy = COPY[kind];
   const answerId = useId();
-  const openRun = duo.runs.find(
-    (run): run is WrittenRun =>
-      run.kind === kind && (run.status === "waitingForPartner" || run.status === "readyToReveal"),
-  );
-  const [sessionRunId, setSessionRunId] = useState<string | null>(openRun?.id ?? null);
+  const { run, error, busy, answer, act, restart } = useRun(duo, kind);
   const [stage, setStage] = useState<"answer" | "countdown" | "revealed">("answer");
   const [draft, setDraft] = useState("");
 
-  const run = duo.runs.find((r): r is WrittenRun => r.id === sessionRunId && r.kind === kind);
-  const asked = new Set(duo.runs.flatMap((r) => (r.kind === kind ? [r.questionId] : [])));
   const lookup = kind === "our_questions" ? ourQuestion : campusMemoryPrompt;
-  const nextQuestion = kind === "our_questions" ? nextOurQuestion : nextCampusMemory;
-  const question = run ? lookup(run.questionId) : nextQuestion(duo.id, asked);
+  const question = run ? lookup(run.questionId) : undefined;
 
   const lockIn = () => {
-    const answer = draft.trim();
-    if (!question || answer.length < MIN_ANSWER) return;
-    const id =
-      kind === "our_questions"
-        ? lockOurQuestion(duo.id, question.id, answer)
-        : lockCampusMemory(duo.id, question.id, answer);
-    if (id) setSessionRunId(id);
+    const text = draft.trim();
+    if (!question || text.length < OUR_QUESTION_ANSWER_MIN || busy) return;
+    answer("answer", { type: "text", text }).catch(() => undefined);
   };
 
   const askAnother = () => {
-    setSessionRunId(null);
+    restart();
     setStage("answer");
     setDraft("");
   };
@@ -103,6 +93,17 @@ export function WrittenAnswer({
     </ActivityShell>
   );
 
+  if (!run) {
+    return (
+      <ActivityLoading
+        title={ACTIVITIES[kind].title}
+        room={copy.room}
+        error={error}
+        onRetry={restart}
+        onClose={onClose}
+      />
+    );
+  }
   if (!question) return shell(<p className="m-auto text-white/75">No questions left right now.</p>);
 
   const questionCard = (
@@ -118,13 +119,13 @@ export function WrittenAnswer({
   );
 
   // Revealed: both answers, side by side.
-  if (run && (stage === "revealed" || (run.status === "completed" && stage !== "countdown"))) {
+  if (run.status === "completed" && stage !== "countdown") {
     return shell(
       <>
         <h1 className="mt-5 text-center font-display text-[1.6rem] leading-snug">{copy.revealHeading}</h1>
         {questionCard}
         <div className="mt-4 space-y-3">
-          <AnswerCard label="You" photo={me.photo} text={run.mine} from="left" delay={0.1} />
+          <AnswerCard label="You" photo={me.photo} text={run.mine ?? ""} from="left" delay={0.1} />
           <AnswerCard
             label={partner.name}
             photo={partner.photo}
@@ -153,7 +154,7 @@ export function WrittenAnswer({
     );
   }
 
-  if (run && run.status === "waitingForPartner") {
+  if (run.status === "waitingForPartner") {
     return shell(
       <>
         {questionCard}
@@ -167,7 +168,7 @@ export function WrittenAnswer({
     );
   }
 
-  if (run && (run.status === "readyToReveal" || stage === "countdown")) {
+  if (run.status === "readyToReveal" || stage === "countdown") {
     return shell(
       <>
         {questionCard}
@@ -178,15 +179,16 @@ export function WrittenAnswer({
           counting={stage === "countdown"}
           onReveal={() => setStage("countdown")}
           onCounted={() => {
-            revealRun(duo.id, run.id);
+            act((id) => revealRun(duo.id, id)).catch(() => undefined);
             setStage("revealed");
           }}
         />
+        <ActivityProblem error={error} />
       </>,
     );
   }
 
-  const tooShort = draft.trim().length < MIN_ANSWER;
+  const tooShort = draft.trim().length < OUR_QUESTION_ANSWER_MIN;
   return shell(
     <>
       <h1 className="mt-5 font-display text-[1.75rem] leading-tight">{copy.heading}</h1>
@@ -209,12 +211,15 @@ export function WrittenAnswer({
       <div className="mt-auto pt-4">
         <p className="mb-3 flex items-center justify-center gap-2 text-xs text-white/60">
           <Portrait src={partner.photo} label={partner.name} size={20} className="ring-1" />
-          {partner.name} answers separately. You'll see both together.
+          {run.partnerAnswered
+            ? `${partner.name} has answered. You'll see both together.`
+            : `${partner.name} answers separately. You'll see both together.`}
         </p>
+        <ActivityProblem error={error} />
         <button
           type="button"
           onClick={lockIn}
-          disabled={tooShort}
+          disabled={tooShort || busy}
           className="min-h-14 w-full rounded-full bg-white text-sm font-semibold text-foreground transition disabled:bg-white/20 disabled:text-white/50 tap"
         >
           Lock in answer

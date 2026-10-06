@@ -1,0 +1,562 @@
+"""Duo activities (AC1 to AC5): start or resume a run, seal answers, reveal, and
+the moments a run leaves.
+
+- **One open run per Duo and kind** (a partial unique index): starting one that's
+  open resumes it, even when both members start at the same moment.
+- **Answers are sealed**: encrypted at rest, and shown to the other member only
+  when the activity's rules reveal them (``rules.view``). Sending the same
+  ``clientCommandId`` again returns the run as it is; answering a round twice is
+  refused.
+- **Every change to a run takes the run's row lock**, so two final answers at the
+  same moment make it ready (or complete it) exactly once, and a reveal creates
+  exactly one moment, in the same transaction.
+- **Events carry ids, never answers**: the realtime gateway builds each member's
+  view when it delivers (``activity.changed``).
+
+Every call is for the Duo's two members while it's open and they can interact
+(``duos.service.member_duo``: 404 for anyone else, 410 once it ended).
+"""
+
+from __future__ import annotations
+
+import json
+import uuid
+from collections.abc import Sequence
+from datetime import UTC, datetime
+from typing import Any
+
+from sqlalchemy import func, select, text, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.crypto import DecryptionError, FieldCipher
+from app.core.errors import AppError, conflict, not_found, unprocessable
+from app.core.logging import get_logger
+from app.core.rate_limit import Limit
+from app.db.enums import ActivityKind, ActivityRunStatus, MomentKind, SelectionCategory
+from app.db.models import ActivityAnswer, ActivityRun, DuoMoment, Match, Profile, ProfileSelection
+from app.infra.outbox import emit
+from app.modules.activities import rules
+from app.modules.activities.content import CONTENT
+from app.modules.activities.schemas import AnswerIn, RunOut, RunsPage
+from app.modules.duos.lifecycle import partner_of
+from app.modules.duos.service import member_duo
+from app.modules.profiles import catalog
+
+log = get_logger(__name__)
+
+ACTIVITY_CHANGED = "activity.changed"
+ANSWER_PURPOSE = "activity-answer"
+
+START_LIMIT = Limit("activity-start", max_hits=60, window_seconds=60)
+ANSWER_LIMIT = Limit("activity-answer", max_hits=120, window_seconds=60)
+PAGE_DEFAULT = 50
+PAGE_MAX = 100
+
+
+def run_not_found() -> AppError:
+    return not_found("run_not_found", "That activity isn't available.")
+
+
+# --- storage -----------------------------------------------------------------------------------
+
+
+def _encrypt(cipher: FieldCipher, run_id: uuid.UUID, answer: dict[str, Any]) -> bytes:
+    return cipher.encrypt(
+        json.dumps(answer, ensure_ascii=False, sort_keys=True),
+        purpose=ANSWER_PURPOSE,
+        owner=str(run_id),
+    )
+
+
+def _decrypt(cipher: FieldCipher, row: ActivityAnswer) -> dict[str, Any] | None:
+    try:
+        value = json.loads(
+            cipher.decrypt(row.payload, purpose=ANSWER_PURPOSE, owner=str(row.run_id))
+        )
+    except (DecryptionError, ValueError):
+        # Never expected (keys are only ever added); never shown as garbage either.
+        log.error("activity_answer_unreadable", run_id=str(row.run_id))
+        return None
+    return value if isinstance(value, dict) else None
+
+
+async def _answers(
+    db: AsyncSession, cipher: FieldCipher, run_ids: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, dict[tuple[uuid.UUID, str], dict[str, Any]]]:
+    found: dict[uuid.UUID, dict[tuple[uuid.UUID, str], dict[str, Any]]] = {
+        run_id: {} for run_id in run_ids
+    }
+    if not run_ids:
+        return found
+    rows = await db.scalars(select(ActivityAnswer).where(ActivityAnswer.run_id.in_(run_ids)))
+    for row in rows.all():
+        value = _decrypt(cipher, row)
+        if value is not None:
+            found[row.run_id][(row.user_id, row.round_key)] = value
+    return found
+
+
+async def _moments(db: AsyncSession, run_ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, DuoMoment]:
+    if not run_ids:
+        return {}
+    rows = await db.scalars(select(DuoMoment).where(DuoMoment.run_id.in_(run_ids)))
+    return {moment.run_id: moment for moment in rows.all() if moment.run_id is not None}
+
+
+async def views(
+    db: AsyncSession,
+    cipher: FieldCipher,
+    viewer: uuid.UUID,
+    partner: uuid.UUID,
+    runs: Sequence[ActivityRun],
+) -> list[RunOut]:
+    ids = [run.id for run in runs]
+    answers = await _answers(db, cipher, ids)
+    moments = await _moments(db, ids)
+    return [rules.view(run, viewer, partner, answers[run.id], moments.get(run.id)) for run in runs]
+
+
+async def view_for(
+    db: AsyncSession, cipher: FieldCipher, run: ActivityRun, viewer: uuid.UUID
+) -> RunOut:
+    """``run`` as one of its Duo's members sees it (the realtime gateway uses this)."""
+    match = await db.get(Match, run.match_id)
+    assert match is not None
+    return (await views(db, cipher, viewer, partner_of(match, viewer), [run]))[0]
+
+
+def _changed(
+    run: ActivityRun, change: str, by: uuid.UUID, round_key: str | None = None
+) -> dict[str, Any]:
+    return {
+        "duoId": str(run.match_id),
+        "runId": str(run.id),
+        "kind": run.kind.value,
+        "change": change,
+        "by": str(by),
+        "roundKey": round_key,
+    }
+
+
+async def _locked_run(db: AsyncSession, match: Match, run_id: uuid.UUID) -> ActivityRun:
+    run = await db.scalar(
+        select(ActivityRun)
+        .where(ActivityRun.id == run_id, ActivityRun.match_id == match.id)
+        .with_for_update()
+    )
+    if run is None:
+        raise run_not_found()
+    return run
+
+
+def _touch(run: ActivityRun, now: datetime) -> None:
+    run.version += 1
+    run.updated_at = now
+
+
+# --- AC1: start or resume ----------------------------------------------------------------------
+
+
+async def _profile_answers(
+    db: AsyncSession, members: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, rules.ProfileAnswers]:
+    selections: dict[uuid.UUID, dict[SelectionCategory, list[str]]] = {m: {} for m in members}
+    rows = await db.execute(
+        select(ProfileSelection.user_id, ProfileSelection.category, ProfileSelection.value)
+        .where(ProfileSelection.user_id.in_(members))
+        .order_by(ProfileSelection.user_id, ProfileSelection.category, ProfileSelection.position)
+    )
+    for user_id, category, value in rows.tuples().all():
+        selections[user_id].setdefault(category, []).append(value)
+    intents = {
+        user_id: (catalog.INTENT_LABELS.get(intent_id, "") if intent_id else (custom or ""))
+        for user_id, intent_id, custom in (
+            await db.execute(
+                select(Profile.user_id, Profile.intent_id, Profile.intent_custom).where(
+                    Profile.user_id.in_(members)
+                )
+            )
+        ).tuples()
+    }
+    return {
+        member: rules.ProfileAnswers(
+            selections=selections[member], intent=intents.get(member) or None
+        )
+        for member in members
+    }
+
+
+async def _new_content(
+    db: AsyncSession, match: Match, kind: ActivityKind, viewer: uuid.UUID
+) -> dict[str, Any]:
+    """What the server picks for a new run: unplayed questions first, from a
+    starting point of the Duo's own."""
+    earlier = list(
+        (
+            await db.scalars(
+                select(ActivityRun.content).where(
+                    ActivityRun.match_id == match.id, ActivityRun.kind == kind
+                )
+            )
+        ).all()
+    )
+    if kind in rules.CHOICE_KINDS:
+        played = [q for content in earlier for q in content.get("questions", [])]
+        order = rules.unplayed_first(
+            CONTENT.choice_questions[kind], f"{kind.value}:{match.id}", played
+        )
+        return {"questions": order[: CONTENT.choice_rounds[kind]]}
+    if kind is ActivityKind.GUESS_ME:
+        played = [q for content in earlier for q in content.get("questions", [])]
+        members = [match.user_low_id, match.user_high_id]
+        content = rules.guess_me_content(match.id, played, await _profile_answers(db, members))
+        if not content["questions"]:
+            raise conflict("nothing_to_guess", "There's nothing to guess about yet.")
+        return content
+    if kind in rules.WRITTEN_KINDS:
+        asked = [str(content["question"]) for content in earlier if "question" in content]
+        prefix = "oq" if kind is ActivityKind.OUR_QUESTIONS else "cm"
+        order = rules.unplayed_first(CONTENT.written_questions[kind], f"{prefix}:{match.id}", asked)
+        return {"question": order[0]}
+    if kind is ActivityKind.TWO_TRUTHS:
+        return {"author": str(viewer)}
+    if kind is ActivityKind.MOVIE_PICK:
+        return {"rounds": [rules.movie_options(match.id, 1, [])]}
+    return {}
+
+
+async def start(
+    db: AsyncSession, cipher: FieldCipher, viewer: uuid.UUID, duo_id: uuid.UUID, kind: ActivityKind
+) -> tuple[RunOut, bool]:
+    """The Duo's open run of ``kind``, or a new one (True: created now)."""
+    match, partner = await member_duo(db, viewer, duo_id)
+    open_run = await _open_run(db, match.id, kind)
+    created = False
+    if open_run is None:
+        content = await _new_content(db, match, kind, viewer)
+        run_id = await db.scalar(
+            insert(ActivityRun)
+            .values(
+                id=uuid.uuid4(),
+                match_id=match.id,
+                kind=kind,
+                status=ActivityRunStatus.OPEN,
+                started_by_id=viewer,
+                content=content,
+            )
+            .on_conflict_do_nothing(
+                index_elements=[ActivityRun.match_id, ActivityRun.kind],
+                # The partial index's own predicate, as written (not a bound value).
+                index_where=text("status <> 'completed'"),
+            )
+            .returning(ActivityRun.id)
+        )
+        if run_id is not None:
+            created = True
+            open_run = await db.get(ActivityRun, run_id)
+            assert open_run is not None
+            emit(db, ACTIVITY_CHANGED, _changed(open_run, "started", viewer))
+            await db.commit()
+        else:
+            # The other member started it a moment ago: theirs is the Duo's run.
+            open_run = await _open_run(db, match.id, kind)
+            if open_run is None:  # pragma: no cover - it was just there
+                raise conflict("activity_busy", "Try that again.")
+    run = await db.get(ActivityRun, open_run.id, populate_existing=True)
+    assert run is not None
+    return (await views(db, cipher, viewer, partner, [run]))[0], created
+
+
+async def _open_run(
+    db: AsyncSession, match_id: uuid.UUID, kind: ActivityKind
+) -> ActivityRun | None:
+    result: ActivityRun | None = await db.scalar(
+        select(ActivityRun).where(
+            ActivityRun.match_id == match_id,
+            ActivityRun.kind == kind,
+            ActivityRun.status != ActivityRunStatus.COMPLETED,
+        )
+    )
+    return result
+
+
+# --- AC2: seal an answer -----------------------------------------------------------------------
+
+
+async def _keep_moment(db: AsyncSession, run: ActivityRun, now: datetime) -> None:
+    """The run's moment, unless it already has one (one per source)."""
+    await db.execute(
+        insert(DuoMoment)
+        .values(
+            id=uuid.uuid4(),
+            match_id=run.match_id,
+            kind=MomentKind(run.kind.value),
+            source_key=f"run:{run.id}",
+            run_id=run.id,
+            created_at=now,
+        )
+        .on_conflict_do_nothing(index_elements=[DuoMoment.match_id, DuoMoment.source_key])
+    )
+
+
+async def _first_of_kind(db: AsyncSession, run: ActivityRun) -> bool:
+    earlier = await db.scalar(
+        select(func.count())
+        .select_from(ActivityRun)
+        .where(
+            ActivityRun.match_id == run.match_id,
+            ActivityRun.kind == run.kind,
+            ActivityRun.status == ActivityRunStatus.COMPLETED,
+            ActivityRun.id != run.id,
+        )
+    )
+    return not earlier
+
+
+async def answer(
+    db: AsyncSession,
+    cipher: FieldCipher,
+    viewer: uuid.UUID,
+    duo_id: uuid.UUID,
+    run_id: uuid.UUID,
+    body: AnswerIn,
+) -> tuple[RunOut, bool]:
+    """Seals one answer (True: sealed now; False: a retry of the same command)."""
+    match, partner = await member_duo(db, viewer, duo_id)
+    run = await _locked_run(db, match, run_id)
+    answers = (await _answers(db, cipher, [run.id]))[run.id]
+
+    retry = await db.scalar(
+        select(ActivityAnswer).where(
+            ActivityAnswer.run_id == run.id,
+            ActivityAnswer.user_id == viewer,
+            ActivityAnswer.client_command_id == body.client_command_id,
+        )
+    )
+    if retry is not None:
+        if retry.round_key != body.round_key or answers.get(
+            (viewer, retry.round_key)
+        ) != rules.clean_answer(run, viewer, body.round_key, body.answer, answers):
+            raise unprocessable(
+                "client_command_id_reused", "That command id was already used for another answer."
+            )
+        await db.commit()
+        return (await views(db, cipher, viewer, partner, [run]))[0], False
+
+    if run.status is not ActivityRunStatus.OPEN:
+        raise conflict("run_closed", "This activity has finished.")
+    if (viewer, body.round_key) in answers:
+        raise conflict("already_answered", "You've already answered that.")
+    cleaned = rules.clean_answer(run, viewer, body.round_key, body.answer, answers)
+
+    now = datetime.now(UTC)
+    db.add(
+        ActivityAnswer(
+            run_id=run.id,
+            user_id=viewer,
+            round_key=body.round_key,
+            client_command_id=body.client_command_id,
+            payload=_encrypt(cipher, run.id, cleaned),
+            created_at=now,
+        )
+    )
+    answers = {**answers, (viewer, body.round_key): cleaned}
+    members = (viewer, partner)
+    _touch(run, now)
+    # Ids only: what was answered is never in an event.
+    emit(db, ACTIVITY_CHANGED, _changed(run, "answered", viewer, body.round_key))
+    rounds_reveal = run.kind in rules.CHOICE_KINDS or run.kind is ActivityKind.MOVIE_PICK
+    if rounds_reveal and rules.round_revealed(answers, members, body.round_key):
+        emit(db, ACTIVITY_CHANGED, _changed(run, "revealed", viewer, body.round_key))
+    if rules.all_in(run, members, answers):
+        run.status = ActivityRunStatus.READY
+        run.ready_at = now
+        emit(db, ACTIVITY_CHANGED, _changed(run, "ready", viewer))
+    elif rules.complete(run, members, answers):
+        first = await _first_of_kind(db, run)
+        run.status = ActivityRunStatus.COMPLETED
+        run.completed_at = now
+        if rules.keeps_moment(run, members, answers, first):
+            await _keep_moment(db, run, now)
+        emit(db, ACTIVITY_CHANGED, _changed(run, "completed", viewer))
+    await db.commit()
+    await db.refresh(run)
+    return (await views(db, cipher, viewer, partner, [run]))[0], True
+
+
+# --- AC3: reveal -------------------------------------------------------------------------------
+
+
+async def reveal(
+    db: AsyncSession, cipher: FieldCipher, viewer: uuid.UUID, duo_id: uuid.UUID, run_id: uuid.UUID
+) -> RunOut:
+    """Both answers, once both are sealed (425 ``not_ready`` before). Revealing
+    completes the run and keeps its moment; asking again returns the same."""
+    match, partner = await member_duo(db, viewer, duo_id)
+    run = await _locked_run(db, match, run_id)
+    if run.status is ActivityRunStatus.OPEN:
+        raise rules.not_ready()
+    if run.status is ActivityRunStatus.READY:
+        now = datetime.now(UTC)
+        run.status = ActivityRunStatus.COMPLETED
+        run.completed_at = now
+        _touch(run, now)
+        await _keep_moment(db, run, now)
+        emit(db, ACTIVITY_CHANGED, _changed(run, "revealed", viewer))
+    await db.commit()
+    await db.refresh(run)
+    return (await views(db, cipher, viewer, partner, [run]))[0]
+
+
+# --- AC4: the first-hangout plan ---------------------------------------------------------------
+
+
+async def save_plan(
+    db: AsyncSession, cipher: FieldCipher, viewer: uuid.UUID, duo_id: uuid.UUID, run_id: uuid.UUID
+) -> RunOut:
+    """Pins a revealed first-hangout plan to the Duo (one at a time)."""
+    match, partner = await member_duo(db, viewer, duo_id, lock=True)
+    run = await _locked_run(db, match, run_id)
+    if run.kind is not ActivityKind.FIRST_HANGOUT:
+        raise unprocessable("not_a_plan", "Only a first hangout can be saved as your plan.")
+    if run.status is not ActivityRunStatus.COMPLETED:
+        raise rules.not_ready()
+    if run.saved_at is None:
+        now = datetime.now(UTC)
+        await db.execute(
+            update(ActivityRun)
+            .where(
+                ActivityRun.match_id == match.id,
+                ActivityRun.saved_at.is_not(None),
+                ActivityRun.id != run.id,
+            )
+            .values(saved_at=None, version=ActivityRun.version + 1)
+        )
+        run.saved_at = now
+        _touch(run, now)
+        emit(db, ACTIVITY_CHANGED, _changed(run, "updated", viewer))
+    await db.commit()
+    await db.refresh(run)
+    return (await views(db, cipher, viewer, partner, [run]))[0]
+
+
+# --- "What should we watch?": another round, and settling on a film ----------------------------
+
+
+async def next_round(
+    db: AsyncSession,
+    cipher: FieldCipher,
+    viewer: uuid.UUID,
+    duo_id: uuid.UUID,
+    run_id: uuid.UUID,
+    after: int,
+) -> RunOut:
+    """Round ``after + 1`` with films not picked yet. Asked twice (or by both), it's
+    the same round."""
+    match, partner = await member_duo(db, viewer, duo_id)
+    run = await _locked_run(db, match, run_id)
+    if run.kind is not ActivityKind.MOVIE_PICK:
+        raise unprocessable("not_a_movie_pick", "Only a movie pick has rounds of films.")
+    if run.status is not ActivityRunStatus.OPEN:
+        raise conflict("run_closed", "This activity has finished.")
+    rounds = rules.movie_rounds(run)
+    if after == len(rounds):
+        answers = (await _answers(db, cipher, [run.id]))[run.id]
+        if not rules.round_revealed(answers, (viewer, partner), f"r{after}"):
+            raise rules.not_ready()
+        if len(rounds) >= CONTENT.movie_max_rounds:
+            raise conflict("no_more_rounds", "Time to choose together.")
+        now = datetime.now(UTC)
+        options = rules.movie_options(match.id, after + 1, rules.picked_movies(answers))
+        run.content = {**run.content, "rounds": [*rounds, options]}
+        _touch(run, now)
+        emit(db, ACTIVITY_CHANGED, _changed(run, "updated", viewer))
+    elif after > len(rounds):
+        raise unprocessable("answer_invalid", "There's no such round yet.", {"after": "unknown"})
+    await db.commit()
+    await db.refresh(run)
+    return (await views(db, cipher, viewer, partner, [run]))[0]
+
+
+async def choose_movie(
+    db: AsyncSession,
+    cipher: FieldCipher,
+    viewer: uuid.UUID,
+    duo_id: uuid.UUID,
+    run_id: uuid.UUID,
+    movie_id: str,
+) -> RunOut:
+    """Settles on a film one of you picked in a revealed round. ``together`` when
+    you both picked it in the latest round. Completes the run, with its moment."""
+    match, partner = await member_duo(db, viewer, duo_id)
+    run = await _locked_run(db, match, run_id)
+    if run.kind is not ActivityKind.MOVIE_PICK:
+        raise unprocessable("not_a_movie_pick", "Only a movie pick settles on a film.")
+    if run.status is ActivityRunStatus.COMPLETED:
+        if (run.outcome or {}).get("movieId") != movie_id:
+            raise conflict("run_closed", "You've already chosen a film.")
+    else:
+        answers = (await _answers(db, cipher, [run.id]))[run.id]
+        members = (viewer, partner)
+        revealed = [
+            key
+            for key in rules.round_keys(run, viewer)
+            if rules.round_revealed(answers, members, key)
+        ]
+        picks = {answers[(member, key)]["movieId"] for key in revealed for member in members}
+        if movie_id not in picks:
+            raise unprocessable(
+                "answer_invalid", "Choose one of the films you picked.", {"movieId": "not_picked"}
+            )
+        latest = revealed[-1]
+        together = all(answers[(member, latest)]["movieId"] == movie_id for member in members)
+        now = datetime.now(UTC)
+        run.status = ActivityRunStatus.COMPLETED
+        run.completed_at = now
+        run.outcome = {"movieId": movie_id, "together": together}
+        _touch(run, now)
+        await _keep_moment(db, run, now)
+        emit(db, ACTIVITY_CHANGED, _changed(run, "completed", viewer))
+    await db.commit()
+    await db.refresh(run)
+    return (await views(db, cipher, viewer, partner, [run]))[0]
+
+
+# --- AC5: reading ------------------------------------------------------------------------------
+
+
+async def list_runs(
+    db: AsyncSession,
+    cipher: FieldCipher,
+    viewer: uuid.UUID,
+    duo_id: uuid.UUID,
+    *,
+    kind: ActivityKind | None,
+    open_only: bool | None,
+    limit: int,
+) -> RunsPage:
+    match, partner = await member_duo(db, viewer, duo_id)
+    query = select(ActivityRun).where(ActivityRun.match_id == match.id)
+    if kind is not None:
+        query = query.where(ActivityRun.kind == kind)
+    if open_only is True:
+        query = query.where(ActivityRun.status != ActivityRunStatus.COMPLETED)
+    elif open_only is False:
+        query = query.where(ActivityRun.status == ActivityRunStatus.COMPLETED)
+    runs = (
+        await db.scalars(query.order_by(ActivityRun.updated_at.desc(), ActivityRun.id).limit(limit))
+    ).all()
+    return RunsPage(items=await views(db, cipher, viewer, partner, runs))
+
+
+async def get_run(
+    db: AsyncSession, cipher: FieldCipher, viewer: uuid.UUID, duo_id: uuid.UUID, run_id: uuid.UUID
+) -> RunOut:
+    match, partner = await member_duo(db, viewer, duo_id)
+    run = await db.scalar(
+        select(ActivityRun).where(ActivityRun.id == run_id, ActivityRun.match_id == match.id)
+    )
+    if run is None:
+        raise run_not_found()
+    return (await views(db, cipher, viewer, partner, [run]))[0]

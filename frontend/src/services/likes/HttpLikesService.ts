@@ -1,3 +1,4 @@
+import { toActivitySummary } from "@/services/activities/HttpActivityService";
 import { PLAN_IDS } from "@/config/plans";
 import { api } from "@/services/api";
 import type { components } from "@/services/api/schema.gen";
@@ -56,6 +57,7 @@ export class HttpLikesService implements LikesService {
           version: item.version,
           me: toMemberState(item.me),
           conversation: toConversation(item.conversation),
+          activity: toActivitySummary(item.activity),
           card: toCard(item.card),
         });
       }

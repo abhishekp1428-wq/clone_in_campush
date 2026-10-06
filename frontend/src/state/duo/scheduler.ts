@@ -1,126 +1,26 @@
-// The simulated partner's clock: everything due by `now` is applied to the Duo
-// and reported as the DuoEvents a real partner's app would have sent.
-import { newId } from "@/lib/ids";
-import type { Duo, DuoActivityRun, DuoEvent, PartnerEvent } from "@/types";
-import { isTimedRun } from "./model";
-import { INVITATION_TTL_MS, partnerQueues, partnerReactsToTrack } from "./rooms";
+// The Duo's clock on this device: invitations that were never answered expire.
+// Nothing here acts for the other person (their side comes from the server).
+import type { Duo, DuoEvent } from "@/types";
+
+const open = (status: string) => status === "sent" || status === "pending";
 
 /** The earliest thing this Duo is waiting on, or null. */
 export function nextDueForDuo(duo: Duo, now: number): number | null {
   if (duo.status !== "active") return null;
   let next: number | null = null;
-  const consider = (time: number | null | undefined) => {
-    if (time != null && time > now && (next === null || time < next)) next = time;
-  };
-  for (const run of duo.runs) {
-    if (isTimedRun(run) && run.status === "waitingForPartner") consider(run.partnerDueAt);
-  }
-  for (const event of duo.partnerEvents) consider(event.dueAt);
   for (const invitation of duo.invitations) {
-    if (invitation.status === "sent" || invitation.status === "pending") consider(invitation.expiresAt);
+    const at = invitation.expiresAt;
+    if (open(invitation.status) && at > now && (next === null || at < next)) next = at;
   }
   return next;
 }
 
-function answerRuns(duo: Duo, now: number, events: DuoEvent[]): Duo {
-  let latest = duo.lastActivityAt;
-  let changed = false;
-  const runs = duo.runs.map((run): DuoActivityRun => {
-    if (!isTimedRun(run) || run.status !== "waitingForPartner") return run;
-    if (run.partnerDueAt === null || now < run.partnerDueAt) return run;
-    changed = true;
-    latest = Math.max(latest, run.partnerDueAt);
-    events.push({
-      type: "duo:activity_response",
-      duoId: duo.id,
-      who: "them",
-      kind: run.kind,
-      runId: run.id,
-      at: run.partnerDueAt,
-    });
-    return { ...run, status: "readyToReveal", partnerAnsweredAt: run.partnerDueAt, updatedAt: run.partnerDueAt };
-  });
-  return changed ? { ...duo, runs, lastActivityAt: latest } : duo;
-}
-
-function applyPartnerEvent(duo: Duo, event: PartnerEvent, events: DuoEvent[]): Duo {
-  const at = event.dueAt;
-  switch (event.type) {
-    case "track_reaction":
-      events.push({
-        type: "duo:reaction_added",
-        duoId: duo.id,
-        who: "them",
-        target: { kind: "track", trackId: event.trackId },
-        emoji: event.emoji,
-        at,
-      });
-      return partnerReactsToTrack(duo, event.trackId, event.emoji, at);
-    case "queue_add":
-      return partnerQueues(duo, event.trackId, at);
-    case "invite": {
-      const id = newId("inv", at);
-      events.push({ type: "duo:invitation", duoId: duo.id, who: "them", invitationId: id, room: event.room, status: "pending", at });
-      return {
-        ...duo,
-        lastActivityAt: at,
-        invitations: [
-          ...duo.invitations,
-          {
-            id,
-            from: "them",
-            room: event.room,
-            activity: event.activity,
-            createdAt: at,
-            status: "pending",
-            respondedAt: null,
-            expiresAt: at + INVITATION_TTL_MS,
-          },
-        ],
-      };
-    }
-    case "invitation_seen":
-      return {
-        ...duo,
-        invitations: duo.invitations.map((inv) =>
-          inv.id === event.invitationId && inv.status === "sent" ? { ...inv, status: "pending" } : inv,
-        ),
-      };
-    case "invitation_response": {
-      const invitation = duo.invitations.find((inv) => inv.id === event.invitationId);
-      if (!invitation || (invitation.status !== "sent" && invitation.status !== "pending")) return duo;
-      events.push({
-        type: "duo:invitation",
-        duoId: duo.id,
-        who: "them",
-        invitationId: invitation.id,
-        room: invitation.room,
-        status: event.accept ? "accepted" : "declined",
-        at,
-      });
-      return {
-        ...duo,
-        lastActivityAt: at,
-        invitations: duo.invitations.map((inv) =>
-          inv.id === invitation.id
-            ? { ...inv, status: event.accept ? "accepted" : "declined", respondedAt: at }
-            : inv,
-        ),
-      };
-    }
-  }
-}
-
 function expireInvitations(duo: Duo, now: number): Duo {
-  if (!duo.invitations.some((inv) => (inv.status === "sent" || inv.status === "pending") && inv.expiresAt <= now)) {
-    return duo;
-  }
+  if (!duo.invitations.some((inv) => open(inv.status) && inv.expiresAt <= now)) return duo;
   return {
     ...duo,
     invitations: duo.invitations.map((inv) =>
-      (inv.status === "sent" || inv.status === "pending") && inv.expiresAt <= now
-        ? { ...inv, status: "expired" }
-        : inv,
+      open(inv.status) && inv.expiresAt <= now ? { ...inv, status: "expired" } : inv,
     ),
   };
 }
@@ -128,13 +28,5 @@ function expireInvitations(duo: Duo, now: number): Duo {
 /** Applies everything due by `now` to one Duo. */
 export function dueForDuo(duo: Duo, now: number): { duo: Duo; events: DuoEvent[] } {
   if (duo.status !== "active") return { duo, events: [] };
-  const events: DuoEvent[] = [];
-  let next = answerRuns(duo, now, events);
-  const due = next.partnerEvents.filter((event) => event.dueAt <= now);
-  if (due.length > 0) {
-    next = { ...next, partnerEvents: next.partnerEvents.filter((event) => event.dueAt > now) };
-    for (const event of due) next = applyPartnerEvent(next, event, events);
-  }
-  next = expireInvitations(next, now);
-  return { duo: next, events };
+  return { duo: expireInvitations(duo, now), events: [] };
 }

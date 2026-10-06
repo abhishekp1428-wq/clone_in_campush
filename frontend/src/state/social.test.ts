@@ -13,6 +13,7 @@ function server(overrides: Partial<ServerDuo> = {}): ServerDuo {
     profileId: PROFILE,
     createdAt: T0,
     me: { lastSeenAt: null, momentsSeenAt: null, muted: false },
+    activity: null,
     ...overrides,
   };
 }

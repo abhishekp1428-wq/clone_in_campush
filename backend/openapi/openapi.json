@@ -1,6 +1,116 @@
 {
   "components": {
     "schemas": {
+      "ActivityKind": {
+        "description": "The ten Duo activities (Phase 14). The app's ``ActivityKind`` is the same list.",
+        "enum": [
+          "this_or_that",
+          "would_you_rather",
+          "two_truths",
+          "guess_me",
+          "our_questions",
+          "first_hangout",
+          "campus_bingo",
+          "campus_memory",
+          "song_swap",
+          "movie_pick"
+        ],
+        "title": "ActivityKind",
+        "type": "string"
+      },
+      "ActivitySummary": {
+        "additionalProperties": false,
+        "description": "A Duo's activities at a glance (Matches, the Duo snapshot).",
+        "properties": {
+          "readyAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Readyat"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "runs",
+          "readyAt"
+        ],
+        "title": "ActivitySummary",
+        "type": "object"
+      },
+      "AnswerIn": {
+        "additionalProperties": false,
+        "description": "One sealed answer (AC2). ``clientCommandId`` names it: sending it again\nreturns the run as it is, without answering twice. ``roundKey`` says which\npart of the run it answers (a question id, ``answer``, ``statements``\u2026).",
+        "properties": {
+          "answer": {
+            "discriminator": {
+              "mapping": {
+                "bingo": "#/components/schemas/BingoAnswer",
+                "choice": "#/components/schemas/ChoiceAnswer",
+                "guess": "#/components/schemas/GuessAnswer",
+                "hangout": "#/components/schemas/HangoutAnswer",
+                "movie": "#/components/schemas/MovieAnswer",
+                "statements": "#/components/schemas/StatementsAnswer",
+                "text": "#/components/schemas/TextAnswer",
+                "track": "#/components/schemas/TrackAnswer"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ChoiceAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/GuessAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/StatementsAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/TextAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/HangoutAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/BingoAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/TrackAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/MovieAnswer"
+              }
+            ],
+            "title": "Answer"
+          },
+          "clientCommandId": {
+            "pattern": "^[A-Za-z0-9_-]{8,64}$",
+            "title": "Clientcommandid",
+            "type": "string"
+          },
+          "roundKey": {
+            "pattern": "^[a-z0-9-]{1,40}$",
+            "title": "Roundkey",
+            "type": "string"
+          }
+        },
+        "required": [
+          "clientCommandId",
+          "roundKey",
+          "answer"
+        ],
+        "title": "AnswerIn",
+        "type": "object"
+      },
       "AuthResult": {
         "additionalProperties": false,
         "properties": {
@@ -17,6 +127,147 @@
           "isNewUser"
         ],
         "title": "AuthResult",
+        "type": "object"
+      },
+      "BingoAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "marks": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 40,
+            "title": "Marks",
+            "type": "array"
+          },
+          "type": {
+            "const": "bingo",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "marks"
+        ],
+        "title": "BingoAnswer",
+        "type": "object"
+      },
+      "BingoRunOut": {
+        "additionalProperties": false,
+        "properties": {
+          "completedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "campus_bingo",
+            "title": "Kind",
+            "type": "string"
+          },
+          "mine": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mine"
+          },
+          "moment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MomentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerAnswered": {
+            "title": "Partneranswered",
+            "type": "boolean"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "title": "Startedat",
+            "type": "string"
+          },
+          "startedBy": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "Startedby",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "inProgress",
+              "waitingForPartner",
+              "readyToReveal",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "theirs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theirs"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "startedBy",
+          "startedAt",
+          "updatedAt",
+          "completedAt",
+          "version",
+          "moment",
+          "kind",
+          "mine",
+          "theirs",
+          "partnerAnswered"
+        ],
+        "title": "BingoRunOut",
         "type": "object"
       },
       "BlockedList": {
@@ -113,6 +364,186 @@
           "resendAfterSeconds"
         ],
         "title": "ChallengeResponse",
+        "type": "object"
+      },
+      "ChoiceAnswer": {
+        "additionalProperties": false,
+        "description": "This or That, Would You Rather: the option picked (0 or 1).",
+        "properties": {
+          "choice": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Choice",
+            "type": "integer"
+          },
+          "type": {
+            "const": "choice",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "choice"
+        ],
+        "title": "ChoiceAnswer",
+        "type": "object"
+      },
+      "ChoiceRoundOut": {
+        "additionalProperties": false,
+        "properties": {
+          "mine": {
+            "title": "Mine",
+            "type": "integer"
+          },
+          "questionId": {
+            "title": "Questionid",
+            "type": "string"
+          },
+          "theirs": {
+            "title": "Theirs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "questionId",
+          "mine",
+          "theirs"
+        ],
+        "title": "ChoiceRoundOut",
+        "type": "object"
+      },
+      "ChoiceRunOut": {
+        "additionalProperties": false,
+        "description": "Rounds reveal one at a time, as soon as both have picked.",
+        "properties": {
+          "completedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "this_or_that",
+              "would_you_rather"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "moment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MomentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerAnswered": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Partneranswered",
+            "type": "array"
+          },
+          "questionIds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Questionids",
+            "type": "array"
+          },
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/ChoiceRoundOut"
+            },
+            "title": "Rounds",
+            "type": "array"
+          },
+          "sealed": {
+            "items": {
+              "$ref": "#/components/schemas/SealedChoiceOut"
+            },
+            "title": "Sealed",
+            "type": "array"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "title": "Startedat",
+            "type": "string"
+          },
+          "startedBy": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "Startedby",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "inProgress",
+              "waitingForPartner",
+              "readyToReveal",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "startedBy",
+          "startedAt",
+          "updatedAt",
+          "completedAt",
+          "version",
+          "moment",
+          "kind",
+          "questionIds",
+          "rounds",
+          "sealed",
+          "partnerAnswered"
+        ],
+        "title": "ChoiceRunOut",
+        "type": "object"
+      },
+      "ChooseMovie": {
+        "additionalProperties": false,
+        "properties": {
+          "movieId": {
+            "maxLength": 80,
+            "title": "Movieid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "movieId"
+        ],
+        "title": "ChooseMovie",
         "type": "object"
       },
       "ClientConfig": {
@@ -628,6 +1059,9 @@
         "additionalProperties": false,
         "description": "A Duo as its member sees it now (DU1). Later phases add the conversation,\nactivities, rooms and moments. ``version`` changes whenever the shared part\ndoes; the student's own state (``me``) changes only by their own actions.",
         "properties": {
+          "activity": {
+            "$ref": "#/components/schemas/ActivitySummary"
+          },
           "conversation": {
             "$ref": "#/components/schemas/ConversationSummary"
           },
@@ -647,6 +1081,18 @@
           "partner": {
             "$ref": "#/components/schemas/DiscoveryCard"
           },
+          "savedPlanRunId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Savedplanrunid"
+          },
           "version": {
             "title": "Version",
             "type": "integer"
@@ -658,7 +1104,9 @@
           "version",
           "partner",
           "me",
-          "conversation"
+          "conversation",
+          "activity",
+          "savedPlanRunId"
         ],
         "title": "DuoSnapshot",
         "type": "object"
@@ -686,6 +1134,387 @@
           "credential"
         ],
         "title": "GoogleSignInRequest",
+        "type": "object"
+      },
+      "GuessAnswer": {
+        "additionalProperties": false,
+        "description": "Guess Me (an option) and Two Truths (which statement isn't true).",
+        "properties": {
+          "guess": {
+            "maximum": 9.0,
+            "minimum": 0.0,
+            "title": "Guess",
+            "type": "integer"
+          },
+          "type": {
+            "const": "guess",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "guess"
+        ],
+        "title": "GuessAnswer",
+        "type": "object"
+      },
+      "GuessMePromptOut": {
+        "additionalProperties": false,
+        "properties": {
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "questionId": {
+            "title": "Questionid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "questionId",
+          "options"
+        ],
+        "title": "GuessMePromptOut",
+        "type": "object"
+      },
+      "GuessMeRoundOut": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "integer"
+          },
+          "guess": {
+            "title": "Guess",
+            "type": "integer"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "questionId": {
+            "title": "Questionid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "questionId",
+          "options",
+          "guess",
+          "answer"
+        ],
+        "title": "GuessMeRoundOut",
+        "type": "object"
+      },
+      "GuessMeRunOut": {
+        "additionalProperties": false,
+        "description": "Each member guesses the other's own profile answers; each guess is revealed\nto the guesser as soon as it's made.",
+        "properties": {
+          "completedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "guess_me",
+            "title": "Kind",
+            "type": "string"
+          },
+          "moment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MomentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerAnswered": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Partneranswered",
+            "type": "array"
+          },
+          "prompts": {
+            "items": {
+              "$ref": "#/components/schemas/GuessMePromptOut"
+            },
+            "title": "Prompts",
+            "type": "array"
+          },
+          "questionIds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Questionids",
+            "type": "array"
+          },
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/GuessMeRoundOut"
+            },
+            "title": "Rounds",
+            "type": "array"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "title": "Startedat",
+            "type": "string"
+          },
+          "startedBy": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "Startedby",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "inProgress",
+              "waitingForPartner",
+              "readyToReveal",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "startedBy",
+          "startedAt",
+          "updatedAt",
+          "completedAt",
+          "version",
+          "moment",
+          "kind",
+          "questionIds",
+          "prompts",
+          "rounds",
+          "partnerAnswered"
+        ],
+        "title": "GuessMeRunOut",
+        "type": "object"
+      },
+      "HangoutAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "mood": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Mood",
+            "type": "array"
+          },
+          "type": {
+            "const": "hangout",
+            "title": "Type",
+            "type": "string"
+          },
+          "when": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "When",
+            "type": "array"
+          },
+          "where": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Where",
+            "type": "array"
+          }
+        },
+        "required": [
+          "type",
+          "where",
+          "mood",
+          "when"
+        ],
+        "title": "HangoutAnswer",
+        "type": "object"
+      },
+      "HangoutPicksOut": {
+        "additionalProperties": false,
+        "properties": {
+          "mood": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Mood",
+            "type": "array"
+          },
+          "when": {
+            "items": {
+              "type": "string"
+            },
+            "title": "When",
+            "type": "array"
+          },
+          "where": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Where",
+            "type": "array"
+          }
+        },
+        "required": [
+          "where",
+          "mood",
+          "when"
+        ],
+        "title": "HangoutPicksOut",
+        "type": "object"
+      },
+      "HangoutRunOut": {
+        "additionalProperties": false,
+        "properties": {
+          "completedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "first_hangout",
+            "title": "Kind",
+            "type": "string"
+          },
+          "mine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HangoutPicksOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "moment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MomentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerAnswered": {
+            "title": "Partneranswered",
+            "type": "boolean"
+          },
+          "saved": {
+            "title": "Saved",
+            "type": "boolean"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "title": "Startedat",
+            "type": "string"
+          },
+          "startedBy": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "Startedby",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "inProgress",
+              "waitingForPartner",
+              "readyToReveal",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "theirs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HangoutPicksOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "startedBy",
+          "startedAt",
+          "updatedAt",
+          "completedAt",
+          "version",
+          "moment",
+          "kind",
+          "mine",
+          "theirs",
+          "partnerAnswered",
+          "saved"
+        ],
+        "title": "HangoutRunOut",
         "type": "object"
       },
       "Identity": {
@@ -985,6 +1814,9 @@
       "MatchOut": {
         "additionalProperties": false,
         "properties": {
+          "activity": {
+            "$ref": "#/components/schemas/ActivitySummary"
+          },
           "card": {
             "$ref": "#/components/schemas/DiscoveryCard"
           },
@@ -1015,6 +1847,7 @@
           "version",
           "me",
           "conversation",
+          "activity",
           "card"
         ],
         "title": "MatchOut",
@@ -1301,6 +2134,251 @@
           "partnerReadUpTo"
         ],
         "title": "MessagesPage",
+        "type": "object"
+      },
+      "MomentKind": {
+        "description": "What a shared moment records: a finished activity, or something from a room.",
+        "enum": [
+          "this_or_that",
+          "would_you_rather",
+          "two_truths",
+          "guess_me",
+          "our_questions",
+          "first_hangout",
+          "campus_bingo",
+          "campus_memory",
+          "song_swap",
+          "movie_pick",
+          "song_loved",
+          "movie_night"
+        ],
+        "title": "MomentKind",
+        "type": "string"
+      },
+      "MomentOut": {
+        "additionalProperties": false,
+        "description": "The moment a run left in the Duo (the app words it from the run).",
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MomentKind"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "createdAt"
+        ],
+        "title": "MomentOut",
+        "type": "object"
+      },
+      "MovieAnswer": {
+        "additionalProperties": false,
+        "description": "A round of \"What should we watch?\".",
+        "properties": {
+          "movieId": {
+            "maxLength": 80,
+            "title": "Movieid",
+            "type": "string"
+          },
+          "type": {
+            "const": "movie",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "movieId"
+        ],
+        "title": "MovieAnswer",
+        "type": "object"
+      },
+      "MoviePickRunOut": {
+        "additionalProperties": false,
+        "description": "Rounds of films; each reveals once both have picked. It ends when one of you\nsettles on a film (``chosenId``); ``together``: you both picked it.",
+        "properties": {
+          "chosenId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chosenid"
+          },
+          "completedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "movie_pick",
+            "title": "Kind",
+            "type": "string"
+          },
+          "moment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MomentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/MovieRoundOut"
+            },
+            "title": "Rounds",
+            "type": "array"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "title": "Startedat",
+            "type": "string"
+          },
+          "startedBy": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "Startedby",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "inProgress",
+              "waitingForPartner",
+              "readyToReveal",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "together": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Together"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "startedBy",
+          "startedAt",
+          "updatedAt",
+          "completedAt",
+          "version",
+          "moment",
+          "kind",
+          "rounds",
+          "chosenId",
+          "together"
+        ],
+        "title": "MoviePickRunOut",
+        "type": "object"
+      },
+      "MovieRoundOut": {
+        "additionalProperties": false,
+        "properties": {
+          "mine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mine"
+          },
+          "optionIds": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Optionids",
+            "type": "array"
+          },
+          "partnerPicked": {
+            "title": "Partnerpicked",
+            "type": "boolean"
+          },
+          "theirs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theirs"
+          }
+        },
+        "required": [
+          "optionIds",
+          "mine",
+          "theirs",
+          "partnerPicked"
+        ],
+        "title": "MovieRoundOut",
+        "type": "object"
+      },
+      "NextRound": {
+        "additionalProperties": false,
+        "description": "Another round of \"What should we watch?\", after round ``after``. Both members\nasking at once get the same round.",
+        "properties": {
+          "after": {
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "After",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "after"
+        ],
+        "title": "NextRound",
         "type": "object"
       },
       "OnboardingState": {
@@ -2644,6 +3722,96 @@
         "title": "ResendRequest",
         "type": "object"
       },
+      "RunStart": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ActivityKind"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "RunStart",
+        "type": "object"
+      },
+      "RunsPage": {
+        "additionalProperties": false,
+        "description": "Runs of a Duo, most recently changed first (AC5).",
+        "properties": {
+          "items": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "campus_bingo": "#/components/schemas/BingoRunOut",
+                  "campus_memory": "#/components/schemas/WrittenRunOut",
+                  "first_hangout": "#/components/schemas/HangoutRunOut",
+                  "guess_me": "#/components/schemas/GuessMeRunOut",
+                  "movie_pick": "#/components/schemas/MoviePickRunOut",
+                  "our_questions": "#/components/schemas/WrittenRunOut",
+                  "song_swap": "#/components/schemas/SongSwapRunOut",
+                  "this_or_that": "#/components/schemas/ChoiceRunOut",
+                  "two_truths": "#/components/schemas/TwoTruthsRunOut",
+                  "would_you_rather": "#/components/schemas/ChoiceRunOut"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ChoiceRunOut"
+                },
+                {
+                  "$ref": "#/components/schemas/TwoTruthsRunOut"
+                },
+                {
+                  "$ref": "#/components/schemas/GuessMeRunOut"
+                },
+                {
+                  "$ref": "#/components/schemas/WrittenRunOut"
+                },
+                {
+                  "$ref": "#/components/schemas/HangoutRunOut"
+                },
+                {
+                  "$ref": "#/components/schemas/BingoRunOut"
+                },
+                {
+                  "$ref": "#/components/schemas/SongSwapRunOut"
+                },
+                {
+                  "$ref": "#/components/schemas/MoviePickRunOut"
+                }
+              ]
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "RunsPage",
+        "type": "object"
+      },
+      "SealedChoiceOut": {
+        "additionalProperties": false,
+        "properties": {
+          "mine": {
+            "title": "Mine",
+            "type": "integer"
+          },
+          "questionId": {
+            "title": "Questionid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "questionId",
+          "mine"
+        ],
+        "title": "SealedChoiceOut",
+        "type": "object"
+      },
       "SessionResponse": {
         "additionalProperties": false,
         "properties": {
@@ -2779,6 +3947,118 @@
         "title": "SharedSignalOut",
         "type": "object"
       },
+      "SongSwapRunOut": {
+        "additionalProperties": false,
+        "description": "Track ids: ``mine`` is the member's pick for the other; ``theirs`` is for them.",
+        "properties": {
+          "completedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "song_swap",
+            "title": "Kind",
+            "type": "string"
+          },
+          "mine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mine"
+          },
+          "moment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MomentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerAnswered": {
+            "title": "Partneranswered",
+            "type": "boolean"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "title": "Startedat",
+            "type": "string"
+          },
+          "startedBy": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "Startedby",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "inProgress",
+              "waitingForPartner",
+              "readyToReveal",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "theirs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theirs"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "startedBy",
+          "startedAt",
+          "updatedAt",
+          "completedAt",
+          "version",
+          "moment",
+          "kind",
+          "mine",
+          "theirs",
+          "partnerAnswered"
+        ],
+        "title": "SongSwapRunOut",
+        "type": "object"
+      },
       "StartEmailRequest": {
         "additionalProperties": false,
         "properties": {
@@ -2793,6 +4073,39 @@
           "email"
         ],
         "title": "StartEmailRequest",
+        "type": "object"
+      },
+      "StatementsAnswer": {
+        "additionalProperties": false,
+        "description": "Two Truths: the author's three statements, and which one isn't true.",
+        "properties": {
+          "lieIndex": {
+            "maximum": 4.0,
+            "minimum": 0.0,
+            "title": "Lieindex",
+            "type": "integer"
+          },
+          "statements": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Statements",
+            "type": "array"
+          },
+          "type": {
+            "const": "statements",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "statements",
+          "lieIndex"
+        ],
+        "title": "StatementsAnswer",
         "type": "object"
       },
       "SupportedCollege": {
@@ -2854,6 +4167,181 @@
           "colleges"
         ],
         "title": "SupportedCollegesResponse",
+        "type": "object"
+      },
+      "TextAnswer": {
+        "additionalProperties": false,
+        "description": "Our Questions, Campus Memories.",
+        "properties": {
+          "text": {
+            "maxLength": 2000,
+            "title": "Text",
+            "type": "string"
+          },
+          "type": {
+            "const": "text",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "text"
+        ],
+        "title": "TextAnswer",
+        "type": "object"
+      },
+      "TrackAnswer": {
+        "additionalProperties": false,
+        "description": "Song Swap: the track picked for the other member.",
+        "properties": {
+          "trackId": {
+            "maxLength": 80,
+            "title": "Trackid",
+            "type": "string"
+          },
+          "type": {
+            "const": "track",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "trackId"
+        ],
+        "title": "TrackAnswer",
+        "type": "object"
+      },
+      "TwoTruthsRunOut": {
+        "additionalProperties": false,
+        "description": "The author writes three statements; the other finds the one that isn't true.\nThe guesser sees the statements, never which is the lie until they've guessed.",
+        "properties": {
+          "author": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "Author",
+            "type": "string"
+          },
+          "completedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          },
+          "guess": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guess"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "two_truths",
+            "title": "Kind",
+            "type": "string"
+          },
+          "lieIndex": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lieindex"
+          },
+          "moment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MomentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "startedAt": {
+            "format": "date-time",
+            "title": "Startedat",
+            "type": "string"
+          },
+          "startedBy": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "Startedby",
+            "type": "string"
+          },
+          "statements": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statements"
+          },
+          "status": {
+            "enum": [
+              "inProgress",
+              "waitingForPartner",
+              "readyToReveal",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "startedBy",
+          "startedAt",
+          "updatedAt",
+          "completedAt",
+          "version",
+          "moment",
+          "kind",
+          "author",
+          "statements",
+          "lieIndex",
+          "guess"
+        ],
+        "title": "TwoTruthsRunOut",
         "type": "object"
       },
       "UploadAuthorization": {
@@ -2953,6 +4441,125 @@
           "code"
         ],
         "title": "VerifyEmailRequest",
+        "type": "object"
+      },
+      "WrittenRunOut": {
+        "additionalProperties": false,
+        "properties": {
+          "completedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "our_questions",
+              "campus_memory"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "mine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mine"
+          },
+          "moment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MomentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerAnswered": {
+            "title": "Partneranswered",
+            "type": "boolean"
+          },
+          "questionId": {
+            "title": "Questionid",
+            "type": "string"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "title": "Startedat",
+            "type": "string"
+          },
+          "startedBy": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "Startedby",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "inProgress",
+              "waitingForPartner",
+              "readyToReveal",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "theirs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theirs"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "startedBy",
+          "startedAt",
+          "updatedAt",
+          "completedAt",
+          "version",
+          "moment",
+          "kind",
+          "questionId",
+          "mine",
+          "theirs",
+          "partnerAnswered"
+        ],
+        "title": "WrittenRunOut",
         "type": "object"
       }
     }
@@ -4970,6 +6577,1545 @@
         "summary": "The Duo as the student sees it (DU1)",
         "tags": [
           "duos"
+        ]
+      }
+    },
+    "/v1/duos/{duo_id}/activity-runs": {
+      "get": {
+        "operationId": "get_runs_v1_duos__duo_id__activity_runs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "duo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Duo Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ActivityKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "open",
+                    "completed"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunsPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The Duo has ended."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "The Duo's runs, most recently changed first (AC5)",
+        "tags": [
+          "activities"
+        ]
+      },
+      "post": {
+        "operationId": "post_run_v1_duos__duo_id__activity_runs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "duo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Duo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The Duo's open run of this kind, resumed"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "discriminator": {
+                    "mapping": {
+                      "campus_bingo": "#/components/schemas/BingoRunOut",
+                      "campus_memory": "#/components/schemas/WrittenRunOut",
+                      "first_hangout": "#/components/schemas/HangoutRunOut",
+                      "guess_me": "#/components/schemas/GuessMeRunOut",
+                      "movie_pick": "#/components/schemas/MoviePickRunOut",
+                      "our_questions": "#/components/schemas/WrittenRunOut",
+                      "song_swap": "#/components/schemas/SongSwapRunOut",
+                      "this_or_that": "#/components/schemas/ChoiceRunOut",
+                      "two_truths": "#/components/schemas/TwoTruthsRunOut",
+                      "would_you_rather": "#/components/schemas/ChoiceRunOut"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ChoiceRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TwoTruthsRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GuessMeRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WrittenRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HangoutRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BingoRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SongSwapRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MoviePickRunOut"
+                    }
+                  ],
+                  "title": "Response Post Run V1 Duos  Duo Id  Activity Runs Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The Duo has ended."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Start an activity, or resume the Duo's open run of it (AC1)",
+        "tags": [
+          "activities"
+        ]
+      }
+    },
+    "/v1/duos/{duo_id}/activity-runs/{run_id}": {
+      "get": {
+        "operationId": "get_run_v1_duos__duo_id__activity_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "duo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Duo Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "discriminator": {
+                    "mapping": {
+                      "campus_bingo": "#/components/schemas/BingoRunOut",
+                      "campus_memory": "#/components/schemas/WrittenRunOut",
+                      "first_hangout": "#/components/schemas/HangoutRunOut",
+                      "guess_me": "#/components/schemas/GuessMeRunOut",
+                      "movie_pick": "#/components/schemas/MoviePickRunOut",
+                      "our_questions": "#/components/schemas/WrittenRunOut",
+                      "song_swap": "#/components/schemas/SongSwapRunOut",
+                      "this_or_that": "#/components/schemas/ChoiceRunOut",
+                      "two_truths": "#/components/schemas/TwoTruthsRunOut",
+                      "would_you_rather": "#/components/schemas/ChoiceRunOut"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ChoiceRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TwoTruthsRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GuessMeRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WrittenRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HangoutRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BingoRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SongSwapRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MoviePickRunOut"
+                    }
+                  ],
+                  "title": "Response Get Run V1 Duos  Duo Id  Activity Runs  Run Id  Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The Duo has ended."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "One run, as the student sees it (AC5)",
+        "tags": [
+          "activities"
+        ]
+      }
+    },
+    "/v1/duos/{duo_id}/activity-runs/{run_id}/answers": {
+      "post": {
+        "operationId": "post_answer_v1_duos__duo_id__activity_runs__run_id__answers_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "duo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Duo Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "A retry: the answer was already sealed"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "discriminator": {
+                    "mapping": {
+                      "campus_bingo": "#/components/schemas/BingoRunOut",
+                      "campus_memory": "#/components/schemas/WrittenRunOut",
+                      "first_hangout": "#/components/schemas/HangoutRunOut",
+                      "guess_me": "#/components/schemas/GuessMeRunOut",
+                      "movie_pick": "#/components/schemas/MoviePickRunOut",
+                      "our_questions": "#/components/schemas/WrittenRunOut",
+                      "song_swap": "#/components/schemas/SongSwapRunOut",
+                      "this_or_that": "#/components/schemas/ChoiceRunOut",
+                      "two_truths": "#/components/schemas/TwoTruthsRunOut",
+                      "would_you_rather": "#/components/schemas/ChoiceRunOut"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ChoiceRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TwoTruthsRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GuessMeRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WrittenRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HangoutRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BingoRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SongSwapRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MoviePickRunOut"
+                    }
+                  ],
+                  "title": "Response Post Answer V1 Duos  Duo Id  Activity Runs  Run Id  Answers Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The Duo has ended."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "425": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not ready: both members need to answer first (`not_ready`)."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Seal an answer (AC2); the same clientCommandId again returns the run",
+        "tags": [
+          "activities"
+        ]
+      }
+    },
+    "/v1/duos/{duo_id}/activity-runs/{run_id}/choose": {
+      "post": {
+        "operationId": "post_choose_v1_duos__duo_id__activity_runs__run_id__choose_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "duo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Duo Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChooseMovie"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "discriminator": {
+                    "mapping": {
+                      "campus_bingo": "#/components/schemas/BingoRunOut",
+                      "campus_memory": "#/components/schemas/WrittenRunOut",
+                      "first_hangout": "#/components/schemas/HangoutRunOut",
+                      "guess_me": "#/components/schemas/GuessMeRunOut",
+                      "movie_pick": "#/components/schemas/MoviePickRunOut",
+                      "our_questions": "#/components/schemas/WrittenRunOut",
+                      "song_swap": "#/components/schemas/SongSwapRunOut",
+                      "this_or_that": "#/components/schemas/ChoiceRunOut",
+                      "two_truths": "#/components/schemas/TwoTruthsRunOut",
+                      "would_you_rather": "#/components/schemas/ChoiceRunOut"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ChoiceRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TwoTruthsRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GuessMeRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WrittenRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HangoutRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BingoRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SongSwapRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MoviePickRunOut"
+                    }
+                  ],
+                  "title": "Response Post Choose V1 Duos  Duo Id  Activity Runs  Run Id  Choose Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The Duo has ended."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Settle on a film one of you picked; completes the movie pick",
+        "tags": [
+          "activities"
+        ]
+      }
+    },
+    "/v1/duos/{duo_id}/activity-runs/{run_id}/reveal": {
+      "post": {
+        "operationId": "post_reveal_v1_duos__duo_id__activity_runs__run_id__reveal_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "duo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Duo Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "discriminator": {
+                    "mapping": {
+                      "campus_bingo": "#/components/schemas/BingoRunOut",
+                      "campus_memory": "#/components/schemas/WrittenRunOut",
+                      "first_hangout": "#/components/schemas/HangoutRunOut",
+                      "guess_me": "#/components/schemas/GuessMeRunOut",
+                      "movie_pick": "#/components/schemas/MoviePickRunOut",
+                      "our_questions": "#/components/schemas/WrittenRunOut",
+                      "song_swap": "#/components/schemas/SongSwapRunOut",
+                      "this_or_that": "#/components/schemas/ChoiceRunOut",
+                      "two_truths": "#/components/schemas/TwoTruthsRunOut",
+                      "would_you_rather": "#/components/schemas/ChoiceRunOut"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ChoiceRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TwoTruthsRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GuessMeRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WrittenRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HangoutRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BingoRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SongSwapRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MoviePickRunOut"
+                    }
+                  ],
+                  "title": "Response Post Reveal V1 Duos  Duo Id  Activity Runs  Run Id  Reveal Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The Duo has ended."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "425": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not ready: both members need to answer first (`not_ready`)."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Reveal both answers once both are sealed (AC3); again returns the same",
+        "tags": [
+          "activities"
+        ]
+      }
+    },
+    "/v1/duos/{duo_id}/activity-runs/{run_id}/rounds": {
+      "post": {
+        "operationId": "post_round_v1_duos__duo_id__activity_runs__run_id__rounds_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "duo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Duo Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NextRound"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "discriminator": {
+                    "mapping": {
+                      "campus_bingo": "#/components/schemas/BingoRunOut",
+                      "campus_memory": "#/components/schemas/WrittenRunOut",
+                      "first_hangout": "#/components/schemas/HangoutRunOut",
+                      "guess_me": "#/components/schemas/GuessMeRunOut",
+                      "movie_pick": "#/components/schemas/MoviePickRunOut",
+                      "our_questions": "#/components/schemas/WrittenRunOut",
+                      "song_swap": "#/components/schemas/SongSwapRunOut",
+                      "this_or_that": "#/components/schemas/ChoiceRunOut",
+                      "two_truths": "#/components/schemas/TwoTruthsRunOut",
+                      "would_you_rather": "#/components/schemas/ChoiceRunOut"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ChoiceRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TwoTruthsRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GuessMeRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WrittenRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HangoutRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BingoRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SongSwapRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MoviePickRunOut"
+                    }
+                  ],
+                  "title": "Response Post Round V1 Duos  Duo Id  Activity Runs  Run Id  Rounds Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The Duo has ended."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "425": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not ready: both members need to answer first (`not_ready`)."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Another round of \"What should we watch?\" (the same one if both ask)",
+        "tags": [
+          "activities"
+        ]
+      }
+    },
+    "/v1/duos/{duo_id}/activity-runs/{run_id}/save-plan": {
+      "post": {
+        "operationId": "post_save_plan_v1_duos__duo_id__activity_runs__run_id__save_plan_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "duo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Duo Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "discriminator": {
+                    "mapping": {
+                      "campus_bingo": "#/components/schemas/BingoRunOut",
+                      "campus_memory": "#/components/schemas/WrittenRunOut",
+                      "first_hangout": "#/components/schemas/HangoutRunOut",
+                      "guess_me": "#/components/schemas/GuessMeRunOut",
+                      "movie_pick": "#/components/schemas/MoviePickRunOut",
+                      "our_questions": "#/components/schemas/WrittenRunOut",
+                      "song_swap": "#/components/schemas/SongSwapRunOut",
+                      "this_or_that": "#/components/schemas/ChoiceRunOut",
+                      "two_truths": "#/components/schemas/TwoTruthsRunOut",
+                      "would_you_rather": "#/components/schemas/ChoiceRunOut"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ChoiceRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TwoTruthsRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/GuessMeRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WrittenRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HangoutRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BingoRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SongSwapRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MoviePickRunOut"
+                    }
+                  ],
+                  "title": "Response Post Save Plan V1 Duos  Duo Id  Activity Runs  Run Id  Save Plan Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The Duo has ended."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "425": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not ready: both members need to answer first (`not_ready`)."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Pin a revealed first-hangout plan to the Duo (AC4)",
+        "tags": [
+          "activities"
         ]
       }
     },

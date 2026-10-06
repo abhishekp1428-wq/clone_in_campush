@@ -13,9 +13,16 @@ import { toggleItem } from "@/lib/array";
 import { EASE_OUT_QUINT, SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useApp } from "@/state/useApp";
-import type { FirstHangoutRun, HangoutPicks } from "@/types";
-import { ActivityShell, ReadyToReveal, WaitingForPartner } from "./ActivityShell";
+import type { HangoutPicks } from "@/types";
+import {
+  ActivityLoading,
+  ActivityProblem,
+  ActivityShell,
+  ReadyToReveal,
+  WaitingForPartner,
+} from "./ActivityShell";
 import type { ActivityScreenProps } from "./types";
+import { useRun } from "./useRun";
 
 const AGREEMENT_COPY = {
   all: "Looks like you've got a plan.",
@@ -33,21 +40,11 @@ export function FirstHangout({
   onClose,
   onTalk,
 }: ActivityScreenProps) {
-  const { lockHangout, revealRun, savePlan } = useApp();
-  const openRun = duo.runs.find(
-    (run): run is FirstHangoutRun =>
-      run.kind === "first_hangout" &&
-      (run.status === "waitingForPartner" || run.status === "readyToReveal"),
-  );
-  const [sessionRunId, setSessionRunId] = useState<string | null>(openRun?.id ?? null);
+  const { revealRun, savePlan } = useApp();
+  const { run, error, busy, answer, act, restart } = useRun(duo, "first_hangout");
   const [stage, setStage] = useState<"pick" | "countdown" | "revealed">("pick");
   const [stepIndex, setStepIndex] = useState(0);
   const [picks, setPicks] = useState<HangoutPicks>(EMPTY_PICKS);
-  const [saved, setSaved] = useState(false);
-
-  const run = duo.runs.find(
-    (r): r is FirstHangoutRun => r.id === sessionRunId && r.kind === "first_hangout",
-  );
   const title = ACTIVITIES.first_hangout.title;
 
   const shell = (content: ReactNode, step?: { current: number; total: number }) => (
@@ -62,9 +59,14 @@ export function FirstHangout({
     </ActivityShell>
   );
 
+  if (!run) {
+    return <ActivityLoading title={title} room="hangout" error={error} onRetry={restart} onClose={onClose} />;
+  }
+
   // Revealed.
-  if (run?.theirs && (stage === "revealed" || (run.status === "completed" && stage !== "countdown"))) {
-    const overlap = hangoutOverlap(run.mine, run.theirs);
+  if (run.mine && run.theirs && run.status === "completed" && stage !== "countdown") {
+    const mine = run.mine;
+    const overlap = hangoutOverlap(mine, run.theirs);
     const agreement = hangoutAgreement(overlap);
     const highlights = planHighlights(overlap);
     return shell(
@@ -117,7 +119,7 @@ export function FirstHangout({
               <li key={step.category} className="rounded-2xl bg-white/8 px-4 py-3 text-sm ring-1 ring-white/10">
                 <span className="text-[0.7rem] uppercase tracking-wider text-white/55">{step.title}</span>
                 <span className="mt-0.5 block">
-                  You: {run.mine[step.category].join(", ")}{" "}
+                  You: {mine[step.category].join(", ")}{" "}
                   <span className="text-white/45">·</span> {partner.name}:{" "}
                   {run.theirs?.[step.category].join(", ")}
                 </span>
@@ -127,17 +129,17 @@ export function FirstHangout({
         )}
 
         <div className="mt-auto flex flex-col gap-2 pt-6">
+          <ActivityProblem error={error} />
           <button
             type="button"
             onClick={() => {
-              savePlan(duo.id, run.id);
-              setSaved(true);
+              act((id) => savePlan(duo.id, id)).catch(() => undefined);
             }}
-            disabled={saved || highlights.length === 0}
+            disabled={run.saved || busy || highlights.length === 0}
             className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-white text-sm font-semibold text-foreground transition disabled:bg-white/20 disabled:text-white/70 tap"
           >
-            <Bookmark className="h-4 w-4" fill={saved ? "currentColor" : "none"} aria-hidden />
-            {saved ? "Saved to your Duo" : "Save this moment"}
+            <Bookmark className="h-4 w-4" fill={run.saved ? "currentColor" : "none"} aria-hidden />
+            {run.saved ? "Saved to your Duo" : "Save this moment"}
           </button>
           <button
             type="button"
@@ -151,7 +153,7 @@ export function FirstHangout({
     );
   }
 
-  if (run && run.status === "waitingForPartner") {
+  if (run.status === "waitingForPartner") {
     return shell(
       <WaitingForPartner
         partner={partner}
@@ -162,19 +164,22 @@ export function FirstHangout({
     );
   }
 
-  if (run && (run.status === "readyToReveal" || stage === "countdown")) {
+  if (run.status === "readyToReveal" || stage === "countdown") {
     return shell(
-      <ReadyToReveal
-        partner={partner}
-        me={me}
-        line={`${partner.name} has picked too.`}
-        counting={stage === "countdown"}
-        onReveal={() => setStage("countdown")}
-        onCounted={() => {
-          revealRun(duo.id, run.id);
-          setStage("revealed");
-        }}
-      />,
+      <>
+        <ReadyToReveal
+          partner={partner}
+          me={me}
+          line={`${partner.name} has picked too.`}
+          counting={stage === "countdown"}
+          onReveal={() => setStage("countdown")}
+          onCounted={() => {
+            act((id) => revealRun(duo.id, id)).catch(() => undefined);
+            setStage("revealed");
+          }}
+        />
+        <ActivityProblem error={error} />
+      </>,
     );
   }
 
@@ -196,8 +201,8 @@ export function FirstHangout({
       setStepIndex((i) => i + 1);
       return;
     }
-    const id = lockHangout(duo.id, picks);
-    if (id) setSessionRunId(id);
+    if (busy) return;
+    answer("picks", { type: "hangout", ...picks }).catch(() => undefined);
   };
 
   return shell(
@@ -243,7 +248,10 @@ export function FirstHangout({
           </div>
         </motion.div>
       </AnimatePresence>
-      <div className="mt-auto flex gap-2 pt-6">
+      <div className="mt-auto pt-6">
+        <ActivityProblem error={error} />
+      </div>
+      <div className="flex gap-2">
         {stepIndex > 0 && (
           <button
             type="button"
@@ -257,7 +265,7 @@ export function FirstHangout({
         <button
           type="button"
           onClick={advance}
-          disabled={chosen.length === 0}
+          disabled={chosen.length === 0 || busy}
           className="flex min-h-14 flex-1 items-center justify-center gap-2 rounded-full bg-white text-sm font-semibold text-foreground transition disabled:bg-white/20 disabled:text-white/50 tap"
         >
           {last ? "Lock in" : "Next"} <ArrowRight className="h-4 w-4" aria-hidden />

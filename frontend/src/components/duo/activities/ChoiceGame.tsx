@@ -1,104 +1,119 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Check } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ACTIVITIES } from "@/config/activities";
 import {
   bothPickedLine,
   choiceQuestion,
   describeRounds,
   optionPhrase,
-  pickChoiceQuestions,
   type ChoiceGameKind,
   type ChoiceRun,
 } from "@/lib/activities";
 import { EASE_OUT_QUINT, SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { duoPartnerService } from "@/services";
-import { useApp } from "@/state/useApp";
-import type { Choice, ChoiceRound } from "@/types";
-import { ActivityShell, Portrait, RevealCountdown } from "./ActivityShell";
+import type { Choice } from "@/types";
+import {
+  ActivityLoading,
+  ActivityProblem,
+  ActivityShell,
+  Portrait,
+  RevealCountdown,
+} from "./ActivityShell";
 import type { ActivityScreenProps } from "./types";
+import { useRun } from "./useRun";
 
-type Phase = "choose" | "locked" | "countdown" | "reveal" | "done";
+type Phase = "choose" | "locked" | "countdown" | "reveal";
 
 /**
  * This or That and Would You Rather: choose, lock in, and both picks reveal
- * together. The partner takes a beat to choose, like a person would.
+ * together, one question at a time. Each pick is sealed on the server until the
+ * other person has picked too; then the countdown, then both.
  */
 export function ChoiceGame({
   kind,
   duo,
-  profile,
   partner,
   me,
   presence,
+  live,
   onClose,
   onTalk,
 }: ActivityScreenProps & { kind: ChoiceGameKind }) {
-  const { startChoiceGame, answerChoiceGame } = useApp();
   const info = ACTIVITIES[kind];
-  const [sessionRunId, setSessionRunId] = useState<string | null>(
-    () => duo.runs.find((run) => run.kind === kind && run.status === "inProgress")?.id ?? null,
-  );
-  // Before the first answer, preview the questions the session will use.
-  const [previewIds] = useState(() =>
-    pickChoiceQuestions(
-      kind,
-      duo.id,
-      new Set(duo.runs.flatMap((run) => (run.kind === kind ? run.questionIds : []))),
-    ),
-  );
-  const run = duo.runs.find((r): r is ChoiceRun => r.id === sessionRunId && r.kind === kind);
-  const questionIds = run?.questionIds ?? previewIds;
-  const answered = run?.rounds.length ?? 0;
-  const total = questionIds.length;
-
-  const [phase, setPhase] = useState<Phase>("choose");
+  const { run, error, busy, answer, restart } = useRun(duo, kind);
   const [selected, setSelected] = useState<Choice | null>(null);
-  const [round, setRound] = useState<ChoiceRound | null>(null);
+  // The question whose pick is locked in and waiting for the other person's.
+  const [awaiting, setAwaiting] = useState<string | null>(null);
+  const [shown, setShown] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
 
-  const index = phase === "choose" ? answered : Math.max(0, answered - 1);
-  const question = choiceQuestion(kind, questionIds[index] ?? "");
+  // Coming back to a pick that's still waiting: it waits on screen.
+  const sealedId = run?.sealed[0]?.questionId ?? null;
+  const waitingOn = awaiting ?? (shown ? null : sealedId);
+  useEffect(() => {
+    // Hold on to it, so its reveal still plays once their pick arrives.
+    if (sealedId && awaiting === null && shown === null) setAwaiting(sealedId);
+  }, [sealedId, awaiting, shown]);
+  // Their pick arrived: count down, then both.
+  const revealedIds = run?.rounds.map((round) => round.questionId) ?? [];
+  const counting = waitingOn !== null && revealedIds.includes(waitingOn) ? waitingOn : null;
 
-  const lockIn = () => {
-    if (selected === null || !question) return;
-    const id = sessionRunId ?? startChoiceGame(duo.id, kind);
-    if (!id) return;
-    setSessionRunId(id);
-    const result = answerChoiceGame(duo.id, kind, id, question.id, selected);
-    if (!result) return;
-    setRound(result);
-    setPhase("locked");
-    // A beat while they choose, then the countdown.
-    window.setTimeout(
-      () => setPhase("countdown"),
-      duoPartnerService.thinkingMs(profile, `${kind}:${question.id}`),
+  if (!run) {
+    return (
+      <ActivityLoading title={info.title} room="games" error={error} onRetry={restart} onClose={onClose} />
     );
-  };
+  }
 
-  const next = () => {
-    if (answered >= total) {
-      setPhase("done");
+  if (done && run.status === "completed") {
+    return <Summary run={run} partnerName={partner.name} onClose={onClose} onTalk={onTalk} />;
+  }
+
+  const answeredByMe = new Set([...revealedIds, ...run.sealed.map((s) => s.questionId)]);
+  const nextId = run.questionIds.find((id) => !answeredByMe.has(id)) ?? null;
+  const currentId = shown ?? waitingOn ?? nextId;
+  const phase: Phase = shown ? "reveal" : counting ? "countdown" : waitingOn ? "locked" : "choose";
+  const question = currentId ? choiceQuestion(kind, currentId) : undefined;
+  const index = currentId ? run.questionIds.indexOf(currentId) : run.questionIds.length;
+  const total = run.questionIds.length;
+  const round = run.rounds.find((r) => r.questionId === shown) ?? null;
+
+  const lockIn = async () => {
+    if (selected === null || !question || busy) return;
+    setAwaiting(question.id);
+    const next = await answer(question.id, { type: "choice", choice: selected });
+    if (!next) {
+      setAwaiting(null);
       return;
     }
     setSelected(null);
-    setRound(null);
-    setPhase("choose");
   };
 
-  if (phase === "done" && run) {
-    return (
-      <Summary run={run} partnerName={partner.name} onClose={onClose} onTalk={onTalk} />
-    );
-  }
+  const goOn = () => {
+    setShown(null);
+    if (run.status === "completed") setDone(true);
+  };
 
   if (!question) {
     return (
       <ActivityShell title={info.title} room="games" onClose={onClose}>
-        <p className="m-auto text-center text-white/75">No questions left right now.</p>
+        <p className="m-auto text-center text-white/75">
+          {run.status === "completed" ? "That's all of them." : `Waiting for ${partner.name}.`}
+        </p>
       </ActivityShell>
     );
   }
+
+  const partnerLine =
+    phase === "choose"
+      ? run.partnerAnswered.includes(question.id)
+        ? `${partner.name} has picked`
+        : live
+          ? `${partner.name} is choosing too`
+          : `${partner.name} picks when they open it`
+      : live
+        ? `${partner.name} is choosing…`
+        : `Waiting for ${partner.name}`;
 
   const revealed = phase === "reveal" && round !== null;
   const same = revealed && round.mine === round.theirs;
@@ -186,7 +201,14 @@ export function ChoiceGame({
             or
           </span>
         )}
-        {phase === "countdown" && <RevealCountdown onDone={() => setPhase("reveal")} />}
+        {phase === "countdown" && (
+          <RevealCountdown
+            onDone={() => {
+              setShown(counting);
+              setAwaiting(null);
+            }}
+          />
+        )}
       </div>
 
       <div className="mt-auto pt-6">
@@ -207,25 +229,24 @@ export function ChoiceGame({
               </p>
               <button
                 type="button"
-                onClick={next}
+                onClick={goOn}
                 className="mt-5 flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-semibold text-foreground tap"
               >
-                {answered >= total ? "See how it went" : "Next question"}
+                {run.status === "completed" ? "See how it went" : "Next question"}
                 <ArrowRight className="h-4 w-4" aria-hidden />
               </button>
             </motion.div>
           ) : (
             <motion.div key="lock" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <ActivityProblem error={error} />
               <p className="mb-3 flex items-center justify-center gap-2 text-xs text-white/60" aria-live="polite">
                 <Portrait src={partner.photo} label={partner.name} size={20} className="ring-1" />
-                {phase === "choose"
-                  ? `${partner.name} is choosing too`
-                  : `${partner.name} is locking in…`}
+                {partnerLine}
               </p>
               <button
                 type="button"
                 onClick={lockIn}
-                disabled={selected === null || phase !== "choose"}
+                disabled={selected === null || phase !== "choose" || busy}
                 className="min-h-14 w-full rounded-full bg-white text-sm font-semibold text-foreground transition disabled:bg-white/20 disabled:text-white/50 tap"
               >
                 {phase === "choose" ? "Lock in" : "Locked in"}
@@ -290,9 +311,11 @@ function Summary({
           </motion.li>
         ))}
       </ul>
-      <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-white/55">
-        <Check className="h-3.5 w-3.5" aria-hidden /> Saved to your moments
-      </p>
+      {run.moment && (
+        <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-white/55">
+          <Check className="h-3.5 w-3.5" aria-hidden /> Saved to your moments
+        </p>
+      )}
       <div className="mt-auto flex flex-col gap-2 pt-4">
         <button
           type="button"

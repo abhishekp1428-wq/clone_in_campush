@@ -7,8 +7,8 @@ import type { DuoEvent, DuoId } from "@/types";
  * the partner's side. Screens subscribe to show live moments (a reaction
  * floating up, "Aarushi pressed play").
  *
- * The prototype's implementation is an in-memory bus fed by the simulated
- * partner. A production build would put a socket behind this same interface.
+ * SocketDuoSync carries the viewer's own events on this device and the other
+ * person's from the server (the realtime connection).
  */
 export interface DuoSync {
   publish(event: DuoEvent): void;

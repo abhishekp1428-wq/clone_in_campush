@@ -58,7 +58,7 @@ const SCREENS: Readonly<Record<ActivityKind, ComponentType<ActivityScreenProps>>
 
 export default function DuoActivity() {
   const { activity } = useParams();
-  const { duo, profile, viewer, partner, me, presence, pace } = useDuoContext();
+  const { duo, profile, viewer, partner, me, presence } = useDuoContext();
   const navigate = useNavigate();
   const location = useLocation();
   const back = useBackNavigation(duoPath(duo.id));
@@ -100,7 +100,7 @@ export default function DuoActivity() {
         partner={partner}
         me={me}
         presence={presence}
-        live={pace === "live"}
+        live={presence.state === "in_activity" && presence.room === ACTIVITIES[kind].room}
         onClose={back}
         onTalk={talk}
       />

@@ -1,24 +1,20 @@
 import { createContext } from "react";
-import type { ChoiceGameKind } from "@/lib/activities";
 import type { MemberUser, SignInResult } from "@/services/auth/AuthService";
 import type { OwnProfile, ProfileChanges } from "@/services/profiles/ProfileService";
 import type {
+  ActivityAnswer,
   ActivityKind,
   AppSettings,
-  Choice,
-  ChoiceRound,
   ConversationStarter,
   DiscoveryPreferences,
   DiscoveryProfile,
   Duo,
+  DuoActivityRun,
   DuoId,
   DuoPresence,
   DuoRoomId,
-  GuessMeRound,
-  HangoutPicks,
   LikeQuota,
   MessageReactionEmoji,
-  MoviePickRound,
   MusicReactionEmoji,
   PlanId,
   ProfileId,
@@ -98,7 +94,7 @@ export interface AppContextValue {
 
   // Duos
   duos: readonly Duo[];
-  /** Advances whenever a simulated partner event fires (typing, replies, answers). */
+  /** Advances whenever something on this device falls due (an invitation expiring). */
   clock: number;
   /** The live connection: "open", or "reconnecting" while it's down. */
   realtimeStatus: RealtimeStatus;
@@ -127,36 +123,30 @@ export interface AppContextValue {
   setStarter(duoId: DuoId, starter: ConversationStarter | null): void;
   reactToMessage(duoId: DuoId, messageId: string, emoji: MessageReactionEmoji): void;
 
-  // Activities
-  /** Starts (or resumes) This or That / Would You Rather; returns the run id. */
-  startChoiceGame(duoId: DuoId, kind: ChoiceGameKind): string | null;
-  /** Records the viewer's pick; returns the round with the partner's pick. */
-  answerChoiceGame(
+  // Activities: the server's. Every run is as the viewer may see it (the other
+  // person's answers only once revealed). Calls reject with the server's problem.
+  /** The Duo's runs from the server (the Duo opened). */
+  loadActivities(duoId: DuoId): Promise<void>;
+  /** Starts an activity, or resumes the Duo's open run of it (the server picks the questions). */
+  startActivity(duoId: DuoId, kind: ActivityKind): Promise<DuoActivityRun>;
+  /**
+   * Seals one answer. `commandId` names it: retrying with the same id never
+   * answers twice.
+   */
+  answerActivity(
     duoId: DuoId,
-    kind: ChoiceGameKind,
     runId: string,
-    questionId: string,
-    mine: Choice,
-  ): ChoiceRound | null;
-  startTwoTruths(duoId: DuoId): string | null;
-  guessTwoTruths(duoId: DuoId, runId: string, guess: number): void;
-  startGuessMe(duoId: DuoId): string | null;
-  answerGuessMe(duoId: DuoId, runId: string, round: GuessMeRound): void;
-  lockOurQuestion(duoId: DuoId, questionId: string, answer: string): string | null;
-  lockCampusMemory(duoId: DuoId, promptId: string, answer: string): string | null;
-  lockHangout(duoId: DuoId, picks: HangoutPicks): string | null;
-  lockBingo(duoId: DuoId, marks: string[]): string | null;
-  lockSongSwap(duoId: DuoId, trackId: string): string | null;
-  revealRun(duoId: DuoId, runId: string): void;
-  savePlan(duoId: DuoId, runId: string): void;
-  /** One round of "What should we watch?"; returns both picks. */
-  pickMovie(
-    duoId: DuoId,
-    optionIds: string[],
-    mine: string,
-  ): { runId: string; round: MoviePickRound } | null;
-  /** Settles on a film: `together` when you both picked the same one. */
-  chooseMovie(duoId: DuoId, runId: string, movieId: string, together: boolean): void;
+    roundKey: string,
+    answer: ActivityAnswer,
+    commandId: string,
+  ): Promise<DuoActivityRun>;
+  /** Both answers, once both are in; completes the run and keeps its moment. */
+  revealRun(duoId: DuoId, runId: string): Promise<DuoActivityRun>;
+  savePlan(duoId: DuoId, runId: string): Promise<DuoActivityRun>;
+  /** Another round of "What should we watch?" (the same one if both ask). */
+  nextMovieRound(duoId: DuoId, runId: string, after: number): Promise<DuoActivityRun>;
+  /** Settles on a film one of you picked. */
+  chooseMovie(duoId: DuoId, runId: string, movieId: string): Promise<DuoActivityRun>;
   clearMovie(duoId: DuoId): void;
 
   // Rooms
@@ -170,7 +160,7 @@ export interface AppContextValue {
   mediaChanged(duoId: DuoId, media: "music" | "movie", playing: boolean, trackId?: string): void;
   saveMoviePosition(duoId: DuoId, positionMs: number): void;
   setSubtitles(duoId: DuoId, on: boolean): void;
-  /** "That scene…": you both reacted; keeps a moment and a starter. */
+  /** "That scene…": the viewer's reaction (the shared moment comes with Phase 15). */
   discussScene(duoId: DuoId, movieId: string): void;
 
   // Invitations

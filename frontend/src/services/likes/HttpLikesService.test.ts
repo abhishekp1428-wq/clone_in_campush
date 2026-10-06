@@ -111,6 +111,7 @@ describe("HttpLikesService", () => {
                     unread: 2,
                     partnerReadUpTo: 3,
                   },
+              activity: later ? { runs: 0, readyAt: null } : { runs: 3, readyAt: null },
               card: { profile: publicProfile(), signals: [] },
             },
           ],
@@ -142,6 +143,8 @@ describe("HttpLikesService", () => {
       partnerReadUpTo: 3,
     });
     expect(matches[1]?.conversation.last).toBeNull();
+    // And the activities at a glance.
+    expect(matches[0]?.activity).toEqual({ runs: 3, readyAt: null });
   });
 
   it("unmatches by match id", async () => {

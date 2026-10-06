@@ -9,8 +9,16 @@
 //   whether the app is visible) and says it again after every reconnect, so a
 //   reconnect is invisible to screens. What was missed while disconnected is
 //   re-read from REST by whoever listens to `ready`.
+import type { RunDto } from "@/services/activities/HttpActivityService";
 import type { components } from "@/services/api/schema.gen";
-import type { DuoId, DuoPresenceState, DuoRoomId, MessageReactionEmoji, Participant } from "@/types";
+import type {
+  ActivityKind,
+  DuoId,
+  DuoPresenceState,
+  DuoRoomId,
+  MessageReactionEmoji,
+  Participant,
+} from "@/types";
 
 export type RealtimeStatus =
   | "idle" // not started (signed out)
@@ -45,7 +53,25 @@ export type ServerEvent =
       at: string;
     }
   | { type: "message:read"; duoId: DuoId; upToSeq: number; at: string }
-  | { type: "message:removed"; duoId: DuoId; messageId: string; at: string };
+  | { type: "message:removed"; duoId: DuoId; messageId: string; at: string }
+  // Who answered which part of a run: never what.
+  | {
+      type: "activity:answered";
+      duoId: DuoId;
+      runId: string;
+      kind: ActivityKind;
+      roundKey: string | null;
+      by: Participant;
+      at: string;
+    }
+  | { type: "activity:ready"; duoId: DuoId; runId: string; kind: ActivityKind; at: string }
+  // The run as the viewer sees it (the other person's answers only once revealed).
+  | {
+      type: "activity:started" | "activity:revealed" | "activity:completed" | "activity:updated";
+      duoId: DuoId;
+      run: RunDto;
+      at: string;
+    };
 
 type Command =
   | { type: "ping" }
@@ -85,6 +111,12 @@ const SERVER_EVENTS: ReadonlySet<string> = new Set([
   "message:reaction",
   "message:read",
   "message:removed",
+  "activity:started",
+  "activity:answered",
+  "activity:ready",
+  "activity:revealed",
+  "activity:completed",
+  "activity:updated",
 ]);
 
 function isServerEvent(value: unknown): value is ServerEvent {

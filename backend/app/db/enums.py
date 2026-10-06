@@ -150,3 +150,44 @@ class PlanPeriod(StrEnum):
 class EntitlementSource(StrEnum):
     ADMIN_GRANT = "admin_grant"
     SUBSCRIPTION = "subscription"
+
+
+class ActivityKind(StrEnum):
+    """The ten Duo activities (Phase 14). The app's ``ActivityKind`` is the same list."""
+
+    THIS_OR_THAT = "this_or_that"
+    WOULD_YOU_RATHER = "would_you_rather"
+    TWO_TRUTHS = "two_truths"
+    GUESS_ME = "guess_me"
+    OUR_QUESTIONS = "our_questions"
+    FIRST_HANGOUT = "first_hangout"
+    CAMPUS_BINGO = "campus_bingo"
+    CAMPUS_MEMORY = "campus_memory"
+    SONG_SWAP = "song_swap"
+    MOVIE_PICK = "movie_pick"
+
+
+class ActivityRunStatus(StrEnum):
+    """Where a run stands for both members. Each member's view is computed from it."""
+
+    OPEN = "open"
+    # Both have answered an activity that is revealed together: waiting for "Reveal".
+    READY = "ready"
+    COMPLETED = "completed"
+
+
+class MomentKind(StrEnum):
+    """What a shared moment records: a finished activity, or something from a room."""
+
+    THIS_OR_THAT = "this_or_that"
+    WOULD_YOU_RATHER = "would_you_rather"
+    TWO_TRUTHS = "two_truths"
+    GUESS_ME = "guess_me"
+    OUR_QUESTIONS = "our_questions"
+    FIRST_HANGOUT = "first_hangout"
+    CAMPUS_BINGO = "campus_bingo"
+    CAMPUS_MEMORY = "campus_memory"
+    SONG_SWAP = "song_swap"
+    MOVIE_PICK = "movie_pick"
+    SONG_LOVED = "song_loved"
+    MOVIE_NIGHT = "movie_night"

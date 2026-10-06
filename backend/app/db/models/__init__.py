@@ -3,6 +3,7 @@
 Tables are grouped by the module that owns them (docs/production/phase-02/SCHEMA.md).
 """
 
+from app.db.models.activities import ActivityAnswer, ActivityRun, DuoMoment
 from app.db.models.audit import AuditLog, IdempotencyKey
 from app.db.models.billing import Entitlement, Plan
 from app.db.models.chat import DuoMessage, MessageReaction
@@ -19,6 +20,8 @@ from app.db.models.settings import UserSettings
 from app.db.models.verification import LivenessSession
 
 __all__ = [
+    "ActivityAnswer",
+    "ActivityRun",
     "AuditLog",
     "AuthIdentity",
     "Block",
@@ -29,6 +32,7 @@ __all__ = [
     "DiscoveryPreference",
     "DuoMember",
     "DuoMessage",
+    "DuoMoment",
     "Entitlement",
     "IdempotencyKey",
     "Like",

@@ -1,70 +1,56 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Check } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { ACTIVITIES } from "@/config/activities";
-import { guessMePrompt, guessMeQuestion } from "@/lib/activities";
+import { guessMeQuestion } from "@/lib/activities";
 import { EASE_OUT_QUINT, SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { useApp } from "@/state/useApp";
-import type { GuessMeRun } from "@/types";
-import { ActivityShell, Portrait } from "./ActivityShell";
+import { ActivityLoading, ActivityProblem, ActivityShell, Portrait } from "./ActivityShell";
 import type { ActivityScreenProps } from "./types";
+import { useRun } from "./useRun";
 
 /**
  * Guess Me: what would they choose? Their real onboarding answer against three
- * they didn't pick. Getting it wrong is the point — now you know.
+ * they didn't pick, chosen by the server; which one is theirs is only shown once
+ * the guess is in. Getting it wrong is the point — now you know.
  */
-export function GuessMe({ duo, profile, partner, presence, onClose, onTalk }: ActivityScreenProps) {
-  const { startGuessMe, answerGuessMe } = useApp();
-  const [runId, setRunId] = useState<string | null>(null);
-  useEffect(() => {
-    setRunId(startGuessMe(duo.id));
-  }, [duo.id, startGuessMe]);
-  const run = duo.runs.find((r): r is GuessMeRun => r.id === runId && r.kind === "guess_me");
-  const [guess, setGuess] = useState<number | null>(null);
+export function GuessMe({ duo, partner, presence, onClose, onTalk }: ActivityScreenProps) {
+  const { run, error, busy, answer, restart } = useRun(duo, "guess_me");
+  // The question just guessed stays on screen with its answer until "Next".
+  const [shown, setShown] = useState<string | null>(null);
 
-  const answered = run?.rounds.length ?? 0;
-  const total = run?.questionIds.length ?? 3;
-  const questionId = run?.questionIds[Math.min(answered, total - 1)] ?? "";
-  const next = useMemo(() => {
-    const question = guessMeQuestion(questionId);
-    return question ? guessMePrompt(duo.id, profile, question) : null;
-  }, [questionId, duo.id, profile]);
-
-  // The answered question stays on screen through the reveal, even though the
-  // run has already moved on.
-  const [shown, setShown] = useState<typeof next>(null);
-  const current = shown ?? next;
-  const revealed = guess !== null;
-  const done = run?.status === "completed" && !shown;
-
-  const pick = (option: number) => {
-    if (!current || !run) return;
-    setShown(current);
-    setGuess(option);
-    answerGuessMe(duo.id, run.id, {
-      questionId: current.question.id,
-      options: current.options,
-      guess: option,
-      answer: current.answer,
-    });
-  };
-
-  const goOn = () => {
-    setShown(null);
-    setGuess(null);
-  };
-
-  if (!run || (!current && !done)) {
+  if (!run) {
     return (
-      <ActivityShell title={ACTIVITIES.guess_me.title} room="games" onClose={onClose}>
-        <p className="m-auto text-center text-white/75">Nothing left to guess right now.</p>
-      </ActivityShell>
+      <ActivityLoading
+        title={ACTIVITIES.guess_me.title}
+        room="games"
+        error={error}
+        onRetry={restart}
+        onClose={onClose}
+      />
     );
   }
 
+  const guessed = new Set(run.rounds.map((round) => round.questionId));
+  const nextPrompt = run.prompts.find((prompt) => !guessed.has(prompt.questionId));
+  const answered = run.rounds.length;
+  const total = run.prompts.length;
+  const round = run.rounds.find((r) => r.questionId === shown) ?? null;
+  const current = round ?? nextPrompt ?? null;
+  const done = !current;
+  const promptOf = (questionId: string) =>
+    guessMeQuestion(questionId)?.prompt.replace("{name}", partner.name) ?? "Guess";
+
+  const pick = async (option: number) => {
+    if (!nextPrompt || busy) return;
+    const next = await answer(nextPrompt.questionId, { type: "guess", guess: option });
+    if (next) setShown(nextPrompt.questionId);
+  };
+
+  const goOn = () => setShown(null);
+
   if (done) {
-    const right = run.rounds.filter((round) => round.guess === round.answer).length;
+    const right = run.rounds.filter((r) => r.guess === r.answer).length;
     return (
       <ActivityShell title={ACTIVITIES.guess_me.title} room="games" onClose={onClose}>
         <motion.div
@@ -84,28 +70,23 @@ export function GuessMe({ duo, profile, partner, presence, onClose, onTalk }: Ac
           </p>
         </motion.div>
         <ul className="mt-6 space-y-2">
-          {run.rounds.map((round, i) => {
-            const question = guessMeQuestion(round.questionId);
-            return (
+          {run.rounds.map((r, i) => (
               <motion.li
-                key={round.questionId}
+                key={r.questionId}
                 initial={{ opacity: 0, x: -10 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: 0.12 + i * 0.07 }}
                 className="rounded-2xl bg-white/8 px-4 py-3 ring-1 ring-white/10"
               >
-                <p className="text-[0.7rem] text-white/55">
-                  {question?.prompt.replace("{name}", partner.name) ?? "Guess"}
-                </p>
+                <p className="text-[0.7rem] text-white/55">{promptOf(r.questionId)}</p>
                 <p className="mt-0.5 text-[0.9rem] font-medium">
-                  {round.options[round.answer]}
-                  {round.guess !== round.answer && (
-                    <span className="text-white/50"> · you said {round.options[round.guess]}</span>
+                  {r.options[r.answer]}
+                  {r.guess !== r.answer && (
+                    <span className="text-white/50"> · you said {r.options[r.guess]}</span>
                   )}
                 </p>
               </motion.li>
-            );
-          })}
+          ))}
         </ul>
         <div className="mt-auto flex flex-col gap-2 pt-6">
           <button
@@ -127,8 +108,10 @@ export function GuessMe({ duo, profile, partner, presence, onClose, onTalk }: Ac
     );
   }
 
-  if (!current) return null;
-  const correct = revealed && guess === current.answer;
+  const revealed = round !== null;
+  const guess = round?.guess ?? null;
+  const correct = round !== null && round.guess === round.answer;
+  const prompt = promptOf(current.questionId);
 
   return (
     <ActivityShell
@@ -140,20 +123,20 @@ export function GuessMe({ duo, profile, partner, presence, onClose, onTalk }: Ac
     >
       <AnimatePresence mode="wait">
         <motion.h1
-          key={current.question.id}
+          key={current.questionId}
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -8 }}
           transition={{ duration: 0.3, ease: EASE_OUT_QUINT }}
           className="mt-8 text-center font-display text-[1.7rem] leading-tight"
         >
-          {current.prompt}
+          {prompt}
         </motion.h1>
       </AnimatePresence>
 
-      <ul className="mt-7 space-y-2.5" role="radiogroup" aria-label={current.prompt}>
+      <ul className="mt-7 space-y-2.5" role="radiogroup" aria-label={prompt}>
         {current.options.map((option, i) => {
-          const isAnswer = i === current.answer;
+          const isAnswer = round !== null && i === round.answer;
           const chosen = guess === i;
           return (
             <motion.li
@@ -166,8 +149,10 @@ export function GuessMe({ duo, profile, partner, presence, onClose, onTalk }: Ac
                 type="button"
                 role="radio"
                 aria-checked={chosen}
-                disabled={revealed}
-                onClick={() => pick(i)}
+                disabled={revealed || busy}
+                onClick={() => {
+                  pick(i).catch(() => undefined);
+                }}
                 className={cn(
                   "relative flex min-h-14 w-full items-center gap-3 rounded-2xl px-4 text-left text-[0.98rem] transition-colors",
                   revealed && isAnswer
@@ -205,6 +190,7 @@ export function GuessMe({ duo, profile, partner, presence, onClose, onTalk }: Ac
             </button>
           </motion.div>
         ) : null}
+        {!revealed && <ActivityProblem error={error} />}
         {!revealed && (
           <p className="flex items-center justify-center gap-2 text-xs text-white/60">
             <Check className="h-3.5 w-3.5" aria-hidden /> Pick what you think they chose

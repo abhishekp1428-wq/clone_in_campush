@@ -10,23 +10,25 @@ import { EASE_OUT_QUINT, SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { musicService } from "@/services";
 import { useApp } from "@/state/useApp";
-import type { SongSwapRun } from "@/types";
-import { ActivityShell, Portrait, ReadyToReveal, WaitingForPartner } from "./ActivityShell";
+import {
+  ActivityLoading,
+  ActivityProblem,
+  ActivityShell,
+  Portrait,
+  ReadyToReveal,
+  WaitingForPartner,
+} from "./ActivityShell";
 import type { ActivityScreenProps } from "./types";
+import { useRun } from "./useRun";
 
 /** "Pick a song for each other": choose one, they choose one, both join the queue. */
 export function SongSwap({ duo, partner, me, presence, live, onClose }: ActivityScreenProps) {
-  const { lockSongSwap, revealRun, playQueueItem } = useApp();
+  const { revealRun, playQueueItem } = useApp();
   const navigate = useNavigate();
-  const openRun = duo.runs.find(
-    (run): run is SongSwapRun =>
-      run.kind === "song_swap" && (run.status === "waitingForPartner" || run.status === "readyToReveal"),
-  );
-  const [sessionRunId, setSessionRunId] = useState<string | null>(openRun?.id ?? null);
+  const { run, error, busy, answer, act, restart } = useRun(duo, "song_swap");
   const [stage, setStage] = useState<"pick" | "countdown" | "revealed">("pick");
   const [picked, setPicked] = useState<string | null>(null);
 
-  const run = duo.runs.find((r): r is SongSwapRun => r.id === sessionRunId && r.kind === "song_swap");
   const catalog = musicService.catalog();
 
   const shell = (children: ReactNode) => (
@@ -40,7 +42,19 @@ export function SongSwap({ duo, partner, me, presence, live, onClose }: Activity
     </ActivityShell>
   );
 
-  if (run && (stage === "revealed" || (run.status === "completed" && stage !== "countdown"))) {
+  if (!run) {
+    return (
+      <ActivityLoading
+        title="Pick a song for each other"
+        room="music"
+        error={error}
+        onRetry={restart}
+        onClose={onClose}
+      />
+    );
+  }
+
+  if (run.status === "completed" && stage !== "countdown") {
     const mine = trackById(run.mine);
     const theirs = trackById(run.theirs);
     const playTheirs = () => {
@@ -104,13 +118,13 @@ export function SongSwap({ duo, partner, me, presence, live, onClose }: Activity
     );
   }
 
-  if (run && run.status === "waitingForPartner") {
+  if (run.status === "waitingForPartner") {
     return shell(
       <WaitingForPartner partner={partner} live={live} lockedLabel="Your song is picked" onBack={onClose} />,
     );
   }
 
-  if (run && (run.status === "readyToReveal" || stage === "countdown")) {
+  if (run.status === "readyToReveal" || stage === "countdown") {
     return shell(
       <ReadyToReveal
         partner={partner}
@@ -119,7 +133,7 @@ export function SongSwap({ duo, partner, me, presence, live, onClose }: Activity
         counting={stage === "countdown"}
         onReveal={() => setStage("countdown")}
         onCounted={() => {
-          revealRun(duo.id, run.id);
+          act((id) => revealRun(duo.id, id)).catch(() => undefined);
           setStage("revealed");
         }}
       />,
@@ -135,7 +149,11 @@ export function SongSwap({ duo, partner, me, presence, live, onClose }: Activity
         className="mt-5"
       >
         <h1 className="font-display text-[1.7rem] leading-tight">Pick a song for {partner.name}.</h1>
-        <p className="mt-1 text-sm text-white/65">They're picking one for you at the same time.</p>
+        <p className="mt-1 text-sm text-white/65">
+          {run.partnerAnswered
+            ? "They've picked one for you. You'll hear it once you send yours."
+            : "They pick one for you too. Both reveal together."}
+        </p>
       </motion.div>
       <ul className="no-scrollbar mt-5 grid grid-cols-2 gap-2.5 overflow-y-auto">
         {catalog.map((track, i) => (
@@ -164,14 +182,14 @@ export function SongSwap({ duo, partner, me, presence, live, onClose }: Activity
         ))}
       </ul>
       <div className="mt-auto pt-4">
+        <ActivityProblem error={error} />
         <button
           type="button"
           onClick={() => {
-            if (!picked) return;
-            const id = lockSongSwap(duo.id, picked);
-            if (id) setSessionRunId(id);
+            if (!picked || busy) return;
+            answer("pick", { type: "track", trackId: picked }).catch(() => undefined);
           }}
-          disabled={!picked}
+          disabled={!picked || busy}
           className="flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-semibold text-foreground transition disabled:bg-white/20 disabled:text-white/50 tap"
         >
           Send it <ArrowRight className="h-4 w-4" aria-hidden />

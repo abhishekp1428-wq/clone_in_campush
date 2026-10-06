@@ -110,7 +110,26 @@ export interface ConversationSummary {
 /** Index of the option picked in a two-option question. */
 export type Choice = 0 | 1;
 
-/** One question of This or That or Would You Rather: both picks, revealed together. */
+/**
+ * A run is always as the server shows it to the viewer: their own answers, and
+ * the other person's only once revealed. Before that, all the viewer learns is
+ * *that* the other person answered (`partnerAnswered`), never what.
+ */
+interface RunBase {
+  id: string;
+  /** From the viewer's side: their move, waiting for the other person, both in, or done. */
+  status: ActivityRunStatus;
+  startedBy: Participant;
+  startedAt: number;
+  updatedAt: number;
+  completedAt: number | null;
+  /** The server's version: of two copies of a run, the higher is newer. */
+  version: number;
+  /** The moment it left in the Duo, once done (worded from the run). */
+  moment: { id: string; createdAt: number } | null;
+}
+
+/** One question of This or That or Would You Rather, once both have picked. */
 export interface ChoiceRound {
   questionId: string;
   mine: Choice;
@@ -120,44 +139,49 @@ export interface ChoiceRound {
 /** Kept for readability where only This or That is meant. */
 export type ThisOrThatRound = ChoiceRound;
 
-interface RunBase {
-  id: string;
-  startedAt: number;
-  updatedAt: number;
-  status: ActivityRunStatus;
-  completedAt: number | null;
+/** The viewer's pick on a question the other person hasn't answered yet. */
+export interface SealedChoice {
+  questionId: string;
+  mine: Choice;
 }
 
-/** For activities where the partner's side can arrive later. */
-interface PartnerTiming {
-  /** When the partner's answer arrives (epoch ms); null once it has, or if it was there at once. */
-  partnerDueAt: number | null;
-  partnerAnsweredAt: number | null;
+interface ChoiceRunFields {
+  questionIds: string[];
+  /** Revealed rounds: both picked. */
+  rounds: ChoiceRound[];
+  sealed: SealedChoice[];
+  /** Questions the other person has picked on that the viewer hasn't (no pick shown). */
+  partnerAnswered: string[];
 }
 
-export interface ThisOrThatRun extends RunBase {
+export interface ThisOrThatRun extends RunBase, ChoiceRunFields {
   kind: "this_or_that";
-  questionIds: string[];
-  rounds: ChoiceRound[];
 }
 
-export interface WouldYouRatherRun extends RunBase {
+export interface WouldYouRatherRun extends RunBase, ChoiceRunFields {
   kind: "would_you_rather";
-  questionIds: string[];
-  rounds: ChoiceRound[];
 }
 
-/** The viewer guesses which of the partner's three statements isn't true. */
+/**
+ * The author writes three statements, one of which isn't true; the other person
+ * finds it. The guesser sees the statements, never the lie until they've guessed.
+ */
 export interface TwoTruthsRun extends RunBase {
   kind: "two_truths";
-  /** The partner's statements, as they were when the game started. */
-  statements: string[];
-  lieIndex: number;
-  /** The viewer's guess, once made. */
+  author: Participant;
+  /** Null until the author has written them. */
+  statements: string[] | null;
+  lieIndex: number | null;
   guess: number | null;
 }
 
-/** "What would I choose?": the viewer guesses the partner's own onboarding answers. */
+/** A Guess Me question about the other person: their real answer among ones they didn't pick. */
+export interface GuessMePrompt {
+  questionId: string;
+  options: string[];
+}
+
+/** A guess made, and what the other person really answered. */
 export interface GuessMeRound {
   questionId: string;
   options: string[];
@@ -165,65 +189,69 @@ export interface GuessMeRound {
   answer: number;
 }
 
+/** "What would I choose?": each guesses the other's own onboarding answers. */
 export interface GuessMeRun extends RunBase {
   kind: "guess_me";
   questionIds: string[];
+  prompts: GuessMePrompt[];
   rounds: GuessMeRound[];
+  partnerAnswered: string[];
+}
+
+interface OneAnswerEach<T> {
+  mine: T | null;
+  /** Hidden until the reveal. */
+  theirs: T | null;
+  partnerAnswered: boolean;
 }
 
 /** One written question, answered separately and revealed side by side. */
-export interface OurQuestionsRun extends RunBase, PartnerTiming {
+export interface OurQuestionsRun extends RunBase, OneAnswerEach<string> {
   kind: "our_questions";
   questionId: string;
-  mine: string;
-  /** Hidden from the viewer until the reveal. Null while the partner hasn't answered. */
-  theirs: string | null;
 }
 
 /** A campus memory prompt: like Our Questions, but about the place you share. */
-export interface CampusMemoryRun extends RunBase, PartnerTiming {
+export interface CampusMemoryRun extends RunBase, OneAnswerEach<string> {
   kind: "campus_memory";
   questionId: string;
-  mine: string;
-  theirs: string | null;
 }
 
 export type HangoutCategory = "where" | "mood" | "when";
 export type HangoutPicks = Record<HangoutCategory, string[]>;
 
-export interface FirstHangoutRun extends RunBase, PartnerTiming {
+export interface FirstHangoutRun extends RunBase, OneAnswerEach<HangoutPicks> {
   kind: "first_hangout";
-  mine: HangoutPicks;
-  theirs: HangoutPicks | null;
+  /** Pinned to the Duo as "our plan". */
+  saved: boolean;
 }
 
-/** Campus Bingo: each marks what they've done; the overlap is the reveal. */
-export interface CampusBingoRun extends RunBase, PartnerTiming {
+/** Campus Bingo: each marks what they've done; the overlap is the reveal. Bingo item ids. */
+export interface CampusBingoRun extends RunBase, OneAnswerEach<string[]> {
   kind: "campus_bingo";
-  /** Bingo item ids. */
-  mine: string[];
-  theirs: string[] | null;
 }
 
 /** "Pick a song for each other." Track ids: mine is for them, theirs is for me. */
-export interface SongSwapRun extends RunBase, PartnerTiming {
+export interface SongSwapRun extends RunBase, OneAnswerEach<string> {
   kind: "song_swap";
-  mine: string;
-  theirs: string | null;
 }
 
 /** One round of "What should we watch?". Movie ids. */
 export interface MoviePickRound {
   optionIds: string[];
-  mine: string;
-  theirs: string;
+  mine: string | null;
+  /** Shown once both have picked. */
+  theirs: string | null;
+  partnerPicked: boolean;
 }
 
 export interface MoviePickRun extends RunBase {
   kind: "movie_pick";
   rounds: MoviePickRound[];
-  /** The movie you'll watch, once agreed. */
+  /** The movie you'll watch, once one of you settles on it. */
   chosenId: string | null;
+  /** You both picked it. */
+  together: boolean | null;
 }
 
 export type DuoActivityRun =
@@ -238,13 +266,32 @@ export type DuoActivityRun =
   | SongSwapRun
   | MoviePickRun;
 
-/** Runs whose partner side may arrive later: they can wait for, then be ready to reveal. */
-export type TimedRun =
+/** Activities answered once each and revealed together ("Ready? Reveal"). */
+export type RevealedTogetherRun =
   | OurQuestionsRun
   | CampusMemoryRun
   | FirstHangoutRun
   | CampusBingoRun
   | SongSwapRun;
+
+/** An answer, as the app sends it: what it is depends on the activity. */
+export type ActivityAnswer =
+  | { type: "choice"; choice: Choice }
+  | { type: "guess"; guess: number }
+  | { type: "statements"; statements: string[]; lieIndex: number }
+  | { type: "text"; text: string }
+  | ({ type: "hangout" } & HangoutPicks)
+  | { type: "bingo"; marks: string[] }
+  | { type: "track"; trackId: string }
+  | { type: "movie"; movieId: string };
+
+/** A Duo's activities at a glance, as the server last said (Matches, the Duo home). */
+export interface ActivitySummary {
+  /** Runs ever started in the Duo. */
+  runs: number;
+  /** When a run last became ready to reveal and is still waiting; null if none. */
+  readyAt: number | null;
+}
 
 // ------------------------------------------------------------------ moments
 
@@ -337,20 +384,6 @@ export interface DuoPresence {
   reconnecting?: boolean;
 }
 
-// --------------------------------------------------- simulated partner side
-
-/**
- * Something the (simulated) partner will do at `dueAt`. The mock partner
- * schedules these; a real build would receive the same events over a
- * real-time channel instead (see services/duo/DuoSync.ts).
- */
-export type PartnerEvent =
-  | { type: "track_reaction"; trackId: string; emoji: MusicReactionEmoji; dueAt: number }
-  | { type: "queue_add"; trackId: string; dueAt: number }
-  | { type: "invite"; room: DuoRoomId; activity: ActivityKind | null; dueAt: number }
-  | { type: "invitation_seen"; invitationId: string; dueAt: number }
-  | { type: "invitation_response"; invitationId: string; accept: boolean; dueAt: number };
-
 // ---------------------------------------------------------------- the Duo
 
 export type DuoStatus = "active" | "ended";
@@ -372,18 +405,19 @@ export interface Duo {
   muted: boolean;
   /** The conversation as loaded from the server (the chat loads it; never saved here). */
   messages: Message[];
+  /** Activity runs as loaded from the server when the Duo opens (never saved here). */
   runs: DuoActivityRun[];
   moments: SharedMoment[];
   starter: ConversationStarter | null;
-  /** A first-hangout run saved as "our plan". */
+  /** A first-hangout run saved as "our plan" (the server's). */
   savedPlanRunId: string | null;
   /** The server's summary of the conversation. */
   conversation: ConversationSummary;
+  /** The server's summary of the activities (the runs themselves load with the Duo). */
+  activity: ActivitySummary;
   music: DuoMusicState;
   movie: DuoMovieState;
   invitations: DuoInvitation[];
-  /** What the simulated partner will do next, in time order. */
-  partnerEvents: PartnerEvent[];
   /** When each room was last opened, for "Continue" and rotation. */
   roomVisits: Partial<Record<DuoRoomId, number>>;
 }

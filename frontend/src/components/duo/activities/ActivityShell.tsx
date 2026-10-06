@@ -173,8 +173,8 @@ export function Portrait({
 }
 
 /**
- * Waiting for the partner's side. A live partner is answering right now; one
- * who answers later will see it when they open the Duo. Either way, honest.
+ * Waiting for the other person's side. If they're in the room, they're
+ * answering right now; if not, they'll see it when they open the Duo.
  */
 export function WaitingForPartner({
   partner,
@@ -183,7 +183,7 @@ export function WaitingForPartner({
   onBack,
 }: {
   partner: DuoParticipant;
-  /** They answer within seconds (the simulated partner is "live"). */
+  /** They're in this room right now. */
   live: boolean;
   lockedLabel: string;
   onBack?: () => void;
@@ -260,5 +260,49 @@ export function ReadyToReveal({
         Reveal
       </button>
     </>
+  );
+}
+
+/** Until the server has the run: a quiet line, or what went wrong and a way to try again. */
+export function ActivityLoading({
+  title,
+  room,
+  error,
+  loadingLabel = "One moment…",
+  onRetry,
+  onClose,
+}: {
+  title: string;
+  room: DuoRoomId;
+  error: string | null;
+  loadingLabel?: string;
+  onRetry: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <ActivityShell title={title} room={room} onClose={onClose}>
+      <div className="m-auto flex flex-col items-center text-center" role="status" aria-live="polite">
+        <p className="max-w-xs text-white/75">{error ?? loadingLabel}</p>
+        {error && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="mt-6 min-h-12 rounded-full bg-white px-6 text-sm font-semibold text-foreground tap"
+          >
+            Try again
+          </button>
+        )}
+      </div>
+    </ActivityShell>
+  );
+}
+
+/** A call that didn't go through, said plainly above the button that made it. */
+export function ActivityProblem({ error }: { error: string | null }) {
+  if (!error) return null;
+  return (
+    <p role="alert" className="mb-3 text-center text-xs text-rose-100">
+      {error}
+    </p>
   );
 }

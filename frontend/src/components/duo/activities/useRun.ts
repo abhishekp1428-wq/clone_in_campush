@@ -1,0 +1,129 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { describeError, isApiError } from "@/services/api";
+import { useApp } from "@/state/useApp";
+import type { ActivityAnswer, ActivityKind, Duo, DuoActivityRun } from "@/types";
+
+export type RunOf<K extends ActivityKind> = Extract<DuoActivityRun, { kind: K }>;
+
+function isKind<K extends ActivityKind>(kind: K) {
+  return (run: DuoActivityRun): run is RunOf<K> => run.kind === kind;
+}
+
+export interface RunHandle<K extends ActivityKind> {
+  /** The run as the viewer may see it; undefined until the server has answered. */
+  run: RunOf<K> | undefined;
+  /** What went wrong with the last call, in plain words. */
+  error: string | null;
+  /** A call is on its way. */
+  busy: boolean;
+  /** Seals one answer. A failed answer sent again never counts twice. */
+  answer(roundKey: string, value: ActivityAnswer, runId?: string): Promise<RunOf<K> | null>;
+  /** Runs one more call (a reveal, a plan saved…) with the same busy and error handling. */
+  act(call: (runId: string) => Promise<DuoActivityRun>): Promise<RunOf<K> | null>;
+  /** Starts again: after a finished run, the next one (new questions); after an error, a retry. */
+  restart(): void;
+  /** The screen starts the run itself (`start: false`): starts or resumes it now. */
+  begin(): Promise<RunOf<K> | null>;
+}
+
+/**
+ * The Duo's run of `kind` for an activity screen. Unless `start` is false, the
+ * run is started (or the Duo's open one resumed) on the server as the screen
+ * opens; the server picks the questions. It stays current with what the server
+ * sends (the other person answering, a reveal).
+ */
+export function useRun<K extends ActivityKind>(
+  duo: Duo,
+  kind: K,
+  { start = true }: { start?: boolean } = {},
+): RunHandle<K> {
+  const { startActivity, answerActivity } = useApp();
+  const [runId, setRunId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  // The answer on its way: sent again (after a failure) under the same command id.
+  const pending = useRef<{ key: string; commandId: string } | null>(null);
+  const matches = useMemo(() => isKind(kind), [kind]);
+
+  useEffect(() => {
+    if (!start) return;
+    let current = true;
+    startActivity(duo.id, kind).then(
+      (run) => {
+        if (!current) return;
+        setRunId(run.id);
+        setError(null);
+      },
+      (failure: unknown) => {
+        if (current) setError(describeError(failure));
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [duo.id, kind, start, attempt, startActivity]);
+
+  const run = duo.runs.find((candidate): candidate is RunOf<K> => candidate.id === runId && matches(candidate));
+
+  const guarded = useCallback(
+    async (call: () => Promise<DuoActivityRun>): Promise<RunOf<K> | null> => {
+      setBusy(true);
+      setError(null);
+      try {
+        const next = await call();
+        setRunId(next.id);
+        return matches(next) ? next : null;
+      } catch (failure) {
+        setError(describeError(failure));
+        return null;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [matches],
+  );
+
+  const begin = useCallback(
+    () => guarded(() => startActivity(duo.id, kind)),
+    [guarded, startActivity, duo.id, kind],
+  );
+
+  const answer = useCallback(
+    async (roundKey: string, value: ActivityAnswer, target?: string): Promise<RunOf<K> | null> => {
+      const id = target ?? runId;
+      if (!id) return null;
+      const key = `${id}:${roundKey}:${JSON.stringify(value)}`;
+      if (pending.current?.key !== key) pending.current = { key, commandId: crypto.randomUUID() };
+      const commandId = pending.current.commandId;
+      const result = await guarded(async () => {
+        try {
+          return await answerActivity(duo.id, id, roundKey, value, commandId);
+        } catch (failure) {
+          // It was sealed already (a retry whose first try got through): show the run.
+          if (isApiError(failure) && failure.code === "already_answered") {
+            return startActivity(duo.id, kind);
+          }
+          throw failure;
+        }
+      });
+      if (result) pending.current = null;
+      return result;
+    },
+    [runId, guarded, answerActivity, startActivity, duo.id, kind],
+  );
+
+  const act = useCallback(
+    (call: (id: string) => Promise<DuoActivityRun>) =>
+      runId ? guarded(() => call(runId)) : Promise.resolve(null),
+    [runId, guarded],
+  );
+
+  const restart = useCallback(() => {
+    setRunId(null);
+    setError(null);
+    setAttempt((count) => count + 1);
+  }, []);
+
+  return { run, error, busy, answer, act, restart, begin };
+}

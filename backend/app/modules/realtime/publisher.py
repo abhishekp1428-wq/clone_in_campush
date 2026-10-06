@@ -16,6 +16,11 @@ committed changes into realtime envelopes (see ``hub.py``):
 - ``message.read`` (only emitted with reciprocal receipts) → ``message:read`` to
   the other member;
 - ``message.removed`` (a moderator) → ``message:removed`` to both.
+- ``activity.changed`` → to both members: ``activity:answered`` (who answered
+  which round, never what), ``activity:ready`` (both are in), or the run as each
+  member sees it (``activity:started``, ``activity:revealed``,
+  ``activity:completed``, ``activity:updated``). The view is built here from the
+  sealed answers, so nothing unrevealed can reach the other member.
 
 Delivery is at least once (the outbox), so a student may hear an event twice;
 the app treats each as "re-read", which is harmless to repeat. A failure to
@@ -31,8 +36,9 @@ from redis.asyncio import Redis
 from app.core.crypto import FieldCipher
 from app.db.database import Database
 from app.db.enums import MatchStatus, MessageReactionKind
-from app.db.models import DuoMessage, Match
+from app.db.models import ActivityRun, DuoMessage, Match
 from app.infra.outbox import OutboxDispatcher, OutboxMessage
+from app.modules.activities.service import ACTIVITY_CHANGED, view_for
 from app.modules.auth.sessions import SESSION_REVOKED
 from app.modules.chat.schemas import EMOJI
 from app.modules.chat.service import MESSAGE_REACTION, MESSAGE_READ, MESSAGE_SENT, message_out
@@ -146,6 +152,46 @@ def register(
             ),
         )
 
+    async def activity_changed(message: OutboxMessage) -> None:
+        payload = message.payload
+        change = str(payload["change"])
+        actor = uuid.UUID(str(payload["by"]))
+        async with database.session() as db:
+            run = await db.get(ActivityRun, uuid.UUID(str(payload["runId"])))
+            match = await db.get(Match, run.match_id) if run else None
+            if run is None or not _open(match):
+                return  # gone since (the Duo ended)
+            assert match is not None
+            duo_id = str(match.id)
+            for member in (match.user_low_id, match.user_high_id):
+                if change == "answered":
+                    envelope = event(
+                        "activity:answered",
+                        at=message.created_at,
+                        duoId=duo_id,
+                        runId=str(run.id),
+                        kind=run.kind.value,
+                        roundKey=payload.get("roundKey"),
+                        by="me" if member == actor else "them",
+                    )
+                elif change == "ready":
+                    envelope = event(
+                        "activity:ready",
+                        at=message.created_at,
+                        duoId=duo_id,
+                        runId=str(run.id),
+                        kind=run.kind.value,
+                    )
+                else:
+                    shown = await view_for(db, cipher, run, member)
+                    envelope = event(
+                        f"activity:{change}",
+                        at=message.created_at,
+                        duoId=duo_id,
+                        run=shown.model_dump(mode="json", by_alias=True),
+                    )
+                await to_users(redis, [member], envelope)
+
     dispatcher.register(MATCH_CREATED, match_created)
     dispatcher.register(DUO_ENDED, duo_ended)
     dispatcher.register(ACCOUNT_RESTRICTED, account_restricted)
@@ -154,3 +200,4 @@ def register(
     dispatcher.register(MESSAGE_REACTION, message_reaction)
     dispatcher.register(MESSAGE_READ, message_read)
     dispatcher.register(MESSAGE_REMOVED, message_removed)
+    dispatcher.register(ACTIVITY_CHANGED, activity_changed)

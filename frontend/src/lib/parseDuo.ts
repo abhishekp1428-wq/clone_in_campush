@@ -2,27 +2,24 @@
 // Duo is untrusted: it may come from an older build (before rooms, reactions
 // and invitations existed), be hand-edited or corrupted. Each parser returns a
 // well-formed value, defaulting or dropping whatever doesn't fit.
+//
+// Activity runs are the server's and are never read back from the device. A Duo
+// saved by a build before Phase 14 (not marked `sealed`) holds what the
+// simulated partner "did": its answers' moments, starters, songs, reactions and
+// invitation replies. That history is cleared once, never shown or uploaded.
 import { ACTIVITIES, isActivityKind } from "@/config/activities";
 import { isRoomId } from "@/config/rooms";
 import type {
   ActivityKind,
-  ActivityRunStatus,
-  Choice,
-  ChoiceRound,
   ConversationStarter,
   Duo,
-  DuoActivityRun,
   DuoInvitation,
   DuoMovieState,
   DuoMusicState,
   DuoRoomId,
-  GuessMeRound,
-  HangoutPicks,
   InvitationStatus,
   MomentKind,
-  MoviePickRound,
   MusicReactionEmoji,
-  PartnerEvent,
   QueueItem,
   SharedMoment,
   TrackReaction,
@@ -38,16 +35,11 @@ import {
   readNumber,
   readOneOf,
   readString,
-  readStringList,
 } from "./parse";
-import { EMPTY_CONVERSATION } from "@/state/duo/model";
+import { EMPTY_ACTIVITY, EMPTY_CONVERSATION, EMPTY_MOVIE, EMPTY_MUSIC } from "@/state/duo/model";
 
-const RUN_STATUSES: readonly ActivityRunStatus[] = [
-  "inProgress",
-  "waitingForPartner",
-  "readyToReveal",
-  "completed",
-];
+/** Written on every Duo this build saves: nothing in it was simulated. */
+export const SEALED_DUO = "sealed";
 const PARTICIPANTS = ["me", "them"] as const;
 const MUSIC_REACTIONS: readonly MusicReactionEmoji[] = ["♥", "✨", "😂", "🔥"];
 const INVITATION_STATUSES: readonly InvitationStatus[] = [
@@ -68,125 +60,6 @@ const readKind = (value: unknown): ActivityKind | null =>
 function parseStarter(value: unknown): ConversationStarter | null {
   if (!isRecord(value) || !isString(value.context) || !isString(value.text)) return null;
   return { context: value.context, text: value.text };
-}
-
-// --------------------------------------------------------------------- runs
-
-const parseChoice = (value: unknown): Choice | null =>
-  value === 0 || value === 1 ? value : null;
-
-function parseChoiceRound(value: unknown): ChoiceRound | null {
-  if (!isRecord(value) || !isString(value.questionId)) return null;
-  const mine = parseChoice(value.mine);
-  const theirs = parseChoice(value.theirs);
-  if (mine === null || theirs === null) return null;
-  return { questionId: value.questionId, mine, theirs };
-}
-
-function parseGuessMeRound(value: unknown): GuessMeRound | null {
-  if (!isRecord(value) || !isString(value.questionId)) return null;
-  const options = readStringList(value.options);
-  const guess = readNumber(value.guess, -1);
-  const answer = readNumber(value.answer, -1);
-  if (options[guess] === undefined || options[answer] === undefined) return null;
-  return { questionId: value.questionId, options, guess, answer };
-}
-
-function parsePicks(value: unknown): HangoutPicks | null {
-  if (!isRecord(value)) return null;
-  return {
-    where: readStringList(value.where),
-    mood: readStringList(value.mood),
-    when: readStringList(value.when),
-  };
-}
-
-function parseMoviePickRound(value: unknown): MoviePickRound | null {
-  if (!isRecord(value) || !isString(value.mine) || !isString(value.theirs)) return null;
-  return { optionIds: readStringList(value.optionIds), mine: value.mine, theirs: value.theirs };
-}
-
-function parseRun(value: unknown): DuoActivityRun | null {
-  if (!isRecord(value) || !isString(value.id) || !isOneOf(value.status, RUN_STATUSES)) {
-    return null;
-  }
-  const base = {
-    id: value.id,
-    startedAt: readNumber(value.startedAt, 0),
-    updatedAt: readNumber(value.updatedAt, 0),
-    status: value.status,
-    completedAt: readNullableNumber(value.completedAt),
-  };
-  const timing = {
-    partnerDueAt: readNullableNumber(value.partnerDueAt),
-    partnerAnsweredAt: readNullableNumber(value.partnerAnsweredAt),
-  };
-  switch (value.kind) {
-    case "this_or_that":
-    case "would_you_rather":
-      return {
-        ...base,
-        kind: value.kind,
-        questionIds: readStringList(value.questionIds),
-        rounds: readList(value.rounds, parseChoiceRound),
-      };
-    case "two_truths": {
-      const statements = readStringList(value.statements);
-      const lieIndex = readNumber(value.lieIndex, -1);
-      if (statements[lieIndex] === undefined) return null;
-      const guess = readNullableNumber(value.guess);
-      return { ...base, kind: "two_truths", statements, lieIndex, guess };
-    }
-    case "guess_me":
-      return {
-        ...base,
-        kind: "guess_me",
-        questionIds: readStringList(value.questionIds),
-        rounds: readList(value.rounds, parseGuessMeRound),
-      };
-    case "our_questions":
-    case "campus_memory":
-      if (!isString(value.questionId) || !isString(value.mine)) return null;
-      return {
-        ...base,
-        ...timing,
-        kind: value.kind,
-        questionId: value.questionId,
-        mine: value.mine,
-        theirs: isString(value.theirs) ? value.theirs : null,
-      };
-    case "first_hangout": {
-      const mine = parsePicks(value.mine);
-      if (!mine) return null;
-      return { ...base, ...timing, kind: "first_hangout", mine, theirs: parsePicks(value.theirs) };
-    }
-    case "campus_bingo":
-      return {
-        ...base,
-        ...timing,
-        kind: "campus_bingo",
-        mine: readStringList(value.mine),
-        theirs: Array.isArray(value.theirs) ? readStringList(value.theirs) : null,
-      };
-    case "song_swap":
-      if (!isString(value.mine)) return null;
-      return {
-        ...base,
-        ...timing,
-        kind: "song_swap",
-        mine: value.mine,
-        theirs: isString(value.theirs) ? value.theirs : null,
-      };
-    case "movie_pick":
-      return {
-        ...base,
-        kind: "movie_pick",
-        rounds: readList(value.rounds, parseMoviePickRound),
-        chosenId: isString(value.chosenId) ? value.chosenId : null,
-      };
-    default:
-      return null;
-  }
 }
 
 // ------------------------------------------------------------------ moments
@@ -268,7 +141,7 @@ function parseMovie(value: unknown): DuoMovieState {
   };
 }
 
-// ------------------------------------------------ invitations and partner events
+// ------------------------------------------------------------- invitations
 
 function parseInvitation(value: unknown): DuoInvitation | null {
   if (!isRecord(value) || !isString(value.id) || !isOneOf(value.from, PARTICIPANTS)) return null;
@@ -287,33 +160,6 @@ function parseInvitation(value: unknown): DuoInvitation | null {
   };
 }
 
-function parsePartnerEvent(value: unknown): PartnerEvent | null {
-  if (!isRecord(value) || !isFiniteNumber(value.dueAt)) return null;
-  const dueAt = value.dueAt;
-  switch (value.type) {
-    case "track_reaction":
-      return isString(value.trackId) && isOneOf(value.emoji, MUSIC_REACTIONS)
-        ? { type: "track_reaction", trackId: value.trackId, emoji: value.emoji, dueAt }
-        : null;
-    case "queue_add":
-      return isString(value.trackId) ? { type: "queue_add", trackId: value.trackId, dueAt } : null;
-    case "invite": {
-      const room = readRoom(value.room);
-      return room ? { type: "invite", room, activity: readKind(value.activity), dueAt } : null;
-    }
-    case "invitation_seen":
-      return isString(value.invitationId)
-        ? { type: "invitation_seen", invitationId: value.invitationId, dueAt }
-        : null;
-    case "invitation_response":
-      return isString(value.invitationId) && typeof value.accept === "boolean"
-        ? { type: "invitation_response", invitationId: value.invitationId, accept: value.accept, dueAt }
-        : null;
-    default:
-      return null;
-  }
-}
-
 function parseRoomVisits(value: unknown): Partial<Record<DuoRoomId, number>> {
   if (!isRecord(value)) return {};
   const visits: Partial<Record<DuoRoomId, number>> = {};
@@ -329,6 +175,7 @@ export function parseDuo(value: unknown): Duo | null {
   if (!isRecord(value) || !isString(value.id) || !isString(value.profileId)) return null;
   const createdAt = readNumber(value.createdAt, 0);
   const lastSeenAt = readNumber(value.lastSeenAt, 0);
+  const sealed = value[SEALED_DUO] === true;
   return {
     id: value.id,
     profileId: value.profileId,
@@ -344,18 +191,15 @@ export function parseDuo(value: unknown): Duo | null {
     // saved by earlier builds (with the simulated partner's replies) are dropped.
     messages: [],
     conversation: EMPTY_CONVERSATION,
-    runs: readList(value.runs, parseRun),
-    moments: readList(value.moments, parseMoment),
-    starter: parseStarter(value.starter),
-    savedPlanRunId: isString(value.savedPlanRunId) ? value.savedPlanRunId : null,
-    music: parseMusic(value.music),
-    movie: parseMovie(value.movie),
-    invitations: readList(value.invitations, parseInvitation),
-    // Saved by earlier builds, presence ("join_room") and following along
-    // ("media_follow") aren't PartnerEvents any more and are dropped here.
-    partnerEvents: readList(value.partnerEvents, parsePartnerEvent).sort(
-      (a, b) => a.dueAt - b.dueAt,
-    ),
+    // Runs, and their summary, are the server's: they load with the Duo.
+    runs: [],
+    activity: EMPTY_ACTIVITY,
+    moments: sealed ? readList(value.moments, parseMoment) : [],
+    starter: sealed ? parseStarter(value.starter) : null,
+    savedPlanRunId: sealed && isString(value.savedPlanRunId) ? value.savedPlanRunId : null,
+    music: sealed ? parseMusic(value.music) : EMPTY_MUSIC,
+    movie: sealed ? parseMovie(value.movie) : EMPTY_MOVIE,
+    invitations: sealed ? readList(value.invitations, parseInvitation) : [],
     roomVisits: parseRoomVisits(value.roomVisits),
   };
 }

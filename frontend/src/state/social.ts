@@ -1,15 +1,17 @@
 // The student's Duos, as pure transitions (Discover, passes, undo, blocks,
-// preferences, likes, the quota and matches are the server's; the Duo itself
-// is still a local preview). Every function takes the current
-// state and an explicit `now` and returns the next state, so the rules can be
-// reasoned about (and later tested) without React. AppProvider owns the timers
-// and the partner service and calls into these. Duo-level rules live in
-// state/duo/ (model, activities, rooms, scheduler); this file is their entry point.
+// preferences, likes, the quota, matches, the conversation and activities are
+// the server's; the rooms are still kept on this device). Every function takes
+// the current state and an explicit `now` and returns the next state, so the
+// rules can be reasoned about (and tested) without React. AppProvider owns the
+// timers and calls into these. Duo-level rules live in state/duo/ (model,
+// activities, rooms, scheduler); this file is their entry point.
 import type { DuoMemberState } from "@/services/duos/DuoService";
 import type {
+  ActivitySummary,
   ConversationStarter,
   ConversationSummary,
   Duo,
+  DuoActivityRun,
   DuoEvent,
   DuoId,
   Message,
@@ -17,7 +19,14 @@ import type {
   MessageSender,
   ProfileId,
 } from "@/types";
-import { EMPTY_CONVERSATION, EMPTY_MOVIE, EMPTY_MUSIC, newDuo } from "./duo/model";
+import { withServerRun, withServerRuns } from "./duo/activities";
+import {
+  EMPTY_ACTIVITY,
+  EMPTY_CONVERSATION,
+  EMPTY_MOVIE,
+  EMPTY_MUSIC,
+  newDuo,
+} from "./duo/model";
 import { dueForDuo, nextDueForDuo } from "./duo/scheduler";
 
 export interface SocialFlags {
@@ -92,6 +101,8 @@ export interface ServerDuo {
   createdAt: number;
   /** The student's own state there; null when the answer didn't include it (a like). */
   me: DuoMemberState | null;
+  /** Its activities at a glance; null when the answer didn't include it (a like). */
+  activity: ActivitySummary | null;
 }
 
 /** How Duos were keyed on this device before the server had them. */
@@ -123,6 +134,7 @@ export function withServerDuo(state: SocialState, server: ServerDuo): SocialStat
       momentsSeenAt: Math.max(duo.momentsSeenAt, server.me.momentsSeenAt ?? 0),
     };
   }
+  if (server.activity) duo = { ...duo, activity: server.activity };
   if (found && sameDuo(found, duo)) return state;
   if (index === -1) return { ...state, duos: [duo, ...state.duos] };
   return { ...state, duos: state.duos.map((existing, i) => (i === index ? duo : existing)) };
@@ -136,7 +148,9 @@ function sameDuo(prev: Duo, next: Duo): boolean {
     prev.muted === next.muted &&
     prev.lastSeenAt === next.lastSeenAt &&
     prev.momentsSeenAt === next.momentsSeenAt &&
-    prev.messages === next.messages
+    prev.messages === next.messages &&
+    prev.activity.runs === next.activity.runs &&
+    prev.activity.readyAt === next.activity.readyAt
   );
 }
 
@@ -160,13 +174,13 @@ export function applyUnmatch(state: SocialState, duoId: DuoId, now: number): Soc
     messages: [],
     conversation: EMPTY_CONVERSATION,
     runs: [],
+    activity: EMPTY_ACTIVITY,
     moments: [],
     starter: null,
     savedPlanRunId: null,
     music: EMPTY_MUSIC,
     movie: EMPTY_MOVIE,
     invitations: [],
-    partnerEvents: [],
     roomVisits: {},
   }));
 }
@@ -371,9 +385,44 @@ export function withoutMessage(state: SocialState, duoId: DuoId, messageId: stri
   );
 }
 
+// ---------------------------------------------------------------- activities
+
+/** Runs the server just listed for a Duo (when it opens). */
+export function withActivityRuns(
+  state: SocialState,
+  duoId: DuoId,
+  runs: readonly DuoActivityRun[],
+  partnerName: string,
+  now: number,
+): SocialState {
+  return updateDuo(state, duoId, (duo) =>
+    duo.status === "active" ? withServerRuns(duo, runs, partnerName, now) : duo,
+  );
+}
+
+/** One run as the server showed it (an answer's response, a live event). */
+export function withActivityRun(
+  state: SocialState,
+  duoId: DuoId,
+  run: DuoActivityRun,
+  partnerName: string,
+  now: number,
+): SocialState {
+  return updateDuo(state, duoId, (duo) =>
+    duo.status === "active" ? withServerRun(duo, run, partnerName, now) : duo,
+  );
+}
+
+/** The Duo's pinned plan, as the server says (a snapshot). */
+export function withSavedPlan(state: SocialState, duoId: DuoId, runId: string | null): SocialState {
+  return updateDuo(state, duoId, (duo) =>
+    duo.savedPlanRunId === runId ? duo : { ...duo, savedPlanRunId: runId },
+  );
+}
+
 // ---------------------------------------------------------------- scheduler
 
-/** The earliest simulated event still in the future, or null. */
+/** The earliest thing any Duo is waiting on (an invitation expiring), or null. */
 export function nextDueAt(state: SocialState, now: number): number | null {
   let next: number | null = null;
   for (const duo of state.duos) {
@@ -383,10 +432,7 @@ export function nextDueAt(state: SocialState, now: number): number | null {
   return next;
 }
 
-/**
- * Applies every simulated partner event due by `now` and returns them as the
- * DuoEvents a real partner's app would have sent.
- */
+/** Applies everything due by `now` (invitations expiring). */
 export function applyDue(state: SocialState, now: number): { state: SocialState; events: DuoEvent[] } {
   let changed = false;
   const events: DuoEvent[] = [];

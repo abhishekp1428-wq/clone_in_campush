@@ -17,7 +17,7 @@ import { EASE_OUT_QUINT } from "@/lib/motion";
 import { isRecord } from "@/lib/parse";
 import { deriveSharedSignals } from "@/lib/sharedContext";
 import { cn } from "@/lib/utils";
-import { duoPartnerService, movieService, musicService, profileCache, realtime } from "@/services";
+import { movieService, musicService, profileCache, realtime } from "@/services";
 import { useApp } from "@/state/useApp";
 import type { DuoRoomId } from "@/types";
 
@@ -44,7 +44,7 @@ export default function DuoLayout() {
   const navigate = useNavigate();
   const navigationType = useNavigationType();
   const reduce = useReducedMotion();
-  const { duos, currentUser, markDuoSeen, syncDuo, presenceOf } = useApp();
+  const { duos, currentUser, markDuoSeen, syncDuo, loadActivities, presenceOf } = useApp();
   const rootRef = useRef<HTMLDivElement>(null);
   const [launch, setLaunch] = useState<Launch | null>(null);
 
@@ -52,13 +52,15 @@ export default function DuoLayout() {
   const profile = duo ? profileCache.get(duo.profileId) : undefined;
   const active = duo?.status === "active" ? duo : undefined;
 
-  // The server has the last word: is this Duo still open, and who's in it now.
+  // The server has the last word: is this Duo still open, who's in it now, and
+  // where each activity stands.
   useEffect(() => {
     if (!duoId) return;
     const controller = new AbortController();
     syncDuo(duoId, controller.signal).catch(() => undefined);
+    loadActivities(duoId).catch(() => undefined); // the activity screens retry on their own
     return () => controller.abort();
-  }, [duoId, syncDuo]);
+  }, [duoId, syncDuo, loadActivities]);
 
   // Anything that arrives while the Duo is open counts as seen.
   const activeId = active?.id;
@@ -130,7 +132,6 @@ export default function DuoLayout() {
     );
   }
 
-  const pace = duoPartnerService.pace(profile);
   const context: DuoContext = {
     duo: active,
     profile,
@@ -138,7 +139,6 @@ export default function DuoLayout() {
     viewer: currentUser,
     partner: { role: "them", name: profile.name, photo: profile.photos[0] },
     me: { role: "me", name: firstName(currentUser), photo: currentUser?.photos[0] },
-    pace,
     presence: presenceOf(active.id),
     openRoom,
   };

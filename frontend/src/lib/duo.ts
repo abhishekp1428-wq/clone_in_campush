@@ -54,15 +54,7 @@ export function duoAttention(duo: Duo): DuoAttention {
   const isNew = active && seen === 0;
   // The server counts them (messages from the other person after the viewer's read point).
   const unreadMessages = active ? duo.conversation.unread : 0;
-  const activityReady =
-    active &&
-    duo.runs.some(
-      (run) =>
-        "partnerAnsweredAt" in run &&
-        run.status === "readyToReveal" &&
-        run.partnerAnsweredAt !== null &&
-        run.partnerAnsweredAt > seen,
-    );
+  const activityReady = active && (readyAt(duo) ?? 0) > seen;
   const invitation = active ? pendingInvitation(duo) : null;
   return {
     isNew,
@@ -71,6 +63,18 @@ export function duoAttention(duo: Duo): DuoAttention {
     invitation,
     any: isNew || unreadMessages > 0 || activityReady || invitation !== null,
   };
+}
+
+/**
+ * When a run last became ready to reveal and is still waiting: from the runs the
+ * Duo has loaded, else the server's summary. Null when nothing is waiting.
+ */
+function readyAt(duo: Duo): number | null {
+  const loaded = duo.runs.filter((run) => run.status === "readyToReveal");
+  if (duo.runs.length > 0) {
+    return loaded.length > 0 ? Math.max(...loaded.map((run) => run.updatedAt)) : null;
+  }
+  return duo.activity.readyAt;
 }
 
 /** Duos that should badge the Matches tab: active, not muted, with something new. */
@@ -91,7 +95,10 @@ export interface MatchSections {
 const byRecent = (a: Duo, b: Duo) => b.lastActivityAt - a.lastActivityAt;
 
 const hasDoneSomething = (duo: Duo) =>
-  duo.runs.length > 0 || duo.moments.length > 0 || duo.invitations.length > 0;
+  duo.runs.length > 0 ||
+  duo.activity.runs > 0 ||
+  duo.moments.length > 0 ||
+  duo.invitations.length > 0;
 
 /** Sorts Duos into the Matches sections. Each Duo appears in exactly one. */
 export function matchSections(duos: readonly Duo[]): MatchSections {
@@ -156,14 +163,18 @@ export function completedCount(duo: Duo, kind: ActivityKind): number {
 function progressOf(run: DuoActivityRun): string | null {
   switch (run.kind) {
     case "this_or_that":
-    case "would_you_rather":
-      return `Question ${Math.min(run.rounds.length + 1, run.questionIds.length)} of ${run.questionIds.length}`;
+    case "would_you_rather": {
+      const done = run.rounds.length + run.sealed.length;
+      return `Question ${Math.min(done + 1, run.questionIds.length)} of ${run.questionIds.length}`;
+    }
     case "guess_me":
       return `Question ${Math.min(run.rounds.length + 1, run.questionIds.length)} of ${run.questionIds.length}`;
     case "two_truths":
-      return "Your guess";
-    case "movie_pick":
-      return run.rounds.length > 0 ? "Choose together" : "Pick a film";
+      return run.author === "me" ? "Write yours" : "Your guess";
+    case "movie_pick": {
+      const latest = run.rounds[run.rounds.length - 1];
+      return latest?.theirs ? "Choose together" : "Pick a film";
+    }
     default:
       return null;
   }
@@ -285,11 +296,6 @@ export function lastActivityTitle(duo: Duo): string | null {
   return latest ? ACTIVITIES[latest.kind].title : null;
 }
 
-/**
- * Where the partner is, as the prototype simulates it. Deterministic and never
- * stored: someone who replies within seconds is "online"; one who answers
- * later is "away"; anyone who joined you in a room is "in activity" there.
- */
 /** Not heard from the server (yet): offline. */
 export const UNKNOWN_PRESENCE: DuoPresence = { state: "offline", room: null };
 

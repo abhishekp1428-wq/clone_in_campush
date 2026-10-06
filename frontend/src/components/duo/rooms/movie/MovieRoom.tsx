@@ -9,18 +9,27 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useDuoEvents } from "@/hooks/useDuoEvents";
 import { useScreening } from "@/hooks/useMediaPlayers";
 import { whenSettled } from "@/lib/idle";
-import { formatDuration, movieById, moviePickOptions } from "@/lib/media";
+import { MOVIE_PICK_MAX_ROUNDS } from "@/data/duoActivities";
+import { formatDuration, movieById } from "@/lib/media";
 import { EASE_OUT_QUINT, SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { duoPartnerService, movieService, musicService } from "@/services";
+import { movieService, musicService } from "@/services";
 import { useApp } from "@/state/useApp";
-import type { Movie, MoviePickRun } from "@/types";
-import { ActivityShell, Portrait, RevealCountdown } from "../../activities/ActivityShell";
+import type { Movie } from "@/types";
+import {
+  ActivityLoading,
+  ActivityProblem,
+  ActivityShell,
+  Portrait,
+  RevealCountdown,
+  WaitingForPartner,
+} from "../../activities/ActivityShell";
 import type { ActivityScreenProps } from "../../activities/types";
+import { useRun } from "../../activities/useRun";
 import { TrackArt } from "../music/TrackArt";
 import { Screening } from "./Screening";
 
@@ -50,38 +59,20 @@ export function MovieRoom(props: ActivityScreenProps) {
 
 // ------------------------------------------------------- "What should we watch?"
 
-function PickTogether({ duo, partner, me, presence, onClose }: ActivityScreenProps) {
-  const { pickMovie, chooseMovie } = useApp();
-  const openRun = duo.runs.find(
-    (run): run is MoviePickRun => run.kind === "movie_pick" && run.status === "inProgress",
-  );
-  const round = openRun?.rounds.length ?? 0;
-  const options = useMemo(
-    () =>
-      moviePickOptions(
-        duo.id,
-        round,
-        (openRun?.rounds ?? []).flatMap((r) => [r.mine, r.theirs]),
-      ),
-    [duo.id, round, openRun?.rounds],
-  );
+function PickTogether({ duo, partner, me, presence, live, onClose }: ActivityScreenProps) {
+  const { nextMovieRound, chooseMovie } = useApp();
+  const { run, error, busy, answer, act, restart } = useRun(duo, "movie_pick");
   const [picked, setPicked] = useState<string | null>(null);
-  const [stage, setStage] = useState<"pick" | "countdown" | "reveal">("pick");
-  const [result, setResult] = useState<{ mine: string; theirs: string; runId: string } | null>(null);
+  // The round this screen locked a pick in and waits on; once both are in, the
+  // countdown plays, then the round stays on screen.
+  const [awaiting, setAwaiting] = useState<number | null>(null);
+  const [shownRound, setShownRound] = useState<number | null>(null);
 
-  const lockIn = () => {
-    if (!picked) return;
-    const outcome = pickMovie(duo.id, options, picked);
-    if (!outcome) return;
-    setResult({ mine: outcome.round.mine, theirs: outcome.round.theirs, runId: outcome.runId });
-    setStage("countdown");
-  };
-
-  const again = () => {
-    setPicked(null);
-    setResult(null);
-    setStage("pick");
-  };
+  const rounds = run?.rounds ?? [];
+  const latestNumber = rounds.length;
+  const latest = rounds[latestNumber - 1];
+  // Their pick arrived for the round this screen is waiting on: count down, then both.
+  const counting = awaiting !== null && rounds[awaiting - 1]?.theirs ? awaiting : null;
 
   const shell = (children: ReactNode) => (
     <ActivityShell
@@ -95,17 +86,37 @@ function PickTogether({ duo, partner, me, presence, onClose }: ActivityScreenPro
     </ActivityShell>
   );
 
-  if (stage !== "pick" && result) {
-    const mine = movieById(result.mine);
-    const theirs = movieById(result.theirs);
-    const same = result.mine === result.theirs;
-    if (stage === "countdown") {
-      return shell(
-        <div className="relative m-auto h-40 w-40">
-          <RevealCountdown onDone={() => setStage("reveal")} />
-        </div>,
-      );
-    }
+  if (!run || !latest) {
+    return <ActivityLoading title="Movie Room" room="movie" error={error} onRetry={restart} onClose={onClose} />;
+  }
+
+  if (counting !== null) {
+    return shell(
+      <div className="relative m-auto h-40 w-40">
+        <RevealCountdown
+          onDone={() => {
+            setShownRound(counting);
+            setAwaiting(null);
+          }}
+        />
+      </div>,
+    );
+  }
+
+  // Both picked the latest round: coming back to it, or just revealed.
+  const revealedRound = latest.mine && latest.theirs ? latest : null;
+  if (revealedRound && (shownRound === latestNumber || awaiting === null)) {
+    const mine = movieById(revealedRound.mine);
+    const theirs = movieById(revealedRound.theirs);
+    const same = revealedRound.mine === revealedRound.theirs;
+    const choose = (movieId: string) => {
+      act((id) => chooseMovie(duo.id, id, movieId)).catch(() => undefined);
+    };
+    const again = () => {
+      setPicked(null);
+      setShownRound(null);
+      act((id) => nextMovieRound(duo.id, id, latestNumber)).catch(() => undefined);
+    };
     return shell(
       <div className="flex flex-1 flex-col">
         <motion.h1
@@ -128,7 +139,7 @@ function PickTogether({ duo, partner, me, presence, onClose }: ActivityScreenPro
                 initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ ...SPRING.soft, delay: 0.1 + i * 0.12 }}
-                onClick={() => !same && chooseMovie(duo.id, result.runId, film.id, false)}
+                onClick={() => !same && !busy && choose(film.id)}
                 className={cn(
                   "overflow-hidden rounded-2xl bg-white/8 p-2 text-left ring-1 ring-white/10",
                   same ? "w-40" : "",
@@ -153,23 +164,26 @@ function PickTogether({ duo, partner, me, presence, onClose }: ActivityScreenPro
           )}
         </div>
         <div className="mt-auto flex flex-col gap-2 pt-6">
+          <ActivityProblem error={error} />
           {same ? (
             <button
               type="button"
-              onClick={() => mine && chooseMovie(duo.id, result.runId, mine.id, true)}
+              disabled={busy}
+              onClick={() => mine && choose(mine.id)}
               className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-white text-sm font-semibold text-foreground tap"
             >
               Start watching <ArrowRight className="h-4 w-4" aria-hidden />
             </button>
-          ) : (
+          ) : latestNumber < MOVIE_PICK_MAX_ROUNDS ? (
             <button
               type="button"
+              disabled={busy}
               onClick={again}
               className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-white text-sm font-semibold text-foreground tap"
             >
               <RefreshCw className="h-4 w-4" aria-hidden /> Try another round
             </button>
-          )}
+          ) : null}
           <button
             type="button"
             onClick={onClose}
@@ -182,6 +196,21 @@ function PickTogether({ duo, partner, me, presence, onClose }: ActivityScreenPro
     );
   }
 
+  // Your pick is in; theirs isn't yet.
+  if (latest.mine) {
+    return shell(
+      <WaitingForPartner partner={partner} live={live} lockedLabel="Your pick is in" onBack={onClose} />,
+    );
+  }
+
+  const options = latest.optionIds;
+  const lockIn = async () => {
+    if (!picked || busy) return;
+    setAwaiting(latestNumber);
+    const next = await answer(`r${latestNumber}`, { type: "movie", movieId: picked });
+    if (!next) setAwaiting(null);
+  };
+
   return shell(
     <>
       <motion.div
@@ -192,7 +221,11 @@ function PickTogether({ duo, partner, me, presence, onClose }: ActivityScreenPro
       >
         <h1 className="font-display text-[1.8rem] leading-tight">What should we watch?</h1>
         <p className="mt-1 text-sm text-white/65">
-          Pick separately. {partner.name} is choosing right now too.
+          {latest.partnerPicked
+            ? `Pick separately. ${partner.name} has picked.`
+            : live
+              ? `Pick separately. ${partner.name} is choosing right now too.`
+              : `Pick separately. ${partner.name} picks when they open it.`}
         </p>
       </motion.div>
       <ul className="mt-5 grid grid-cols-2 gap-3">
@@ -228,10 +261,13 @@ function PickTogether({ duo, partner, me, presence, onClose }: ActivityScreenPro
         })}
       </ul>
       <div className="mt-auto pt-5">
+        <ActivityProblem error={error} />
         <button
           type="button"
-          onClick={lockIn}
-          disabled={!picked}
+          onClick={() => {
+            lockIn().catch(() => undefined);
+          }}
+          disabled={!picked || busy}
           className="min-h-14 w-full rounded-full bg-white text-sm font-semibold text-foreground transition disabled:bg-white/20 disabled:text-white/50 tap"
         >
           Lock in
@@ -246,7 +282,6 @@ function PickTogether({ duo, partner, me, presence, onClose }: ActivityScreenPro
 function Watch({
   movie,
   duo,
-  profile,
   partner,
   me,
   presence,
@@ -262,7 +297,6 @@ function Watch({
   const progress = useMotionValue(0);
   const scrubRef = useRef<HTMLDivElement>(null);
   const positionRef = useRef(duo.movie.positionMs);
-  const firedRef = useRef<Set<number>>(new Set());
   const playing = snapshot.playing && snapshot.movieId === movie.id;
 
   const float = (emoji: string, mine: boolean) => {
@@ -286,12 +320,7 @@ function Watch({
     };
   }, [player]);
 
-  const partnerReactions = useMemo(
-    () => duoPartnerService.screeningReactions(profile, movie.id),
-    [profile, movie.id],
-  );
-
-  // The clock: subtitles, the partner's reactions and "that scene" all ride the position.
+  // The clock: subtitles and "that scene" ride the position.
   useEffect(() => {
     let frame = 0;
     const tick = () => {
@@ -304,12 +333,6 @@ function Watch({
       const position = player.position();
       setElapsed(position);
       if (!playing) return;
-      for (const [i, reaction] of partnerReactions.entries()) {
-        if (position >= reaction.atMs && !firedRef.current.has(i)) {
-          firedRef.current.add(i);
-          float(reaction.emoji, false);
-        }
-      }
       if (!duo.movie.sceneDiscussed && position >= movie.moment.atMs && position < movie.moment.atMs + 12000) {
         setScenePrompt(true);
       }
@@ -318,7 +341,7 @@ function Watch({
       cancelAnimationFrame(frame);
       window.clearInterval(clock);
     };
-  }, [player, movie, progress, playing, partnerReactions, duo.movie.sceneDiscussed]);
+  }, [player, movie, progress, playing, duo.movie.sceneDiscussed]);
 
   // Keep the Duo's position roughly up to date.
   useEffect(() => {
@@ -363,7 +386,6 @@ function Watch({
     progress.set(ratio);
     setElapsed(target);
     positionRef.current = target;
-    firedRef.current = new Set();
   };
 
   const subtitle = duo.movie.subtitles
@@ -563,7 +585,7 @@ function Watch({
           onClick={onTalk}
           className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-white/10 text-sm font-semibold text-white ring-1 ring-white/20 transition hover:bg-white/15"
         >
-          <MessageCircle className="h-4 w-4" aria-hidden /> You both reacted to that. Talk about it
+          <MessageCircle className="h-4 w-4" aria-hidden /> Talk about that scene
         </button>
       )}
       <div className="pb-2" />

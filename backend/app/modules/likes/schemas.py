@@ -8,6 +8,7 @@ from typing import Literal
 
 from app.core.schemas import ApiModel
 from app.db.enums import PlanPeriod
+from app.modules.activities.schemas import ActivitySummary
 from app.modules.chat.schemas import ConversationSummary
 from app.modules.discovery.schemas import DiscoveryCard, ProfileTarget
 from app.modules.duos.schemas import DuoMemberState
@@ -68,6 +69,8 @@ class MatchOut(ApiModel):
     me: DuoMemberState
     # The conversation at a glance (last message, unread, how far they've read).
     conversation: ConversationSummary
+    # Activities at a glance (how many runs; one waiting to be revealed).
+    activity: ActivitySummary
     card: DiscoveryCard
 
 

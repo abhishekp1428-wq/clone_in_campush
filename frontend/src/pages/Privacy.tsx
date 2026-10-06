@@ -33,10 +33,15 @@ export default function Privacy() {
           neither of you can open it again.
         </p>
         <p>
+          Your activity answers are kept on the server, encrypted. The other person sees an answer
+          of yours only once the activity reveals it (for most, once you've both answered), and
+          never before.
+        </p>
+        <p>
           Two things are still saved only in this browser, on this device, for now: the rest of
-          what happens inside your Duos (rooms, activities and moments) and your confessions.
-          Logging in on another phone brings everything else back but not those, and clearing this
-          browser's site data erases them.
+          what happens inside your Duos (rooms, invitations and the moments shown there) and your
+          confessions. Logging in on another phone brings everything else back but not those, and
+          clearing this browser's site data erases them.
         </p>
       </DocSection>
 

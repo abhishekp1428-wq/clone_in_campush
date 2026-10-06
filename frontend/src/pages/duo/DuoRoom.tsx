@@ -47,7 +47,7 @@ const SCREENS: Readonly<Record<Exclude<DuoRoomId, "moments">, ComponentType<Room
 
 export default function DuoRoom() {
   const { room } = useParams();
-  const { duo, profile, viewer, partner, me, presence, pace, openRoom } = useDuoContext();
+  const { duo, profile, viewer, partner, me, presence, openRoom } = useDuoContext();
   const navigate = useNavigate();
   const location = useLocation();
   const back = useBackNavigation(duoPath(duo.id));
@@ -88,7 +88,7 @@ export default function DuoRoom() {
     partner,
     me,
     presence,
-    live: pace === "live",
+    live: presence.state === "in_activity" && presence.room === room,
     onClose: back,
     onTalk: talk,
     onOpenActivity: (kind, from) => openRoom(room, from, duoActivityPath(duo.id, kind)),

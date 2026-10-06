@@ -76,6 +76,7 @@ async def connect(
 ) -> AsyncIterator[Socket]:
     """Opens a realtime connection to ``app`` with these cookies (a student's session)."""
     transport = ASGIWebSocketTransport(app=app)
+    ws: AsyncWebSocketSession
     async with (
         httpx.AsyncClient(
             transport=transport, base_url="http://testserver", cookies=cookies

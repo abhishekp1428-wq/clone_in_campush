@@ -1,6 +1,7 @@
-// Activity runs, as pure transitions on one Duo. Each activity follows the same
-// loop: start → both answer (the partner's side may arrive later) → reveal →
-// complete, which keeps a shared moment and may leave a conversation starter.
+// Activity runs from the server, merged into one Duo. The server decides every
+// answer, reveal and moment; this keeps the runs the viewer has been shown (the
+// higher version wins) and, as a run finishes, the words of its moment, the
+// conversation starter it suggests, and what it changes in the rooms.
 import {
   bingoMoment,
   bingoOverlap,
@@ -23,295 +24,86 @@ import {
   songSwapStarter,
   twoTruthsMoment,
   twoTruthsStarter,
-  type ChoiceGameKind,
-  type ChoiceRun,
+  type MomentText,
 } from "@/lib/activities";
 import { newId } from "@/lib/ids";
 import { movieById } from "@/lib/media";
-import type { PartnerAnswer, PartnerTwoTruths } from "@/services/duo/DuoPartnerService";
 import type {
-  CampusBingoRun,
-  CampusMemoryRun,
-  ChoiceRound,
+  ConversationStarter,
   Duo,
   DuoActivityRun,
-  FirstHangoutRun,
-  GuessMeRound,
-  GuessMeRun,
-  HangoutPicks,
-  MoviePickRound,
-  MoviePickRun,
-  OurQuestionsRun,
   QueueItem,
+  SharedMoment,
   SongSwapRun,
-  TwoTruthsRun,
 } from "@/types";
-import { roomOf, withMoment, withRun } from "./model";
+import { roomOf } from "./model";
 
-const base = (prefix: string, now: number) => ({
-  id: newId(prefix, now),
-  startedAt: now,
-  updatedAt: now,
-  completedAt: null,
-});
-
-function openRun<T extends DuoActivityRun>(
-  duo: Duo,
-  guard: (run: DuoActivityRun) => run is T,
-): T | undefined {
-  return duo.runs.find((run): run is T => guard(run) && run.status === "inProgress");
-}
-
-function findRun<T extends DuoActivityRun>(
-  duo: Duo,
-  runId: string,
-  guard: (run: DuoActivityRun) => run is T,
-): T | undefined {
-  return duo.runs.find((run): run is T => run.id === runId && guard(run));
-}
-
-// ----------------------------------------------- This or That / Would You Rather
-
-const isChoiceRun =
-  (kind: ChoiceGameKind) =>
-  (run: DuoActivityRun): run is ChoiceRun =>
-    run.kind === kind;
-
-/** Starts a This or That / Would You Rather session, or resumes the open one. */
-export function startChoice(
-  duo: Duo,
-  kind: ChoiceGameKind,
-  questionIds: string[],
-  now: number,
-): { duo: Duo; runId: string } {
-  const open = openRun(duo, isChoiceRun(kind));
-  if (open) return { duo, runId: open.id };
-  const run: ChoiceRun =
-    kind === "this_or_that"
-      ? { kind, ...base("tt", now), status: "inProgress", questionIds, rounds: [] }
-      : { kind, ...base("wyr", now), status: "inProgress", questionIds, rounds: [] };
-  return { duo: withRun(duo, run, now), runId: run.id };
-}
-
-/** Records one answer (with the partner's); the last one completes the session. */
-export function answerChoice(
-  duo: Duo,
-  kind: ChoiceGameKind,
-  runId: string,
-  round: ChoiceRound,
-  partnerName: string,
-  now: number,
-): Duo {
-  const run = findRun(duo, runId, isChoiceRun(kind));
-  if (!run || run.status !== "inProgress") return duo;
-  if (run.rounds.some((r) => r.questionId === round.questionId)) return duo;
-  const rounds = [...run.rounds, round];
-  const done = rounds.length >= run.questionIds.length;
-  const updated: ChoiceRun = {
-    ...run,
-    rounds,
-    updatedAt: now,
-    status: done ? "completed" : "inProgress",
-    completedAt: done ? now : null,
-  };
-  let next = withRun(duo, updated, now);
-  if (done) {
-    const same = updated.rounds.some((r) => r.mine === r.theirs);
-    // A session with nothing in common is still worth keeping if it's the first.
-    const firstOfKind = !duo.runs.some((r) => r.kind === kind && r.status === "completed");
-    if (same || firstOfKind) {
-      next = withMoment(next, { room: "games", type: kind, runId, ...choiceMoment(updated) }, now);
+/** The words of a finished run's moment, as the viewer reads them. */
+export function momentText(duo: Duo, run: DuoActivityRun, partnerName: string): MomentText | null {
+  switch (run.kind) {
+    case "this_or_that":
+    case "would_you_rather":
+      return choiceMoment(run);
+    case "two_truths":
+      return twoTruthsMoment(run, partnerName);
+    case "guess_me":
+      return guessMeMoment(run, partnerName);
+    case "our_questions": {
+      const question = ourQuestion(run.questionId);
+      if (!question) return null;
+      const before = duo.runs.filter(
+        (other) =>
+          other.kind === "our_questions" &&
+          other.id !== run.id &&
+          other.status === "completed" &&
+          (other.completedAt ?? 0) < (run.completedAt ?? 0),
+      ).length;
+      return ourQuestionsMoment(question, before);
     }
-    next = { ...next, starter: choiceStarter(updated, partnerName) };
+    case "campus_memory": {
+      const question = campusMemoryPrompt(run.questionId);
+      return question ? campusMemoryMoment(question) : null;
+    }
+    case "first_hangout":
+      return run.mine && run.theirs ? hangoutMoment(hangoutOverlap(run.mine, run.theirs)) : null;
+    case "campus_bingo":
+      return bingoMoment(bingoOverlap(run));
+    case "song_swap":
+      return songSwapMoment(run, partnerName);
+    case "movie_pick": {
+      const movie = movieById(run.chosenId);
+      return movie ? moviePickedMoment(movie, run.together === true) : null;
+    }
   }
-  return next;
 }
 
-// -------------------------------------------------------------- Two Truths
-
-const isTwoTruths = (run: DuoActivityRun): run is TwoTruthsRun => run.kind === "two_truths";
-
-export function startTwoTruths(
-  duo: Duo,
-  truths: PartnerTwoTruths,
-  now: number,
-): { duo: Duo; runId: string } {
-  const open = openRun(duo, isTwoTruths);
-  if (open) return { duo, runId: open.id };
-  const run: TwoTruthsRun = {
-    kind: "two_truths",
-    ...base("2t", now),
-    status: "inProgress",
-    statements: truths.statements,
-    lieIndex: truths.lieIndex,
-    guess: null,
-  };
-  return { duo: withRun(duo, run, now), runId: run.id };
-}
-
-export function guessTwoTruths(
-  duo: Duo,
-  runId: string,
-  guess: number,
-  partnerName: string,
-  now: number,
-): Duo {
-  const run = findRun(duo, runId, isTwoTruths);
-  if (!run || run.status !== "inProgress") return duo;
-  const updated: TwoTruthsRun = { ...run, guess, status: "completed", completedAt: now, updatedAt: now };
-  const next = withMoment(
-    withRun(duo, updated, now),
-    { room: "games", type: "two_truths", runId, ...twoTruthsMoment(updated, partnerName) },
-    now,
-  );
-  return { ...next, starter: twoTruthsStarter(updated) };
-}
-
-// ----------------------------------------------------------------- Guess Me
-
-const isGuessMe = (run: DuoActivityRun): run is GuessMeRun => run.kind === "guess_me";
-
-export function startGuessMe(
-  duo: Duo,
-  questionIds: string[],
-  now: number,
-): { duo: Duo; runId: string } {
-  const open = openRun(duo, isGuessMe);
-  if (open) return { duo, runId: open.id };
-  const run: GuessMeRun = {
-    kind: "guess_me",
-    ...base("gm", now),
-    status: "inProgress",
-    questionIds,
-    rounds: [],
-  };
-  return { duo: withRun(duo, run, now), runId: run.id };
-}
-
-export function answerGuessMe(
-  duo: Duo,
-  runId: string,
-  round: GuessMeRound,
-  partnerName: string,
-  now: number,
-): Duo {
-  const run = findRun(duo, runId, isGuessMe);
-  if (!run || run.status !== "inProgress") return duo;
-  if (run.rounds.some((r) => r.questionId === round.questionId)) return duo;
-  const rounds = [...run.rounds, round];
-  const done = rounds.length >= run.questionIds.length;
-  const updated: GuessMeRun = {
-    ...run,
-    rounds,
-    updatedAt: now,
-    status: done ? "completed" : "inProgress",
-    completedAt: done ? now : null,
-  };
-  let next = withRun(duo, updated, now);
-  if (done) {
-    next = withMoment(
-      next,
-      { room: "games", type: "guess_me", runId, ...guessMeMoment(updated, partnerName) },
-      now,
-    );
-    next = { ...next, starter: guessMeStarter(updated, partnerName) };
+/** The opener a finished run suggests (never sent on its own). */
+export function starterFor(run: DuoActivityRun, partnerName: string): ConversationStarter | null {
+  switch (run.kind) {
+    case "this_or_that":
+    case "would_you_rather":
+      return choiceStarter(run, partnerName);
+    case "two_truths":
+      return twoTruthsStarter(run, partnerName);
+    case "guess_me":
+      return guessMeStarter(run, partnerName);
+    case "our_questions": {
+      const question = ourQuestion(run.questionId);
+      return question ? ourQuestionsStarter(question) : null;
+    }
+    case "campus_memory": {
+      const question = campusMemoryPrompt(run.questionId);
+      return question ? campusMemoryStarter(question) : null;
+    }
+    case "first_hangout":
+      return run.mine && run.theirs ? hangoutStarter(hangoutOverlap(run.mine, run.theirs)) : null;
+    case "campus_bingo":
+      return bingoStarter(bingoOverlap(run));
+    case "song_swap":
+      return songSwapStarter(run);
+    case "movie_pick":
+      return null;
   }
-  return next;
-}
-
-// ------------------------------------------------ Answers the partner may send later
-
-function timing<T>(partner: PartnerAnswer<T>, now: number) {
-  const later = partner.delayMs > 0;
-  return {
-    status: later ? ("waitingForPartner" as const) : ("readyToReveal" as const),
-    partnerDueAt: later ? now + partner.delayMs : null,
-    partnerAnsweredAt: later ? null : now,
-  };
-}
-
-export function lockOurQuestion(
-  duo: Duo,
-  questionId: string,
-  mine: string,
-  partner: PartnerAnswer<string>,
-  now: number,
-): { duo: Duo; runId: string } {
-  const run: OurQuestionsRun = {
-    kind: "our_questions",
-    ...base("oq", now),
-    ...timing(partner, now),
-    questionId,
-    mine,
-    theirs: partner.value,
-  };
-  return { duo: withRun(duo, run, now), runId: run.id };
-}
-
-export function lockCampusMemory(
-  duo: Duo,
-  questionId: string,
-  mine: string,
-  partner: PartnerAnswer<string>,
-  now: number,
-): { duo: Duo; runId: string } {
-  const run: CampusMemoryRun = {
-    kind: "campus_memory",
-    ...base("cm", now),
-    ...timing(partner, now),
-    questionId,
-    mine,
-    theirs: partner.value,
-  };
-  return { duo: withRun(duo, run, now), runId: run.id };
-}
-
-export function lockHangout(
-  duo: Duo,
-  mine: HangoutPicks,
-  partner: PartnerAnswer<HangoutPicks>,
-  now: number,
-): { duo: Duo; runId: string } {
-  const run: FirstHangoutRun = {
-    kind: "first_hangout",
-    ...base("fh", now),
-    ...timing(partner, now),
-    mine,
-    theirs: partner.value,
-  };
-  return { duo: withRun(duo, run, now), runId: run.id };
-}
-
-export function lockBingo(
-  duo: Duo,
-  mine: string[],
-  partner: PartnerAnswer<string[]>,
-  now: number,
-): { duo: Duo; runId: string } {
-  const run: CampusBingoRun = {
-    kind: "campus_bingo",
-    ...base("bg", now),
-    ...timing(partner, now),
-    mine,
-    theirs: partner.value,
-  };
-  return { duo: withRun(duo, run, now), runId: run.id };
-}
-
-export function lockSongSwap(
-  duo: Duo,
-  mine: string,
-  partner: PartnerAnswer<string>,
-  now: number,
-): { duo: Duo; runId: string } {
-  const run: SongSwapRun = {
-    kind: "song_swap",
-    ...base("ss", now),
-    ...timing(partner, now),
-    mine,
-    theirs: partner.value,
-  };
-  return { duo: withRun(duo, run, now), runId: run.id };
 }
 
 /** Both songs of a swap join the queue: yours for them, theirs for you. */
@@ -326,134 +118,91 @@ function queueSwap(duo: Duo, run: SongSwapRun, now: number): Duo {
   add(run.mine, "me");
   add(run.theirs, "them");
   if (additions.length === 0) return duo;
-  const queue = [...duo.music.queue, ...additions];
   return {
     ...duo,
     music: {
       ...duo.music,
-      queue,
+      queue: [...duo.music.queue, ...additions],
       currentItemId: duo.music.currentItemId ?? additions[0]?.id ?? null,
     },
   };
 }
 
-/** Reveals both answers, completing the run; keeps the moment and a starter. */
-export function reveal(duo: Duo, runId: string, now: number, partnerName: string): Duo {
-  const run = duo.runs.find((r) => r.id === runId);
-  if (!run || run.status !== "readyToReveal") return duo;
-  const done = { status: "completed" as const, completedAt: now, updatedAt: now };
-  const room = roomOf(run.kind);
-
-  switch (run.kind) {
-    case "our_questions": {
-      const question = ourQuestion(run.questionId);
-      const answeredBefore = duo.runs.filter(
-        (r) => r.kind === "our_questions" && r.status === "completed",
-      ).length;
-      let next = withRun(duo, { ...run, ...done }, now);
-      if (question) {
-        next = withMoment(
-          next,
-          { room, type: run.kind, runId, ...ourQuestionsMoment(question, answeredBefore) },
-          now,
-        );
-        next = { ...next, starter: ourQuestionsStarter(question) };
-      }
-      return next;
-    }
-    case "campus_memory": {
-      const question = campusMemoryPrompt(run.questionId);
-      let next = withRun(duo, { ...run, ...done }, now);
-      if (question) {
-        next = withMoment(next, { room, type: run.kind, runId, ...campusMemoryMoment(question) }, now);
-        next = { ...next, starter: campusMemoryStarter(question) };
-      }
-      return next;
-    }
-    case "first_hangout": {
-      if (!run.theirs) return duo;
-      const overlap = hangoutOverlap(run.mine, run.theirs);
-      const next = withMoment(
-        withRun(duo, { ...run, ...done }, now),
-        { room, type: run.kind, runId, ...hangoutMoment(overlap) },
-        now,
-      );
-      return { ...next, starter: hangoutStarter(overlap) };
-    }
-    case "campus_bingo": {
-      const completed: CampusBingoRun = { ...run, ...done };
-      const shared = bingoOverlap(completed);
-      let next = withRun(duo, completed, now);
-      next = withMoment(next, { room, type: run.kind, runId, ...bingoMoment(shared) }, now);
-      return { ...next, starter: bingoStarter(shared) ?? next.starter };
-    }
-    case "song_swap": {
-      const completed: SongSwapRun = { ...run, ...done };
-      let next = queueSwap(withRun(duo, completed, now), completed, now);
-      next = withMoment(
-        next,
-        { room, type: run.kind, runId, ...songSwapMoment(completed, partnerName) },
-        now,
-      );
-      return { ...next, starter: songSwapStarter(completed) ?? next.starter };
-    }
-    default:
-      return duo;
+/** What a finished run changes in the rooms (the first time this device learns of it). */
+function roomEffects(duo: Duo, run: DuoActivityRun, now: number): Duo {
+  if (run.kind === "song_swap") return queueSwap(duo, run, now);
+  if (run.kind === "movie_pick" && run.chosenId) {
+    return { ...duo, movie: { ...duo.movie, movieId: run.chosenId, positionMs: 0, sceneDiscussed: false } };
   }
+  return duo;
 }
 
-/** Pins a revealed first-hangout plan to the top of the Duo. */
-export function savePlan(duo: Duo, runId: string): Duo {
-  return duo.savedPlanRunId === runId ? duo : { ...duo, savedPlanRunId: runId };
-}
-
-// ------------------------------------------------------ What should we watch?
-
-const isMoviePick = (run: DuoActivityRun): run is MoviePickRun => run.kind === "movie_pick";
-
-function chooseMovieOn(duo: Duo, run: MoviePickRun, movieId: string, together: boolean, now: number): Duo {
-  const completed: MoviePickRun = { ...run, chosenId: movieId, status: "completed", completedAt: now, updatedAt: now };
-  let next = withRun(duo, completed, now);
-  next = {
-    ...next,
-    movie: { ...next.movie, movieId, positionMs: 0, sceneDiscussed: false },
+/**
+ * One run as the server showed it (a response, or a live event). An older copy
+ * than the one kept is ignored. When the viewer sees a run finish, it leaves the
+ * moment's words (keyed by the server's moment), its starter, and its effect on
+ * the rooms.
+ */
+export function withServerRun(duo: Duo, run: DuoActivityRun, partnerName: string, now: number): Duo {
+  const existing = duo.runs.find((known) => known.id === run.id);
+  if (existing && existing.version > run.version) return duo;
+  let next: Duo = {
+    ...duo,
+    runs: existing ? duo.runs.map((known) => (known.id === run.id ? run : known)) : [...duo.runs, run],
+    lastActivityAt: Math.max(duo.lastActivityAt, run.updatedAt),
   };
-  const movie = movieById(movieId);
-  if (movie) {
-    next = withMoment(
-      next,
-      { room: "movie", type: "movie_pick", runId: run.id, ...moviePickedMoment(movie, together) },
-      now,
-    );
+  if (run.kind === "first_hangout") {
+    if (run.saved) next = { ...next, savedPlanRunId: run.id };
+    else if (next.savedPlanRunId === run.id) next = { ...next, savedPlanRunId: null };
+  }
+  if (run.status !== "completed") return next;
+
+  const firstSight = run.moment !== null && !duo.moments.some((moment) => moment.runId === run.id);
+  if (run.moment && firstSight) {
+    const text = momentText(next, run, partnerName);
+    if (text) {
+      const moment: SharedMoment = {
+        id: run.moment.id,
+        room: roomOf(run.kind),
+        type: run.kind,
+        runId: run.id,
+        createdAt: run.moment.createdAt,
+        ...text,
+      };
+      next = { ...next, moments: [...next.moments, moment] };
+    }
+    next = roomEffects(next, run, now);
+  }
+  // A starter only for a finish the viewer witnessed (not for old runs loaded later).
+  if (existing && existing.status !== "completed") {
+    next = { ...next, starter: starterFor(run, partnerName) ?? next.starter };
   }
   return next;
 }
 
-/**
- * Records one round of picks. Both picks stay on screen for the reveal; the
- * film is only set when the two of you settle on it (`chooseMovie`).
- */
-export function addMoviePickRound(
+/** The Duo's runs as the server listed them (when the Duo opens). */
+export function withServerRuns(
   duo: Duo,
-  round: MoviePickRound,
-  now: number,
-): { duo: Duo; runId: string } {
-  const open = openRun(duo, isMoviePick);
-  const run: MoviePickRun = open
-    ? { ...open, rounds: [...open.rounds, round], updatedAt: now }
-    : { kind: "movie_pick", ...base("mp", now), status: "inProgress", rounds: [round], chosenId: null };
-  return { duo: withRun(duo, run, now), runId: run.id };
-}
-
-/** Settles on a film: the one you both picked, or the one you chose together. */
-export function chooseMovie(
-  duo: Duo,
-  runId: string,
-  movieId: string,
-  together: boolean,
+  runs: readonly DuoActivityRun[],
+  partnerName: string,
   now: number,
 ): Duo {
-  const run = findRun(duo, runId, isMoviePick);
-  if (!run || run.status !== "inProgress") return duo;
-  return chooseMovieOn(duo, run, movieId, together, now);
+  // Oldest first, so a moment's words can count the runs before it.
+  return [...runs]
+    .sort((a, b) => a.updatedAt - b.updatedAt)
+    .reduce((next, run) => withServerRun(next, run, partnerName, now), duo);
+}
+
+/** The run of `kind` the viewer is playing: the open one, else the newest. */
+export function currentRun<K extends DuoActivityRun["kind"]>(
+  duo: Duo,
+  kind: K,
+): Extract<DuoActivityRun, { kind: K }> | undefined {
+  const runs = duo.runs.filter(
+    (run): run is Extract<DuoActivityRun, { kind: K }> => run.kind === kind,
+  );
+  return (
+    runs.find((run) => run.status !== "completed") ??
+    [...runs].sort((a, b) => b.updatedAt - a.updatedAt)[0]
+  );
 }

@@ -14,7 +14,7 @@ export interface ActivityScreenProps {
   partner: DuoParticipant;
   me: DuoParticipant;
   presence: DuoPresence;
-  /** The partner answers within seconds (rather than later). */
+  /** The other person is in this activity's room right now (the server's presence). */
   live: boolean;
   /** Back to the Duo. */
   onClose: () => void;

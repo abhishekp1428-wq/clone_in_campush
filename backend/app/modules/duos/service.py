@@ -25,6 +25,7 @@ from app.core.errors import AppError, gone, not_found
 from app.core.rate_limit import Limit
 from app.db.enums import MatchStatus
 from app.db.models import DuoMember, Match
+from app.modules.activities import summary as activity_summary
 from app.modules.chat.summary import summaries
 from app.modules.discovery.service import Viewer, cards, partner_rows, traits_of
 from app.modules.discovery.shared_context import shared_signals
@@ -84,6 +85,8 @@ async def snapshot(
         partner=built[0],
         me=DuoMemberState.of(member),
         conversation=conversation,
+        activity=(await activity_summary.summaries(db, [match]))[match.id],
+        saved_plan_run_id=await activity_summary.saved_plan(db, match.id),
     )
 
 
