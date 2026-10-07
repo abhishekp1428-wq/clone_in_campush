@@ -4,11 +4,10 @@ import type { MusicTrack } from "@/types";
 export type { PlayerSnapshot };
 
 /**
- * What the Music Room plays with. The UI only knows tracks and these controls;
- * a real provider (with its own licensing and sign-in) would implement the same
- * interface. Playback is local to this device: the Duo's shared state (queue,
- * current track, reactions) lives in the Duo, and a real-time build would sync
- * play/pause through DuoSync.
+ * What the Music Room plays with on this device. The UI only knows tracks and
+ * these controls; a licensed provider would implement the same interface. What
+ * plays, and when (the queue, the song, play/pause/seek), is the Duo's on the
+ * server; useSharedPlayback keeps this player with it.
  */
 export interface MusicPlayer {
   getSnapshot(): PlayerSnapshot;

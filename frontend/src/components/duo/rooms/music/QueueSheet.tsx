@@ -79,7 +79,7 @@ export function QueueSheet({
               const track = musicService.track(item.trackId);
               if (!track) return null;
               const playing = item.id === currentItemId;
-              const person = item.addedBy === "me" ? me : partner;
+              const person = item.addedBy === "me" ? me : item.addedBy === "them" ? partner : null;
               return (
                 <li key={item.id}>
                   <button
@@ -101,8 +101,14 @@ export function QueueSheet({
                         {track.title}
                       </span>
                       <span className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
-                        <Portrait src={person.photo} label={person.name} size={16} className="ring-0" />
-                        added by {item.addedBy === "me" ? "you" : person.name}
+                        {person ? (
+                          <>
+                            <Portrait src={person.photo} label={person.name} size={16} className="ring-0" />
+                            added by {item.addedBy === "me" ? "you" : person.name}
+                          </>
+                        ) : (
+                          "a song to start you off"
+                        )}
                       </span>
                     </span>
                     <span className="shrink-0 text-[0.7rem] tabular-nums text-muted-foreground">

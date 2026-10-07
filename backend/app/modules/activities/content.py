@@ -3,7 +3,8 @@
 ``content.json`` is the app's ``frontend/src/data/duoActivities.json``, byte for
 byte (``tests/activities/test_content.py`` fails when they differ: edit the
 app's copy, then copy it here). The server reads only what it needs to pick
-questions and check answers; the words are the app's to show.
+questions and check answers; the words are the app's to show. Track and film
+ids come from the demo catalogue (``rooms/catalogue.py``).
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from app.db.enums import ActivityKind, SelectionCategory
+from app.modules.rooms.catalogue import CATALOGUE
 
 PACKAGE: Final = Path(__file__).with_name("content.json")
 
@@ -97,10 +99,10 @@ def load(path: Path = PACKAGE) -> Content:
             for step in raw["firstHangout"]["steps"]
         },
         bingo_items=_ids(raw["campusBingo"]["items"]),
-        track_ids=tuple(str(track) for track in raw["songSwap"]["trackIds"]),
+        track_ids=tuple(CATALOGUE.tracks),
         movie_options=int(raw["moviePick"]["options"]),
         movie_max_rounds=int(raw["moviePick"]["maxRounds"]),
-        movie_ids=tuple(str(movie) for movie in raw["moviePick"]["movieIds"]),
+        movie_ids=tuple(CATALOGUE.films),
     )
 
 

@@ -21,8 +21,6 @@ export interface Movie {
   /** The film's runtime as it would be listed, e.g. "1h 52m". */
   runtime: string;
   description: string;
-  /** Profile answers that make someone pick this one (the mock partner uses them). */
-  leans: readonly string[];
   poster: TrackArt;
   scene: MovieScene;
   /** Length of the demo screening. */

@@ -39,7 +39,7 @@ from sqlalchemy import or_, select
 
 from app.core.errors import AppError
 from app.core.logging import get_logger
-from app.db.enums import MatchStatus
+from app.db.enums import MatchStatus, MediaKind
 from app.db.models import Match
 from app.modules.auth.sessions import resolve_session, session_is_live
 from app.modules.colleges.service import membership_of
@@ -69,6 +69,7 @@ from app.modules.realtime.protocol import (
     TYPING_EVERY_SECONDS,
     DuoJoin,
     DuoLeave,
+    MediaCommandMessage,
     Ping,
     RoomEnter,
     RoomLeave,
@@ -76,6 +77,8 @@ from app.modules.realtime.protocol import (
     Visibility,
     event,
 )
+from app.modules.rooms import service as rooms_service
+from app.modules.rooms.schemas import MediaCommand
 
 log = get_logger(__name__)
 
@@ -264,6 +267,8 @@ class _Session:
             await self._enter(command.duo_id, command.room)
         elif isinstance(command, Typing):
             await self._typing(command.duo_id)
+        elif isinstance(command, MediaCommandMessage):
+            await self._media(command)
         elif isinstance(command, RoomLeave) and conn.room == (command.duo_id, command.room):
             conn.room = None
             await self._store_presence()
@@ -325,6 +330,40 @@ class _Session:
         with suppress(Exception):  # typing is best effort
             await to_duo(
                 self.redis, duo_id, event("typing", duoId=str(duo_id)), except_user=conn.user_id
+            )
+
+    async def _media(self, command: MediaCommandMessage) -> None:
+        """Shared playback, applied by the server; both members hear ``media:state``."""
+        conn = self.connection
+        if command.duo_id not in conn.duos:
+            conn.send(
+                event(
+                    "error",
+                    code="duo_not_joined",
+                    command="media:command",
+                    duoId=str(command.duo_id),
+                )
+            )
+            return
+        try:
+            async with self.app.state.db.session() as db:
+                await rooms_service.command(
+                    db,
+                    conn.user_id,
+                    command.duo_id,
+                    MediaKind(command.media),
+                    MediaCommand(
+                        action=command.action,
+                        position_ms=command.position_ms,
+                        item_id=command.item_id,
+                        from_item_id=command.from_item_id,
+                    ),
+                )
+        except AppError as error:
+            if error.status in (404, 410):
+                conn.leave_duo(command.duo_id)
+            conn.send(
+                event("error", code=error.code, command="media:command", duoId=str(command.duo_id))
             )
 
     # --- presence and checks ---------------------------------------------------------------------

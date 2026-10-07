@@ -20,6 +20,7 @@ from app.modules.meta.router import router as meta_router
 from app.modules.moderation.router import router as moderation_router
 from app.modules.profiles.router import router as profiles_router
 from app.modules.realtime.gateway import router as realtime_router
+from app.modules.rooms.router import router as rooms_router
 from app.modules.users.router import router as users_router
 from app.modules.verification.router import router as verification_router
 
@@ -40,6 +41,7 @@ def build_v1_router() -> APIRouter:
     router.include_router(duos_router)
     router.include_router(chat_router)
     router.include_router(activities_router)
+    router.include_router(rooms_router)
     router.include_router(moderation_router)
     router.include_router(realtime_router)
     return router

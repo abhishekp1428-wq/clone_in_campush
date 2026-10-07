@@ -23,6 +23,7 @@ import {
   profileService,
   realtime,
   resetConfessionsDemo,
+  roomsService,
   settingsService,
   type RealtimeStatus,
   type OwnProfile,
@@ -30,6 +31,14 @@ import {
 } from "@/services";
 import { describeError, isApiError, onUnauthorized } from "@/services/api";
 import { toRun } from "@/services/activities/HttpActivityService";
+import {
+  toInvitation,
+  toPlayback,
+  toQueueItem,
+  toSceneReactions,
+  toTrackReactions,
+} from "@/services/rooms/HttpRoomsService";
+import { wholeMs, type MediaCommand } from "@/services/rooms/RoomsService";
 import { toMessage } from "@/services/chat/HttpChatService";
 import {
   isMember,
@@ -55,6 +64,7 @@ import type {
   Message,
   MessageReactionEmoji,
   MusicReactionEmoji,
+  SceneReactionKind,
   LikeQuota,
   ProfileId,
   ProfilePhoto,
@@ -69,7 +79,6 @@ import {
 } from "./persistence";
 import {
   applyBlock,
-  applyDue,
   applyMarkMomentsSeen,
   applyMarkSeen,
   applyMute,
@@ -78,7 +87,6 @@ import {
   withServerDuo,
   findDuo,
   momentEvents,
-  nextDueAt,
   resetSocialState,
   updateDuo,
   updateDuoWith,
@@ -98,8 +106,8 @@ import {
   type SocialState,
 } from "./social";
 
-/** Small slack so a timer never fires a hair before its event is due. */
-const TIMER_SLACK_MS = 30;
+/** How often the time-based words on screen are refreshed (an invitation's age…). */
+const CLOCK_MS = 60_000;
 /** Longest a save may wait for idle time. */
 const SAVE_WITHIN_MS = 400;
 /** "Seen" reaches the server at most this often per Duo (the device shows it at once). */
@@ -111,6 +119,10 @@ function duoProfile(state: SocialState, duoId: DuoId): DiscoveryProfile | undefi
   const duo = findDuo(state, duoId);
   return duo ? profileCache.get(duo.profileId) : undefined;
 }
+
+/** The Duo ended (410 `duo_ended`), not some other thing that's gone (an expired invitation). */
+const duoHasEnded = (error: unknown): boolean =>
+  isApiError(error) && error.status === 410 && error.code === "duo_ended";
 
 /** The signed URLs of photos last an hour; the profile is re-read well within that. */
 const PROFILE_REFRESH_MS = 20 * 60 * 1000;
@@ -125,9 +137,9 @@ const NO_PHOTOS: readonly ProfilePhoto[] = [];
  * here. The student's profile and photos are the server's (GET /v1/profile/me);
  * until later phases move it too, their social state is kept in localStorage
  * under their server user id, so it is only ever loaded for that student. Social transitions live in
- * social.ts and state/duo/ as pure functions; this provider owns the clock that
- * expires invitations and publishes every Duo event on DuoSync. Nothing here acts
- * for the other person in a Duo: their side comes from the server.
+ * social.ts and state/duo/ as pure functions; this provider publishes every Duo
+ * event on DuoSync. Nothing here acts for the other person in a Duo: their side
+ * comes from the server.
  */
 export function AppProvider({ children }: { children: ReactNode }) {
   // Nothing is known until the server answers; signed-out state is never saved.
@@ -221,20 +233,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, [flushSave]);
 
-  // Invitations expire: apply whatever is due, then sleep until the next one.
+  // A minute clock for words that depend on the time ("an hour ago"…).
   const [clock, setClock] = useState(() => Date.now());
   useEffect(() => {
-    const now = Date.now();
-    const due = applyDue(socialRef.current, now);
-    commit(due.state, due.events);
-    const next = nextDueAt(socialRef.current, now);
-    if (next === null) return;
-    const timer = window.setTimeout(
-      () => setClock(Date.now()),
-      next - now + TIMER_SLACK_MS,
-    );
-    return () => window.clearTimeout(timer);
-  }, [social, clock, commit]);
+    const timer = window.setInterval(() => setClock(Date.now()), CLOCK_MS);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // ------------------------------------------------------------ session
 
@@ -861,7 +865,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   /** A run as the server showed it, merged into its Duo (the higher version wins). */
   const applyRun = useCallback(
     (duoId: DuoId, run: DuoActivityRun, events: DuoEvent[] = []) => {
-      commit(withActivityRun(socialRef.current, duoId, run, partnerNameOf(duoId), Date.now()), events);
+      commit(withActivityRun(socialRef.current, duoId, run, partnerNameOf(duoId)), events);
     },
     [commit, partnerNameOf],
   );
@@ -881,9 +885,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         applyRun(duoId, run, events(run));
         return run;
       } catch (error) {
-        if (isApiError(error) && error.status === 410) {
-          commit(applyUnmatch(socialRef.current, duoId, Date.now()));
-        }
+        if (duoHasEnded(error)) commit(applyUnmatch(socialRef.current, duoId, Date.now()));
         throw error;
       }
     },
@@ -898,7 +900,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     async (duoId: DuoId) => {
       const runs = await activityService.list(duoId, { limit: 100 });
       loadedActivities.current.add(duoId);
-      commit(withActivityRuns(socialRef.current, duoId, runs, partnerNameOf(duoId), Date.now()));
+      commit(withActivityRuns(socialRef.current, duoId, runs, partnerNameOf(duoId)));
     },
     [commit, partnerNameOf],
   );
@@ -955,12 +957,45 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [activityCall],
   );
 
-  const clearMovie = useCallback(
-    (duoId: DuoId) => onDuo(duoId, (duo) => rooms.clearMovie(duo)),
-    [onDuo],
+  // --------------------------------------------------------------- rooms
+
+  /**
+   * One call to the rooms on the server. A Duo that ended (410) ends here too;
+   * the failure reaches the screen.
+   */
+  const roomsCall = useCallback(
+    async <T,>(duoId: DuoId, call: () => Promise<T>): Promise<T> => {
+      try {
+        return await call();
+      } catch (error) {
+        if (duoHasEnded(error)) commit(applyUnmatch(socialRef.current, duoId, Date.now()));
+        throw error;
+      }
+    },
+    [commit],
   );
 
-  // --------------------------------------------------------------- rooms
+  // Duos whose rooms this app has loaded: re-read after a reconnect.
+  const loadedRooms = useRef(new Set<DuoId>());
+
+  /** Everything shared in a Duo's rooms, from the server (the Duo opened). */
+  const loadRooms = useCallback(
+    async (duoId: DuoId) => {
+      const loaded = await roomsCall(duoId, () => roomsService.rooms(duoId));
+      loadedRooms.current.add(duoId);
+      commit(updateDuo(socialRef.current, duoId, (duo) => rooms.withRooms(duo, loaded)));
+    },
+    [commit, roomsCall],
+  );
+
+  /** Where the music and film are, from the server, replacing what this device thought. */
+  const reloadMedia = useCallback(
+    async (duoId: DuoId) => {
+      const media = await roomsService.media(duoId);
+      commit(updateDuo(socialRef.current, duoId, (duo) => rooms.withMedia(duo, media, { force: true })));
+    },
+    [commit],
+  );
 
   /** The viewer is in a room: recorded here, and told to the other person (presence). */
   const enterRoom = useCallback(
@@ -968,10 +1003,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       realtime.enterRoom(duoId, room);
       onDuo(
         duoId,
-        (duo, _partner, now) => {
-          const next = rooms.enterRoom(duo, room, now);
-          return room === "music" ? rooms.ensureQueue(next, now) : next;
-        },
+        (duo, _partner, now) => rooms.enterRoom(duo, room, now),
         [{ type: "duo:joined", duoId, who: "me", room, at: Date.now() }],
       );
     },
@@ -986,47 +1018,132 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const playQueueItem = useCallback(
-    (duoId: DuoId, itemId: string) => onDuo(duoId, (duo) => rooms.playQueueItem(duo, itemId)),
-    [onDuo],
+  /**
+   * Play, pause, seek… for both of you. It shows here at once (the next version);
+   * the server's state follows, and wins. Over the live connection when it's
+   * open, else by REST. A command that fails puts back what the server says.
+   */
+  const mediaCommand = useCallback(
+    (duoId: DuoId, media: "music" | "movie", asked: MediaCommand) => {
+      const command = wholeMs(asked);
+      const now = Date.now();
+      commit(updateDuo(socialRef.current, duoId, (duo) => rooms.withCommand(duo, media, command, now)));
+      duoSync.publish(
+        command.action === "play" || command.action === "pause"
+          ? { type: command.action === "play" ? "duo:media_play" : "duo:media_pause", duoId, who: "me", media, at: now }
+          : { type: "duo:media_play", duoId, who: "me", media, at: now },
+      );
+      if (realtime.mediaCommand(duoId, media, command)) return;
+      roomsCall(duoId, () => roomsService.command(duoId, media, command)).then(
+        (states) => commit(updateDuo(socialRef.current, duoId, (duo) => rooms.withMedia(duo, states))),
+        () => {
+          reloadMedia(duoId).catch(() => undefined);
+        },
+      );
+    },
+    [commit, roomsCall, reloadMedia],
   );
 
   const addToQueue = useCallback(
-    (duoId: DuoId, trackId: string) =>
-      onDuo(duoId, (duo, _partner, now) => rooms.addToQueue(duo, trackId, now)),
-    [onDuo],
+    async (duoId: DuoId, trackId: string) => {
+      const item = await roomsCall(duoId, () => roomsService.addToQueue(duoId, trackId));
+      commit(updateDuo(socialRef.current, duoId, (duo) => rooms.withQueueItems(duo, [item])));
+    },
+    [commit, roomsCall],
   );
 
+  /** Reacts to a song (the same emoji again takes it back). */
   const reactToTrack = useCallback(
-    (duoId: DuoId, trackId: string, emoji: MusicReactionEmoji) => {
-      const now = Date.now();
-      onDuo(
-        duoId,
-        (duo) => rooms.reactToTrack(duo, trackId, emoji, now),
-        [{ type: "duo:reaction_added", duoId, who: "me", target: { kind: "track", trackId }, emoji, at: now }],
+    async (duoId: DuoId, trackId: string, emoji: MusicReactionEmoji) => {
+      const mine = findDuo(socialRef.current, duoId)?.music.reactions.find(
+        (reaction) => reaction.trackId === trackId && reaction.from === "me",
+      );
+      const next = mine?.emoji === emoji ? null : emoji;
+      if (next) {
+        duoSync.publish({
+          type: "duo:reaction_added",
+          duoId,
+          who: "me",
+          target: { kind: "track", trackId },
+          emoji: next,
+          at: Date.now(),
+        });
+      }
+      const result = await roomsCall(duoId, () => roomsService.reactToTrack(duoId, trackId, next));
+      commit(
+        updateDuo(socialRef.current, duoId, (duo) =>
+          rooms.withTrackReactions(duo, result.trackId, result.reactions, result.moment),
+        ),
       );
     },
-    [onDuo],
+    [commit, roomsCall],
   );
 
-  const saveMusicPosition = useCallback(
-    (duoId: DuoId, positionMs: number) =>
-      commit(updateDuo(socialRef.current, duoId, (duo) => rooms.saveMusicPosition(duo, positionMs))),
+  /** "That scene…" for the film being watched. */
+  const reactToScene = useCallback(
+    async (duoId: DuoId, movieId: string, reaction: SceneReactionKind) => {
+      duoSync.publish({
+        type: "duo:reaction_added",
+        duoId,
+        who: "me",
+        target: { kind: "scene", movieId },
+        emoji: "💬",
+        at: Date.now(),
+      });
+      const result = await roomsCall(duoId, () => roomsService.reactToScene(duoId, movieId, reaction));
+      commit(
+        updateDuo(socialRef.current, duoId, (duo) =>
+          rooms.withSceneReactions(duo, result.movieId, result.reactions, result.moment),
+        ),
+      );
+    },
+    [commit, roomsCall],
+  );
+
+  const setSubtitles = useCallback(
+    (duoId: DuoId, on: boolean) => commit(updateDuo(socialRef.current, duoId, (duo) => rooms.setSubtitles(duo, on))),
     [commit],
   );
 
-  /** The viewer played or paused (the other person follows along once Phase 15 syncs playback). */
-  const mediaChanged = useCallback(
-    (duoId: DuoId, media: "music" | "movie", playing: boolean) => {
-      duoSync.publish({
-        type: playing ? "duo:media_play" : "duo:media_pause",
-        duoId,
-        who: "me",
-        media,
-        at: Date.now(),
-      });
+  // ---------------------------------------------------------- invitations
+
+  const sendInvitation = useCallback(
+    async (duoId: DuoId, room: DuoRoomId, activity: ActivityKind | null) => {
+      const invitation = await roomsCall(duoId, () => roomsService.invite(duoId, room, activity));
+      commit(updateDuo(socialRef.current, duoId, (duo) => rooms.withInvitation(duo, invitation)), [
+        { type: "duo:invitation", duoId, who: "me", invitationId: invitation.id, room, status: invitation.status, at: Date.now() },
+      ]);
     },
-    [],
+    [commit, roomsCall],
+  );
+
+  const respondToInvitation = useCallback(
+    async (duoId: DuoId, invitationId: string, accept: boolean) => {
+      const invitation = await roomsCall(duoId, () => roomsService.respond(duoId, invitationId, accept));
+      commit(updateDuo(socialRef.current, duoId, (duo) => rooms.withInvitation(duo, invitation)), [
+        {
+          type: "duo:invitation",
+          duoId,
+          who: "me",
+          invitationId,
+          room: invitation.room,
+          status: invitation.status,
+          at: Date.now(),
+        },
+      ]);
+    },
+    [commit, roomsCall],
+  );
+
+  /** The viewer has seen an invitation from the other person (they see "Waiting for…"). */
+  const seeInvitation = useCallback(
+    (duoId: DuoId, invitationId: string) => {
+      roomsService.seen(duoId, invitationId).then(
+        (invitation) => commit(updateDuo(socialRef.current, duoId, (duo) => rooms.withInvitation(duo, invitation))),
+        () => undefined, // seeing it again later says so then
+      );
+    },
+    [commit],
   );
 
   // ------------------------------------------------------------ realtime
@@ -1066,6 +1183,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
               refreshMatches().catch(() => undefined);
               for (const duoId of loadedChats.current) openConversation(duoId).catch(() => undefined);
               for (const duoId of loadedActivities.current) loadActivities(duoId).catch(() => undefined);
+              for (const duoId of loadedRooms.current) loadRooms(duoId).catch(() => undefined);
             }
             return;
           case "message:new": {
@@ -1118,6 +1236,73 @@ export function AppProvider({ children }: { children: ReactNode }) {
             );
             return;
           }
+          case "invitation:new":
+          case "invitation:updated": {
+            const invitation = toInvitation(event.invitation);
+            commit(
+              updateDuo(socialRef.current, event.duoId, (duo) => rooms.withInvitation(duo, invitation)),
+              invitation.from === "them"
+                ? [{ type: "duo:invitation", duoId: event.duoId, who: "them", invitationId: invitation.id, room: invitation.room, status: invitation.status, at: Date.parse(event.at) }]
+                : [],
+            );
+            return;
+          }
+          case "queue:added":
+            commit(
+              updateDuo(socialRef.current, event.duoId, (duo) =>
+                rooms.withQueueItems(duo, event.items.map(toQueueItem)),
+              ),
+            );
+            return;
+          case "track:reaction": {
+            const result = toTrackReactions(event);
+            const before = findDuo(socialRef.current, event.duoId)?.music.reactions.find(
+              (reaction) => reaction.trackId === result.trackId && reaction.from === "them",
+            );
+            const theirs = result.reactions.find((reaction) => reaction.from === "them");
+            commit(
+              updateDuo(socialRef.current, event.duoId, (duo) =>
+                rooms.withTrackReactions(duo, result.trackId, result.reactions, result.moment),
+              ),
+              theirs && theirs.emoji !== before?.emoji
+                ? [{ type: "duo:reaction_added", duoId: event.duoId, who: "them", target: { kind: "track", trackId: result.trackId }, emoji: theirs.emoji, at: theirs.at }]
+                : [],
+            );
+            return;
+          }
+          case "scene:reaction": {
+            const result = toSceneReactions(event);
+            const before = findDuo(socialRef.current, event.duoId)?.movie.sceneReactions.some(
+              (reaction) => reaction.movieId === result.movieId && reaction.from === "them",
+            );
+            const theirs = result.reactions.find((reaction) => reaction.from === "them");
+            commit(
+              updateDuo(socialRef.current, event.duoId, (duo) =>
+                rooms.withSceneReactions(duo, result.movieId, result.reactions, result.moment),
+              ),
+              theirs && !before
+                ? [{ type: "duo:reaction_added", duoId: event.duoId, who: "them", target: { kind: "scene", movieId: result.movieId }, emoji: "💬", at: theirs.at }]
+                : [],
+            );
+            return;
+          }
+          case "media:state": {
+            const playback = toPlayback(event.state);
+            commit(
+              updateDuo(socialRef.current, event.duoId, (duo) =>
+                event.state.media === "music"
+                  ? rooms.withMusicPlayback(duo, event.state.itemId ?? null, playback)
+                  : rooms.withMoviePlayback(duo, event.state.movieId ?? null, playback),
+              ),
+            );
+            return;
+          }
+          case "error":
+            // A play/pause the server refused: show what it says instead.
+            if (event.command === "media:command" && event.duoId) {
+              reloadMedia(event.duoId).catch(() => undefined);
+            }
+            return;
           case "activity:answered":
           case "activity:ready": {
             // No answer comes with these: re-read the run as the viewer may see it.
@@ -1163,7 +1348,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             return;
         }
       }),
-    [commit, refreshMatches, enterSession, openConversation, setTyping, applyRun, loadActivities],
+    [commit, refreshMatches, enterSession, openConversation, setTyping, applyRun, loadActivities, loadRooms, reloadMedia],
   );
 
   // The server closed the connection saying "sign in": check with a REST call.
@@ -1183,69 +1368,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return realtimeStatus === "reconnecting" ? { ...known, reconnecting: true } : known;
     },
     [presence, realtimeStatus],
-  );
-
-  const saveMoviePosition = useCallback(
-    (duoId: DuoId, positionMs: number) =>
-      commit(updateDuo(socialRef.current, duoId, (duo) => rooms.saveMoviePosition(duo, positionMs))),
-    [commit],
-  );
-
-  const setSubtitles = useCallback(
-    (duoId: DuoId, on: boolean) => commit(updateDuo(socialRef.current, duoId, (duo) => rooms.setSubtitles(duo, on))),
-    [commit],
-  );
-
-  const discussScene = useCallback(
-    (duoId: DuoId, movieId: string) => {
-      const now = Date.now();
-      onDuo(duoId, (duo) => rooms.discussScene(duo, movieId), [
-        { type: "duo:reaction_added", duoId, who: "me", target: { kind: "scene", movieId }, emoji: "💬", at: now },
-      ]);
-    },
-    [onDuo],
-  );
-
-  // ---------------------------------------------------------- invitations
-
-  const sendInvitation = useCallback(
-    (duoId: DuoId, room: DuoRoomId, activity: ActivityKind | null) =>
-      withPartner(
-        duoId,
-        (duo, _partner, now) => {
-          const result = rooms.sendInvitation(duo, room, activity, now);
-          return { duo: result.duo, value: result.invitationId };
-        },
-        (invitationId, now) => [
-          { type: "duo:invitation", duoId, who: "me", invitationId, room, status: "sent", at: now },
-        ],
-      ),
-    [withPartner],
-  );
-
-  const respondToInvitation = useCallback(
-    (duoId: DuoId, invitationId: string, accept: boolean) => {
-      const invitation = findDuo(socialRef.current, duoId)?.invitations.find((inv) => inv.id === invitationId);
-      const now = Date.now();
-      onDuo(
-        duoId,
-        (duo) => rooms.respondToInvitation(duo, invitationId, accept, now),
-        invitation
-          ? [
-              {
-                type: "duo:invitation",
-                duoId,
-                who: "me",
-                invitationId,
-                room: invitation.room,
-                status: accept ? "accepted" : "declined",
-                at: now,
-              },
-            ]
-          : [],
-      );
-    },
-    [onDuo],
   );
 
   const setFlag = useCallback(
@@ -1311,19 +1433,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       savePlan,
       nextMovieRound,
       chooseMovie,
-      clearMovie,
+      loadRooms,
       enterRoom,
       leaveRoom,
-      playQueueItem,
+      mediaCommand,
       addToQueue,
       reactToTrack,
-      saveMusicPosition,
-      mediaChanged,
-      saveMoviePosition,
+      reactToScene,
       setSubtitles,
-      discussScene,
       sendInvitation,
       respondToInvitation,
+      seeInvitation,
       flags: social.flags,
       setFlag,
     }),
@@ -1377,19 +1497,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       savePlan,
       nextMovieRound,
       chooseMovie,
-      clearMovie,
+      loadRooms,
       enterRoom,
       leaveRoom,
-      playQueueItem,
+      mediaCommand,
       addToQueue,
       reactToTrack,
-      saveMusicPosition,
-      mediaChanged,
-      saveMoviePosition,
+      reactToScene,
       setSubtitles,
-      discussScene,
       sendInvitation,
       respondToInvitation,
+      seeInvitation,
       setFlag,
     ],
   );

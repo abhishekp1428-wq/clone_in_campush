@@ -317,7 +317,8 @@ export type MusicReactionEmoji = "♥" | "✨" | "😂" | "🔥";
 export interface QueueItem {
   id: string;
   trackId: string;
-  addedBy: Participant;
+  /** Null: one of the songs every Duo's queue starts with. */
+  addedBy: Participant | null;
   addedAt: number;
 }
 
@@ -328,29 +329,48 @@ export interface TrackReaction {
   at: number;
 }
 
-/** The Music Room, as it's left between visits. Playback itself isn't stored. */
+/** What someone said about a film's big moment ("That scene…"). */
+export type SceneReactionKind = "good" | "unexpected" | "talk";
+
+export interface SceneReaction {
+  movieId: string;
+  from: Participant;
+  reaction: SceneReactionKind;
+  at: number;
+}
+
+/**
+ * Where the Duo's music or film is, as the server last said: both members play
+ * from it. While `playing`, the position moves on from `positionMs` at `at`
+ * (this device's clock, corrected for the server's). Of two, the higher
+ * `version` is newer.
+ */
+export interface SharedPlayback {
+  playing: boolean;
+  positionMs: number;
+  at: number;
+  version: number;
+  /** Who last changed it; null before anyone has. */
+  by: Participant | null;
+}
+
+/** The Music Room: the shared queue, reactions and playback (the server's). */
 export interface DuoMusicState {
   queue: QueueItem[];
   /** The queue item that plays (or would play) now. */
   currentItemId: string | null;
-  positionMs: number;
   reactions: TrackReaction[];
-  /** Whether the partner is listening along right now (real once the server syncs
-   * playback; until then never set). */
-  partnerListening: boolean;
+  playback: SharedPlayback;
 }
 
-/** The Movie Room, as it's left between visits. */
+/** The Movie Room: the film you chose and its shared playback (the server's). */
 export interface DuoMovieState {
-  /** The movie you picked together, once agreed. */
+  /** The film you picked together, once agreed. */
   movieId: string | null;
-  positionMs: number;
+  playback: SharedPlayback;
+  /** This device's own choice. */
   subtitles: boolean;
-  /** Whether the partner is watching along right now (real once the server syncs
-   * playback; until then never set). */
-  partnerWatching: boolean;
-  /** The "That scene…" discussion has been had for this movie. */
-  sceneDiscussed: boolean;
+  sceneReactions: SceneReaction[];
 }
 
 // ------------------------------------------------------------- invitations

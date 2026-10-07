@@ -38,10 +38,14 @@ export default function Privacy() {
           never before.
         </p>
         <p>
-          Two things are still saved only in this browser, on this device, for now: the rest of
-          what happens inside your Duos (rooms, invitations and the moments shown there) and your
-          confessions. Logging in on another phone brings everything else back but not those, and
-          clearing this browser's site data erases them.
+          What you share in a Duo's rooms is kept on the server too, for the two of you: your
+          invitations, the music queue and your reactions to songs, the film you chose and where
+          you are in it, and "That scene…".
+        </p>
+        <p>
+          Two things are still saved only in this browser, on this device, for now: the list of
+          moments on your Duo's home and your confessions. Logging in on another phone brings
+          everything else back but not those, and clearing this browser's site data erases them.
         </p>
       </DocSection>
 

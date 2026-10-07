@@ -8,10 +8,10 @@ export interface ScreeningSnapshot {
 }
 
 /**
- * What the Movie Room watches with. The prototype's "screenings" are animated
- * demo scenes with a synthesised score; a real provider would implement the
- * same controls. Shared state (the chosen film, position, subtitles) lives in
- * the Duo, and a real-time build would sync play/pause/seek through DuoSync.
+ * What the Movie Room watches with on this device. The "screenings" are
+ * animated demo scenes with a synthesised score; a licensed provider would
+ * implement the same controls. The chosen film and play/pause/seek are the
+ * Duo's on the server; useSharedPlayback keeps this player with them.
  */
 export interface ScreeningPlayer {
   getSnapshot(): ScreeningSnapshot;

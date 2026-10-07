@@ -23,7 +23,7 @@ import { useRun } from "./useRun";
 
 /** "Pick a song for each other": choose one, they choose one, both join the queue. */
 export function SongSwap({ duo, partner, me, presence, live, onClose }: ActivityScreenProps) {
-  const { revealRun, playQueueItem } = useApp();
+  const { revealRun, mediaCommand } = useApp();
   const navigate = useNavigate();
   const { run, error, busy, answer, act, restart } = useRun(duo, "song_swap");
   const [stage, setStage] = useState<"pick" | "countdown" | "revealed">("pick");
@@ -59,7 +59,7 @@ export function SongSwap({ duo, partner, me, presence, live, onClose }: Activity
     const theirs = trackById(run.theirs);
     const playTheirs = () => {
       const item = duo.music.queue.find((entry) => entry.trackId === run.theirs);
-      if (item) playQueueItem(duo.id, item.id);
+      if (item) mediaCommand(duo.id, "music", { action: "select", itemId: item.id });
       navigate(duoRoomPath(duo.id, "music"), { state: CAN_GO_BACK });
     };
     return shell(

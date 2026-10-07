@@ -28,6 +28,12 @@ the owner's confirmation before production.**
 - **D6, reports (Phase 11).** A report made inside a Duo is a `duo` report.
   Its case points at the Duo, whose content Phase 16 keeps while the case is
   open.
+- **D5, music and films (Phase 15).** No licensed provider. Spotify's policy
+  rules out streaming in a commercial app; TMDB needs a commercial agreement
+  and provides no playback; YouTube's player rules allow a visible embedded
+  player only (`docs/production/phase-15/PROVIDER_RESEARCH.md`). The demo
+  catalogue is one package the app and the server share, and the queue,
+  reactions, the film and play/pause/seek are all synced through the server.
 - **Non-members get 404 (Phase 11).** Phase 0 said 403 for a Duo the student
   isn't in. The codebase answers 404 for other people's resources, which
   doesn't reveal that the Duo exists, and Phase 11 follows that.

@@ -11,6 +11,7 @@
 //   re-read from REST by whoever listens to `ready`.
 import type { RunDto } from "@/services/activities/HttpActivityService";
 import type { components } from "@/services/api/schema.gen";
+import type { MediaCommand } from "@/services/rooms/RoomsService";
 import type {
   ActivityKind,
   DuoId,
@@ -71,7 +72,17 @@ export type ServerEvent =
       duoId: DuoId;
       run: RunDto;
       at: string;
-    };
+    }
+  | {
+      type: "invitation:new" | "invitation:updated";
+      duoId: DuoId;
+      invitation: components["schemas"]["InvitationOut"];
+      at: string;
+    }
+  | { type: "queue:added"; duoId: DuoId; items: components["schemas"]["QueueItemOut"][]; at: string }
+  | ({ type: "track:reaction"; duoId: DuoId; at: string } & components["schemas"]["TrackReactionsOut"])
+  | ({ type: "scene:reaction"; duoId: DuoId; at: string } & components["schemas"]["SceneReactionsOut"])
+  | { type: "media:state"; duoId: DuoId; state: components["schemas"]["MediaStateOut"]; at: string };
 
 type Command =
   | { type: "ping" }
@@ -80,7 +91,8 @@ type Command =
   | { type: "duo:leave"; duoId: DuoId }
   | { type: "room:enter"; duoId: DuoId; room: DuoRoomId }
   | { type: "room:leave"; duoId: DuoId; room: DuoRoomId }
-  | { type: "typing"; duoId: DuoId };
+  | { type: "typing"; duoId: DuoId }
+  | ({ type: "media:command"; duoId: DuoId; media: "music" | "movie" } & MediaCommand);
 
 export const PING_MS = 25_000;
 /** "Typing" is said at most this often per Duo (the server drops anything more). */
@@ -117,6 +129,12 @@ const SERVER_EVENTS: ReadonlySet<string> = new Set([
   "activity:revealed",
   "activity:completed",
   "activity:updated",
+  "invitation:new",
+  "invitation:updated",
+  "queue:added",
+  "track:reaction",
+  "scene:reaction",
+  "media:state",
 ]);
 
 function isServerEvent(value: unknown): value is ServerEvent {
@@ -227,6 +245,16 @@ export class RealtimeClient {
     this.send({ type: "typing", duoId });
   }
 
+  /**
+   * Play, pause, seek… for both members, over the open connection (the fastest
+   * way). Returns false when there's no open connection to the Duo: send it by
+   * REST instead.
+   */
+  mediaCommand(duoId: DuoId, media: "music" | "movie", command: MediaCommand): boolean {
+    if (!this.duos.has(duoId)) return false;
+    return this.send({ type: "media:command", duoId, media, ...command });
+  }
+
   setVisible(visible: boolean): void {
     if (this.visible === visible) return;
     this.visible = visible;
@@ -290,10 +318,12 @@ export class RealtimeClient {
     this.reconnectTimer = setTimeout(() => this.connect("reconnecting"), Math.round(base * jitter));
   }
 
-  private send(command: Command): void {
+  private send(command: Command): boolean {
     if (this.socket && this.socket.readyState === WebSocket.OPEN && this.currentStatus === "open") {
       this.socket.send(JSON.stringify(command));
+      return true;
     }
+    return false;
   }
 
   private teardown(): void {

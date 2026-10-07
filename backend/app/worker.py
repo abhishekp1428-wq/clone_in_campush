@@ -1,4 +1,5 @@
-"""The background workers as their own process: photo processing and outbox delivery.
+"""The background workers as their own process: photo processing, outbox delivery
+and housekeeping (invitations expiring).
 
     python -m app.worker
 
@@ -20,6 +21,7 @@ from app.core.config import load_settings
 from app.core.crypto import FieldCipher
 from app.core.logging import configure_logging
 from app.db.database import Database
+from app.infra.jobs import build_housekeeper
 from app.infra.outbox import OutboxDispatcher
 from app.infra.redis import RedisProvider
 from app.infra.storage import ObjectStorage
@@ -47,9 +49,12 @@ async def main() -> int:
         dispatcher, redis.client, database, FieldCipher(settings.field_keyring)
     )
 
+    housekeeper = build_housekeeper(database)
+
     def stop() -> None:
         processor.stop()
         dispatcher.stop()
+        housekeeper.stop()
 
     loop = asyncio.get_running_loop()
     for signum in (signal.SIGTERM, signal.SIGINT):
@@ -57,7 +62,7 @@ async def main() -> int:
         with suppress(NotImplementedError, RuntimeError):
             loop.add_signal_handler(signum, stop)
     try:
-        await asyncio.gather(processor.run(), dispatcher.run())
+        await asyncio.gather(processor.run(), dispatcher.run(), housekeeper.run())
     finally:
         await redis.close()
         await database.dispose()

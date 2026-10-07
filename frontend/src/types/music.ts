@@ -35,8 +35,6 @@ export interface MusicTrack {
   durationMs: number;
   /** One word for the feel, e.g. "Dreamy". */
   mood: string;
-  /** Profile answers that make someone like this track (the mock partner uses them). */
-  leans: readonly string[];
   art: TrackArt;
   synth: TrackSynth;
 }

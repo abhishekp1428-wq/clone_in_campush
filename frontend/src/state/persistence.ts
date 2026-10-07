@@ -105,14 +105,18 @@ export function parseAppState(stored: unknown): PersistedAppState {
 }
 
 export function saveAppState(userId: string, state: PersistedAppState): void {
-  // The conversation and the activities are the server's (and private): never
-  // written to the device. The mark says nothing saved here was simulated.
+  // The conversation, the activities and the rooms are the server's (and
+  // private): never written to the device, except its own choice of subtitles.
+  // The mark says nothing saved here was simulated.
   const duos = state.social.duos.map((duo) => ({
     ...duo,
     messages: [],
     conversation: undefined,
     runs: [],
     activity: undefined,
+    music: undefined,
+    movie: { subtitles: duo.movie.subtitles },
+    invitations: [],
     [SEALED_DUO]: true,
   }));
   writeStoredJson(stateKey(userId), { ...state, social: { ...state.social, duos } });

@@ -3,8 +3,11 @@ import { SynthPlayer } from "@/services/audio/SynthPlayer";
 import type { MusicTrack } from "@/types";
 import type { MusicPlayer, MusicService } from "./MusicService";
 
-/** Demo catalogue, synthesised in the browser: nothing licensed, nothing streamed. */
-export class MockMusicService implements MusicService {
+/**
+ * The demo catalogue (data/demoCatalogue.json, the same package the server
+ * reads), synthesised in the browser: nothing licensed, nothing streamed.
+ */
+export class DemoMusicService implements MusicService {
   readonly player: MusicPlayer = new SynthPlayer(1);
   readonly sourceLabel = "Demo track · made in your browser";
 

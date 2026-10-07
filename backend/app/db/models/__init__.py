@@ -16,6 +16,13 @@ from app.db.models.moderation import ModerationAction, ModerationCase
 from app.db.models.outbox import OutboxEvent
 from app.db.models.private import OnboardingDraft, PrivateRedFlag
 from app.db.models.profiles import Profile, ProfilePrompt, ProfileSelection
+from app.db.models.rooms import (
+    DuoInvitation,
+    DuoMediaState,
+    DuoQueueItem,
+    DuoSceneReaction,
+    DuoTrackReaction,
+)
 from app.db.models.settings import UserSettings
 from app.db.models.verification import LivenessSession
 
@@ -30,9 +37,14 @@ __all__ = [
     "CollegeMembership",
     "CollegeVerification",
     "DiscoveryPreference",
+    "DuoInvitation",
+    "DuoMediaState",
     "DuoMember",
     "DuoMessage",
     "DuoMoment",
+    "DuoQueueItem",
+    "DuoSceneReaction",
+    "DuoTrackReaction",
     "Entitlement",
     "IdempotencyKey",
     "Like",

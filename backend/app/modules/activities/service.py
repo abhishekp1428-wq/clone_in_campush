@@ -39,9 +39,11 @@ from app.infra.outbox import emit
 from app.modules.activities import rules
 from app.modules.activities.content import CONTENT
 from app.modules.activities.schemas import AnswerIn, RunOut, RunsPage
+from app.modules.duos import moments
 from app.modules.duos.lifecycle import partner_of
 from app.modules.duos.service import member_duo
 from app.modules.profiles import catalog
+from app.modules.rooms import media, music
 
 log = get_logger(__name__)
 
@@ -286,18 +288,25 @@ async def _open_run(
 
 async def _keep_moment(db: AsyncSession, run: ActivityRun, now: datetime) -> None:
     """The run's moment, unless it already has one (one per source)."""
-    await db.execute(
-        insert(DuoMoment)
-        .values(
-            id=uuid.uuid4(),
-            match_id=run.match_id,
-            kind=MomentKind(run.kind.value),
-            source_key=f"run:{run.id}",
-            run_id=run.id,
-            created_at=now,
-        )
-        .on_conflict_do_nothing(index_elements=[DuoMoment.match_id, DuoMoment.source_key])
+    await moments.keep(
+        db, run.match_id, MomentKind(run.kind.value), f"run:{run.id}", run_id=run.id, now=now
     )
+
+
+async def _room_effects(
+    db: AsyncSession, cipher: FieldCipher, run: ActivityRun, members: Sequence[uuid.UUID]
+) -> None:
+    """What a finished run changes in the shared rooms, in the same transaction:
+    both songs of a swap join the Duo's queue, each added by its picker."""
+    if run.kind is not ActivityKind.SONG_SWAP:
+        return
+    answers = (await _answers(db, cipher, [run.id]))[run.id]
+    picks = [
+        (str(answers[(member, "pick")]["trackId"]), member)
+        for member in members
+        if (member, "pick") in answers
+    ]
+    await music.add_tracks(db, run.match_id, picks)
 
 
 async def _first_of_kind(db: AsyncSession, run: ActivityRun) -> bool:
@@ -403,6 +412,7 @@ async def reveal(
         run.completed_at = now
         _touch(run, now)
         await _keep_moment(db, run, now)
+        await _room_effects(db, cipher, run, (viewer, partner))
         emit(db, ACTIVITY_CHANGED, _changed(run, "revealed", viewer))
     await db.commit()
     await db.refresh(run)
@@ -517,6 +527,8 @@ async def choose_movie(
         run.outcome = {"movieId": movie_id, "together": together}
         _touch(run, now)
         await _keep_moment(db, run, now)
+        # The Movie Room cues the film, for both.
+        await media.set_movie(db, match.id, movie_id, viewer)
         emit(db, ACTIVITY_CHANGED, _changed(run, "completed", viewer))
     await db.commit()
     await db.refresh(run)

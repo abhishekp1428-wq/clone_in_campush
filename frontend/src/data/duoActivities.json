@@ -634,32 +634,8 @@
       }
     ]
   },
-  "songSwap": {
-    "trackIds": [
-      "trk-midnight-drive",
-      "trk-chai-2am",
-      "trk-library-rain",
-      "trk-sunset-steps",
-      "trk-canteen-radio",
-      "trk-orion-roof",
-      "trk-first-bench",
-      "trk-fest-lights",
-      "trk-seven-rains",
-      "trk-long-walk",
-      "trk-code-compiles",
-      "trk-goodnight-hostel"
-    ]
-  },
   "moviePick": {
     "options": 4,
-    "maxRounds": 5,
-    "movieIds": [
-      "mov-long-weekend",
-      "mov-monsoon-letters",
-      "mov-lab-four",
-      "mov-twelve-stars",
-      "mov-tide-tea",
-      "mov-fest-night"
-    ]
+    "maxRounds": 5
   }
 }

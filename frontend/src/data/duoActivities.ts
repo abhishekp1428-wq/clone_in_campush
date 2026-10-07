@@ -145,10 +145,7 @@ export const CAMPUS_BINGO: readonly BingoItem[] = content.campusBingo.items;
 /** Campus Memories: prompts only people from the same campus can really answer. */
 export const CAMPUS_MEMORY_PROMPTS: readonly OurQuestion[] = content.campusMemory.questions;
 
-// ------------------------------------------------------- Music and movie rooms
+// ------------------------------------------------------------ Movie room
 
-/** Songs a Song Swap may pick, and films a movie pick may offer (the demo catalogue's ids). */
-export const SONG_SWAP_TRACK_IDS: readonly string[] = content.songSwap.trackIds;
-export const MOVIE_PICK_MOVIE_IDS: readonly string[] = content.moviePick.movieIds;
 /** Most rounds of "What should we watch?" before you choose together. */
 export const MOVIE_PICK_MAX_ROUNDS = content.moviePick.maxRounds;

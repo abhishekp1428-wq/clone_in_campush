@@ -10,16 +10,20 @@ import {
   VolumeX,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useDuoContext } from "@/components/duo/duoContext";
+import { useToast } from "@/components/ui/use-toast";
 import { useDuoEvents } from "@/hooks/useDuoEvents";
 import { useScreening } from "@/hooks/useMediaPlayers";
 import { whenSettled } from "@/lib/idle";
 import { MOVIE_PICK_MAX_ROUNDS } from "@/data/duoActivities";
 import { formatDuration, movieById } from "@/lib/media";
+import { positionNow } from "@/lib/playback";
 import { EASE_OUT_QUINT, SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { movieService, musicService } from "@/services";
+import { describeError } from "@/services/api";
 import { useApp } from "@/state/useApp";
-import type { Movie } from "@/types";
+import type { Movie, SceneReactionKind } from "@/types";
 import {
   ActivityLoading,
   ActivityProblem,
@@ -35,8 +39,12 @@ import { Screening } from "./Screening";
 
 const REACTIONS = ["😂", "❤️", "😮"] as const;
 const FLOAT_MS = 1600;
-/** How often the screening position is written back to the Duo (ms). */
-const SAVE_EVERY_MS = 5000;
+/** "That scene…": what each choice says (the server keeps the key). */
+const SCENE_CHOICES: readonly { label: string; reaction: SceneReactionKind }[] = [
+  { label: "That was good", reaction: "good" },
+  { label: "Didn't expect that", reaction: "unexpected" },
+  { label: "I need to talk about this", reaction: "talk" },
+];
 /** How long the room's entrance takes; the score warms up after it (ms). */
 const PREPARE_AFTER_MS = 900;
 
@@ -289,26 +297,28 @@ function Watch({
   onTalk,
 }: ActivityScreenProps & { movie: Movie }) {
   const app = useApp();
+  const { toast } = useToast();
+  const { playback } = useDuoContext();
   const player = movieService.player;
   const snapshot = useScreening();
-  const [elapsed, setElapsed] = useState(duo.movie.positionMs);
+  const shared = duo.movie.playback;
+  const listening = playback.listening.movie;
+  const [elapsed, setElapsed] = useState(() => positionNow(shared, movie.screeningMs));
   const [floats, setFloats] = useState<Float[]>([]);
   const [scenePrompt, setScenePrompt] = useState(false);
   const progress = useMotionValue(0);
   const scrubRef = useRef<HTMLDivElement>(null);
-  const positionRef = useRef(duo.movie.positionMs);
-  const playing = snapshot.playing && snapshot.movieId === movie.id;
+  const playing = listening && snapshot.playing && snapshot.movieId === movie.id;
+  const scene = duo.movie.sceneReactions.filter((reaction) => reaction.movieId === movie.id);
+  const sceneSaid = scene.some((reaction) => reaction.from === "me");
+  const sceneShared = sceneSaid && scene.some((reaction) => reaction.from === "them");
+  const partnerHere = presence.state === "in_activity" && presence.room === "movie";
 
   const float = (emoji: string, mine: boolean) => {
     const id = Date.now() + Math.random();
     setFloats((current) => [...current, { id, emoji, mine }]);
     window.setTimeout(() => setFloats((current) => current.filter((item) => item.id !== id)), FLOAT_MS);
   };
-
-  // Cue the screening; it only starts on a tap, and the music pauses for it.
-  useEffect(() => {
-    if (player.getSnapshot().movieId !== movie.id) player.load(movie, positionRef.current);
-  }, [movie, player]);
 
   // Warm the score up once the room has arrived, so play doesn't wait for the
   // audio device; let it go again on the way out.
@@ -320,20 +330,21 @@ function Watch({
     };
   }, [player]);
 
-  // The clock: subtitles and "that scene" ride the position.
+  // The clock: subtitles and "that scene" ride the position (this device's while
+  // it plays along, else the Duo's).
   useEffect(() => {
+    const where = () => (listening ? player.position() : positionNow(shared, movie.screeningMs));
     let frame = 0;
     const tick = () => {
-      const position = player.position();
-      progress.set(Math.min(1, position / movie.screeningMs));
+      progress.set(Math.min(1, where() / movie.screeningMs));
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     const clock = window.setInterval(() => {
-      const position = player.position();
+      const position = where();
       setElapsed(position);
       if (!playing) return;
-      if (!duo.movie.sceneDiscussed && position >= movie.moment.atMs && position < movie.moment.atMs + 12000) {
+      if (!sceneSaid && position >= movie.moment.atMs && position < movie.moment.atMs + 12000) {
         setScenePrompt(true);
       }
     }, 400);
@@ -341,21 +352,7 @@ function Watch({
       cancelAnimationFrame(frame);
       window.clearInterval(clock);
     };
-  }, [player, movie, progress, playing, duo.movie.sceneDiscussed]);
-
-  // Keep the Duo's position roughly up to date.
-  useEffect(() => {
-    if (!playing) return;
-    const save = () => {
-      positionRef.current = player.position();
-      app.saveMoviePosition(duo.id, positionRef.current);
-    };
-    const timer = window.setInterval(save, SAVE_EVERY_MS);
-    return () => {
-      window.clearInterval(timer);
-      save();
-    };
-  }, [playing, player, app, duo.id]);
+  }, [player, movie, progress, playing, sceneSaid, listening, shared]);
 
   useDuoEvents(duo.id, (event) => {
     if (event.type === "duo:reaction_added" && event.who === "them" && event.target.kind === "scene") {
@@ -365,27 +362,32 @@ function Watch({
 
   const toggle = async () => {
     if (playing) {
+      const at = player.position();
       player.pause();
-      app.saveMoviePosition(duo.id, player.position());
-      app.mediaChanged(duo.id, "movie", false);
+      app.mediaCommand(duo.id, "movie", { action: "pause", positionMs: at });
       return;
     }
-    // One thing at a time: the Music Room stops when a screening starts.
+    // One thing at a time: the music stops on this device when a screening starts.
     musicService.player.pause();
-    if (player.getSnapshot().movieId !== movie.id) player.load(movie, positionRef.current);
+    const at = positionNow(shared, movie.screeningMs);
+    playback.listen("movie");
+    if (player.getSnapshot().movieId !== movie.id || Math.abs(player.position() - at) > 1500) {
+      player.load(movie, at);
+    }
     await player.play();
-    app.mediaChanged(duo.id, "movie", true);
+    // Already playing for the other person: this only joins in.
+    if (!shared.playing) app.mediaCommand(duo.id, "movie", { action: "play", positionMs: at });
   };
 
   const scrub = (clientX: number) => {
     const box = scrubRef.current?.getBoundingClientRect();
     if (!box) return;
     const ratio = Math.max(0, Math.min(1, (clientX - box.left) / box.width));
-    const target = ratio * movie.screeningMs;
-    player.seek(target);
+    const target = Math.round(ratio * movie.screeningMs);
+    if (listening) player.seek(target);
     progress.set(ratio);
     setElapsed(target);
-    positionRef.current = target;
+    app.mediaCommand(duo.id, "movie", { action: "seek", positionMs: target });
   };
 
   const subtitle = duo.movie.subtitles
@@ -399,8 +401,12 @@ function Watch({
       exit="back"
       partner={{ person: partner, presence }}
       onClose={() => {
-        player.pause();
-        app.saveMoviePosition(duo.id, player.position());
+        // Stepping out pauses the screening for both: you watch it together.
+        if (playing) {
+          const at = player.position();
+          player.pause();
+          app.mediaCommand(duo.id, "movie", { action: "pause", positionMs: at });
+        }
         onClose();
       }}
     >
@@ -512,7 +518,11 @@ function Watch({
         <span className="ml-auto flex shrink-0 items-center gap-1.5 text-[0.7rem] text-white/60">
           <Portrait src={me.photo} label="You" size={20} className="ring-1" />
           <Portrait src={partner.photo} label={partner.name} size={20} className="-ml-2.5 ring-1" />
-          {duo.movie.partnerWatching ? "Watching together" : `You · ${partner.name}`}
+          {partnerHere && shared.playing
+            ? "Watching together"
+            : shared.playing && shared.by === "them" && !listening
+              ? `${partner.name} is watching · tap play to join`
+              : `You · ${partner.name}`}
         </span>
       </div>
 
@@ -541,7 +551,7 @@ function Watch({
           type="button"
           onClick={() => {
             player.pause();
-            app.clearMovie(duo.id);
+            app.mediaCommand(duo.id, "movie", { action: "clear" });
           }}
           className="ml-auto min-h-11 rounded-full px-3 text-xs font-semibold text-white/70 ring-1 ring-white/20 transition hover:bg-white/10"
         >
@@ -551,7 +561,7 @@ function Watch({
 
       {/* "That scene…": one prompt, at the moment worth talking about. */}
       <AnimatePresence>
-        {scenePrompt && !duo.movie.sceneDiscussed && (
+        {scenePrompt && !sceneSaid && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -560,13 +570,17 @@ function Watch({
           >
             <p className="font-display text-[1.15rem]">That scene…</p>
             <div className="mt-2.5 flex flex-wrap gap-2">
-              {["That was good", "Didn't expect that", "I need to talk about this"].map((label) => (
+              {SCENE_CHOICES.map(({ label, reaction }) => (
                 <button
                   key={label}
                   type="button"
                   onClick={() => {
                     float("💬", true);
-                    app.discussScene(duo.id, movie.id);
+                    app
+                      .reactToScene(duo.id, movie.id, reaction)
+                      .catch((error: unknown) =>
+                        toast({ title: "Couldn't save that", description: describeError(error) }),
+                      );
                     setScenePrompt(false);
                   }}
                   className="min-h-10 rounded-full bg-muted px-3.5 text-[0.82rem] font-medium transition hover:bg-accent"
@@ -579,13 +593,14 @@ function Watch({
         )}
       </AnimatePresence>
 
-      {duo.movie.sceneDiscussed && (
+      {sceneSaid && (
         <button
           type="button"
           onClick={onTalk}
           className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-white/10 text-sm font-semibold text-white ring-1 ring-white/20 transition hover:bg-white/15"
         >
-          <MessageCircle className="h-4 w-4" aria-hidden /> Talk about that scene
+          <MessageCircle className="h-4 w-4" aria-hidden />{" "}
+          {sceneShared ? "You both reacted to that. Talk about it" : "Talk about that scene"}
         </button>
       )}
       <div className="pb-2" />

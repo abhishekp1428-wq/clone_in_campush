@@ -1,4 +1,5 @@
 import { useOutletContext } from "react-router-dom";
+import type { SharedPlaybackControls } from "@/hooks/useSharedPlayback";
 import type { SharedSignal } from "@/lib/sharedContext";
 import type {
   DiscoveryProfile,
@@ -19,6 +20,8 @@ export interface DuoContext {
   partner: DuoParticipant;
   me: DuoParticipant;
   presence: DuoPresence;
+  /** Whether this device plays along with the Duo's music and film. */
+  playback: SharedPlaybackControls;
   /** Opens a room with the card-to-room transition, from the tapped element. */
   openRoom: (room: DuoRoomId, from?: HTMLElement | null, path?: string) => void;
 }

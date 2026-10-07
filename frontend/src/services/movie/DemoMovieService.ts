@@ -120,7 +120,7 @@ class DemoScreeningPlayer implements ScreeningPlayer {
 }
 
 /** Demo catalogue of fictional films with locally drawn screenings. */
-export class MockMovieService implements MovieService {
+export class DemoMovieService implements MovieService {
   readonly player: ScreeningPlayer = new DemoScreeningPlayer();
   readonly sourceLabel = "Demo screening · drawn in your browser";
 

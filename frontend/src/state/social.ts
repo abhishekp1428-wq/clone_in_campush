@@ -27,7 +27,6 @@ import {
   EMPTY_MUSIC,
   newDuo,
 } from "./duo/model";
-import { dueForDuo, nextDueForDuo } from "./duo/scheduler";
 
 export interface SocialFlags {
   /** The plan step after onboarding is done (plans themselves are the server's). */
@@ -393,10 +392,9 @@ export function withActivityRuns(
   duoId: DuoId,
   runs: readonly DuoActivityRun[],
   partnerName: string,
-  now: number,
 ): SocialState {
   return updateDuo(state, duoId, (duo) =>
-    duo.status === "active" ? withServerRuns(duo, runs, partnerName, now) : duo,
+    duo.status === "active" ? withServerRuns(duo, runs, partnerName) : duo,
   );
 }
 
@@ -406,10 +404,9 @@ export function withActivityRun(
   duoId: DuoId,
   run: DuoActivityRun,
   partnerName: string,
-  now: number,
 ): SocialState {
   return updateDuo(state, duoId, (duo) =>
-    duo.status === "active" ? withServerRun(duo, run, partnerName, now) : duo,
+    duo.status === "active" ? withServerRun(duo, run, partnerName) : duo,
   );
 }
 
@@ -418,31 +415,6 @@ export function withSavedPlan(state: SocialState, duoId: DuoId, runId: string | 
   return updateDuo(state, duoId, (duo) =>
     duo.savedPlanRunId === runId ? duo : { ...duo, savedPlanRunId: runId },
   );
-}
-
-// ---------------------------------------------------------------- scheduler
-
-/** The earliest thing any Duo is waiting on (an invitation expiring), or null. */
-export function nextDueAt(state: SocialState, now: number): number | null {
-  let next: number | null = null;
-  for (const duo of state.duos) {
-    const due = nextDueForDuo(duo, now);
-    if (due !== null && (next === null || due < next)) next = due;
-  }
-  return next;
-}
-
-/** Applies everything due by `now` (invitations expiring). */
-export function applyDue(state: SocialState, now: number): { state: SocialState; events: DuoEvent[] } {
-  let changed = false;
-  const events: DuoEvent[] = [];
-  const duos = state.duos.map((duo) => {
-    const result = dueForDuo(duo, now);
-    if (result.duo !== duo) changed = true;
-    events.push(...result.events);
-    return result.duo;
-  });
-  return { state: changed ? { ...state, duos } : state, events };
 }
 
 /** `duo:moment_created` for every moment in `next` that `prev` didn't have. */

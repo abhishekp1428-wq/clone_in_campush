@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 
 from app.modules.activities.content import CONTENT, PACKAGE
+from app.modules.rooms.catalogue import CATALOGUE
 
 FRONTEND = Path(__file__).resolve().parents[3] / "frontend" / "src" / "data"
 
@@ -19,15 +19,10 @@ def test_the_servers_package_is_the_apps_byte_for_byte() -> None:
     )
 
 
-def _catalogue_ids(file: str, prefix: str) -> tuple[str, ...]:
-    source = (FRONTEND / file).read_text(encoding="utf-8")
-    return tuple(re.findall(rf'\bid: "({prefix}-[a-z0-9-]+)"', source))
-
-
-def test_song_swap_and_movie_pick_use_the_demo_catalogues_ids() -> None:
-    assert _catalogue_ids("music.ts", "trk") == CONTENT.track_ids
-    assert _catalogue_ids("movies.ts", "mov") == CONTENT.movie_ids
-    assert "MOVIE_PICK_OPTIONS = 4" in (FRONTEND / "movies.ts").read_text(encoding="utf-8")
+def test_song_swap_and_movie_pick_use_the_demo_catalogue() -> None:
+    assert CONTENT.track_ids == tuple(CATALOGUE.tracks)
+    assert CONTENT.movie_ids == tuple(CATALOGUE.films)
+    assert "MOVIE_PICK_OPTIONS" not in (FRONTEND / "movies.ts").read_text(encoding="utf-8")
     assert CONTENT.movie_options == 4
 
 

@@ -9,24 +9,9 @@
 // invitation replies. That history is cleared once, never shown or uploaded.
 import { ACTIVITIES, isActivityKind } from "@/config/activities";
 import { isRoomId } from "@/config/rooms";
-import type {
-  ActivityKind,
-  ConversationStarter,
-  Duo,
-  DuoInvitation,
-  DuoMovieState,
-  DuoMusicState,
-  DuoRoomId,
-  InvitationStatus,
-  MomentKind,
-  MusicReactionEmoji,
-  QueueItem,
-  SharedMoment,
-  TrackReaction,
-} from "@/types";
+import type { ActivityKind, ConversationStarter, Duo, DuoRoomId, MomentKind, SharedMoment } from "@/types";
 import {
   isFiniteNumber,
-  isOneOf,
   isRecord,
   isString,
   readBoolean,
@@ -40,15 +25,6 @@ import { EMPTY_ACTIVITY, EMPTY_CONVERSATION, EMPTY_MOVIE, EMPTY_MUSIC } from "@/
 
 /** Written on every Duo this build saves: nothing in it was simulated. */
 export const SEALED_DUO = "sealed";
-const PARTICIPANTS = ["me", "them"] as const;
-const MUSIC_REACTIONS: readonly MusicReactionEmoji[] = ["♥", "✨", "😂", "🔥"];
-const INVITATION_STATUSES: readonly InvitationStatus[] = [
-  "sent",
-  "pending",
-  "accepted",
-  "declined",
-  "expired",
-];
 
 const readRoom = (value: unknown): DuoRoomId | null =>
   isString(value) && isRoomId(value) ? value : null;
@@ -92,72 +68,10 @@ function parseMoment(value: unknown): SharedMoment | null {
   };
 }
 
-// ------------------------------------------------------------ music & movie
+// ------------------------------------------------------------ the movie
 
-function parseQueueItem(value: unknown): QueueItem | null {
-  if (!isRecord(value) || !isString(value.id) || !isString(value.trackId)) return null;
-  return {
-    id: value.id,
-    trackId: value.trackId,
-    addedBy: readOneOf(value.addedBy, PARTICIPANTS, "me"),
-    addedAt: readNumber(value.addedAt, 0),
-  };
-}
-
-function parseTrackReaction(value: unknown): TrackReaction | null {
-  if (
-    !isRecord(value) ||
-    !isString(value.trackId) ||
-    !isOneOf(value.from, PARTICIPANTS) ||
-    !isOneOf(value.emoji, MUSIC_REACTIONS)
-  ) {
-    return null;
-  }
-  return { trackId: value.trackId, from: value.from, emoji: value.emoji, at: readNumber(value.at, 0) };
-}
-
-function parseMusic(value: unknown): DuoMusicState {
-  const record = isRecord(value) ? value : {};
-  const queue = readList(record.queue, parseQueueItem);
-  const current = isString(record.currentItemId) ? record.currentItemId : null;
-  return {
-    queue,
-    currentItemId: queue.some((item) => item.id === current) ? current : (queue[0]?.id ?? null),
-    positionMs: Math.max(0, readNumber(record.positionMs, 0)),
-    reactions: readList(record.reactions, parseTrackReaction),
-    // Nobody is listening along after a reload: playback never resumes by itself.
-    partnerListening: false,
-  };
-}
-
-function parseMovie(value: unknown): DuoMovieState {
-  const record = isRecord(value) ? value : {};
-  return {
-    movieId: isString(record.movieId) ? record.movieId : null,
-    positionMs: Math.max(0, readNumber(record.positionMs, 0)),
-    subtitles: readBoolean(record.subtitles, true),
-    partnerWatching: false,
-    sceneDiscussed: readBoolean(record.sceneDiscussed, false),
-  };
-}
-
-// ------------------------------------------------------------- invitations
-
-function parseInvitation(value: unknown): DuoInvitation | null {
-  if (!isRecord(value) || !isString(value.id) || !isOneOf(value.from, PARTICIPANTS)) return null;
-  const room = readRoom(value.room);
-  if (!room) return null;
-  const createdAt = readNumber(value.createdAt, 0);
-  return {
-    id: value.id,
-    from: value.from,
-    room,
-    activity: readKind(value.activity),
-    createdAt,
-    status: readOneOf(value.status, INVITATION_STATUSES, "expired"),
-    respondedAt: readNullableNumber(value.respondedAt),
-    expiresAt: readNumber(value.expiresAt, createdAt),
-  };
+function readSubtitles(value: unknown): boolean {
+  return readBoolean(isRecord(value) ? value.subtitles : undefined, true);
 }
 
 function parseRoomVisits(value: unknown): Partial<Record<DuoRoomId, number>> {
@@ -197,9 +111,11 @@ export function parseDuo(value: unknown): Duo | null {
     moments: sealed ? readList(value.moments, parseMoment) : [],
     starter: sealed ? parseStarter(value.starter) : null,
     savedPlanRunId: sealed && isString(value.savedPlanRunId) ? value.savedPlanRunId : null,
-    music: sealed ? parseMusic(value.music) : EMPTY_MUSIC,
-    movie: sealed ? parseMovie(value.movie) : EMPTY_MOVIE,
-    invitations: sealed ? readList(value.invitations, parseInvitation) : [],
+    // The rooms are the server's (Phase 15): they load with the Duo. Only this
+    // device's own choice of subtitles is kept.
+    music: EMPTY_MUSIC,
+    movie: { ...EMPTY_MOVIE, subtitles: readSubtitles(value.movie) },
+    invitations: [],
     roomVisits: parseRoomVisits(value.roomVisits),
   };
 }

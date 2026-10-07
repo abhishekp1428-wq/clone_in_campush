@@ -52,13 +52,13 @@ const revealed = (overrides: Partial<OurQuestionsRun> = {}) =>
 
 describe("server runs in a Duo", () => {
   it("keeps the newest version of a run and ignores an older copy", () => {
-    const next = withServerRun(withServerRun(duo(), revealed(), "Aarushi", T0), written(), "Aarushi", T0);
+    const next = withServerRun(withServerRun(duo(), revealed(), "Aarushi"), written(), "Aarushi");
     expect(next.runs).toHaveLength(1);
     expect(next.runs[0]?.status).toBe("completed");
   });
 
   it("words the server's moment when a run finishes, once, and suggests an opener only for a finish it saw", () => {
-    const watched = withServerRun(withServerRun(duo(), written(), "Aarushi", T0), revealed(), "Aarushi", T0);
+    const watched = withServerRun(withServerRun(duo(), written(), "Aarushi"), revealed(), "Aarushi");
     expect(watched.moments).toEqual([
       expect.objectContaining({
         id: "moment-server-1",
@@ -70,10 +70,10 @@ describe("server runs in a Duo", () => {
     ]);
     expect(watched.starter?.context).toContain("You both answered");
     // The same run again (a live event after the response) adds nothing.
-    expect(withServerRun(watched, revealed(), "Aarushi", T0).moments).toHaveLength(1);
+    expect(withServerRun(watched, revealed(), "Aarushi").moments).toHaveLength(1);
 
     // A run already finished when the Duo loads: its moment, but no opener.
-    const loaded = withServerRuns(duo(), [revealed()], "Aarushi", T0);
+    const loaded = withServerRuns(duo(), [revealed()], "Aarushi");
     expect(loaded.moments).toHaveLength(1);
     expect(loaded.starter).toBeNull();
   });
@@ -90,10 +90,10 @@ describe("server runs in a Duo", () => {
       sealed: [],
       partnerAnswered: [],
     };
-    expect(withServerRun(duo(), game, "Aarushi", T0).moments).toEqual([]);
+    expect(withServerRun(duo(), game, "Aarushi").moments).toEqual([]);
   });
 
-  it("puts both songs of a swap in the queue, and a chosen film in the Movie Room", () => {
+  it("words a finished swap or film pick, and leaves the rooms to the server", () => {
     const swap: SongSwapRun = {
       ...base,
       id: "run-ss",
@@ -105,11 +105,10 @@ describe("server runs in a Duo", () => {
       partnerAnswered: true,
       moment: { id: "m-ss", createdAt: T0 },
     };
-    const queued = withServerRun(duo(), swap, "Aarushi", T0);
-    expect(queued.music.queue.map((item) => [item.trackId, item.addedBy])).toEqual([
-      ["trk-chai-2am", "me"],
-      ["trk-long-walk", "them"],
-    ]);
+    const swapped = withServerRun(duo(), swap, "Aarushi");
+    expect(swapped.moments[0]?.title).toBe("You picked songs for each other.");
+    // The server adds both songs to the shared queue (queue:added).
+    expect(swapped.music.queue).toEqual([]);
 
     const pick: MoviePickRun = {
       ...base,
@@ -122,9 +121,10 @@ describe("server runs in a Duo", () => {
       together: true,
       moment: { id: "m-mp", createdAt: T0 },
     };
-    const next = withServerRun(duo(), pick, "Aarushi", T0);
-    expect(next.movie.movieId).toBe("mov-lab-four");
+    const next = withServerRun(duo(), pick, "Aarushi");
     expect(next.moments[0]?.title).toContain("You both picked");
+    // The server cues the film for both (media:state).
+    expect(next.movie.movieId).toBeNull();
   });
 
   it("pins a saved first-hangout plan to the Duo", () => {
@@ -140,15 +140,15 @@ describe("server runs in a Duo", () => {
       saved: true,
       moment: null,
     };
-    expect(withServerRun(duo(), plan, "Aarushi", T0).savedPlanRunId).toBe("run-fh");
+    expect(withServerRun(duo(), plan, "Aarushi").savedPlanRunId).toBe("run-fh");
   });
 
   it("finds the run a screen plays: the open one, else the newest", () => {
     const done = revealed({ id: "old" });
     const open = written({ id: "open", status: "inProgress", mine: null, updatedAt: T0 - 5 });
-    const state = withServerRuns(duo(), [done, open], "Aarushi", T0);
+    const state = withServerRuns(duo(), [done, open], "Aarushi");
     expect(currentRun(state, "our_questions")?.id).toBe("open");
-    expect(currentRun(withServerRuns(duo(), [done], "Aarushi", T0), "our_questions")?.id).toBe("old");
+    expect(currentRun(withServerRuns(duo(), [done], "Aarushi"), "our_questions")?.id).toBe("old");
   });
 });
 
@@ -177,10 +177,13 @@ describe("Duos stored on this device", () => {
     });
     expect(duoFromOldBuild?.music.queue).toEqual([]);
 
-    const sealed = parseDuo({ ...stored, sealed: true });
+    const sealed = parseDuo({ ...stored, sealed: true, movie: { subtitles: false } });
     expect(sealed?.runs).toEqual([]);
     expect(sealed?.moments).toHaveLength(1);
-    expect(sealed?.music.queue).toHaveLength(1);
+    // The rooms are the server's: only this device's own choice of subtitles stays.
+    expect(sealed?.music.queue).toEqual([]);
+    expect(sealed?.invitations).toEqual([]);
+    expect(sealed?.movie.subtitles).toBe(false);
   });
 
   it("saves Duos sealed, without runs or the conversation", () => {
@@ -190,7 +193,7 @@ describe("Duos stored on this device", () => {
       writes.push(value);
     };
     try {
-      const withRun = withServerRun(duo(), written(), "Aarushi", T0);
+      const withRun = withServerRun(duo(), written(), "Aarushi");
       saveAppState("user-1", {
         settings: parseAppState(null).settings,
         social: { ...initialSocialState(), duos: [withRun] },

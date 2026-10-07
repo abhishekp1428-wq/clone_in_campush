@@ -41,6 +41,9 @@ export type {
   ConversationSummary,
   QueueItem,
   RevealedTogetherRun,
+  SceneReaction,
+  SceneReactionKind,
+  SharedPlayback,
   SealedChoice,
   SharedMoment,
   SongSwapRun,
@@ -52,7 +55,7 @@ export type {
 } from "./duo";
 export type { DuoEvent } from "./duoEvents";
 export type { Movie, MovieScene, SubtitleLine } from "./movie";
-export type { MusicTrack, TrackArt, TrackSynth } from "./music";
+export type { MusicTrack, ScaleName, TrackArt, TrackSynth } from "./music";
 export type { Confession } from "./confession";
 export type {
   IdentityValue,

@@ -191,3 +191,43 @@ class MomentKind(StrEnum):
     MOVIE_PICK = "movie_pick"
     SONG_LOVED = "song_loved"
     MOVIE_NIGHT = "movie_night"
+
+
+class DuoRoom(StrEnum):
+    """The rooms a Duo can be invited to (the app's DuoRoomId, without Moments)."""
+
+    MUSIC = "music"
+    MOVIE = "movie"
+    GAMES = "games"
+    QUESTIONS = "questions"
+    HANGOUT = "hangout"
+    CAMPUS = "campus"
+
+
+class InvitationStatus(StrEnum):
+    PENDING = "pending"
+    ACCEPTED = "accepted"
+    DECLINED = "declined"
+    EXPIRED = "expired"
+
+
+class TrackReactionKind(StrEnum):
+    """Reactions to a song, stored as keys (the API speaks the emoji)."""
+
+    HEART = "heart"
+    SPARKLES = "sparkles"
+    LAUGH = "laugh"
+    FIRE = "fire"
+
+
+class SceneReactionKind(StrEnum):
+    """ "That scene…": what a member said about a film's big moment."""
+
+    GOOD = "good"
+    UNEXPECTED = "unexpected"
+    TALK = "talk"
+
+
+class MediaKind(StrEnum):
+    MUSIC = "music"
+    MOVIE = "movie"

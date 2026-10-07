@@ -16,6 +16,7 @@ time (ISO 8601) when the thing happened.
 | `room:enter` | `duoId`, `room` (`music`, `movie`, `games`, `questions`, `hangout`, `campus`, `moments`) | the Duo joined on this connection, and the Duo check again | presence becomes `in_activity` in that room, and is sent to the other member |
 | `room:leave` | `duoId`, `room` | — | presence goes back to `online` (or `away`) |
 | `typing` (Phase 13) | `duoId` | the Duo joined, and the Duo check | passes `typing` on to the other member, at most every 3 s; nothing is stored |
+| `media:command` (Phase 15) | `duoId`, `media` (`music`, `movie`), `action` (`play`, `pause`, `seek`, `select`, `next`, `clear`), `positionMs`, `itemId`, `fromItemId` | the Duo joined, and the Duo check | applies it like `POST /v1/duos/{id}/media/{media}/commands`; both members then hear `media:state`. A refused command gets `error` (e.g. `nothing_to_play`) on this connection only |
 
 A frame outside this protocol closes the connection: malformed JSON, an
 unknown `type` or a missing field (1008), a binary frame (1003), more than
@@ -44,6 +45,11 @@ unknown `type` or a missing field (1008), a binary frame (1003), more than
 | `activity:revealed` (Phase 14) | `duoId`, `run` | both members | a round (choice games, movie pick) or the run (AC3) was revealed | `activity_runs`, `duo_moments` |
 | `activity:completed` (Phase 14) | `duoId`, `run` | both members | a run finished on its last answer (choice games, Guess Me, Two Truths) or a film was chosen | `activity_runs`, `duo_moments` |
 | `activity:updated` (Phase 14) | `duoId`, `run` | both members | a plan was saved, or a movie pick got another round | `activity_runs` |
+| `invitation:new` / `invitation:updated` (Phase 15) | `duoId`, `invitation` (as that member sees it: `from` me or them; the sender sees `sent` until it's seen, then `pending`) | both members | an invitation was sent, seen, answered or expired (the housekeeping job) | `duo_invitations` |
+| `queue:added` (Phase 15) | `duoId`, `items` | both members | songs joined the queue (added, or a Song Swap revealed) | `duo_queue_items` |
+| `track:reaction` (Phase 15) | `duoId`, `trackId`, `reactions` (both members'), `moment` (once both reacted) | both members | a reaction to a song was set or taken back | `duo_track_reactions`, `duo_moments` |
+| `scene:reaction` (Phase 15) | `duoId`, `movieId`, `reactions`, `moment` | both members | "That scene…" | `duo_scene_reactions`, `duo_moments` |
+| `media:state` (Phase 15) | `duoId`, `state` (`media`, `itemId` or `movieId`, `playing`, `positionMs` at `effectiveAt`, `version`, `updatedBy`, `serverTime`) | both members | play, pause, seek, select, next, clear, or a film chosen. The app keeps the higher `version` and places `effectiveAt` on its own clock with `serverTime` | `duo_media_states` |
 
 ## Close codes
 

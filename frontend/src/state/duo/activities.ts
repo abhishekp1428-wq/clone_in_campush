@@ -1,7 +1,8 @@
 // Activity runs from the server, merged into one Duo. The server decides every
-// answer, reveal and moment; this keeps the runs the viewer has been shown (the
-// higher version wins) and, as a run finishes, the words of its moment, the
-// conversation starter it suggests, and what it changes in the rooms.
+// answer, reveal and moment, and what a run changes in the rooms (a song swap's
+// queue, the chosen film); this keeps the runs the viewer has been shown (the
+// higher version wins) and, as a run finishes, the words of its moment and the
+// conversation starter it suggests.
 import {
   bingoMoment,
   bingoOverlap,
@@ -26,15 +27,12 @@ import {
   twoTruthsStarter,
   type MomentText,
 } from "@/lib/activities";
-import { newId } from "@/lib/ids";
 import { movieById } from "@/lib/media";
 import type {
   ConversationStarter,
   Duo,
   DuoActivityRun,
-  QueueItem,
   SharedMoment,
-  SongSwapRun,
 } from "@/types";
 import { roomOf } from "./model";
 
@@ -106,44 +104,12 @@ export function starterFor(run: DuoActivityRun, partnerName: string): Conversati
   }
 }
 
-/** Both songs of a swap join the queue: yours for them, theirs for you. */
-function queueSwap(duo: Duo, run: SongSwapRun, now: number): Duo {
-  const queued = new Set(duo.music.queue.map((item) => item.trackId));
-  const additions: QueueItem[] = [];
-  const add = (trackId: string | null, addedBy: QueueItem["addedBy"]) => {
-    if (!trackId || queued.has(trackId)) return;
-    queued.add(trackId);
-    additions.push({ id: newId("q", now), trackId, addedBy, addedAt: now });
-  };
-  add(run.mine, "me");
-  add(run.theirs, "them");
-  if (additions.length === 0) return duo;
-  return {
-    ...duo,
-    music: {
-      ...duo.music,
-      queue: [...duo.music.queue, ...additions],
-      currentItemId: duo.music.currentItemId ?? additions[0]?.id ?? null,
-    },
-  };
-}
-
-/** What a finished run changes in the rooms (the first time this device learns of it). */
-function roomEffects(duo: Duo, run: DuoActivityRun, now: number): Duo {
-  if (run.kind === "song_swap") return queueSwap(duo, run, now);
-  if (run.kind === "movie_pick" && run.chosenId) {
-    return { ...duo, movie: { ...duo.movie, movieId: run.chosenId, positionMs: 0, sceneDiscussed: false } };
-  }
-  return duo;
-}
-
 /**
  * One run as the server showed it (a response, or a live event). An older copy
  * than the one kept is ignored. When the viewer sees a run finish, it leaves the
- * moment's words (keyed by the server's moment), its starter, and its effect on
- * the rooms.
+ * moment's words (keyed by the server's moment) and its starter.
  */
-export function withServerRun(duo: Duo, run: DuoActivityRun, partnerName: string, now: number): Duo {
+export function withServerRun(duo: Duo, run: DuoActivityRun, partnerName: string): Duo {
   const existing = duo.runs.find((known) => known.id === run.id);
   if (existing && existing.version > run.version) return duo;
   let next: Duo = {
@@ -171,7 +137,6 @@ export function withServerRun(duo: Duo, run: DuoActivityRun, partnerName: string
       };
       next = { ...next, moments: [...next.moments, moment] };
     }
-    next = roomEffects(next, run, now);
   }
   // A starter only for a finish the viewer witnessed (not for old runs loaded later).
   if (existing && existing.status !== "completed") {
@@ -181,16 +146,11 @@ export function withServerRun(duo: Duo, run: DuoActivityRun, partnerName: string
 }
 
 /** The Duo's runs as the server listed them (when the Duo opens). */
-export function withServerRuns(
-  duo: Duo,
-  runs: readonly DuoActivityRun[],
-  partnerName: string,
-  now: number,
-): Duo {
+export function withServerRuns(duo: Duo, runs: readonly DuoActivityRun[], partnerName: string): Duo {
   // Oldest first, so a moment's words can count the runs before it.
   return [...runs]
     .sort((a, b) => a.updatedAt - b.updatedAt)
-    .reduce((next, run) => withServerRun(next, run, partnerName, now), duo);
+    .reduce((next, run) => withServerRun(next, run, partnerName), duo);
 }
 
 /** The run of `kind` the viewer is playing: the open one, else the newest. */

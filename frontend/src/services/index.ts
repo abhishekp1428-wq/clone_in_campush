@@ -21,13 +21,15 @@ import { HttpLivenessService } from "./liveness/HttpLivenessService";
 import { HttpMediaService } from "./media/HttpMediaService";
 import type { MediaService } from "./media/MediaService";
 import type { LivenessService } from "./liveness/LivenessService";
-import { MockMovieService } from "./movie/MockMovieService";
+import { DemoMovieService } from "./movie/DemoMovieService";
 import type { MovieService } from "./movie/MovieService";
-import { MockMusicService } from "./music/MockMusicService";
+import { DemoMusicService } from "./music/DemoMusicService";
 import type { MusicService } from "./music/MusicService";
 import { HttpOtpService } from "./otp/HttpOtpService";
 import type { OtpService } from "./otp/OtpService";
 import { HttpProfileService } from "./profiles/HttpProfileService";
+import { HttpRoomsService } from "./rooms/HttpRoomsService";
+import type { RoomsService } from "./rooms/RoomsService";
 import { RealtimeClient } from "./realtime/RealtimeClient";
 import { HttpSettingsService } from "./settings/HttpSettingsService";
 import type { SettingsService } from "./settings/SettingsService";
@@ -48,6 +50,8 @@ export const duoService: DuoService = new HttpDuoService();
 export const chatService: ChatService = new HttpChatService();
 /** Duo activities: runs, sealed answers and reveals (server). */
 export const activityService: ActivityService = new HttpActivityService();
+/** A Duo's rooms: invitations, the shared queue, reactions and playback (server). */
+export const roomsService: RoomsService = new HttpRoomsService();
 /** The settings the server keeps (read receipts). */
 export const settingsService: SettingsService = new HttpSettingsService();
 /** The student's own profile and onboarding (server). */
@@ -57,8 +61,10 @@ export const usernameService: UsernameService = new HttpUsernameService();
 export const realtime = new RealtimeClient();
 /** Events between the two people in a Duo: this tab's own, and the other person's (server). */
 export const duoSync: DuoSync = new SocketDuoSync(realtime);
-export const musicService: MusicService = new MockMusicService();
-export const movieService: MovieService = new MockMovieService();
+/** The demo catalogue's players: sound and pictures made on this device, from the
+ * same catalogue the server serves; what plays, and when, is the Duo's (roomsService). */
+export const musicService: MusicService = new DemoMusicService();
+export const movieService: MovieService = new DemoMovieService();
 /** Photo uploads and the profile's photos (server and object storage). */
 export const mediaService: MediaService = new HttpMediaService();
 

@@ -1,0 +1,159 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { movieById, trackById } from "@/lib/media";
+import { positionNow } from "@/lib/playback";
+import { movieService, musicService } from "@/services";
+import { useApp } from "@/state/useApp";
+import type { Duo, DuoPresence, SharedPlayback } from "@/types";
+
+/** How far this device may drift from the shared position before it's corrected (ms). */
+const DRIFT_MS = 1500;
+
+export type Medium = "music" | "movie";
+
+/** What both players can do. */
+interface Player {
+  getSnapshot(): { playing: boolean; trackId?: string | null; movieId?: string | null };
+  position(): number;
+  play(): Promise<void>;
+  pause(): void;
+  seek(positionMs: number): void;
+}
+
+/**
+ * Brings one player in line with the shared playback: the right item, cued at
+ * the right place, playing only when the viewer plays along and it's playing.
+ */
+function follow(
+  player: Player,
+  itemId: string,
+  lengthMs: number,
+  shared: SharedPlayback,
+  along: boolean,
+  load: () => void,
+): void {
+  const snapshot = player.getSnapshot();
+  const cued = snapshot.trackId === itemId || snapshot.movieId === itemId;
+  const target = positionNow(shared, lengthMs);
+  if (!cued) load();
+  else if (Math.abs(player.position() - target) > DRIFT_MS) player.seek(target);
+  const shouldPlay = along && shared.playing;
+  if (shouldPlay && !player.getSnapshot().playing) void player.play();
+  if (!shouldPlay && player.getSnapshot().playing) player.pause();
+}
+
+export interface SharedPlaybackControls {
+  /** This device plays along (the viewer chose to: sound never starts on its own). */
+  listening: Readonly<Record<Medium, boolean>>;
+  /** Start playing along (from a tap: the browser allows sound after one). */
+  listen(media: Medium): void;
+}
+
+/**
+ * Keeps this device's players with the Duo's shared playback while the Duo is
+ * open. Once the viewer plays along (a tap), the player follows what the server
+ * says, whoever pressed play, pause or seek. Until then it only cues the track or
+ * film, silently. At a track's end it moves on (both members may say so; the
+ * server moves on once). Leaving the Duo stops this device; if the other person
+ * isn't around, the shared playback pauses where it is.
+ */
+export function useSharedPlayback(duo: Duo | undefined, presence: DuoPresence): SharedPlaybackControls {
+  const { mediaCommand } = useApp();
+  const [listening, setListening] = useState<Record<Medium, boolean>>({ music: false, movie: false });
+  const latest = useRef({ duo, presence, listening });
+  useEffect(() => {
+    latest.current = { duo, presence, listening };
+  });
+
+  const listen = useCallback((media: Medium) => {
+    setListening((current) => (current[media] ? current : { ...current, [media]: true }));
+  }, []);
+
+  // A new Duo: nobody plays along until they say so.
+  const duoId = duo?.id;
+  useEffect(() => {
+    setListening({ music: false, movie: false });
+  }, [duoId]);
+
+  // The music follows the shared state: whenever its version, the track or
+  // playing along changes (the rest is read fresh from `latest`).
+  const music = duo?.music;
+  const track = trackById(music?.queue.find((item) => item.id === music.currentItemId)?.trackId);
+  const musicKey = music ? `${music.playback.version}:${track?.id ?? ""}:${listening.music}` : "";
+  useEffect(() => {
+    const { duo: current, listening: along } = latest.current;
+    if (!current || !musicKey) return;
+    const shared = current.music;
+    const player = musicService.player;
+    const playing = trackById(shared.queue.find((item) => item.id === shared.currentItemId)?.trackId);
+    if (!playing) {
+      if (player.getSnapshot().playing) player.pause();
+      return;
+    }
+    follow(player, playing.id, playing.durationMs, shared.playback, along.music, () =>
+      player.load(playing, positionNow(shared.playback, playing.durationMs)),
+    );
+  }, [musicKey]);
+
+  // The film follows the shared state the same way.
+  const movie = duo?.movie;
+  const movieKey = movie ? `${movie.playback.version}:${movie.movieId ?? ""}:${listening.movie}` : "";
+  useEffect(() => {
+    const { duo: current, listening: along } = latest.current;
+    if (!current || !movieKey) return;
+    const shared = current.movie;
+    const player = movieService.player;
+    const film = movieById(shared.movieId);
+    if (!film) {
+      if (player.getSnapshot().playing) player.pause();
+      return;
+    }
+    follow(player, film.id, film.screeningMs, shared.playback, along.movie, () =>
+      player.load(film, positionNow(shared.playback, film.screeningMs)),
+    );
+  }, [movieKey]);
+
+  // At the end of a track, on to the next (once, however many say so).
+  useEffect(
+    () =>
+      musicService.player.onEnded(() => {
+        const { duo: current, listening: along } = latest.current;
+        const item = current?.music.currentItemId;
+        if (current && item && along.music && current.music.playback.playing) {
+          mediaCommand(current.id, "music", { action: "next", fromItemId: item });
+        }
+      }),
+    [mediaCommand],
+  );
+
+  // At the end of a screening, it stops for both.
+  useEffect(
+    () =>
+      movieService.player.onEnded(() => {
+        const { duo: current, listening: along } = latest.current;
+        const ended = movieById(current?.movie.movieId);
+        if (current && ended && along.movie && current.movie.playback.playing) {
+          mediaCommand(current.id, "movie", { action: "pause", positionMs: ended.screeningMs });
+        }
+      }),
+    [mediaCommand],
+  );
+
+  // Leaving the Duo: this device stops; the shared playback pauses if nobody's left.
+  useEffect(
+    () => () => {
+      musicService.player.pause();
+      movieService.player.pause();
+      const { duo: left, presence: other, listening: along } = latest.current;
+      if (!left || other.state === "online" || other.state === "in_activity") return;
+      if (along.music && left.music.playback.playing) {
+        mediaCommand(left.id, "music", { action: "pause" });
+      }
+      if (along.movie && left.movie.playback.playing) {
+        mediaCommand(left.id, "movie", { action: "pause" });
+      }
+    },
+    [mediaCommand, duoId],
+  );
+
+  return { listening, listen };
+}

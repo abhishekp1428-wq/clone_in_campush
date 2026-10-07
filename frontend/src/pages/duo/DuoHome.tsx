@@ -37,7 +37,7 @@ import { getRecommendedDuoExperience, roomReasons, visibleRooms } from "@/lib/du
 import { EASE_OUT_QUINT } from "@/lib/motion";
 import { isRecord } from "@/lib/parse";
 import { duoService } from "@/services";
-import { describeError } from "@/services/api";
+import { describeError, isApiError } from "@/services/api";
 import { useApp } from "@/state/useApp";
 import type { ActivityKind, DuoRoomId, FirstHangoutRun, SharedMoment } from "@/types";
 
@@ -127,9 +127,34 @@ export default function DuoHome() {
 
   const invite = (room: DuoRoomId, activity: ActivityKind | null) => {
     setSheet(null);
-    app.sendInvitation(duo.id, room, activity);
-    toast({ title: `Invited ${partner.name} to ${ROOMS[room].title}` });
+    app.sendInvitation(duo.id, room, activity).then(
+      () => toast({ title: `Invited ${partner.name} to ${ROOMS[room].title}` }),
+      (error: unknown) =>
+        toast({
+          title: isApiError(error) && error.code === "invitation_waiting"
+            ? `${partner.name} already invited you there`
+            : "Couldn't send that invitation",
+          description: isApiError(error) && error.code === "invitation_waiting" ? undefined : describeError(error),
+        }),
+    );
   };
+
+  // Seeing an invitation tells the other person it arrived ("Waiting for you…").
+  const incomingId = incoming?.id;
+  const { seeInvitation } = app;
+  useEffect(() => {
+    if (incomingId) seeInvitation(duo.id, incomingId);
+  }, [incomingId, duo.id, seeInvitation]);
+
+  const answer = (invitationId: string, accept: boolean) =>
+    app.respondToInvitation(duo.id, invitationId, accept).catch((error: unknown) =>
+      toast({
+        title: isApiError(error) && error.code === "invitation_expired"
+          ? "That invitation has expired"
+          : "Couldn't answer that invitation",
+        description: describeError(error),
+      }),
+    );
 
   let index = 0;
   const reveal = (children: ReactNode) => (
@@ -169,11 +194,11 @@ export default function DuoHome() {
             invitation={incoming}
             partner={partner}
             onJoin={(invitation) => {
-              app.respondToInvitation(duo.id, invitation.id, true);
+              void answer(invitation.id, true);
               open(invitation.room, invitation.activity, null);
             }}
             onLater={(invitation) => {
-              app.respondToInvitation(duo.id, invitation.id, false);
+              void answer(invitation.id, false);
               toast({ title: "No rush", description: `${partner.name} will see you'll join another time.` });
             }}
           />

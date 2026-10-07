@@ -1,0 +1,904 @@
+{
+  "version": 1,
+  "note": "Demo catalogue: every title and artist is fictional; tracks and screenings are made in the browser. Nothing is licensed or streamed.",
+  "starterQueue": [
+    "trk-midnight-drive",
+    "trk-sunset-steps"
+  ],
+  "tracks": [
+    {
+      "id": "trk-midnight-drive",
+      "title": "Midnight Drive",
+      "artist": "Lumen Park",
+      "durationMs": 168000,
+      "mood": "Late-night",
+      "art": {
+        "from": "#2A1838",
+        "to": "#C94267",
+        "accent": "#F2C46D",
+        "motif": "moon"
+      },
+      "synth": {
+        "bpm": 84,
+        "root": 57,
+        "scale": "minor",
+        "progression": [
+          0,
+          5,
+          3,
+          4
+        ],
+        "arpeggio": [
+          0,
+          1,
+          2,
+          1,
+          0,
+          2,
+          1,
+          2
+        ],
+        "drums": "lofi",
+        "brightness": 0.45
+      }
+    },
+    {
+      "id": "trk-chai-2am",
+      "title": "Chai at 2 AM",
+      "artist": "The Hostel Tapes",
+      "durationMs": 152000,
+      "mood": "Cozy",
+      "art": {
+        "from": "#4A2A1A",
+        "to": "#D98A3D",
+        "accent": "#FFE4B8",
+        "motif": "rings"
+      },
+      "synth": {
+        "bpm": 76,
+        "root": 55,
+        "scale": "dorian",
+        "progression": [
+          0,
+          3,
+          0,
+          4
+        ],
+        "arpeggio": [
+          0,
+          -1,
+          1,
+          2,
+          -1,
+          1,
+          0,
+          -1
+        ],
+        "drums": "lofi",
+        "brightness": 0.38
+      }
+    },
+    {
+      "id": "trk-library-rain",
+      "title": "Library Rain",
+      "artist": "Paper Lanterns",
+      "durationMs": 185000,
+      "mood": "Mellow",
+      "art": {
+        "from": "#1F2A3A",
+        "to": "#6F8FAF",
+        "accent": "#DDE8F2",
+        "motif": "stripes"
+      },
+      "synth": {
+        "bpm": 70,
+        "root": 60,
+        "scale": "major",
+        "progression": [
+          0,
+          5,
+          3,
+          4
+        ],
+        "arpeggio": [
+          0,
+          1,
+          2,
+          3,
+          2,
+          1,
+          0,
+          1
+        ],
+        "drums": "none",
+        "brightness": 0.55
+      }
+    },
+    {
+      "id": "trk-sunset-steps",
+      "title": "Sunset Steps",
+      "artist": "Mira Kaul",
+      "durationMs": 176000,
+      "mood": "Dreamy",
+      "art": {
+        "from": "#F08A6B",
+        "to": "#9B3F74",
+        "accent": "#FFD7A0",
+        "motif": "sun"
+      },
+      "synth": {
+        "bpm": 92,
+        "root": 62,
+        "scale": "lydian",
+        "progression": [
+          0,
+          1,
+          0,
+          4
+        ],
+        "arpeggio": [
+          0,
+          2,
+          1,
+          2,
+          0,
+          2,
+          3,
+          2
+        ],
+        "drums": "soft",
+        "brightness": 0.62
+      }
+    },
+    {
+      "id": "trk-canteen-radio",
+      "title": "Canteen Radio",
+      "artist": "The Backbenchers",
+      "durationMs": 140000,
+      "mood": "Upbeat",
+      "art": {
+        "from": "#F6C453",
+        "to": "#E8674E",
+        "accent": "#FFF3D6",
+        "motif": "grid"
+      },
+      "synth": {
+        "bpm": 112,
+        "root": 64,
+        "scale": "major",
+        "progression": [
+          0,
+          4,
+          5,
+          3
+        ],
+        "arpeggio": [
+          0,
+          2,
+          1,
+          2,
+          0,
+          2,
+          1,
+          2
+        ],
+        "drums": "soft",
+        "brightness": 0.7
+      }
+    },
+    {
+      "id": "trk-orion-roof",
+      "title": "Orion from the Roof",
+      "artist": "Night Physics",
+      "durationMs": 192000,
+      "mood": "Spacey",
+      "art": {
+        "from": "#0E1633",
+        "to": "#4B3F9E",
+        "accent": "#C9D6FF",
+        "motif": "rings"
+      },
+      "synth": {
+        "bpm": 66,
+        "root": 53,
+        "scale": "lydian",
+        "progression": [
+          0,
+          4,
+          5,
+          3
+        ],
+        "arpeggio": [
+          0,
+          2,
+          3,
+          2,
+          1,
+          2,
+          3,
+          2
+        ],
+        "drums": "none",
+        "brightness": 0.5
+      }
+    },
+    {
+      "id": "trk-first-bench",
+      "title": "First Bench Crush",
+      "artist": "Tiffin Club",
+      "durationMs": 158000,
+      "mood": "Sweet",
+      "art": {
+        "from": "#F4A6B8",
+        "to": "#B84E7A",
+        "accent": "#FFF0F4",
+        "motif": "petals"
+      },
+      "synth": {
+        "bpm": 100,
+        "root": 60,
+        "scale": "major",
+        "progression": [
+          0,
+          3,
+          4,
+          0
+        ],
+        "arpeggio": [
+          0,
+          1,
+          2,
+          1,
+          2,
+          1,
+          0,
+          1
+        ],
+        "drums": "soft",
+        "brightness": 0.66
+      }
+    },
+    {
+      "id": "trk-fest-lights",
+      "title": "Fest Lights",
+      "artist": "Campus FM",
+      "durationMs": 146000,
+      "mood": "Electric",
+      "art": {
+        "from": "#3A1A6B",
+        "to": "#1FA6B8",
+        "accent": "#F8E16C",
+        "motif": "grid"
+      },
+      "synth": {
+        "bpm": 118,
+        "root": 57,
+        "scale": "minor",
+        "progression": [
+          0,
+          6,
+          5,
+          4
+        ],
+        "arpeggio": [
+          0,
+          2,
+          1,
+          2,
+          0,
+          2,
+          1,
+          3
+        ],
+        "drums": "soft",
+        "brightness": 0.78
+      }
+    },
+    {
+      "id": "trk-seven-rains",
+      "title": "Seven Rains",
+      "artist": "Monsoon Window",
+      "durationMs": 178000,
+      "mood": "Mellow",
+      "art": {
+        "from": "#16414A",
+        "to": "#5FA8A0",
+        "accent": "#E4F6EF",
+        "motif": "waves"
+      },
+      "synth": {
+        "bpm": 72,
+        "root": 59,
+        "scale": "dorian",
+        "progression": [
+          0,
+          3,
+          4,
+          3
+        ],
+        "arpeggio": [
+          0,
+          1,
+          2,
+          1,
+          -1,
+          2,
+          1,
+          0
+        ],
+        "drums": "lofi",
+        "brightness": 0.48
+      }
+    },
+    {
+      "id": "trk-long-walk",
+      "title": "Long Walk Home",
+      "artist": "North Gate",
+      "durationMs": 164000,
+      "mood": "Warm",
+      "art": {
+        "from": "#2F4A2A",
+        "to": "#C9A24A",
+        "accent": "#FFF1C9",
+        "motif": "sun"
+      },
+      "synth": {
+        "bpm": 88,
+        "root": 62,
+        "scale": "major",
+        "progression": [
+          0,
+          4,
+          5,
+          3
+        ],
+        "arpeggio": [
+          0,
+          1,
+          2,
+          1,
+          0,
+          1,
+          2,
+          3
+        ],
+        "drums": "soft",
+        "brightness": 0.6
+      }
+    },
+    {
+      "id": "trk-code-compiles",
+      "title": "It Finally Compiles",
+      "artist": "The Semicolons",
+      "durationMs": 150000,
+      "mood": "Focus",
+      "art": {
+        "from": "#0F2A22",
+        "to": "#2F8F6B",
+        "accent": "#B8FFD9",
+        "motif": "grid"
+      },
+      "synth": {
+        "bpm": 96,
+        "root": 57,
+        "scale": "minor",
+        "progression": [
+          0,
+          3,
+          4,
+          3
+        ],
+        "arpeggio": [
+          0,
+          2,
+          1,
+          2,
+          0,
+          2,
+          1,
+          2
+        ],
+        "drums": "lofi",
+        "brightness": 0.52
+      }
+    },
+    {
+      "id": "trk-goodnight-hostel",
+      "title": "Goodnight, Hostel",
+      "artist": "Soft Curfew",
+      "durationMs": 160000,
+      "mood": "Calm",
+      "art": {
+        "from": "#1B1F3B",
+        "to": "#8C7BC4",
+        "accent": "#EFE8FF",
+        "motif": "moon"
+      },
+      "synth": {
+        "bpm": 60,
+        "root": 55,
+        "scale": "major",
+        "progression": [
+          0,
+          3,
+          0,
+          4
+        ],
+        "arpeggio": [
+          0,
+          1,
+          2,
+          1,
+          0,
+          1,
+          2,
+          1
+        ],
+        "drums": "none",
+        "brightness": 0.4
+      }
+    }
+  ],
+  "movies": [
+    {
+      "id": "mov-long-weekend",
+      "title": "The Long Weekend",
+      "year": 2021,
+      "genre": "Comedy · Road trip",
+      "runtime": "1h 52m",
+      "description": "Three friends, one borrowed car and a wedding they are definitely late for.",
+      "poster": {
+        "from": "#F29B5B",
+        "to": "#7B2D5B",
+        "accent": "#FFE3A3",
+        "motif": "sun"
+      },
+      "scene": "road",
+      "screeningMs": 150000,
+      "subtitles": [
+        {
+          "atMs": 4000,
+          "text": "Tell me again why the map is upside down."
+        },
+        {
+          "atMs": 16000,
+          "text": "Because north is wherever the snacks are."
+        },
+        {
+          "atMs": 31000,
+          "text": "We have six hours and one working headlight."
+        },
+        {
+          "atMs": 47000,
+          "text": "That's one more headlight than last time."
+        },
+        {
+          "atMs": 64000,
+          "text": "If we miss the sangeet, I'm walking back."
+        },
+        {
+          "atMs": 82000,
+          "text": "…is that a flat tyre?"
+        },
+        {
+          "atMs": 96000,
+          "text": "Okay. Everyone out. We sing until help comes."
+        },
+        {
+          "atMs": 114000,
+          "text": "Best wedding I've ever been late to."
+        },
+        {
+          "atMs": 132000,
+          "text": "Same time next year?"
+        }
+      ],
+      "moment": {
+        "atMs": 100000,
+        "label": "the flat-tyre singalong",
+        "starter": "Okay, the flat-tyre singalong. Would you have joined in?"
+      },
+      "score": {
+        "bpm": 90,
+        "root": 62,
+        "scale": "major",
+        "progression": [
+          0,
+          4,
+          5,
+          3
+        ],
+        "arpeggio": [
+          0,
+          -1,
+          2,
+          -1,
+          1,
+          -1,
+          2,
+          -1
+        ],
+        "drums": "soft",
+        "brightness": 0.55
+      }
+    },
+    {
+      "id": "mov-monsoon-letters",
+      "title": "Monsoon Letters",
+      "year": 2020,
+      "genre": "Romance · Drama",
+      "runtime": "2h 04m",
+      "description": "Two strangers keep swapping letters in the same library book, all monsoon long.",
+      "poster": {
+        "from": "#1F3A4A",
+        "to": "#7FA3B8",
+        "accent": "#F2E6D0",
+        "motif": "stripes"
+      },
+      "scene": "rain",
+      "screeningMs": 160000,
+      "subtitles": [
+        {
+          "atMs": 5000,
+          "text": "Page 212. Someone underlined my favourite line."
+        },
+        {
+          "atMs": 22000,
+          "text": "\"Whoever you are — you read too fast.\""
+        },
+        {
+          "atMs": 41000,
+          "text": "I left a reply. In pencil. Like a coward."
+        },
+        {
+          "atMs": 60000,
+          "text": "It rained for eleven days. They wrote back on every one."
+        },
+        {
+          "atMs": 83000,
+          "text": "\"Meet me where the book ends.\""
+        },
+        {
+          "atMs": 104000,
+          "text": "The book ends in the middle of a sentence."
+        },
+        {
+          "atMs": 126000,
+          "text": "Then we'll have to finish it together."
+        }
+      ],
+      "moment": {
+        "atMs": 108000,
+        "label": "the last letter",
+        "starter": "That last letter though. Would you have gone to meet them?"
+      },
+      "score": {
+        "bpm": 64,
+        "root": 57,
+        "scale": "minor",
+        "progression": [
+          0,
+          5,
+          2,
+          6
+        ],
+        "arpeggio": [
+          0,
+          1,
+          2,
+          1,
+          0,
+          1,
+          2,
+          3
+        ],
+        "drums": "none",
+        "brightness": 0.42
+      }
+    },
+    {
+      "id": "mov-lab-four",
+      "title": "Night Shift at Lab 4",
+      "year": 2022,
+      "genre": "Comedy · Mystery",
+      "runtime": "1h 41m",
+      "description": "Four engineering students, one broken experiment and a very suspicious power cut.",
+      "poster": {
+        "from": "#0F2A2A",
+        "to": "#3FA37F",
+        "accent": "#D8FFE9",
+        "motif": "grid"
+      },
+      "scene": "campus",
+      "screeningMs": 140000,
+      "subtitles": [
+        {
+          "atMs": 4000,
+          "text": "Nobody touch the red wire. I mean it."
+        },
+        {
+          "atMs": 19000,
+          "text": "Which red wire? They're all red."
+        },
+        {
+          "atMs": 35000,
+          "text": "It's 2:47. Why is the corridor light on?"
+        },
+        {
+          "atMs": 52000,
+          "text": "Because someone else is in the building."
+        },
+        {
+          "atMs": 70000,
+          "text": "…and then the power went out."
+        },
+        {
+          "atMs": 88000,
+          "text": "Okay, whose phone has the most battery?"
+        },
+        {
+          "atMs": 108000,
+          "text": "It was the professor. It was always the professor."
+        },
+        {
+          "atMs": 124000,
+          "text": "We still have a submission at 9."
+        }
+      ],
+      "moment": {
+        "atMs": 72000,
+        "label": "the power cut",
+        "starter": "The power cut! Who did you think it was?"
+      },
+      "score": {
+        "bpm": 100,
+        "root": 55,
+        "scale": "minor",
+        "progression": [
+          0,
+          3,
+          6,
+          4
+        ],
+        "arpeggio": [
+          0,
+          2,
+          1,
+          2,
+          0,
+          2,
+          1,
+          2
+        ],
+        "drums": "lofi",
+        "brightness": 0.5
+      }
+    },
+    {
+      "id": "mov-twelve-stars",
+      "title": "Twelve Stars",
+      "year": 2018,
+      "genre": "Sci-fi · Drama",
+      "runtime": "2h 11m",
+      "description": "A student astronomer finds a signal that repeats every night at exactly 3:12 AM.",
+      "poster": {
+        "from": "#0B1230",
+        "to": "#5B4BB0",
+        "accent": "#E4E8FF",
+        "motif": "rings"
+      },
+      "scene": "stars",
+      "screeningMs": 170000,
+      "subtitles": [
+        {
+          "atMs": 6000,
+          "text": "3:12 AM. Again."
+        },
+        {
+          "atMs": 24000,
+          "text": "Twelve pulses. Always twelve."
+        },
+        {
+          "atMs": 44000,
+          "text": "You're telling me the sky is counting?"
+        },
+        {
+          "atMs": 66000,
+          "text": "I'm telling you something is."
+        },
+        {
+          "atMs": 90000,
+          "text": "Tonight it sent thirteen."
+        },
+        {
+          "atMs": 113000,
+          "text": "Then it's not counting. It's answering."
+        },
+        {
+          "atMs": 138000,
+          "text": "Answering what?"
+        },
+        {
+          "atMs": 152000,
+          "text": "Us."
+        }
+      ],
+      "moment": {
+        "atMs": 92000,
+        "label": "the thirteenth signal",
+        "starter": "The thirteenth signal. What do you think it meant?"
+      },
+      "score": {
+        "bpm": 60,
+        "root": 53,
+        "scale": "lydian",
+        "progression": [
+          0,
+          4,
+          1,
+          5
+        ],
+        "arpeggio": [
+          0,
+          2,
+          3,
+          2,
+          1,
+          3,
+          2,
+          1
+        ],
+        "drums": "none",
+        "brightness": 0.46
+      }
+    },
+    {
+      "id": "mov-tide-tea",
+      "title": "Tide & Tea",
+      "year": 2023,
+      "genre": "Slice of life",
+      "runtime": "1h 36m",
+      "description": "A café by the sea, one summer job and a very stubborn family tea recipe.",
+      "poster": {
+        "from": "#2D6E86",
+        "to": "#F0B37A",
+        "accent": "#FFF6E4",
+        "motif": "waves"
+      },
+      "scene": "sea",
+      "screeningMs": 145000,
+      "subtitles": [
+        {
+          "atMs": 5000,
+          "text": "Two spoons of sugar. Never three."
+        },
+        {
+          "atMs": 21000,
+          "text": "My grandmother would disagree."
+        },
+        {
+          "atMs": 38000,
+          "text": "Your grandmother has never tasted my tea."
+        },
+        {
+          "atMs": 57000,
+          "text": "The whole town's coming to the tasting."
+        },
+        {
+          "atMs": 76000,
+          "text": "So we make it her way. Once."
+        },
+        {
+          "atMs": 97000,
+          "text": "…it's perfect. I hate that it's perfect."
+        },
+        {
+          "atMs": 120000,
+          "text": "Same cup tomorrow?"
+        }
+      ],
+      "moment": {
+        "atMs": 98000,
+        "label": "the tea tasting",
+        "starter": "That tea tasting! Whose recipe would you have gone with?"
+      },
+      "score": {
+        "bpm": 78,
+        "root": 60,
+        "scale": "major",
+        "progression": [
+          0,
+          3,
+          4,
+          3
+        ],
+        "arpeggio": [
+          0,
+          1,
+          2,
+          -1,
+          1,
+          2,
+          0,
+          -1
+        ],
+        "drums": "soft",
+        "brightness": 0.6
+      }
+    },
+    {
+      "id": "mov-fest-night",
+      "title": "Fest Night",
+      "year": 2021,
+      "genre": "Musical · Comedy",
+      "runtime": "1h 58m",
+      "description": "A college band has one night to win back the main stage at the fest.",
+      "poster": {
+        "from": "#3B1A66",
+        "to": "#E0577A",
+        "accent": "#FFE07A",
+        "motif": "petals"
+      },
+      "scene": "city",
+      "screeningMs": 155000,
+      "subtitles": [
+        {
+          "atMs": 4000,
+          "text": "We go on at eleven. It's ten fifty-eight."
+        },
+        {
+          "atMs": 20000,
+          "text": "Where is the drummer?"
+        },
+        {
+          "atMs": 37000,
+          "text": "Buying chai. Obviously."
+        },
+        {
+          "atMs": 56000,
+          "text": "Okay. New plan. Everyone claps."
+        },
+        {
+          "atMs": 78000,
+          "text": "This one's for everyone who stayed till the end."
+        },
+        {
+          "atMs": 101000,
+          "text": "One more song. Just one."
+        },
+        {
+          "atMs": 125000,
+          "text": "Best fest. Nobody's going to believe us."
+        }
+      ],
+      "moment": {
+        "atMs": 80000,
+        "label": "the final song",
+        "starter": "The final song! Were you in the crowd singing along?"
+      },
+      "score": {
+        "bpm": 112,
+        "root": 57,
+        "scale": "minor",
+        "progression": [
+          0,
+          6,
+          5,
+          4
+        ],
+        "arpeggio": [
+          0,
+          2,
+          1,
+          2,
+          0,
+          2,
+          3,
+          2
+        ],
+        "drums": "soft",
+        "brightness": 0.7
+      }
+    }
+  ]
+}

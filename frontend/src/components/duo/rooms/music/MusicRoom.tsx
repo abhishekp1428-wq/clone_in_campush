@@ -11,6 +11,8 @@ import {
   VolumeX,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useDuoContext } from "@/components/duo/duoContext";
+import { useToast } from "@/components/ui/use-toast";
 import { useNavigate } from "react-router-dom";
 import { duoActivityPath } from "@/app/routes";
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -19,9 +21,11 @@ import { useDuoEvents } from "@/hooks/useDuoEvents";
 import { useMusicPlayer } from "@/hooks/useMediaPlayers";
 import { whenSettled } from "@/lib/idle";
 import { formatDuration, trackById } from "@/lib/media";
+import { positionNow } from "@/lib/playback";
 import { SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { musicService } from "@/services";
+import { describeError } from "@/services/api";
 import { useApp } from "@/state/useApp";
 import type { MusicReactionEmoji, Participant } from "@/types";
 import { ActivityShell, Portrait } from "../../activities/ActivityShell";
@@ -30,8 +34,6 @@ import { QueueSheet } from "./QueueSheet";
 import { TrackArt } from "./TrackArt";
 
 const REACTIONS: readonly MusicReactionEmoji[] = ["♥", "✨", "😂", "🔥"];
-/** How often playback position is written back to the Duo (ms). */
-const SAVE_EVERY_MS = 5000;
 /** How long a floating reaction stays on screen (ms). */
 const FLOAT_MS = 1800;
 /** How long the room's entrance takes; the player warms up after it (ms). */
@@ -44,13 +46,17 @@ interface Float {
 }
 
 /**
- * The Music Room: one player for the two of you. Playing, pausing and the
- * queue are the Duo's; the sound is synthesised locally (nothing streamed).
- * A real-time build would sync play/pause through DuoSync.
+ * The Music Room: one player for the two of you. The queue, the song, play,
+ * pause and seek are the Duo's (the server's), so you hear the same thing at
+ * the same moment. Sound is made on each device (nothing streamed), and only
+ * once you've tapped play: if the other person is already playing, that tap
+ * listens along.
  */
 export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: ActivityScreenProps) {
   const app = useApp();
+  const { toast } = useToast();
   const navigate = useNavigate();
+  const { playback } = useDuoContext();
   const player = musicService.player;
   const snapshot = useMusicPlayer();
   const [queueOpen, setQueueOpen] = useState(false);
@@ -59,27 +65,24 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
   const [elapsed, setElapsed] = useState(0);
   const progress = useMotionValue(0);
   const scrubRef = useRef<HTMLDivElement>(null);
-  const positionRef = useRef(duo.music.positionMs);
 
+  const shared = duo.music.playback;
+  const listening = playback.listening.music;
   const currentItem =
     duo.music.queue.find((item) => item.id === duo.music.currentItemId) ?? duo.music.queue[0];
   const track = trackById(currentItem?.trackId);
-  const playing = snapshot.playing && snapshot.trackId === track?.id;
+  const playing = listening && snapshot.playing && snapshot.trackId === track?.id;
   const index = duo.music.queue.findIndex((item) => item.id === currentItem?.id);
   const myReaction = duo.music.reactions.find((r) => r.trackId === track?.id && r.from === "me");
   const theirReaction = duo.music.reactions.find((r) => r.trackId === track?.id && r.from === "them");
   const bothLoved = Boolean(myReaction && theirReaction);
+  const partnerHere = presence.state === "in_activity" && presence.room === "music";
 
   const float = useCallback((emoji: string, from: Participant) => {
     const id = Date.now() + Math.random();
     setFloats((current) => [...current, { id, emoji, from }]);
     window.setTimeout(() => setFloats((current) => current.filter((item) => item.id !== id)), FLOAT_MS);
   }, []);
-
-  // Cue the current track (paused): sound only ever starts from a tap.
-  useEffect(() => {
-    if (track && player.getSnapshot().trackId !== track.id) player.load(track, positionRef.current);
-  }, [track, player]);
 
   // Opening the audio device costs a few hundred ms, so do it once the room has
   // finished arriving rather than under the play button, and let it go on exit.
@@ -91,55 +94,44 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
     };
   }, [player]);
 
-  // Keep the Duo's saved position roughly up to date while it plays.
-  useEffect(() => {
-    if (!playing) return;
-    const save = () => {
-      positionRef.current = player.position();
-      app.saveMusicPosition(duo.id, positionRef.current);
-    };
-    const timer = window.setInterval(save, SAVE_EVERY_MS);
-    return () => {
-      window.clearInterval(timer);
-      save();
-    };
-  }, [playing, player, app, duo.id]);
-
-  // The progress bar rides a motion value (no re-render per frame); the clock ticks twice a second.
+  // Where the song is: this device's player while it plays along, else the
+  // shared position. The bar rides a motion value; the clock ticks twice a second.
   useEffect(() => {
     if (!track) return;
+    const where = () => (listening ? player.position() : positionNow(shared, track.durationMs));
     let frame = 0;
     const tick = () => {
-      progress.set(Math.min(1, player.position() / track.durationMs));
+      progress.set(Math.min(1, where() / track.durationMs));
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
-    const clock = window.setInterval(() => setElapsed(player.position()), 500);
+    setElapsed(where());
+    const clock = window.setInterval(() => setElapsed(where()), 500);
     return () => {
       cancelAnimationFrame(frame);
       window.clearInterval(clock);
     };
-  }, [track, player, progress]);
+  }, [track, player, progress, listening, shared]);
 
-  const skip = useCallback(
-    (delta: 1 | -1) => {
-      const next = duo.music.queue[index + delta];
-      if (!next) return;
-      const nextTrack = trackById(next.trackId);
-      positionRef.current = 0;
-      app.playQueueItem(duo.id, next.id);
-      if (nextTrack) {
-        player.load(nextTrack, 0);
-        if (playing) void player.play();
-      }
-    },
-    [duo.music.queue, duo.id, index, app, player, playing],
-  );
+  const failed = (what: string) => (error: unknown) =>
+    toast({ title: `Couldn't ${what}`, description: describeError(error) });
 
-  // At the end of a track, move to the next one.
-  useEffect(() => player.onEnded(() => skip(1)), [player, skip]);
+  /** Another song in the queue, for both of you. */
+  const choose = (itemId: string) => {
+    const next = trackById(duo.music.queue.find((entry) => entry.id === itemId)?.trackId);
+    app.mediaCommand(duo.id, "music", { action: "select", itemId });
+    if (next && listening) {
+      player.load(next, 0);
+      if (shared.playing) void player.play();
+    }
+  };
 
-  // The partner's side: reactions float up here too.
+  const skip = (delta: 1 | -1) => {
+    const next = duo.music.queue[index + delta];
+    if (next) choose(next.id);
+  };
+
+  // The other person's reactions float up here too.
   useDuoEvents(duo.id, (event) => {
     if (event.type === "duo:reaction_added" && event.who === "them" && event.target.kind === "track") {
       float(event.emoji, "them");
@@ -149,42 +141,52 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
   const toggle = async () => {
     if (!track) return;
     if (playing) {
+      const at = player.position();
       player.pause();
-      positionRef.current = player.position();
-      app.saveMusicPosition(duo.id, positionRef.current);
-      app.mediaChanged(duo.id, "music", false, track.id);
+      app.mediaCommand(duo.id, "music", { action: "pause", positionMs: at });
       return;
     }
-    if (player.getSnapshot().trackId !== track.id) player.load(track, positionRef.current);
+    // A tap: sound may start now. Playing along, from where the Duo is.
+    const at = positionNow(shared, track.durationMs);
+    playback.listen("music");
+    if (player.getSnapshot().trackId !== track.id || Math.abs(player.position() - at) > 1500) {
+      player.load(track, at);
+    }
     await player.play();
-    app.mediaChanged(duo.id, "music", true, track.id);
+    // Already playing for the other person: this only joins in.
+    if (!shared.playing) app.mediaCommand(duo.id, "music", { action: "play", positionMs: at });
   };
 
   const react = (emoji: MusicReactionEmoji) => {
     if (!track) return;
-    app.reactToTrack(duo.id, track.id, emoji);
     if (myReaction?.emoji !== emoji) float(emoji, "me");
+    app.reactToTrack(duo.id, track.id, emoji).catch(failed("save that reaction"));
   };
 
   const scrub = (clientX: number) => {
     const box = scrubRef.current?.getBoundingClientRect();
     if (!box || !track) return;
     const ratio = Math.max(0, Math.min(1, (clientX - box.left) / box.width));
-    player.seek(ratio * track.durationMs);
+    const to = Math.round(ratio * track.durationMs);
+    if (listening) player.seek(to);
     progress.set(ratio);
-    setElapsed(ratio * track.durationMs);
-    positionRef.current = ratio * track.durationMs;
+    setElapsed(to);
+    app.mediaCommand(duo.id, "music", { action: "seek", positionMs: to });
   };
 
-  const leave = () => {
-    if (track) app.saveMusicPosition(duo.id, player.position());
-    onClose();
+  const seekBy = (deltaMs: number) => {
+    if (!track) return;
+    const to = Math.max(0, Math.min(track.durationMs, (listening ? player.position() : elapsed) + deltaMs));
+    if (listening) player.seek(to);
+    app.mediaCommand(duo.id, "music", { action: "seek", positionMs: to });
   };
 
-  const partnerLine = duo.music.partnerListening
-    ? `${partner.name} is listening`
-    : presence.state === "in_activity" && presence.room === "music"
-      ? `${partner.name} is here`
+  const partnerLine = partnerHere
+    ? shared.playing
+      ? `${partner.name} is listening`
+      : `${partner.name} is here`
+    : shared.playing && shared.by === "them" && !listening
+      ? `${partner.name} is playing this · tap play to listen along`
       : presence.state === "online"
         ? `${partner.name} isn't in the room right now`
         : `${partner.name} will hear this when they're back`;
@@ -203,7 +205,7 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
       room="music"
       exit="back"
       partner={{ person: partner, presence }}
-      onClose={() => (playing ? setExitOpen(true) : leave())}
+      onClose={() => (playing ? setExitOpen(true) : onClose())}
     >
       <div className="relative mt-4 flex flex-col items-center">
         {/* The record peeks out behind the cover while it plays. */}
@@ -265,8 +267,8 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
             if (event.buttons > 0) scrub(event.clientX);
           }}
           onKeyDown={(event) => {
-            if (event.key === "ArrowRight") player.seek(player.position() + 5000);
-            if (event.key === "ArrowLeft") player.seek(player.position() - 5000);
+            if (event.key === "ArrowRight") seekBy(5000);
+            if (event.key === "ArrowLeft") seekBy(-5000);
           }}
           className="flex h-8 cursor-pointer items-center"
         >
@@ -382,7 +384,7 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
             <Portrait src={me.photo} label="You" size={22} className="-ml-2 ring-1" />
           </span>
           {partnerLine}
-          {duo.music.partnerListening && (
+          {partnerHere && shared.playing && (
             <span className="ml-1 flex h-3 items-end gap-0.5" aria-hidden>
               {[0, 1, 2].map((i) => (
                 <span
@@ -421,29 +423,24 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
         me={me}
         onClose={() => setQueueOpen(false)}
         onPlay={(itemId) => {
-          const item = duo.music.queue.find((entry) => entry.id === itemId);
-          const next = trackById(item?.trackId);
-          positionRef.current = 0;
-          app.playQueueItem(duo.id, itemId);
-          if (next) {
-            player.load(next, 0);
-            if (playing) void player.play();
-          }
+          choose(itemId);
           setQueueOpen(false);
         }}
-        onAdd={(trackId) => app.addToQueue(duo.id, trackId)}
+        onAdd={(trackId) => {
+          app.addToQueue(duo.id, trackId).catch(failed("add that song"));
+        }}
       />
 
       <BottomSheet open={exitOpen} onClose={() => setExitOpen(false)} title="Keep the music going?">
         <p className="-mt-1 text-sm text-muted-foreground">
-          It keeps playing while you're in the Duo, and stops when you leave.
+          It keeps playing for both of you while you're in the Duo. Pausing pauses it for {partner.name} too.
         </p>
         <div className="mt-4 flex flex-col gap-2">
           <button
             type="button"
             onClick={() => {
               setExitOpen(false);
-              leave();
+              onClose();
             }}
             className="min-h-12 rounded-full bg-foreground text-sm font-semibold text-background tap"
           >
@@ -452,10 +449,11 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
           <button
             type="button"
             onClick={() => {
+              const at = player.position();
               player.pause();
-              app.mediaChanged(duo.id, "music", false, track.id);
+              app.mediaCommand(duo.id, "music", { action: "pause", positionMs: at });
               setExitOpen(false);
-              leave();
+              onClose();
             }}
             className="min-h-12 rounded-full text-sm font-semibold ring-1 ring-border transition hover:bg-muted"
           >

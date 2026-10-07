@@ -12,12 +12,14 @@ import {
 import { duoRoomPath, ROUTES } from "@/app/routes";
 import { firstName, type DuoContext } from "@/components/duo/duoContext";
 import { ROOM_ICONS, ROOM_TONES } from "@/components/duo/icons";
+import { useSharedPlayback } from "@/hooks/useSharedPlayback";
 import { useStableCallback } from "@/hooks/useStableCallback";
+import { UNKNOWN_PRESENCE } from "@/lib/duo";
 import { EASE_OUT_QUINT } from "@/lib/motion";
 import { isRecord } from "@/lib/parse";
 import { deriveSharedSignals } from "@/lib/sharedContext";
 import { cn } from "@/lib/utils";
-import { movieService, musicService, profileCache, realtime } from "@/services";
+import { profileCache, realtime } from "@/services";
 import { useApp } from "@/state/useApp";
 import type { DuoRoomId } from "@/types";
 
@@ -44,7 +46,7 @@ export default function DuoLayout() {
   const navigate = useNavigate();
   const navigationType = useNavigationType();
   const reduce = useReducedMotion();
-  const { duos, currentUser, markDuoSeen, syncDuo, loadActivities, presenceOf } = useApp();
+  const { duos, currentUser, markDuoSeen, syncDuo, loadActivities, loadRooms, presenceOf } = useApp();
   const rootRef = useRef<HTMLDivElement>(null);
   const [launch, setLaunch] = useState<Launch | null>(null);
 
@@ -59,8 +61,12 @@ export default function DuoLayout() {
     const controller = new AbortController();
     syncDuo(duoId, controller.signal).catch(() => undefined);
     loadActivities(duoId).catch(() => undefined); // the activity screens retry on their own
+    loadRooms(duoId).catch(() => undefined); // a reconnect, or opening the Duo again, retries
     return () => controller.abort();
-  }, [duoId, syncDuo, loadActivities]);
+  }, [duoId, syncDuo, loadActivities, loadRooms]);
+
+  // The music and film follow the Duo's shared playback while it's open.
+  const playback = useSharedPlayback(active, active ? presenceOf(active.id) : UNKNOWN_PRESENCE);
 
   // Anything that arrives while the Duo is open counts as seen.
   const activeId = active?.id;
@@ -78,15 +84,6 @@ export default function DuoLayout() {
     realtime.joinDuo(activeId);
     return () => realtime.leaveDuo(activeId);
   }, [activeId]);
-
-  // Leaving the Duo stops playback: music and screenings never follow you out.
-  useEffect(
-    () => () => {
-      musicService.player.pause();
-      movieService.player.pause();
-    },
-    [],
-  );
 
   const signals = useMemo(
     () => (profile ? deriveSharedSignals(currentUser, profile) : []),
@@ -140,6 +137,7 @@ export default function DuoLayout() {
     partner: { role: "them", name: profile.name, photo: profile.photos[0] },
     me: { role: "me", name: firstName(currentUser), photo: currentUser?.photos[0] },
     presence: presenceOf(active.id),
+    playback,
     openRoom,
   };
 

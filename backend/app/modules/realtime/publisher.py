@@ -44,6 +44,7 @@ from app.modules.chat.schemas import EMOJI
 from app.modules.chat.service import MESSAGE_REACTION, MESSAGE_READ, MESSAGE_SENT, message_out
 from app.modules.duos.lifecycle import DUO_ENDED, MATCH_CREATED
 from app.modules.moderation.actions import ACCOUNT_RESTRICTED, MESSAGE_REMOVED
+from app.modules.realtime import rooms_events
 from app.modules.realtime.hub import publish, to_users
 from app.modules.realtime.protocol import event
 
@@ -201,3 +202,5 @@ def register(
     dispatcher.register(MESSAGE_READ, message_read)
     dispatcher.register(MESSAGE_REMOVED, message_removed)
     dispatcher.register(ACTIVITY_CHANGED, activity_changed)
+    # Invitations, the queue, reactions and shared playback (Phase 15).
+    rooms_events.register(dispatcher, redis, database)

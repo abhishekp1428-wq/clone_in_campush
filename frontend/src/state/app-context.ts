@@ -16,6 +16,7 @@ import type {
   LikeQuota,
   MessageReactionEmoji,
   MusicReactionEmoji,
+  SceneReactionKind,
   PlanId,
   ProfileId,
   ProfilePhoto,
@@ -23,6 +24,7 @@ import type {
 } from "@/types";
 import type { LikeOutcome } from "@/services/likes/LikesService";
 import type { RealtimeStatus } from "@/services/realtime/RealtimeClient";
+import type { MediaCommand } from "@/services/rooms/RoomsService";
 import type { SocialFlags } from "./social";
 
 /** Who is signed in on this browser, as the server says. */
@@ -94,7 +96,7 @@ export interface AppContextValue {
 
   // Duos
   duos: readonly Duo[];
-  /** Advances whenever something on this device falls due (an invitation expiring). */
+  /** The time, refreshed every minute (for words like "an hour ago"). */
   clock: number;
   /** The live connection: "open", or "reconnecting" while it's down. */
   realtimeStatus: RealtimeStatus;
@@ -147,25 +149,28 @@ export interface AppContextValue {
   nextMovieRound(duoId: DuoId, runId: string, after: number): Promise<DuoActivityRun>;
   /** Settles on a film one of you picked. */
   chooseMovie(duoId: DuoId, runId: string, movieId: string): Promise<DuoActivityRun>;
-  clearMovie(duoId: DuoId): void;
 
-  // Rooms
+  // Rooms: the server's. What's shared (invitations, the queue, reactions, the
+  // film, play/pause/seek) reaches the other person live.
+  /** Everything shared in a Duo's rooms, from the server (the Duo opened). */
+  loadRooms(duoId: DuoId): Promise<void>;
   enterRoom(duoId: DuoId, room: DuoRoomId): void;
   leaveRoom(duoId: DuoId, room: DuoRoomId): void;
-  playQueueItem(duoId: DuoId, itemId: string): void;
-  addToQueue(duoId: DuoId, trackId: string): void;
-  reactToTrack(duoId: DuoId, trackId: string, emoji: MusicReactionEmoji): void;
-  saveMusicPosition(duoId: DuoId, positionMs: number): void;
-  /** The viewer pressed play or pause; the partner follows if they're in the room. */
-  mediaChanged(duoId: DuoId, media: "music" | "movie", playing: boolean, trackId?: string): void;
-  saveMoviePosition(duoId: DuoId, positionMs: number): void;
+  /** Play, pause, seek, select, next or clear, for both of you (shown here at once). */
+  mediaCommand(duoId: DuoId, media: "music" | "movie", command: MediaCommand): void;
+  addToQueue(duoId: DuoId, trackId: string): Promise<void>;
+  /** Reacts to a song; the same emoji again takes it back. Both reacting keeps a moment. */
+  reactToTrack(duoId: DuoId, trackId: string, emoji: MusicReactionEmoji): Promise<void>;
+  /** "That scene…" for the film being watched; both reacting keeps a moment. */
+  reactToScene(duoId: DuoId, movieId: string, reaction: SceneReactionKind): Promise<void>;
+  /** This device's own choice. */
   setSubtitles(duoId: DuoId, on: boolean): void;
-  /** "That scene…": the viewer's reaction (the shared moment comes with Phase 15). */
-  discussScene(duoId: DuoId, movieId: string): void;
 
   // Invitations
-  sendInvitation(duoId: DuoId, room: DuoRoomId, activity: ActivityKind | null): string | null;
-  respondToInvitation(duoId: DuoId, invitationId: string, accept: boolean): void;
+  sendInvitation(duoId: DuoId, room: DuoRoomId, activity: ActivityKind | null): Promise<void>;
+  respondToInvitation(duoId: DuoId, invitationId: string, accept: boolean): Promise<void>;
+  /** The viewer has seen an invitation from the other person. */
+  seeInvitation(duoId: DuoId, invitationId: string): void;
 
   flags: SocialFlags;
   setFlag(flag: keyof SocialFlags): void;

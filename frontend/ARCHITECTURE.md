@@ -3,11 +3,12 @@
 Campus Crush is a **mobile-only** React + TypeScript app on top of the FastAPI
 backend in `../backend` (documented in `../docs/production/`). The server owns
 accounts, sessions, college and human verification, the profile and onboarding,
-photos, Discover, likes, the like quota, plans, matches, the Duo's conversation
-and its activities: the app shows what it says and never decides those on the
-device. Still on the device: the Duo's rooms (the music queue, the film,
-invitations), Duo media and Confessions (see "What is still local"). Nothing on
-the device acts for the other person in a Duo. The one exception to mobile-only is the public
+photos, Discover, likes, the like quota, plans, matches, and the Duo's
+conversation, activities and rooms (invitations, the music queue, reactions,
+the film and shared play/pause/seek): the app shows what it says and never
+decides those on the device. Still on the device: the list of a Duo's moments
+(until Phase 16) and Confessions (see "What is still local"). Nothing on the
+device acts for the other person in a Duo. The one exception to mobile-only is the public
 landing page (`src/landing/`), a responsive website shown to signed-out
 visitors at `/`.
 
@@ -213,8 +214,15 @@ Most of it is a view of the server:
   runs current; `activity:answered` and `activity:ready` carry no answer, so the
   app re-reads that run. Runs are never saved on the device; a finished run
   leaves its moment (under the server's id) and a starter.
-- **The social state, still on this device** (per student): moments, the rooms
-  (queue, film, invitations, visits) and a few one-time flags. Duos saved by a
+- **The rooms are the server's** (`roomsService`, Phase 15): they load with
+  the Duo (`loadRooms`) and stay current through `invitation:*`, `queue:added`,
+  `track:reaction`, `scene:reaction` and `media:state`. Play, pause, seek, select
+  and next go over the socket (`media:command`, REST when it's down) and show at
+  once as the next version (`withCommand`); the server's state then wins (the
+  higher version). `useSharedPlayback`, in the Duo layout, keeps the device's
+  players with the shared state once the viewer has tapped play.
+- **The social state, still on this device** (per student): moments, room
+  visits, the subtitles choice and a few one-time flags. Duos saved by a
   build before Phase 14 held what the simulated partner "did"; that history is
   cleared once (`parseDuo`, the `sealed` mark).
 
@@ -225,8 +233,7 @@ feed, `useViewedCard` loads one profile for the profile view, and
 The Duo rules are pure functions in `state/social.ts` and `state/duo/`
 (`withActivityRun`, `withServerMessages`, `applyDue`, …): each takes the state and an
 explicit `now` and returns the next state. The provider keeps the social state
-in a ref mirrored to React state, and owns one timer that wakes up when an
-invitation expires.
+in a ref mirrored to React state. Invitations expire on the server.
 
 Persistence (`state/persistence.ts`):
 
@@ -327,9 +334,8 @@ categories.
 ## Duos: rooms, activities and moments
 
 A Duo opens for a match the server made, under the match's id; who is in it,
-whether it's still open, each person's seen and mute state, the conversation
-and the activities are the server's. The rooms are still kept on this device
-until Phase 15 (see "What is still local").
+whether it's still open, each person's seen and mute state, the conversation,
+the activities and the rooms are the server's.
 
 A `Duo` (`types/duo.ts`) holds everything two people have together: the
 conversation, activity runs, shared moments, a suggested conversation starter,
@@ -349,8 +355,9 @@ Each room is a screen in `components/duo/rooms/`, opened through
 Duo state transitions live in `state/duo/`: `model.ts` (the Duo itself,
 moments), `activities.ts` (server runs merged in, and what a finished run
 leaves: its moment's words, a starter, a song swap's queue, the chosen film),
-`rooms.ts` (entering and leaving rooms, the queue, playback, reactions,
-invitations, message reactions) and `scheduler.ts` (invitations expiring).
+and `rooms.ts` (the server's rooms merged in: invitations, the queue, reactions
+and the moments they keep, shared playback, the viewer's own command shown at
+once, room visits and subtitles).
 
 Activities follow one framework:
 
@@ -377,10 +384,11 @@ content to the JSON package (then copy it to the server), its rules and view to
 **To add a room:** extend `DuoRoomId`, add it to `ROOMS` and `ROOM_ORDER`, give
 it an icon and a screen in `DuoRoom.tsx`.
 
-Nothing simulates the other person (since Phase 14): their messages, answers
-and presence come from the server. Until Phase 15, what happens in a room (the
-queue, reactions, the film, invitations) stays on the viewer's device and
-doesn't reach them; the Duo's settings say so. Every commit publishes `duo:*`
+Nothing simulates the other person (since Phase 14): their messages, answers,
+songs, reactions, invitations, play and pause, and presence come from the
+server. The music and films are the demo catalogue (`data/demoCatalogue.json`,
+the package the server reads too), made on the device by `DemoMusicService`
+and `DemoMovieService`. Every commit publishes `duo:*`
 events through `duoSync` (`SocketDuoSync`), which also turns the other person's
 presence from the server into `duo:joined` / `duo:left`.
 
@@ -629,13 +637,10 @@ These rules keep it that way:
 
 ## What is still local, and known issues
 
-- **A Duo's rooms stay on this device until Phase 15.** Everything the other
-  person says or does comes from the server: messages, activity answers and
-  presence (Phases 12 to 14); nothing on the device acts for them. What happens
-  in a room (the music queue, track reactions, the film, "That scene…",
-  invitations) is kept in this browser and doesn't reach them yet; the Duo's
-  settings say so. Moments from activities are the server's (one per run) but
-  their list is kept here until Phase 16.
+- **A Duo's moments list is kept on this device until Phase 16.** Everything
+  the other person says or does comes from the server, and so do the rooms
+  (Phases 12 to 15). Moments are the server's (one per source) but the list on
+  the Duo home is kept here until Phase 16 brings the timeline.
 - **The confessions wall is on this device.** The campus posts are bundled;
   what you post, love or report is kept in this browser
   (`campus_crush_confessions_v1`), and "log out and clear this device" clears it.

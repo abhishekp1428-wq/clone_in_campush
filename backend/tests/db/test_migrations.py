@@ -43,8 +43,9 @@ async def test_schema_round_trip(migrated_database: str, db_engine: AsyncEngine)
         )
     # Phase 11 added duo_members, moderation_cases, moderation_actions, outbox_events;
     # Phase 13 duo_messages, message_reactions, user_settings.
-    # Phase 14: activity_runs, activity_answers, duo_moments.
-    assert public_tables == 36
+    # Phase 14: activity_runs, activity_answers, duo_moments. Phase 15: duo_invitations,
+    # duo_queue_items, duo_track_reactions, duo_scene_reactions, duo_media_states.
+    assert public_tables == 41
     assert private_tables == 2
 
 

@@ -93,8 +93,21 @@ class Typing(ApiModel):
     duo_id: uuid.UUID
 
 
+class MediaCommandMessage(ApiModel):
+    """Play, pause, seek, select, next or clear (as ``POST …/media/{media}/commands``).
+    The result reaches both members as ``media:state``."""
+
+    type: Literal["media:command"]
+    duo_id: uuid.UUID
+    media: Literal["music", "movie"]
+    action: Literal["play", "pause", "seek", "select", "next", "clear"]
+    position_ms: int | None = Field(default=None, ge=0, le=24 * 3600 * 1000)
+    item_id: uuid.UUID | None = None
+    from_item_id: uuid.UUID | None = None
+
+
 Command = Annotated[
-    Ping | Visibility | DuoJoin | DuoLeave | RoomEnter | RoomLeave | Typing,
+    Ping | Visibility | DuoJoin | DuoLeave | RoomEnter | RoomLeave | Typing | MediaCommandMessage,
     Field(discriminator="type"),
 ]
 COMMAND: TypeAdapter[Command] = TypeAdapter(Command)

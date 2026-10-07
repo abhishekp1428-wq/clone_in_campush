@@ -32,6 +32,8 @@ from app.core.rate_limit import RateLimiter
 from app.core.request_context import REQUEST_ID_HEADER
 from app.db.database import Database
 from app.infra.email import build_email_sender
+from app.infra.housekeeping import Housekeeper
+from app.infra.jobs import build_housekeeper
 from app.infra.outbox import OutboxDispatcher
 from app.infra.redis import RedisProvider
 from app.infra.storage import ObjectStorage
@@ -91,13 +93,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         app.state.realtime = RealtimeHub(settings)
         await app.state.realtime.start()
-        workers: list[tuple[asyncio.Task[None], MediaProcessor | OutboxDispatcher]] = []
+        app.state.housekeeper = build_housekeeper(app.state.db)
+        workers: list[
+            tuple[asyncio.Task[None], MediaProcessor | OutboxDispatcher | Housekeeper]
+        ] = []
         if settings.media_worker == "embedded":
             processor = app.state.media_processor
             workers.append((asyncio.create_task(processor.run()), processor))
         if settings.outbox_worker == "embedded":
             dispatcher = app.state.outbox
             workers.append((asyncio.create_task(dispatcher.run()), dispatcher))
+            # Its jobs emit outbox events, so they run where those are delivered.
+            housekeeper = app.state.housekeeper
+            workers.append((asyncio.create_task(housekeeper.run()), housekeeper))
         log.info("startup", **settings.safe_summary())
         try:
             yield

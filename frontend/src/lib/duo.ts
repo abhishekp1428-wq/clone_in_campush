@@ -16,6 +16,7 @@ import type {
   Participant,
 } from "@/types";
 import { formatDuration, movieById, trackById } from "./media";
+import { positionNow } from "./playback";
 
 export interface DuoAttention {
   /** Matched but never opened. */
@@ -264,7 +265,7 @@ export function resumeItems(
       cta: "Return",
       urgent: false,
     });
-  } else if (track && duo.music.positionMs > 5000) {
+  } else if (track && positionNow(duo.music.playback, track.durationMs) > 5000) {
     items.push({
       key: "music",
       room: "music",
@@ -276,13 +277,16 @@ export function resumeItems(
     });
   }
   const movie = movieById(duo.movie.movieId);
-  if (movie && duo.movie.positionMs > 3000 && duo.movie.positionMs < movie.screeningMs - 3000) {
+  const watched = movie ? positionNow(duo.movie.playback, movie.screeningMs) : 0;
+  if (movie && watched > 3000 && watched < movie.screeningMs - 3000) {
     items.push({
       key: "movie",
       room: "movie",
       activity: null,
       title: "Movie Room",
-      detail: `${movie.title} · paused at ${formatDuration(duo.movie.positionMs)}`,
+      detail: duo.movie.playback.playing
+        ? `${movie.title} · playing`
+        : `${movie.title} · paused at ${formatDuration(watched)}`,
       cta: "Return",
       urgent: false,
     });

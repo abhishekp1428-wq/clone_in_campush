@@ -1,27 +1,20 @@
-// Rooms, as pure transitions on one Duo: coming and going, the Music Room's queue
-// and reactions, the Movie Room's screening, invitations, and reactions on
-// messages. Where the other person is comes from the server (presence). Until
-// Phase 15 shares the rooms through the server, what happens here stays on this
-// device, and nothing in it acts for the other person.
-import { STARTER_QUEUE } from "@/data/music";
-import { songLovedMoment, songLovedStarter } from "@/lib/activities";
-import { newId } from "@/lib/ids";
+// Rooms, as pure transitions on one Duo. What's shared (invitations, the music
+// queue, reactions, which film, and play/pause/seek) is the server's: these merge
+// what it says. This device keeps only its own: which rooms the viewer opened
+// (for "Continue") and whether it shows subtitles.
+import { sceneStarter, songLovedMoment, songLovedStarter } from "@/lib/activities";
 import { movieById, trackById } from "@/lib/media";
+import { positionNow } from "@/lib/playback";
+import type { MediaCommand, MediaStates, RoomMoment, Rooms } from "@/services/rooms/RoomsService";
 import type {
-  ActivityKind,
   Duo,
   DuoInvitation,
   DuoRoomId,
-  MessageReactionEmoji,
-  MusicReactionEmoji,
-  Participant,
   QueueItem,
+  SceneReaction,
+  SharedPlayback,
   TrackReaction,
 } from "@/types";
-import { withMoment } from "./model";
-
-/** Invitations wait this long for an answer, then expire. */
-export const INVITATION_TTL_MS = 24 * 60 * 60 * 1000;
 
 // ---------------------------------------------------------------- visits
 
@@ -30,162 +23,198 @@ export function enterRoom(duo: Duo, room: DuoRoomId, now: number): Duo {
   return { ...duo, roomVisits: { ...duo.roomVisits, [room]: now } };
 }
 
-// ------------------------------------------------------------ Music Room
+// -------------------------------------------------------- the whole rooms
 
-function queueItem(trackId: string, addedBy: Participant, now: number): QueueItem {
-  return { id: newId("q", now), trackId, addedBy, addedAt: now };
+/** Everything in the rooms as the server just listed it (the Duo opened). */
+export function withRooms(duo: Duo, rooms: Rooms): Duo {
+  const next: Duo = {
+    ...duo,
+    invitations: rooms.invitations,
+    music: { ...duo.music, queue: rooms.queue, reactions: rooms.trackReactions },
+    movie: { ...duo.movie, sceneReactions: rooms.sceneReactions },
+  };
+  return withMedia(next, rooms.media);
 }
 
-/** A new Duo's queue starts with the demo catalogue's first songs (added on this device). */
-export function ensureQueue(duo: Duo, now: number): Duo {
-  if (duo.music.queue.length > 0) return duo;
-  const queue = STARTER_QUEUE.map((trackId) => queueItem(trackId, "me", now));
+// ------------------------------------------------------------ invitations
+
+/** One invitation as the server showed it (new, seen, answered, expired). */
+export function withInvitation(duo: Duo, invitation: DuoInvitation): Duo {
+  const known = duo.invitations.some((existing) => existing.id === invitation.id);
   return {
     ...duo,
-    music: { ...duo.music, queue, currentItemId: queue[0]?.id ?? null, positionMs: 0 },
+    lastActivityAt: Math.max(duo.lastActivityAt, invitation.respondedAt ?? invitation.createdAt),
+    invitations: known
+      ? duo.invitations.map((existing) => (existing.id === invitation.id ? invitation : existing))
+      : [invitation, ...duo.invitations],
   };
 }
 
-export function playQueueItem(duo: Duo, itemId: string): Duo {
-  if (!duo.music.queue.some((item) => item.id === itemId)) return duo;
-  return { ...duo, music: { ...duo.music, currentItemId: itemId, positionMs: 0 } };
+// ------------------------------------------------------------- the music
+
+/** Songs that joined the shared queue. */
+export function withQueueItems(duo: Duo, items: readonly QueueItem[]): Duo {
+  const known = new Set(duo.music.queue.map((item) => item.id));
+  const fresh = items.filter((item) => !known.has(item.id));
+  if (fresh.length === 0) return duo;
+  return { ...duo, music: { ...duo.music, queue: [...duo.music.queue, ...fresh] } };
 }
 
-export function saveMusicPosition(duo: Duo, positionMs: number): Duo {
-  const rounded = Math.round(positionMs);
-  return rounded === duo.music.positionMs ? duo : { ...duo, music: { ...duo.music, positionMs: rounded } };
+/** Both members' reactions to one song, and its moment once both reacted. */
+export function withTrackReactions(
+  duo: Duo,
+  trackId: string,
+  reactions: readonly TrackReaction[],
+  moment: RoomMoment | null,
+): Duo {
+  const others = duo.music.reactions.filter((reaction) => reaction.trackId !== trackId);
+  const next: Duo = { ...duo, music: { ...duo.music, reactions: [...others, ...reactions] } };
+  return moment ? withSongLoved(next, trackId, moment) : next;
 }
 
-/** Adds a song to the queue. */
-export function addToQueue(duo: Duo, trackId: string, now: number): Duo {
-  if (duo.music.queue.some((item) => item.trackId === trackId)) return duo;
-  const item = queueItem(trackId, "me", now);
-  return {
-    ...duo,
-    lastActivityAt: now,
-    music: {
-      ...duo.music,
-      queue: [...duo.music.queue, item],
-      currentItemId: duo.music.currentItemId ?? item.id,
-    },
-  };
-}
-
-function reactionsFor(duo: Duo, trackId: string, from: Participant): TrackReaction | undefined {
-  return duo.music.reactions.find((r) => r.trackId === trackId && r.from === from);
-}
-
-/** When both of you reacted to a song: "You both loved Midnight Drive." */
-function withBothLoved(duo: Duo, trackId: string, now: number): Duo {
-  if (!reactionsFor(duo, trackId, "me") || !reactionsFor(duo, trackId, "them")) return duo;
+/** "You both loved Midnight Drive." (the server kept it; this words it, once). */
+function withSongLoved(duo: Duo, trackId: string, moment: RoomMoment): Duo {
+  const source = `song:${trackId}`;
   const track = trackById(trackId);
-  if (!track) return duo;
-  const before = duo.moments.length;
-  const next = withMoment(
-    duo,
-    { room: "music", type: "song_loved", runId: `song:${trackId}`, ...songLovedMoment(track) },
-    now,
-  );
-  return next.moments.length > before ? { ...next, starter: songLovedStarter(track) } : next;
+  if (!track || duo.moments.some((existing) => existing.runId === source)) return duo;
+  return {
+    ...duo,
+    lastActivityAt: Math.max(duo.lastActivityAt, moment.createdAt),
+    moments: [
+      ...duo.moments,
+      { id: moment.id, room: "music", type: "song_loved", runId: source, createdAt: moment.createdAt, ...songLovedMoment(track) },
+    ],
+    starter: songLovedStarter(track),
+  };
 }
 
-/**
- * Reacts to a song (the same emoji again takes it back). When both of you have
- * reacted, that makes a moment.
- */
-export function reactToTrack(duo: Duo, trackId: string, emoji: MusicReactionEmoji, now: number): Duo {
-  const existing = reactionsFor(duo, trackId, "me");
-  const others = duo.music.reactions.filter((r) => !(r.trackId === trackId && r.from === "me"));
-  const reactions =
-    existing?.emoji === emoji ? others : [...others, { trackId, from: "me" as const, emoji, at: now }];
-  const next: Duo = { ...duo, music: { ...duo.music, reactions } };
-  if (existing?.emoji === emoji) return next;
-  return withBothLoved(next, trackId, now);
+// ------------------------------------------------------------- the movie
+
+/** Both members' "That scene…" for one film, and its moment once both reacted. */
+export function withSceneReactions(
+  duo: Duo,
+  movieId: string,
+  reactions: readonly SceneReaction[],
+  moment: RoomMoment | null,
+): Duo {
+  const others = duo.movie.sceneReactions.filter((reaction) => reaction.movieId !== movieId);
+  const next: Duo = { ...duo, movie: { ...duo.movie, sceneReactions: [...others, ...reactions] } };
+  return moment ? withSceneMoment(next, movieId, moment) : next;
 }
 
-// ------------------------------------------------------------ Movie Room
-
-export function saveMoviePosition(duo: Duo, positionMs: number): Duo {
-  const rounded = Math.round(positionMs);
-  return rounded === duo.movie.positionMs ? duo : { ...duo, movie: { ...duo.movie, positionMs: rounded } };
+function withSceneMoment(duo: Duo, movieId: string, moment: RoomMoment): Duo {
+  const source = `scene:${movieId}`;
+  const movie = movieById(movieId);
+  if (!movie || duo.moments.some((existing) => existing.runId === source)) return duo;
+  return {
+    ...duo,
+    lastActivityAt: Math.max(duo.lastActivityAt, moment.createdAt),
+    moments: [
+      ...duo.moments,
+      {
+        id: moment.id,
+        room: "movie",
+        type: "movie_night",
+        runId: source,
+        createdAt: moment.createdAt,
+        title: `You both reacted to ${movie.moment.label}.`,
+        detail: `${movie.title} · Movie Room`,
+      },
+    ],
+    starter: sceneStarter(movie),
+  };
 }
 
+/** The viewer's own choice on this device. */
 export function setSubtitles(duo: Duo, on: boolean): Duo {
   return duo.movie.subtitles === on ? duo : { ...duo, movie: { ...duo.movie, subtitles: on } };
 }
 
-/** Start again with a new pick ("Try something else"). */
-export function clearMovie(duo: Duo): Duo {
-  return { ...duo, movie: { ...duo.movie, movieId: null, positionMs: 0, sceneDiscussed: false } };
+// ------------------------------------------------------- shared playback
+
+/** The newer of two playbacks (the higher version). */
+function newer(current: SharedPlayback, incoming: SharedPlayback): boolean {
+  return incoming.version > current.version;
+}
+
+/** The music's shared playback, if newer than the one kept (or always, `force`). */
+export function withMusicPlayback(
+  duo: Duo,
+  itemId: string | null,
+  playback: SharedPlayback,
+  { force = false }: { force?: boolean } = {},
+): Duo {
+  if (!force && !newer(duo.music.playback, playback)) return duo;
+  return { ...duo, music: { ...duo.music, currentItemId: itemId, playback } };
+}
+
+/** The film's shared playback (and which film), if newer than the one kept (or always, `force`). */
+export function withMoviePlayback(
+  duo: Duo,
+  movieId: string | null,
+  playback: SharedPlayback,
+  { force = false }: { force?: boolean } = {},
+): Duo {
+  if (!force && !newer(duo.movie.playback, playback)) return duo;
+  return { ...duo, movie: { ...duo.movie, movieId, playback } };
+}
+
+export function withMedia(duo: Duo, media: MediaStates, options: { force?: boolean } = {}): Duo {
+  return withMoviePlayback(
+    withMusicPlayback(duo, media.music.itemId, media.music.playback, options),
+    media.movie.movieId,
+    media.movie.playback,
+    options,
+  );
+}
+
+/** How long the current song or film is (0: nothing chosen). */
+export function lengthOf(duo: Duo, media: "music" | "movie"): number {
+  if (media === "movie") return movieById(duo.movie.movieId)?.screeningMs ?? 0;
+  const item = duo.music.queue.find((entry) => entry.id === duo.music.currentItemId);
+  return trackById(item?.trackId)?.durationMs ?? 0;
 }
 
 /**
- * "That scene…": the viewer reacted to the movie's big moment. The shared moment
- * ("you both reacted") needs the other person's own reaction, which Phase 15
- * brings through the server.
+ * The viewer's own command, shown at once as the next version. The server's
+ * state for it carries that version or a higher one, so it replaces this; one
+ * from the other person that got there first is overtaken by ours, as on the server.
  */
-export function discussScene(duo: Duo, movieId: string): Duo {
-  if (!movieById(movieId) || duo.movie.sceneDiscussed) return duo;
-  return { ...duo, movie: { ...duo.movie, sceneDiscussed: true } };
+export function withCommand(duo: Duo, media: "music" | "movie", command: MediaCommand, now: number): Duo {
+  const current = media === "music" ? duo.music.playback : duo.movie.playback;
+  const length = lengthOf(duo, media);
+  const here = positionNow(current, length, now);
+  const clamp = (position: number | undefined) => Math.max(0, Math.min(position ?? here, length));
+  const next = (changes: Partial<SharedPlayback>): SharedPlayback => ({
+    ...current,
+    positionMs: here,
+    ...changes,
+    at: now,
+    version: current.version + 1,
+    by: "me",
+  });
+  switch (command.action) {
+    case "play":
+    case "pause":
+      return media === "music"
+        ? withMusicPlayback(duo, duo.music.currentItemId, next({ playing: command.action === "play", positionMs: clamp(command.positionMs) }))
+        : withMoviePlayback(duo, duo.movie.movieId, next({ playing: command.action === "play", positionMs: clamp(command.positionMs) }));
+    case "seek":
+      return media === "music"
+        ? withMusicPlayback(duo, duo.music.currentItemId, next({ positionMs: clamp(command.positionMs) }))
+        : withMoviePlayback(duo, duo.movie.movieId, next({ positionMs: clamp(command.positionMs) }));
+    case "select":
+      return withMusicPlayback(duo, command.itemId, next({ positionMs: 0 }));
+    case "next": {
+      if (duo.music.currentItemId !== command.fromItemId) return duo;
+      const ids = duo.music.queue.map((item) => item.id);
+      const at = ids.indexOf(command.fromItemId);
+      const following = ids[at + 1];
+      return following
+        ? withMusicPlayback(duo, following, next({ positionMs: 0 }))
+        : withMusicPlayback(duo, ids[0] ?? null, next({ positionMs: 0, playing: false }));
+    }
+    case "clear":
+      return withMoviePlayback(duo, null, next({ positionMs: 0, playing: false }));
+  }
 }
-
-// ----------------------------------------------------------- invitations
-
-/** An invitation to a room (it reaches the other person once Phase 15 sends it). */
-export function sendInvitation(
-  duo: Duo,
-  room: DuoRoomId,
-  activity: ActivityKind | null,
-  now: number,
-): { duo: Duo; invitationId: string } {
-  // One open invitation per room at a time.
-  const open = duo.invitations.find(
-    (inv) => inv.from === "me" && inv.room === room && (inv.status === "sent" || inv.status === "pending"),
-  );
-  if (open) return { duo, invitationId: open.id };
-  const invitation: DuoInvitation = {
-    id: newId("inv", now),
-    from: "me",
-    room,
-    activity,
-    createdAt: now,
-    status: "sent",
-    respondedAt: null,
-    expiresAt: now + INVITATION_TTL_MS,
-  };
-  const next: Duo = { ...duo, invitations: [...duo.invitations, invitation], lastActivityAt: now };
-  return { duo: next, invitationId: invitation.id };
-}
-
-/** The viewer's answer to an invitation from the partner: join, or later. */
-export function respondToInvitation(duo: Duo, invitationId: string, accept: boolean, now: number): Duo {
-  const invitation = duo.invitations.find((inv) => inv.id === invitationId && inv.from === "them");
-  if (!invitation || invitation.status !== "pending") return duo;
-  return {
-    ...duo,
-    invitations: duo.invitations.map((inv) =>
-      inv.id === invitationId
-        ? { ...inv, status: accept ? "accepted" : "declined", respondedAt: now }
-        : inv,
-    ),
-  };
-}
-
-// ------------------------------------------------------ message reactions
-
-/** Reacts to a message (the same emoji again takes it back). */
-export function reactToMessage(duo: Duo, messageId: string, emoji: MessageReactionEmoji, now: number): Duo {
-  return {
-    ...duo,
-    messages: duo.messages.map((message) => {
-      if (message.id !== messageId) return message;
-      const existing = message.reactions.find((r) => r.from === "me");
-      const others = message.reactions.filter((r) => r.from !== "me");
-      return {
-        ...message,
-        reactions: existing?.emoji === emoji ? others : [...others, { emoji, from: "me", at: now }],
-      };
-    }),
-  };
-}
-

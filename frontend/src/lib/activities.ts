@@ -340,6 +340,11 @@ export function moviePickedMoment(movie: Movie, together: boolean): MomentText {
   };
 }
 
+/** After "That scene…" from both of you. */
+export function sceneStarter(movie: Movie): ConversationStarter {
+  return { context: `You both reacted to ${movie.moment.label}.`, text: movie.moment.starter };
+}
+
 function lowerFirst(text: string): string {
   return text.charAt(0).toLowerCase() + text.slice(1);
 }

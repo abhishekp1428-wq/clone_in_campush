@@ -27,20 +27,21 @@ export const EMPTY_CONVERSATION: ConversationSummary = {
 /** No activities yet (or not heard from the server yet). */
 export const EMPTY_ACTIVITY: ActivitySummary = { runs: 0, readyAt: null };
 
+/** Shared playback nobody has started (version 0: anything from the server is newer). */
+const STILL = { playing: false, positionMs: 0, at: 0, version: 0, by: null } as const;
+
 export const EMPTY_MUSIC: DuoMusicState = {
   queue: [],
   currentItemId: null,
-  positionMs: 0,
   reactions: [],
-  partnerListening: false,
+  playback: STILL,
 };
 
 export const EMPTY_MOVIE: DuoMovieState = {
   movieId: null,
-  positionMs: 0,
+  playback: STILL,
   subtitles: true,
-  partnerWatching: false,
-  sceneDiscussed: false,
+  sceneReactions: [],
 };
 
 /** A fresh Duo on this device for the server's Duo `id` (its match's id). */
