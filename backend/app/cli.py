@@ -46,6 +46,7 @@ from app.db.database import Database
 from app.db.enums import CaseStatus, ModerationActionKind
 from app.db.seeding import SeedingNotAllowedError
 from app.infra import outbox
+from app.infra.email import EmailDeliveryError
 from app.infra.storage import ObjectStorage, ObjectStorageError
 from app.modules.colleges import admin
 from app.modules.likes import admin as plan_admin
@@ -143,6 +144,23 @@ def _parser() -> argparse.ArgumentParser:
         "setup-local-bucket",
         help="create the local (docker compose) bucket with CORS and lifecycle rules",
     )
+
+    email_group = groups.add_parser("email", help="email configuration and testing")
+    email_commands = email_group.add_subparsers(dest="command", required=True)
+    test_email = email_commands.add_parser("test", help="send a test email")
+    test_email.add_argument("--to", required=True, help="recipient email address")
+    test_email.add_argument("--subject", default="Campus Crush Test Email", help="subject line")
+
+    admin_grp = groups.add_parser("admin", help="admin accounts and access")
+    admin_cmds = admin_grp.add_subparsers(dest="command", required=True)
+    admin_create = admin_cmds.add_parser("create", help="create an admin account")
+    admin_create.add_argument("--email", required=True)
+    admin_create.add_argument(
+        "--role", choices=["moderator", "support", "admin"], default="moderator"
+    )
+    admin_cmds.add_parser("list", help="list admin accounts")
+    admin_revoke = admin_cmds.add_parser("revoke", help="disable an admin account")
+    admin_revoke.add_argument("--email", required=True)
     return parser
 
 
@@ -281,16 +299,80 @@ async def _done(action: Awaitable[object]) -> str:
     return "done"
 
 
+async def _admin(args: argparse.Namespace, db: AsyncSession) -> str:
+    import secrets
+
+    from sqlalchemy import select
+
+    from app.db.enums import AdminRole
+    from app.db.models.admin import AdminUser
+
+    if args.command == "create":
+        totp_secret = secrets.token_hex(20)
+        role = AdminRole(args.role)
+        admin_user = AdminUser(
+            email=args.email.strip().lower(),
+            role=role,
+            totp_secret=totp_secret,
+        )
+        db.add(admin_user)
+        await db.commit()
+        return f"Created admin {admin_user.email} [{role.value}]"
+    if args.command == "list":
+        admins = list((await db.scalars(select(AdminUser).order_by(AdminUser.created_at))).all())
+        if not admins:
+            return "no admin accounts"
+        return "\n".join(
+            f"{a.email}  [{a.role.value}]  {'active' if a.is_active else 'INACTIVE'}"
+            for a in admins
+        )
+    if args.command == "revoke":
+        target_admin = await db.scalar(
+            select(AdminUser).where(AdminUser.email == args.email.strip().lower())
+        )
+        if not target_admin:
+            return f"admin not found: {args.email}"
+        target_admin.is_active = False
+        await db.commit()
+        return f"revoked {args.email}"
+    return "unknown command"
+
+
+async def _email_test(args: argparse.Namespace, settings: Settings) -> str:
+    from app.infra.email import OutgoingEmail, build_email_sender
+
+    sender = build_email_sender(settings)
+    message = OutgoingEmail(
+        to=args.to,
+        subject=args.subject,
+        text="This is a test email sent from Campus Crush CLI to verify SMTP / SES configuration.",
+        html=(
+            "<p>This is a test email sent from <strong>Campus Crush</strong> "
+            "to verify SMTP configuration.</p>"
+        ),
+    )
+    await sender.send(message)
+    return (
+        f"Test email sent successfully to {args.to} via {settings.email_transport} "
+        f"({settings.smtp_host}:{settings.smtp_port})"
+    )
+
+
 async def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     settings = load_settings()
     database = Database(settings)
     try:
+        if args.group == "email":
+            print(await _email_test(args, settings))
+            return 0
         if args.group == "media":
             print(await setup_local_bucket(settings))
             return 0
         async with database.session() as db:
-            if args.group == "plans":
+            if args.group == "admin":
+                print(await _admin(args, db))
+            elif args.group == "plans":
                 print(await _plans(args, db))
             elif args.group == "seed":
                 print(await _seed(args, db, settings))
@@ -307,6 +389,7 @@ async def main(argv: Sequence[str] | None = None) -> int:
         dev_seed.SeedError,
         SeedingNotAllowedError,
         ObjectStorageError,
+        EmailDeliveryError,
     ) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

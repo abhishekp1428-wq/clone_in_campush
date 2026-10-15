@@ -65,6 +65,8 @@ class Housekeeper:
                 last_run[job.name] = time.monotonic()
                 try:
                     await self.run_once(job)
+                except OSError as exc:
+                    log.warning("housekeeping_waiting_db", job=job.name, error=str(exc))
                 except Exception:
                     log.exception("housekeeping_job_failed", job=job.name)
             with suppress(TimeoutError):

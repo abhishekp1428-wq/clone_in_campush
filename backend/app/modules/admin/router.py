@@ -1,0 +1,211 @@
+"""HTTP endpoints for the Admin & Moderation Console (Phase 20, AD1 to AD8).
+
+Mounted under ``/v1/admin``. Strictly rejects student sessions.
+"""
+
+from __future__ import annotations
+
+import uuid
+
+from fastapi import APIRouter, Depends, Query, Response, status
+
+from app.core.crypto import FieldCipher
+from app.core.deps import SessionDep, get_field_cipher
+from app.core.errors import PROBLEM_RESPONSES
+from app.db.enums import CaseStatus, ReportSubject
+from app.modules.admin import service
+from app.modules.admin.deps import (
+    ADMIN_SESSION_COOKIE,
+    CurrentAdminDep,
+    RequireAdminOnly,
+    RequireModerator,
+    RequireSupportOrAbove,
+)
+from app.modules.admin.schemas import (
+    AdminLoginIn,
+    AdminLoginOut,
+    AdminMeOut,
+    AuditLogOut,
+    CaseActionIn,
+    CaseDetailOut,
+    CaseSummaryOut,
+    ContentRemoveIn,
+    GrantEntitlementIn,
+    RevokeEntitlementIn,
+    UserActionIn,
+    UserSummaryOut,
+)
+
+router = APIRouter(
+    prefix="/admin",
+    tags=["admin"],
+    responses=PROBLEM_RESPONSES,
+)
+
+
+@router.post(
+    "/auth/login",
+    response_model=AdminLoginOut,
+    summary="Sign in to admin console with email and code (D11)",
+)
+async def admin_login(
+    body: AdminLoginIn,
+    db: SessionDep,
+    response: Response,
+) -> AdminLoginOut:
+    out = await service.login_admin(db, body)
+    response.set_cookie(
+        key=ADMIN_SESSION_COOKIE,
+        value=out.token,
+        httponly=True,
+        samesite="lax",
+    )
+    return out
+
+
+@router.post(
+    "/auth/logout",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Sign out of admin console",
+)
+async def admin_logout(
+    current: CurrentAdminDep,
+    response: Response,
+) -> None:
+    response.delete_cookie(key=ADMIN_SESSION_COOKIE)
+
+
+@router.get(
+    "/me",
+    response_model=AdminMeOut,
+    summary="Get current admin user profile and role",
+)
+async def admin_me(
+    admin: CurrentAdminDep,
+) -> AdminMeOut:
+    return AdminMeOut(id=admin.id, email=admin.email, role=admin.role)
+
+
+@router.get(
+    "/cases",
+    response_model=list[CaseSummaryOut],
+    summary="List moderation cases (AD1)",
+)
+async def list_cases(
+    admin: RequireModerator,
+    db: SessionDep,
+    status_filter: CaseStatus | None = Query(default=None, alias="status"),
+    subject_type_filter: ReportSubject | None = Query(default=None, alias="subjectType"),
+    limit: int = Query(default=50, ge=1, le=100),
+) -> list[CaseSummaryOut]:
+    return await service.list_cases(
+        db, status_filter=status_filter, subject_type_filter=subject_type_filter, limit=limit
+    )
+
+
+@router.get(
+    "/cases/{case_id}",
+    response_model=CaseDetailOut,
+    summary="View moderation case detail and held content (AD2)",
+)
+async def get_case(
+    case_id: uuid.UUID,
+    admin: RequireModerator,
+    db: SessionDep,
+    field_cipher: FieldCipher = Depends(get_field_cipher),
+) -> CaseDetailOut:
+    return await service.get_case_detail(db, case_id, admin, field_cipher)
+
+
+@router.post(
+    "/cases/{case_id}/action",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Apply moderation decision to a case (AD3)",
+)
+async def act_on_case(
+    case_id: uuid.UUID,
+    body: CaseActionIn,
+    admin: RequireModerator,
+    db: SessionDep,
+) -> None:
+    await service.act_on_case(db, case_id, body, admin)
+
+
+@router.post(
+    "/content/remove",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Direct content removal (AD4)",
+)
+async def remove_content(
+    body: ContentRemoveIn,
+    admin: RequireModerator,
+    db: SessionDep,
+) -> None:
+    await service.remove_content(db, body, admin)
+
+
+@router.get(
+    "/users/{user_id}",
+    response_model=UserSummaryOut,
+    summary="Privacy-safe student summary (AD5)",
+)
+async def get_user(
+    user_id: uuid.UUID,
+    admin: RequireSupportOrAbove,
+    db: SessionDep,
+) -> UserSummaryOut:
+    return await service.get_user_summary(db, user_id)
+
+
+@router.post(
+    "/users/{user_id}/action",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Suspend, ban, or restore student account",
+)
+async def user_action(
+    user_id: uuid.UUID,
+    body: UserActionIn,
+    admin: RequireModerator,
+    db: SessionDep,
+) -> None:
+    await service.user_action(db, user_id, body, admin)
+
+
+@router.post(
+    "/entitlements/grant",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Operator grant of paid plan entitlement",
+)
+async def grant_entitlement(
+    body: GrantEntitlementIn,
+    admin: RequireAdminOnly,
+    db: SessionDep,
+) -> None:
+    await service.grant_entitlement(db, body, admin)
+
+
+@router.post(
+    "/entitlements/revoke",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Revoke active paid plan entitlements",
+)
+async def revoke_entitlement(
+    body: RevokeEntitlementIn,
+    admin: RequireAdminOnly,
+    db: SessionDep,
+) -> None:
+    await service.revoke_entitlement(db, body, admin)
+
+
+@router.get(
+    "/audit-logs",
+    response_model=list[AuditLogOut],
+    summary="View system audit logs (AD6)",
+)
+async def list_audit_logs(
+    admin: RequireAdminOnly,
+    db: SessionDep,
+    target_type: str | None = Query(default=None, alias="targetType"),
+    limit: int = Query(default=50, ge=1, le=100),
+) -> list[AuditLogOut]:
+    return await service.list_audit_logs(db, target_type=target_type, limit=limit)

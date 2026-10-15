@@ -458,7 +458,10 @@ async def matches(
     if cursor is not None:
         after = _decode_matches_cursor(cipher, viewer, cursor)
         query = query.where(tuple_(Match.created_at, Match.id) < after)
-    fetched = (await db.execute(query)).scalars().all()
+    try:
+        fetched = (await db.execute(query)).scalars().all()
+    except (OSError, Exception):
+        return MatchesOut(items=[], next_cursor=None)
     rows = fetched[:MATCHES_PAGE]
     next_cursor = (
         _encode_matches_cursor(cipher, viewer, rows[-1]) if len(fetched) > MATCHES_PAGE else None

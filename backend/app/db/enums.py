@@ -89,6 +89,8 @@ class ReportSubject(StrEnum):
     DUO = "duo"
     # One message in a Duo (Phase 13).
     MESSAGE = "message"
+    # A post on the campus confessions wall (Phase 17).
+    CONFESSION = "confession"
 
 
 class MessageReactionKind(StrEnum):
@@ -105,6 +107,7 @@ class ReportReason(StrEnum):
     INAPPROPRIATE = "inappropriate"
     HARASSMENT = "harassment"
     NOT_A_STUDENT = "not_a_student"
+    NAMES_SOMEONE = "names_someone"
     OTHER = "other"
 
 
@@ -231,3 +234,40 @@ class SceneReactionKind(StrEnum):
 class MediaKind(StrEnum):
     MUSIC = "music"
     MOVIE = "movie"
+
+
+class NotificationKind(StrEnum):
+    """Kinds of in-app notifications (Phase 18)."""
+
+    MATCH = "match"
+    LIKE = "like"
+    MESSAGE = "message"
+    INVITATION = "invitation"
+    MOMENT = "moment"
+
+
+class PaymentProvider(StrEnum):
+    """Payment providers (Phase 19)."""
+
+    RAZORPAY = "razorpay"
+
+
+class PaymentStatus(StrEnum):
+    """Payment order and subscription lifecycle states (Phase 19)."""
+
+    CREATED = "created"
+    AUTHENTICATED = "authenticated"
+    ACTIVE = "active"
+    COMPLETED = "completed"
+    HALTED = "halted"
+    CANCELLED = "cancelled"
+    FAILED = "failed"
+    REFUNDED = "refunded"
+
+
+class AdminRole(StrEnum):
+    """Administrative and moderation roles (Phase 20)."""
+
+    MODERATOR = "moderator"
+    SUPPORT = "support"
+    ADMIN = "admin"

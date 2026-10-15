@@ -8,7 +8,7 @@ export default defineConfig(({ mode }) => {
   // In development the API is reached through this proxy, so the browser talks
   // to one origin and the session cookie stays first-party (same as production,
   // where the CDN routes /v1 to the API).
-  const apiTarget = env.DEV_API_TARGET || "http://localhost:8000";
+  const apiTarget = env.DEV_API_TARGET || "http://127.0.0.1:8000";
   const proxy = {
     // `ws`: the realtime connection (/v1/realtime) is a WebSocket upgrade.
     "/v1": { target: apiTarget, changeOrigin: false, ws: true },

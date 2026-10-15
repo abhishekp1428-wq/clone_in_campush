@@ -11,7 +11,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import Field
+from pydantic import AliasChoices, Field
 
 from app.core.schemas import ApiModel
 from app.db.enums import MessageReactionKind
@@ -33,13 +33,19 @@ CLIENT_ID_PATTERN = r"^[A-Za-z0-9_-]{8,64}$"
 
 class ReactionOut(ApiModel):
     emoji: ReactionEmoji
-    sender: Side = Field(alias="from")
+    sender: Side = Field(
+        validation_alias=AliasChoices("sender", "from"),
+        serialization_alias="from",
+    )
 
 
 class MessageOut(ApiModel):
     id: uuid.UUID
     seq: int
-    sender: Side = Field(alias="from")
+    sender: Side = Field(
+        validation_alias=AliasChoices("sender", "from"),
+        serialization_alias="from",
+    )
     text: str
     created_at: datetime
     reactions: list[ReactionOut]
@@ -70,7 +76,10 @@ class ReadUpTo(ApiModel):
 
 
 class LastMessage(ApiModel):
-    sender: Side = Field(alias="from")
+    sender: Side = Field(
+        validation_alias=AliasChoices("sender", "from"),
+        serialization_alias="from",
+    )
     text: str
     created_at: datetime
 

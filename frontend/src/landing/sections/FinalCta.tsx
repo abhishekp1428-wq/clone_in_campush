@@ -47,13 +47,13 @@ export function FinalCta() {
             Your campus already has the people. We just make meeting them a little easier.
           </p>
         </Reveal>
-        <Reveal delay={0.4} className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
-          <Magnetic>
-            <CtaLink to={ROUTES.signup} tone="light" size="lg">
+        <Reveal delay={0.4} className="mt-8 sm:mt-10 flex flex-col items-center justify-center gap-3 w-full sm:w-auto sm:flex-row">
+          <Magnetic className="w-full sm:w-auto">
+            <CtaLink to={ROUTES.signup} tone="light" size="lg" className="w-full sm:w-auto">
               Join Campus Crush
             </CtaLink>
           </Magnetic>
-          <CtaLink to={ROUTES.login} tone="ghostLight" size="lg" arrow={false}>
+          <CtaLink to={ROUTES.login} tone="ghostLight" size="lg" arrow={false} className="w-full sm:w-auto">
             Log in
           </CtaLink>
         </Reveal>

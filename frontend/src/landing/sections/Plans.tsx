@@ -34,7 +34,7 @@ export function Plans() {
                 viewport={IN_VIEW}
                 transition={{ duration: 0.7, ease: EASE, delay: i * 0.08 }}
                 className={cn(
-                  "relative flex flex-col rounded-[1.6rem] bg-background p-6 ring-1 transition-[box-shadow] duration-300 hover:shadow-[0_18px_40px_-20px_hsl(280_22%_13%/0.25)] sm:rounded-[1.8rem] sm:p-7",
+                  "relative flex flex-col rounded-[1.6rem] bg-background p-5 ring-1 transition-[box-shadow] duration-300 hover:shadow-[0_18px_40px_-20px_hsl(280_22%_13%/0.25)] sm:rounded-[1.8rem] sm:p-7",
                   plan.badge ? "ring-primary/35" : "ring-border",
                 )}
               >
@@ -45,17 +45,17 @@ export function Plans() {
                 )}
                 <p className="font-semibold">{plan.name}</p>
                 <p className="mt-3 flex items-baseline gap-1.5 sm:mt-5">
-                  <span className="font-display text-[2.8rem] leading-none tracking-tight">{amount}</span>
+                  <span className="font-display text-[2.5rem] sm:text-[2.8rem] leading-none tracking-tight">{amount}</span>
                   <span className="text-sm text-muted-foreground">{period}</span>
                 </p>
                 <p className="mt-3 text-sm font-semibold text-primary-ink">{plan.quota}</p>
-                <p className="mt-2 leading-relaxed text-muted-foreground">{plan.tagline}</p>
+                <p className="mt-2 text-sm sm:text-base leading-relaxed text-muted-foreground">{plan.tagline}</p>
               </motion.li>
             );
           })}
         </ul>
-        <div className="mt-10 flex justify-center">
-          <CtaLink to={ROUTES.signup} size="lg">
+        <div className="mt-8 sm:mt-10 flex justify-center">
+          <CtaLink to={ROUTES.signup} size="lg" className="w-full sm:w-auto">
             Start free
           </CtaLink>
         </div>

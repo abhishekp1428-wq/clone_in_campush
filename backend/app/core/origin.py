@@ -31,12 +31,17 @@ async def require_trusted_origin(request: Request) -> None:
     """FastAPI dependency; attach to every router with state-changing endpoints."""
     if request.method not in _UNSAFE_METHODS:
         return
-    trusted: list[str] = request.app.state.settings.cors_allowed_origins
+    settings = request.app.state.settings
+    trusted: list[str] = settings.cors_allowed_origins
     origin = request.headers.get("origin")
     if origin is None:
         referer = request.headers.get("referer")
         origin = _origin_of(referer) if referer else None
     if origin is None:
         raise forbidden("origin_missing", "This request must come from the Campus Crush app.")
+    if settings.app_env.value == "local" and (
+        origin.startswith("http://localhost:") or origin.startswith("http://127.0.0.1:")
+    ):
+        return
     if origin not in trusted:
         raise forbidden("origin_not_allowed", "This request must come from the Campus Crush app.")

@@ -17,6 +17,8 @@ COPY --from=build /srv/.venv /srv/.venv
 COPY app ./app
 COPY migrations ./migrations
 COPY alembic.ini ./
+COPY docker-entrypoint.sh ./
+RUN chmod +x ./docker-entrypoint.sh
 USER app
 EXPOSE 8000
 # X-Forwarded-For is only believed from these proxies. Deployments set it to the
@@ -24,6 +26,7 @@ EXPOSE 8000
 # left-most entry, which the client controls, and per-IP rate limits could be
 # dodged). See docs/production/phase-04/SECURITY.md.
 ENV FORWARDED_ALLOW_IPS=127.0.0.1
+ENTRYPOINT ["/srv/docker-entrypoint.sh"]
 # Uvicorn stops accepting connections on SIGTERM and waits for in-flight requests.
 CMD ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", \
      "--proxy-headers", "--no-server-header", \

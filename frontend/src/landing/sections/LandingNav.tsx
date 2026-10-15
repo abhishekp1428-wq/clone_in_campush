@@ -78,7 +78,14 @@ export function LandingNav({ sectionsReady }: { sectionsReady: boolean }) {
           ))}
         </ul>
 
-        <div className="flex items-center gap-2 sm:gap-4">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <Link
+            to="/admin"
+            className="hidden rounded-full border border-purple-500/20 bg-purple-500/5 px-3 py-1.5 text-xs font-semibold text-purple-600 dark:text-purple-400 transition-all hover:bg-purple-500/10 hover:border-purple-500/30 sm:inline-flex items-center gap-1.5"
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            Executive Portal
+          </Link>
           <Link
             to={ROUTES.login}
             className="hidden rounded-full px-2 py-2 text-sm font-medium text-foreground/70 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary sm:inline-block"
@@ -87,7 +94,7 @@ export function LandingNav({ sectionsReady }: { sectionsReady: boolean }) {
           </Link>
           {/* On a phone it's just "Join", arrow-less, so the wordmark keeps its
               one line down to 360px wide. */}
-          <CtaLink to={ROUTES.signup} className="min-h-10 px-4 [&>svg]:hidden sm:[&>svg]:block">
+          <CtaLink to={ROUTES.signup} className="min-h-11 px-4 text-xs font-semibold sm:text-sm [&>svg]:hidden sm:[&>svg]:block">
             <span className="sm:hidden">Join</span>
             <span className="hidden sm:inline">Join your campus</span>
           </CtaLink>
@@ -97,9 +104,9 @@ export function LandingNav({ sectionsReady }: { sectionsReady: boolean }) {
             aria-expanded={menuOpen}
             aria-controls="landing-menu"
             aria-label={menuOpen ? "Close menu" : "Open menu"}
-            className="flex h-10 w-10 items-center justify-center rounded-full ring-1 ring-foreground/15 outline-none focus-visible:ring-2 focus-visible:ring-primary md:hidden"
+            className="flex h-11 w-11 items-center justify-center rounded-full ring-1 ring-foreground/15 outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-primary md:hidden"
           >
-            {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>
       </nav>
@@ -112,22 +119,36 @@ export function LandingNav({ sectionsReady }: { sectionsReady: boolean }) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.25, ease: EASE }}
-            className="border-t border-border bg-background md:hidden"
+            className="border-t border-border bg-background/98 shadow-xl backdrop-blur-md md:hidden"
           >
-            <ul className={cn(CONTAINER, "py-4")}>
+            <ul className={cn(CONTAINER, "py-5 pb-[max(2rem,env(safe-area-inset-bottom))]")}>
               {NAV_LINKS.map((link) => (
                 <li key={link.id}>
                   <a
                     href={`#${link.id}`}
                     onClick={() => setMenuOpen(false)}
-                    className="block py-3 font-display text-[1.7rem] leading-tight outline-none focus-visible:text-primary"
+                    className="block py-3 font-display text-[1.6rem] leading-tight outline-none focus-visible:text-primary active:text-primary"
                   >
                     {link.label}
                   </a>
                 </li>
               ))}
               <li className="mt-3 border-t border-border pt-4">
-                <Link to={ROUTES.login} className="block py-2 text-[0.95rem] font-medium text-foreground/75">
+                <Link
+                  to="/admin"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex items-center gap-2 py-2 text-[1rem] font-semibold text-purple-600 dark:text-purple-400"
+                >
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                  Executive Portal (C-Suite)
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to={ROUTES.login}
+                  onClick={() => setMenuOpen(false)}
+                  className="block py-2 text-[1rem] font-medium text-foreground/80 active:text-foreground"
+                >
                   Log in
                 </Link>
               </li>

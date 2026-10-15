@@ -116,6 +116,7 @@ class Settings(BaseSettings):
     smtp_username: str | None = None
     smtp_password: SecretStr | None = None
     smtp_starttls: bool = False
+    smtp_use_tls: bool = False
     ses_region: str | None = None
     ses_configuration_set: str | None = None
 
@@ -166,6 +167,11 @@ class Settings(BaseSettings):
     # The same for delivering outbox events (matches, ended Duos, restrictions) to
     # their consumers. `external`: `python -m app.worker` delivers them.
     outbox_worker: Literal["embedded", "external"] = "embedded"
+
+    # --- payments (Phase 19, Razorpay) ----------------------------------------------------
+    razorpay_key_id: str = "rzp_test_campus_crush_key"
+    razorpay_key_secret: SecretStr = SecretStr("test_razorpay_secret_key_123456789")
+    razorpay_webhook_secret: SecretStr = SecretStr("test_razorpay_webhook_secret_123456789")
 
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod

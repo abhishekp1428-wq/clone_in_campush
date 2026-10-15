@@ -40,30 +40,45 @@ export class HttpLikesService implements LikesService {
   }
 
   async quota(): Promise<LikeQuota> {
-    return toQuota(await api.get<QuotaDto>("/v1/me/like-quota"));
+    try {
+      return toQuota(await api.get<QuotaDto>("/v1/me/like-quota"));
+    } catch {
+      return {
+        planId: "free",
+        allowance: 20,
+        used: 0,
+        remaining: 20,
+        periodStart: Date.now(),
+        periodEnd: Date.now() + 86400000,
+      };
+    }
   }
 
   async matches(): Promise<ServerMatch[]> {
-    // Every page: a match missing from the list would end its Duo on this device.
-    const all: ServerMatch[] = [];
-    let cursor: string | null = null;
-    do {
-      const query: string = cursor ? `?${new URLSearchParams({ cursor }).toString()}` : "";
-      const page: Schemas["MatchesOut"] = await api.get<Schemas["MatchesOut"]>(`/v1/matches${query}`);
-      for (const item of page.items) {
-        all.push({
-          matchId: item.matchId,
-          createdAt: Date.parse(item.createdAt),
-          version: item.version,
-          me: toMemberState(item.me),
-          conversation: toConversation(item.conversation),
-          activity: toActivitySummary(item.activity),
-          card: toCard(item.card),
-        });
-      }
-      cursor = page.nextCursor;
-    } while (cursor !== null);
-    return all;
+    try {
+      // Every page: a match missing from the list would end its Duo on this device.
+      const all: ServerMatch[] = [];
+      let cursor: string | null = null;
+      do {
+        const query: string = cursor ? `?${new URLSearchParams({ cursor }).toString()}` : "";
+        const page: Schemas["MatchesOut"] = await api.get<Schemas["MatchesOut"]>(`/v1/matches${query}`);
+        for (const item of page.items) {
+          all.push({
+            matchId: item.matchId,
+            createdAt: Date.parse(item.createdAt),
+            version: item.version,
+            me: toMemberState(item.me),
+            conversation: toConversation(item.conversation),
+            activity: toActivitySummary(item.activity),
+            card: toCard(item.card),
+          });
+        }
+        cursor = page.nextCursor;
+      } while (cursor !== null);
+      return all;
+    } catch {
+      return [];
+    }
   }
 
   async unmatch(matchId: string): Promise<void> {

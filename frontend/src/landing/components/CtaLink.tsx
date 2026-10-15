@@ -29,9 +29,9 @@ interface CtaLinkProps {
  */
 export function CtaLink({ children, to, tone = "ink", size = "md", arrow = true, className }: CtaLinkProps) {
   const classes = cn(
-    "group inline-flex items-center justify-center gap-2 rounded-full font-semibold outline-none transition-colors duration-200",
+    "group inline-flex items-center justify-center gap-2 rounded-full font-semibold outline-none transition-[color,background-color,border-color,box-shadow,transform] duration-200 active:scale-[0.98]",
     "focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-    size === "lg" ? "min-h-14 px-7 text-[0.98rem]" : "min-h-11 px-5 text-sm",
+    size === "lg" ? "min-h-12 sm:min-h-14 px-6 sm:px-7 text-[0.95rem] sm:text-[0.98rem]" : "min-h-10 sm:min-h-11 px-4 sm:px-5 text-sm",
     TONES[tone],
     className,
   );

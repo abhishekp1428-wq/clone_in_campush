@@ -17,6 +17,7 @@ the reporter). Confessions become subjects in Phase 17.
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 
 from sqlalchemy import or_, select, text
 from sqlalchemy.dialects.postgresql import insert
@@ -108,6 +109,15 @@ async def file_report(
         subject_id = body.subject_id
         subject_user_id = await _message_sender(db, reporter_id, body.subject_id)
         target_type = "message"
+    elif subject is ReportSubject.CONFESSION:
+        from app.db.models.confessions import Confession
+
+        subject_id = body.subject_id
+        confession = await db.get(Confession, body.subject_id)
+        if confession is None:
+            raise not_found("confession_not_found", "Confession not found.")
+        subject_user_id = confession.author_id
+        target_type = "confession"
     else:
         subject_user_id = await campus_profile(db, college_id, body.subject_id)
         subject_id = subject_user_id
@@ -134,6 +144,12 @@ async def file_report(
         report = await db.get(Report, report_id)
         if report is not None:
             report.case_id = case_id
+        if subject is ReportSubject.CONFESSION:
+            confession = await db.get(Confession, subject_id)
+            if confession is not None:
+                confession.report_count += 1
+                if confession.report_count >= 3 and confession.hidden_at is None:
+                    confession.hidden_at = datetime.now(UTC)
         # The reason only: what they wrote goes to moderators, not the audit log.
         record_audit(
             db,

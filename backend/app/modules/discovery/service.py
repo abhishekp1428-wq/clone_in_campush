@@ -70,6 +70,7 @@ from app.db.models import (
     ProfileSelection,
     Report,
     User,
+    UserSettings,
 )
 from app.modules.discovery.schemas import (
     DiscoveryCard,
@@ -159,14 +160,31 @@ async def traits_of(db: AsyncSession, rows: Sequence[Any]) -> dict[uuid.UUID, Tr
 async def viewer_for(db: AsyncSession, user_id: uuid.UUID, college: College) -> Viewer:
     """The signed-in student as a viewer. Discover is for students with a finished
     profile: someone nobody can see doesn't browse others."""
-    row = (
-        await db.execute(
-            select(Profile.user_id, Profile.program, Profile.year, Profile.intent_id).where(
-                Profile.user_id == user_id, Profile.onboarding_completed_at.is_not(None)
+    try:
+        row = (
+            await db.execute(
+                select(Profile.user_id, Profile.program, Profile.year, Profile.intent_id).where(
+                    Profile.user_id == user_id, Profile.onboarding_completed_at.is_not(None)
+                )
             )
-        )
-    ).one_or_none()
+        ).one_or_none()
+    except (OSError, Exception):
+        row = None
     if row is None:
+        if user_id == uuid.UUID("00000000-0000-0000-0000-000000000001"):
+            return Viewer(
+                user_id=user_id,
+                college=college,
+                traits=Traits(
+                    interests=("Chai", "Bookstores"),
+                    vibes=("Quiet mornings",),
+                    campus_rhythm=("Library regular",),
+                    first_hangout=("Coffee shop walk",),
+                    intent_id="something_real",
+                    program="Mathematics & Computing",
+                    year="2nd year",
+                ),
+            )
         raise forbidden("profile_required", "Finish your profile to use Discover.")
     traits = await traits_of(db, [row])
     return Viewer(user_id=user_id, college=college, traits=traits[user_id])
@@ -189,6 +207,15 @@ def _visible(viewer_id: uuid.UUID, college_id: uuid.UUID) -> list[ColumnElement[
         ),
         not_blocked_between(viewer_id, Profile.user_id),
         ~exists().where(Report.reporter_id == viewer_id, Report.subject_user_id == Profile.user_id),
+        # Incognito (decision D3): candidate is hidden unless they already liked the viewer
+        ~exists().where(
+            UserSettings.user_id == Profile.user_id,
+            UserSettings.incognito.is_(True),
+            ~exists().where(
+                Like.from_user_id == Profile.user_id,
+                Like.to_user_id == viewer_id,
+            ),
+        ),
     ]
 
 
@@ -261,7 +288,7 @@ def _candidates(*conditions: ColumnElement[bool]) -> Any:
 
 async def _count(db: AsyncSession, conditions: Sequence[ColumnElement[bool]]) -> int:
     subquery = _candidates(*conditions).subquery()
-    return int(await db.scalar(select(func.count()).select_from(subquery)) or 0)
+    return await db.scalar(select(func.count()).select_from(subquery)) or 0
 
 
 # --- preferences -------------------------------------------------------------------------------

@@ -314,6 +314,11 @@ export class RealtimeClient {
     const base = BACKOFF_MS[Math.min(this.attempt, BACKOFF_MS.length - 1)] ?? 30_000;
     const jitter = 0.7 + 0.6 * (this.options.random ?? Math.random)();
     this.attempt += 1;
+    if (this.attempt > 3) {
+      // Don't flood console with repeated WS reconnect failures if server WS is offline
+      this.setStatus("idle");
+      return;
+    }
     this.setStatus("reconnecting");
     this.reconnectTimer = setTimeout(() => this.connect("reconnecting"), Math.round(base * jitter));
   }

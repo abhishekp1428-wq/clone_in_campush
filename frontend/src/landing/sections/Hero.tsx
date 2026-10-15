@@ -2,7 +2,6 @@ import { motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTran
 import { GraduationCap, Sparkles } from "lucide-react";
 import { useRef, useState, type PointerEvent } from "react";
 import { ROUTES } from "@/app/routes";
-import { COLLEGE_NAME } from "@/config/campus";
 import { cn } from "@/lib/utils";
 import { CtaLink } from "../components/CtaLink";
 import { Headline } from "../components/Headline";
@@ -63,7 +62,7 @@ export function Hero() {
       aria-labelledby="hero-title"
       onPointerMove={onPointerMove}
       onPointerLeave={onPointerLeave}
-      className="relative isolate overflow-hidden pb-10 pt-28 sm:pb-20 sm:pt-32 lg:pb-28 lg:pt-36"
+      className="relative isolate overflow-hidden pb-8 pt-20 sm:pb-20 sm:pt-32 lg:pb-28 lg:pt-36"
     >
       {/* Atmosphere: warm light and a whisper of paper grain, fading out at the
           bottom so the hero melts into the next section instead of ending. */}
@@ -77,16 +76,16 @@ export function Hero() {
         <div className="absolute inset-0 opacity-[0.09] mix-blend-multiply" style={{ backgroundImage: GRAIN }} />
       </div>
 
-      <div className={cn(CONTAINER, "grid items-center gap-12 sm:gap-14 lg:grid-cols-[1.25fr_0.75fr] lg:gap-10")}>
+      <div className={cn(CONTAINER, "grid items-center gap-10 sm:gap-14 lg:grid-cols-[1.25fr_0.75fr] lg:gap-10")}>
         <div className="text-center lg:text-left">
           <motion.p
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, ease: EASE }}
-            className="inline-flex items-center gap-2 rounded-full bg-card/80 px-3.5 py-1.5 text-xs font-semibold text-foreground/80 ring-1 ring-border"
+            className="inline-flex items-center gap-2 rounded-full bg-card/80 px-3 py-1 text-[0.72rem] font-semibold text-foreground/80 ring-1 ring-border sm:px-3.5 sm:py-1.5 sm:text-xs"
           >
             <GraduationCap className="h-3.5 w-3.5 text-primary-ink" aria-hidden />
-            Made for {COLLEGE_NAME}
+            Made for your campus
           </motion.p>
 
           <Headline
@@ -95,14 +94,14 @@ export function Hero() {
             immediate
             delay={0.15}
             text="Meet someone *worth knowing.*"
-            className={cn(TYPE.hero, "mt-6")}
+            className={cn(TYPE.hero, "mt-5 sm:mt-6")}
           />
 
           <motion.p
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, ease: EASE, delay: 0.55 }}
-            className={cn(TYPE.lead, "mx-auto mt-6 max-w-[34rem] text-muted-foreground lg:mx-0")}
+            className={cn(TYPE.lead, "mx-auto mt-4 sm:mt-6 max-w-[34rem] text-muted-foreground lg:mx-0")}
           >
             A more thoughtful way to meet people from your campus — starting with what you already
             have in common.
@@ -112,14 +111,14 @@ export function Hero() {
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, ease: EASE, delay: 0.7 }}
-            className="mt-9 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start"
+            className="mt-8 sm:mt-9 flex flex-col items-center gap-3 w-full sm:w-auto sm:flex-row sm:justify-center lg:justify-start"
           >
-            <Magnetic>
-              <CtaLink to={ROUTES.signup} size="lg">
+            <Magnetic className="w-full sm:w-auto">
+              <CtaLink to={ROUTES.signup} size="lg" className="w-full sm:w-auto">
                 Join Campus Crush
               </CtaLink>
             </Magnetic>
-            <CtaLink to="#how" tone="ghost" size="lg" arrow={false}>
+            <CtaLink to="#how" tone="ghost" size="lg" arrow={false} className="w-full sm:w-auto">
               See how it works
             </CtaLink>
           </motion.div>
@@ -128,7 +127,7 @@ export function Hero() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.8, delay: 0.95 }}
-            className="mt-8 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[0.8rem] text-muted-foreground lg:justify-start"
+            className="mt-7 sm:mt-8 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[0.78rem] sm:text-[0.8rem] text-muted-foreground lg:justify-start"
           >
             {["Verified campus community", "Shared context", "Real connections"].map((item) => (
               <li key={item} className="flex items-center gap-1.5">
@@ -143,7 +142,7 @@ export function Hero() {
           initial={{ opacity: 0, y: 40 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 1.1, ease: EASE, delay: 0.35 }}
-          className="relative mx-auto w-[min(76vw,19rem)] sm:w-[20rem] lg:w-[21rem]"
+          className="relative mx-auto w-[min(82vw,19rem)] sm:w-[20rem] lg:w-[21rem]"
           style={{ perspective: 1600 }}
         >
           <motion.div style={{ rotateX, rotateY, y: lift, transformStyle: "preserve-3d" }}>

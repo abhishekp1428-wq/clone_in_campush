@@ -26,7 +26,7 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.logging import get_logger
@@ -48,9 +48,17 @@ class Problem(BaseModel):
     status: int
     code: str
     detail: str | None = None
-    request_id: str | None = Field(default=None, alias="requestId")
+    request_id: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("request_id", "requestId"),
+        serialization_alias="requestId",
+    )
     fields: dict[str, str] | None = None
-    retry_after: int | None = Field(default=None, alias="retryAfter")
+    retry_after: int | None = Field(
+        default=None,
+        validation_alias=AliasChoices("retry_after", "retryAfter"),
+        serialization_alias="retryAfter",
+    )
 
 
 class AppError(Exception):

@@ -57,18 +57,38 @@ class SmtpEmailSender:
         mime.set_content(message.text)
         mime.add_alternative(message.html, subtype="html")
         password = self.settings.smtp_password
+        use_tls = self.settings.smtp_use_tls or self.settings.smtp_port == 465
+        start_tls = self.settings.smtp_starttls if not use_tls else False
         try:
+            log.info(
+                "email_sending",
+                to=message.to,
+                host=self.settings.smtp_host,
+                port=self.settings.smtp_port,
+                use_tls=use_tls,
+                start_tls=start_tls,
+            )
             await aiosmtplib.send(
                 mime,
                 hostname=self.settings.smtp_host,
                 port=self.settings.smtp_port,
                 username=self.settings.smtp_username,
                 password=password.get_secret_value() if password else None,
-                start_tls=self.settings.smtp_starttls,
+                use_tls=use_tls,
+                start_tls=start_tls,
                 timeout=10,
             )
+            log.info("email_sent_successfully", to=message.to, subject=message.subject)
         except (aiosmtplib.SMTPException, OSError) as exc:
-            log.error("email_send_failed", transport="smtp", error_type=type(exc).__name__)
+            log.error(
+                "email_send_failed",
+                to=message.to,
+                transport="smtp",
+                host=self.settings.smtp_host,
+                port=self.settings.smtp_port,
+                error_type=type(exc).__name__,
+                detail=str(exc),
+            )
             raise EmailDeliveryError from exc
 
 

@@ -5,22 +5,22 @@
 import type { Transition } from "framer-motion";
 
 /** Every section's content column. */
-export const CONTAINER = "mx-auto w-full max-w-6xl px-5 sm:px-8 lg:px-10";
+export const CONTAINER = "mx-auto w-full max-w-6xl px-4 sm:px-8 lg:px-10";
 
-/** Vertical rhythm between story beats (a little tighter on phones). */
-export const SECTION_Y = "py-20 sm:py-28 lg:py-36";
+/** Vertical rhythm between story beats (tighter and more engaging on phones). */
+export const SECTION_Y = "py-14 sm:py-24 lg:py-32";
 
 /** Anchored sections clear the fixed navbar. */
 export const ANCHOR = "scroll-mt-16";
 
 /** Type scale. Headlines are Fraunces; everything else is Inter. */
 export const TYPE = {
-  eyebrow: "text-[0.7rem] font-semibold uppercase tracking-[0.2em]",
-  // Sized so it always sets as two lines: "Meet someone / worth knowing."
-  hero: "font-display text-[clamp(3.1rem,10.5vw,6.2rem)] leading-[0.96] tracking-[-0.035em]",
-  h2: "font-display text-[clamp(2.3rem,6.4vw,4.4rem)] leading-[1.02] tracking-[-0.03em] text-balance",
-  h3: "font-display text-[1.55rem] leading-tight tracking-[-0.01em]",
-  lead: "text-[1.05rem] leading-relaxed sm:text-lg",
+  eyebrow: "text-[0.68rem] font-semibold uppercase tracking-[0.2em] sm:text-[0.7rem]",
+  // Sized so it always sets gracefully on phones (from 320px) to wide displays
+  hero: "font-display text-[clamp(2.35rem,8.5vw,5.8rem)] leading-[0.98] tracking-[-0.035em]",
+  h2: "font-display text-[clamp(1.9rem,5.2vw,4.2rem)] leading-[1.04] tracking-[-0.03em] text-balance",
+  h3: "font-display text-[1.35rem] leading-tight tracking-[-0.01em] sm:text-[1.55rem]",
+  lead: "text-[0.95rem] leading-relaxed sm:text-[1.05rem]",
 } as const;
 
 /** One easing family across the page: fast out, long settle. */

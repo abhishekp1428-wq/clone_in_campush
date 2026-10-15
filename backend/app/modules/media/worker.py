@@ -114,6 +114,9 @@ class MediaProcessor:
                 if time.monotonic() - last_sweep >= SWEEP_EVERY_SECONDS:
                     last_sweep = time.monotonic()
                     await self.sweep()
+            except OSError as exc:
+                log.warning("media_worker_waiting_db", error=str(exc))
+                await asyncio.sleep(5.0)
             except Exception:
                 log.exception("media_worker_error")
             if not worked and not self._stop.is_set():

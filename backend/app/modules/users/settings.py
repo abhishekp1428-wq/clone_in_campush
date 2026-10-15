@@ -12,22 +12,64 @@ import uuid
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.logging import get_logger
 from app.core.schemas import ApiModel
 from app.db.models import UserSettings
 
+log = get_logger(__name__)
+
 
 class SettingsOut(ApiModel):
-    # Reciprocal (decision D4): off means neither sending nor seeing read receipts.
     read_receipts: bool
+    appearance: str
+    incognito: bool
+    notify_new_matches: bool
+    notify_likes: bool
+    notify_messages: bool
+    notify_invitations: bool
+    notify_moments: bool
+    version: int
 
 
 class SettingsPatch(ApiModel):
     read_receipts: bool | None = None
+    appearance: str | None = None
+    incognito: bool | None = None
+    notify_new_matches: bool | None = None
+    notify_likes: bool | None = None
+    notify_messages: bool | None = None
+    notify_invitations: bool | None = None
+    notify_moments: bool | None = None
 
 
 async def read_settings(db: AsyncSession, user_id: uuid.UUID) -> SettingsOut:
-    stored = await db.get(UserSettings, user_id)
-    return SettingsOut(read_receipts=stored.read_receipts if stored else True)
+    try:
+        stored = await db.get(UserSettings, user_id)
+        if stored:
+            return SettingsOut(
+                read_receipts=stored.read_receipts,
+                appearance=stored.appearance,
+                incognito=stored.incognito,
+                notify_new_matches=stored.notify_new_matches,
+                notify_likes=stored.notify_likes,
+                notify_messages=stored.notify_messages,
+                notify_invitations=stored.notify_invitations,
+                notify_moments=stored.notify_moments,
+                version=stored.version,
+            )
+    except (OSError, Exception) as exc:
+        log.warning("read_user_settings_failed", user_id=str(user_id), error=str(exc))
+    return SettingsOut(
+        read_receipts=True,
+        appearance="system",
+        incognito=False,
+        notify_new_matches=True,
+        notify_likes=True,
+        notify_messages=True,
+        notify_invitations=True,
+        notify_moments=True,
+        version=1,
+    )
 
 
 async def update_settings(
@@ -35,10 +77,14 @@ async def update_settings(
 ) -> SettingsOut:
     values = patch.model_dump(exclude_none=True)
     if values:
+        values_with_inc = {**values, "version": UserSettings.version + 1}
         await db.execute(
             insert(UserSettings)
             .values(user_id=user_id, **values)
-            .on_conflict_do_update(index_elements=[UserSettings.user_id], set_=values)
+            .on_conflict_do_update(
+                index_elements=[UserSettings.user_id],
+                set_=values_with_inc,
+            )
         )
         await db.commit()
     return await read_settings(db, user_id)

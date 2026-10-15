@@ -245,12 +245,12 @@ export function DuoRooms() {
   if (!demo) return null;
 
   return (
-    <div className="mt-20 lg:mt-28">
+    <div className="mt-12 sm:mt-20 lg:mt-28">
       <div
         ref={tabsRef}
         role="tablist"
         aria-label="Duo rooms"
-        className="no-scrollbar relative -mx-5 flex gap-2 overflow-x-auto px-5 pb-2 sm:mx-0 sm:flex-wrap sm:px-0"
+        className="no-scrollbar relative -mx-4 flex gap-2 overflow-x-auto px-4 pb-2.5 snap-x snap-mandatory scroll-smooth sm:mx-0 sm:flex-wrap sm:px-0"
       >
         {ROOM_DEMOS.map((room, i) => {
           const Icon = ROOM_ICONS[room.room];
@@ -265,7 +265,7 @@ export function DuoRooms() {
               aria-controls="room-stage"
               onClick={() => choose(i)}
               className={cn(
-                "flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold outline-none transition-colors duration-300 focus-visible:ring-2 focus-visible:ring-white",
+                "flex shrink-0 snap-start items-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold outline-none transition-[color,background-color,transform] duration-200 active:scale-95 focus-visible:ring-2 focus-visible:ring-white sm:px-4 sm:py-2.5 sm:text-sm",
                 selected ? "bg-white text-foreground" : "bg-white/[0.07] text-white/75 hover:bg-white/15 hover:text-white",
               )}
             >

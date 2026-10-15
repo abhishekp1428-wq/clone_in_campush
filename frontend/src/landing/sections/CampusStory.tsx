@@ -6,7 +6,6 @@ import {
   type MotionValue,
 } from "framer-motion";
 import { useRef } from "react";
-import { COLLEGE_NAME } from "@/config/campus";
 import { PROFILES } from "@/data/profiles";
 import { cn } from "@/lib/utils";
 import { Face } from "../components/Face";
@@ -78,7 +77,7 @@ function CampusMap() {
   );
 
   return (
-    <div className="relative mx-auto aspect-square w-full max-w-[30rem]" aria-hidden>
+    <div className="relative mx-auto aspect-square w-full max-w-[21.5rem] sm:max-w-[28rem] lg:max-w-[30rem]" aria-hidden>
       <div className="absolute inset-[7%] rounded-full border border-dashed border-foreground/10" />
       <div className="absolute inset-[25%] rounded-full bg-[radial-gradient(closest-side,hsl(350_78%_63%/0.1),transparent)]" />
       <motion.svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full" initial="off" whileInView="on" viewport={IN_VIEW}>
@@ -101,9 +100,9 @@ function CampusMap() {
         ))}
       </motion.svg>
 
-      <div className="absolute left-1/2 top-1/2 flex h-[30%] w-[30%] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full gradient-ink text-center text-white card-shadow">
-        <span className="px-2 font-display text-[clamp(0.85rem,2.6vw,1.15rem)] leading-tight">{COLLEGE_NAME}</span>
-        <span className="mt-0.5 text-[0.62rem] uppercase tracking-[0.16em] text-white/60">One campus</span>
+      <div className="absolute left-1/2 top-1/2 flex h-[32%] w-[32%] -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full gradient-ink text-center text-white card-shadow sm:h-[30%] sm:w-[30%]">
+        <span className="px-2 font-display text-[clamp(0.78rem,2.5vw,1.15rem)] leading-tight">Your Campus</span>
+        <span className="mt-0.5 text-[0.55rem] sm:text-[0.62rem] uppercase tracking-[0.16em] text-white/60">One campus</span>
       </div>
 
       {/* Centring lives on the wrapper: framer's inline transform on the inner
@@ -115,7 +114,7 @@ function CampusMap() {
           style={{ left: `${place.x}%`, top: `${place.y}%` }}
         >
           <motion.span
-            className="block whitespace-nowrap rounded-full bg-card px-3 py-1.5 text-[0.72rem] font-semibold text-foreground/80 ring-1 ring-border sm:text-[0.78rem]"
+            className="block whitespace-nowrap rounded-full bg-card px-2.5 py-1 text-[0.64rem] font-semibold text-foreground/80 ring-1 ring-border sm:px-3 sm:py-1.5 sm:text-[0.78rem]"
             initial={{ opacity: 0, scale: 0.8 }}
             whileInView={{ opacity: 1, scale: 1 }}
             viewport={IN_VIEW}
@@ -142,7 +141,7 @@ function CampusMap() {
             <Face
               src={person.photo}
               px={48}
-              className="block h-10 w-10 rounded-full ring-[3px] ring-background sm:h-12 sm:w-12"
+              className="block h-9 w-9 rounded-full ring-[2.5px] ring-background sm:h-12 sm:w-12 sm:ring-[3px]"
             />
           </motion.span>
         </span>

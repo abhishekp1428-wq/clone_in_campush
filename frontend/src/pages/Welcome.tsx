@@ -1,5 +1,5 @@
 import { motion, useReducedMotion, type MotionProps } from "framer-motion";
-import { ArrowRight, Heart, Mail } from "lucide-react";
+import { ArrowRight, Heart, Mail, Sparkles } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { Logo } from "@/components/brand/Logo";
@@ -172,6 +172,14 @@ export default function Welcome() {
             >
               Already have an account?{" "}
               <span className="font-semibold text-foreground">Log in</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate(ROUTES.login)}
+              className="flex w-full items-center justify-center gap-2 rounded-full border border-primary/30 bg-primary/10 py-3 text-xs font-semibold text-primary transition-colors hover:bg-primary/20 tap"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              1-Click Demo Testing Mode
             </button>
           </motion.div>
 

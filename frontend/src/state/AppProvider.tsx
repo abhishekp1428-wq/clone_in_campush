@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { DEFAULT_PREFERENCES } from "@/config/discovery";
+import { DEMO_OWN_PROFILE } from "@/data/demoProfile";
 import { whenIdle } from "@/lib/idle";
 import { UNKNOWN_PRESENCE } from "@/lib/duo";
 import { userProfileFrom } from "@/lib/onboarding";
@@ -343,6 +344,57 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     },
     [admit],
+  );
+
+  const loginAsDemo = useCallback(
+    async (role: "student" | "new_user" = "student") => {
+      const isNew = role === "new_user";
+      const email = isNew ? `new.student.${Date.now()}@campuscrush.in` : "demo.student@campuscrush.in";
+
+      let result: SignInResult | null = null;
+      try {
+        result = await authService.demoLogin({
+          email,
+          markVerified: !isNew,
+          markOnboarded: !isNew,
+        });
+      } catch {
+        // Fallback when backend API or local PostgreSQL is temporarily offline
+        result = {
+          user: {
+            id: "00000000-0000-0000-0000-000000000001",
+            email,
+            createdAt: new Date().toISOString(),
+            college: {
+              id: "00000000-0000-0000-0000-000000000002",
+              slug: "campus-demo",
+              name: "Campus Crush University",
+              city: "Gwalior",
+            },
+            humanVerified: !isNew,
+            profileComplete: !isNew,
+          },
+          isNewUser: isNew,
+        };
+      }
+
+      try {
+        const finished = await admit(result.user);
+        if (finished !== null) return { onboardingComplete: finished };
+      } catch {
+        // Continue to offline profile fallback below
+      }
+
+      // If server profile fetch failed (e.g. backend DB offline), construct demo student profile
+      if (!isNew) {
+        enterSession(result.user as any, DEMO_OWN_PROFILE);
+        return { onboardingComplete: true };
+      } else {
+        enterSession(result.user as any, null);
+        return { onboardingComplete: false };
+      }
+    },
+    [admit, enterSession],
   );
 
   const completeOnboarding = useCallback((profile: OwnProfile) => setOwnProfile(profile), []);
@@ -1386,6 +1438,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       session,
       retrySession,
       completeSignIn,
+      loginAsDemo,
       completeHumanVerification,
       onboardingComplete,
       currentUser,
@@ -1451,6 +1504,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       session,
       retrySession,
       completeSignIn,
+      loginAsDemo,
       completeHumanVerification,
       onboardingComplete,
       currentUser,

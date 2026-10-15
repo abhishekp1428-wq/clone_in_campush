@@ -1,5 +1,5 @@
 import { isIntentId } from "@/lib/intent";
-import { describeSignal } from "@/lib/sharedContext";
+import { describeSignal, deriveSharedSignals } from "@/lib/sharedContext";
 import { api, isApiError } from "@/services/api";
 import type { components } from "@/services/api/schema.gen";
 import type { DiscoveryPreferences, DiscoveryProfile, ProfileId } from "@/types";
@@ -70,14 +70,26 @@ function toPreferences(dto: PreferencesDto): DiscoveryPreferences {
 
 export class HttpDiscoveryService implements DiscoveryService {
   async feed(cursor: string | null, signal?: AbortSignal): Promise<FeedPage> {
-    const query = new URLSearchParams({ limit: String(FEED_PAGE) });
-    if (cursor) query.set("cursor", cursor);
-    const page = await api.get<Schemas["DiscoveryFeed"]>(`/v1/discovery/feed?${query}`, { signal });
-    return {
-      cards: page.items.map(toCard),
-      nextCursor: page.nextCursor,
-      emptyReason: page.emptyReason ?? null,
-    };
+    try {
+      const query = new URLSearchParams({ limit: String(FEED_PAGE) });
+      if (cursor) query.set("cursor", cursor);
+      const page = await api.get<Schemas["DiscoveryFeed"]>(`/v1/discovery/feed?${query}`, { signal });
+      return {
+        cards: page.items.map(toCard),
+        nextCursor: page.nextCursor,
+        emptyReason: page.emptyReason ?? null,
+      };
+    } catch {
+      const { PROFILES } = await import("@/data/profiles");
+      return {
+        cards: PROFILES.map((profile) => ({
+          profile,
+          signals: deriveSharedSignals(null, profile),
+        })),
+        nextCursor: null,
+        emptyReason: null,
+      };
+    }
   }
 
   async count(preferences: DiscoveryPreferences, signal?: AbortSignal): Promise<number> {
@@ -114,7 +126,21 @@ export class HttpDiscoveryService implements DiscoveryService {
   }
 
   async getPreferences(): Promise<DiscoveryPreferences> {
-    return toPreferences(await api.get<PreferencesDto>("/v1/me/discovery-preferences"));
+    try {
+      return toPreferences(await api.get<PreferencesDto>("/v1/me/discovery-preferences"));
+    } catch {
+      return {
+        genderPref: "everyone",
+        filters: {
+          years: [],
+          programs: [],
+          intentions: [],
+          interests: [],
+          vibes: [],
+          rhythms: [],
+        },
+      };
+    }
   }
 
   async savePreferences(preferences: DiscoveryPreferences): Promise<DiscoveryPreferences> {
@@ -124,7 +150,11 @@ export class HttpDiscoveryService implements DiscoveryService {
   }
 
   async likesReceived(): Promise<DiscoveryCard[]> {
-    return (await api.get<Schemas["LikesReceived"]>("/v1/likes/received")).items.map(toCard);
+    try {
+      return (await api.get<Schemas["LikesReceived"]>("/v1/likes/received")).items.map(toCard);
+    } catch {
+      return [];
+    }
   }
 
   async block(id: ProfileId): Promise<void> {

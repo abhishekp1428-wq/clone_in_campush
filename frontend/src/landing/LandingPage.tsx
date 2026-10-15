@@ -66,34 +66,34 @@ export default function LandingPage({ preloadApp }: { preloadApp: () => Promise<
         {/* Heights measured at 390px and 1440px wide. */}
         {rest && (
           <>
-            <Later phone={1150} wide={1050}>
+            <Later phone={960} wide={1050}>
               <CampusStory />
             </Later>
-            <Later phone={1350} wide={800}>
+            <Later phone={1180} wide={800}>
               <DiscoverStory />
             </Later>
-            <Later phone={1270} wide={930}>
+            <Later phone={1100} wide={930}>
               <SharedStory />
             </Later>
-            <Later phone={1010} wide={880}>
+            <Later phone={920} wide={880}>
               <MatchStory />
             </Later>
-            <Later phone={2210} wide={1840}>
+            <Later phone={1950} wide={1840}>
               <DuoStory />
             </Later>
-            <Later phone={890} wide={670}>
+            <Later phone={780} wide={670}>
               <MomentsStory />
             </Later>
-            <Later phone={1220} wide={1050}>
+            <Later phone={1060} wide={1050}>
               <HowItWorks />
             </Later>
-            <Later phone={1000} wide={720}>
+            <Later phone={880} wide={720}>
               <Safety />
             </Later>
-            <Later phone={1200} wide={930}>
+            <Later phone={1040} wide={930}>
               <Plans />
             </Later>
-            <Later phone={640} wide={730}>
+            <Later phone={560} wide={730}>
               <FinalCta />
             </Later>
           </>

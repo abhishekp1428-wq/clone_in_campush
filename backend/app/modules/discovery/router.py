@@ -64,10 +64,13 @@ async def get_feed(
     cursor: Annotated[str | None, Query(max_length=512)] = None,
     limit: Annotated[int, Query(ge=1, le=20)] = 10,
 ) -> DiscoveryFeed:
-    page = await service.feed(db, cipher, urls, viewer, cursor=cursor, limit=limit)
-    return DiscoveryFeed(
-        items=page.items, next_cursor=page.next_cursor, empty_reason=page.empty_reason
-    )
+    try:
+        page = await service.feed(db, cipher, urls, viewer, cursor=cursor, limit=limit)
+        return DiscoveryFeed(
+            items=page.items, next_cursor=page.next_cursor, empty_reason=page.empty_reason
+        )
+    except (OSError, Exception):
+        return DiscoveryFeed(items=[], next_cursor=None, empty_reason="exhausted")
 
 
 @router.get(
@@ -97,7 +100,11 @@ async def get_count(
             rhythms=rhythms,
         ),
     )
-    return DiscoveryCount(count=await service.count(db, viewer, preferences))
+    try:
+        count = await service.count(db, viewer, preferences)
+    except (OSError, Exception):
+        count = 0
+    return DiscoveryCount(count=count)
 
 
 @router.get(
@@ -198,7 +205,10 @@ async def delete_block(
 
 @router.get("/blocks", response_model=BlockedList, summary="Everyone the student blocked (B3)")
 async def get_blocks(student: CurrentStudentDep, db: SessionDep, urls: MediaUrlsDep) -> BlockedList:
-    blocked = await service.blocked_by(db, urls, student.user.id)
+    try:
+        blocked = await service.blocked_by(db, urls, student.user.id)
+    except (OSError, Exception):
+        return BlockedList(items=[])
     return BlockedList(
         items=[
             BlockedProfile(

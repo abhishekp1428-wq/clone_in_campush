@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, Loader2, Mail, SearchX } from "lucide-react";
+import { ArrowRight, Loader2, Mail, SearchX, Sparkles, UserCheck } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
@@ -22,13 +22,14 @@ type LoginStep = "email" | "code" | "noAccount";
 export default function LoginScreen() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { session, onboardingComplete, completeSignIn } = useApp();
+  const { session, onboardingComplete, completeSignIn, loginAsDemo } = useApp();
   const reduce = useReducedMotion();
   const [step, setStep] = useState<LoginStep>("email");
   const [dir, setDir] = useState(1);
   const [email, setEmail] = useState("");
   const [problem, setProblem] = useState<AuthProblem | null>(null);
   const [sending, setSending] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
   const [challenge, setChallenge] = useState<OtpChallenge | null>(null);
   /** Set once this screen signed someone in, so it isn't redirected mid-step. */
   const [signedInHere, setSignedInHere] = useState(false);
@@ -87,6 +88,27 @@ export default function LoginScreen() {
     if (result.isNewUser) go("noAccount");
     else if (!result.user.humanVerified) navigate(ROUTES.signup, { replace: true });
     else navigate(finished ? ROUTES.discover : ROUTES.onboarding, { replace: true });
+  };
+
+  // 1-click demo login for testing without OTP
+  const handleDemoLogin = async (role: "student" | "new_user" = "student") => {
+    if (demoLoading || sending) return;
+    setProblem(null);
+    setDemoLoading(true);
+    setSignedInHere(true);
+    try {
+      const outcome = await loginAsDemo(role);
+      if (!mounted.current) return;
+      if (!outcome) {
+        navigate(ROUTES.discover, { replace: true });
+        return;
+      }
+      navigate(outcome.onboardingComplete ? ROUTES.discover : ROUTES.onboarding, { replace: true });
+    } catch (err) {
+      if (mounted.current) setProblem(signInProblem(err, "login"));
+    } finally {
+      if (mounted.current) setDemoLoading(false);
+    }
   };
 
   const backActions: Record<LoginStep, () => void> = {
@@ -155,7 +177,7 @@ export default function LoginScreen() {
             <motion.button
               type="submit"
               whileTap={{ scale: 0.98 }}
-              disabled={sending}
+              disabled={sending || demoLoading}
               className="flex w-full items-center justify-center gap-2 rounded-full bg-foreground py-4 text-sm font-semibold text-background transition-[filter,opacity] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-70"
             >
               {sending ? (
@@ -169,7 +191,58 @@ export default function LoginScreen() {
               )}
             </motion.button>
 
-            <div className="mt-auto pt-6">
+            {/* Instant Demo Login for Testing */}
+            <div className="relative my-4 flex items-center justify-center">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-border" />
+              </div>
+              <span className="relative bg-background px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Or Test Instantly
+              </span>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.98 }}
+                disabled={demoLoading || sending}
+                onClick={() => void handleDemoLogin("student")}
+                className="flex w-full items-center justify-between rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/10 via-purple-500/10 to-pink-500/10 p-3.5 text-sm font-semibold text-foreground transition-all hover:border-primary/50 hover:from-primary/15 hover:via-purple-500/15 hover:to-pink-500/15 disabled:opacity-60 shadow-sm"
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/20 text-primary">
+                    {demoLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-4 w-4" />
+                    )}
+                  </div>
+                  <div className="text-left">
+                    <p className="text-xs font-semibold leading-tight text-foreground">
+                      1-Click Demo Login
+                    </p>
+                    <p className="text-[10px] text-muted-foreground">
+                      Full student profile (Aarushi)
+                    </p>
+                  </div>
+                </div>
+                <span className="rounded-full bg-primary/20 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-primary">
+                  Instant
+                </span>
+              </motion.button>
+
+              <button
+                type="button"
+                disabled={demoLoading || sending}
+                onClick={() => void handleDemoLogin("new_user")}
+                className="flex items-center justify-center gap-1.5 py-1.5 text-[11px] font-medium text-muted-foreground transition hover:text-foreground disabled:opacity-50"
+              >
+                <UserCheck className="h-3 w-3" />
+                Test fresh onboarding (New student flow)
+              </button>
+            </div>
+
+            <div className="mt-auto pt-4">
               <button
                 type="button"
                 onClick={() => navigate(ROUTES.signup, { replace: true })}

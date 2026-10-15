@@ -37,6 +37,12 @@ export interface SignInResult {
   isNewUser: boolean;
 }
 
+export interface DemoLoginParams {
+  email?: string;
+  markVerified?: boolean;
+  markOnboarded?: boolean;
+}
+
 /**
  * Student sessions. The server owns them: the browser holds only an HttpOnly
  * cookie it can't read, so "who is signed in" always comes from here.
@@ -46,6 +52,8 @@ export interface AuthService {
   currentSession(signal?: AbortSignal): Promise<SessionUser | null>;
   /** Exchanges a Google ID token (from Google Identity Services) for a session. */
   signInWithGoogle(credential: string): Promise<SignInResult>;
+  /** 1-click demo login for development and testing without OTP. */
+  demoLogin(params?: DemoLoginParams): Promise<SignInResult>;
   /** Ends this browser's session on the server. */
   logOut(): Promise<void>;
 }

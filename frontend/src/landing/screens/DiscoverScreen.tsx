@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { Heart, RotateCcw, User, X } from "lucide-react";
 import { ProfileCardFace } from "@/components/discovery/ProfileCardFace";
-import { COLLEGE_NAME, DISCOVER_TAGLINE } from "@/config/campus";
+import { DISCOVER_TAGLINE } from "@/config/campus";
 import { deriveSharedSignals } from "@/lib/sharedContext";
 import { NEXT_IN_PHONE, PARTNER_IN_PHONE, SHARED } from "../data";
 import { EASE } from "../tokens";
@@ -17,7 +17,7 @@ export function DiscoverScreen({ liked }: { liked: boolean }) {
         <div>
           <p className="font-display text-[2rem] leading-none">Discover</p>
           <p className="mt-1.5 text-xs text-muted-foreground">
-            {COLLEGE_NAME} · {DISCOVER_TAGLINE}
+            Your Campus · {DISCOVER_TAGLINE}
           </p>
         </div>
         <span className="flex items-center gap-1.5 pb-0.5 text-sm font-medium">

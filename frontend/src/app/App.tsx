@@ -12,15 +12,31 @@ import { ROUTES } from "./routes";
 const loadAppScreens = () => import("./AppScreens");
 const AppScreens = lazy(loadAppScreens);
 const LandingPage = lazy(() => import("@/landing/LandingPage"));
+const AdminPortal = lazy(() => import("@/admin/AdminPortal"));
 
 /**
- * Two surfaces share one router. Someone who hasn't joined yet and opens the
- * site root gets the public landing page — a full-width website, loaded on
- * demand. Everything else is the app, inside its phone frame.
+ * Three surfaces share one router:
+ * 1. Public Landing page: full-width marketing website.
+ * 2. Executive Portal (/admin): multi-role desktop C-suite workstation.
+ * 3. Student Dating App: high-fidelity phone frame interface.
  */
 function Surface() {
   const { pathname } = useLocation();
   const { onboardingComplete, session } = useApp();
+
+  if (pathname.startsWith("/admin")) {
+    return (
+      <Suspense
+        fallback={
+          <div className="flex min-h-screen items-center justify-center bg-[#0A0713] text-sm font-mono text-white/50">
+            Initializing Executive Station...
+          </div>
+        }
+      >
+        <AdminPortal />
+      </Suspense>
+    );
+  }
 
   // Until the server says who is signed in, no screen can be chosen correctly.
   if (session.status === "loading") {

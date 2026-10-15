@@ -1,7 +1,6 @@
 import { Link } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { Logo } from "@/components/brand/Logo";
-import { COLLEGE_NAME } from "@/config/campus";
 import { cn } from "@/lib/utils";
 import { NAV_LINKS } from "../data";
 import { CONTAINER } from "../tokens";
@@ -18,7 +17,7 @@ export function LandingFooter() {
         <div className="col-span-2 sm:col-span-1">
           <Logo markClass="h-8 w-8" />
           <p className="mt-4 font-display text-xl">Meet someone worth knowing.</p>
-          <p className="mt-1 text-sm text-muted-foreground">Made for {COLLEGE_NAME}.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Made for your campus.</p>
         </div>
         <nav aria-label="On this page">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Explore</p>

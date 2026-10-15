@@ -12,7 +12,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import Field
+from pydantic import AliasChoices, Field
 
 from app.core.schemas import ApiModel
 from app.db.enums import (
@@ -59,7 +59,10 @@ class InvitationResponse(ApiModel):
 
 class InvitationOut(ApiModel):
     id: uuid.UUID
-    sender: Side = Field(alias="from")
+    sender: Side = Field(
+        validation_alias=AliasChoices("sender", "from"),
+        serialization_alias="from",
+    )
     room: DuoRoom
     activity: ActivityKind | None
     status: InvitationView
@@ -97,7 +100,10 @@ class TrackReactionSet(ApiModel):
 
 class TrackReactionOut(ApiModel):
     track_id: str
-    sender: Side = Field(alias="from")
+    sender: Side = Field(
+        validation_alias=AliasChoices("sender", "from"),
+        serialization_alias="from",
+    )
     emoji: TrackEmoji
     at: datetime
 
@@ -120,7 +126,10 @@ class SceneReactionCreate(ApiModel):
 
 class SceneReactionOut(ApiModel):
     movie_id: str
-    sender: Side = Field(alias="from")
+    sender: Side = Field(
+        validation_alias=AliasChoices("sender", "from"),
+        serialization_alias="from",
+    )
     reaction: SceneReaction
     at: datetime
 

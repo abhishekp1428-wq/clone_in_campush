@@ -6,8 +6,12 @@ type Schemas = components["schemas"];
 
 export class HttpSettingsService implements SettingsService {
   async get(): Promise<ServerSettings> {
-    const dto = await api.get<Schemas["SettingsOut"]>("/v1/me/settings");
-    return { readReceipts: dto.readReceipts };
+    try {
+      const dto = await api.get<Schemas["SettingsOut"]>("/v1/me/settings");
+      return { readReceipts: dto.readReceipts };
+    } catch {
+      return { readReceipts: true };
+    }
   }
 
   async update(changes: Partial<ServerSettings>): Promise<ServerSettings> {

@@ -1,0 +1,60 @@
+import type { OwnProfile } from "@/services/profiles/ProfileService";
+
+export const DEMO_OWN_PROFILE: OwnProfile = {
+  username: "aarushi.m",
+  name: "Aarushi",
+  age: 20,
+  birthDate: "2004-05-14",
+  identity: "woman",
+  selfDescription: "",
+  program: "Mathematics & Computing",
+  year: "2nd year",
+  semester: "4th Semester",
+  graduationYear: "2026",
+  college: {
+    id: "00000000-0000-0000-0000-000000000002",
+    slug: "campus-demo",
+    name: "Campus Crush University",
+    city: "Gwalior",
+  },
+  city: "Gwalior",
+  campusLocation: "Hostel",
+  intention: "something_real",
+  customIntention: "",
+  bio: "I can turn a 10-minute chai break into a two-hour conversation.",
+  interests: ["Photography", "Coffee", "Music", "Books", "Travel"],
+  vibes: ["Curious", "Thoughtful"],
+  campusRhythm: ["Café & conversations", "Library regular"],
+  firstHangout: ["Coffee & conversation", "Campus walk"],
+  prompts: [
+    {
+      question: "One thing I'll never say no to…",
+      answer: "Canteen chai when it's raining. Non-negotiable.",
+      isCustom: false,
+    },
+    {
+      question: "I'm surprisingly good at…",
+      answer: "Solving a Rubik's cube while pretending I'm not showing off.",
+      isCustom: false,
+    },
+  ],
+  photos: [
+    {
+      id: "photo-1",
+      url: "https://i.pravatar.cc/600?img=5",
+      thumbnailUrl: "https://i.pravatar.cc/600?img=5",
+      width: 600,
+      height: 800,
+    },
+    {
+      id: "photo-2",
+      url: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80",
+      thumbnailUrl: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=600&q=80",
+      width: 600,
+      height: 800,
+    },
+  ],
+  completeness: 100,
+  onboardingCompletedAt: "2026-10-14T00:00:00.000Z",
+  version: 1,
+};

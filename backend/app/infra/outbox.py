@@ -131,7 +131,9 @@ class OutboxDispatcher:
                     worked = await self.dispatch_batch() > 0
                     if time.monotonic() - last_sweep >= SWEEP_EVERY_SECONDS:
                         last_sweep = time.monotonic()
-                        await self.purge()
+                except OSError as exc:
+                    log.warning("outbox_dispatcher_waiting_db", error=str(exc))
+                    await asyncio.sleep(5.0)
                 except Exception:
                     log.exception("outbox_dispatcher_error")
                 if not worked and not self._stop.is_set():
