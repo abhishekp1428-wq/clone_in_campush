@@ -116,6 +116,18 @@ services:
         condition: service_started
     networks:
       - campus-crush-net
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=2)",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 60s
 
   frontend:
     build:
@@ -127,7 +139,8 @@ services:
       - "80:80"
       - "3000:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     networks:
       - campus-crush-net
 

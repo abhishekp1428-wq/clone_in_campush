@@ -1,4 +1,3 @@
-import { DEMO_OWN_PROFILE } from "@/data/demoProfile";
 import { isIntentId } from "@/lib/intent";
 import { isRedFlagId } from "@/lib/onboarding";
 import { api, isApiError } from "@/services/api";
@@ -148,8 +147,7 @@ export class HttpProfileService implements ProfileService {
       return await api.get<OwnProfile>("/v1/profile/me");
     } catch (error) {
       if (isApiError(error) && error.code === "profile_not_found") return null;
-      // In local dev/fallback mode when backend database is unreachable:
-      return DEMO_OWN_PROFILE;
+      throw error;
     }
   }
 

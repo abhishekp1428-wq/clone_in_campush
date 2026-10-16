@@ -147,6 +147,16 @@ describe("HttpLikesService", () => {
     expect(matches[0]?.activity).toEqual({ runs: 3, readyAt: null });
   });
 
+  it("surfaces quota and match-list failures instead of presenting empty defaults", async () => {
+    stubApi({
+      "GET /v1/me/like-quota": () => problemResponse(503, "service_unavailable"),
+      "GET /v1/matches": () => problemResponse(503, "service_unavailable"),
+    });
+    const service = new HttpLikesService();
+    await expect(service.quota()).rejects.toMatchObject({ code: "service_unavailable" });
+    await expect(service.matches()).rejects.toMatchObject({ code: "service_unavailable" });
+  });
+
   it("unmatches by match id", async () => {
     const fetchMock = stubApi({
       [`POST /v1/matches/${MATCH}/unmatch`]: () => new Response(null, { status: 204 }),
