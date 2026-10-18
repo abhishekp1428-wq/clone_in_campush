@@ -28,22 +28,11 @@ async def get_optional_user(
     token = request.cookies.get(settings.session_cookie_name)
     if not token:
         return None
-    if settings.app_env.value == "local" and token.startswith("demo_token_"):
-        return CurrentUser(
-            id=uuid.UUID("00000000-0000-0000-0000-000000000001"),
-            email="aarushi.m@campuscrush.demo",
-            session_id=uuid.UUID("00000000-0000-0000-0000-000000000002"),
-        )
-    try:
-        resolved = await resolve_session(db, token, settings)
-    except (OSError, Exception):
-        if settings.app_env.value == "local":
-            return CurrentUser(
-                id=uuid.UUID("00000000-0000-0000-0000-000000000001"),
-                email="aarushi.m@campuscrush.demo",
-                session_id=uuid.UUID("00000000-0000-0000-0000-000000000002"),
-            )
-        return None
+    # Only a session the server issued and can still resolve identifies anyone.
+    # A cookie whose *prefix* grants identity is a forgeable credential, and a
+    # swallowed lookup error silently turns a broken database into a signed-in
+    # user. /auth/demo-login issues a real session instead.
+    resolved = await resolve_session(db, token, settings)
     if resolved is None:
         return None
     if resolved.refreshed:

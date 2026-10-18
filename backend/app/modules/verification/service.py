@@ -71,26 +71,22 @@ async def start_check(
     settings: Settings,
     ip_hash: str | None,
 ) -> StartedCheck:
-    try:
-        user = await db.get(User, user_id)
-    except (OSError, Exception):
-        user = None
+    user = await db.get(User, user_id)
     if user is None:
-        if settings.app_env.value != "local":
-            raise not_found("user_not_found", "Account not found.")
-    elif user.human_verified_at is not None:
+        raise not_found("user_not_found", "Account not found.")
+    if user.human_verified_at is not None:
         raise conflict("already_human_verified", "You're already verified.")
-    try:
-        await limiter.hit(
-            Limit(
-                "liveness_start",
-                settings.liveness_attempt_limit,
-                settings.liveness_attempt_window_seconds,
-            ),
-            str(user_id),
-        )
-    except (OSError, Exception) as exc:
-        log.warning("liveness_rate_limit_skipped", user_id=str(user_id), error=str(exc))
+    # The attempt limit is the only thing standing between a stolen session and
+    # unlimited liveness attempts against a paid provider, so a failure here
+    # must refuse the request rather than wave it through.
+    await limiter.hit(
+        Limit(
+            "liveness_start",
+            settings.liveness_attempt_limit,
+            settings.liveness_attempt_window_seconds,
+        ),
+        str(user_id),
+    )
     try:
         started = await provider.create_session(user_id)
     except LivenessProviderError as exc:
@@ -104,22 +100,20 @@ async def start_check(
         status=LivenessStatus.CREATED,
         expires_at=now + SESSION_TTL,
     )
-    try:
-        db.add(session)
-        await db.flush()
-        record_audit(
-            db,
-            "liveness.started",
-            actor_user_id=user_id,
-            target_type="liveness_session",
-            target_id=session.id,
-            ip_hash=ip_hash,
-            details={"provider": provider.kind.value},
-        )
-        await db.commit()
-    except (OSError, Exception):
-        if settings.app_env.value != "local":
-            raise
+    # The session row is what the result is later checked against: without it
+    # a provider success could be attached to any user, so this must persist.
+    db.add(session)
+    await db.flush()
+    record_audit(
+        db,
+        "liveness.started",
+        actor_user_id=user_id,
+        target_type="liveness_session",
+        target_id=session.id,
+        ip_hash=ip_hash,
+        details={"provider": provider.kind.value},
+    )
+    await db.commit()
     return StartedCheck(session=session, provider=started)
 
 
@@ -140,25 +134,19 @@ async def decide(
     settings: Settings,
     ip_hash: str | None,
 ) -> Decision:
-    try:
-        session = await db.scalar(
-            select(LivenessSession)
-            .where(LivenessSession.id == session_id, LivenessSession.user_id == user_id)
-            .with_for_update()
-        )
-    except (OSError, Exception):
-        session = None
+    # A session that cannot be found must never resolve to "verified": that is a
+    # liveness pass the provider never gave, and it would attach to whoever
+    # asked. Local development gets a real decision through the `local_dev`
+    # provider, which walks this same path and writes the same rows.
+    session = await db.scalar(
+        select(LivenessSession)
+        .where(LivenessSession.id == session_id, LivenessSession.user_id == user_id)
+        .with_for_update()
+    )
     if session is None or session.provider != provider.kind:
-        if settings.app_env.value == "local":
-            return Decision(LivenessStatus.SUCCEEDED, None, True)
         raise not_found("liveness_session_not_found", "That verification session doesn't exist.")
-    try:
-        user = await db.get(User, user_id, with_for_update=True)
-    except (OSError, Exception):
-        user = None
+    user = await db.get(User, user_id, with_for_update=True)
     if user is None:
-        if settings.app_env.value == "local":
-            return Decision(LivenessStatus.SUCCEEDED, None, True)
         raise not_found("user_not_found", "Account not found.")
 
     if session.status is not LivenessStatus.CREATED:  # already decided: replay the decision

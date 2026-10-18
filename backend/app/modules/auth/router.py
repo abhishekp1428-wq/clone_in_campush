@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -176,66 +175,19 @@ async def current_session(
 ) -> SessionResponse:
     if user is None:
         return SessionResponse(authenticated=False)
-    dev_uid = uuid.UUID("00000000-0000-0000-0000-000000000001")
-    if settings.app_env.value == "local" and user.id == dev_uid:
-        fallback_college = CollegeSummary(
-            id=uuid.UUID("00000000-0000-0000-0000-000000000002"),
-            slug="campus-demo",
-            name="Campus Crush University",
-            city="Gwalior",
-        )
-        fallback_user = SessionUser(
-            id=user.id,
-            email=user.email,
-            created_at=datetime.now(UTC),
-            college=fallback_college,
-            human_verified=True,
-            profile_complete=True,
-        )
-        return SessionResponse(authenticated=True, user=fallback_user)
-    try:
-        row = await db.get(User, user.id)
-        if row is None:
-            if settings.app_env.value == "local":
-                fallback_college = CollegeSummary(
-                    id=uuid.UUID("00000000-0000-0000-0000-000000000002"),
-                    slug="campus-demo",
-                    name="Campus Crush University",
-                    city="Gwalior",
-                )
-                fallback_user = SessionUser(
-                    id=user.id,
-                    email=user.email,
-                    created_at=datetime.now(UTC),
-                    college=fallback_college,
-                    human_verified=True,
-                    profile_complete=True,
-                )
-                return SessionResponse(authenticated=True, user=fallback_user)
-            return SessionResponse(authenticated=False)
-        membership = await membership_of(db, row.id)
-        return SessionResponse(
-            authenticated=True,
-            user=await _session_user(db, row, membership[1] if membership else None),
-        )
-    except Exception:
-        if settings.app_env.value == "local":
-            fallback_college = CollegeSummary(
-                id=uuid.UUID("00000000-0000-0000-0000-000000000002"),
-                slug="campus-demo",
-                name="Campus Crush University",
-                city="Gwalior",
-            )
-            fallback_user = SessionUser(
-                id=user.id,
-                email=user.email,
-                created_at=datetime.now(UTC),
-                college=fallback_college,
-                human_verified=True,
-                profile_complete=True,
-            )
-            return SessionResponse(authenticated=True, user=fallback_user)
+    # This answer decides which screen the app opens on, so it reports the
+    # student's real college and verification state. Standing in a fabricated
+    # "Campus Crush University" with `humanVerified: true` sent a half-set-up
+    # account straight past the verification and onboarding guards, which then
+    # refused every call the screens behind them made.
+    row = await db.get(User, user.id)
+    if row is None:
         return SessionResponse(authenticated=False)
+    membership = await membership_of(db, row.id)
+    return SessionResponse(
+        authenticated=True,
+        user=await _session_user(db, row, membership[1] if membership else None),
+    )
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT, summary="Sign out this browser")
@@ -265,7 +217,7 @@ async def logout(
 @router.post(
     "/demo-login",
     response_model=AuthResult,
-    summary="1-click demo login for fast local testing",
+    summary="1-click demo login for fast local testing (local/test/development only)",
 )
 async def demo_login(
     body: DemoLoginRequest,
@@ -275,102 +227,79 @@ async def demo_login(
     settings: SettingsDep,
     ip_hash: IpHashDep,
 ) -> AuthResult:
+    # This endpoint mints a verified, onboarded session without any identity
+    # proof. It must never exist where real students' data lives: on staging and
+    # production it is indistinguishable from a complete authentication bypass
+    # (Phases 4-6). Deployed environments answer as if the route were not routed.
+    if settings.app_env.is_deployed:
+        raise not_found("not_found", "Not found.")
     email = normalize_email(body.email)
-    if settings.app_env.value == "local":
-        fallback_college = CollegeSummary(
-            id=uuid.UUID("00000000-0000-0000-0000-000000000002"),
+    # Local takes the same path as every other environment: a real user, a real
+    # college membership, a real profile and a real session token. Short-cutting
+    # it to a synthetic session is what forced fake college and liveness guards
+    # into the authorization layer, so local stopped exercising the real stack.
+    user, created = await find_or_create_user(db, email)
+    if body.mark_verified and user.human_verified_at is None:
+        user.human_verified_at = datetime.now(UTC)
+
+    # Resolve active college or create default dev college
+    college = (
+        (await db.execute(select(College).where(College.is_active.is_(True)))).scalars().first()
+    )
+    if college is None:
+        college = College(
             slug="campus-demo",
             name="Campus Crush University",
             city="Gwalior",
+            is_active=True,
         )
-        fallback_user = SessionUser(
-            id=uuid.UUID("00000000-0000-0000-0000-000000000001"),
-            email=email,
-            created_at=datetime.now(UTC),
-            college=fallback_college,
-            human_verified=body.mark_verified,
-            profile_complete=body.mark_onboarded,
-        )
-        set_session_cookie(response, "demo_token_local_development", settings)
-        return AuthResult(user=fallback_user, is_new_user=False)
-    try:
-        user, created = await find_or_create_user(db, email)
-        if body.mark_verified and user.human_verified_at is None:
-            user.human_verified_at = datetime.now(UTC)
+        db.add(college)
+        await db.flush()
 
-        # Resolve active college or create default dev college
-        college = (
-            await db.execute(select(College).where(College.is_active.is_(True)))
-        ).scalars().first()
-        if college is None:
-            college = College(
-                slug="campus-demo",
-                name="Campus Crush University",
+    membership = await db.scalar(
+        select(CollegeMembership).where(CollegeMembership.user_id == user.id)
+    )
+    if membership is None:
+        db.add(
+            CollegeMembership(
+                user_id=user.id,
+                college_id=college.id,
+                verified_email=user.email,
+                method=MembershipMethod.EMAIL_OTP,
+                verified_at=datetime.now(UTC),
+            )
+        )
+
+    if body.mark_onboarded:
+        profile = await db.scalar(select(Profile).where(Profile.user_id == user.id))
+        if profile is None:
+            profile = Profile(
+                user_id=user.id,
+                # Usernames are unique: deriving it from the address keeps a
+                # second demo account from colliding with the first.
+                username=email.partition("@")[0].replace("+", ".")[:30],
+                name="Aarushi",
+                birth_date=datetime(2004, 5, 14, tzinfo=UTC).date(),
+                identity=Identity.WOMAN,
+                program="Mathematics & Computing",
+                year="2nd year",
+                semester="4th Semester",
+                graduation_year="2026",
                 city="Gwalior",
-                is_active=True,
+                campus_location="Hostel",
+                intent_id="something_real",
+                bio="I can turn a 10-minute chai break into a two-hour conversation.",
+                completeness=100,
+                onboarding_completed_at=datetime.now(UTC),
+                version=1,
             )
-            db.add(college)
-            await db.flush()
+            db.add(profile)
+        elif profile.onboarding_completed_at is None:
+            profile.onboarding_completed_at = datetime.now(UTC)
 
-        membership = await db.scalar(
-            select(CollegeMembership).where(CollegeMembership.user_id == user.id)
-        )
-        if membership is None:
-            db.add(
-                CollegeMembership(
-                    user_id=user.id,
-                    college_id=college.id,
-                    verified_email=user.email,
-                    method=MembershipMethod.EMAIL_OTP,
-                    verified_at=datetime.now(UTC),
-                )
-            )
-
-        if body.mark_onboarded:
-            profile = await db.scalar(select(Profile).where(Profile.user_id == user.id))
-            if profile is None:
-                profile = Profile(
-                    user_id=user.id,
-                    username="aarushi.m",
-                    name="Aarushi",
-                    birth_date=datetime(2004, 5, 14, tzinfo=UTC).date(),
-                    identity=Identity.WOMAN,
-                    program="Mathematics & Computing",
-                    year="2nd year",
-                    semester="4th Semester",
-                    graduation_year="2026",
-                    city="Gwalior",
-                    campus_location="Hostel",
-                    intent_id="something_real",
-                    bio="I can turn a 10-minute chai break into a two-hour conversation.",
-                    completeness=100,
-                    onboarding_completed_at=datetime.now(UTC),
-                    version=1,
-                )
-                db.add(profile)
-            elif profile.onboarding_completed_at is None:
-                profile.onboarding_completed_at = datetime.now(UTC)
-
-        token = create_session(
-            db, user.id, settings, user_agent=request.headers.get("user-agent"), ip_hash=ip_hash
-        )
-        await db.commit()
-        set_session_cookie(response, token, settings)
-        return AuthResult(user=await _session_user(db, user, college), is_new_user=created)
-    except Exception:
-        fallback_college = CollegeSummary(
-            id=uuid.UUID("00000000-0000-0000-0000-000000000002"),
-            slug="campus-demo",
-            name="Campus Crush University",
-            city="Gwalior",
-        )
-        fallback_user = SessionUser(
-            id=uuid.UUID("00000000-0000-0000-0000-000000000001"),
-            email=email,
-            created_at=datetime.now(UTC),
-            college=fallback_college,
-            human_verified=body.mark_verified,
-            profile_complete=body.mark_onboarded,
-        )
-        set_session_cookie(response, "demo_token_local_development", settings)
-        return AuthResult(user=fallback_user, is_new_user=False)
+    token = create_session(
+        db, user.id, settings, user_agent=request.headers.get("user-agent"), ip_hash=ip_hash
+    )
+    await db.commit()
+    set_session_cookie(response, token, settings)
+    return AuthResult(user=await _session_user(db, user, college), is_new_user=created)

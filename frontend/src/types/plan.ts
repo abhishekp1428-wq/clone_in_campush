@@ -16,6 +16,12 @@ export interface Plan {
   likes: number;
   period: PlanPeriod;
   badge?: string;
+  /**
+   * False while the server cannot actually bill this plan, so the screen can
+   * say so instead of opening a checkout that will be refused. The server
+   * refuses it too (`422 plan_not_purchasable`): this only saves the trip.
+   */
+  purchasable?: boolean;
 }
 
 /**

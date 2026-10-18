@@ -6,9 +6,18 @@ Secrets are never logged.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
 import uuid
+from dataclasses import dataclass
+
+import requests
+
+from app.core.config import Settings
+from app.core.logging import get_logger
+
+log = get_logger(__name__)
 
 
 def verify_order_signature(order_id: str, payment_id: str, signature: str, secret: str) -> bool:
@@ -41,3 +50,87 @@ def create_gateway_order_id() -> str:
 def create_gateway_subscription_id() -> str:
     """Generates a subscription id for test/local mode."""
     return f"sub_{uuid.uuid4().hex[:14]}"
+
+
+# --- the gateway -------------------------------------------------------------------------------
+
+API_BASE = "https://api.razorpay.com/v1"
+TIMEOUT_SECONDS = 15
+
+
+class RazorpayError(Exception):
+    """Razorpay could not be reached, or refused the request."""
+
+
+@dataclass(frozen=True)
+class GatewayOrder:
+    """An order that exists at Razorpay, which Checkout can be opened against."""
+
+    id: str
+    amount_paise: int
+    currency: str
+
+
+class RazorpayGateway:
+    """Creates orders at Razorpay over its REST API.
+
+    The order has to exist at Razorpay before Checkout opens: a payment made
+    without a real ``order_id`` cannot be captured and is refunded
+    automatically, so a locally invented id loses the money and leaves the
+    entitlement unverifiable. The id also goes into the signature the payment
+    is later checked against.
+    """
+
+    def __init__(self, settings: Settings) -> None:
+        self._key_id = settings.razorpay_key_id
+        self._key_secret = settings.razorpay_key_secret.get_secret_value()
+
+    async def create_order(
+        self, *, amount_paise: int, currency: str, receipt: str, notes: dict[str, str]
+    ) -> GatewayOrder:
+        def _create() -> GatewayOrder:
+            response = requests.post(
+                f"{API_BASE}/orders",
+                json={
+                    "amount": amount_paise,
+                    "currency": currency,
+                    # Our own reference, so a payment can be reconciled back to
+                    # the row that asked for it.
+                    "receipt": receipt,
+                    "notes": notes,
+                },
+                auth=(self._key_id, self._key_secret),
+                timeout=TIMEOUT_SECONDS,
+            )
+            if response.status_code >= 400:
+                # The body can quote the amount and the key id; neither the
+                # secret nor the student's details are logged.
+                log.error(
+                    "razorpay_order_failed",
+                    status=response.status_code,
+                    error=_described(response),
+                )
+                raise RazorpayError(f"Razorpay refused the order ({response.status_code})")
+            body = response.json()
+            return GatewayOrder(
+                id=str(body["id"]),
+                amount_paise=int(body["amount"]),
+                currency=str(body["currency"]),
+            )
+
+        try:
+            return await asyncio.to_thread(_create)
+        except RazorpayError:
+            raise
+        except (requests.RequestException, ValueError, KeyError) as exc:
+            log.error("razorpay_unreachable", error_type=type(exc).__name__)
+            raise RazorpayError("Razorpay could not be reached") from exc
+
+
+def _described(response: requests.Response) -> str:
+    """Razorpay's own description of the refusal, if it sent one."""
+    try:
+        error = response.json().get("error", {})
+        return str(error.get("description") or error.get("code") or "")[:200]
+    except ValueError:
+        return ""

@@ -8,7 +8,8 @@ from datetime import datetime
 from pydantic import model_validator
 
 from app.core.schemas import ApiModel
-from app.db.models import DuoMember
+from app.db.enums import MomentKind
+from app.db.models import DuoMember, DuoMoment
 from app.modules.activities.schemas import ActivitySummary
 from app.modules.chat.schemas import ConversationSummary
 from app.modules.discovery.schemas import DiscoveryCard
@@ -65,3 +66,42 @@ class DuoMemberSettings(ApiModel):
     """The student's own settings for one Duo (DU3)."""
 
     muted: bool
+
+
+class SharedMomentOut(ApiModel):
+    """One thing the two of them did together (DU4).
+
+    The app words each moment from what it already has — the run, or the track
+    or film the source points at — so this carries the moment's identity and
+    where it came from, not a sentence baked on the server.
+    """
+
+    id: uuid.UUID
+    kind: MomentKind
+    # "run:<id>", "song:<trackId>" or "scene:<movieId>": one moment per source.
+    source_key: str
+    run_id: uuid.UUID | None
+    created_at: datetime
+
+    @classmethod
+    def of(cls, moment: DuoMoment) -> SharedMomentOut:
+        return cls(
+            id=moment.id,
+            kind=moment.kind,
+            source_key=moment.source_key,
+            run_id=moment.run_id,
+            created_at=moment.created_at,
+        )
+
+
+class SharedMomentsPage(ApiModel):
+    """A Duo's history, newest first.
+
+    Pass ``nextBefore`` **and** ``nextBeforeId`` back to continue: the cursor is
+    the pair, because two activities can finish in the same microsecond and a
+    timestamp alone would skip one of them across a page boundary.
+    """
+
+    items: list[SharedMomentOut]
+    next_before: datetime | None
+    next_before_id: uuid.UUID | None

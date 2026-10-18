@@ -1,7 +1,8 @@
 """Admin and operator accounts and sessions (Phase 20, AD1 to AD8, Decision D11).
 
 Separate allow-listed admin accounts managed by the CLI.
-Authentication uses email-code flow plus TOTP with a short idle timeout session.
+Sign-in needs the account's enrolled TOTP code (see `app.modules.admin.totp`)
+and the session has a short idle timeout.
 """
 
 from __future__ import annotations
@@ -9,7 +10,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, String
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -26,6 +27,10 @@ class AdminUser(Base):
         str_enum(AdminRole, "admin_role"), nullable=False, default=AdminRole.MODERATOR
     )
     totp_secret: Mapped[str] = mapped_column(String(64), nullable=False)
+    # The last TOTP step this account signed in with. A code is refused once
+    # its step is spent, so watching an operator type one does not leave it
+    # usable for the rest of its 30-second window.
+    totp_last_step: Mapped[int | None] = mapped_column(BigInteger)
     is_active: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default="true"
     )

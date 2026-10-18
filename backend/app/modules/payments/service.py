@@ -19,12 +19,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import record_audit
 from app.core.config import Settings
-from app.core.errors import bad_request, not_found, unprocessable
+from app.core.errors import bad_request, not_found, service_unavailable, unprocessable
 from app.core.logging import get_logger
 from app.db.enums import EntitlementSource, PaymentProvider, PaymentStatus, PlanPeriod
 from app.db.models.billing import Entitlement, Plan
 from app.db.models.payments import PaymentOrder, PaymentWebhookEvent
 from app.modules.payments.razorpay import (
+    RazorpayError,
+    RazorpayGateway,
     create_gateway_order_id,
     create_gateway_subscription_id,
     verify_order_signature,
@@ -54,79 +56,90 @@ async def create_checkout(
     user_id: uuid.UUID,
     body: CheckoutIn,
     settings: Settings,
+    gateway: RazorpayGateway,
 ) -> CheckoutOut:
     """Creates a Razorpay checkout session (order or subscription)."""
-    plan = None
-    try:
-        plan = await db.get(Plan, body.plan_id)
-    except (OSError, Exception):
-        plan = None
-
-    if plan is None or not getattr(plan, "is_active", True) or getattr(plan, "price_paise", 0) <= 0:
-        catalog = {
-            "crush_plus_weekly": ("Crush+", 2900, "INR", PlanPeriod.WEEK),
-            "crush_plus_monthly": ("Crush+ Monthly", 9900, "INR", PlanPeriod.MONTH),
-        }
-        if body.plan_id in catalog:
-            p_name, p_paise, p_curr, p_period = catalog[body.plan_id]
-            is_subscription = p_period == PlanPeriod.MONTH
-            order_id = None if is_subscription else create_gateway_order_id()
-            subscription_id = create_gateway_subscription_id() if is_subscription else None
-            return CheckoutOut(
-                key_id=settings.razorpay_key_id,
-                order_id=order_id,
-                subscription_id=subscription_id,
-                amount=p_paise,
-                currency=p_curr,
-                plan_id=body.plan_id,
-                name=p_name,
-            )
+    # The plan row carries the price the student is about to be charged. A
+    # hardcoded catalogue standing in for it would quote a price the database
+    # never agreed to, and the verified payment would then be reconciled
+    # against a different amount.
+    plan = await db.get(Plan, body.plan_id)
+    if plan is None or not plan.is_active or plan.price_paise <= 0:
         raise unprocessable("invalid_plan", "That plan is not available for purchase.")
 
-    # Idempotent retry check
+    # Idempotent retry: the same key must return the same order, never a second
+    # one, so a failure to look it up cannot be shrugged off.
     if body.idempotency_key:
-        try:
-            existing = await db.scalar(
-                select(PaymentOrder).where(
-                    PaymentOrder.user_id == user_id,
-                    PaymentOrder.idempotency_key == body.idempotency_key,
-                )
+        existing = await db.scalar(
+            select(PaymentOrder).where(
+                PaymentOrder.user_id == user_id,
+                PaymentOrder.idempotency_key == body.idempotency_key,
             )
-            if existing is not None:
-                return CheckoutOut(
-                    key_id=settings.razorpay_key_id,
-                    order_id=existing.razorpay_order_id,
-                    subscription_id=existing.razorpay_subscription_id,
-                    amount=existing.amount_paise,
-                    currency=existing.currency,
-                    plan_id=plan.id,
-                    name=plan.name,
-                )
-        except (OSError, Exception) as exc:
-            log.warning("existing_order_lookup_failed", error=str(exc))
+        )
+        if existing is not None:
+            return CheckoutOut(
+                key_id=settings.razorpay_key_id,
+                order_id=existing.razorpay_order_id,
+                subscription_id=existing.razorpay_subscription_id,
+                amount=existing.amount_paise,
+                currency=existing.currency,
+                plan_id=plan.id,
+                name=plan.name,
+            )
 
     # Weekly uses 7-day order or subscription per D10; monthly uses subscription
     is_subscription = plan.period == PlanPeriod.MONTH
-    order_id = None if is_subscription else create_gateway_order_id()
-    subscription_id = create_gateway_subscription_id() if is_subscription else None
 
-    try:
-        order = PaymentOrder(
-            user_id=user_id,
-            plan_id=plan.id,
-            provider=PaymentProvider.RAZORPAY,
-            status=PaymentStatus.CREATED,
-            amount_paise=plan.price_paise,
-            currency=plan.currency,
-            razorpay_order_id=order_id,
-            razorpay_subscription_id=subscription_id,
-            idempotency_key=body.idempotency_key,
+    if settings.app_env.value == "local":
+        # Local development has no Razorpay account. The ids are generated here
+        # and `verify_payment` skips the signature in this environment only;
+        # everywhere else the order is created at Razorpay first.
+        order_id = None if is_subscription else create_gateway_order_id()
+        subscription_id = create_gateway_subscription_id() if is_subscription else None
+    elif is_subscription:
+        # A recurring plan is a Razorpay *subscription*, created against a plan
+        # that has to exist in their dashboard first (MW-044). That call is not
+        # written yet, and a locally invented subscription id would open
+        # Checkout against something Razorpay has never heard of: the student
+        # would be charged for a subscription nobody can bill or cancel.
+        # Refusing is the only honest answer until MW-044 is done.
+        raise unprocessable(
+            "plan_not_purchasable",
+            "This plan can't be bought yet. Crush+ weekly is available now.",
         )
-        db.add(order)
-        await db.commit()
-        await db.refresh(order)
-    except (OSError, Exception) as exc:
-        log.warning("create_payment_order_failed", error=str(exc))
+    else:
+        # The order must exist at Razorpay before Checkout opens: a payment with
+        # an id Razorpay never issued cannot be captured, and is refunded.
+        try:
+            created = await gateway.create_order(
+                amount_paise=plan.price_paise,
+                currency=plan.currency,
+                receipt=f"cc-{uuid.uuid4().hex[:18]}",
+                notes={"plan_id": plan.id},
+            )
+        except RazorpayError as exc:
+            raise service_unavailable(
+                "payment_provider_unavailable", "Payments are unavailable right now."
+            ) from exc
+        order_id = created.id
+        subscription_id = None
+
+    # The order row is what the signature is later verified against: handing the
+    # client a checkout we never recorded makes the payment unverifiable.
+    order = PaymentOrder(
+        user_id=user_id,
+        plan_id=plan.id,
+        provider=PaymentProvider.RAZORPAY,
+        status=PaymentStatus.CREATED,
+        amount_paise=plan.price_paise,
+        currency=plan.currency,
+        razorpay_order_id=order_id,
+        razorpay_subscription_id=subscription_id,
+        idempotency_key=body.idempotency_key,
+    )
+    db.add(order)
+    await db.commit()
+    await db.refresh(order)
 
     return CheckoutOut(
         key_id=settings.razorpay_key_id,
@@ -147,42 +160,35 @@ async def verify_payment(
 ) -> VerifyPaymentOut:
     """Verifies the Checkout signature and grants the paid entitlement."""
     key_secret = settings.razorpay_key_secret.get_secret_value()
-    is_simulated = (
-        body.payment_id.startswith("pay_demo")
-        or body.payment_id.startswith("pay_test")
-        or settings.app_env.value == "local"
-    )
+    # A client-chosen payment id must never decide whether a payment is real:
+    # `payment_id` comes straight from the request body, so trusting a "pay_test"
+    # prefix handed every student a free Crush+ entitlement. Only the local
+    # developer environment may skip the signature, and only because no Razorpay
+    # account is involved there at all.
+    is_simulated = settings.app_env.value == "local"
 
     valid = False
     order = None
     if is_simulated:
         valid = True
     elif body.order_id:
-        valid = verify_order_signature(
-            body.order_id, body.payment_id, body.signature, key_secret
-        )
-        try:
-            order = await db.scalar(
-                select(PaymentOrder).where(
-                    PaymentOrder.razorpay_order_id == body.order_id,
-                    PaymentOrder.user_id == user_id,
-                )
+        valid = verify_order_signature(body.order_id, body.payment_id, body.signature, key_secret)
+        order = await db.scalar(
+            select(PaymentOrder).where(
+                PaymentOrder.razorpay_order_id == body.order_id,
+                PaymentOrder.user_id == user_id,
             )
-        except (OSError, Exception):
-            order = None
+        )
     elif body.subscription_id:
         valid = verify_subscription_signature(
             body.subscription_id, body.payment_id, body.signature, key_secret
         )
-        try:
-            order = await db.scalar(
-                select(PaymentOrder).where(
-                    PaymentOrder.razorpay_subscription_id == body.subscription_id,
-                    PaymentOrder.user_id == user_id,
-                )
+        order = await db.scalar(
+            select(PaymentOrder).where(
+                PaymentOrder.razorpay_subscription_id == body.subscription_id,
+                PaymentOrder.user_id == user_id,
             )
-        except (OSError, Exception):
-            order = None
+        )
     else:
         raise bad_request("missing_identifier", "Either order_id or subscription_id is required.")
 
@@ -225,8 +231,13 @@ async def verify_payment(
         )
         db.add(entitlement)
         await db.commit()
-    except (OSError, Exception) as exc:
-        log.warning("grant_entitlement_failed", error=str(exc))
+    except Exception as exc:
+        # The student has paid: swallowing this would report success while the
+        # entitlement does not exist. Fail loudly so the payment can be
+        # reconciled (the webhook grants it again, idempotently).
+        log.error("grant_entitlement_failed", error=str(exc))
+        await db.rollback()
+        raise
 
     return VerifyPaymentOut(
         success=True,
@@ -349,9 +360,7 @@ async def get_subscription(db: AsyncSession, user_id: uuid.UUID) -> Subscription
     )
 
 
-async def cancel_subscription(
-    db: AsyncSession, user_id: uuid.UUID
-) -> CancelSubscriptionOut:
+async def cancel_subscription(db: AsyncSession, user_id: uuid.UUID) -> CancelSubscriptionOut:
     """Cancels a subscription; access remains until current period ends (D10)."""
     now = datetime.now(UTC)
     order = await db.scalar(

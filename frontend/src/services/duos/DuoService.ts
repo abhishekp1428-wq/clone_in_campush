@@ -1,5 +1,5 @@
 import type { DiscoveryCard, ReportReason } from "@/services/discovery/DiscoveryService";
-import type { ActivitySummary, ConversationSummary, DuoId } from "@/types";
+import type { ActivitySummary, ConversationSummary, DuoId, MomentKind } from "@/types";
 
 /** The student's own state in a Duo (never shown to the other person). */
 export interface DuoMemberState {
@@ -30,8 +30,46 @@ export interface DuoSnapshot {
  * person is unavailable), `duo_ended` (410: unmatched, blocked or closed; never
  * why), `rate_limited`.
  */
+/**
+ * One thing the two of them did together, as the server kept it.
+ *
+ * The words belong to the app: `sourceKey` points at the run, track or film the
+ * moment came from, which the client already has, so the server stores the
+ * memory rather than a sentence about it.
+ */
+export interface ServerMoment {
+  id: string;
+  kind: MomentKind;
+  /** "run:<id>", "song:<trackId>" or "scene:<movieId>". */
+  sourceKey: string;
+  runId: string | null;
+  createdAt: number;
+}
+
+/** A page of a Duo's history, newest first. */
+export interface MomentsPage {
+  items: ServerMoment[];
+  /**
+   * Pass both back to continue; null when the history is complete. The cursor
+   * is the pair because two activities can finish in the same microsecond, and
+   * a timestamp alone would skip one of them across a page boundary.
+   */
+  nextBefore: string | null;
+  nextBeforeId: string | null;
+}
+
 export interface DuoService {
   get(duoId: DuoId, signal?: AbortSignal): Promise<DuoSnapshot>;
+  /** The Duo's shared moments, newest first (DU4). */
+  moments(
+    duoId: DuoId,
+    params?: {
+      before?: string;
+      beforeId?: string;
+      limit?: number;
+      signal?: AbortSignal;
+    },
+  ): Promise<MomentsPage>;
   /** The student has now seen the Duo and/or its newest moments (server time). */
   markSeen(duoId: DuoId, seen: { duo?: boolean; moments?: boolean }): Promise<DuoMemberState>;
   setMuted(duoId: DuoId, muted: boolean): Promise<DuoMemberState>;

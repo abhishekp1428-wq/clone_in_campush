@@ -160,31 +160,17 @@ async def traits_of(db: AsyncSession, rows: Sequence[Any]) -> dict[uuid.UUID, Tr
 async def viewer_for(db: AsyncSession, user_id: uuid.UUID, college: College) -> Viewer:
     """The signed-in student as a viewer. Discover is for students with a finished
     profile: someone nobody can see doesn't browse others."""
-    try:
-        row = (
-            await db.execute(
-                select(Profile.user_id, Profile.program, Profile.year, Profile.intent_id).where(
-                    Profile.user_id == user_id, Profile.onboarding_completed_at.is_not(None)
-                )
+    row = (
+        await db.execute(
+            select(Profile.user_id, Profile.program, Profile.year, Profile.intent_id).where(
+                Profile.user_id == user_id, Profile.onboarding_completed_at.is_not(None)
             )
-        ).one_or_none()
-    except (OSError, Exception):
-        row = None
+        )
+    ).one_or_none()
     if row is None:
-        if user_id == uuid.UUID("00000000-0000-0000-0000-000000000001"):
-            return Viewer(
-                user_id=user_id,
-                college=college,
-                traits=Traits(
-                    interests=("Chai", "Bookstores"),
-                    vibes=("Quiet mornings",),
-                    campus_rhythm=("Library regular",),
-                    first_hangout=("Coffee shop walk",),
-                    intent_id="something_real",
-                    program="Mathematics & Computing",
-                    year="2nd year",
-                ),
-            )
+        # No invented traits for a well-known id: the shared context the deck
+        # shows ("you both like…") would then be about a student who does not
+        # exist, and a failed read would look like an unfinished profile.
         raise forbidden("profile_required", "Finish your profile to use Discover.")
     traits = await traits_of(db, [row])
     return Viewer(user_id=user_id, college=college, traits=traits[user_id])

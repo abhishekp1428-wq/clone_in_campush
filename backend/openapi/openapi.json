@@ -200,6 +200,18 @@
             "title": "Action",
             "type": "string"
           },
+          "actorAdminId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actoradminid"
+          },
           "actorUserId": {
             "anyOf": [
               {
@@ -1170,6 +1182,29 @@
           "partnerReadUpTo"
         ],
         "title": "ConversationSummary",
+        "type": "object"
+      },
+      "DemoLoginRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "default": "demo.student@mitsgwalior.in",
+            "maxLength": 320,
+            "title": "Email",
+            "type": "string"
+          },
+          "markOnboarded": {
+            "default": true,
+            "title": "Markonboarded",
+            "type": "boolean"
+          },
+          "markVerified": {
+            "default": true,
+            "title": "Markverified",
+            "type": "boolean"
+          }
+        },
+        "title": "DemoLoginRequest",
         "type": "object"
       },
       "DiscoveryCard": {
@@ -5282,6 +5317,94 @@
         "title": "SettingsPatch",
         "type": "object"
       },
+      "SharedMomentOut": {
+        "additionalProperties": false,
+        "description": "One thing the two of them did together (DU4).\n\nThe app words each moment from what it already has \u2014 the run, or the track\nor film the source points at \u2014 so this carries the moment's identity and\nwhere it came from, not a sentence baked on the server.",
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "title": "Createdat",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MomentKind"
+          },
+          "runId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runid"
+          },
+          "sourceKey": {
+            "title": "Sourcekey",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "sourceKey",
+          "runId",
+          "createdAt"
+        ],
+        "title": "SharedMomentOut",
+        "type": "object"
+      },
+      "SharedMomentsPage": {
+        "additionalProperties": false,
+        "description": "A Duo's history, newest first.\n\nPass ``nextBefore`` **and** ``nextBeforeId`` back to continue: the cursor is\nthe pair, because two activities can finish in the same microsecond and a\ntimestamp alone would skip one of them across a page boundary.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SharedMomentOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "nextBefore": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextbefore"
+          },
+          "nextBeforeId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextbeforeid"
+          }
+        },
+        "required": [
+          "items",
+          "nextBefore",
+          "nextBeforeId"
+        ],
+        "title": "SharedMomentsPage",
+        "type": "object"
+      },
       "SharedSignalOut": {
         "additionalProperties": false,
         "description": "One reason two students might get along, e.g. interests [\"Music\", \"Chess\"].\nSignals come most useful first; how much each counts is never sent.",
@@ -8169,6 +8292,125 @@
         "summary": "Suspend, ban, or restore student account",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/v1/auth/demo-login": {
+      "post": {
+        "operationId": "demo_login_v1_auth_demo_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "1-click demo login for fast local testing (local/test/development only)",
+        "tags": [
+          "auth"
         ]
       }
     },
@@ -13767,6 +14009,184 @@
         "summary": "Set or clear the student's reaction on a message (MS3)",
         "tags": [
           "chat"
+        ]
+      }
+    },
+    "/v1/duos/{duo_id}/moments": {
+      "get": {
+        "operationId": "get_moments_v1_duos__duo_id__moments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "duo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Duo Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "beforeId",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Beforeid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedMomentsPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The Duo has ended."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Everything the two of them have done together, newest first (DU4)",
+        "tags": [
+          "duos"
         ]
       }
     },

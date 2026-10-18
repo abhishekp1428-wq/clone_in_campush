@@ -1,4 +1,5 @@
 import {
+  Bell,
   ChevronRight,
   Heart,
   Pencil,
@@ -8,6 +9,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { useUnreadNotifications } from "@/hooks/useNotifications";
 import { ROUTES, type AppPath } from "@/app/routes";
 import { Badge } from "@/components/ui/Bits";
 import { SafeImage } from "@/components/ui/SafeImage";
@@ -23,6 +25,7 @@ const MENU: readonly { icon: LucideIcon; label: string; to: AppPath }[] = [
   { icon: Pencil, label: "Edit profile", to: ROUTES.editProfile },
   { icon: Sparkles, label: "Discovery preferences", to: ROUTES.preferences },
   { icon: Heart, label: "Likes & plan", to: ROUTES.plan },
+  { icon: Bell, label: "Notifications", to: ROUTES.notifications },
   { icon: Shield, label: "Safety & privacy", to: ROUTES.settings },
   { icon: Settings, label: "Settings", to: ROUTES.settings },
 ];
@@ -30,6 +33,7 @@ const MENU: readonly { icon: LucideIcon; label: string; to: AppPath }[] = [
 export default function Profile() {
   const navigate = useNavigate();
   const { currentUser, plan, likeQuota } = useApp();
+  const unreadNotifications = useUnreadNotifications();
 
   if (!currentUser) return null;
 
@@ -199,7 +203,16 @@ export default function Profile() {
           >
             <item.icon className="h-4 w-4 text-muted-foreground" />
             <span className="text-sm font-medium">{item.label}</span>
-            <ChevronRight className="ml-auto h-4 w-4 text-muted-foreground" />
+            {item.to === ROUTES.notifications && unreadNotifications > 0 && (
+              <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[0.7rem] font-semibold text-primary-foreground">
+                {unreadNotifications > 99 ? "99+" : unreadNotifications}
+              </span>
+            )}
+            <ChevronRight
+              className={`h-4 w-4 text-muted-foreground ${
+                item.to === ROUTES.notifications && unreadNotifications > 0 ? "" : "ml-auto"
+              }`}
+            />
           </button>
         ))}
       </div>

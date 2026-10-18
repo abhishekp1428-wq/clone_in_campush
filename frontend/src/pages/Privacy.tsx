@@ -43,9 +43,14 @@ export default function Privacy() {
           you are in it, and "That scene…".
         </p>
         <p>
-          Two things are still saved only in this browser, on this device, for now: the list of
-          moments on your Duo's home and your confessions. Logging in on another phone brings
-          everything else back but not those, and clearing this browser's site data erases them.
+          Your shared moments are kept on the server as well, for the two of you, so opening a Duo
+          on another phone shows the same history. The confessions wall is the college's and lives
+          on the server too; nothing on it records who wrote a post.
+        </p>
+        <p>
+          What stays only in this browser is small and about this device alone: your choice of
+          theme, whether subtitles are on, and which rooms you have opened. Clearing this
+          browser's site data forgets those and nothing else.
         </p>
       </DocSection>
 

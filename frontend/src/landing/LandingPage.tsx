@@ -2,17 +2,17 @@ import { useEffect, type CSSProperties, type ReactNode } from "react";
 import { useAfterFirstPaint } from "./hooks/useAfterFirstPaint";
 import { useLandingDocument } from "./hooks/useLandingDocument";
 import { usePreloadApp } from "./hooks/usePreloadApp";
+import { useSmoothScroll } from "./hooks/useSmoothScroll";
 import { CampusStory } from "./sections/CampusStory";
-import { DiscoverStory } from "./sections/DiscoverStory";
 import { DuoStory } from "./sections/DuoStory";
 import { FinalCta } from "./sections/FinalCta";
 import { Hero } from "./sections/Hero";
 import { HowItWorks } from "./sections/HowItWorks";
 import { LandingFooter } from "./sections/LandingFooter";
 import { LandingNav } from "./sections/LandingNav";
-import { MatchStory } from "./sections/MatchStory";
 import { MomentsStory } from "./sections/MomentsStory";
 import { Plans } from "./sections/Plans";
+import { ProductScroll } from "./sections/ProductScroll";
 import { Safety } from "./sections/Safety";
 import { SharedStory } from "./sections/SharedStory";
 
@@ -42,6 +42,7 @@ function Later({ phone, wide, children }: { phone: number; wide: number; childre
  */
 export default function LandingPage({ preloadApp }: { preloadApp: () => Promise<unknown> }) {
   useLandingDocument();
+  useSmoothScroll();
   const intent = usePreloadApp(preloadApp);
   // The hero paints on its own; the rest of the page is built right after.
   const rest = useAfterFirstPaint();
@@ -69,14 +70,9 @@ export default function LandingPage({ preloadApp }: { preloadApp: () => Promise<
             <Later phone={960} wide={1050}>
               <CampusStory />
             </Later>
-            <Later phone={1180} wide={800}>
-              <DiscoverStory />
-            </Later>
+            <ProductScroll />
             <Later phone={1100} wide={930}>
               <SharedStory />
-            </Later>
-            <Later phone={920} wide={880}>
-              <MatchStory />
             </Later>
             <Later phone={1950} wide={1840}>
               <DuoStory />

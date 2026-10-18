@@ -4,14 +4,12 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import Depends
 
 from app.core.deps import SessionDep, SettingsDep
 from app.core.errors import forbidden
-from app.db.enums import MembershipMethod
 from app.db.models import College, CollegeMembership
 from app.modules.auth.deps import CurrentUser, CurrentUserDep
 from app.modules.colleges.service import membership_of
@@ -30,53 +28,12 @@ async def get_current_member(
 ) -> CurrentMember:
     """401 without a session; 403 `college_verification_required` without an
     active college membership (e.g. the college was deactivated)."""
-    if settings.app_env.value == "local" and str(user.id).startswith("00000000-0000-0000-0000-"):
-        dummy_college = College(
-            id=uuid.UUID("00000000-0000-0000-0000-000000000002"),
-            slug="campus-demo",
-            name="Campus Crush University",
-            city="Gwalior",
-            is_active=True,
-        )
-        dummy_membership = CollegeMembership(
-            user_id=user.id,
-            college_id=dummy_college.id,
-            verified_email=user.email,
-            method=MembershipMethod.EMAIL_OTP,
-            verified_at=datetime.now(UTC),
-        )
-        return CurrentMember(
-            user=user,
-            college_id=dummy_college.id,
-            membership=dummy_membership,
-            college=dummy_college,
-        )
-    try:
-        found = await membership_of(db, user.id)
-    except (OSError, Exception):
-        found = None
+    # College membership is derived from a verified college email and nothing
+    # else (Phase 5). Synthesising one here made every member-only endpoint
+    # trust a college the student never proved, and a swallowed lookup error
+    # reported "not a member" where the truth was "the database is down".
+    found = await membership_of(db, user.id)
     if found is None or not found[1].is_active:
-        if settings.app_env.value == "local":
-            dummy_college = College(
-                id=uuid.UUID("00000000-0000-0000-0000-000000000002"),
-                slug="campus-demo",
-                name="Campus Crush University",
-                city="Gwalior",
-                is_active=True,
-            )
-            dummy_membership = CollegeMembership(
-                user_id=user.id,
-                college_id=dummy_college.id,
-                verified_email=user.email,
-                method=MembershipMethod.EMAIL_OTP,
-                verified_at=datetime.now(UTC),
-            )
-            return CurrentMember(
-                user=user,
-                college_id=dummy_college.id,
-                membership=dummy_membership,
-                college=dummy_college,
-            )
         raise forbidden("college_verification_required", "Verify your college email to continue.")
     membership, college = found
     return CurrentMember(user=user, college_id=college.id, membership=membership, college=college)

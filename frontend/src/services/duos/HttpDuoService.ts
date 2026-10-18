@@ -5,7 +5,7 @@ import type { ReportReason } from "@/services/discovery/DiscoveryService";
 import { toConversation } from "@/services/chat/HttpChatService";
 import { toCard } from "@/services/discovery/HttpDiscoveryService";
 import type { DuoId } from "@/types";
-import type { DuoMemberState, DuoService, DuoSnapshot } from "./DuoService";
+import type { DuoMemberState, DuoService, DuoSnapshot, MomentsPage } from "./DuoService";
 
 type Schemas = components["schemas"];
 
@@ -34,6 +34,37 @@ export class HttpDuoService implements DuoService {
       conversation: toConversation(dto.conversation),
       activity: toActivitySummary(dto.activity),
       savedPlanRunId: dto.savedPlanRunId ?? null,
+    };
+  }
+
+  async moments(
+    duoId: DuoId,
+    params?: {
+      before?: string;
+      beforeId?: string;
+      limit?: number;
+      signal?: AbortSignal;
+    },
+  ): Promise<MomentsPage> {
+    const search = new URLSearchParams();
+    if (params?.before) search.set("before", params.before);
+    if (params?.beforeId) search.set("beforeId", params.beforeId);
+    if (params?.limit) search.set("limit", String(params.limit));
+    const query = search.toString();
+    const dto = await api.get<Schemas["SharedMomentsPage"]>(
+      `/v1/duos/${encodeURIComponent(duoId)}/moments${query ? `?${query}` : ""}`,
+      { signal: params?.signal },
+    );
+    return {
+      items: dto.items.map((item) => ({
+        id: item.id,
+        kind: item.kind,
+        sourceKey: item.sourceKey,
+        runId: item.runId ?? null,
+        createdAt: Date.parse(item.createdAt),
+      })),
+      nextBefore: dto.nextBefore ?? null,
+      nextBeforeId: dto.nextBeforeId ?? null,
     };
   }
 

@@ -23,7 +23,7 @@ interface DuoHeaderProps {
   onMore?: () => void;
 }
 
-/** "Aarushi & Abhay · Your Duo": minimal, so the connection below stays the focus. */
+/** "Aarushi & Shrey · Your Duo": minimal, so the connection below stays the focus. */
 export function DuoHeader({
   partner,
   me,

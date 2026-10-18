@@ -7,7 +7,6 @@ import {
   type ReactNode,
 } from "react";
 import { DEFAULT_PREFERENCES } from "@/config/discovery";
-import { DEMO_OWN_PROFILE } from "@/data/demoProfile";
 import { whenIdle } from "@/lib/idle";
 import { UNKNOWN_PRESENCE } from "@/lib/duo";
 import { userProfileFrom } from "@/lib/onboarding";
@@ -23,7 +22,6 @@ import {
   profileCache,
   profileService,
   realtime,
-  resetConfessionsDemo,
   roomsService,
   settingsService,
   type RealtimeStatus,
@@ -101,6 +99,7 @@ import {
   withPendingMessage,
   withSavedPlan,
   withServerMessages,
+  withSharedMoments,
   withUnreadFromThem,
   withViewerRead,
   type SocialFlags,
@@ -349,52 +348,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const loginAsDemo = useCallback(
     async (role: "student" | "new_user" = "student") => {
       const isNew = role === "new_user";
-      const email = isNew ? `new.student.${Date.now()}@campuscrush.in` : "demo.student@campuscrush.in";
+      const email = isNew
+        ? `new.student.${Date.now()}@campuscrush.in`
+        : "demo.student@campuscrush.in";
 
-      let result: SignInResult | null = null;
+      // The demo sign-in is a real sign-in: the server creates the account, its
+      // college membership and its profile, then issues an ordinary session.
+      // Standing in a fabricated student here when the call failed made a
+      // broken backend look like a working app, which is the one thing a demo
+      // must never do.
       try {
-        result = await authService.demoLogin({
+        const result = await authService.demoLogin({
           email,
           markVerified: !isNew,
           markOnboarded: !isNew,
         });
-      } catch {
-        // Fallback when backend API or local PostgreSQL is temporarily offline
-        result = {
-          user: {
-            id: "00000000-0000-0000-0000-000000000001",
-            email,
-            createdAt: new Date().toISOString(),
-            college: {
-              id: "00000000-0000-0000-0000-000000000002",
-              slug: "campus-demo",
-              name: "Campus Crush University",
-              city: "Gwalior",
-            },
-            humanVerified: !isNew,
-            profileComplete: !isNew,
-          },
-          isNewUser: isNew,
-        };
-      }
-
-      try {
         const finished = await admit(result.user);
-        if (finished !== null) return { onboardingComplete: finished };
-      } catch {
-        // Continue to offline profile fallback below
-      }
-
-      // If server profile fetch failed (e.g. backend DB offline), construct demo student profile
-      if (!isNew) {
-        enterSession(result.user as any, DEMO_OWN_PROFILE);
-        return { onboardingComplete: true };
-      } else {
-        enterSession(result.user as any, null);
-        return { onboardingComplete: false };
+        return finished === null ? null : { onboardingComplete: finished };
+      } catch (error) {
+        setSession({ status: "unavailable", message: describeError(error) });
+        return null;
       }
     },
-    [admit, enterSession],
+    [admit],
   );
 
   const completeOnboarding = useCallback((profile: OwnProfile) => setOwnProfile(profile), []);
@@ -483,7 +459,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     forgetGoogleSelection();
     pendingSave.current = null;
     removeAllStudentData();
-    resetConfessionsDemo();
+    // The confessions wall is the college's, on the server: there is nothing
+    // about it left on this device to erase.
     enterSession(null, null);
   }, [enterSession]);
 
@@ -555,6 +532,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       window.clearTimeout(retry);
     };
   }, [profileLoaded, owner, quotaAttempt]);
+  /** Re-reads the quota from the server (after a plan was bought or cancelled). */
+  const refreshQuota = useCallback(() => setQuotaAttempt((n) => n + 1), []);
+
   const periodEnd = likeQuota?.periodEnd ?? null;
   useEffect(() => {
     if (periodEnd === null) return;
@@ -952,7 +932,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     async (duoId: DuoId) => {
       const runs = await activityService.list(duoId, { limit: 100 });
       loadedActivities.current.add(duoId);
-      commit(withActivityRuns(socialRef.current, duoId, runs, partnerNameOf(duoId)));
+      const partnerName = partnerNameOf(duoId);
+      commit(withActivityRuns(socialRef.current, duoId, runs, partnerName));
+
+      // The shared history comes next, and only after the runs: an activity's
+      // moment is worded from its run, so loading it first would skip every
+      // moment that came from one. The timeline is what makes a song loved
+      // weeks ago reachable at all, so a failure here is not fatal to the
+      // Duo — the wall simply shows what this session has seen.
+      try {
+        const page = await duoService.moments(duoId, { limit: 100 });
+        commit(withSharedMoments(socialRef.current, duoId, page.items, partnerName));
+      } catch {
+        // Opening the Duo still succeeded; the wall retries on the next visit.
+      }
     },
     [commit, partnerNameOf],
   );
@@ -1458,6 +1451,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       preferences,
       updatePreferences,
       likeQuota,
+      refreshQuota,
       likeProfile,
       refreshMatches,
       blockProfile,
@@ -1524,6 +1518,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       preferences,
       updatePreferences,
       likeQuota,
+      refreshQuota,
       likeProfile,
       refreshMatches,
       blockProfile,

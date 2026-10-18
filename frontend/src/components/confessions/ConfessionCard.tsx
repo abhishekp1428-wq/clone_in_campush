@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Heart, MoreHorizontal } from "lucide-react";
+import { EyeOff, Heart, MoreHorizontal } from "lucide-react";
 import { memo } from "react";
 import { formatTimeAgo } from "@/lib/date";
 import { stableHash } from "@/lib/hash";
@@ -31,8 +31,12 @@ export const ConfessionCard = memo(function ConfessionCard({
   onLove,
   onMore,
 }: ConfessionCardProps) {
-  const { username, text, loves, lovedByMe, mine, createdAt } = confession;
-  const tone = TONES[stableHash(username) % TONES.length] ?? TONES[0];
+  const { id, text, loves, lovedByMe, mine, createdAt } = confession;
+  // The wall is anonymous (D7): the server never says who wrote a confession,
+  // so there is no handle to show and no author to colour by. The tint comes
+  // from the confession's own id, which keeps the cards distinguishable
+  // without implying that two of them share an author.
+  const tone = TONES[stableHash(id) % TONES.length] ?? TONES[0];
   return (
     <article className="rounded-[1.4rem] bg-card p-4 ring-1 ring-border">
       <header className="flex items-center gap-2.5">
@@ -43,10 +47,10 @@ export const ConfessionCard = memo(function ConfessionCard({
             tone,
           )}
         >
-          {username.charAt(0)}
+          <EyeOff className="h-4 w-4" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold">@{username}</span>
+          <span className="block truncate text-sm font-semibold">Anonymous</span>
           <span className="block text-[0.7rem] text-muted-foreground">
             {formatTimeAgo(createdAt, now)}
             {mine && " · You"}
@@ -55,7 +59,7 @@ export const ConfessionCard = memo(function ConfessionCard({
         <button
           type="button"
           onClick={() => onMore(confession)}
-          aria-label={mine ? "Options for your confession" : `Options for @${username}'s confession`}
+          aria-label={mine ? "Options for your confession" : "Options for this confession"}
           className="-mr-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted"
         >
           <MoreHorizontal className="h-[1.1rem] w-[1.1rem]" />

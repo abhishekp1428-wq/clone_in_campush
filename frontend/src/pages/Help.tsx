@@ -29,9 +29,9 @@ export default function Help() {
         </Faq>
         <Faq q="I logged out. How do I get back in?">
           <p>
-            Tap Log in and enter your college email. After the code, your profile, likes, plan
-            and matches come back on any device. What happened inside a Duo comes back only on the
-            device you used it on, for now.
+            Tap Log in and enter your college email. After the code, everything comes back on any
+            device: your profile, likes, plan, matches, and what happened inside each Duo —
+            its conversation, the activities you finished and your shared moments.
           </p>
         </Faq>
       </DocSection>
@@ -62,8 +62,9 @@ export default function Help() {
           </ul>
           <p>
             Only likes count. Browsing, passing and viewing profiles are always free. Your likes
-            refill when your week (or month) is up; Profile → Likes &amp; plan shows when. Everyone
-            is on Free for now: paid plans open soon.
+            refill when your week (or month) is up; Profile → Likes &amp; plan shows when, and is
+            also where you move to Crush+. Payment goes through Razorpay, and your new likes
+            appear once the payment is confirmed.
           </p>
         </Faq>
         <Faq q="I passed on someone by mistake.">

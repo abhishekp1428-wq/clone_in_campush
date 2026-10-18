@@ -106,7 +106,9 @@ class UserActionIn(ApiModel):
 class AuditLogOut(ApiModel):
     id: uuid.UUID
     action: str
+    # A student acted, or an operator did: the two live in different tables.
     actor_user_id: uuid.UUID | None
+    actor_admin_id: uuid.UUID | None = None
     target_type: str | None
     target_id: uuid.UUID | None
     details: dict[str, Any]

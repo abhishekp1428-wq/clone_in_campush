@@ -1,0 +1,25 @@
+{
+  "name": "campus-crush-launch-film",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Campüs Crush for MITS — 30-second launch film, rendered frame by frame with Remotion.",
+  "scripts": {
+    "studio": "remotion studio",
+    "score": "node scripts/score.mjs",
+    "still": "remotion still CampusCrushLaunch out/still.png",
+    "render": "remotion render CampusCrushLaunch out/campus-crush-launch-9x16.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.529",
+    "@remotion/media-utils": "^4.0.529",
+    "lucide-react": "^1.48.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "remotion": "^4.0.529"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.0.2"
+  }
+}

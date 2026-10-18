@@ -78,6 +78,22 @@ def test_deployed_environments_require_tls_and_https(env: str) -> None:
     assert settings.effective_docs_enabled is (env != "production")
 
 
+@pytest.mark.parametrize("env", ["staging", "production"])
+def test_deployed_environments_refuse_test_mode_payment_credentials(env: str) -> None:
+    """Shipping the test-mode Razorpay placeholders would take real money
+    against a key that cannot settle it, and would check webhook signatures
+    against a secret the provider never signs with."""
+    valid = deployed_overrides(env)
+    with pytest.raises(ValidationError, match="RAZORPAY_KEY_ID"):
+        make_settings(**{**valid, "razorpay_key_id": "rzp_test_campus_crush_key"})
+    with pytest.raises(ValidationError, match="RAZORPAY_KEY_SECRET"):
+        make_settings(**{**valid, "razorpay_key_secret": "test_razorpay_secret_key_123456789"})
+    with pytest.raises(ValidationError, match="RAZORPAY_WEBHOOK_SECRET"):
+        make_settings(**{**valid, "razorpay_webhook_secret": "short"})
+    # Local development keeps working on the placeholders.
+    assert make_settings(app_env="local").razorpay_key_id.startswith("rzp_test")
+
+
 def test_development_and_local_accept_plain_connections() -> None:
     real_providers = {
         "liveness_provider": "aws_rekognition",

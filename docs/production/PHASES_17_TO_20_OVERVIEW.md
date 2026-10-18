@@ -102,7 +102,7 @@ Run the test suites covering Phases 17–20:
 
 ## Detailed Phase Documentation Links
 
-- [Phase 17: Confessions Wall](file:///docs/production/phase-17/README.md)
-- [Phase 18: In-App Notifications & Settings](file:///docs/production/phase-18/README.md)
-- [Phase 19: Payments & Razorpay Integration](file:///docs/production/phase-19/README.md)
-- [Phase 20: Admin & Moderation Console](file:///docs/production/phase-20/README.md)
+- [Phase 17: Confessions Wall](phase-17/README.md)
+- [Phase 18: In-App Notifications & Settings](phase-18/README.md)
+- [Phase 19: Payments & Razorpay Integration](phase-19/README.md)
+- [Phase 20: Admin & Moderation Console](phase-20/README.md)

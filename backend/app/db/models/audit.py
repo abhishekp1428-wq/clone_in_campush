@@ -20,12 +20,19 @@ class AuditLog(Base):
     __tablename__ = "audit_logs"
     __table_args__ = (
         Index("ix_audit_logs_actor_user_id_created_at", "actor_user_id", "created_at"),
+        Index("ix_audit_logs_actor_admin_id_created_at", "actor_admin_id", "created_at"),
         Index("ix_audit_logs_action_created_at", "action", "created_at"),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()
     actor_user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    # An operator is not a student: admin accounts live in their own table, so
+    # recording one in `actor_user_id` broke the foreign key and every
+    # administrative action with it. Exactly one of the two is set.
+    actor_admin_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("admin_users.id", ondelete="SET NULL")
     )
     action: Mapped[str] = mapped_column(String(64), nullable=False)
     target_type: Mapped[str | None] = mapped_column(String(32))

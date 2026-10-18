@@ -25,7 +25,7 @@ interface DuoHeroProps {
   onViewProfile: () => void;
 }
 
-/** "[Aarushi] ○────○ [Abhay]": who you're with, and why you're connected. */
+/** "[Aarushi] ○────○ [Shrey]": who you're with, and why you're connected. */
 export function DuoHero({ partner, me, signals, presence, arrived, onViewProfile }: DuoHeroProps) {
   const chips = sharedChips(signals, 4);
   const portrait = (person: DuoParticipant, side: -1 | 1) => (

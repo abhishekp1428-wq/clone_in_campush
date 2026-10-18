@@ -1,0 +1,257 @@
+/**
+ * Looking up a student account, and the actions support can take on it.
+ *
+ * The summary is the server's privacy-safe view (AD5): it carries no profile
+ * text, no red flags and no messages. Suspending, banning and restoring, and
+ * granting or revoking a paid plan, all require a written reason, which is
+ * stored with the action in the audit trail.
+ */
+import { useState } from "react";
+import { describeError } from "@/services/api";
+import type { AdminRole, AdminUserSummary } from "../adminClient";
+import { adminService, ROLE_ABILITIES } from "../adminClient";
+import {
+  Button,
+  Failed,
+  Field,
+  Id,
+  inputClass,
+  Loading,
+  Panel,
+  Tag,
+} from "../components/Primitives";
+import { when } from "../format";
+
+type Pending = "suspend" | "ban" | "restore" | "grant" | "revoke" | null;
+
+const PLANS = [
+  { id: "crush_plus_weekly", label: "Crush+ (weekly)", days: 7 },
+  { id: "crush_plus_monthly", label: "Crush+ Monthly", days: 30 },
+] as const;
+
+const DEFAULT_PLAN = PLANS[0];
+
+export function Accounts({ role }: { role: AdminRole }) {
+  const [userId, setUserId] = useState("");
+  const [user, setUser] = useState<AdminUserSummary | null>(null);
+  const [state, setState] = useState<"idle" | "loading" | "failed">("idle");
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const find = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setState("loading");
+    setProblem(null);
+    setUser(null);
+    try {
+      setUser(await adminService.user(userId.trim()));
+      setState("idle");
+    } catch (error) {
+      setProblem(describeError(error));
+      setState("failed");
+    }
+  };
+
+  const refresh = async () => {
+    try {
+      setUser(await adminService.user(userId.trim()));
+    } catch (error) {
+      setProblem(describeError(error));
+      setState("failed");
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <Panel title="Find an account" description="By the student's account id.">
+        <form onSubmit={find} className="flex flex-wrap items-end gap-3">
+          <div className="min-w-[18rem] flex-1">
+            <Field label="Account id">
+              <input
+                value={userId}
+                onChange={(event) => setUserId(event.target.value)}
+                required
+                className={`${inputClass} font-mono text-xs`}
+                placeholder="00000000-0000-0000-0000-000000000000"
+              />
+            </Field>
+          </div>
+          <Button type="submit" busy={state === "loading"}>
+            Look up
+          </Button>
+        </form>
+        {state === "loading" && <Loading label="Reading the account…" />}
+        {state === "failed" && problem && (
+          <div className="mt-4">
+            <Failed message={problem} onRetry={() => void refresh()} />
+          </div>
+        )}
+      </Panel>
+
+      {user && <AccountDetail user={user} role={role} onChanged={refresh} />}
+    </div>
+  );
+}
+
+function AccountDetail({
+  user,
+  role,
+  onChanged,
+}: {
+  user: AdminUserSummary;
+  role: AdminRole;
+  onChanged: () => Promise<void>;
+}) {
+  const [pending, setPending] = useState<Pending>(null);
+  const [reason, setReason] = useState("");
+  const [planId, setPlanId] = useState<string>(DEFAULT_PLAN.id);
+  const [busy, setBusy] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+
+  const abilities = ROLE_ABILITIES[role];
+
+  const run = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (pending === null) return;
+    setBusy(true);
+    setRefused(null);
+    setDone(null);
+    try {
+      const because = reason.trim();
+      if (pending === "grant") {
+        const plan = PLANS.find((option) => option.id === planId) ?? DEFAULT_PLAN;
+        await adminService.grantPlan({
+          userId: user.userId,
+          planId: plan.id,
+          days: plan.days,
+          reason: because,
+        });
+      } else if (pending === "revoke") {
+        await adminService.revokePlan({ userId: user.userId, reason: because });
+      } else {
+        await adminService.actOnUser(user.userId, { action: pending, reason: because });
+      }
+      setDone("Done, and recorded in the audit trail.");
+      setReason("");
+      setPending(null);
+      await onChanged();
+    } catch (error) {
+      setRefused(describeError(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const actions: { id: Exclude<Pending, null>; label: string; allowed: boolean }[] = [
+    { id: "suspend", label: "Suspend", allowed: abilities.decide },
+    { id: "ban", label: "Ban", allowed: abilities.decide },
+    { id: "restore", label: "Restore", allowed: abilities.decide },
+    { id: "grant", label: "Grant a plan", allowed: true },
+    { id: "revoke", label: "Revoke plans", allowed: true },
+  ];
+
+  return (
+    <Panel title="Account" description="What support needs, and nothing private.">
+      <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+        {[
+          ["Status", user.status],
+          ["Live check", user.humanVerified ? "passed" : "not passed"],
+          ["College", user.collegeName ?? "—"],
+          ["Joined", when(user.createdAt)],
+          ["Reports against", String(user.reportsAgainstCount)],
+          ["Address", user.email],
+        ].map(([label, value]) => (
+          <div key={label} className="min-w-0">
+            <dt className="text-[0.7rem] text-muted-foreground">{label}</dt>
+            <dd className="mt-0.5 truncate capitalize">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-3 flex items-center gap-2">
+        <Tag tone={user.status === "active" ? "closed" : "danger"}>{user.status}</Tag>
+        <Id value={user.userId} />
+      </p>
+
+      <div className="mt-5 border-t border-border pt-4">
+        <div className="flex flex-wrap gap-1.5">
+          {actions.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              disabled={!option.allowed}
+              title={option.allowed ? undefined : "Your role cannot do this"}
+              onClick={() => {
+                setPending(option.id);
+                setDone(null);
+                setRefused(null);
+              }}
+              aria-pressed={pending === option.id}
+              className={`rounded-xl px-3 py-1.5 text-xs transition ring-1 disabled:opacity-40 ${
+                pending === option.id
+                  ? "bg-primary text-primary-foreground ring-primary"
+                  : "bg-card ring-border hover:bg-background"
+              }`}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+
+        {done && (
+          <p className="mt-3 rounded-xl bg-emerald-500/10 px-3 py-2 text-sm" role="status">
+            {done}
+          </p>
+        )}
+
+        {pending && (
+          <form onSubmit={run} className="mt-4 space-y-3">
+            {pending === "grant" && (
+              <Field label="Plan">
+                <select
+                  value={planId}
+                  onChange={(event) => setPlanId(event.target.value)}
+                  className={inputClass}
+                >
+                  {PLANS.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.label} · {option.days} days
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+            <Field label="Reason" hint="Stored with the action. At least 3 characters.">
+              <textarea
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                required
+                minLength={3}
+                maxLength={500}
+                rows={2}
+                className={inputClass}
+                placeholder="Why this account, and on whose request."
+              />
+            </Field>
+            {refused && (
+              <p className="rounded-xl bg-destructive/10 px-3 py-2 text-sm" role="alert">
+                {refused}
+              </p>
+            )}
+            <div className="flex gap-2">
+              <Button
+                type="submit"
+                busy={busy}
+                variant={pending === "ban" || pending === "suspend" ? "danger" : "primary"}
+              >
+                Confirm
+              </Button>
+              <Button type="button" variant="quiet" onClick={() => setPending(null)}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        )}
+      </div>
+    </Panel>
+  );
+}

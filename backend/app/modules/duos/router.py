@@ -7,16 +7,24 @@ endpoint needs a verified student who is one of the Duo's two members.
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
+from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 
 from app.core.deps import FieldCipherDep, SessionDep
 from app.core.errors import PROBLEM_RESPONSES, problem_doc
 from app.core.origin import require_trusted_origin
 from app.modules.auth.deps import RateLimiterDep
 from app.modules.discovery.router import ViewerDep
-from app.modules.duos import service
-from app.modules.duos.schemas import DuoMemberSettings, DuoMemberState, DuoSeen, DuoSnapshot
+from app.modules.duos import moments, service
+from app.modules.duos.schemas import (
+    DuoMemberSettings,
+    DuoMemberState,
+    DuoSeen,
+    DuoSnapshot,
+    SharedMomentsPage,
+)
 from app.modules.media.deps import MediaUrlsDep
 from app.modules.verification.deps import CurrentStudentDep
 
@@ -37,6 +45,24 @@ async def get_duo(
     cipher: FieldCipherDep,
 ) -> DuoSnapshot:
     return await service.snapshot(db, urls, cipher, viewer, duo_id)
+
+
+@router.get(
+    "/{duo_id}/moments",
+    response_model=SharedMomentsPage,
+    summary="Everything the two of them have done together, newest first (DU4)",
+)
+async def get_moments(
+    duo_id: uuid.UUID,
+    student: CurrentStudentDep,
+    db: SessionDep,
+    before: Annotated[datetime | None, Query()] = None,
+    before_id: Annotated[uuid.UUID | None, Query(alias="beforeId")] = None,
+    limit: Annotated[int, Query(ge=1, le=moments.PAGE_MAX)] = moments.PAGE_DEFAULT,
+) -> SharedMomentsPage:
+    return await service.moments_page(
+        db, student.user.id, duo_id, before=before, before_id=before_id, limit=limit
+    )
 
 
 @router.post(

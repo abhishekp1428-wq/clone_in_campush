@@ -18,6 +18,7 @@ import Guidelines from "@/pages/Guidelines";
 import Help from "@/pages/Help";
 import Matches from "@/pages/Matches";
 import NotFound from "@/pages/NotFound";
+import Notifications from "@/pages/Notifications";
 import Onboarding from "@/pages/Onboarding";
 import PlanPage from "@/pages/Plan";
 import Preferences from "@/pages/Preferences";
@@ -65,6 +66,7 @@ function AppRoutes() {
               <Route path={ROUTES.settings} element={<Settings />} />
               <Route path={ROUTES.preferences} element={<Preferences />} />
               <Route path={ROUTES.plan} element={<PlanPage />} />
+              <Route path={ROUTES.notifications} element={<Notifications />} />
             </Route>
             {/* A Duo is entered from a match; it has no tab of its own. */}
             <Route path={ROUTES.duo} element={<DuoLayout />}>

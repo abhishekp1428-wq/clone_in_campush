@@ -1,55 +1,51 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { TYPE } from "../tokens";
+import { SURFACE, TYPE, type SurfaceName } from "../tokens";
 import { Headline } from "./Headline";
 import { Reveal } from "./Reveal";
 
 interface SectionHeaderProps {
-  eyebrow: string;
-  /** Wrap words in *asterisks* for the italic coral accent. */
+  /** Wrap words in *asterisks* for the italic accent. Use it rarely. */
   title: string;
   titleId: string;
   lead?: ReactNode;
   align?: "left" | "center";
-  /** On the deep plum sections. */
-  dark?: boolean;
+  /** Where this section sits in the evening; decides its colours. */
+  surface?: SurfaceName;
   className?: string;
 }
 
-/** Every section opens the same way: a small label, a big line, one short paragraph. */
+/**
+ * A section's opening: one big line, and at most one short paragraph.
+ *
+ * There is deliberately no eyebrow. Every section used to carry a tracked-out
+ * label — "Discover", "Match", "Plans" — directly above a heading that said
+ * the same thing in more words. It cost a line of vertical space each time and
+ * carried no information the heading didn't. Where a small line genuinely has
+ * something to say (a step's place in a sequence, a price's period), the
+ * section writes it itself with `TYPE.meta`.
+ */
 export function SectionHeader({
-  eyebrow,
   title,
   titleId,
   lead,
   align = "left",
-  dark = false,
+  surface = "day",
   className,
 }: SectionHeaderProps) {
   const center = align === "center";
+  const s = SURFACE[surface];
   return (
-    <div className={cn(center && "mx-auto text-center", "max-w-3xl", className)}>
-      <Reveal y={12}>
-        <p className={cn(TYPE.eyebrow, dark ? "text-[hsl(350_85%_78%)]" : "text-primary-ink")}>{eyebrow}</p>
-      </Reveal>
+    <div className={cn(center && "mx-auto text-center", className)}>
       <Headline
         id={titleId}
         text={title}
-        className={cn(TYPE.h2, "mt-4", dark && "text-white")}
-        accentClassName={dark ? "italic text-[hsl(350_85%_78%)]" : "italic text-primary"}
+        className={cn(TYPE.h2, s.fg, "max-w-[14ch]", center && "mx-auto")}
+        accentClassName={cn("italic", s.accent)}
       />
       {lead && (
-        <Reveal delay={0.15}>
-          <p
-            className={cn(
-              TYPE.lead,
-              "mt-5 max-w-[38rem]",
-              center && "mx-auto",
-              dark ? "text-white/70" : "text-muted-foreground",
-            )}
-          >
-            {lead}
-          </p>
+        <Reveal delay={0.12}>
+          <p className={cn(TYPE.lead, s.muted, "mt-6 max-w-[42ch]", center && "mx-auto")}>{lead}</p>
         </Reveal>
       )}
     </div>

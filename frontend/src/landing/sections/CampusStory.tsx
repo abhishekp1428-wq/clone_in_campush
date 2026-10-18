@@ -10,16 +10,14 @@ import { PROFILES } from "@/data/profiles";
 import { cn } from "@/lib/utils";
 import { Face } from "../components/Face";
 import { Reveal } from "../components/Reveal";
-import { ANCHOR, CONTAINER, EASE, IN_VIEW, SECTION_Y, TYPE } from "../tokens";
+import { ANCHOR, CONTAINER, EASE, IN_VIEW, SECTION_Y, SURFACE, TYPE } from "../tokens";
 
 const STATEMENT = "Your campus already gives you a reason to connect.";
-/** The last words land in the accent: the point of the sentence. */
-const ACCENT_FROM = 5;
 
 const PRINCIPLES = [
-  { n: "01", title: "Your campus", line: "Everyone here starts with something in common." },
-  { n: "02", title: "Shared context", line: "Find people who fit into the same rhythm as you." },
-  { n: "03", title: "Something to do", line: "A match becomes more than a message." },
+  { title: "Everyone is from here", line: "One college, verified by its email domain. No one is passing through." },
+  { title: "You see why before you decide", line: "The reading week you share, the walk you both take, the interests in common." },
+  { title: "A match opens a room", line: "Somewhere to actually do something, instead of a thread that stalls at 'hey'." },
 ] as const;
 
 /** A word that brightens as the reader scrolls through the sentence. */
@@ -27,19 +25,15 @@ function LitWord({
   word,
   range,
   progress,
-  accent,
 }: {
   word: string;
   range: [number, number];
   progress: MotionValue<number>;
-  accent: boolean;
 }) {
   const opacity = useTransform(progress, range, [0.14, 1]);
   return (
     <>
-      <motion.span style={{ opacity }} className={cn(accent && "italic text-primary")}>
-        {word}
-      </motion.span>{" "}
+      <motion.span style={{ opacity }}>{word}</motion.span>{" "}
     </>
   );
 }
@@ -159,15 +153,12 @@ export function CampusStory() {
   const words = STATEMENT.split(" ");
 
   return (
-    <section id="why" aria-labelledby="why-title" className={cn(SECTION_Y, ANCHOR, "relative")}>
+    <section id="why" aria-labelledby="why-title" className={cn(SURFACE.dusk.bg, SECTION_Y, ANCHOR, "relative")}>
       <div className={CONTAINER}>
-        <Reveal y={12}>
-          <p className={cn(TYPE.eyebrow, "text-primary-ink")}>Why Campus Crush</p>
-        </Reveal>
         <h2
           ref={statementRef}
           id="why-title"
-          className="mt-5 max-w-5xl font-display text-[clamp(2.2rem,6.2vw,4.9rem)] leading-[1.04] tracking-[-0.03em] text-balance"
+          className={cn(TYPE.h2, "max-w-[18ch]")}
         >
           {reduce
             ? STATEMENT
@@ -177,24 +168,17 @@ export function CampusStory() {
                   word={word}
                   progress={scrollYProgress}
                   range={[i / words.length, (i + 1) / words.length]}
-                  accent={i >= ACCENT_FROM}
                 />
               ))}
         </h2>
 
-        <div className="mt-12 grid items-center gap-12 sm:mt-16 sm:gap-14 lg:mt-20 lg:grid-cols-2 lg:gap-16">
+        <div className="mt-10 grid items-center gap-12 sm:mt-12 sm:gap-14 lg:mt-14 lg:grid-cols-[1fr_1.05fr] lg:gap-20">
           <ol className="divide-y divide-border border-y border-border">
             {PRINCIPLES.map((principle, i) => (
-              <li key={principle.n}>
-                <Reveal delay={i * 0.1} className="flex items-baseline gap-4 py-5 sm:gap-6 sm:py-7">
-                  {/* A fixed column, so every title starts at the same line. */}
-                  <span className="w-12 shrink-0 font-display text-[2.2rem] leading-none text-primary/90 sm:w-14">
-                    {principle.n}
-                  </span>
-                  <span>
-                    <span className="block text-lg font-semibold">{principle.title}</span>
-                    <span className="mt-1 block text-muted-foreground">{principle.line}</span>
-                  </span>
+              <li key={principle.title}>
+                <Reveal delay={i * 0.1} className="py-6 sm:py-8">
+                  <h3 className={cn(TYPE.h3, "text-[1.25rem] sm:text-[1.4rem]")}>{principle.title}</h3>
+                  <p className={cn(TYPE.body, "mt-2 max-w-[44ch] text-muted-foreground")}>{principle.line}</p>
                 </Reveal>
               </li>
             ))}

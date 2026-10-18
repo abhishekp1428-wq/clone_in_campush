@@ -40,6 +40,7 @@ from app.db.models.identity import User, UserSession
 from app.db.models.likes import Match
 from app.db.models.moderation import ModerationAction, ModerationCase
 from app.db.models.profiles import Profile
+from app.modules.admin import totp
 from app.modules.admin.deps import ADMIN_SESSION_IDLE_MINUTES
 from app.modules.admin.schemas import (
     AdminLoginIn,
@@ -67,10 +68,28 @@ async def login_admin(
     if admin is None or not admin.is_active:
         raise unauthorized("invalid_admin_credentials", "Invalid admin credentials.")
 
-    # TOTP or dev/test code verification
-    # Allows valid 6-digit TOTP code or seed bypass
-    if len(body.code.strip()) != 6:
-        raise unauthorized("invalid_admin_code", "Invalid 6-digit code.")
+    # The second factor is checked against the account's enrolled TOTP secret.
+    # Accepting any six digits made every admin address its own way in, which
+    # is the whole console: suspensions, held content, paid plans.
+    step = totp.verify(
+        admin.totp_secret,
+        body.code,
+        now=datetime.now(UTC).timestamp(),
+        after_step=admin.totp_last_step,
+    )
+    if step is None:
+        record_audit(
+            db,
+            "admin.login_refused",
+            actor_admin_id=admin.id,
+            target_type="admin_user",
+            target_id=admin.id,
+            details={"actor_label": admin.email, "reason": "invalid_code"},
+        )
+        await db.commit()
+        raise unauthorized("invalid_admin_code", "That code is not valid.")
+    # Spending the step stops an observed code being replayed inside its window.
+    admin.totp_last_step = step
 
     token = secrets.token_hex(32)
     token_hash = hashlib.sha256(token.encode()).hexdigest()
@@ -89,7 +108,7 @@ async def login_admin(
     record_audit(
         db,
         "admin.logged_in",
-        actor_user_id=admin.id,
+        actor_admin_id=admin.id,
         target_type="admin_user",
         target_id=admin.id,
         details={"actor_label": f"{admin.email} ({admin.role.value})"},
@@ -188,7 +207,7 @@ async def get_case_detail(
             record_audit(
                 db,
                 "safety.held_content_viewed",
-                actor_user_id=admin.id,
+                actor_admin_id=admin.id,
                 target_type="message",
                 target_id=message.id,
                 details={
@@ -267,7 +286,7 @@ async def act_on_case(
         action=body.action,
         reason=body.reason,
         content_ref=body.content_ref,
-        actor_user_id=admin.id,
+        actor_admin_id=admin.id,
         actor_label=f"{admin.email} ({admin.role.value})",
     )
     db.add(action_row)
@@ -305,7 +324,7 @@ async def act_on_case(
     record_audit(
         db,
         f"moderation.{body.action.value}",
-        actor_user_id=admin.id,
+        actor_admin_id=admin.id,
         target_type=case.subject_type.value,
         target_id=case.subject_id,
         details={
@@ -339,7 +358,7 @@ async def remove_content(
     record_audit(
         db,
         "content.removed",
-        actor_user_id=admin.id,
+        actor_admin_id=admin.id,
         target_type=body.subject_type,
         target_id=body.subject_id,
         details={
@@ -412,7 +431,7 @@ async def user_action(
     record_audit(
         db,
         f"user.{body.action}",
-        actor_user_id=admin.id,
+        actor_admin_id=admin.id,
         target_type="user",
         target_id=user.id,
         details={
@@ -453,7 +472,7 @@ async def grant_entitlement(
     record_audit(
         db,
         "entitlement.granted",
-        actor_user_id=admin.id,
+        actor_admin_id=admin.id,
         target_type="user",
         target_id=user.id,
         details={
@@ -486,7 +505,7 @@ async def revoke_entitlement(
     record_audit(
         db,
         "entitlement.revoked",
-        actor_user_id=admin.id,
+        actor_admin_id=admin.id,
         target_type="user",
         target_id=body.user_id,
         details={
@@ -515,6 +534,7 @@ async def list_audit_logs(
             id=r.id,
             action=r.action,
             actor_user_id=r.actor_user_id,
+            actor_admin_id=r.actor_admin_id,
             target_type=r.target_type,
             target_id=r.target_id,
             details=r.details or {},

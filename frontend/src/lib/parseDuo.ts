@@ -7,65 +7,28 @@
 // saved by a build before Phase 14 (not marked `sealed`) holds what the
 // simulated partner "did": its answers' moments, starters, songs, reactions and
 // invitation replies. That history is cleared once, never shown or uploaded.
-import { ACTIVITIES, isActivityKind } from "@/config/activities";
 import { isRoomId } from "@/config/rooms";
-import type { ActivityKind, ConversationStarter, Duo, DuoRoomId, MomentKind, SharedMoment } from "@/types";
+import type { ConversationStarter, Duo, DuoRoomId } from "@/types";
 import {
   isFiniteNumber,
   isRecord,
   isString,
   readBoolean,
-  readList,
   readNullableNumber,
   readNumber,
   readOneOf,
-  readString,
 } from "./parse";
 import { EMPTY_ACTIVITY, EMPTY_CONVERSATION, EMPTY_MOVIE, EMPTY_MUSIC } from "@/state/duo/model";
 
 /** Written on every Duo this build saves: nothing in it was simulated. */
 export const SEALED_DUO = "sealed";
 
-const readRoom = (value: unknown): DuoRoomId | null =>
-  isString(value) && isRoomId(value) ? value : null;
-const readKind = (value: unknown): ActivityKind | null =>
-  isString(value) && isActivityKind(value) ? value : null;
 
 // ------------------------------------------------------------ conversation
 
 function parseStarter(value: unknown): ConversationStarter | null {
   if (!isRecord(value) || !isString(value.context) || !isString(value.text)) return null;
   return { context: value.context, text: value.text };
-}
-
-// ------------------------------------------------------------------ moments
-
-const MOMENT_ROOMS: Readonly<Record<"song_loved" | "movie_night", DuoRoomId>> = {
-  song_loved: "music",
-  movie_night: "movie",
-};
-
-function parseMomentKind(value: unknown): MomentKind | null {
-  if (value === "song_loved" || value === "movie_night") return value;
-  return readKind(value);
-}
-
-function parseMoment(value: unknown): SharedMoment | null {
-  if (!isRecord(value) || !isString(value.id) || !isString(value.title)) return null;
-  const type = parseMomentKind(value.type);
-  if (!type) return null;
-  const room =
-    readRoom(value.room) ??
-    (type === "song_loved" || type === "movie_night" ? MOMENT_ROOMS[type] : ACTIVITIES[type].room);
-  return {
-    id: value.id,
-    room,
-    type,
-    title: value.title,
-    detail: readString(value.detail),
-    createdAt: readNumber(value.createdAt, 0),
-    runId: readString(value.runId, value.id),
-  };
 }
 
 // ------------------------------------------------------------ the movie
@@ -108,7 +71,11 @@ export function parseDuo(value: unknown): Duo | null {
     // Runs, and their summary, are the server's: they load with the Duo.
     runs: [],
     activity: EMPTY_ACTIVITY,
-    moments: sealed ? readList(value.moments, parseMoment) : [],
+    // The shared history is the server's too (Phase 16): it loads with the Duo
+    // from `GET /v1/duos/{id}/moments`. Reading it back from the device meant a
+    // moment lived only on the browser that saw it happen, and disagreed with
+    // the server as soon as the other person did something.
+    moments: [],
     starter: sealed ? parseStarter(value.starter) : null,
     savedPlanRunId: sealed && isString(value.savedPlanRunId) ? value.savedPlanRunId : null,
     // The rooms are the server's (Phase 15): they load with the Duo. Only this

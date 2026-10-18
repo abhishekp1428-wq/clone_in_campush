@@ -10,12 +10,13 @@ import uuid
 from fastapi import APIRouter, Depends, Query, Response, status
 
 from app.core.crypto import FieldCipher
-from app.core.deps import SessionDep, get_field_cipher
+from app.core.deps import SessionDep, SettingsDep, get_field_cipher
 from app.core.errors import PROBLEM_RESPONSES
 from app.db.enums import CaseStatus, ReportSubject
 from app.modules.admin import service
 from app.modules.admin.deps import (
     ADMIN_SESSION_COOKIE,
+    ADMIN_SESSION_IDLE_MINUTES,
     CurrentAdminDep,
     RequireAdminOnly,
     RequireModerator,
@@ -52,13 +53,21 @@ async def admin_login(
     body: AdminLoginIn,
     db: SessionDep,
     response: Response,
+    settings: SettingsDep,
 ) -> AdminLoginOut:
     out = await service.login_admin(db, body)
+    # This cookie opens the console, so it follows the same rules as a
+    # student's session: Secure wherever the site is served over TLS, and an
+    # expiry that matches the idle timeout rather than lasting the browser's
+    # lifetime.
     response.set_cookie(
         key=ADMIN_SESSION_COOKIE,
         value=out.token,
+        max_age=ADMIN_SESSION_IDLE_MINUTES * 60,
         httponly=True,
+        secure=settings.effective_session_cookie_secure,
         samesite="lax",
+        path="/",
     )
     return out
 

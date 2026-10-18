@@ -3,7 +3,8 @@ import type { Plan, PlanId, PlanPeriod } from "@/types";
 // How the plans are presented (the landing page, Help, onboarding and the Plan
 // page). The numbers mirror the server's `plans` table, which alone decides
 // every quota; backend/tests/likes/test_plan_catalogue.py keeps the two in step.
-// Paid plans can't be bought yet: payments come in a later phase.
+// Buying one goes through Razorpay Checkout; the entitlement is granted by the
+// server after it verifies the payment (see src/hooks/usePlanPurchase.ts).
 export const PLANS: readonly Plan[] = [
   {
     id: "free",
@@ -50,6 +51,10 @@ export const PLANS: readonly Plan[] = [
     ],
     likes: 100,
     period: "month",
+    // A recurring plan needs a Razorpay subscription created against a plan in
+    // their dashboard (MW-044), which is not wired up yet. The server refuses
+    // this plan rather than charge for a subscription nobody can cancel.
+    purchasable: false,
   },
 ];
 

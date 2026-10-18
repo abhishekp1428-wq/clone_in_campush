@@ -16,6 +16,7 @@ export const ROUTES = {
   settings: "/settings",
   preferences: "/preferences",
   plan: "/plan",
+  notifications: "/notifications",
   help: "/help",
   privacy: "/privacy",
   guidelines: "/guidelines",

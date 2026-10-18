@@ -3,7 +3,7 @@ import { isUsernameWellFormed, sanitizeUsername, usernameCandidates, usernamePro
 
 describe("username rules", () => {
   it("sanitizes typed input into a legal handle", () => {
-    expect(sanitizeUsername("Abhay  Singh!!")).toBe("abhaysingh");
+    expect(sanitizeUsername("Shrey  Singh!!")).toBe("shreysingh");
     expect(sanitizeUsername("a..b__c")).toBe("a.b_c");
     expect(sanitizeUsername("x".repeat(40))).toHaveLength(20);
   });

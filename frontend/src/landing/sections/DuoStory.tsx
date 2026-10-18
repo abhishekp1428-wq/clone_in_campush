@@ -67,9 +67,8 @@ export function DuoStory() {
         <div className="grid items-center gap-12 sm:gap-16 lg:grid-cols-[1.05fr_0.95fr]">
           <div>
             <SectionHeader
-              dark
-              eyebrow="Duo"
-              title="A match shouldn't end at *‘hey.’*"
+              surface="night"
+              title="A match shouldn't end at ‘hey.’"
               titleId="duo-title"
               lead="Once you match, you get your own Duo — a private space to talk, listen, watch, play, and do something together."
             />
@@ -109,7 +108,7 @@ export function DuoStory() {
 
         <div className="mt-20 max-w-2xl sm:mt-24 lg:mt-32">
           <h3 className="font-display text-[clamp(1.9rem,4.6vw,3rem)] leading-[1.05] tracking-[-0.02em]">
-            Six rooms. <span className="italic text-[hsl(350_85%_78%)]">One little ritual.</span>
+            Six rooms. One little ritual.
           </h3>
           <p className="mt-4 text-lg leading-relaxed text-white/70">
             Choose, lock in, 3·2·1, reveal. Every room works the same way — and anything worth

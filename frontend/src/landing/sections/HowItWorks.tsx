@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 import { BookHeart, Compass, Heart, MailCheck, PenLine, Users, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SectionHeader } from "../components/SectionHeader";
-import { ANCHOR, CONTAINER, EASE, IN_VIEW, SECTION_Y } from "../tokens";
+import { ANCHOR, CONTAINER, EASE, IN_VIEW, SECTION_Y, SURFACE } from "../tokens";
 
 const STEPS: readonly { title: string; line: string; icon: LucideIcon }[] = [
   { title: "Verify your campus", line: "Sign up with your college email.", icon: MailCheck },
@@ -15,44 +15,41 @@ const STEPS: readonly { title: string; line: string; icon: LucideIcon }[] = [
 
 export function HowItWorks() {
   return (
-    <section id="how" aria-labelledby="how-title" className={cn(SECTION_Y, ANCHOR, "relative bg-card/70")}>
+    <section id="how" aria-labelledby="how-title" className={cn(SURFACE.dusk.bg, SECTION_Y, ANCHOR, "relative")}>
       <div className={CONTAINER}>
         <SectionHeader
+          surface="dusk"
           align="center"
-          eyebrow="How it works"
-          title="From your campus to *your Duo.*"
+          title="From your campus to your Duo."
           titleId="how-title"
           lead="Six steps, and most of them are the fun part."
         />
-        {/* Phones: a compact list, icon beside the words. Wider: cards with a
-            big ghost number. */}
-        <ol className="mt-12 grid gap-3 sm:mt-14 sm:grid-cols-2 sm:gap-4 lg:mt-16 lg:grid-cols-3">
+        {/* These six really are a sequence, so they are set as one: a numbered
+            run separated by hairlines, rather than six identical cards with the
+            same shadow under each. It also reads denser, which is what the
+            section needed — the cards left half of every cell empty. */}
+        <ol className="mx-auto mt-14 grid max-w-5xl gap-x-16 sm:mt-16 lg:grid-cols-2">
           {STEPS.map(({ title, line, icon: Icon }, i) => (
             <motion.li
               key={title}
-              initial={{ opacity: 0, y: 24 }}
+              initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={IN_VIEW}
-              transition={{ duration: 0.7, ease: EASE, delay: (i % 3) * 0.08 }}
-              className="group relative flex items-start gap-4 overflow-hidden rounded-[1.4rem] bg-background p-5 ring-1 ring-border transition-[box-shadow] duration-300 hover:shadow-[0_18px_40px_-20px_hsl(280_22%_13%/0.25)] sm:block sm:rounded-[1.6rem] sm:p-7"
+              transition={{ duration: 0.65, ease: EASE, delay: (i % 2) * 0.07 }}
+              className="flex items-baseline gap-5 border-b border-[hsl(28_28%_85%)] py-6 sm:gap-7 sm:py-7"
             >
               <span
                 aria-hidden
-                className="absolute right-5 top-4 hidden font-display text-[4.6rem] leading-none text-foreground/[0.06] transition-colors duration-300 group-hover:text-primary/15 sm:block"
+                className="w-10 shrink-0 font-display text-[1.9rem] leading-none tabular-nums text-primary/55 sm:w-12 sm:text-[2.3rem]"
               >
                 {String(i + 1).padStart(2, "0")}
               </span>
-              <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary-ink">
-                <Icon className="h-5 w-5" aria-hidden />
-              </span>
-              <span className="relative block min-w-0 sm:mt-6">
-                <span className="block text-xs font-semibold tabular-nums text-muted-foreground">
-                  {String(i + 1).padStart(2, "0")}
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-2.5">
+                  <Icon className="h-[1.05rem] w-[1.05rem] shrink-0 text-primary-ink" aria-hidden />
+                  <span className="font-display text-[1.25rem] leading-tight sm:text-[1.4rem]">{title}</span>
                 </span>
-                <span className="mt-0.5 block font-display text-[1.3rem] leading-tight sm:mt-1 sm:text-[1.45rem]">
-                  {title}
-                </span>
-                <span className="mt-1 block text-[0.93rem] leading-relaxed text-muted-foreground sm:mt-2 sm:text-[0.95rem]">
+                <span className="mt-1.5 block text-[0.95rem] leading-relaxed text-muted-foreground">
                   {line}
                 </span>
               </span>

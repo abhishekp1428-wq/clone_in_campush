@@ -10,7 +10,7 @@ import { HttpChatService } from "./chat/HttpChatService";
 import type { ConfessionService } from "./confessions/ConfessionService";
 import type { DiscoveryService } from "./discovery/DiscoveryService";
 import { HttpDiscoveryService } from "./discovery/HttpDiscoveryService";
-import { LocalConfessionService } from "./confessions/LocalConfessionService";
+import { HttpConfessionService } from "./confessions/HttpConfessionService";
 import type { DuoSync } from "./duo/DuoSync";
 import type { DuoService } from "./duos/DuoService";
 import { HttpDuoService } from "./duos/HttpDuoService";
@@ -25,6 +25,10 @@ import { DemoMovieService } from "./movie/DemoMovieService";
 import type { MovieService } from "./movie/MovieService";
 import { DemoMusicService } from "./music/DemoMusicService";
 import type { MusicService } from "./music/MusicService";
+import { HttpNotificationService } from "./notifications/HttpNotificationService";
+import type { NotificationService } from "./notifications/NotificationService";
+import { HttpPaymentService } from "./payments/HttpPaymentService";
+import type { PaymentService } from "./payments/PaymentService";
 import { HttpOtpService } from "./otp/HttpOtpService";
 import type { OtpService } from "./otp/OtpService";
 import { HttpProfileService } from "./profiles/HttpProfileService";
@@ -52,6 +56,10 @@ export const chatService: ChatService = new HttpChatService();
 export const activityService: ActivityService = new HttpActivityService();
 /** A Duo's rooms: invitations, the shared queue, reactions and playback (server). */
 export const roomsService: RoomsService = new HttpRoomsService();
+/** What happened while the student was away, and the unread count (server). */
+export const notificationService: NotificationService = new HttpNotificationService();
+/** Buying Crush+, and the plan the server says the student holds. */
+export const paymentService: PaymentService = new HttpPaymentService();
 /** The settings the server keeps (read receipts). */
 export const settingsService: SettingsService = new HttpSettingsService();
 /** The student's own profile and onboarding (server). */
@@ -68,13 +76,10 @@ export const movieService: MovieService = new DemoMovieService();
 /** Photo uploads and the profile's photos (server and object storage). */
 export const mediaService: MediaService = new HttpMediaService();
 
-const localConfessions = new LocalConfessionService();
-/** The campus confessions wall (this device's side of it, for now). */
-export const confessionService: ConfessionService = localConfessions;
-/** "Reset demo" also forgets this device's confessions, loves and reports. */
-export const resetConfessionsDemo = (): void => localConfessions.reset();
+/** The campus confessions wall the whole college shares (server). */
+export const confessionService: ConfessionService = new HttpConfessionService();
 
-export type { ConfessionReportReason } from "./confessions/ConfessionService";
+export type { ConfessionReportReason, ConfessionSort } from "./confessions/ConfessionService";
 
 export type { CollegeSummary, MemberUser, SessionUser, SignInResult } from "./auth/AuthService";
 export type {
@@ -89,5 +94,7 @@ export type { LikeOutcome, LikeResult, ServerMatch } from "./likes/LikesService"
 export type { DuoMemberState, DuoSnapshot } from "./duos/DuoService";
 export type { RealtimeStatus, ServerEvent } from "./realtime/RealtimeClient";
 export type { OnboardingProgress, OwnProfile, ProfileChanges } from "./profiles/ProfileService";
+export type { AppNotification, NotificationKind } from "./notifications/NotificationService";
+export type { Checkout, Subscription } from "./payments/PaymentService";
 export type { OtpChallenge } from "./otp/OtpService";
 export type { LivenessOutcome, LivenessSession } from "./liveness/LivenessService";

@@ -38,7 +38,7 @@ export function FinalCta() {
       <div className={CONTAINER}>
         <Headline
           id="join-title"
-          text="Someone worth knowing might be *closer than you think.*"
+          text="Someone worth knowing might be closer than you think."
           className={`${TYPE.h2} mx-auto max-w-4xl`}
           accentClassName="italic text-[hsl(350_85%_80%)]"
         />

@@ -87,6 +87,8 @@ export interface AppContextValue {
   updatePreferences(patch: Partial<DiscoveryPreferences>): Promise<void>;
   /** Likes this period, from the server (null until it has answered). */
   likeQuota: LikeQuota | null;
+  /** Re-reads the like quota and plan from the server. */
+  refreshQuota: () => void;
   /** Likes someone on the server; the outcome decides what the screen does next. */
   likeProfile(profile: DiscoveryProfile): Promise<LikeOutcome>;
   /** Reads the matches from the server again (new ones made on the other side). */

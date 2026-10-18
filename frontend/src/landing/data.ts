@@ -49,7 +49,7 @@ export const PARTNER_GALLERY = asCard(PARTNER, true);
 
 /** The showcase visitor: "you", as far as the page's story goes. */
 export const VIEWER = {
-  name: "Abhay",
+  name: "Shrey",
   photo: facePhoto(68),
   program: "Computer Science",
   year: "2nd year",

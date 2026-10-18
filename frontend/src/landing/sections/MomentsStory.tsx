@@ -4,16 +4,16 @@ import { ROOMS } from "@/config/rooms";
 import { cn } from "@/lib/utils";
 import { SectionHeader } from "../components/SectionHeader";
 import { MOMENTS, PARTNER, VIEWER } from "../data";
-import { CONTAINER, EASE, IN_VIEW, SECTION_Y } from "../tokens";
+import { CONTAINER, EASE, IN_VIEW, SECTION_Y, SURFACE } from "../tokens";
 
 /** One evening in a Duo, kept the way the app keeps it: in order, in words. */
 export function MomentsStory() {
   return (
-    <section aria-labelledby="moments-title" className={cn(SECTION_Y, "relative")}>
+    <section aria-labelledby="moments-title" className={cn(SURFACE.night.bg, SECTION_Y, "relative")}>
       <div className={cn(CONTAINER, "grid items-center gap-12 sm:gap-14 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20")}>
         <SectionHeader
-          eyebrow="Shared moments"
-          title="Make little moments, *not just messages.*"
+          surface="night"
+          title="Make little moments, not just messages."
           titleId="moments-title"
           lead="Every Duo keeps what you did together — in order, in plain words. No streaks, no scores. Just the evening you had."
         />

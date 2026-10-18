@@ -48,9 +48,7 @@ def test_admin_role_authorization_check() -> None:
 
     admin_checker = require_admin_role(AdminRole.ADMIN)
     mod_checker = require_admin_role(AdminRole.ADMIN, AdminRole.MODERATOR)
-    support_checker = require_admin_role(
-        AdminRole.ADMIN, AdminRole.MODERATOR, AdminRole.SUPPORT
-    )
+    support_checker = require_admin_role(AdminRole.ADMIN, AdminRole.MODERATOR, AdminRole.SUPPORT)
 
     # Admin passes all
     assert admin_checker(admin) == admin

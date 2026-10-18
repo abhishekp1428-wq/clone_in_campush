@@ -7,17 +7,14 @@ answer and never spends a second like.
 
 from __future__ import annotations
 
-import contextlib
 import uuid
-from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, Query, status
 
-from app.core.deps import FieldCipherDep, RedisDep, SessionDep, SettingsDep
+from app.core.deps import FieldCipherDep, RedisDep, SessionDep
 from app.core.errors import PROBLEM_RESPONSES
 from app.core.origin import require_trusted_origin
-from app.db.enums import PlanPeriod
 from app.modules.auth.deps import RateLimiterDep
 from app.modules.discovery import service as discovery
 from app.modules.discovery.router import ViewerDep
@@ -27,7 +24,6 @@ from app.modules.likes.schemas import (
     LikeRequest,
     LikeResult,
     MatchesOut,
-    PlanOut,
     PlansOut,
 )
 from app.modules.media.deps import MediaUrlsDep
@@ -41,86 +37,12 @@ router = APIRouter(
 
 
 @router.get("/plans", response_model=PlansOut, summary="The plans and what each includes")
-async def get_plans(
-    student: CurrentStudentDep, db: SessionDep, settings: SettingsDep
-) -> PlansOut:
-    is_local_mock = (
-        settings.app_env.value == "local"
-        and str(student.user.id).startswith("00000000-0000-0000-0000-")
-    )
-    if is_local_mock:
-        return PlansOut(
-            items=[
-                PlanOut(
-                    id="free",
-                    name="Free",
-                    price_paise=0,
-                    currency="INR",
-                    period=PlanPeriod.WEEK,
-                    likes_per_period=7,
-                    badge=None,
-                    is_default=True,
-                ),
-                PlanOut(
-                    id="crush_plus_weekly",
-                    name="Crush+",
-                    price_paise=2900,
-                    currency="INR",
-                    period=PlanPeriod.WEEK,
-                    likes_per_period=25,
-                    badge="Most flexible",
-                    is_default=False,
-                ),
-                PlanOut(
-                    id="crush_plus_monthly",
-                    name="Crush+ Monthly",
-                    price_paise=9900,
-                    currency="INR",
-                    period=PlanPeriod.MONTH,
-                    likes_per_period=100,
-                    badge=None,
-                    is_default=False,
-                ),
-            ]
-        )
-    with contextlib.suppress(Exception):
-        items = await service.plans(db)
-        if items:
-            return PlansOut(items=items)
-    return PlansOut(
-        items=[
-            PlanOut(
-                id="free",
-                name="Free",
-                price_paise=0,
-                currency="INR",
-                period=PlanPeriod.WEEK,
-                likes_per_period=7,
-                badge=None,
-                is_default=True,
-            ),
-            PlanOut(
-                id="crush_plus_weekly",
-                name="Crush+",
-                price_paise=2900,
-                currency="INR",
-                period=PlanPeriod.WEEK,
-                likes_per_period=25,
-                badge="Most flexible",
-                is_default=False,
-            ),
-            PlanOut(
-                id="crush_plus_monthly",
-                name="Crush+ Monthly",
-                price_paise=9900,
-                currency="INR",
-                period=PlanPeriod.MONTH,
-                likes_per_period=100,
-                badge=None,
-                is_default=False,
-            ),
-        ]
-    )
+async def get_plans(student: CurrentStudentDep, db: SessionDep) -> PlansOut:
+    # The plans are reference data written by the initial migration, so the
+    # database is the single place the prices and allowances live. A hardcoded
+    # fallback here would quietly disagree with the row the quota is counted
+    # against the moment either changed.
+    return PlansOut(items=await service.plans(db))
 
 
 @router.get(
@@ -128,35 +50,11 @@ async def get_plans(
     response_model=LikeQuotaOut,
     summary="Likes left this period, and when they refill (L3)",
 )
-async def get_quota(
-    student: CurrentStudentDep, db: SessionDep, settings: SettingsDep
-) -> LikeQuotaOut:
-    is_local_mock = (
-        settings.app_env.value == "local"
-        and str(student.user.id).startswith("00000000-0000-0000-0000-")
-    )
-    if is_local_mock:
-        now = datetime.now(UTC)
-        return LikeQuotaOut(
-            plan_id="free",
-            allowance=7,
-            remaining=7,
-            used=0,
-            period_start=now,
-            period_end=now + timedelta(days=7),
-        )
-    try:
-        return await service.quota(db, student.user.id)
-    except (OSError, Exception):
-        now = datetime.now(UTC)
-        return LikeQuotaOut(
-            plan_id="free",
-            allowance=7,
-            remaining=7,
-            used=0,
-            period_start=now,
-            period_end=now + timedelta(days=7),
-        )
+async def get_quota(student: CurrentStudentDep, db: SessionDep) -> LikeQuotaOut:
+    # No fallback: an invented "7 remaining" would be a quota the server never
+    # agreed to, and the Like it invites would be refused. A failure here must
+    # reach the student as a failure (Phase 10 is server-authoritative).
+    return await service.quota(db, student.user.id)
 
 
 @router.post(

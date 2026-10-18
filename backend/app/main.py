@@ -43,6 +43,7 @@ from app.modules.health.router import router as health_router
 from app.modules.media.moderation import build_moderation_provider
 from app.modules.media.service import MediaUrls
 from app.modules.media.worker import MediaProcessor
+from app.modules.payments.razorpay import RazorpayGateway
 from app.modules.realtime import publisher as realtime_publisher
 from app.modules.realtime.hub import RealtimeHub
 from app.modules.verification.providers import build_liveness_provider
@@ -75,6 +76,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             GoogleTokenVerifier(settings.google_client_id) if settings.google_client_id else None
         )
         app.state.liveness_provider = build_liveness_provider(settings)
+        app.state.payment_gateway = RazorpayGateway(settings)
         app.state.field_cipher = FieldCipher(settings.field_keyring)
         app.state.media_storage = ObjectStorage(settings)
         app.state.media_urls = MediaUrls(

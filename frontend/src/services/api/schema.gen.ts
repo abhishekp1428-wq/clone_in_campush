@@ -242,6 +242,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/demo-login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 1-click demo login for fast local testing (local/test/development only) */
+        post: operations["demo_login_v1_auth_demo_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/email/resend": {
         parameters: {
             query?: never;
@@ -849,6 +866,23 @@ export interface paths {
         get?: never;
         /** Set or clear the student's reaction on a message (MS3) */
         put: operations["put_reaction_v1_duos__duo_id__messages__message_id__reaction_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/duos/{duo_id}/moments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everything the two of them have done together, newest first (DU4) */
+        get: operations["get_moments_v1_duos__duo_id__moments_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1601,6 +1635,8 @@ export interface components {
         AuditLogOut: {
             /** Action */
             action: string;
+            /** Actoradminid */
+            actorAdminId?: string | null;
             /** Actoruserid */
             actorUserId: string | null;
             /**
@@ -1981,6 +2017,24 @@ export interface components {
             partnerReadUpTo: number | null;
             /** Unread */
             unread: number;
+        };
+        /** DemoLoginRequest */
+        DemoLoginRequest: {
+            /**
+             * Email
+             * @default demo.student@mitsgwalior.in
+             */
+            email: string;
+            /**
+             * Markonboarded
+             * @default true
+             */
+            markOnboarded: boolean;
+            /**
+             * Markverified
+             * @default true
+             */
+            markVerified: boolean;
         };
         /** DiscoveryCard */
         DiscoveryCard: {
@@ -3587,6 +3641,47 @@ export interface components {
             notifyNewMatches?: boolean | null;
             /** Readreceipts */
             readReceipts?: boolean | null;
+        };
+        /**
+         * SharedMomentOut
+         * @description One thing the two of them did together (DU4).
+         *
+         *     The app words each moment from what it already has — the run, or the track
+         *     or film the source points at — so this carries the moment's identity and
+         *     where it came from, not a sentence baked on the server.
+         */
+        SharedMomentOut: {
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["MomentKind"];
+            /** Runid */
+            runId: string | null;
+            /** Sourcekey */
+            sourceKey: string;
+        };
+        /**
+         * SharedMomentsPage
+         * @description A Duo's history, newest first.
+         *
+         *     Pass ``nextBefore`` **and** ``nextBeforeId`` back to continue: the cursor is
+         *     the pair, because two activities can finish in the same microsecond and a
+         *     timestamp alone would skip one of them across a page boundary.
+         */
+        SharedMomentsPage: {
+            /** Items */
+            items: components["schemas"]["SharedMomentOut"][];
+            /** Nextbefore */
+            nextBefore: string | null;
+            /** Nextbeforeid */
+            nextBeforeId: string | null;
         };
         /**
          * SharedSignalOut
@@ -5234,6 +5329,110 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    demo_login_v1_auth_demo_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DemoLoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthResult"];
+                };
             };
             /** @description The request is not valid. */
             400: {
@@ -9525,6 +9724,122 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageOut"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description The Duo has ended. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_moments_v1_duos__duo_id__moments_get: {
+        parameters: {
+            query?: {
+                before?: string | null;
+                beforeId?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                duo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedMomentsPage"];
                 };
             };
             /** @description The request is not valid. */

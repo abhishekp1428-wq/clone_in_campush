@@ -5,7 +5,7 @@
 // rules can be reasoned about (and tested) without React. AppProvider owns the
 // timers and calls into these. Duo-level rules live in state/duo/ (model,
 // activities, rooms, scheduler); this file is their entry point.
-import type { DuoMemberState } from "@/services/duos/DuoService";
+import type { DuoMemberState, ServerMoment } from "@/services/duos/DuoService";
 import type {
   ActivitySummary,
   ConversationStarter,
@@ -20,6 +20,7 @@ import type {
   ProfileId,
 } from "@/types";
 import { withServerRun, withServerRuns } from "./duo/activities";
+import { withServerMoments } from "./duo/moments";
 import {
   EMPTY_ACTIVITY,
   EMPTY_CONVERSATION,
@@ -395,6 +396,18 @@ export function withActivityRuns(
 ): SocialState {
   return updateDuo(state, duoId, (duo) =>
     duo.status === "active" ? withServerRuns(duo, runs, partnerName) : duo,
+  );
+}
+
+/** The Duo's shared history as the server keeps it (Phase 16). */
+export function withSharedMoments(
+  state: SocialState,
+  duoId: DuoId,
+  moments: readonly ServerMoment[],
+  partnerName: string,
+): SocialState {
+  return updateDuo(state, duoId, (duo) =>
+    duo.status === "active" ? withServerMoments(duo, moments, partnerName) : duo,
   );
 }
 

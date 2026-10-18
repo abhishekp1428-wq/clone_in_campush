@@ -29,7 +29,6 @@ import { CAN_GO_BACK, useBackNavigation } from "@/hooks/useBackNavigation";
 import { useMusicPlayer } from "@/hooks/useMediaPlayers";
 import { useOverlayParam } from "@/hooks/useOverlayParam";
 import { useScrolledPast } from "@/hooks/useScrolledPast";
-import { useSimulatedLoad } from "@/hooks/useSimulatedLoad";
 import { hangoutOverlap, planHighlights } from "@/lib/activities";
 import { formatShortDate } from "@/lib/date";
 import { duoMoodLine, pendingInvitation, resumeItems } from "@/lib/duo";
@@ -41,7 +40,6 @@ import { describeError, isApiError } from "@/services/api";
 import { useApp } from "@/state/useApp";
 import type { ActivityKind, DuoRoomId, FirstHangoutRun, SharedMoment } from "@/types";
 
-const LOAD_MS = 300;
 /** The welcome waits for the Match Moment's photos to settle. */
 const WELCOME_DELAY_MS = 750;
 /** New moments stay marked this long before they count as seen. */
@@ -62,7 +60,8 @@ const SECTION: Variants = {
  * conversation, and your moments. Chat never takes over the page.
  */
 export default function DuoHome() {
-  const { duo, profile, signals, viewer, partner, me, presence, openRoom } = useDuoContext();
+  const { duo, profile, signals, viewer, partner, me, presence, contentLoading, openRoom } =
+    useDuoContext();
   const navigate = useNavigate();
   const location = useLocation();
   const reduce = useReducedMotion();
@@ -78,7 +77,9 @@ export default function DuoHome() {
   const [topSentinel, scrolled] = useScrolledPast<HTMLDivElement>();
 
   const fromMatch = isRecord(location.state) && location.state.fromMatch === true;
-  const loading = useSimulatedLoad(`duo:${duo.id}`, LOAD_MS) && !fromMatch;
+  // The real wait: the Duo's runs and shared moments are still arriving.
+  // Coming straight from the Match Moment there is nothing to wait for yet.
+  const loading = contentLoading && !fromMatch;
   const fresh = duo.runs.length === 0 && duo.moments.length === 0 && duo.messages.length === 0;
 
   // The very first Duo introduces itself once; no tutorial, no tooltips.

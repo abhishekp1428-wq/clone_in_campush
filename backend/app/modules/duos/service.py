@@ -29,8 +29,14 @@ from app.modules.activities import summary as activity_summary
 from app.modules.chat.summary import summaries
 from app.modules.discovery.service import Viewer, cards, partner_rows, traits_of
 from app.modules.discovery.shared_context import shared_signals
-from app.modules.duos import lifecycle
-from app.modules.duos.schemas import DuoMemberState, DuoSeen, DuoSnapshot
+from app.modules.duos import lifecycle, moments
+from app.modules.duos.schemas import (
+    DuoMemberState,
+    DuoSeen,
+    DuoSnapshot,
+    SharedMomentOut,
+    SharedMomentsPage,
+)
 from app.modules.media.service import MediaUrls
 from app.modules.moderation.policy import can_interact
 
@@ -122,3 +128,27 @@ async def set_muted(
 ) -> DuoMemberState:
     match, _partner = await member_duo(db, viewer_id, duo_id)
     return await _update_member(db, match.id, viewer_id, {"muted": muted})
+
+
+async def moments_page(
+    db: AsyncSession,
+    viewer_id: uuid.UUID,
+    duo_id: uuid.UUID,
+    *,
+    before: datetime | None,
+    before_id: uuid.UUID | None,
+    limit: int,
+) -> SharedMomentsPage:
+    """The Duo's shared moments, newest first (DU4).
+
+    Membership is checked the same way as every other Duo read, so a moment is
+    only ever visible to the two people who made it.
+    """
+    match, _partner = await member_duo(db, viewer_id, duo_id)
+    page = await moments.timeline(db, match.id, before=before, before_id=before_id, limit=limit)
+    last = page.items[-1] if page.has_more and page.items else None
+    return SharedMomentsPage(
+        items=[SharedMomentOut.of(moment) for moment in page.items],
+        next_before=last.created_at if last else None,
+        next_before_id=last.id if last else None,
+    )

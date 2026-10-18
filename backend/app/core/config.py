@@ -327,6 +327,24 @@ class Settings(BaseSettings):
                         f"{self.app_env} requires generated FIELD_ENCRYPTION_KEYS secrets "
                         "(43+ random characters each)"
                     )
+            # Payments ship with test-mode placeholders so local development
+            # needs no Razorpay account. Starting a deployed environment on them
+            # would take real money against a key that cannot settle it, and
+            # would verify webhooks against a secret the provider never signs.
+            if self.razorpay_key_id.startswith("rzp_test") or "campus_crush_key" in (
+                self.razorpay_key_id
+            ):
+                raise ValueError(
+                    f"{self.app_env} requires a live RAZORPAY_KEY_ID (rzp_live_…), "
+                    f"got {self.razorpay_key_id!r}"
+                )
+            for name, holder in (
+                ("RAZORPAY_KEY_SECRET", self.razorpay_key_secret),
+                ("RAZORPAY_WEBHOOK_SECRET", self.razorpay_webhook_secret),
+            ):
+                secret = holder.get_secret_value().lower()
+                if len(secret) < 20 or "test" in secret or "change-me" in secret:
+                    raise ValueError(f"{self.app_env} requires a generated {name}")
         return self
 
     @property

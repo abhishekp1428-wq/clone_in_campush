@@ -1,6 +1,15 @@
 # Phase 20: Admin & Moderation Console
 
-**Status: COMPLETE**. Roadmap Phase 20; Prompt "Phase 20 Admin & Moderation Console" (`AD1`–`AD8`, Decision D11).
+**Status: COMPLETE** — re-verified 2026-10-17.
+Roadmap Phase 20; Prompt "Phase 20 Admin & Moderation Console" (`AD1`–`AD8`, Decision D11).
+
+> The 2026-10-17 verification found the console **non-functional**: sign-in
+> accepted any six digits (**P0**), and every administrative action failed on a
+> foreign key because operators were recorded in a column that references
+> `users`. The `/admin` route was also ungated and showed entirely fabricated
+> data. All fixed; see [DONE.md](DONE.md).
+
+Details: [IMPLEMENTATION.md](IMPLEMENTATION.md), [API.md](API.md), [TESTING.md](TESTING.md), [SECURITY.md](SECURITY.md), [MANUAL_SETUP.md](MANUAL_SETUP.md), [DONE.md](DONE.md).
 
 ## Goal
 Provide a secure, least-privilege, standalone administration and moderation console that operates outside student session contexts. Ensure non-engineers can safely resolve report queues, inspect held content, enforce sanctions, and manage entitlements with full audit logging.

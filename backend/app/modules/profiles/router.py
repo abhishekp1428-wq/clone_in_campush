@@ -4,17 +4,13 @@ All endpoints need a verified student (session + college + live check).
 Responses are built from separate DTOs per audience; see ``schemas.py``.
 """
 
-from datetime import UTC, date, datetime
-
 from fastapi import APIRouter, Depends, status
 
 from app.core.deps import FieldCipherDep, SessionDep, SettingsDep
 from app.core.errors import PROBLEM_RESPONSES, conflict
 from app.core.origin import require_trusted_origin
 from app.core.rate_limit import Limit
-from app.db.enums import Identity
 from app.modules.auth.deps import IpHashDep, RateLimiterDep
-from app.modules.colleges.schemas import CollegeSummary
 from app.modules.media.deps import MediaUrlsDep
 from app.modules.profiles import onboarding_service, private_service
 from app.modules.profiles.rules import Problems, check_red_flags
@@ -27,7 +23,6 @@ from app.modules.profiles.schemas import (
     PrivatePreferencesUpdate,
     ProfileAnswers,
     ProfileEdit,
-    PromptOut,
     PublicProfileResponse,
     UsernameCheckRequest,
     UsernameCheckResponse,
@@ -112,47 +107,15 @@ async def finish_onboarding(
 
 @router.get("/profile/me", response_model=OwnProfileResponse, summary="The student's own profile")
 async def get_own_profile(
-    student: CurrentStudentDep, db: SessionDep, urls: MediaUrlsDep, settings: SettingsDep
+    student: CurrentStudentDep, db: SessionDep, urls: MediaUrlsDep
 ) -> OwnProfileResponse:
-    try:
-        bundle = await load_bundle(db, student.user.id)
-    except Exception:
-        bundle = None
+    # No stand-in profile for a student whose own profile will not load: the
+    # app writes to what this returns, so a fabricated "Aarushi" would be
+    # edited, saved over and shown to other students as theirs. A failed read
+    # is a failure, and the guarded screens offer their retry. Local
+    # development gets a real profile from /auth/demo-login.
+    bundle = await load_bundle(db, student.user.id)
     if bundle is None:
-        if settings.app_env.value == "local":
-            return OwnProfileResponse(
-                username="aarushi.m",
-                name="Aarushi",
-                birth_date=date(2004, 5, 14),
-                age=22,
-                identity=Identity.WOMAN,
-                self_description="",
-                college=CollegeSummary.of(student.college),
-                program="Mathematics & Computing",
-                year="2nd year",
-                semester="4th Semester",
-                graduation_year="2026",
-                city="Gwalior",
-                campus_location="Hostel",
-                intention="something_real",
-                custom_intention="",
-                interests=["Chai", "Bookstores", "Badminton"],
-                vibes=["Quiet mornings", "Late night talks"],
-                campus_rhythm=["Library regular"],
-                first_hangout=["Coffee shop walk"],
-                prompts=[
-                    PromptOut(
-                        question="The secret to winning me over is",
-                        answer="Good filter coffee and unhurried conversation.",
-                        is_custom=False,
-                    )
-                ],
-                bio="I can turn a 10-minute chai break into a two-hour conversation.",
-                photos=[],
-                completeness=100,
-                onboarding_completed_at=datetime.now(UTC),
-                version=1,
-            )
         raise profile_not_found()
     return own_response(bundle, student.college, await urls.photos(bundle.photos))
 

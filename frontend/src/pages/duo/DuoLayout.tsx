@@ -54,13 +54,25 @@ export default function DuoLayout() {
   const profile = duo ? profileCache.get(duo.profileId) : undefined;
   const active = duo?.status === "active" ? duo : undefined;
 
+  // True until this Duo's own history has arrived: the runs and the shared
+  // moments. The Duo home shows its skeletons for exactly that long, so what
+  // is on screen is the real wait rather than a timer.
+  const [contentLoading, setContentLoading] = useState(true);
+
   // The server has the last word: is this Duo still open, who's in it now, and
   // where each activity stands.
   useEffect(() => {
     if (!duoId) return;
     const controller = new AbortController();
+    setContentLoading(true);
     syncDuo(duoId, controller.signal).catch(() => undefined);
-    loadActivities(duoId).catch(() => undefined); // the activity screens retry on their own
+    // Settles whether it succeeded or not: a failure leaves the Duo as this
+    // device has it, and the screens offer their own retry.
+    loadActivities(duoId)
+      .catch(() => undefined)
+      .finally(() => {
+        if (!controller.signal.aborted) setContentLoading(false);
+      });
     loadRooms(duoId).catch(() => undefined); // a reconnect, or opening the Duo again, retries
     return () => controller.abort();
   }, [duoId, syncDuo, loadActivities, loadRooms]);
@@ -138,6 +150,7 @@ export default function DuoLayout() {
     me: { role: "me", name: firstName(currentUser), photo: currentUser?.photos[0] },
     presence: presenceOf(active.id),
     playback,
+    contentLoading,
     openRoom,
   };
 

@@ -17,15 +17,22 @@ def record_audit(
     action: str,
     *,
     actor_user_id: uuid.UUID | None = None,
+    actor_admin_id: uuid.UUID | None = None,
     target_type: str | None = None,
     target_id: uuid.UUID | None = None,
     ip_hash: str | None = None,
     details: dict[str, Any] | None = None,
 ) -> None:
-    """Adds an audit row to the current transaction (committed with the change it describes)."""
+    """Adds an audit row to the current transaction (committed with the change it describes).
+
+    Pass ``actor_user_id`` for a student and ``actor_admin_id`` for an operator:
+    they are separate tables, and an admin id in the student column violates
+    that foreign key.
+    """
     session.add(
         AuditLog(
             actor_user_id=actor_user_id,
+            actor_admin_id=actor_admin_id,
             action=action,
             target_type=target_type,
             target_id=target_id,

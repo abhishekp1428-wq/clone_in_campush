@@ -1,0 +1,6100 @@
+You are now responsible for implementing PHASE 1 through PHASE 10 of the Campus Crush production backend migration.
+
+You are operating as:
+
+- Principal Backend Architect
+- Principal Frontend Integration Engineer
+- Database Architect
+- Security Engineer
+- Realtime Systems Engineer where applicable
+- QA/Test Engineer
+- DevOps Engineer
+- Production Reliability Engineer
+
+The objective is to take the CURRENT Campus Crush frontend/prototype architecture and progressively convert it into a REAL production-backed application.
+
+============================================================
+PRIMARY OBJECTIVE
+============================================================
+
+Implement the following ten phases completely and sequentially:
+
+PHASE 1 — Backend Foundation
+PHASE 2 — Database Architecture
+PHASE 3 — Configuration & Environments
+PHASE 4 — Authentication
+PHASE 5 — College Verification
+PHASE 6 — Human / Liveness Verification
+PHASE 7 — Profile + Complete 16-Step Onboarding
+PHASE 8 — Media / Photos
+PHASE 9 — Discover
+PHASE 10 — Likes / Quotas
+
+Do NOT treat these as ten disconnected coding tasks.
+
+Treat them as one dependency chain:
+
+Phase 1
+→ Phase 2
+→ Phase 3
+→ Phase 4
+→ Phase 5
+→ Phase 6
+→ Phase 7
+→ Phase 8
+→ Phase 9
+→ Phase 10
+
+Every phase must be fully completed and verified before beginning the next phase.
+
+============================================================
+CRITICAL OPERATING RULE
+============================================================
+
+DO NOT jump ahead.
+
+Do not implement Phase 9 while Phase 4 is incomplete.
+
+Do not create placeholder production architecture for later phases and call it complete.
+
+Do not say:
+
+"backend foundation is basically ready."
+
+Do not say:
+
+"authentication can be completed later."
+
+Do not say:
+
+"mock data can remain temporarily."
+
+Instead:
+
+A phase is COMPLETE only when:
+
+1. Backend implementation exists.
+2. Database implementation exists where required.
+3. API contract exists.
+4. Frontend integration exists.
+5. Relevant mock/local implementation is replaced.
+6. Loading states work.
+7. Empty states work where applicable.
+8. Error states work.
+9. Authentication/authorization is enforced.
+10. Validation exists.
+11. Security requirements are addressed.
+12. Automated tests pass.
+13. Existing application regression tests pass.
+14. Production documentation exists.
+15. No unresolved TODO exists for that phase.
+16. No production path secretly falls back to fake data.
+
+Only after all 16 conditions pass may you move to the next phase.
+
+============================================================
+PHASE 0 IS THE SOURCE OF TRUTH
+============================================================
+
+Before doing ANY implementation:
+
+READ the complete Phase 0 documentation produced by the previous reconnaissance task.
+
+Find the Phase 0 audit directory automatically.
+
+Expected structure may include:
+
+docs/production-audit/phase-0/
+
+Read every relevant document, especially:
+
+PHASE_0_FINAL_REPORT.md
+00_EXECUTIVE_SUMMARY.md
+02_PAGE_AND_ROUTE_COVERAGE.md
+03_FEATURE_COVERAGE_MATRIX.md
+04_MOCK_AND_STALE_DEPENDENCY_AUDIT.md
+05_SERVICE_ADAPTER_AUDIT.md
+06_DOMAIN_MODEL_AND_DATABASE_BLUEPRINT.md
+07_API_COVERAGE_MATRIX.md
+08_REALTIME_COVERAGE.md
+09_EXTERNAL_INTEGRATION_MATRIX.md
+10_AUTH_AND_VERIFICATION_AUDIT.md
+11_SECURITY_AUDIT.md
+12_MEDIA_AND_STORAGE_AUDIT.md
+13_PAYMENTS_AND_ENTITLEMENTS_AUDIT.md
+14_NOTIFICATIONS_AUDIT.md
+15_TESTING_AND_QA_AUDIT.md
+16_INFRASTRUCTURE_AND_DEPLOYMENT_AUDIT.md
+17_ENVIRONMENT_AND_SECRET_AUDIT.md
+18_TECHNICAL_DEBT_AND_DEAD_CODE.md
+19_GAP_ANALYSIS.md
+20_PRODUCTION_BACKEND_ROADMAP.md
+21_MASTER_TRACEABILITY_MATRIX.md
+
+The filenames may differ.
+
+Find the actual files.
+
+READ THEM.
+
+Do not assume the Phase 0 filenames are exactly those above.
+
+============================================================
+PHASE 0 CONSISTENCY CHECK
+============================================================
+
+Before implementation, compare:
+
+1. Phase 0 documentation
+2. Current repository
+3. Current Git working tree
+4. Current frontend state
+
+If the repository differs from the Phase 0 audit:
+
+DO NOT blindly trust the stale audit.
+
+Re-audit only the affected parts.
+
+Create:
+
+docs/production-audit/phase-1-10/
+
+with a short:
+
+PHASE_0_DELTA_REPORT.md
+
+containing:
+
+- what changed since Phase 0
+- what stayed the same
+- what audit findings are stale
+- what new findings appeared
+
+Then continue.
+
+============================================================
+DO NOT MODIFY THE UI DESIGN
+============================================================
+
+The Campus Crush frontend and landing page have already been designed and completed.
+
+DO NOT redesign them.
+
+DO NOT remove existing animations.
+
+DO NOT alter the product navigation.
+
+Do not reintroduce:
+
+Explore
+Messages bottom tab
+compatibility percentage
+public people directory
+relationship score
+streaks
+leaderboards
+XP
+coins
+fake AI matching
+fake social proof
+
+Preserve existing UX and visual behavior unless a technical correction is required for production integration.
+
+============================================================
+PRODUCT RULES THAT MUST REMAIN TRUE
+============================================================
+
+Campus Crush:
+
+Discover
+→ Like
+→ Match
+→ Duo
+→ shared experiences
+→ conversation
+→ shared moments
+
+Current navigation:
+
+Discover | Matches | Profile
+
+Duo is entered after a match.
+
+Red Flags are PRIVATE.
+
+Everyone remains discoverable to everyone unless excluded by legitimate system/privacy rules.
+
+Relationship intent is a profile signal, not a hard Discover filter.
+
+Distance is not a primary product signal.
+
+No compatibility percentage.
+
+No public searchable directory.
+
+============================================================
+PHASE-BY-PHASE EXECUTION MODEL
+============================================================
+
+FOR EVERY PHASE use this exact loop:
+
+STEP A — Read
+Understand the relevant Phase 0 findings.
+
+STEP B — Plan
+Write a short implementation plan before editing.
+
+STEP C — Implement
+Implement production code.
+
+STEP D — Test backend
+Run unit/integration/API tests relevant to the phase.
+
+STEP E — Integrate frontend
+Connect existing service interfaces to production implementation.
+
+STEP F — Remove corresponding production mock/local dependency
+ONLY after the real implementation has passed.
+
+STEP G — Regression test
+Ensure earlier phases still work.
+
+STEP H — Security review
+Inspect the completed phase for obvious security/authorization/privacy issues.
+
+STEP I — Documentation
+Document APIs, environment variables, schema changes, operational requirements.
+
+STEP J — Gate
+Evaluate the phase against its completion checklist.
+
+STEP K — Continue
+Only if the gate passes.
+
+============================================================
+PHASE 1 — BACKEND FOUNDATION
+============================================================
+
+Goal:
+
+Create the production backend foundation without implementing the full product domain yet.
+
+Preferred stack unless Phase 0 evidence requires otherwise:
+
+Backend:
+NestJS + TypeScript
+
+HTTP:
+Fastify
+
+API:
+REST
+
+API documentation:
+OpenAPI / Swagger
+
+Database:
+PostgreSQL
+
+ORM:
+Prisma
+
+Cache:
+Redis-compatible store / Valkey where appropriate
+
+Containers:
+Docker
+
+Testing:
+appropriate TypeScript test framework based on existing repository/tooling
+
+Logging:
+structured logs
+
+Architecture:
+modular monolith
+
+============================================================
+PHASE 1 TASKS
+============================================================
+
+Create backend application structure based on actual repository.
+
+Suggested:
+
+backend/
+src/
+main.ts
+app.module.ts
+
+    common/
+      guards/
+      interceptors/
+      filters/
+      decorators/
+      pipes/
+      errors/
+      utils/
+
+    config/
+
+    database/
+
+    health/
+
+    auth/
+
+    users/
+
+    colleges/
+
+    profiles/
+
+    verification/
+
+    media/
+
+    discovery/
+
+    likes/
+
+    matches/
+
+    duo/
+
+    messaging/
+
+    activities/
+
+    moments/
+
+    notifications/
+
+    payments/
+
+    moderation/
+
+    admin/
+
+Adjust according to Phase 0 findings.
+
+Do not create meaningless empty modules just for symmetry.
+
+Implement:
+
+- application bootstrap
+- Fastify integration
+- environment validation
+- request validation
+- global exception handling
+- structured logging
+- request correlation/request ID
+- API versioning
+- CORS configuration
+- security headers
+- health endpoint
+- readiness endpoint where appropriate
+- liveness endpoint where appropriate
+- graceful shutdown
+- Swagger/OpenAPI
+- basic database provider abstraction
+- Redis provider abstraction if Redis is required at this stage
+- consistent API error format
+
+Create a consistent response/error contract.
+
+For errors, distinguish:
+
+400
+401
+403
+404
+409
+422 where appropriate
+429
+500
+503
+
+Do not expose internal stack traces in production responses.
+
+============================================================
+PHASE 1 TESTING
+============================================================
+
+Test:
+
+- application boot
+- environment failure
+- database unavailable
+- Redis unavailable if applicable
+- malformed request
+- CORS behavior
+- authentication-independent health endpoint
+- production error serialization
+- Swagger generation
+- graceful shutdown
+
+Run:
+
+typecheck
+lint
+unit tests
+integration tests
+build
+
+If any existing frontend test/build breaks, investigate before moving forward.
+
+============================================================
+PHASE 1 DELIVERABLES
+============================================================
+
+Create:
+
+01_PHASE_COMPLETE.md
+ARCHITECTURE.md
+API_CONVENTIONS.md
+ERROR_CONTRACT.md
+ENVIRONMENT_REFERENCE.md
+
+Include:
+
+- architecture
+- module boundaries
+- conventions
+- startup requirements
+- testing
+- known manual actions
+
+============================================================
+PHASE 1 GATE
+============================================================
+
+Do not continue unless:
+
+Backend starts successfully
+
+- Build passes
+- Typecheck passes
+- Lint passes
+- Tests pass
+- Health/readiness work
+- Swagger works
+- Error handling works
+- No hardcoded production secrets
+- No unexplained architecture warnings
+
+============================================================
+PHASE 2 — DATABASE ARCHITECTURE
+============================================================
+
+Goal:
+
+Create the production PostgreSQL schema from the actual Phase 0 domain model.
+
+DO NOT simply invent tables.
+
+Use:
+
+- Phase 0 database blueprint
+- current frontend types
+- actual business rules
+- service boundaries
+- privacy requirements
+
+============================================================
+PHASE 2 CORE ENTITIES
+============================================================
+
+At minimum investigate:
+
+Identity:
+
+User
+AuthIdentity
+Session if required
+
+College:
+
+College
+CollegeDomain
+CollegeMembership
+CollegeSettings if required
+
+Profile:
+
+Profile
+ProfilePhoto
+Interest
+ProfileInterest
+Vibe
+ProfileVibe
+CampusRhythm
+ProfileRhythm
+Intent
+ProfileIntent
+HangoutPreference
+ProfileHangout
+PrivateRedFlag
+
+Discovery:
+
+Like
+Pass
+DiscoveryState where necessary
+
+Match:
+
+Match
+
+Duo-related entities can be created only if Phase 0 says their early schema is necessary, but do not prematurely implement later behavior.
+
+Verification:
+
+CollegeVerification
+LivenessSession
+VerificationResult
+
+Media:
+
+MediaAsset
+MediaProcessingJob if appropriate
+
+Billing:
+
+Plan
+Subscription
+Payment
+Entitlement
+
+Safety:
+
+Block
+Report
+
+Audit:
+
+AuditLog
+
+Adjust this list using Phase 0.
+
+============================================================
+DATABASE DESIGN REQUIREMENTS
+============================================================
+
+Every model must have:
+
+- correct primary key
+- correct foreign keys
+- appropriate indexes
+- unique constraints
+- appropriate nullable/non-nullable behavior
+- creation timestamps
+- update timestamps where needed
+- deletion/archive strategy where required
+- proper enum strategy
+- transaction considerations
+- privacy considerations
+
+Use UUIDs or another production-safe identifier strategy consistently.
+
+Do not expose sequential IDs unnecessarily.
+
+Design for idempotency where required.
+
+============================================================
+PRIVATE RED FLAGS
+============================================================
+
+This is mandatory.
+
+Private red flags must be structurally separated enough that accidental inclusion in public profile queries is difficult.
+
+The database/API architecture must not make it easy to return:
+
+red flags
+
+inside:
+
+public profile
+Discover
+Likes You
+Match
+Match Moment
+Duo
+
+unless explicitly authorized for the user's own account.
+
+============================================================
+MIGRATIONS
+============================================================
+
+All schema changes must use proper migrations.
+
+DO NOT manually mutate production schema.
+
+Document:
+
+migration order
+rollback considerations
+seed strategy
+development seed strategy
+test seed strategy
+
+Development/test seed data must be clearly separated from production runtime data.
+
+============================================================
+PHASE 2 TESTING
+============================================================
+
+Test:
+
+- migration from empty database
+- migration from latest development schema if one exists
+- foreign keys
+- unique constraints
+- indexes for expected queries
+- transaction behavior
+- private data separation
+- cascading behavior
+- deletion/archive behavior
+
+Create database integration tests.
+
+============================================================
+PHASE 2 GATE
+============================================================
+
+Database can be recreated from migrations.
+
+No manual schema edits required.
+
+All critical relationships work.
+
+Private fields are protected.
+
+Tests pass.
+
+No undocumented schema assumptions remain.
+
+============================================================
+PHASE 3 — CONFIGURATION & ENVIRONMENTS
+============================================================
+
+Goal:
+
+Create proper environment/configuration architecture.
+
+Environments:
+
+local
+development
+staging
+production
+
+DO NOT commit secrets.
+
+Create a safe:
+
+.env.example
+
+containing placeholders only.
+
+Centralize configuration.
+
+Do not scatter:
+
+process.env.X
+
+throughout business logic.
+
+Create typed configuration modules.
+
+============================================================
+PHASE 3 CONFIGURATION DOMAINS
+============================================================
+
+Expect to cover:
+
+application
+database
+Redis
+AWS
+authentication
+Google OAuth
+college verification
+liveness
+media
+email
+payments
+external APIs
+logging
+CORS
+frontend URLs
+feature flags
+
+Only include variables actually required by current phases.
+
+Do not invent unnecessary variables.
+
+============================================================
+PHASE 3 PRODUCTION RULE
+============================================================
+
+Development may use local infrastructure.
+
+Production must be designed around:
+
+managed database
+managed secrets
+managed object storage
+managed Redis/Valkey
+appropriate IAM
+
+Use official provider recommendations.
+
+Never embed:
+
+AWS secret key
+Razorpay secret
+OAuth secret
+API keys
+
+in source.
+
+============================================================
+PHASE 3 TESTING
+============================================================
+
+Verify:
+
+- missing required environment variable fails startup
+- invalid environment value fails startup
+- development config works
+- test config works
+- production config schema is accepted
+- secrets do not appear in logs
+- `.env.example` contains no secrets
+- Git ignores local secret files
+
+============================================================
+PHASE 3 GATE
+============================================================
+
+Configuration is centralized.
+
+Environment validation works.
+
+Secrets are not committed.
+
+Application can start under local/test config.
+
+Production configuration requirements are documented.
+
+============================================================
+PHASE 4 — AUTHENTICATION
+============================================================
+
+Goal:
+
+Replace prototype/local/mock authentication with real server-backed authentication.
+
+First inspect actual Phase 0 findings and preserve the existing frontend AuthService abstraction wherever practical.
+
+Potential architecture:
+
+Google OAuth
+
+- college email OTP
+- identity provider/session architecture
+
+Evaluate Amazon Cognito against current requirements using current official documentation.
+
+Do not blindly assume a provider's current capabilities.
+
+============================================================
+PHASE 4 AUTH FLOWS
+============================================================
+
+Implement actual flows for:
+
+Google authentication
+
+College-email authentication
+
+OTP request
+
+OTP verification
+
+session establishment
+
+session restoration
+
+logout
+
+token/session expiration
+
+unauthorized handling
+
+account switching where appropriate
+
+Wrong account / wrong college handling
+
+Resend OTP
+
+OTP expiration
+
+OTP attempt limits
+
+============================================================
+SECURITY REQUIREMENTS
+============================================================
+
+Server must validate identity.
+
+Frontend must never be considered the source of truth for:
+
+user ID
+college membership
+verification status
+subscription entitlement
+
+Implement appropriate:
+
+- rate limiting
+- brute-force protection
+- OTP expiry
+- OTP attempt limits
+- replay protection
+- session validation
+- secure cookie/token strategy appropriate to architecture
+
+Never log OTP values or authentication secrets.
+
+============================================================
+FRONTEND INTEGRATION
+============================================================
+
+Replace the relevant mock/local implementations only after the backend auth flow is working.
+
+Expected migration may include:
+
+LocalAuthService
+→ production AuthService implementation
+
+MockGoogleAuthService
+→ real Google/auth integration
+
+MockOtpService
+→ real OTP service
+
+Use the EXISTING service interfaces where reasonable.
+
+Do not rewrite every component just because the backend is new.
+
+============================================================
+PHASE 4 TESTING
+============================================================
+
+Test at minimum:
+
+valid Google authentication
+invalid Google authentication
+valid OTP
+invalid OTP
+expired OTP
+too many OTP attempts
+resend limits
+logout
+expired session
+unauthorized API
+session restoration
+account identity mismatch
+
+Add integration and E2E coverage.
+
+============================================================
+PHASE 4 GATE
+============================================================
+
+A real user can:
+
+enter authentication
+authenticate
+establish a session
+refresh/restore session
+logout
+encounter correct failures
+
+without any production mock authentication path.
+
+============================================================
+PHASE 5 — COLLEGE VERIFICATION
+============================================================
+
+Goal:
+
+Make college membership and college-domain validation real.
+
+============================================================
+DATA MODEL
+============================================================
+
+Use configurable entities:
+
+College
+CollegeDomain
+CollegeMembership
+CollegeVerification
+
+Do not hardcode:
+
+mitsgwl.ac.in
+
+throughout application code.
+
+College configuration should allow future expansion.
+
+============================================================
+FLOW
+============================================================
+
+Email submitted
+→ normalize
+→ determine domain
+→ lookup registered college domain
+→ identify college
+→ verification process
+→ create/confirm membership
+→ mark verified
+
+Handle:
+
+unsupported domain
+wrong college
+already verified
+email mismatch
+duplicate account
+expired OTP
+rate limits
+
+============================================================
+SECURITY
+============================================================
+
+Never trust:
+
+frontend college name
+frontend "verified" boolean
+frontend email domain value
+
+The backend must derive college membership from authenticated/verified information.
+
+============================================================
+FRONTEND
+============================================================
+
+Replace the relevant local/mock college verification implementation.
+
+Ensure the UI remains visually unchanged unless technically necessary.
+
+============================================================
+TESTING
+============================================================
+
+Test:
+
+supported college
+unsupported college
+invalid domain
+case normalization
+duplicate account
+verified membership
+unverified membership
+attempt abuse
+expired verification
+
+============================================================
+PHASE 5 GATE
+============================================================
+
+College verification is server-authoritative.
+
+No frontend-only college verification remains.
+
+Future colleges can be added through configuration/database rather than source-code edits.
+
+============================================================
+PHASE 6 — HUMAN / LIVENESS VERIFICATION
+============================================================
+
+Goal:
+
+Replace mock/simulated liveness with a production verification architecture.
+
+Do NOT implement custom biometric security such as:
+
+"blink three times"
+
+as a security system.
+
+Instead integrate an appropriate managed liveness provider based on current provider documentation.
+
+Evaluate Amazon Rekognition Face Liveness against the real requirements and implement the correct current SDK/API architecture.
+
+============================================================
+FLOW
+============================================================
+
+Authenticated user
+→ create liveness session
+→ client performs live camera challenge
+→ provider processes challenge
+→ backend retrieves/validates result
+→ backend persists verification record
+→ user becomes human_verified only after authoritative success
+
+Keep separate:
+
+college_verified
+human_verified
+
+Do not make:
+
+photo_uploaded = human_verified
+
+============================================================
+SECURITY
+============================================================
+
+Never trust a frontend success callback alone.
+
+Backend must verify provider result.
+
+Prevent:
+
+replay
+session reuse
+forged client result
+cross-user session attachment
+
+Do not log biometric payloads unnecessarily.
+
+Do not store raw video unless explicitly required and legally/operationally justified.
+
+============================================================
+FRONTEND
+============================================================
+
+Replace:
+
+MockLivenessService
+
+with the production implementation behind the existing interface where possible.
+
+Preserve the current UX.
+
+Add:
+
+loading
+camera permission denied
+unsupported browser/device
+verification failure
+retry
+expired session
+network failure
+
+============================================================
+TESTING
+============================================================
+
+Use provider sandbox/test facilities where available.
+
+Also create integration tests around:
+
+session creation
+identity association
+result validation
+failure
+retry
+expired session
+unauthorized access
+
+============================================================
+PHASE 6 GATE
+============================================================
+
+Liveness is no longer simulated in production runtime.
+
+The server is authoritative.
+
+Failure states are handled.
+
+Provider credentials are externalized.
+
+============================================================
+PHASE 7 — PROFILE + COMPLETE 16-STEP ONBOARDING
+============================================================
+
+Goal:
+
+Make the complete onboarding/profile system persistent and server-backed.
+
+Current intended conceptual flow:
+
+1. Name
+2. Date of birth
+3. Identity
+4. Program
+5. Year
+6. Relationship intent
+7. Interests
+8. Vibe
+9. Campus rhythm
+10. Red flags
+11. First hangout
+12. Prompt 1
+13. Prompt 2
+14. Photos
+15. Bio
+16. Profile preview
+
+BUT:
+
+VERIFY THE ACTUAL CURRENT FRONTEND AGAINST PHASE 0.
+
+Do not blindly overwrite the actual implementation.
+
+============================================================
+PROFILE ARCHITECTURE
+============================================================
+
+Implement:
+
+create profile
+retrieve own profile
+update profile
+save onboarding progress
+resume onboarding
+complete profile
+edit profile
+profile preview
+
+Use typed request/response DTOs.
+
+============================================================
+ONBOARDING RESUME
+============================================================
+
+User can:
+
+complete some steps
+close browser
+return
+resume
+
+Server must know onboarding state.
+
+Do not rely exclusively on localStorage.
+
+Local draft state may exist for UX convenience, but the authoritative state must be server-backed.
+
+============================================================
+VALIDATION
+============================================================
+
+Enforce server-side:
+
+DOB/18+ requirement
+name rules
+bio length
+photo constraints
+interest minimum/maximum
+vibe maximum
+campus rhythm limits
+hangout limits
+prompt constraints
+red flag limits
+custom text limits
+
+Do not rely only on frontend validation.
+
+============================================================
+RED FLAGS
+============================================================
+
+MANDATORY PRIVACY RULE:
+
+Red flags are private preferences.
+
+They must never leak into normal public profile responses.
+
+Never return them through:
+
+Discover
+Likes You
+Match
+Match Moment
+Duo
+public profile
+
+unless the endpoint is explicitly for the authenticated user's own private preferences.
+
+Create separate DTO boundaries where appropriate.
+
+============================================================
+PROFILE DTO DESIGN
+============================================================
+
+Create separate concepts for:
+
+OwnProfileResponse
+
+PublicProfileResponse
+
+PrivatePreferencesResponse
+
+Do not use one giant profile object for every endpoint.
+
+This is a security requirement.
+
+============================================================
+FRONTEND INTEGRATION
+============================================================
+
+Replace:
+
+LocalProfileRepository
+
+and other relevant onboarding-local persistence with backend APIs.
+
+Preserve the existing UI.
+
+Existing service interfaces should remain where they make sense.
+
+============================================================
+TESTING
+============================================================
+
+Test every onboarding step.
+
+At minimum:
+
+valid input
+invalid input
+boundary values
+back navigation
+resume
+partial completion
+refresh
+duplicate submission
+unauthorized profile modification
+cross-user profile access
+private red-flag isolation
+profile completion
+
+Create E2E test:
+
+new account
+→ verification
+→ onboarding
+→ complete profile
+→ reload
+→ profile persists
+
+============================================================
+PHASE 7 GATE
+============================================================
+
+Complete onboarding survives browser restart.
+
+Profile data comes from backend.
+
+Public profile is separate from private preferences.
+
+No production profile state depends on mock/local repository.
+
+============================================================
+PHASE 8 — MEDIA / PHOTOS
+============================================================
+
+Goal:
+
+Replace local photo storage with production object storage.
+
+Preferred architecture to evaluate:
+
+Amazon S3
+
+- presigned upload
+- processing pipeline
+- CDN when appropriate
+
+============================================================
+UPLOAD FLOW
+============================================================
+
+Frontend
+→ request upload authorization
+→ backend validates file metadata
+→ signed/presigned upload URL
+→ direct object upload
+→ processing
+→ moderation
+→ thumbnail generation
+→ media record becomes usable
+
+Do not send large images through the API server unless there is a strong reason.
+
+============================================================
+PHOTO REQUIREMENTS
+============================================================
+
+Support:
+
+upload
+replace
+delete
+reorder
+set main photo
+processing state
+failed processing
+retry
+
+Enforce the application's actual current:
+
+minimum photos
+maximum photos
+supported formats
+size limits
+
+Use Phase 0 and frontend truth.
+
+============================================================
+SECURITY
+============================================================
+
+Validate:
+
+file size
+MIME type
+actual file signature where appropriate
+dimensions
+content type
+object ownership
+
+Prevent user A from modifying user B's media.
+
+Do not trust a client-supplied object key.
+
+Use user-scoped object identifiers.
+
+============================================================
+MEDIA PRIVACY
+============================================================
+
+Determine:
+
+public profile images
+private images if any
+signed access
+CDN access
+deletion behavior
+
+Do not accidentally expose private storage paths.
+
+============================================================
+FRONTEND
+============================================================
+
+Replace:
+
+LocalPhotoStore
+
+with production media implementation.
+
+The app should no longer require local browser storage to retain photos.
+
+============================================================
+TESTING
+============================================================
+
+Test:
+
+valid upload
+oversized image
+invalid file
+upload failure
+processing failure
+retry
+delete
+reorder
+main-photo change
+cross-user access
+expired upload URL
+object ownership
+
+============================================================
+PHASE 8 GATE
+============================================================
+
+Photos are truly stored through production media infrastructure.
+
+No production photo path relies on local browser persistence.
+
+Upload security exists.
+
+Failure/retry behavior exists.
+
+============================================================
+PHASE 9 — DISCOVER
+============================================================
+
+Goal:
+
+Replace all mock profile discovery with backend-authoritative candidate retrieval.
+
+This is a critical product domain.
+
+============================================================
+DISCOVERY RULE
+============================================================
+
+The frontend must NOT determine the authoritative candidate set.
+
+The backend decides who is eligible.
+
+============================================================
+ELIGIBILITY
+============================================================
+
+Candidate eligibility must account for actual product rules, including as applicable:
+
+same college
+active account
+completed profile
+not self
+not blocked
+not excluded by account state
+not mutually matched where appropriate
+not already acted upon where appropriate
+other privacy/business rules documented in Phase 0
+
+Do not invent undocumented filters.
+
+============================================================
+DISCOVER API
+============================================================
+
+Design a proper versioned API.
+
+Potential:
+
+GET /v1/discovery
+GET /v1/discovery/filters
+POST /v1/discovery/pass
+POST /v1/discovery/like
+
+BUT:
+
+derive the final API contract from Phase 0.
+
+============================================================
+SHARED CONTEXT
+============================================================
+
+The backend should provide structured signals required by the existing UI.
+
+For example:
+
+shared interests
+same year
+same program where appropriate
+shared hangout preference
+shared campus rhythm
+shared intent signal
+
+The server should provide data needed to render:
+
+"Why you're seeing them."
+
+Do not calculate authoritative shared context only in the browser.
+
+============================================================
+IMPORTANT PRIVACY RULE
+============================================================
+
+Discover responses MUST NOT expose:
+
+other user's red flags
+other private preferences not intended for public sharing
+internal moderation information
+internal ranking features
+private account metadata
+
+============================================================
+DISCOVERY PAGINATION
+============================================================
+
+Do not create an unlimited giant response.
+
+Use proper pagination/cursor strategy based on actual UX requirements.
+
+Avoid sending hundreds of profiles unnecessarily.
+
+Consider consistency under concurrent likes/passes.
+
+============================================================
+FILTERS
+============================================================
+
+Current product allows filters such as:
+
+Year
+Program
+Intent
+Interests
+Vibe
+Campus Rhythm
+
+These are product filters, not necessarily recommendation scoring.
+
+Do not reintroduce:
+
+distance-first filtering
+compatibility percentage
+AI match score
+
+unless the product explicitly changes later.
+
+============================================================
+FRONTEND
+============================================================
+
+Replace hardcoded/mock profile data.
+
+Replace fake selection logic.
+
+Replace mock Discover service if one exists.
+
+Connect:
+
+Discover
+Likes You
+Profile detail
+filters
+empty state
+no-likes state
+pass
+view
+
+to production APIs.
+
+============================================================
+TESTING
+============================================================
+
+Create automated tests for:
+
+eligible candidates
+excluded candidates
+blocked users
+incomplete profiles
+wrong college
+pagination
+duplicate candidates
+filter behavior
+shared context
+privacy isolation
+
+============================================================
+PHASE 9 GATE
+============================================================
+
+Discover contains no production mock profiles.
+
+Candidate set comes from backend.
+
+Shared context comes from server-backed data.
+
+Privacy boundaries are enforced.
+
+Loading/empty/error states work.
+
+============================================================
+PHASE 10 — LIKES / QUOTAS
+============================================================
+
+Goal:
+
+Make likes and plan quotas completely server-authoritative.
+
+Current product configuration:
+
+FREE
+7 likes / week
+
+CRUSH+
+₹29 / week
+25 likes / week
+
+CRUSH+ MONTHLY
+₹99 / month
+100 likes / month
+
+Verify these values against the actual current frontend and Phase 0 documentation.
+
+Do not duplicate business-rule values randomly across frontend files.
+
+============================================================
+CRITICAL QUOTA RULE
+============================================================
+
+PASS does NOT consume a like.
+
+VIEW does NOT consume a like.
+
+LIKE consumes quota.
+
+The backend is the ONLY authority.
+
+Never trust a frontend counter.
+
+============================================================
+LIKE FLOW
+============================================================
+
+User taps Like
+→ authenticated request
+→ candidate validation
+→ authorization
+→ quota check
+→ atomic entitlement/like operation
+→ like persisted
+→ mutual-like detection
+→ match creation when applicable
+→ response
+
+Do NOT implement matching prematurely unless the current architecture requires a match check as part of the like transaction.
+
+If match creation belongs to Phase 11, expose the correct event/state boundary for later.
+
+============================================================
+RACE CONDITION REQUIREMENT
+============================================================
+
+Consider two simultaneous like requests.
+
+Example:
+
+remaining likes = 1
+
+Request A
+
+- Request B
+
+The system must NOT allow:
+
+remaining likes = -1
+
+or two successful likes from one remaining entitlement.
+
+Use transactional/atomic design.
+
+============================================================
+IDEMPOTENCY
+============================================================
+
+Like requests should support safe retry behavior.
+
+The frontend may retry after:
+
+timeout
+connection interruption
+server response ambiguity
+
+A retry must not create inconsistent duplicate state.
+
+Use an appropriate client request/idempotency key strategy.
+
+============================================================
+QUOTA RESET
+============================================================
+
+Implement the exact product period behavior.
+
+Do not approximate it with browser time.
+
+Server time is authoritative.
+
+Document:
+
+period start
+period end
+timezone policy
+reset logic
+
+============================================================
+FRONTEND
+============================================================
+
+Replace frontend-only quota calculations.
+
+The UI may display remaining likes, but the backend must decide whether Like is allowed.
+
+Remove relevant local/mock quota logic after real backend behavior passes.
+
+============================================================
+TESTING
+============================================================
+
+Test:
+
+7 free likes
+8th free like rejected
+
+25 weekly Crush+ quota
+
+100 monthly quota
+
+Pass does not consume quota
+
+View does not consume quota
+
+quota reset
+
+simultaneous requests
+
+duplicate request
+
+unauthorized request
+
+invalid candidate
+
+blocked candidate
+
+already-acted candidate
+
+subscription/plan state lookup
+
+============================================================
+PHASE 10 GATE
+============================================================
+
+A user cannot manipulate browser state to obtain additional likes.
+
+Quota is server-authoritative.
+
+Concurrent requests are safe.
+
+Like persistence is real.
+
+No production mock quota system remains.
+
+============================================================
+FRONTEND MOCK REMOVAL STRATEGY
+============================================================
+
+VERY IMPORTANT:
+
+Do not wait until Phase 10 to start removing every mock.
+
+Remove mocks DOMAIN BY DOMAIN after their production replacement passes.
+
+For example:
+
+After Phase 4:
+remove production usage of mock auth.
+
+After Phase 5:
+remove production usage of mock college verification.
+
+After Phase 6:
+remove production usage of mock liveness.
+
+After Phase 7:
+remove production usage of local profile repository.
+
+After Phase 8:
+remove production usage of local photo storage.
+
+After Phase 9:
+remove production usage of mock discovery profiles.
+
+After Phase 10:
+remove production usage of frontend-authoritative like quota.
+
+However:
+
+DO NOT delete test fixtures or test mocks.
+
+DO NOT remove a mock implementation until:
+
+1. production replacement exists
+2. integration passes
+3. frontend integration passes
+4. regression passes
+
+Once the real implementation is proven, production code must no longer depend on the mock.
+
+============================================================
+MOCK REMOVAL AUDIT AFTER EVERY PHASE
+============================================================
+
+At the end of each phase, search the repository again.
+
+Search terms:
+
+Mock
+mock
+Local
+localStorage
+sessionStorage
+fake
+dummy
+demo
+simulated
+simulation
+hardcoded
+sample
+placeholder
+fixture
+seed
+setTimeout
+Math.random
+Promise.resolve
+artificial delay
+
+But classify results.
+
+Do not blindly delete everything.
+
+Use categories:
+
+TEST-ONLY
+LEGITIMATE STATIC CONTENT
+PRODUCTION RUNTIME MOCK
+LOCAL PRODUCTION IMPLEMENTATION
+STALE
+DEAD CODE
+UNKNOWN
+
+At every phase, production runtime mocks belonging to the completed feature must be ZERO.
+
+============================================================
+SERVICE MIGRATION STRATEGY
+============================================================
+
+Preserve current interfaces wherever reasonable.
+
+Examples potentially found in current code:
+
+AuthService
+OtpService
+LivenessService
+ProfileRepository
+PhotoStore
+CollegeVerificationService
+MusicService
+MovieService
+DuoSync
+etc.
+
+The goal is:
+
+INTERFACE
+↓
+PRODUCTION IMPLEMENTATION
+↓
+API / PROVIDER
+
+rather than:
+
+COMPONENT
+↓
+direct fetch calls
+
+Avoid rewriting stable UI unnecessarily.
+
+============================================================
+FRONTEND API CLIENT
+============================================================
+
+Evaluate creating a single typed API client abstraction.
+
+For example:
+
+src/services/api/
+src/lib/api/
+or architecture discovered in the current repo.
+
+It should centrally handle:
+
+base URL
+authentication
+headers
+request IDs
+serialization
+errors
+timeouts
+retry policy where appropriate
+
+Prefer generating types/client methods from OpenAPI when practical.
+
+Do not duplicate fetch logic everywhere.
+
+============================================================
+API ERROR HANDLING IN FRONTEND
+============================================================
+
+Backend errors should map cleanly into UI states.
+
+Examples:
+
+401
+→ re-authentication
+
+403
+→ forbidden state
+
+409
+→ conflict / already acted
+
+422
+→ validation
+
+429
+→ rate limit
+
+5xx
+→ retryable error
+
+network failure
+→ offline/retry UI
+
+Do not show raw backend stack traces.
+
+============================================================
+DATABASE TRANSACTION RULE
+============================================================
+
+Any operation that changes multiple pieces of business state must be evaluated for transactional consistency.
+
+Especially:
+
+profile completion
+media finalization
+like + quota
+verification + membership
+authentication identity association
+
+Do not assume sequential independent queries are safe.
+
+============================================================
+AUTHORIZATION RULE
+============================================================
+
+Every protected backend resource must answer:
+
+WHO is making this request?
+
+WHAT resource are they accessing?
+
+ARE THEY ALLOWED?
+
+Do not rely on:
+
+hidden frontend buttons
+route guards
+client-side state
+
+for authorization.
+
+============================================================
+PRIVACY RULE
+============================================================
+
+Never allow broad "return the whole profile object" APIs.
+
+Design response DTOs intentionally.
+
+Explicitly inspect for accidental exposure of:
+
+DOB
+college email
+private red flags
+private preferences
+internal moderation data
+account metadata
+
+============================================================
+SECURITY REVIEW AFTER EACH PHASE
+============================================================
+
+For each completed phase ask:
+
+Can another user access this user's resource?
+
+Can the client modify a server-owned value?
+
+Can a request be replayed?
+
+Can a request be duplicated?
+
+Can rate limits be bypassed?
+
+Can an unauthenticated user access it?
+
+Can a blocked user bypass the block?
+
+Can private fields leak?
+
+Can a user escalate privileges?
+
+Document findings and fix phase-relevant issues before continuing.
+
+============================================================
+OBSERVABILITY FROM PHASE 1 ONWARD
+============================================================
+
+Do not postpone all observability to the end.
+
+At minimum, build foundations for:
+
+structured logging
+request ID
+error logging
+latency measurement
+
+Do not log:
+
+OTP
+passwords
+provider secrets
+private messages unnecessarily
+private red flags unnecessarily
+sensitive tokens
+
+As later phases add functionality, add relevant metrics/logging.
+
+============================================================
+DATABASE SEEDING RULE
+============================================================
+
+We may need seed data for development/testing.
+
+Separate:
+
+production data
+development seed data
+test fixtures
+
+Absolutely do NOT allow development profiles to silently appear in production.
+
+Create an explicit seed command/environment model.
+
+============================================================
+NO SILENT FALLBACKS
+============================================================
+
+Extremely important.
+
+Do NOT implement:
+
+real API
+→ if unavailable
+→ use mock data
+
+in production.
+
+This hides failures and makes it impossible to know whether the backend is working.
+
+Allowed:
+
+development environment
+→ explicit test/dev seed data
+
+Production:
+
+real API only.
+
+============================================================
+TEST STRATEGY ACROSS ALL PHASES
+============================================================
+
+At the end of EVERY phase run all appropriate:
+
+typecheck
+lint
+unit tests
+integration tests
+build
+
+And maintain full regression testing.
+
+Do not test only the newly written files.
+
+Use the actual package manager/scripts discovered in the repository.
+
+Do not invent command names without checking package.json.
+
+============================================================
+E2E MILESTONES
+============================================================
+
+After Phase 4:
+
+Auth E2E
+
+After Phase 6:
+
+Auth
+→ college verification
+→ liveness
+
+After Phase 7:
+
+Auth
+→ verification
+→ onboarding
+→ profile
+
+After Phase 8:
+
+Auth
+→ profile
+→ photo upload
+
+After Phase 9:
+
+Auth
+→ profile
+→ Discover
+
+After Phase 10:
+
+Auth
+→ profile
+→ Discover
+→ Like
+→ quota enforcement
+
+Every milestone must be executable against the actual local backend.
+
+============================================================
+GIT / CHANGE MANAGEMENT
+============================================================
+
+Do not create one gigantic unreviewable commit.
+
+At minimum create logical commits per completed phase if Git workflow allows.
+
+Example:
+
+phase-1-backend-foundation
+phase-2-database
+phase-3-config
+phase-4-auth
+...
+
+Before each phase commit:
+
+git status
+typecheck
+lint
+tests
+build
+
+Do not commit:
+
+.env
+secrets
+credentials
+private certificates
+
+============================================================
+DOCUMENTATION FOR EACH PHASE
+============================================================
+
+For each phase create:
+
+docs/production/phase-X/
+
+Include at minimum:
+
+README.md
+IMPLEMENTATION.md
+API.md
+TESTING.md
+SECURITY.md
+MANUAL_SETUP.md
+DONE.md
+
+Use fewer files if the existing documentation system has a better structure, but preserve the information.
+
+============================================================
+MANUAL WORK TRACKING
+============================================================
+
+VERY IMPORTANT.
+
+Throughout Phases 1–10, whenever something requires YOU to manually perform an external setup step, record it.
+
+Examples:
+
+AWS account configuration
+IAM policy creation
+S3 bucket setup
+RDS setup
+Redis/Valkey
+Cognito setup
+Google OAuth credentials
+OAuth redirect URLs
+liveness provider configuration
+domain configuration
+DNS
+email sender verification
+Razorpay configuration only if needed in this phase
+TMDB keys only if needed later
+GitHub Actions secrets
+production environment secrets
+Web application URLs
+CORS origins
+storage policies
+cloud resources
+provider dashboards
+verification/approval steps
+
+Do NOT ask me to perform everything immediately.
+
+Build as much as possible locally first.
+
+Then record exact manual tasks.
+
+============================================================
+MANUAL WORK DOCUMENT
+============================================================
+
+Create/update:
+
+docs/production/phase-1-10/MANUAL_WORK_REQUIRED.md
+
+For every manual task include:
+
+TASK ID
+PHASE
+SERVICE/PROVIDER
+WHY IT IS NEEDED
+WHERE TO DO IT
+WHAT VALUE/CONFIGURATION IS NEEDED
+WHICH ENVIRONMENT
+SECRET OR NON-SECRET
+EXPECTED RESULT
+HOW TO VERIFY
+BLOCKS WHICH PHASE?
+STATUS
+
+Never write actual secret values into documentation.
+
+If a provider dashboard flow has changed, verify the current official documentation before documenting the steps.
+
+============================================================
+MANUAL WORK SHOULD BE SEPARATE FROM CODE WORK
+============================================================
+
+Where possible:
+
+Use local/test/sandbox mode while implementing.
+
+For example:
+
+development database
+development S3 bucket
+provider sandbox
+test OAuth client
+
+Then identify production setup as manual work.
+
+Do not block local development unnecessarily because production credentials are unavailable.
+
+============================================================
+PHASE 1–10 FINAL MANUAL CHECKLIST
+============================================================
+
+When Phase 10 is complete, generate:
+
+PHASE_1_10_MANUAL_WORK_FINAL.md
+
+with three categories:
+
+A. MUST DO BEFORE STAGING
+
+B. MUST DO BEFORE PRODUCTION
+
+C. OPTIONAL / FUTURE
+
+For every item give exact verification instructions.
+
+============================================================
+PRODUCTION MOCK ELIMINATION REPORT
+============================================================
+
+At the end of Phase 10 create:
+
+PHASE_1_10_MOCK_ELIMINATION_REPORT.md
+
+It must answer:
+
+Which mocks existed at Phase 0?
+
+Which were replaced in each phase?
+
+Which local implementations were removed from production paths?
+
+Which mocks remain only for tests?
+
+Which mocks remain intentionally for future functionality?
+
+Which production mock paths are still present?
+
+The final production runtime should contain no mock implementation for functionality covered by Phases 1–10.
+
+============================================================
+PHASE COMPLETION MATRIX
+============================================================
+
+Create:
+
+PHASE_1_10_COMPLETION_MATRIX.md
+
+Columns:
+
+Phase
+Backend
+Database
+API
+Frontend
+Tests
+Security
+Mocks Removed
+Docs
+Manual Setup
+Status
+Blocking Issue
+
+Use:
+
+NOT STARTED
+IN PROGRESS
+BLOCKED
+COMPLETE
+
+Do not use vague statuses such as:
+
+mostly done
+almost done
+basically complete
+
+============================================================
+FINAL CROSS-PHASE REGRESSION
+============================================================
+
+After Phase 10, run the complete flow:
+
+Landing
+→ authentication
+→ college verification
+→ liveness
+→ onboarding
+→ profile
+→ photos
+→ Discover
+→ filters
+→ pass
+→ like
+→ quota
+
+Test:
+
+new user
+returning user
+invalid user
+unauthorized access
+expired session
+verification failure
+onboarding interruption
+photo failure
+Discover empty state
+quota exhausted
+network failure
+retry
+reload
+browser reopen
+
+Ensure earlier functionality wasn't broken by later phases.
+
+============================================================
+FINAL PRODUCTION CODE AUDIT
+============================================================
+
+At the end of Phase 10 perform another full repository audit.
+
+Search for:
+
+Mock
+Local\*
+mock
+fake
+simulation
+simulated
+hardcoded profiles
+hardcoded users
+hardcoded quota
+localStorage
+sessionStorage
+demo
+placeholder
+TODO
+FIXME
+Base44
+base44
+
+Also inspect:
+
+frontend services
+backend modules
+API calls
+state
+routes
+types
+environment variables
+database
+test directories
+
+Compare against Phase 0.
+
+Generate:
+
+PHASE_1_10_FINAL_GAP_REPORT.md
+
+============================================================
+FINAL "WHAT IS STILL MISSING" AUDIT
+============================================================
+
+This is mandatory.
+
+At the end, DO NOT pretend the product is complete.
+
+Explicitly identify everything that is intentionally left for:
+
+Phase 11+
+or
+manual setup
+or
+provider approval
+or
+future product work
+
+For example, likely later domains may include:
+
+matching
+Matches screen backend
+Duo
+WebSockets
+chat
+Music Room
+Movie Room
+Games
+Questions
+First Hangout
+Campus Room
+Shared Moments
+notifications
+payments
+moderation
+admin
+observability expansion
+production deployment
+
+But determine the actual list from Phase 0 and implementation reality.
+
+============================================================
+FINAL RESPONSE AFTER PHASE 10
+============================================================
+
+After completing all ten phases, provide a clear final report containing:
+
+1. PHASE 1 STATUS
+2. PHASE 2 STATUS
+3. PHASE 3 STATUS
+4. PHASE 4 STATUS
+5. PHASE 5 STATUS
+6. PHASE 6 STATUS
+7. PHASE 7 STATUS
+8. PHASE 8 STATUS
+9. PHASE 9 STATUS
+10. PHASE 10 STATUS
+
+Then:
+
+TOTAL FILES ADDED
+TOTAL FILES MODIFIED
+TOTAL FILES REMOVED
+DATABASE TABLES/MODELS
+MIGRATIONS
+API ENDPOINTS
+FRONTEND SERVICES REPLACED
+MOCK IMPLEMENTATIONS REMOVED
+LOCAL PRODUCTION IMPLEMENTATIONS REMOVED
+TESTS ADDED
+E2E FLOWS ADDED
+
+Then provide:
+
+PRODUCTION-READY COMPLETED
+PARTIALLY COMPLETE
+BLOCKED
+MANUAL WORK REQUIRED
+PHASE 11+ REMAINING
+
+============================================================
+IMPORTANT — DO NOT HIDE BLOCKERS
+============================================================
+
+If you cannot complete a phase because a required external provider needs:
+
+- account creation
+- domain verification
+- billing activation
+- organization verification
+- API approval
+- DNS
+- credentials
+
+do NOT fake it.
+
+Do NOT replace it with a silent mock and mark complete.
+
+Instead:
+
+1. Implement everything possible locally.
+2. Create a clearly isolated provider adapter.
+3. Provide a development/test path where legitimately supported.
+4. Mark production integration BLOCKED or PARTIALLY COMPLETE.
+5. Record exact manual work.
+6. Explain the verification step required.
+
+============================================================
+IMPORTANT — NO FAKE PRODUCTION COMPLETENESS
+============================================================
+
+Do not add comments like:
+
+// production implementation later
+
+and call the feature complete.
+
+Do not create empty providers.
+
+Do not create controllers that return fake success.
+
+Do not create endpoints that return placeholder arrays.
+
+Do not create fake payment success.
+
+Do not create fake authentication success.
+
+Do not create fake liveness success.
+
+Do not create fake Discover profiles.
+
+Do not create browser-generated IDs for server-owned entities as a substitute for backend persistence.
+
+============================================================
+IMPORTANT — PRODUCTION QUALITY
+============================================================
+
+All actual implementations must be production-minded.
+
+That means:
+
+typed DTOs
+proper validation
+authorization
+transactions
+idempotency where necessary
+rate limits
+logging
+error handling
+secure secrets
+database constraints
+tests
+documentation
+observability foundations
+clear module boundaries
+
+Do not use:
+
+any
+
+as a shortcut.
+
+Do not disable TypeScript strictness to make code compile.
+
+Do not silence lint/type errors without understanding them.
+
+============================================================
+IMPORTANT — CURRENT FRONTEND ARCHITECTURE
+============================================================
+
+The current repository already contains abstractions and implementations along the lines of:
+
+AuthService
+LocalAuthService
+OtpService
+MockOtpService
+LivenessService
+MockLivenessService
+ProfileRepository
+LocalProfileRepository
+PhotoStore
+LocalPhotoStore
+CollegeVerificationService
+DomainCollegeVerificationService
+DuoSync
+LocalDuoSync
+DuoPartnerService
+MockDuoPartnerService
+MusicService
+MockMusicService
+MovieService
+MockMovieService
+
+Do NOT assume these exact files still have the same implementation.
+
+Inspect the current repository.
+
+When an abstraction is sound, preserve it and replace the implementation.
+
+When an abstraction is flawed, document why and replace it carefully.
+
+============================================================
+IMPORTANT — DO NOT REWRITE THE WHOLE FRONTEND
+============================================================
+
+The frontend is already designed and working.
+
+Do not perform an unnecessary frontend rewrite.
+
+The objective is:
+
+CURRENT UI
+
+- CURRENT UX
+- CURRENT service architecture
+  ↓
+  REAL API / backend
+
+not:
+
+CURRENT UI
+↓
+complete frontend rewrite
+
+============================================================
+MANUAL WORK AT THE END
+============================================================
+
+At the completion of Phase 10, I will perform the manual setup tasks you identify.
+
+Therefore, produce a very explicit final manual-work report.
+
+Separate:
+
+LOCAL TASKS I CAN DO NOW
+
+STAGING TASKS
+
+PRODUCTION TASKS
+
+PROVIDER DASHBOARD TASKS
+
+DNS / DOMAIN TASKS
+
+SECURITY / SECRETS TASKS
+
+ACCOUNT / BILLING / APPROVAL TASKS
+
+For each tell me exactly:
+
+WHAT
+WHERE
+WHY
+HOW
+EXPECTED RESULT
+HOW TO VERIFY
+
+Do not assume I know cloud infrastructure.
+
+============================================================
+FINAL STOP CONDITION
+============================================================
+
+Once Phase 10 passes all gates:
+
+STOP.
+
+Do not automatically start Phase 11.
+
+Do not start matching/Duo/payment implementation yet.
+
+Provide the final reports.
+
+Wait for the next explicit phase instruction.
+
+============================================================
+ULTIMATE GOAL
+============================================================
+
+The purpose of this entire exercise is NOT to produce a huge amount of backend code.
+
+The purpose is to progressively transform Campus Crush from:
+
+mock frontend prototype
+
+into:
+
+real application architecture
+
+where:
+
+Frontend
+↓
+typed API/service boundary
+↓
+production backend
+↓
+database / cache / storage / provider
+↓
+real persistent state
+
+and where the user-facing application is progressively freed from:
+
+mock data
+local repositories
+simulated responses
+fake authentication
+fake verification
+fake profile state
+fake photos
+fake discovery data
+fake quota logic
+
+without breaking the existing product.
+
+Every completed phase must leave the system in a better, more real, more testable, and more production-ready state than before.
+
+AUDIT.
+PLAN.
+IMPLEMENT.
+TEST.
+INTEGRATE.
+REMOVE MOCK.
+REGRESSION TEST.
+SECURITY REVIEW.
+DOCUMENT.
+GATE.
+THEN MOVE TO THE NEXT PHASE.
+
+# DO NOT SKIP THE GATES.
+
+# END
+
+You are now the Principal Software Architect, Backend Architect, Full-Stack Engineer, Realtime Systems Engineer, Database Architect, Security Engineer, QA Lead, Product Engineer, DevOps Engineer, and Production Reliability Engineer for the Campus Crush project.
+
+============================================================
+PHASE 11 → PHASE 20
+FULL PRODUCTION IMPLEMENTATION PROGRAM
+============================================================
+
+You must now take the CURRENT Campus Crush system through:
+
+PHASE 11 — Matching
+PHASE 12 — Matches
+PHASE 13 — Duo Foundation + Realtime
+PHASE 14 — Duo Chat
+PHASE 15 — Duo Rooms / Activities
+PHASE 16 — Shared Moments
+PHASE 17 — Notifications
+PHASE 18 — Plans / Payments / Entitlements
+PHASE 19 — Safety / Moderation / Account Controls
+PHASE 20 — Admin / Operations
+
+The objective is NOT merely to add backend APIs.
+
+The objective is to make the entire frontend + backend system genuinely functional, persistent, secure, realtime where appropriate, testable, observable, and production-grade.
+
+============================================================
+THE MOST IMPORTANT RULE
+============================================================
+
+DO NOT blindly assume that the existing implementation is correct.
+
+PHASE 11 AND PHASE 12 HAVE BEEN IMPLEMENTED BY ANOTHER DEVELOPER.
+
+You MUST audit them first.
+
+Determine whether they are:
+
+COMPLETE
+PARTIALLY COMPLETE
+INCORRECT
+MOCKED
+LOCAL-ONLY
+FRONTEND-ONLY
+BACKEND-INCOMPLETE
+SECURITY-INCOMPLETE
+TEST-INCOMPLETE
+PRODUCTION-READY
+
+If Phase 11 or Phase 12 is incomplete:
+
+FIX IT.
+
+If the architecture is weak:
+
+IMPROVE IT.
+
+If APIs do not match the frontend:
+
+FIX THEM.
+
+If database constraints are missing:
+
+ADD THEM.
+
+If business rules are implemented only on the frontend:
+
+MOVE the authoritative enforcement to the backend.
+
+If tests are missing:
+
+ADD THEM.
+
+Do not preserve broken work just because someone else wrote it.
+
+============================================================
+PHASE 0 + PHASE 1–10 ARE THE SOURCE OF TRUTH
+============================================================
+
+Before modifying anything:
+
+READ THE EXISTING PHASE 0 AUDIT DOCUMENTATION.
+
+Also read all documentation created during Phases 1–10.
+
+Find the actual directories automatically.
+
+At minimum inspect documents corresponding to:
+
+- Phase 0 reconnaissance
+- repository inventory
+- page/route coverage
+- feature coverage
+- mock/stale audit
+- service adapter audit
+- database blueprint
+- API coverage
+- realtime coverage
+- external integrations
+- authentication audit
+- security audit
+- media audit
+- payments audit
+- notification audit
+- testing audit
+- infrastructure audit
+- environment audit
+- gap analysis
+- phased roadmap
+- master traceability matrix
+- Phase 1–10 completion matrix
+- Phase 1–10 mock elimination report
+- Phase 1–10 final gap report
+- manual work documentation
+
+Do not assume filenames.
+
+Find the actual files.
+
+Read the relevant content before implementation.
+
+============================================================
+CURRENT REPOSITORY TRUTH TAKES PRIORITY
+============================================================
+
+After reading the documentation:
+
+Compare the documentation to the CURRENT repository.
+
+The repository may have changed since the previous phase.
+
+If documentation and code disagree:
+
+DO NOT blindly trust the documentation.
+
+Audit the actual code.
+
+Create/update:
+
+docs/production-audit/phase-11-20/PHASE_11_20_BASELINE.md
+
+with:
+
+- current git status
+- current architecture
+- changes since Phase 1–10
+- Phase 11 status
+- Phase 12 status
+- newly discovered issues
+- stale Phase 1–10 findings if any
+- blockers
+- recommended corrections
+
+============================================================
+NO GIANT ONE-SHOT IMPLEMENTATION
+============================================================
+
+You MUST proceed iteratively.
+
+DO NOT:
+
+read everything
+→ generate 20,000 lines of code
+→ claim completion.
+
+Instead:
+
+AUDIT
+→ PLAN
+→ IMPLEMENT ONE PHASE
+→ TEST
+→ INTEGRATE
+→ REMOVE MOCKS FOR THAT DOMAIN
+→ REGRESSION TEST
+→ SECURITY REVIEW
+→ DOCUMENT
+→ PHASE GATE
+→ NEXT PHASE
+
+You must not move forward until the previous phase passes its gate.
+
+============================================================
+PHASE GATE REQUIREMENT
+============================================================
+
+A phase may be marked COMPLETE only when:
+
+1. Backend implementation exists.
+2. Database persistence is correct.
+3. API contract is defined.
+4. Frontend integration is real.
+5. Realtime behavior exists where required.
+6. Authentication is enforced.
+7. Authorization is enforced.
+8. Validation exists.
+9. Error states exist.
+10. Loading states exist.
+11. Empty states exist.
+12. Retry/reconnect behavior exists where relevant.
+13. Race conditions have been considered.
+14. Idempotency exists where relevant.
+15. Automated tests exist.
+16. Regression tests pass.
+17. Security review passes.
+18. Relevant production mocks/local implementations are removed from the production path.
+19. Documentation exists.
+20. Manual setup requirements are documented.
+21. No critical TODO/FIXME remains for the phase.
+22. Build/typecheck/lint/test all pass.
+
+If one of these is missing:
+
+DO NOT mark COMPLETE.
+
+============================================================
+LOCKED CAMPUS CRUSH PRODUCT PRINCIPLES
+============================================================
+
+Do not reintroduce:
+
+Explore
+Messages as a bottom-nav tab
+compatibility percentages
+relationship scores
+XP
+coins
+streaks
+leaderboards
+public people directory
+public searchable profiles
+fake AI matching
+fake user counts
+fake testimonials
+fake social proof
+
+Current navigation:
+
+Discover
+Matches
+Profile
+
+Duo is entered after a mutual match.
+
+Product loop:
+
+Discover
+→ Like
+→ Match
+→ Duo
+→ do something together
+→ shared moment
+→ conversation
+→ return to Duo / Discover
+
+Red Flags remain PRIVATE.
+
+Everyone is discoverable to everyone unless excluded by legitimate:
+
+block
+privacy
+account state
+already acted upon
+college membership
+moderation
+availability
+business rules
+
+Do not invent new core product concepts without documenting the reason.
+
+============================================================
+CREATIVE / PRODUCT IMPROVEMENT AUTHORITY
+============================================================
+
+You are allowed to improve the implementation beyond the explicit requirements.
+
+You may improve:
+
+frontend UX
+backend architecture
+API ergonomics
+database indexing
+realtime behavior
+loading states
+error states
+accessibility
+performance
+security
+animations
+component architecture
+service abstractions
+responsive behavior
+copy where technically/product-wise appropriate
+observability
+developer experience
+
+You may research:
+
+- modern social products
+- modern dating products
+- realtime collaboration applications
+- modern messaging products
+- premium consumer apps
+- modern payment flows
+- current UI/UX patterns
+- accessibility patterns
+- realtime architecture
+- API design patterns
+- security practices
+
+You may browse the internet.
+
+Prefer:
+
+official documentation
+well-maintained open-source projects
+current product documentation
+reputable engineering references
+
+You may use other applications as inspiration.
+
+DO NOT copy proprietary source code, branding, content, or protected assets.
+
+The goal is:
+
+INSPIRED BY BEST PRACTICES
+
+NOT:
+
+COPYING ANOTHER PRODUCT.
+
+============================================================
+GLOBAL MOCK REMOVAL REQUIREMENT
+============================================================
+
+Continue the mock-removal process from Phase 1–10.
+
+After every phase search for:
+
+Mock
+mock
+Local\*
+localStorage
+sessionStorage
+fake
+dummy
+simulation
+simulated
+hardcoded
+sample
+placeholder
+demo
+setTimeout
+Math.random
+artificial delay
+fake partner
+fake response
+fixture
+seed
+
+Classify each occurrence as:
+
+TEST-ONLY
+LEGITIMATE STATIC CONTENT
+DEVELOPMENT-ONLY
+PRODUCTION RUNTIME MOCK
+STALE
+DEAD CODE
+UNKNOWN
+
+Never delete legitimate test fixtures.
+
+But:
+
+NO production runtime mock should remain for a feature that has now been implemented for real.
+
+============================================================
+PHASE 11 — MATCHING
+============================================================
+
+GOAL:
+
+Make the Like → mutual Like → Match lifecycle production-grade.
+
+============================================================
+FIRST TASK: AUDIT EXISTING IMPLEMENTATION
+============================================================
+
+The previous developer implemented Phase 11.
+
+Do not assume it is correct.
+
+Trace:
+
+Discover
+→ Like
+→ backend
+→ persistence
+→ mutual Like detection
+→ Match creation
+→ frontend state
+→ Match Moment
+→ Duo creation boundary
+
+Identify:
+
+controllers
+services
+repositories
+database schema
+transactions
+events
+frontend services
+mock logic
+local storage
+tests
+
+============================================================
+MATCHING BUSINESS RULES
+============================================================
+
+Verify actual product rules from Phase 0.
+
+At minimum evaluate:
+
+A likes B
+B likes A
+→ exactly one Match
+
+Prevent:
+
+duplicate Match
+duplicate Duo creation
+duplicate notifications
+duplicate Match Moment events
+
+Determine correct behavior when:
+
+A likes B twice
+B likes A after A blocked B
+user unmatches
+user deletes account
+user becomes restricted
+user becomes unavailable
+
+============================================================
+TRANSACTIONAL CONSISTENCY
+============================================================
+
+A mutual Like operation must be race-safe.
+
+Consider:
+
+A likes B simultaneously with B liking A.
+
+The implementation must not produce:
+
+two Match rows
+two Duos
+two Match Moments
+two duplicate notification events
+
+Use database transactions and constraints.
+
+Use unique constraints wherever appropriate.
+
+============================================================
+IDEMPOTENCY
+============================================================
+
+Network retries must not produce duplicate state.
+
+A repeated like request must behave safely.
+
+Repeated match-generation logic must behave safely.
+
+Use idempotency keys or deterministic uniqueness where appropriate.
+
+============================================================
+MATCH ENTITY
+============================================================
+
+Audit/create the appropriate fields.
+
+Potential concepts:
+
+matchId
+userA
+userB
+createdAt
+status
+unmatchedAt
+unmatchedBy
+metadata/version where justified
+
+Do not blindly use this exact structure.
+
+Derive it from actual requirements.
+
+============================================================
+MATCH STATE MACHINE
+============================================================
+
+Explicitly define allowed states.
+
+For example:
+
+ACTIVE
+UNMATCHED
+BLOCKED
+DELETED
+
+Only use states actually necessary.
+
+Do not make state transitions ambiguous.
+
+============================================================
+DUO CREATION
+============================================================
+
+When a Match becomes active:
+
+create or retrieve exactly one Duo.
+
+This must be safe under concurrent requests.
+
+============================================================
+FRONTEND
+============================================================
+
+Verify:
+
+Like response
+→ Match response
+
+works correctly.
+
+Make sure Match Moment does not depend on local mock state.
+
+============================================================
+PHASE 11 TESTING
+============================================================
+
+Test:
+
+Like A → B
+Like B → A
+mutual match
+duplicate like
+duplicate match
+concurrent mutual likes
+retry
+blocked user
+deleted user
+unmatched user
+unauthorized request
+cross-user access
+transaction rollback
+Duo creation race
+
+Write unit tests.
+
+Write database integration tests.
+
+Write API tests.
+
+Write E2E match flow.
+
+============================================================
+PHASE 11 GATE
+============================================================
+
+Do not continue unless:
+
+Match creation is server-authoritative
+
+- transaction-safe
+- idempotent
+- persisted
+- frontend-connected
+- tested
+- mock-free in production path.
+
+============================================================
+PHASE 12 — MATCHES
+============================================================
+
+GOAL:
+
+Make the Matches screen completely real.
+
+The previous developer also implemented this phase.
+
+Audit it independently.
+
+============================================================
+MATCHES SECTIONS
+============================================================
+
+Current product model:
+
+New Matches
+Active Duos
+Conversations
+Past Matches
+
+Verify actual frontend.
+
+Do not redesign unnecessarily.
+
+============================================================
+DATA SOURCES
+============================================================
+
+Trace every card.
+
+Determine whether it comes from:
+
+mock data
+hardcoded arrays
+local state
+localStorage
+server
+partial server
+mixed source
+
+Any mixed source must be investigated.
+
+The production page should have ONE authoritative backend source for persistent domain data.
+
+============================================================
+API
+============================================================
+
+Design/verify APIs for:
+
+list matches
+retrieve match
+list active Duos
+list conversations/preview data
+list past matches
+
+Use pagination where required.
+
+Do not return giant datasets unnecessarily.
+
+============================================================
+AUTHORIZATION
+============================================================
+
+User A must not retrieve:
+
+User B's matches
+User B's Duo
+User B's private match information
+
+unless explicitly authorized by the domain relationship.
+
+============================================================
+UNMATCH
+============================================================
+
+Implement/verify:
+
+unmatch
+confirmation
+state transition
+Duo consequences
+conversation consequences
+shared moment consequences
+
+Document retention policy.
+
+Do not automatically destroy historical data without a clear policy.
+
+============================================================
+BLOCK
+============================================================
+
+If blocking exists by this phase:
+
+ensure blocked relationships immediately respect discovery/match rules.
+
+============================================================
+EMPTY STATES
+============================================================
+
+Verify:
+
+no matches
+no active Duos
+no conversations
+no past matches
+new account
+
+Each should render correctly.
+
+============================================================
+LOADING / ERROR
+============================================================
+
+Add:
+
+initial loading
+pagination loading
+network failure
+retry
+partial failure if applicable
+
+============================================================
+PHASE 12 TESTING
+============================================================
+
+Test:
+
+new match appears
+match persists after reload
+match disappears/changes after unmatch according to policy
+blocked user
+pagination
+duplicate results
+unauthorized access
+empty states
+network retry
+session expiration
+
+============================================================
+PHASE 12 GATE
+============================================================
+
+The Matches screen is completely server-backed.
+
+No mock match cards.
+
+No mock conversations.
+
+No hardcoded match state.
+
+No local-only authoritative state.
+
+============================================================
+PHASE 13 — DUO FOUNDATION + REALTIME
+============================================================
+
+GOAL:
+
+Turn Duo into a real shared realtime space.
+
+============================================================
+DUO MODEL
+============================================================
+
+Potential entities:
+
+Duo
+DuoMember
+DuoRoom
+DuoSession
+DuoPresence
+DuoEvent
+
+Audit Phase 0/1–10 schema before creating duplicates.
+
+============================================================
+REALTIME STACK
+============================================================
+
+Use the production realtime architecture established in earlier phases or approved by the audit.
+
+Likely:
+
+NestJS WebSocket Gateway
+
+- Socket.IO
+
+But verify the actual repository before implementation.
+
+============================================================
+REALTIME AUTHENTICATION
+============================================================
+
+A WebSocket connection must authenticate.
+
+Do not allow:
+
+anonymous Duo access
+arbitrary Duo ID access
+cross-user subscription
+
+The server must verify:
+
+authenticated user
+
+- Duo membership
+- Duo status
+
+before joining a realtime room.
+
+============================================================
+PRESENCE
+============================================================
+
+Implement:
+
+online
+offline
+last seen where product allows
+connected
+disconnected
+reconnecting
+
+Do not overpromise exact presence semantics.
+
+Use explicit states.
+
+============================================================
+RECONNECT
+============================================================
+
+Handle:
+
+connection loss
+reconnect
+duplicate connection
+stale connection
+browser sleep
+mobile background behavior
+server restart
+
+The client should recover gracefully.
+
+============================================================
+DUO STATE AUTHORITY
+============================================================
+
+The server owns authoritative shared state.
+
+The browser may optimistically render.
+
+But final state comes from the server.
+
+============================================================
+DUO SECURITY
+============================================================
+
+Verify Duo membership for EVERY protected action.
+
+Do not trust:
+
+duoId
+userId
+partnerId
+
+provided by the frontend.
+
+Determine the authenticated user from the session.
+
+============================================================
+PHASE 13 TESTING
+============================================================
+
+Test:
+
+connect
+disconnect
+reconnect
+unauthenticated socket
+wrong Duo
+valid Duo
+presence
+multiple simultaneous connections
+server restart
+duplicate event
+event ordering
+authorization
+
+============================================================
+PHASE 13 GATE
+============================================================
+
+Real Duo exists.
+
+Realtime exists.
+
+Membership is enforced.
+
+Reconnect works.
+
+Server is authoritative.
+
+============================================================
+PHASE 14 — DUO CHAT
+============================================================
+
+GOAL:
+
+Replace all simulated/local Duo conversation behavior with real persistent messaging.
+
+============================================================
+MESSAGE MODEL
+============================================================
+
+Implement/verify a production message entity with fields needed for:
+
+message identity
+Duo
+sender
+content
+message type
+createdAt
+editedAt if supported
+deletedAt if supported
+delivery/read state where supported
+client-generated idempotency key
+
+Do not overstore data unnecessarily.
+
+============================================================
+MESSAGE FLOW
+============================================================
+
+Client:
+
+send message
+→ WebSocket/API
+→ authenticate
+→ authorize Duo membership
+→ validate
+→ persist
+→ publish event
+→ recipients receive
+→ acknowledgement
+
+The database remains authoritative.
+
+============================================================
+IDEMPOTENCY
+============================================================
+
+VERY IMPORTANT.
+
+Client can retry after a network timeout.
+
+The server must recognize duplicate client message IDs.
+
+Never create duplicate messages because of a retry.
+
+============================================================
+ORDERING
+============================================================
+
+Define ordering behavior.
+
+Use server timestamps/sequence values where appropriate.
+
+Do not assume client clocks are authoritative.
+
+============================================================
+TYPING
+============================================================
+
+Typing indicators may be ephemeral.
+
+Do not unnecessarily persist every typing event.
+
+Implement proper throttling/debouncing.
+
+============================================================
+READ RECEIPTS
+============================================================
+
+Implement only if supported by the existing UX.
+
+Keep ephemeral events separate from persistent message state where appropriate.
+
+============================================================
+MESSAGE RETENTION / DELETION
+============================================================
+
+Define:
+
+edit policy
+delete policy
+retention
+unmatch behavior
+block behavior
+account deletion behavior
+
+Do not improvise silently.
+
+Document decisions.
+
+============================================================
+FRONTEND
+============================================================
+
+Replace:
+
+MockDuoPartnerService
+local mock conversation
+simulated response engine
+local-only messages
+
+where applicable.
+
+Use the existing Duo abstractions when sound.
+
+============================================================
+PHASE 14 TESTING
+============================================================
+
+Test:
+
+send
+receive
+retry
+duplicate
+out-of-order delivery
+typing
+read
+reconnect
+offline
+message history
+pagination
+unauthorized Duo
+blocked relationship
+deleted account
+server failure
+
+Also perform E2E two-user simulation.
+
+Use two authenticated test users.
+
+============================================================
+PHASE 14 GATE
+============================================================
+
+Real message persistence works.
+
+Realtime works.
+
+Duplicate messages are prevented.
+
+History survives reload.
+
+No production simulated partner remains.
+
+============================================================
+PHASE 15 — DUO ROOMS / ACTIVITIES
+============================================================
+
+GOAL:
+
+Productionize all Duo activities.
+
+Required rooms:
+
+Music Room
+Movie Room
+Games Room
+Questions
+First Hangout
+Campus
+
+============================================================
+CORE ACTIVITY STATE MACHINE
+============================================================
+
+Use server-authoritative states where both participants interact.
+
+Canonical conceptual pattern:
+
+SELECT
+→ LOCK
+→ COUNTDOWN
+→ REVEAL
+→ REACTION
+→ SHARED MOMENT
+
+Do not leave shared activity state solely inside React state.
+
+============================================================
+ACTIVITY ARCHITECTURE
+============================================================
+
+Create/verify:
+
+ActivityDefinition
+DuoActivitySession
+ActivityParticipantState
+ActivityEvent
+
+Do not create excessive tables if simpler architecture is appropriate.
+
+============================================================
+ACTIVITY INVITATIONS
+============================================================
+
+Support:
+
+invite
+join
+later/decline where UI supports it
+expiration
+duplicate invitation
+already active session
+
+============================================================
+GAME / ACTIVITY AUTHORITY
+============================================================
+
+The server must determine:
+
+who selected
+when selection locked
+when countdown starts
+when reveal occurs
+what result is final
+
+Do not trust frontend "revealed" state.
+
+============================================================
+15.1 MUSIC ROOM
+============================================================
+
+Audit existing:
+
+MusicService
+MockMusicService
+audio player
+queue
+sync logic
+metadata
+current track
+reactions
+
+Production must separate:
+
+music metadata
+
+from:
+
+actual playback rights.
+
+Research the current provider's official API and commercial usage/licensing restrictions before choosing the final implementation.
+
+Do not implement a legally/technically invalid streaming architecture just because the prototype simulates playback.
+
+Possible production functionality:
+
+search
+select
+shared selection
+queue
+play/pause synchronized state where legally supported
+position
+reactions
+shared moment
+
+============================================================
+15.2 MOVIE ROOM
+============================================================
+
+Audit:
+
+MovieService
+MockMovieService
+TMDB or other provider
+search
+posters
+selection
+metadata
+playback
+
+Separate:
+
+movie metadata/discovery
+
+from:
+
+actual licensed streaming.
+
+Do not claim watch-together streaming exists unless the product actually has a legitimate playback source.
+
+============================================================
+15.3 GAMES ROOM
+============================================================
+
+Current social games include:
+
+This or That
+Two Truths
+Guess Me
+Would You Rather
+
+Do NOT convert them into an arcade.
+
+Do NOT add:
+
+XP
+leaderboards
+coins
+competitive ranking
+
+The point is social connection.
+
+Implement persistent activity sessions and server-authoritative results.
+
+============================================================
+15.4 QUESTIONS ROOM
+============================================================
+
+Implement:
+
+question
+both participate
+lock
+countdown if appropriate
+reveal
+reaction
+conversation starter
+shared moment
+
+============================================================
+15.5 FIRST HANGOUT ROOM
+============================================================
+
+Implement:
+
+where
+mood
+when
+
+Participants can choose independently.
+
+Then:
+
+lock
+reveal
+shared result
+
+Store the meaningful result.
+
+============================================================
+15.6 CAMPUS ROOM
+============================================================
+
+Implement the actual campus activity functionality found in the frontend.
+
+Audit current components before redesigning.
+
+Potential:
+
+Campus Bingo
+Campus Memories
+campus prompts
+
+Persist meaningful outcomes.
+
+============================================================
+ACTIVITY VALIDATION
+============================================================
+
+Server must validate:
+
+participant identity
+Duo membership
+session existence
+allowed activity
+valid choice
+correct state
+valid transition
+
+Reject invalid state transitions.
+
+============================================================
+ACTIVITY TESTING
+============================================================
+
+For EVERY room test:
+
+create
+invite
+join
+selection
+duplicate selection
+lock
+countdown
+reconnect
+reveal
+reaction
+completion
+abandonment
+timeout
+invalid transition
+cross-user attack
+duplicate event
+
+Use two-user integration/E2E simulations.
+
+============================================================
+PHASE 15 GATE
+============================================================
+
+Every implemented room is real.
+
+No production fake partner.
+
+No production local activity state as authority.
+
+No simulated random result.
+
+============================================================
+PHASE 16 — SHARED MOMENTS
+============================================================
+
+GOAL:
+
+Make shared moments persistent and meaningful.
+
+============================================================
+EVENT SOURCES
+============================================================
+
+Audit every actual activity capable of generating:
+
+Shared Moment
+
+Potentially:
+
+song shared
+movie selected
+game result
+question revealed
+hangout created
+campus memory
+other meaningful Duo interactions
+
+Do not generate a moment for every trivial UI event.
+
+============================================================
+MODEL
+============================================================
+
+Design/verify:
+
+SharedMoment
+Duo
+participants
+type
+payload
+createdAt
+visibility
+source event
+
+Payload should be structured.
+
+Avoid storing only arbitrary UI text if data can be modeled.
+
+============================================================
+EVENT IDEMPOTENCY
+============================================================
+
+One activity completion should produce one shared moment.
+
+Retries must not duplicate it.
+
+============================================================
+PRIVACY
+============================================================
+
+Shared moments are private to the Duo unless product explicitly says otherwise.
+
+Do not expose Duo moments publicly.
+
+============================================================
+TIMELINE
+============================================================
+
+Return moments in stable chronological order.
+
+Support pagination if necessary.
+
+Handle deleted/hidden moments according to policy.
+
+============================================================
+FRONTEND
+============================================================
+
+Replace mock moments.
+
+The Duo Moments screen should load from backend.
+
+Reload must preserve state.
+
+============================================================
+TESTING
+============================================================
+
+Test:
+
+moment creation
+duplicate prevention
+pagination
+ordering
+privacy
+Duo membership
+deleted account behavior
+unmatch policy
+reload persistence
+
+============================================================
+PHASE 16 GATE
+============================================================
+
+Shared Moments are persistent.
+
+No fake timeline.
+
+No duplicate moments.
+
+Privacy enforced.
+
+============================================================
+PHASE 17 — NOTIFICATIONS
+============================================================
+
+GOAL:
+
+Create a complete notification system.
+
+============================================================
+NOTIFICATION TYPES
+============================================================
+
+At minimum audit support for:
+
+new match
+new message
+Duo invite
+activity invitation
+activity completion
+payment/subscription
+security/account events
+
+Use only notifications that the actual product needs.
+
+============================================================
+ARCHITECTURE
+============================================================
+
+Create/verify:
+
+Notification
+NotificationPreference
+PushSubscription where required
+
+Use domain events rather than embedding notification logic everywhere.
+
+For example:
+
+MATCH_CREATED
+→ notification handler
+
+MESSAGE_CREATED
+→ notification handler
+
+ACTIVITY_INVITED
+→ notification handler
+
+============================================================
+IN-APP NOTIFICATIONS
+============================================================
+
+Implement:
+
+list
+read/unread
+mark read
+mark all read
+pagination
+badge count
+
+============================================================
+EMAIL / PUSH
+============================================================
+
+Use the production provider architecture established earlier.
+
+Email may be appropriate for:
+
+verification
+security
+payment
+account notices
+
+Realtime/in-app for:
+
+match
+message
+Duo activity
+
+Push should be implemented where supported by current product distribution.
+
+Do not create a dependency on future native apps unless necessary now.
+
+============================================================
+PREFERENCES
+============================================================
+
+Allow notification preferences where the UI supports them.
+
+Different notification categories may need different preferences.
+
+============================================================
+DEDUPLICATION
+============================================================
+
+A single event should not generate duplicate notifications due to retries.
+
+============================================================
+PHASE 17 TESTING
+============================================================
+
+Test:
+
+notification creation
+deduplication
+read
+mark all
+pagination
+preferences
+event failure
+email failure
+push failure
+retry
+unauthorized access
+
+============================================================
+PHASE 17 GATE
+============================================================
+
+No fake notification feed.
+
+Notifications are server-generated.
+
+Unread state persists.
+
+Failures do not break core product flows.
+
+============================================================
+PHASE 18 — PLANS / PAYMENTS / ENTITLEMENTS
+============================================================
+
+GOAL:
+
+Make monetization production-grade.
+
+============================================================
+CURRENT PLANS
+============================================================
+
+Verify current product values against Phase 0/1–10 and frontend.
+
+Current intended:
+
+FREE
+7 likes/week
+
+CRUSH+
+₹29/week
+25 likes/week
+
+CRUSH+ MONTHLY
+₹99/month
+100 likes/month
+
+Do not assume these values if the current repository changed them.
+
+============================================================
+CRITICAL ARCHITECTURE
+============================================================
+
+Separate:
+
+Plan
+Payment
+Subscription
+Entitlement
+Quota
+
+Do not equate:
+
+payment success
+
+with:
+
+frontend says subscribed.
+
+============================================================
+RAZORPAY / PAYMENT PROVIDER
+============================================================
+
+Research the CURRENT official provider documentation before implementing.
+
+Implement proper:
+
+order creation
+payment initiation
+payment verification
+signature verification
+webhook verification
+payment persistence
+subscription/plan state
+entitlement activation
+entitlement expiration
+refund handling
+failed payment handling
+
+Never trust frontend-only payment success.
+
+============================================================
+WEBHOOKS
+============================================================
+
+Webhook processing must be:
+
+authenticated/verified
+idempotent
+retry-safe
+transaction-aware
+
+A duplicated webhook must not grant duplicate entitlement.
+
+============================================================
+ENTITLEMENTS
+============================================================
+
+Backend determines:
+
+current plan
+remaining quota
+active entitlement
+expiration
+period
+
+Frontend only displays server state.
+
+============================================================
+QUOTA
+============================================================
+
+Likes are authoritative server state.
+
+Pass:
+does not consume quota.
+
+View:
+does not consume quota.
+
+Like:
+consumes quota.
+
+Protect against race conditions.
+
+============================================================
+PAYMENT SECURITY
+============================================================
+
+Test:
+
+frontend tampering
+fake payment response
+duplicate payment callback
+duplicate webhook
+expired subscription
+refund
+failed renewal
+invalid signature
+
+============================================================
+PAYMENT UI
+============================================================
+
+Connect existing plan UI to real state.
+
+Handle:
+
+processing
+success
+failure
+pending
+already subscribed
+expired
+cancelled
+network failure
+
+Do not redesign unless necessary for usability/correctness.
+
+============================================================
+PHASE 18 TESTING
+============================================================
+
+Create sandbox/test payment integration.
+
+Test full flow:
+
+Free
+→ upgrade
+→ payment
+→ verification
+→ entitlement
+→ quota increase
+→ expiration
+
+Also:
+
+failed payment
+duplicate webhook
+refund
+expired entitlement
+unauthorized access
+
+============================================================
+PHASE 18 GATE
+============================================================
+
+User cannot grant themselves Crush+ through the frontend.
+
+Entitlements are server-authoritative.
+
+Payment state is verified.
+
+No fake payment success remains in production.
+
+============================================================
+PHASE 19 — SAFETY / MODERATION / ACCOUNT CONTROLS
+============================================================
+
+GOAL:
+
+Build production-grade user safety systems.
+
+============================================================
+CORE CONTROLS
+============================================================
+
+Implement/verify:
+
+Block
+Report
+Mute
+Unmatch
+Deactivate
+Delete account
+privacy controls
+notification controls
+account restrictions
+
+============================================================
+BLOCKING
+============================================================
+
+Blocking must be enforced server-side.
+
+Once A blocks B, evaluate all relevant relationships:
+
+Discover
+Like
+Match
+Duo
+Message
+Activity invite
+Notifications
+
+No blocked-user bypass through another endpoint.
+
+============================================================
+REPORTING
+============================================================
+
+Report should support:
+
+target
+reason
+optional details
+timestamp
+reporter
+status
+
+Avoid collecting unnecessary sensitive data.
+
+============================================================
+MODERATION CASE
+============================================================
+
+If required by actual product scope:
+
+Report
+→ ModerationCase
+→ review
+→ action
+
+Possible actions:
+
+dismiss
+warning
+content removal
+temporary restriction
+suspension
+ban
+
+Do not invent automated AI enforcement unless justified and safe.
+
+============================================================
+MUTE
+============================================================
+
+Mute should affect notification behavior.
+
+Determine whether it affects visibility or only notifications based on the existing UX.
+
+============================================================
+UNMATCH
+============================================================
+
+Define:
+
+Duo behavior
+message behavior
+moments behavior
+future rediscovery
+notification behavior
+
+Document the policy.
+
+============================================================
+ACCOUNT DEACTIVATION
+============================================================
+
+Define effects on:
+
+Discover
+Likes
+Matches
+Duo
+messages
+subscriptions
+notifications
+
+Do not lose payment records improperly.
+
+============================================================
+ACCOUNT DELETION
+============================================================
+
+Implement the actual product-required deletion behavior.
+
+Consider:
+
+profile
+photos
+messages
+matches
+reports
+payment records
+audit records
+
+Some records may need retention for legal/security/accounting reasons.
+
+Do not blindly hard-delete everything.
+
+Document retention/deletion rules.
+
+============================================================
+PRIVACY
+============================================================
+
+Ensure private red flags remain inaccessible to other users.
+
+Ensure reports are not visible to reported users unnecessarily.
+
+Do not expose moderation notes.
+
+============================================================
+ABUSE PREVENTION
+============================================================
+
+Use appropriate:
+
+rate limiting
+report abuse controls
+block abuse controls
+message spam controls
+authentication limits
+
+Do not create a complex anti-abuse system without reason, but address obvious abuse vectors.
+
+============================================================
+PHASE 19 TESTING
+============================================================
+
+Test:
+
+A blocks B
+→ B cannot discover A
+→ B cannot like A
+→ B cannot message A
+→ B cannot interact through Duo
+
+Test report.
+
+Test unmatch.
+
+Test deletion.
+
+Test deactivation.
+
+Test authorization bypass.
+
+Test private red flags.
+
+============================================================
+PHASE 19 GATE
+============================================================
+
+Safety controls work server-side.
+
+Privacy boundaries are enforced.
+
+Account lifecycle behavior is defined.
+
+No obvious bypass exists.
+
+============================================================
+PHASE 20 — ADMIN / OPERATIONS
+============================================================
+
+GOAL:
+
+Create the internal operational foundation needed to operate Campus Crush safely.
+
+============================================================
+ADMIN ACCESS
+============================================================
+
+Admin must be completely separate from normal user authorization.
+
+Use appropriate role-based access.
+
+Potential roles:
+
+SUPER_ADMIN
+ADMIN
+MODERATOR
+SUPPORT
+FINANCE
+
+Only create roles that the actual product needs.
+
+============================================================
+ADMIN FUNCTIONS
+============================================================
+
+Audit and implement appropriate capabilities:
+
+Users
+Colleges
+Verification
+Reports
+Moderation
+Account restrictions
+Subscriptions
+Payments
+System configuration
+Audit logs
+
+Potential search:
+
+user ID
+email
+college
+match ID
+Duo ID
+payment ID
+report ID
+
+============================================================
+ADMIN USER VIEW
+============================================================
+
+Admins should see only the data required for their role.
+
+Do NOT display private red flags to arbitrary administrative users.
+
+Sensitive moderation/payment data should have proper scope.
+
+============================================================
+ADMIN USER ACTIONS
+============================================================
+
+Potential:
+
+restrict
+suspend
+ban
+restore
+verify
+review report
+resolve report
+
+Every sensitive administrative action should produce an audit record.
+
+============================================================
+AUDIT LOG
+============================================================
+
+Record:
+
+actor
+action
+target
+timestamp
+reason where required
+request/correlation ID
+metadata that is safe and useful
+
+Do not log secrets.
+
+Do not log unnecessary private content.
+
+============================================================
+ADMIN SECURITY
+============================================================
+
+At minimum evaluate:
+
+MFA
+RBAC
+session security
+rate limits
+audit logging
+privilege escalation
+IDOR
+
+Use the strongest practical current architecture.
+
+============================================================
+ADMIN TESTING
+============================================================
+
+Test:
+
+admin allowed
+normal user denied
+moderator scope
+finance scope
+unauthorized resource access
+audit log
+sensitive action
+privilege escalation attempt
+
+============================================================
+PHASE 20 GATE
+============================================================
+
+Operational controls exist.
+
+Sensitive actions are auditable.
+
+Normal users cannot access admin resources.
+
+Role boundaries are enforced.
+
+============================================================
+CROSS-PHASE ARCHITECTURE RULES
+============================================================
+
+Throughout Phase 11–20 follow these rules.
+
+============================================================
+RULE 1 — SERVER AUTHORITATIVE BUSINESS LOGIC
+============================================================
+
+Never rely on React state for:
+
+match existence
+Duo membership
+entitlement
+quota
+blocking
+permissions
+payment status
+activity state
+message ownership
+
+============================================================
+RULE 2 — DATABASE AUTHORITY
+============================================================
+
+Persistent state belongs in PostgreSQL.
+
+Redis may be used for:
+
+cache
+presence
+ephemeral realtime state
+rate limiting
+locks
+
+Redis must not accidentally become the only copy of critical durable business data.
+
+============================================================
+RULE 3 — REALTIME VS PERSISTENCE
+============================================================
+
+A WebSocket event does NOT automatically mean the event is persisted.
+
+Clearly classify every event as:
+
+PERSISTENT DOMAIN STATE
+EPHEMERAL REALTIME EVENT
+BOTH
+
+============================================================
+RULE 4 — IDEMPOTENCY
+============================================================
+
+Use idempotency anywhere network retries can cause duplicate effects.
+
+Especially:
+
+like
+match creation
+Duo creation
+message creation
+activity completion
+shared moment creation
+notification generation
+payment webhooks
+subscription updates
+
+============================================================
+RULE 5 — TRANSACTIONS
+============================================================
+
+Use transactions for multi-step state transitions.
+
+Do not create race conditions by making business-critical operations a series of independent queries.
+
+============================================================
+RULE 6 — AUTHORIZATION
+============================================================
+
+For every protected resource:
+
+Who is calling?
+What resource?
+What relationship?
+Are they allowed?
+
+============================================================
+RULE 7 — PRIVACY
+============================================================
+
+Use explicit DTO boundaries.
+
+Do not use:
+
+One giant User object
+
+for all endpoints.
+
+Separate:
+
+OwnUserResponse
+PublicProfileResponse
+PrivatePreferencesResponse
+AdminUserResponse
+ModerationUserResponse
+
+where appropriate.
+
+============================================================
+RULE 8 — NO SILENT MOCK FALLBACK
+============================================================
+
+Production:
+
+API failure
+→ error state
+
+NOT:
+
+API failure
+→ fake data
+
+Development/test environments may use explicit seed fixtures.
+
+============================================================
+RULE 9 — NO HARDCODED DOMAIN DATA
+============================================================
+
+Do not hardcode:
+
+user IDs
+match IDs
+Duo IDs
+messages
+profiles
+payments
+entitlements
+
+Static taxonomies may legitimately be code/config-backed if appropriate.
+
+============================================================
+RULE 10 — OPENAPI
+============================================================
+
+Every production API added should be represented in OpenAPI documentation.
+
+Use consistent:
+
+request DTO
+response DTO
+error DTO
+auth requirement
+status codes
+
+============================================================
+RULE 11 — FRONTEND SERVICE ABSTRACTIONS
+============================================================
+
+Continue using sound service interfaces.
+
+Examples may include:
+
+AuthService
+ProfileRepository
+PhotoStore
+DuoSync
+MusicService
+MovieService
+etc.
+
+Replace implementations rather than unnecessarily rewriting the entire frontend.
+
+============================================================
+RULE 12 — NO `any`
+============================================================
+
+Do not use any as a shortcut.
+
+Do not weaken strict TypeScript configuration.
+
+============================================================
+RULE 13 — PERFORMANCE
+============================================================
+
+As features are added, evaluate:
+
+database indexes
+N+1 queries
+large payloads
+WebSocket fan-out
+pagination
+cache usage
+image loading
+frontend re-renders
+
+Do not optimize blindly.
+
+Measure where practical.
+
+============================================================
+RULE 14 — ACCESSIBILITY
+============================================================
+
+Do not break:
+
+keyboard navigation
+screen reader labels
+focus states
+contrast
+reduced motion
+touch targets
+
+============================================================
+RULE 15 — MOBILE FIRST
+============================================================
+
+The existing app is mobile-first.
+
+Do not turn it into a desktop dashboard.
+
+Preserve the current visual design.
+
+============================================================
+FRONTEND IMPROVEMENT LOOP
+============================================================
+
+At the end of every phase, inspect the relevant frontend.
+
+Ask:
+
+Is this still the best UX now that real data exists?
+
+Examples:
+
+A real network introduces loading states.
+
+A real failure introduces retry behavior.
+
+Real message latency introduces optimistic UI considerations.
+
+Real pagination introduces skeleton/loading behavior.
+
+Real payments introduce processing states.
+
+Real reports introduce confirmation states.
+
+Real blocks introduce relationship state changes.
+
+If the current UI does not handle these realities well:
+
+IMPROVE IT.
+
+Do not redesign the product unnecessarily.
+
+Make targeted, polished improvements.
+
+============================================================
+BACKEND IMPROVEMENT LOOP
+============================================================
+
+At the end of every phase ask:
+
+Is this architecture actually production-grade?
+
+Could duplicate requests corrupt data?
+
+Could an unauthorized user access another user's resource?
+
+Could the frontend manipulate a server-owned value?
+
+Could a WebSocket reconnect produce duplicates?
+
+Could a webhook be replayed?
+
+Could a blocked user bypass the block?
+
+Could private data leak?
+
+Could a database query become a performance problem?
+
+If yes:
+
+FIX IT before moving forward.
+
+============================================================
+INTERNET RESEARCH
+============================================================
+
+You are allowed and encouraged to research current information when implementation depends on external services or modern best practices.
+
+Use official documentation first.
+
+Especially verify current documentation for:
+
+payment provider
+authentication provider
+cloud services
+WebSocket framework
+music provider
+movie metadata provider
+email provider
+object storage
+push notification service
+security standards
+
+Do not use outdated integration instructions if current official documentation differs.
+
+============================================================
+TESTING STANDARD
+============================================================
+
+After EVERY phase run the project's actual available commands for:
+
+typecheck
+lint
+unit tests
+integration tests
+build
+
+Do not assume scripts.
+
+Inspect package.json and use the real scripts.
+
+Also run relevant E2E tests.
+
+============================================================
+TWO-USER REALTIME TESTING
+============================================================
+
+From Phase 13 onward, whenever realtime behavior is involved:
+
+simulate two real users.
+
+Example:
+
+USER A
+USER B
+
+Validate:
+
+A action
+→ server
+→ B receives
+
+B action
+→ server
+→ A receives
+
+Test:
+
+disconnect A
+reconnect A
+duplicate event
+stale event
+server restart
+authorization failure
+
+Do not test realtime behavior with only one browser session.
+
+============================================================
+DATABASE TESTING
+============================================================
+
+Maintain integration tests against a real PostgreSQL test database where practical.
+
+Do not rely only on mocks for database-critical business logic.
+
+============================================================
+SECURITY TESTING
+============================================================
+
+For each completed domain attempt:
+
+IDOR
+unauthorized access
+privilege escalation
+cross-user resource access
+rate-limit bypass
+replay
+duplicate request
+spoofed identity
+tampered client state
+
+============================================================
+REGRESSION TESTING
+============================================================
+
+When Phase 15 changes Duo architecture:
+
+Test Phase 13 + 14 again.
+
+When Phase 18 changes entitlements:
+
+Test Phase 10 quota again.
+
+When Phase 19 changes block/unmatch behavior:
+
+Test Discover + Matches + Duo + Chat again.
+
+When Phase 20 changes authorization:
+
+Test every admin/user boundary.
+
+Never test a phase in isolation after later changes.
+
+============================================================
+PRODUCTION MOCK SCAN AFTER EVERY PHASE
+============================================================
+
+Run a repository-wide scan after each phase.
+
+Do not simply report results.
+
+For relevant completed domains:
+
+remove production mock usage
+replace local authoritative state
+connect real service implementation
+
+Keep test mocks where useful.
+
+============================================================
+PHASE COMPLETION DOCUMENTATION
+============================================================
+
+For each phase create or update:
+
+docs/production/phase-XX/
+
+At minimum:
+
+README.md
+IMPLEMENTATION.md
+API.md
+TESTING.md
+SECURITY.md
+MANUAL_SETUP.md
+DONE.md
+
+Document:
+
+what was implemented
+what changed
+database changes
+API changes
+frontend changes
+tests
+security
+manual setup
+known limitations
+
+============================================================
+MANUAL WORK TRACKER
+============================================================
+
+Throughout all phases, maintain:
+
+docs/production/phase-11-20/MANUAL_WORK_REQUIRED.md
+
+Whenever a task requires human setup, record it.
+
+Examples:
+
+AWS
+Cognito
+Google OAuth
+S3
+CloudFront
+Redis/Valkey
+Razorpay
+email sender verification
+DNS
+custom domain
+provider approval
+web push configuration
+secrets
+GitHub Actions
+IAM
+production environment
+monitoring
+alerts
+billing
+legal/provider terms
+
+For every manual task include:
+
+ID
+Phase
+Provider
+Task
+Why
+Environment
+Exact configuration required
+Where to perform it
+Secret/non-secret
+Verification
+Blocking phase
+Status
+
+Never put secret values in documentation.
+
+============================================================
+FINAL MANUAL WORK REPORT
+============================================================
+
+After Phase 20 create:
+
+PHASE_11_20_MANUAL_WORK_FINAL.md
+
+Organize into:
+
+A. YOU MUST DO BEFORE STAGING
+
+B. YOU MUST DO BEFORE PRODUCTION
+
+C. PROVIDER / ACCOUNT SETUP
+
+D. DNS / DOMAIN
+
+E. SECRET / SECURITY CONFIGURATION
+
+F. OPTIONAL IMPROVEMENTS
+
+Every item must include exact verification steps.
+
+============================================================
+MOCK ELIMINATION
+============================================================
+
+At the end of Phase 20 create:
+
+PHASE_11_20_MOCK_ELIMINATION_REPORT.md
+
+Compare against the original Phase 0 audit.
+
+For every previous production mock:
+
+Original
+→ replacement phase
+→ production implementation
+→ removed or still present
+→ reason if still present
+
+Final categories:
+
+REMOVED
+TEST-ONLY
+DEVELOPMENT-ONLY
+INTENTIONALLY DEFERRED
+PRODUCTION RISK
+
+The production-risks category must ideally be empty for all Phase 11–20 functionality.
+
+If not empty:
+
+explain exactly why.
+
+============================================================
+COMPLETE PAGE COVERAGE AUDIT
+============================================================
+
+Do NOT focus only on backend modules.
+
+After Phase 20, inspect EVERY reachable frontend screen again.
+
+Required domains:
+
+Landing
+Auth
+College verification
+Liveness
+16-step onboarding
+Profile
+Discover
+Filters
+Likes You
+Profile detail
+Match Moment
+Matches
+New Matches
+Active Duos
+Conversations
+Past Matches
+Duo Home
+Duo Chat
+Music Room
+Movie Room
+Games Room
+Questions
+First Hangout
+Campus
+Shared Moments
+Profile editing
+Settings
+Plans
+Payment
+Notifications
+Block
+Report
+Unmatch
+Deactivate
+Delete account
+Admin where applicable
+
+For every screen determine:
+
+UI
+real data
+API
+backend module
+DB
+realtime
+loading
+empty
+error
+retry
+authorization
+tests
+status
+
+If ANY page is incomplete:
+
+FIX IT.
+
+Do not merely mention it.
+
+============================================================
+COMPLETE FRONTEND ↔ BACKEND CONTRACT AUDIT
+============================================================
+
+After Phase 20:
+
+For every service/interface/adapter confirm:
+
+Frontend interface
+↓
+production implementation
+↓
+API
+↓
+backend service
+↓
+database/provider
+
+No broken links.
+
+No stale DTOs.
+
+No mismatched field names.
+
+No dead adapters.
+
+No backend endpoints that no frontend actually uses unless documented as intentional.
+
+============================================================
+COMPLETE API AUDIT
+============================================================
+
+Generate:
+
+PHASE_11_20_API_COVERAGE.md
+
+Include every production API.
+
+For each:
+
+METHOD
+PATH
+AUTH
+AUTHORIZATION
+REQUEST
+RESPONSE
+ERRORS
+DATABASE
+TRANSACTION
+IDEMPOTENCY
+RATE LIMIT
+TEST
+FRONTEND CONSUMER
+STATUS
+
+============================================================
+COMPLETE DATABASE AUDIT
+============================================================
+
+Generate:
+
+PHASE_11_20_DATABASE_FINAL_AUDIT.md
+
+Check:
+
+foreign keys
+indexes
+unique constraints
+orphan records
+nullable fields
+timestamps
+soft deletes
+transactions
+retention
+privacy
+query efficiency
+migration integrity
+
+Identify missing indexes using actual query patterns.
+
+============================================================
+COMPLETE REALTIME AUDIT
+============================================================
+
+Generate:
+
+PHASE_11_20_REALTIME_FINAL_AUDIT.md
+
+For every realtime event:
+
+Event
+Sender
+Receiver
+Authentication
+Authorization
+Persistent?
+Ephemeral?
+Idempotent?
+Ordering
+Reconnect behavior
+Duplicate handling
+Tests
+
+============================================================
+COMPLETE SECURITY AUDIT
+============================================================
+
+Generate:
+
+PHASE_11_20_SECURITY_FINAL_AUDIT.md
+
+Cover:
+
+authentication
+authorization
+IDOR
+WebSockets
+messages
+Duo
+activities
+payments
+webhooks
+media
+reports
+blocks
+admin
+secrets
+rate limits
+logging
+privacy
+
+Classify:
+
+P0
+P1
+P2
+P3
+
+Do not hide issues.
+
+============================================================
+COMPLETE PERFORMANCE REVIEW
+============================================================
+
+Generate:
+
+PHASE_11_20_PERFORMANCE_REVIEW.md
+
+Inspect:
+
+API latency
+database queries
+pagination
+caching
+WebSocket fan-out
+message history
+notification queries
+admin queries
+frontend renders
+network payload size
+
+Fix obvious issues that are safely fixable now.
+
+Document larger future optimization opportunities.
+
+============================================================
+FINAL USER-JOURNEY TEST
+============================================================
+
+At the end of Phase 20 execute the closest possible full E2E flow:
+
+USER A
+→ signup
+→ college verification
+→ liveness
+→ onboarding
+→ profile
+→ photos
+→ Discover
+→ Like USER B
+
+USER B
+→ signup
+→ college verification
+→ liveness
+→ onboarding
+→ profile
+→ Discover
+→ Like USER A
+
+Then:
+
+MATCH
+→ Match Moment
+→ Duo
+→ realtime connection
+→ chat
+→ activity invitation
+→ Music/Questions/Games/First Hangout where supported
+→ shared moment
+→ notification
+→ unmatch/block/report where appropriate
+→ account/subscription flow where testable
+
+Use two actual test accounts.
+
+============================================================
+PRODUCTION FAILURE TEST
+============================================================
+
+Intentionally test important failures.
+
+Examples:
+
+database unavailable
+Redis unavailable
+WebSocket disconnect
+payment provider unavailable
+email provider failure
+external media provider failure
+invalid OAuth
+expired session
+rate limit
+duplicate webhook
+duplicate message
+duplicate like
+
+System should fail gracefully.
+
+============================================================
+FINAL MANUAL WORK
+============================================================
+
+After all 10 phases are complete:
+
+I will manually configure the cloud/provider infrastructure.
+
+Therefore, provide a precise final:
+
+PHASE_11_20_MANUAL_WORK_FINAL.md
+
+with:
+
+BEFORE STAGING
+BEFORE PRODUCTION
+PROVIDER ACCOUNTS
+CREDENTIALS / SECRETS
+DNS
+WEBHOOKS
+OAUTH
+S3
+REDIS
+PAYMENTS
+EMAIL
+LIVENESS
+PUSH
+MONITORING
+CI/CD
+SECURITY
+
+Do NOT assume I already know how these are configured.
+
+Give exact verification criteria.
+
+============================================================
+FINAL PRODUCTION READINESS MATRIX
+============================================================
+
+Create:
+
+PHASE_11_20_PRODUCTION_READINESS_MATRIX.md
+
+Columns:
+
+Domain
+Frontend
+Backend
+Database
+API
+Realtime
+Security
+Tests
+Mocks Removed
+Manual Setup
+Status
+
+Domains:
+
+Matching
+Matches
+Duo
+Chat
+Activities
+Shared Moments
+Notifications
+Payments
+Safety
+Admin
+
+============================================================
+FINAL GAP REPORT
+============================================================
+
+Create:
+
+PHASE_11_20_FINAL_GAP_REPORT.md
+
+Classify every remaining item as:
+
+COMPLETE
+MANUAL SETUP
+PROVIDER DEPENDENCY
+PHASE 21+
+FUTURE
+BLOCKED
+PRODUCTION RISK
+
+Do NOT hide incomplete functionality.
+
+============================================================
+PHASE 11–20 FINAL DEFINITION OF DONE
+============================================================
+
+Phase 11–20 is complete only when:
+
+MATCHING
+✓ mutual Like creates exactly one Match
+✓ race-safe
+✓ idempotent
+✓ persistent
+
+MATCHES
+✓ server-backed
+✓ pagination
+✓ empty/loading/error states
+✓ no mock data
+
+DUO
+✓ persistent
+✓ realtime
+✓ authenticated
+✓ authorized
+✓ reconnectable
+
+CHAT
+✓ persistent
+✓ realtime
+✓ retry-safe
+✓ duplicate-safe
+✓ history
+
+ACTIVITIES
+✓ real server state
+✓ all implemented rooms
+✓ simultaneous reveal
+✓ reconnect
+✓ persistence
+
+SHARED MOMENTS
+✓ persisted
+✓ private
+✓ deduplicated
+
+NOTIFICATIONS
+✓ server-generated
+✓ persisted
+✓ unread/read
+✓ preference-aware
+
+PAYMENTS
+✓ provider verified
+✓ webhook verified
+✓ entitlements server-side
+✓ no frontend spoofing
+
+SAFETY
+✓ block
+✓ report
+✓ unmatch
+✓ account lifecycle
+✓ private data protection
+
+ADMIN
+✓ RBAC
+✓ secure
+✓ auditable
+✓ operationally usable
+
+============================================================
+CRITICAL FINAL REQUIREMENT
+============================================================
+
+Do not stop simply because all planned modules have code.
+
+At the end, ask:
+
+"Is there anything anywhere in this repository that would prevent a real user from completing the Campus Crush journey?"
+
+Search for:
+
+broken routes
+dead buttons
+missing APIs
+stale state
+mock data
+fake success
+missing loading
+missing empty state
+missing error state
+race conditions
+authorization gaps
+privacy leaks
+unfinished frontend
+unfinished backend
+stale DTOs
+broken service interfaces
+unused production dependencies
+unhandled provider failures
+console errors
+build warnings
+type errors
+test failures
+
+If you find something important:
+
+FIX IT.
+
+This instruction applies even if it is not explicitly assigned to Phase 11–20.
+
+============================================================
+DO NOT BE AFRAID TO IMPROVE THE SYSTEM
+============================================================
+
+If you discover something that could materially improve:
+
+reliability
+performance
+security
+UX
+accessibility
+architecture
+maintainability
+observability
+developer experience
+
+and it is within reasonable scope:
+
+IMPLEMENT IT.
+
+Do not make gratuitous redesigns.
+
+Every significant improvement should be documented.
+
+============================================================
+DO NOT BREAK EXISTING PRODUCT DECISIONS
+============================================================
+
+Improve implementation.
+
+Do not silently change product philosophy.
+
+Campus Crush remains:
+
+Discover
+→ Match
+→ Duo
+→ shared experiences
+→ shared moments
+
+No Explore.
+
+No Messages bottom tab.
+
+No compatibility scores.
+
+No gamification pressure.
+
+Private red flags.
+
+============================================================
+FINAL STOP CONDITION
+============================================================
+
+After successfully completing Phase 20:
+
+STOP.
+
+Do NOT automatically begin Phase 21.
+
+Provide:
+
+1. Phase-by-phase completion report
+2. Phase 11 audit verdict
+3. Phase 12 audit verdict
+4. All fixes made to the friend's implementation
+5. Frontend changes
+6. Backend changes
+7. Database changes
+8. API count
+9. WebSocket events
+10. Tests added
+11. Production mocks removed
+12. Remaining mocks
+13. Security findings
+14. Performance findings
+15. Manual work required
+16. Provider dependencies
+17. Phase 21+ remaining work
+18. Any unresolved production risks
+
+Then wait for the next explicit instruction.
+
+============================================================
+ULTIMATE STANDARD
+============================================================
+
+You are not being asked to "finish some backend features."
+
+You are being asked to transform Campus Crush into a genuinely connected product.
+
+The standard is:
+
+REAL DATA
+REAL USERS
+REAL PERSISTENCE
+REAL AUTHORIZATION
+REAL REALTIME
+REAL PAYMENTS
+REAL SAFETY
+REAL TESTS
+REAL ERROR HANDLING
+REAL OPERATIONS
+
+No fake success.
+
+No hidden mock fallback.
+
+No frontend-only security.
+
+No "TODO later" pretending to be finished.
+
+No incomplete page hidden behind a beautiful UI.
+
+No stale interface.
+
+No silent provider failure.
+
+No accidental privacy leaks.
+
+No duplicate state.
+
+No race-condition shortcuts.
+
+No arbitrary rewrites.
+
+Use the existing application as the foundation.
+
+Improve it where justified.
+
+Verify everything.
+
+Test everything.
+
+Document everything.
+
+Move one phase at a time.
+
+Only mark a phase COMPLETE when it is genuinely complete.
+
+============================================================
+START
+============================================================
+
+BEGIN WITH:
+
+1. Inspect Git status.
+2. Read Phase 0 documentation.
+3. Read Phase 1–10 completion documentation.
+4. Audit current repository.
+5. Audit Phase 11.
+6. Audit Phase 12.
+7. Produce Phase 11–12 audit verdict.
+8. Create the baseline report.
+9. Only then begin implementation.
+
+DO NOT SKIP THE AUDIT.
+
+============================================================
+END OF INSTRUCTIONS
+============================================================

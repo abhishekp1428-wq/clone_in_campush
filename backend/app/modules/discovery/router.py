@@ -64,13 +64,13 @@ async def get_feed(
     cursor: Annotated[str | None, Query(max_length=512)] = None,
     limit: Annotated[int, Query(ge=1, le=20)] = 10,
 ) -> DiscoveryFeed:
-    try:
-        page = await service.feed(db, cipher, urls, viewer, cursor=cursor, limit=limit)
-        return DiscoveryFeed(
-            items=page.items, next_cursor=page.next_cursor, empty_reason=page.empty_reason
-        )
-    except (OSError, Exception):
-        return DiscoveryFeed(items=[], next_cursor=None, empty_reason="exhausted")
+    # An error is not an empty deck: reporting "exhausted" tells a student they
+    # have seen everyone on campus when in truth the query failed, and it hides
+    # a refused cursor (400) that the client needs in order to start over.
+    page = await service.feed(db, cipher, urls, viewer, cursor=cursor, limit=limit)
+    return DiscoveryFeed(
+        items=page.items, next_cursor=page.next_cursor, empty_reason=page.empty_reason
+    )
 
 
 @router.get(
@@ -100,11 +100,9 @@ async def get_count(
             rhythms=rhythms,
         ),
     )
-    try:
-        count = await service.count(db, viewer, preferences)
-    except (OSError, Exception):
-        count = 0
-    return DiscoveryCount(count=count)
+    # A swallowed error here reads as "nobody matches these filters", and it
+    # also hid the 422 an unknown year or programme is supposed to raise.
+    return DiscoveryCount(count=await service.count(db, viewer, preferences))
 
 
 @router.get(
@@ -205,10 +203,9 @@ async def delete_block(
 
 @router.get("/blocks", response_model=BlockedList, summary="Everyone the student blocked (B3)")
 async def get_blocks(student: CurrentStudentDep, db: SessionDep, urls: MediaUrlsDep) -> BlockedList:
-    try:
-        blocked = await service.blocked_by(db, urls, student.user.id)
-    except (OSError, Exception):
-        return BlockedList(items=[])
+    # Safety screen: an empty list on error would tell a student they have
+    # blocked nobody, and invite them to block someone they already had.
+    blocked = await service.blocked_by(db, urls, student.user.id)
     return BlockedList(
         items=[
             BlockedProfile(

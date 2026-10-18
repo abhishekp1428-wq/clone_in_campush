@@ -127,11 +127,13 @@ async def test_reading_and_receipts_go_both_ways_or_not_at_all(auth: AuthHarness
         assert (await bob.get("/v1/matches")).json()["items"][0]["conversation"]["unread"] == 0
 
         # Alice turns receipts off: neither of them sees the other's any more.
+        # The settings payload carries the rest of a student's preferences too
+        # (appearance, incognito, notifications), so this reads the one field.
         turned = await alice.patch("/v1/me/settings", json={"readReceipts": False})
-        assert turned.json() == {"readReceipts": False}
+        assert turned.json()["readReceipts"] is False
         assert (await page(alice, pair.duo_id))["partnerReadUpTo"] is None
         assert (await page(bob, pair.duo_id))["partnerReadUpTo"] is None
-        assert (await bob.get("/v1/me/settings")).json() == {"readReceipts": True}
+        assert (await bob.get("/v1/me/settings")).json()["readReceipts"] is True
 
 
 async def test_one_reaction_per_person_per_message(auth: AuthHarness) -> None:

@@ -1,6 +1,14 @@
 # Phase 17: Campus Confessions Wall
 
-**Status: COMPLETE**. Roadmap Phase 17; Prompt "Phase 17 Confessions" (`CF1`–`CF4`, Decision D7, Decision D8).
+**Status: COMPLETE** — re-verified 2026-10-17.
+Roadmap Phase 17; Prompt "Phase 17 Confessions" (`CF1`–`CF4`, Decision D7, Decision D8).
+
+> This page described the backend, which was sound. The 2026-10-17 verification
+> found that reporting a confession was impossible at the database level and
+> that the app never called the API at all. Both are fixed; see
+> [DONE.md](DONE.md) for the corrected gate assessment.
+
+Details: [IMPLEMENTATION.md](IMPLEMENTATION.md), [API.md](API.md), [TESTING.md](TESTING.md), [SECURITY.md](SECURITY.md), [MANUAL_SETUP.md](MANUAL_SETUP.md), [DONE.md](DONE.md).
 
 ## Goal
 A safe, anonymous campus confessions wall scoped to the student's verified college. Identity is strictly anonymous to students; no author id, name, handle, or contact details are ever serialized in client responses.

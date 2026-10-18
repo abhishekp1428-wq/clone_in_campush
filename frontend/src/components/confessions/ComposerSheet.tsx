@@ -7,7 +7,6 @@ import { cn } from "@/lib/utils";
 
 interface ComposerSheetProps {
   open: boolean;
-  username: string;
   onClose: () => void;
   /** Resolves once it's on the wall. */
   onPost: (text: string) => Promise<void>;
@@ -17,7 +16,7 @@ interface ComposerSheetProps {
  * Writing a confession. It says up front what's shown (the handle) and what
  * isn't (the name), and holds anything that points at someone else.
  */
-export function ComposerSheet({ open, username, onClose, onPost }: ComposerSheetProps) {
+export function ComposerSheet({ open, onClose, onPost }: ComposerSheetProps) {
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [posting, setPosting] = useState(false);
@@ -75,8 +74,8 @@ export function ComposerSheet({ open, username, onClose, onPost }: ComposerSheet
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <EyeOff className="h-3.5 w-3.5 shrink-0 text-primary-ink" aria-hidden />
         <span>
-          Posting as <span className="font-semibold text-foreground">@{username}</span> — your
-          name stays hidden.
+          Posting <span className="font-semibold text-foreground">anonymously</span> — nothing on
+          the wall says who wrote it.
         </span>
       </p>
       <textarea

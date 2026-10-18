@@ -4,7 +4,7 @@ import { PLANS } from "@/config/plans";
 import { cn } from "@/lib/utils";
 import { CtaLink } from "../components/CtaLink";
 import { SectionHeader } from "../components/SectionHeader";
-import { ANCHOR, CONTAINER, EASE, IN_VIEW, SECTION_Y } from "../tokens";
+import { ANCHOR, CONTAINER, EASE, IN_VIEW, SECTION_Y, SURFACE } from "../tokens";
 
 /** "₹29 / week" → amount and period; the free plan is "₹0 forever". */
 function priceParts(price: string): { amount: string; period: string } {
@@ -14,12 +14,12 @@ function priceParts(price: string): { amount: string; period: string } {
 
 export function Plans() {
   return (
-    <section id="plans" aria-labelledby="plans-title" className={cn(SECTION_Y, ANCHOR, "relative bg-card/70")}>
+    <section id="plans" aria-labelledby="plans-title" className={cn(SURFACE.day.bg, SECTION_Y, ANCHOR, "relative")}>
       <div className={CONTAINER}>
         <SectionHeader
+          surface="day"
           align="center"
-          eyebrow="Plans"
-          title="Start free. *Go further when you want.*"
+          title="Start free. Go further when you want."
           titleId="plans-title"
           lead="Only likes count toward your plan. Browsing, passing and viewing profiles are always free."
         />
@@ -50,6 +50,14 @@ export function Plans() {
                 </p>
                 <p className="mt-3 text-sm font-semibold text-primary-ink">{plan.quota}</p>
                 <p className="mt-2 text-sm sm:text-base leading-relaxed text-muted-foreground">{plan.tagline}</p>
+                {plan.purchasable === false && (
+                  /* The server refuses this plan until monthly billing is set
+                     up, so the page says so rather than advertising something
+                     checkout will turn down. */
+                  <p className="mt-4 text-[0.8rem] font-medium text-muted-foreground">
+                    Monthly billing opens soon.
+                  </p>
+                )}
               </motion.li>
             );
           })}

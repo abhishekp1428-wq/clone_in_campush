@@ -19,9 +19,7 @@ from app.db.models.settings import UserSettings
 from app.modules.notifications.schemas import NotificationOut, NotificationsListOut
 
 
-async def _should_notify(
-    db: AsyncSession, user_id: uuid.UUID, kind: NotificationKind
-) -> bool:
+async def _should_notify(db: AsyncSession, user_id: uuid.UUID, kind: NotificationKind) -> bool:
     """Checks whether the user's notification preferences allow this kind of notification."""
     settings = await db.get(UserSettings, user_id)
     if settings is None:
@@ -128,9 +126,7 @@ async def list_notifications(
     )
 
 
-async def mark_read(
-    db: AsyncSession, user_id: uuid.UUID, notification_id: uuid.UUID
-) -> None:
+async def mark_read(db: AsyncSession, user_id: uuid.UUID, notification_id: uuid.UUID) -> None:
     """Marks one notification as read."""
     notification = await db.get(Notification, notification_id)
     if notification is None or notification.user_id != user_id:

@@ -300,15 +300,18 @@ async def _done(action: Awaitable[object]) -> str:
 
 
 async def _admin(args: argparse.Namespace, db: AsyncSession) -> str:
-    import secrets
-
     from sqlalchemy import select
 
     from app.db.enums import AdminRole
     from app.db.models.admin import AdminUser
+    from app.modules.admin import totp
 
     if args.command == "create":
-        totp_secret = secrets.token_hex(20)
+        # Base32, because that is what an authenticator app enrols from. The
+        # secret is printed here and never again: it is the account's second
+        # factor, so it is not recoverable from the console or the database
+        # dump an operator can read.
+        totp_secret = totp.generate_secret()
         role = AdminRole(args.role)
         admin_user = AdminUser(
             email=args.email.strip().lower(),
@@ -317,7 +320,15 @@ async def _admin(args: argparse.Namespace, db: AsyncSession) -> str:
         )
         db.add(admin_user)
         await db.commit()
-        return f"Created admin {admin_user.email} [{role.value}]"
+        return "\n".join(
+            [
+                f"Created admin {admin_user.email} [{role.value}]",
+                "",
+                "Enrol this account in an authenticator app now; it is shown once:",
+                f"  secret: {totp_secret}",
+                f"  uri:    {totp.provisioning_uri(totp_secret, admin_user.email)}",
+            ]
+        )
     if args.command == "list":
         admins = list((await db.scalars(select(AdminUser).order_by(AdminUser.created_at))).all())
         if not admins:

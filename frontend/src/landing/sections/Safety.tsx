@@ -2,7 +2,7 @@ import { BadgeCheck, EyeOff, ScanFace, ShieldCheck, type LucideIcon } from "luci
 import { cn } from "@/lib/utils";
 import { Reveal } from "../components/Reveal";
 import { SectionHeader } from "../components/SectionHeader";
-import { ANCHOR, CONTAINER, SECTION_Y } from "../tokens";
+import { ANCHOR, CONTAINER, SECTION_Y, SURFACE } from "../tokens";
 
 // Only what the app actually does. No "100% safe", no "zero fake profiles".
 const PILLARS: readonly { icon: LucideIcon; title: string; line: string }[] = [
@@ -30,11 +30,11 @@ const PILLARS: readonly { icon: LucideIcon; title: string; line: string }[] = [
 
 export function Safety() {
   return (
-    <section id="safety" aria-labelledby="safety-title" className={cn(SECTION_Y, ANCHOR, "relative")}>
+    <section id="safety" aria-labelledby="safety-title" className={cn(SURFACE.day.bg, SECTION_Y, ANCHOR, "relative")}>
       <div className={cn(CONTAINER, "grid gap-12 sm:gap-14 lg:grid-cols-[0.85fr_1.15fr] lg:gap-20")}>
         <SectionHeader
-          eyebrow="Safety"
-          title="Real people. *Your campus.*"
+          surface="day"
+          title="Real people. Your campus."
           titleId="safety-title"
           lead="Campus Crush is built around a community you're already part of — and you decide what you share."
         />

@@ -9,7 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import cli
 from app.db.models import AuditLog, CollegeDomain
 from app.modules.colleges import admin
-from tests.conftest import TEST_AUTH_SECRET, TEST_REDIS_URL
+from tests.conftest import (
+    TEST_AUTH_SECRET,
+    TEST_FIELD_KEYS,
+    TEST_MEDIA_BUCKET,
+    TEST_REDIS_URL,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -95,10 +100,17 @@ async def test_the_cli_runs_commands_and_reports_refusals(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    # The CLI builds its own Settings from the environment, so every required
+    # variable has to be here: the suite deliberately clears them so a
+    # developer's .env can never decide whether a test passes.
     monkeypatch.setenv("APP_ENV", "test")
     monkeypatch.setenv("DATABASE_URL", migrated_database)
     monkeypatch.setenv("REDIS_URL", TEST_REDIS_URL)
     monkeypatch.setenv("AUTH_SECRET", TEST_AUTH_SECRET)
+    monkeypatch.setenv("FIELD_ENCRYPTION_KEYS", TEST_FIELD_KEYS)
+    monkeypatch.setenv("MEDIA_BUCKET", TEST_MEDIA_BUCKET)
+    monkeypatch.setenv("MEDIA_REGION", "us-east-1")
+    monkeypatch.setenv("CORS_ALLOWED_ORIGINS", "http://localhost:5173")
 
     add = ["colleges", "add", "--slug", "cli-college", "--name", "CLI College", "--city", "Gwalior"]
     assert await cli.main(add) == 0

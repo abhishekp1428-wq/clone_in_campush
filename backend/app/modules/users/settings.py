@@ -43,22 +43,23 @@ class SettingsPatch(ApiModel):
 
 
 async def read_settings(db: AsyncSession, user_id: uuid.UUID) -> SettingsOut:
-    try:
-        stored = await db.get(UserSettings, user_id)
-        if stored:
-            return SettingsOut(
-                read_receipts=stored.read_receipts,
-                appearance=stored.appearance,
-                incognito=stored.incognito,
-                notify_new_matches=stored.notify_new_matches,
-                notify_likes=stored.notify_likes,
-                notify_messages=stored.notify_messages,
-                notify_invitations=stored.notify_invitations,
-                notify_moments=stored.notify_moments,
-                version=stored.version,
-            )
-    except (OSError, Exception) as exc:
-        log.warning("read_user_settings_failed", user_id=str(user_id), error=str(exc))
+    stored = await db.get(UserSettings, user_id)
+    if stored:
+        return SettingsOut(
+            read_receipts=stored.read_receipts,
+            appearance=stored.appearance,
+            incognito=stored.incognito,
+            notify_new_matches=stored.notify_new_matches,
+            notify_likes=stored.notify_likes,
+            notify_messages=stored.notify_messages,
+            notify_invitations=stored.notify_invitations,
+            notify_moments=stored.notify_moments,
+            version=stored.version,
+        )
+    # No row yet: these are the defaults a student starts with. A *failed* read
+    # must not land here — reporting `incognito: false` for someone who turned
+    # it on would show them the switch in the wrong position, and the next save
+    # would turn their own privacy off.
     return SettingsOut(
         read_receipts=True,
         appearance="system",

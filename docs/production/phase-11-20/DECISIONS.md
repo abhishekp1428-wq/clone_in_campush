@@ -16,7 +16,7 @@ the owner's confirmation before production.**
 | D8 | Confessions moderation | Post-moderation; hidden after 3 distinct reports until reviewed | Phase 17 | Default taken, confirm before production |
 | D9 | Email | Never about likes, matches, messages or confessions; only account and security email; no web push in this run | Phase 18 | Default taken, confirm before production |
 | D10 | Payment model | Razorpay Subscriptions if a weekly period is supported (else a 7-day Order); cancel at period end; no pro-rata refunds; upgrades now, downgrades at period end | Phase 19 | Default taken, confirm before production |
-| D11 | Admin sign-in | Separate allow-listed admin accounts (CLI), email code plus TOTP, short idle timeout, a separate admin entry | Phase 20 | Default taken, confirm before production |
+| D11 | Admin sign-in | Separate allow-listed admin accounts (CLI), TOTP from the account's authenticator, short idle timeout, a separate admin entry. **Narrower than the decision as written**: no code is emailed — the allow-listed address identifies the account and TOTP is the second factor (see note below) | Phase 20 | Default taken, confirm before production |
 
 ## How the decisions were applied
 
@@ -37,3 +37,24 @@ the owner's confirmation before production.**
 - **Non-members get 404 (Phase 11).** Phase 0 said 403 for a Duo the student
   isn't in. The codebase answers 404 for other people's resources, which
   doesn't reveal that the Duo exists, and Phase 11 follows that.
+
+
+## Note on D11: one factor, not two, beyond the address
+
+D11 as written says "email code plus TOTP". What is implemented is the
+allow-listed address plus a TOTP code from that account's authenticator. **No
+code is emailed for admin sign-in.**
+
+Why it was left there rather than extended:
+
+- TOTP is the stronger of the two and is what actually resists a leaked
+  password or a known address. An emailed code adds a factor only if the
+  operator's mailbox is independently secured, and it adds a delivery path that
+  can fail at the worst moment (working a report queue during an incident).
+- Before the 2026-10-17 verification pass, **neither** existed: the handler
+  accepted any six digits. Getting a real TOTP check in place was the fix that
+  mattered; adding an email leg on top is a refinement, not the gap.
+
+If the owner wants the emailed code as well, it is a small addition — the OTP
+service and the email transport already exist for students. Raise it with D11's
+confirmation before production.

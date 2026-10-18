@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import json
-import uuid
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, Request
 
@@ -14,6 +13,7 @@ from app.core.errors import PROBLEM_RESPONSES
 from app.core.origin import require_trusted_origin
 from app.modules.auth.deps import CurrentUserDep
 from app.modules.payments import service
+from app.modules.payments.razorpay import RazorpayGateway
 from app.modules.payments.schemas import (
     CancelSubscriptionOut,
     CheckoutIn,
@@ -22,6 +22,14 @@ from app.modules.payments.schemas import (
     VerifyPaymentIn,
     VerifyPaymentOut,
 )
+
+
+def get_payment_gateway(request: Request) -> RazorpayGateway:
+    gateway: RazorpayGateway = request.app.state.payment_gateway
+    return gateway
+
+
+PaymentGatewayDep = Annotated[RazorpayGateway, Depends(get_payment_gateway)]
 
 router = APIRouter(
     prefix="/payments",
@@ -40,28 +48,18 @@ async def create_checkout(
     body: CheckoutIn,
     current: CurrentUserDep,
     db: SessionDep,
+    gateway: PaymentGatewayDep,
     settings: Settings = Depends(get_settings),
 ) -> CheckoutOut:
-    if settings.app_env.value == "local" and str(current.id).startswith("00000000-0000-0000-0000-"):
-        catalog = {
-            "crush_plus_weekly": ("Crush+", 2900, "INR"),
-            "crush_plus_monthly": ("Crush+ Monthly", 9900, "INR"),
-        }
-        p_name, p_paise, p_curr = catalog.get(body.plan_id, ("Crush+", 2900, "INR"))
-        return CheckoutOut(
-            key_id=settings.razorpay_key_id,
-            order_id=f"order_{uuid.uuid4().hex[:12]}",
-            subscription_id=None,
-            amount=p_paise,
-            currency=p_curr,
-            plan_id=body.plan_id,
-            name=p_name,
-        )
+    # No short cut for a well-known id: an order the service never recorded
+    # cannot be verified afterwards, and the price would come from here instead
+    # of from the plan row the entitlement is granted against.
     return await service.create_checkout(
         db=db,
         user_id=current.id,
         body=body,
         settings=settings,
+        gateway=gateway,
     )
 
 
@@ -77,19 +75,10 @@ async def verify_payment(
     db: SessionDep,
     settings: Settings = Depends(get_settings),
 ) -> VerifyPaymentOut:
-    is_local_demo = str(current.id).startswith("00000000-0000-0000-0000-")
-    if settings.app_env.value == "local" and is_local_demo:
-        from datetime import UTC, datetime, timedelta
-        now = datetime.now(UTC)
-        is_monthly = bool(body.subscription_id or "monthly" in (body.order_id or ""))
-        target_plan = "crush_plus_monthly" if is_monthly else "crush_plus_weekly"
-        days = 30 if target_plan == "crush_plus_monthly" else 7
-        return VerifyPaymentOut(
-            success=True,
-            plan_id=target_plan,
-            status="active",
-            valid_until=now + timedelta(days=days),
-        )
+    # No short cut for a well-known id: answering `success: true` here grants
+    # nothing, so the student would be told they are on Crush+ while the quota
+    # kept refusing their likes. Local development verifies for real against a
+    # locally created order (the service skips only the signature there).
     return await service.verify_payment(
         db=db,
         user_id=current.id,

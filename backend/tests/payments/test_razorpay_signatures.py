@@ -40,10 +40,7 @@ def test_subscription_signature_verification_succeeds_for_valid_signature() -> N
         TEST_SECRET.encode(), f"{payment_id}|{subscription_id}".encode(), hashlib.sha256
     ).hexdigest()
 
-    assert (
-        verify_subscription_signature(subscription_id, payment_id, sig, TEST_SECRET)
-        is True
-    )
+    assert verify_subscription_signature(subscription_id, payment_id, sig, TEST_SECRET) is True
 
 
 def test_subscription_signature_verification_fails_for_tampered_signature() -> None:

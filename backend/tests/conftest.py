@@ -82,6 +82,11 @@ def deployed_overrides(env: str = "production") -> dict[str, Any]:
         "media_secret_access_key": None,
         "media_moderation_provider": "aws_rekognition",
         "media_moderation_region": "ap-south-1",
+        # Live-looking payment credentials: a deployed environment refuses the
+        # test-mode placeholders the settings ship with.
+        "razorpay_key_id": "rzp_live_campusexampleid",
+        "razorpay_key_secret": "Zm9yLXRlc3RpbmctZGVwbG95ZWQtY29uZmln",
+        "razorpay_webhook_secret": "d2ViaG9vay1zZWNyZXQtZm9yLWRlcGxveWVk",
     }
 
 

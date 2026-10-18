@@ -1,6 +1,15 @@
 # Phase 19: Payments & Razorpay Integration
 
-**Status: COMPLETE**. Roadmap Phase 19; Prompt "Phase 19 Payments (Razorpay)" (`PY1`–`PY6`, Decision D10).
+**Status: COMPLETE for the weekly plan; the monthly plan is BLOCKED on MW-044** — re-verified 2026-10-17.
+Roadmap Phase 19; Prompt "Phase 19 Payments (Razorpay)" (`PY1`–`PY6`, Decision D10).
+
+> The 2026-10-17 verification found a **P0**: `/v1/payments/verify` skipped the
+> signature check for any `payment_id` beginning `pay_test`/`pay_demo`, in every
+> environment, so anyone could grant themselves Crush+. It also found that
+> orders were never created at Razorpay, which means no live payment could have
+> been captured. Both are fixed; see [DONE.md](DONE.md).
+
+Details: [IMPLEMENTATION.md](IMPLEMENTATION.md), [API.md](API.md), [TESTING.md](TESTING.md), [SECURITY.md](SECURITY.md), [MANUAL_SETUP.md](MANUAL_SETUP.md), [DONE.md](DONE.md).
 
 ## Goal
 Enable students to subscribe to Crush+ with weekly or monthly billing through Razorpay Checkout. Enforce that paid entitlements are ONLY granted upon cryptographic verification of payments or audited operator grants.

@@ -1,6 +1,14 @@
 # Phase 18: In-App Notifications & Settings
 
-**Status: COMPLETE**. Roadmap Phase 18; Prompt "Phase 18 Notifications & Settings" (`U2`, `N1`, `N2`, Decision D3, Decision D9).
+**Status: COMPLETE** — re-verified 2026-10-17.
+Roadmap Phase 18; Prompt "Phase 18 Notifications & Settings" (`U2`, `N1`, `N2`, Decision D3, Decision D9).
+
+> This page described the backend, which worked. The 2026-10-17 verification
+> found that **nothing in the app consumed it** — no service, no screen, no
+> badge — and that a swallowed error in `read_settings` could turn a student's
+> own incognito off. Both are fixed; see [DONE.md](DONE.md).
+
+Details: [IMPLEMENTATION.md](IMPLEMENTATION.md), [API.md](API.md), [TESTING.md](TESTING.md), [SECURITY.md](SECURITY.md), [MANUAL_SETUP.md](MANUAL_SETUP.md), [DONE.md](DONE.md).
 
 ## Goal
 Ensure students receive timely in-app notifications for key social milestones while respecting strict notification preferences, reciprocal read receipts, and incognito discovery rules.

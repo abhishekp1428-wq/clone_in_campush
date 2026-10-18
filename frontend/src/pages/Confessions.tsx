@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Feather, PenLine } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { ComposerSheet } from "@/components/confessions/ComposerSheet";
@@ -36,8 +36,9 @@ export default function Confessions() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { currentUser } = useApp();
-  const { items, loading, post, toggleLove, remove, report } = useConfessions();
   const [sort, setSort] = useState<ConfessionSort>("latest");
+  const { items, loading, problem, retry, post, toggleLove, remove, report } =
+    useConfessions(sort);
   const [composing, setComposing] = useState(false);
   const [acting, setActing] = useState<Confession | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -48,14 +49,9 @@ export default function Confessions() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const shown = useMemo(() => {
-    const list = items ?? [];
-    if (sort === "mine") return list.filter((item) => item.mine);
-    if (sort === "loved") {
-      return [...list].sort((a, b) => b.loves - a.loves || b.createdAt - a.createdAt);
-    }
-    return list;
-  }, [items, sort]);
+  // The wall arrives in the order the server chose for this tab: ranking one
+  // page by loves here would only rank the posts that page happened to hold.
+  const shown = items ?? [];
 
   const openMore = useCallback((confession: Confession) => setActing(confession), []);
 
@@ -122,6 +118,19 @@ export default function Confessions() {
             <Skeleton key={i} className="h-36 w-full rounded-[1.4rem]" />
           ))}
         </div>
+      ) : problem !== null ? (
+        /* The wall is the college's, so it can be out of reach. Saying so beats
+           an empty wall that reads as "nobody has posted". */
+        <div className="mt-10 rounded-2xl bg-card p-5 text-center ring-1 ring-border" role="alert">
+          <p className="text-sm">{problem}</p>
+          <button
+            type="button"
+            onClick={retry}
+            className="mt-4 rounded-xl bg-card px-4 py-2 text-sm font-medium ring-1 ring-border transition hover:bg-background tap"
+          >
+            Try again
+          </button>
+        </div>
       ) : shown.length === 0 ? (
         <div className="mt-10">
           <EmptyState
@@ -162,12 +171,11 @@ export default function Confessions() {
 
       <ComposerSheet
         open={composing}
-        username={username}
         onClose={() => setComposing(false)}
         onPost={async (text) => {
-          await post(text, username);
+          await post(text);
           setSort("latest");
-          toast({ title: "Posted", description: `It's on the wall as @${username}.` });
+          toast({ title: "Posted", description: "It's on the wall, anonymously." });
         }}
       />
       <ConfessionActionsSheet

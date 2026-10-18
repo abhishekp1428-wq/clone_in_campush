@@ -179,7 +179,9 @@ describe("Duos stored on this device", () => {
 
     const sealed = parseDuo({ ...stored, sealed: true, movie: { subtitles: false } });
     expect(sealed?.runs).toEqual([]);
-    expect(sealed?.moments).toHaveLength(1);
+    // The shared history is the server's as well (Phase 16): it loads from
+    // `GET /v1/duos/{id}/moments`, so no build reads it back from the device.
+    expect(sealed?.moments).toEqual([]);
     // The rooms are the server's: only this device's own choice of subtitles stays.
     expect(sealed?.music.queue).toEqual([]);
     expect(sealed?.invitations).toEqual([]);

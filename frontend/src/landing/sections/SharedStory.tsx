@@ -6,7 +6,7 @@ import type { IntentId } from "@/types";
 import { Face } from "../components/Face";
 import { SectionHeader } from "../components/SectionHeader";
 import { PARTNER, SHARED, VIEWER } from "../data";
-import { CONTAINER, EASE, SECTION_Y } from "../tokens";
+import { CONTAINER, EASE, SECTION_Y, SURFACE } from "../tokens";
 
 interface Chip {
   label: string;
@@ -99,9 +99,14 @@ export function SharedStory() {
   const shared = SHARED.signals.slice(0, 4);
 
   return (
-    <section aria-labelledby="zero-title" className={cn(SECTION_Y, "relative")}>
+    <section aria-labelledby="zero-title" className={cn(SURFACE.deep.bg, SECTION_Y, "relative")}>
       <div className={CONTAINER}>
-        <SectionHeader eyebrow="Shared context" title="You don't start *from zero.*" titleId="zero-title" align="center" />
+        <SectionHeader
+          surface="deep"
+          title="You don't start from zero."
+          titleId="zero-title"
+          align="center"
+        />
         <motion.p
           className="mx-auto mt-6 max-w-md text-center text-lg leading-relaxed text-muted-foreground"
           initial="hidden"

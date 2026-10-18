@@ -100,27 +100,17 @@ async def _authenticate(app: FastAPI, websocket: WebSocket) -> _Student | int:
     token = websocket.cookies.get(settings.session_cookie_name)
     if not token:
         return CLOSE_UNAUTHORIZED
-    if settings.app_env.value == "local" and token.startswith("demo_token_"):
-        return _Student(
-            user_id=uuid.UUID("00000000-0000-0000-0000-000000000001"),
-            session_id=uuid.UUID("00000000-0000-0000-0000-000000000002"),
-        )
-    try:
-        async with app.state.db.session() as db:
-            resolved = await resolve_session(db, token, settings)
-            if resolved is None:
-                return CLOSE_UNAUTHORIZED
-            found = await membership_of(db, resolved.user.id)
-            if found is None or not found[1].is_active or resolved.user.human_verified_at is None:
-                return CLOSE_FORBIDDEN
-            return _Student(user_id=resolved.user.id, session_id=resolved.session_id)
-    except (OSError, Exception):
-        if settings.app_env.value == "local":
-            return _Student(
-                user_id=uuid.UUID("00000000-0000-0000-0000-000000000001"),
-                session_id=uuid.UUID("00000000-0000-0000-0000-000000000002"),
-            )
-        return CLOSE_UNAUTHORIZED
+    # A socket carries a student's whole Duo: who they are must come from a
+    # session the server resolved, never from the shape of the cookie, and a
+    # failed lookup must close the socket rather than adopt a demo identity.
+    async with app.state.db.session() as db:
+        resolved = await resolve_session(db, token, settings)
+        if resolved is None:
+            return CLOSE_UNAUTHORIZED
+        found = await membership_of(db, resolved.user.id)
+        if found is None or not found[1].is_active or resolved.user.human_verified_at is None:
+            return CLOSE_FORBIDDEN
+        return _Student(user_id=resolved.user.id, session_id=resolved.session_id)
 
 
 @router.websocket("/realtime")

@@ -1,4 +1,4 @@
-// Rules for the student's handle (@abhay). Pure: what a handle may look like and
+// Rules for the student's handle (@shrey). Pure: what a handle may look like and
 // what to suggest from a name. Whether one is free is a service question
 // (services/username), because a real build would ask a server.
 import { stableHash } from "./hash";
