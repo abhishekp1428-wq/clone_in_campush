@@ -71,6 +71,15 @@ class GatewayOrder:
     currency: str
 
 
+@dataclass(frozen=True)
+class GatewayPayment:
+    id: str
+    order_id: str | None
+    amount_paise: int
+    currency: str
+    status: str
+
+
 class RazorpayGateway:
     """Creates orders at Razorpay over its REST API.
 
@@ -125,6 +134,49 @@ class RazorpayGateway:
         except (requests.RequestException, ValueError, KeyError) as exc:
             log.error("razorpay_unreachable", error_type=type(exc).__name__)
             raise RazorpayError("Razorpay could not be reached") from exc
+
+
+    async def fetch_payment(self, payment_id: str) -> GatewayPayment:
+        """Fetch authoritative payment details directly from Razorpay."""
+
+        def _fetch() -> GatewayPayment:
+            response = requests.get(
+                f"{API_BASE}/payments/{payment_id}",
+                auth=(self._key_id, self._key_secret),
+                timeout=TIMEOUT_SECONDS,
+            )
+
+            if response.status_code >= 400:
+                log.error(
+                    "razorpay_payment_fetch_failed",
+                    status=response.status_code,
+                    error=_described(response),
+                )
+                raise RazorpayError(
+                    f"Could not verify Razorpay payment ({response.status_code})"
+                )
+
+            body = response.json()
+            return GatewayPayment(
+                id=str(body["id"]),
+                order_id=body.get("order_id"),
+                amount_paise=int(body["amount"]),
+                currency=str(body["currency"]),
+                status=str(body["status"]),
+            )
+
+        try:
+            return await asyncio.to_thread(_fetch)
+        except RazorpayError:
+            raise
+        except (requests.RequestException, ValueError, KeyError) as exc:
+            log.error(
+                "razorpay_payment_fetch_error",
+                error_type=type(exc).__name__,
+            )
+            raise RazorpayError(
+                "Could not verify Razorpay payment"
+            ) from exc
 
 
 def _described(response: requests.Response) -> str:

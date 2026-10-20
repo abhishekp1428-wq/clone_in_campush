@@ -73,17 +73,15 @@ async def verify_payment(
     body: VerifyPaymentIn,
     current: CurrentUserDep,
     db: SessionDep,
+    gateway: PaymentGatewayDep,
     settings: Settings = Depends(get_settings),
 ) -> VerifyPaymentOut:
-    # No short cut for a well-known id: answering `success: true` here grants
-    # nothing, so the student would be told they are on Crush+ while the quota
-    # kept refusing their likes. Local development verifies for real against a
-    # locally created order (the service skips only the signature there).
     return await service.verify_payment(
         db=db,
         user_id=current.id,
         body=body,
         settings=settings,
+        gateway=gateway,
     )
 
 

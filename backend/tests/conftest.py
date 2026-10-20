@@ -111,6 +111,7 @@ def make_settings(**overrides: Any) -> Settings:
         # OutboxDispatcher.drain) for determinism.
         "media_worker": "external",
         "outbox_worker": "external",
+        "razorpay_simulate_local": False,
     }
     values.update(overrides)
     return Settings(_env_file=None, **values)
