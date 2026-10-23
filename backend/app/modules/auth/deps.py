@@ -26,6 +26,7 @@ async def get_optional_user(
     request: Request, response: Response, db: SessionDep, settings: SettingsDep
 ) -> CurrentUser | None:
     token = request.cookies.get(settings.session_cookie_name)
+    print(f"DEBUG session_cookie_present={bool(token)}")
     if not token:
         return None
     # Only a session the server issued and can still resolve identifies anyone.

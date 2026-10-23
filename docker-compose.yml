@@ -103,7 +103,8 @@ services:
       MEDIA_MODERATION_PROVIDER: local_dev
       MEDIA_WORKER: embedded
       OUTBOX_WORKER: embedded
-      CORS_ALLOWED_ORIGINS: http://localhost:5173,http://127.0.0.1:5173,http://localhost:80,http://127.0.0.1:80,http://frontend:80
+      CORS_ALLOWED_ORIGINS: http://localhost:5173,http://127.0.0.1:5173,http://localhost:80,http://127.0.0.1:80,http://frontend:80,https://localhost
+      
       FORWARDED_ALLOW_IPS: "*"
     depends_on:
       postgres:
