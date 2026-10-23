@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi import Response
+from pydantic import ValidationError
 from sqlalchemy import select, update
 
 from app.core.security import sha256_hex
@@ -152,6 +153,29 @@ def test_cookie_is_secure_when_deployed() -> None:
     assert "Secure" in cookie
     assert "HttpOnly" in cookie
     assert "SameSite=lax" in cookie
+
+
+def test_cookie_is_lax_unless_a_deployment_asks_for_none() -> None:
+    """SameSite=lax is the default, and the first defence against CSRF: the
+    browser won't send the session on a cross-site request at all. A deployment
+    that also serves the native shell sets "none", which browsers honour only on
+    a Secure cookie — so that combination is refused outside local."""
+    response = Response()
+    set_session_cookie(
+        response, "t", make_settings(**deployed_overrides(), session_cookie_samesite="none")
+    )
+    cookie = response.headers["set-cookie"]
+    assert "SameSite=none" in cookie
+    assert "Secure" in cookie
+
+    # Anywhere but localhost, "none" without Secure is a cookie the browser
+    # throws away, so the settings refuse it rather than lose every session.
+    with pytest.raises(ValidationError, match="needs a secure cookie"):
+        make_settings(
+            **deployed_overrides(env="staging"),
+            session_cookie_samesite="none",
+            session_cookie_secure=False,
+        )
 
 
 def test_cookie_attributes_match_when_cleared() -> None:

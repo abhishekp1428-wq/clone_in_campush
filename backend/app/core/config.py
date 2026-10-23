@@ -106,6 +106,12 @@ class Settings(BaseSettings):
     session_ttl_days: int = Field(default=30, ge=1, le=90)
     session_cookie_name: str = Field(default="cc_session", pattern=r"^[A-Za-z0-9_-]{1,32}$")
     session_cookie_secure: bool | None = None
+    # "lax" keeps the browser from sending the session on a cross-site request,
+    # which is the app's first defence against CSRF (the Origin check in
+    # ``require_trusted_origin`` is the second). A deployment that also serves a
+    # native shell — the Capacitor app calls the API from its own origin — needs
+    # "none", which browsers only honour on a Secure cookie.
+    session_cookie_samesite: Literal["lax", "none"] = "lax"
     session_cookie_domain: str | None = None
 
     # --- email (Phase 4) ----------------------------------------------------------------
@@ -289,6 +295,22 @@ class Settings(BaseSettings):
         elif not self.media_moderation_region:
             raise ValueError(
                 "MEDIA_MODERATION_PROVIDER=aws_rekognition requires MEDIA_MODERATION_REGION"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _validate_session_cookie(self) -> Self:
+        # Browsers drop a SameSite=none cookie that isn't Secure, so the session
+        # would vanish with nothing in the logs to say why. localhost is exempt:
+        # browsers treat it as a trustworthy origin, which is what makes local
+        # development of the native shell possible at all.
+        if (
+            self.session_cookie_samesite == "none"
+            and not self.effective_session_cookie_secure
+            and self.app_env is not AppEnv.LOCAL
+        ):
+            raise ValueError(
+                "SESSION_COOKIE_SAMESITE=none needs a secure cookie; browsers reject it otherwise"
             )
         return self
 
