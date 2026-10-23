@@ -30,7 +30,6 @@ from app.modules.payments.razorpay import (
     create_gateway_order_id,
     create_gateway_subscription_id,
     verify_order_signature,
-    verify_subscription_signature,
     verify_webhook_signature,
 )
 from app.modules.payments.schemas import (
