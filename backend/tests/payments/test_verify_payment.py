@@ -19,7 +19,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.db.models.billing import Entitlement
-from app.modules.payments.razorpay import GatewayOrder
+from app.modules.payments.razorpay import GatewayOrder, GatewayPayment
 from tests.auth.conftest import AuthHarness, open_harness
 from tests.profiles.conftest import verified_student
 
@@ -40,6 +40,7 @@ class FakeGateway:
     def __init__(self) -> None:
         self.created: list[dict[str, Any]] = []
         self.fail = False
+        self.last_order_id: str | None = None
 
     async def create_order(
         self, *, amount_paise: int, currency: str, receipt: str, notes: dict[str, str]
@@ -51,8 +52,21 @@ class FakeGateway:
         self.created.append(
             {"amount": amount_paise, "currency": currency, "receipt": receipt, "notes": notes}
         )
+        self.last_order_id = f"order_{uuid.uuid4().hex[:14]}"
         return GatewayOrder(
-            id=f"order_{uuid.uuid4().hex[:14]}", amount_paise=amount_paise, currency=currency
+            id=self.last_order_id, amount_paise=amount_paise, currency=currency
+        )
+
+    async def fetch_payment(self, payment_id: str) -> GatewayPayment:
+        if self.fail or self.last_order_id is None:
+            from app.modules.payments.razorpay import RazorpayError
+            raise RazorpayError("payment unavailable")
+        return GatewayPayment(
+            id=payment_id,
+            order_id=self.last_order_id,
+            amount_paise=2900,
+            currency="INR",
+            status="captured",
         )
 
 

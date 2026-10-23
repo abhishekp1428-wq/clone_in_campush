@@ -39,9 +39,13 @@ async def require_trusted_origin(request: Request) -> None:
         origin = _origin_of(referer) if referer else None
     if origin is None:
         raise forbidden("origin_missing", "This request must come from the Campus Crush app.")
-    if settings.app_env.value == "local" and (
-        origin.startswith("http://localhost:") or origin.startswith("http://127.0.0.1:")
-    ):
-        return
+    if settings.app_env.value == "local" and origin in (
+    "http://localhost",
+    "https://localhost",
+    "http://localhost:5173",
+    "http://127.0.0.1",
+    "http://127.0.0.1:5173",
+):
+     return
     if origin not in trusted:
         raise forbidden("origin_not_allowed", "This request must come from the Campus Crush app.")

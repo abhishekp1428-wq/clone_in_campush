@@ -172,6 +172,7 @@ class Settings(BaseSettings):
     razorpay_key_id: str = "rzp_test_campus_crush_key"
     razorpay_key_secret: SecretStr = SecretStr("test_razorpay_secret_key_123456789")
     razorpay_webhook_secret: SecretStr = SecretStr("test_razorpay_webhook_secret_123456789")
+    razorpay_simulate_local: bool = True
 
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod
