@@ -15,6 +15,9 @@ from app.core.schemas import ApiModel
 
 UploadContentType = Literal["image/jpeg", "image/png", "image/webp"]
 VisibleStatus = Literal["pending_upload", "processing", "ready", "rejected", "failed"]
+# What the photo is for. A Campus post's photo can never be put on a profile, and
+# a profile photo can never be posted, so one deletion cannot reach the other.
+UploadPurpose = Literal["profile_photo", "campus_post"]
 
 
 class UploadRequest(ApiModel):
@@ -22,6 +25,7 @@ class UploadRequest(ApiModel):
     # The exact size of the file that will be uploaded. The storage policy
     # refuses any other size.
     bytes: int = Field(ge=1)
+    purpose: UploadPurpose = "profile_photo"
 
 
 class PresignedUpload(ApiModel):

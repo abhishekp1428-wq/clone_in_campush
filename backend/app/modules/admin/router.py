@@ -36,6 +36,7 @@ from app.modules.admin.schemas import (
     UserActionIn,
     UserSummaryOut,
 )
+from app.modules.media.deps import MediaUrlsDep
 
 router = APIRouter(
     prefix="/admin",
@@ -121,9 +122,10 @@ async def get_case(
     case_id: uuid.UUID,
     admin: RequireModerator,
     db: SessionDep,
+    urls: MediaUrlsDep,
     field_cipher: FieldCipher = Depends(get_field_cipher),
 ) -> CaseDetailOut:
-    return await service.get_case_detail(db, case_id, admin, field_cipher)
+    return await service.get_case_detail(db, case_id, admin, field_cipher, urls)
 
 
 @router.post(

@@ -10,6 +10,9 @@ import type { ProfilePhoto } from "@/types";
  */
 export type PhotoUploadFailure = "rejected" | "failed" | "upload" | "limit" | "timeout";
 
+/** What a photo is for. A Campus post's photo never goes on a profile, and back. */
+export type PhotoPurpose = "profile_photo" | "campus_post";
+
 export class PhotoUploadError extends Error {
   readonly reason: PhotoUploadFailure;
   /** The server's reason for `rejected`/`failed` (e.g. "not_allowed", "too_small"). */
@@ -33,7 +36,7 @@ export class PhotoUploadError extends Error {
  */
 export interface MediaService {
   /** Uploads one prepared photo and waits until it is processed. Rejects with PhotoUploadError. */
-  upload(photo: Blob, signal?: AbortSignal): Promise<ProfilePhoto>;
+  upload(photo: Blob, signal?: AbortSignal, purpose?: PhotoPurpose): Promise<ProfilePhoto>;
   /** Processes a `failed` photo again and waits for it. */
   retry(assetId: string, signal?: AbortSignal): Promise<ProfilePhoto>;
   /** Deletes a photo that never made it onto the profile. */

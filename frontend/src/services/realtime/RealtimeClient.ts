@@ -82,7 +82,22 @@ export type ServerEvent =
   | { type: "queue:added"; duoId: DuoId; items: components["schemas"]["QueueItemOut"][]; at: string }
   | ({ type: "track:reaction"; duoId: DuoId; at: string } & components["schemas"]["TrackReactionsOut"])
   | ({ type: "scene:reaction"; duoId: DuoId; at: string } & components["schemas"]["SceneReactionsOut"])
-  | { type: "media:state"; duoId: DuoId; state: components["schemas"]["MediaStateOut"]; at: string };
+  | { type: "media:state"; duoId: DuoId; state: components["schemas"]["MediaStateOut"]; at: string }
+  // Campus: a post's new like count (to its author only, never who liked it)…
+  | { type: "campus:post:likes"; postId: string; likeCount: number; at: string }
+  // …someone asking the viewer to play, and invitations closing…
+  | {
+      type: "campus:invite";
+      inviteId: string;
+      postId: string;
+      expiresAt: string;
+      inviter: components["schemas"]["CampusPersonOut"];
+      at: string;
+    }
+  | { type: "campus:invite:declined" | "campus:invite:cancelled"; inviteId: string; at: string }
+  // …and a game starting or changing (re-read it).
+  | { type: "campus:game:started"; gameId: string; inviteId: string; at: string }
+  | { type: "campus:game:updated"; gameId: string; at: string };
 
 type Command =
   | { type: "ping" }
@@ -135,6 +150,12 @@ const SERVER_EVENTS: ReadonlySet<string> = new Set([
   "track:reaction",
   "scene:reaction",
   "media:state",
+  "campus:post:likes",
+  "campus:invite",
+  "campus:invite:declined",
+  "campus:invite:cancelled",
+  "campus:game:started",
+  "campus:game:updated",
 ]);
 
 function isServerEvent(value: unknown): value is ServerEvent {

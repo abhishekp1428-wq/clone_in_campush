@@ -3,7 +3,8 @@
 A student can report someone on their campus (``profile``), the other person in
 one of their Duos (``duo``; the case can then reach that Duo's content, decision
 D6), or one message the other person sent them (``message``: it disappears for
-the reporter). Confessions become subjects in Phase 17.
+the reporter). Confessions became subjects in Phase 17, and Campus posts
+(``post``) after it: three reports hide a post, as with a confession.
 
 - One report per reporter per subject: reporting again changes nothing.
 - The reported person disappears from the reporter's Discover (BR-29). A report
@@ -28,6 +29,7 @@ from app.core.errors import not_found, unprocessable
 from app.core.rate_limit import Limit
 from app.db.enums import CaseStatus, ReportSubject
 from app.db.models import DuoMessage, Match, ModerationCase, Report
+from app.modules.campus import service as campus
 from app.modules.discovery.service import campus_profile
 from app.modules.duos import lifecycle
 from app.modules.duos.service import duo_not_found
@@ -118,6 +120,10 @@ async def file_report(
             raise not_found("confession_not_found", "Confession not found.")
         subject_user_id = confession.author_id
         target_type = "confession"
+    elif subject is ReportSubject.POST:
+        subject_id = body.subject_id
+        subject_user_id = await campus.reported_post_author(db, college_id, body.subject_id)
+        target_type = "post"
     else:
         subject_user_id = await campus_profile(db, college_id, body.subject_id)
         subject_id = subject_user_id
@@ -150,6 +156,8 @@ async def file_report(
                 confession.report_count += 1
                 if confession.report_count >= 3 and confession.hidden_at is None:
                     confession.hidden_at = datetime.now(UTC)
+        elif subject is ReportSubject.POST:
+            await campus.count_report(db, subject_id)
         # The reason only: what they wrote goes to moderators, not the audit log.
         record_audit(
             db,

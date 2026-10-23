@@ -6,7 +6,7 @@ import { ROUTES } from "@/app/routes";
 import { ComposerSheet } from "@/components/confessions/ComposerSheet";
 import { ConfessionActionsSheet } from "@/components/confessions/ConfessionActionsSheet";
 import { ConfessionCard } from "@/components/confessions/ConfessionCard";
-import { EmptyState, Skeleton } from "@/components/ui/Feedback";
+import { EmptyState, PageError, Skeleton } from "@/components/ui/Feedback";
 import { useToast } from "@/components/ui/use-toast";
 import { COLLEGE_NAME } from "@/config/campus";
 import { useConfessions } from "@/hooks/useConfessions";
@@ -121,16 +121,7 @@ export default function Confessions() {
       ) : problem !== null ? (
         /* The wall is the college's, so it can be out of reach. Saying so beats
            an empty wall that reads as "nobody has posted". */
-        <div className="mt-10 rounded-2xl bg-card p-5 text-center ring-1 ring-border" role="alert">
-          <p className="text-sm">{problem}</p>
-          <button
-            type="button"
-            onClick={retry}
-            className="mt-4 rounded-xl bg-card px-4 py-2 text-sm font-medium ring-1 ring-border transition hover:bg-background tap"
-          >
-            Try again
-          </button>
-        </div>
+        <PageError message={problem} onRetry={retry} className="mt-6" />
       ) : shown.length === 0 ? (
         <div className="mt-10">
           <EmptyState

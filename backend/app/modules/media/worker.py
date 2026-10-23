@@ -42,7 +42,7 @@ from app.core.config import Settings
 from app.core.logging import get_logger
 from app.db.database import Database
 from app.db.enums import JobStatus, MediaStatus
-from app.db.models import MediaAsset, MediaProcessingJob, ProfilePhoto
+from app.db.models import CampusPost, MediaAsset, MediaProcessingJob, ProfilePhoto
 from app.infra.storage import ObjectStorage, ObjectStorageError
 from app.modules.media import images
 from app.modules.media.moderation import ModerationProvider, ModerationUnavailableError
@@ -356,9 +356,10 @@ class MediaProcessor:
                     .with_for_update(skip_locked=True)
                 )
             ).all()
-            # Never on a profile. The row lock plus the updated_at check keep this
-            # from racing a profile save that is attaching the same photo (that save
-            # locks the row and touches updated_at).
+            # Never on a profile or a live Campus post. The row lock plus the
+            # updated_at check keep this from racing a profile save that is
+            # attaching the same photo (that save locks the row and touches
+            # updated_at); posting touches it the same way.
             unused = (
                 await db.scalars(
                     select(MediaAsset.id)
@@ -368,6 +369,7 @@ class MediaProcessor:
                         ),
                         MediaAsset.updated_at < now - UNUSED_AFTER,
                         ~exists().where(ProfilePhoto.media_asset_id == MediaAsset.id),
+                        ~exists().where(CampusPost.media_asset_id == MediaAsset.id),
                     )
                     .limit(SWEEP_BATCH)
                     .with_for_update(of=MediaAsset, skip_locked=True)

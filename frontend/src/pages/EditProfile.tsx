@@ -3,7 +3,6 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { PhotoGrid } from "@/components/onboarding/PhotoGrid";
-import { UsernameField } from "@/components/onboarding/UsernameField";
 import { AddOwn } from "@/components/ui/AddOwn";
 import { Pill } from "@/components/ui/Bits";
 import { useToast } from "@/components/ui/use-toast";
@@ -138,8 +137,6 @@ export default function EditProfile() {
   // Photos upload straight away but only replace the profile's on Save.
   const [photos, setPhotos] = useState<ProfilePhoto[]>(() => [...profilePhotos]);
   const [photosBusy, setPhotosBusy] = useState(false);
-  /** True while the username is being checked, or is taken. */
-  const [usernameBlocked, setUsernameBlocked] = useState(false);
   const [saving, setSaving] = useState(false);
   if (!form) return null;
 
@@ -176,7 +173,6 @@ export default function EditProfile() {
       }
       await saveProfile({
         name: form.name,
-        username: form.username,
         program: form.program,
         year: form.year,
         semester: form.semester,
@@ -243,7 +239,6 @@ export default function EditProfile() {
             saving ||
             photosBusy ||
             tooFewPhotos ||
-            usernameBlocked ||
             form.name.trim().length < 2 ||
             form.city.trim().length < 2
           }
@@ -297,12 +292,14 @@ export default function EditProfile() {
           </div>
           <div>
             <span className="text-sm font-medium">Username</span>
-            <UsernameField
-              value={form.username}
-              name={form.name}
-              onChange={(username) => set({ username })}
-              onBlockedChange={setUsernameBlocked}
-            />
+            {/* Chosen when they joined, and not changed here: it's the name
+                Confessions posts under, so it has to stay recognisable. */}
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <Pill size="sm" active>
+                @{form.username}
+              </Pill>
+              <span className="text-xs text-muted-foreground">Chosen when you joined</span>
+            </div>
           </div>
         </div>
 

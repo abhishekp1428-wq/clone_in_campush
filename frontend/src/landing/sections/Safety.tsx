@@ -24,7 +24,7 @@ const PILLARS: readonly { icon: LucideIcon; title: string; line: string }[] = [
   {
     icon: ShieldCheck,
     title: "You're in control",
-    line: "Report or block anyone in a couple of taps. Your Duo stays between the two of you.",
+    line: "Report or block anyone in a couple of taps, and Campus posts are gone after a day. Your Duo stays between the two of you.",
   },
 ];
 

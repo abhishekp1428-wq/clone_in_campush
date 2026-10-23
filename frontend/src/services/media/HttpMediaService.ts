@@ -1,7 +1,7 @@
 import { api, isApiError } from "@/services/api";
 import type { components } from "@/services/api/schema.gen";
 import type { ProfilePhoto } from "@/types";
-import { PhotoUploadError, type MediaService } from "./MediaService";
+import { PhotoUploadError, type MediaService, type PhotoPurpose } from "./MediaService";
 
 type Schemas = components["schemas"];
 type UploadAuthorization = Schemas["UploadAuthorization"];
@@ -97,12 +97,19 @@ async function whenProcessed(assetId: string, signal?: AbortSignal): Promise<Pro
 }
 
 export class HttpMediaService implements MediaService {
-  async upload(photo: Blob, signal?: AbortSignal): Promise<ProfilePhoto> {
+  async upload(
+    photo: Blob,
+    signal?: AbortSignal,
+    purpose: PhotoPurpose = "profile_photo",
+  ): Promise<ProfilePhoto> {
     let authorised: UploadAuthorization;
     try {
       authorised = await api.post<UploadAuthorization>(
         "/v1/media/uploads",
-        { contentType: photo.type, bytes: photo.size },
+        // The server's default is a profile photo; only say otherwise.
+        purpose === "profile_photo"
+          ? { contentType: photo.type, bytes: photo.size }
+          : { contentType: photo.type, bytes: photo.size, purpose },
         { signal },
       );
     } catch (error) {

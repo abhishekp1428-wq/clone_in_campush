@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.deps import SessionDep, SettingsDep
 from app.core.errors import PROBLEM_RESPONSES
 from app.core.origin import require_trusted_origin
+from app.db.enums import MediaPurpose
 from app.modules.auth.deps import IpHashDep, RateLimiterDep
 from app.modules.media import service
 from app.modules.media.deps import MediaProcessorDep, MediaUrlsDep, StorageDep
@@ -56,7 +57,14 @@ async def create_upload(
     settings: SettingsDep,
 ) -> UploadAuthorization:
     asset, post = await service.create_upload(
-        db, storage, limiter, settings, student.user.id, body.content_type, body.bytes
+        db,
+        storage,
+        limiter,
+        settings,
+        student.user.id,
+        body.content_type,
+        body.bytes,
+        MediaPurpose(body.purpose),
     )
     return UploadAuthorization(
         asset=await urls.asset(asset),

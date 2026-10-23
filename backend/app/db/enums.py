@@ -59,6 +59,8 @@ class SelectionCategory(StrEnum):
 
 class MediaPurpose(StrEnum):
     PROFILE_PHOTO = "profile_photo"
+    # The photo on a post in the Campus feed (lives 24 hours with its post).
+    CAMPUS_POST = "campus_post"
 
 
 class MediaStatus(StrEnum):
@@ -91,6 +93,8 @@ class ReportSubject(StrEnum):
     MESSAGE = "message"
     # A post on the campus confessions wall (Phase 17).
     CONFESSION = "confession"
+    # A photo post in the Campus feed.
+    POST = "post"
 
 
 class MessageReactionKind(StrEnum):

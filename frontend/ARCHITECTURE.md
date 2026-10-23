@@ -74,7 +74,7 @@ the focused field into view instead.
 
 ## Product model: Discover → Match → Duo
 
-After onboarding the app has four tabs, and nothing else in the bottom nav:
+After onboarding the app has five tabs, and nothing else in the bottom nav:
 
 - **Discover** — people you haven't connected with yet. One card at a time,
   ordered by shared context, with Pass · Undo · Like · View. The only way to
@@ -84,6 +84,12 @@ After onboarding the app has four tabs, and nothing else in the bottom nav:
   profile and it's a match at once); then the people you've mutually liked,
   sorted into New matches, Active Duos, Conversations and (collapsed) Past
   matches.
+- **Campus** — today's photos from everyone at the college, by name and face
+  this time. Double-tap to like one (**only its author sees how many did**),
+  report one, or ask whoever posted it to a round of This or That. A post
+  disappears 24 hours after it's shared; the game is played live and never
+  saved. It's the one place with no matching in it: nothing you do there
+  becomes a like, a match or a Duo.
 - **Confessions** — the campus wall. Everyone posts under their **username,
   never their name**; posts can be loved, reported, or deleted by their author.
   A handle doesn't link to a profile, so it's as far as it goes.
@@ -98,8 +104,8 @@ rankings, and nothing is shared outside the two of them.
 ## Routing
 
 Paths live in `app/routes.ts` (`ROUTES`, `duoPath`, `duoChatPath`,
-`duoRoomPath`, `duoActivityPath`, `duoMomentsPath`); never hard-code path
-strings.
+`duoRoomPath`, `duoActivityPath`, `duoMomentsPath`, `campusGamePath`); never
+hard-code path strings.
 
 | Path                          | Screen                        | Access              |
 | ----------------------------- | ----------------------------- | ------------------- |
@@ -110,6 +116,8 @@ strings.
 | `/`                           | Landing page before onboarding; Discover after | public |
 | `/discover`                   | Discover (`?view=<id>` opens a profile) | finished onboarding |
 | `/matches`                    | Matches (`?view=<id>` opens a profile) | finished onboarding |
+| `/campus`                     | Campus feed                   | finished onboarding |
+| `/campus/game/:gameId`        | A live Campus game (full screen) | finished onboarding |
 | `/confessions`                | Confessions                   | finished onboarding |
 | `/duo/:duoId`                 | Duo home                      | finished onboarding |
 | `/duo/:duoId/chat`            | Conversation in the Duo       | finished onboarding |
@@ -146,6 +154,7 @@ src/
     discovery/  Card stack (SwipeCard + ProfileCardFace variants), action bar, likes-you
                 rail (shown on Matches), profile view + gallery, filters, likes sheet,
                 Match Moment, intro
+    campus/    Post card, the New post composer, actions sheet, invite banner
     confessions/ Confession card, composer sheet, report / delete sheet
     duo/        Duo header, settings sheet; home/ holds the Duo home's parts (hero, first-Duo
                 welcome, invitations, experiences, conversation preview, moments wall),
@@ -480,7 +489,8 @@ interfaces:
 | `discoveryService`   | `HttpDiscoveryService`   | Feed, profile view, pass and undo, people who like you, blocks, reports, preferences, counts |
 | `likesService`       | `HttpLikesService`       | Likes, the quota, matches, unmatch |
 | `duoService`         | `HttpDuoService`         | A Duo's snapshot, seen, mute, and reports made inside it (`/v1/duos`, `/v1/reports`) |
-| `confessionService`  | `LocalConfessionService` | **Local preview**: bundled campus posts plus this device's |
+| `confessionService`  | `HttpConfessionService`  | The campus confessions wall (`/v1/confessions`) |
+| `campusService`      | `HttpCampusService`      | The Campus feed, likes, and the live games played from it (`/v1/campus`, `/v1/reports`) |
 | `duoPartnerService`  | `MockDuoPartnerService`  | **Local preview**: the simulated other person in a Duo |
 | `chatService`        | `HttpChatService`        | A Duo's conversation: pages, sends, reactions, read (`/v1/duos/{id}/messages`) |
 | `settingsService`    | `HttpSettingsService`    | Settings the server keeps: read receipts (`/v1/me/settings`) |

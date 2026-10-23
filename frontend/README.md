@@ -2,18 +2,18 @@
 
 A mobile-only dating app for college students: a verified college email (or
 Google for campuses that use it), a live human check, a guided onboarding, then
-**Discover → Match → Duo**, plus a campus **Confessions** wall where people post
-by username. A Duo is the private space two matched students share: rooms to
+**Discover → Match → Duo**, plus **Campus**, a feed of today's photos from
+everyone at the college, and a **Confessions** wall where people post by
+username. A Duo is the private space two matched students share: rooms to
 spend time in together (music, a film, games, questions, planning a first
 hangout, campus things), a conversation, and the moments they collect along the
 way.
 
 This is the React + TypeScript app. The FastAPI backend in [`../backend`](../backend)
 owns accounts, verification, profiles, photos, Discover, likes, the like quota,
-plans, matches, and the Duo's conversation, activities and rooms. Duo music
-and films are a fictional demo catalogue made in the browser (nothing streamed
-or licensed), shared through the server. Confessions are still an on-device
-preview.
+plans, matches, the Duo's conversation, activities and rooms, the confessions
+wall and the Campus feed. Duo music and films are a fictional demo catalogue
+made in the browser (nothing streamed or licensed), shared through the server.
 Production documentation is in [`../docs/production/`](../docs/production/).
 
 ## Run locally

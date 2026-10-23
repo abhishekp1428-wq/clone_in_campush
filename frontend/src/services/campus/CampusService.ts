@@ -1,0 +1,101 @@
+import type { ProfilePhoto } from "@/types";
+
+/** Who posted, or who is playing: enough to recognise them. */
+export interface CampusPerson {
+  publicId: string;
+  name: string;
+  program: string;
+  year: string;
+  /** Their main profile photo's thumbnail; null while it reprocesses. */
+  photoUrl: string | null;
+}
+
+export interface CampusPost {
+  id: string;
+  author: CampusPerson;
+  photo: ProfilePhoto;
+  caption: string;
+  createdAt: number;
+  /** Posts last a day; the feed drops them after this. */
+  expiresAt: number;
+  mine: boolean;
+  likedByMe: boolean;
+  /** Only on the viewer's own posts; null on everyone else's. */
+  likeCount: number | null;
+}
+
+export interface CampusFeedPage {
+  posts: CampusPost[];
+  /** Pass back for the next page; null on the last. */
+  nextCursor: string | null;
+}
+
+export type CampusReportReason = "inappropriate" | "harassment" | "fake_or_spam" | "other";
+
+export interface GameInvite {
+  id: string;
+  to: CampusPerson;
+  expiresAt: number;
+}
+
+/** An invitation someone sent the viewer, as it arrives over the live connection. */
+export interface IncomingInvite {
+  id: string;
+  from: CampusPerson;
+  postId: string;
+  expiresAt: number;
+}
+
+export interface GameRound {
+  questionId: string;
+  mine: number;
+  theirs: number;
+}
+
+export type GameStatus = "playing" | "finished" | "left";
+
+/**
+ * A game of This or That as the viewer sees it. It lives on the server for a
+ * few minutes and is never saved: once it ends, it is gone.
+ */
+export interface CampusGame {
+  id: string;
+  partner: CampusPerson;
+  questionIds: string[];
+  /** The round being played (`questionIds.length` once every round is revealed). */
+  round: number;
+  /** Revealed rounds: both picks show only once both are in. */
+  results: GameRound[];
+  myPick: number | null;
+  theyPicked: boolean;
+  status: GameStatus;
+  leftBy: "me" | "them" | null;
+  expiresAt: number;
+}
+
+/**
+ * The Campus feed: day-long photo posts from the student's own college, and
+ * quick games with the people who posted them.
+ *
+ * Failures are ApiErrors: `post_not_found` (gone, hidden or blocked),
+ * `profile_required`, `rate_limited`; for games `invite_pending`,
+ * `invite_cooldown`, `partner_busy`, `already_playing`, `invite_expired` (410),
+ * `game_not_found`, `game_over`.
+ */
+export interface CampusService {
+  feed(cursor?: string | null, signal?: AbortSignal): Promise<CampusFeedPage>;
+  /** Posts a photo that was uploaded with the `campus_post` purpose and processed. */
+  post(mediaAssetId: string, caption: string): Promise<CampusPost>;
+  remove(postId: string): Promise<void>;
+  setLike(postId: string, liked: boolean): Promise<void>;
+  /** Reports it to moderation; its author leaves this viewer's feed at once. */
+  report(postId: string, reason: CampusReportReason): Promise<void>;
+
+  invite(postId: string): Promise<GameInvite>;
+  cancelInvite(inviteId: string): Promise<void>;
+  accept(inviteId: string): Promise<CampusGame>;
+  decline(inviteId: string): Promise<void>;
+  game(gameId: string, signal?: AbortSignal): Promise<CampusGame>;
+  pick(gameId: string, round: number, choice: number): Promise<CampusGame>;
+  leave(gameId: string): Promise<void>;
+}

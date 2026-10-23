@@ -28,6 +28,7 @@ import {
   Tag,
 } from "../components/Primitives";
 import { when } from "../format";
+import { InlineError } from "@/components/ui/Feedback";
 
 const STATUSES: { id: CaseStatus | "all"; label: string }[] = [
   { id: "open", label: "Open" },
@@ -290,9 +291,7 @@ function CaseDetail({
                   />
                 </Field>
                 {refused && (
-                  <p className="rounded-xl bg-destructive/10 px-3 py-2 text-sm" role="alert">
-                    {refused}
-                  </p>
+                  <InlineError title="That was refused." detail={refused} />
                 )}
                 <Button
                   type="submit"

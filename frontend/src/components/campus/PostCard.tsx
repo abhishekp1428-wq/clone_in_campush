@@ -1,0 +1,196 @@
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { Clock, Gamepad2, Heart, MoreHorizontal } from "lucide-react";
+import { memo, useRef, useState, type PointerEvent } from "react";
+import { SafeImage } from "@/components/ui/SafeImage";
+import { firstName, timeLeft } from "@/lib/campus";
+import { formatTimeAgo } from "@/lib/date";
+import { cn } from "@/lib/utils";
+import type { CampusPost } from "@/services";
+import { Avatar } from "./Avatar";
+
+/** Two taps closer together than this are a double tap. */
+const DOUBLE_TAP_MS = 300;
+/** How far the finger may travel and still count as a tap, not a scroll (px). */
+const TAP_SLOP = 10;
+/** Portrait no taller than 4:5, landscape no wider than 1.91:1, as photo feeds crop. */
+const MIN_RATIO = 4 / 5;
+const MAX_RATIO = 1.91;
+
+interface PostCardProps {
+  post: CampusPost;
+  now: number;
+  onLike: (post: CampusPost, liked: boolean) => void;
+  onPlay: (post: CampusPost) => void;
+  onMore: (post: CampusPost) => void;
+  /** True while this post's Play is waiting on the server. */
+  inviting?: boolean;
+}
+
+/**
+ * One post: who, the photo, and what you can do with it. A double tap on the
+ * photo likes it with a heart that blooms and fades. How many people liked a
+ * post is shown to its author only, so nobody else is counting.
+ */
+export const PostCard = memo(function PostCard({
+  post,
+  now,
+  onLike,
+  onPlay,
+  onMore,
+  inviting = false,
+}: PostCardProps) {
+  const reduce = useReducedMotion();
+  const [bursts, setBursts] = useState<number[]>([]);
+  const lastTap = useRef(0);
+  const down = useRef<{ x: number; y: number } | null>(null);
+  const { author, photo, caption, mine, likedByMe, likeCount } = post;
+  const ratio = Math.min(MAX_RATIO, Math.max(MIN_RATIO, photo.width / (photo.height || 1)));
+
+  const pressPhoto = (event: PointerEvent<HTMLDivElement>) => {
+    down.current = { x: event.clientX, y: event.clientY };
+  };
+
+  const tapPhoto = (event: PointerEvent<HTMLDivElement>) => {
+    const from = down.current;
+    down.current = null;
+    if (event.button !== 0) return;
+    // A flick that scrolled the feed ends on the photo too; two of them in
+    // quick succession must not read as a double tap.
+    if (from === null) return;
+    if (Math.abs(event.clientX - from.x) > TAP_SLOP || Math.abs(event.clientY - from.y) > TAP_SLOP) {
+      lastTap.current = 0;
+      return;
+    }
+    const at = event.timeStamp;
+    if (at - lastTap.current < DOUBLE_TAP_MS) {
+      lastTap.current = 0;
+      if (mine) return;
+      setBursts((current) => [...current, at]);
+      onLike(post, true);
+      return;
+    }
+    lastTap.current = at;
+  };
+
+  return (
+    <article className="overflow-hidden rounded-[1.6rem] bg-card ring-1 ring-border">
+      <header className="flex items-center gap-3 px-3.5 py-3">
+        <Avatar person={author} className="h-10 w-10 text-base ring-2 ring-primary/25 ring-offset-2 ring-offset-card" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold leading-tight">
+            {author.name}
+            {mine && <span className="font-normal text-muted-foreground"> · You</span>}
+          </span>
+          <span className="block truncate text-[0.72rem] text-muted-foreground">
+            {author.program} · {author.year} · {formatTimeAgo(post.createdAt, now)}
+          </span>
+        </span>
+        <span
+          className="flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-1 text-[0.66rem] font-medium tabular-nums text-muted-foreground"
+          title="Posts disappear a day after they're shared"
+        >
+          <Clock className="h-3 w-3" aria-hidden />
+          {timeLeft(post.expiresAt, now)}
+        </span>
+        <button
+          type="button"
+          onClick={() => onMore(post)}
+          aria-label={mine ? "Options for your post" : `Options for ${firstName(author.name)}'s post`}
+          className="-mr-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted"
+        >
+          <MoreHorizontal className="h-[1.1rem] w-[1.1rem]" />
+        </button>
+      </header>
+
+      <div
+        className="relative w-full touch-manipulation select-none overflow-hidden bg-muted"
+        style={{ aspectRatio: ratio }}
+        onPointerDown={pressPhoto}
+        onPointerUp={tapPhoto}
+        onPointerCancel={() => (down.current = null)}
+      >
+        <SafeImage
+          src={photo.url}
+          alt={caption ? `${firstName(author.name)}: ${caption}` : `Photo from ${firstName(author.name)}`}
+          draggable={false}
+          loading="lazy"
+          className="h-full w-full object-cover"
+        />
+        <AnimatePresence>
+          {bursts.map((id) => (
+            <motion.span
+              key={id}
+              aria-hidden
+              className="pointer-events-none absolute inset-0 flex items-center justify-center"
+              initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.3 }}
+              animate={
+                reduce
+                  ? { opacity: [0, 1, 0] }
+                  : { opacity: [0, 1, 1, 0], scale: [0.3, 1.18, 1, 1.06], y: [0, 0, 0, -24] }
+              }
+              transition={{ duration: 0.9, times: [0, 0.28, 0.62, 1], ease: "easeOut" }}
+              onAnimationComplete={() => setBursts((current) => current.filter((b) => b !== id))}
+            >
+              <Heart className="h-24 w-24 fill-white text-white drop-shadow-[0_6px_24px_rgba(0,0,0,0.35)]" />
+            </motion.span>
+          ))}
+        </AnimatePresence>
+      </div>
+
+      <div className="flex items-center gap-1 px-2 pt-1.5">
+        {mine ? (
+          <span className="flex min-h-10 items-center gap-1.5 px-2 text-[0.8rem]">
+            <Heart className="h-[1.2rem] w-[1.2rem] fill-primary text-primary" aria-hidden />
+            {/* One run of text, so it reads as a sentence rather than "0likes". */}
+            <span className="text-muted-foreground">
+              <span className="font-semibold tabular-nums text-foreground">{likeCount ?? 0}</span>{" "}
+              {likeCount === 1 ? "like" : "likes"} · only you see this
+            </span>
+          </span>
+        ) : (
+          <>
+            <motion.button
+              type="button"
+              onClick={() => onLike(post, !likedByMe)}
+              whileTap={reduce ? undefined : { scale: 0.86 }}
+              aria-pressed={likedByMe}
+              aria-label={likedByMe ? "Liked" : "Like"}
+              className="flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-muted"
+            >
+              {/* A fresh key replays the pop each time it's liked. */}
+              <motion.span
+                key={likedByMe ? "on" : "off"}
+                initial={reduce || !likedByMe ? false : { scale: 0.5 }}
+                animate={{ scale: 1 }}
+                transition={{ type: "spring", stiffness: 520, damping: 18 }}
+              >
+                <Heart
+                  className={cn(
+                    "h-[1.35rem] w-[1.35rem] transition-colors",
+                    likedByMe ? "fill-primary text-primary" : "text-foreground",
+                  )}
+                />
+              </motion.span>
+            </motion.button>
+            <button
+              type="button"
+              onClick={() => onPlay(post)}
+              disabled={inviting}
+              className="ml-auto flex min-h-9 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-[0.78rem] font-semibold text-background transition-opacity disabled:opacity-50 tap"
+            >
+              <Gamepad2 className="h-4 w-4" aria-hidden />
+              {inviting ? "Asking…" : `Play with ${firstName(author.name)}`}
+            </button>
+          </>
+        )}
+      </div>
+
+      {caption && (
+        <p className="break-words px-3.5 pb-3.5 pt-1 text-[0.88rem] leading-snug">
+          <span className="font-semibold">{firstName(author.name)}</span> {caption}
+        </p>
+      )}
+      {!caption && <div className="h-2.5" />}
+    </article>
+  );
+});

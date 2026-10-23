@@ -99,12 +99,17 @@ export function Loading({ label }: { label: string }) {
 }
 
 export function Failed({ message, onRetry }: { message: string; onRetry: () => void }) {
+  // Text and an action, no box: the panel around it is already the frame.
   return (
-    <div className="rounded-xl bg-destructive/10 p-4" role="alert">
-      <p className="text-sm">{message}</p>
-      <Button variant="quiet" className="mt-3" onClick={onRetry}>
+    <div role="alert" className="py-4">
+      <p className="text-sm text-muted-foreground">{message}</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="mt-2 text-sm font-semibold text-primary-ink underline underline-offset-4 hover:opacity-80"
+      >
         Try again
-      </Button>
+      </button>
     </div>
   );
 }

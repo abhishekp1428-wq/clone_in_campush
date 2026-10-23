@@ -1,0 +1,215 @@
+"""HTTP routes for the Campus feed and the quick games played from it.
+
+Every endpoint needs a signed-in, college-verified student who passed the live
+check. Reporting a post goes through ``POST /v1/reports`` (subject ``post``).
+"""
+
+from __future__ import annotations
+
+import uuid
+
+from fastapi import APIRouter, Depends, Query, status
+
+from app.core.deps import RedisDep, SessionDep
+from app.core.errors import PROBLEM_RESPONSES
+from app.core.origin import require_trusted_origin
+from app.modules.auth.deps import IpHashDep, RateLimiterDep
+from app.modules.campus import games, service
+from app.modules.campus.schemas import (
+    CampusFeedOut,
+    CampusLikeOut,
+    CampusPostCreate,
+    CampusPostOut,
+    GameInviteCreate,
+    GameInviteOut,
+    GameOut,
+    GamePickIn,
+)
+from app.modules.media import service as media
+from app.modules.media.deps import MediaUrlsDep, StorageDep
+from app.modules.verification.deps import CurrentStudentDep
+
+router = APIRouter(
+    prefix="/campus",
+    tags=["campus"],
+    dependencies=[Depends(require_trusted_origin)],
+    responses=PROBLEM_RESPONSES,
+)
+
+
+def _viewer(student: CurrentStudentDep) -> service.Viewer:
+    return service.Viewer(user_id=student.user.id, college_id=student.college.id)
+
+
+@router.get(
+    "/feed",
+    response_model=CampusFeedOut,
+    summary="Posts from the student's campus, newest first (each lasts a day)",
+)
+async def get_feed(
+    student: CurrentStudentDep,
+    db: SessionDep,
+    urls: MediaUrlsDep,
+    cursor: str | None = Query(default=None, max_length=200),
+    limit: int = Query(default=service.FEED_PAGE, ge=1, le=50),
+) -> CampusFeedOut:
+    return await service.feed(db, urls, student.user.id, student.college.id, cursor, limit)
+
+
+@router.post(
+    "/posts",
+    response_model=CampusPostOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Post a processed photo (uploaded with purpose campus_post) to the feed",
+)
+async def create_post(
+    body: CampusPostCreate,
+    student: CurrentStudentDep,
+    db: SessionDep,
+    urls: MediaUrlsDep,
+    limiter: RateLimiterDep,
+    ip_hash: IpHashDep,
+) -> CampusPostOut:
+    return await service.create_post(
+        db, urls, limiter, _viewer(student), body.media_asset_id, body.caption, ip_hash
+    )
+
+
+@router.delete(
+    "/posts/{post_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete one of your posts (its photo is deleted with it)",
+)
+async def delete_post(
+    post_id: uuid.UUID,
+    student: CurrentStudentDep,
+    db: SessionDep,
+    storage: StorageDep,
+    ip_hash: IpHashDep,
+) -> None:
+    asset = await service.delete_post(db, student.user.id, post_id, ip_hash)
+    if asset is not None:
+        await media.purge(db, storage, [asset])
+
+
+@router.put(
+    "/posts/{post_id}/like",
+    response_model=CampusLikeOut,
+    summary="Like a post (only its author sees how many did)",
+)
+async def like_post(
+    post_id: uuid.UUID,
+    student: CurrentStudentDep,
+    db: SessionDep,
+    redis: RedisDep,
+    limiter: RateLimiterDep,
+) -> CampusLikeOut:
+    return await service.set_like(db, redis, limiter, _viewer(student), post_id, liked=True)
+
+
+@router.delete(
+    "/posts/{post_id}/like",
+    response_model=CampusLikeOut,
+    summary="Take back a like",
+)
+async def unlike_post(
+    post_id: uuid.UUID,
+    student: CurrentStudentDep,
+    db: SessionDep,
+    redis: RedisDep,
+    limiter: RateLimiterDep,
+) -> CampusLikeOut:
+    return await service.set_like(db, redis, limiter, _viewer(student), post_id, liked=False)
+
+
+# --- games ------------------------------------------------------------------------------------
+
+
+@router.post(
+    "/games/invites",
+    response_model=GameInviteOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Ask a post's author to play This or That (they have a minute to accept)",
+)
+async def invite(
+    body: GameInviteCreate,
+    student: CurrentStudentDep,
+    db: SessionDep,
+    redis: RedisDep,
+    urls: MediaUrlsDep,
+    limiter: RateLimiterDep,
+) -> GameInviteOut:
+    return await games.invite(db, redis, urls, limiter, _viewer(student), body.post_id)
+
+
+@router.post(
+    "/games/invites/{invite_id}/accept",
+    response_model=GameOut,
+    summary="Accept an invitation: the game starts for both",
+)
+async def accept_invite(
+    invite_id: uuid.UUID,
+    student: CurrentStudentDep,
+    db: SessionDep,
+    redis: RedisDep,
+    urls: MediaUrlsDep,
+) -> GameOut:
+    return await games.accept(db, redis, urls, student.user.id, invite_id)
+
+
+@router.post(
+    "/games/invites/{invite_id}/decline",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Say no to an invitation",
+)
+async def decline_invite(invite_id: uuid.UUID, student: CurrentStudentDep, redis: RedisDep) -> None:
+    await games.decline(redis, student.user.id, invite_id)
+
+
+@router.delete(
+    "/games/invites/{invite_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Withdraw an invitation you sent",
+)
+async def cancel_invite(invite_id: uuid.UUID, student: CurrentStudentDep, redis: RedisDep) -> None:
+    await games.cancel(redis, student.user.id, invite_id)
+
+
+@router.get(
+    "/games/{game_id}",
+    response_model=GameOut,
+    summary="A game as you see it (it exists for a few minutes and is never saved)",
+)
+async def get_game(
+    game_id: uuid.UUID,
+    student: CurrentStudentDep,
+    db: SessionDep,
+    redis: RedisDep,
+    urls: MediaUrlsDep,
+) -> GameOut:
+    return await games.state(db, redis, urls, student.user.id, game_id)
+
+
+@router.post(
+    "/games/{game_id}/picks",
+    response_model=GameOut,
+    summary="Pick an option for the round being played (a pick is final)",
+)
+async def pick(
+    game_id: uuid.UUID,
+    body: GamePickIn,
+    student: CurrentStudentDep,
+    db: SessionDep,
+    redis: RedisDep,
+    urls: MediaUrlsDep,
+) -> GameOut:
+    return await games.pick(db, redis, urls, student.user.id, game_id, body.round, body.choice)
+
+
+@router.post(
+    "/games/{game_id}/leave",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Leave a game (it ends for both)",
+)
+async def leave_game(game_id: uuid.UUID, student: CurrentStudentDep, redis: RedisDep) -> None:
+    await games.leave(redis, student.user.id, game_id)

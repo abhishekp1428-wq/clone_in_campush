@@ -5,6 +5,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { PhoneFrame } from "../components/PhoneFrame";
+import { CampusScreen } from "../screens/CampusScreen";
 import { DiscoverScreen } from "../screens/DiscoverScreen";
 import { DuoScreen } from "../screens/DuoScreen";
 import { MatchScreen } from "../screens/MatchScreen";
@@ -13,7 +14,7 @@ import { ANCHOR, CONTAINER, SURFACE, TYPE } from "../tokens";
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
 /**
- * The product loop, as four beats. Each one is a claim the screen beside it
+ * The product loop, as five beats. Each one is a claim the screen beside it
  * proves, which is why the copy is specific rather than aspirational.
  */
 const BEATS = [
@@ -49,20 +50,28 @@ const BEATS = [
     label: "Your Duo",
     points: ["Six rooms to choose from", "Both answer before either sees", "Whatever you make is kept for the two of you"],
   },
+  {
+    id: "campus",
+    title: "And the rest of campus, just for today.",
+    body: "Campus is everyone's photos from the last day: the fest, the canteen queue, the view from the library roof. Double-tap to like one, or ask whoever posted it to a quick game of This or That. Posts disappear after 24 hours, and the game isn't saved at all.",
+    screen: <CampusScreen />,
+    label: "Campus",
+    points: ["Posts disappear after 24 hours", "Only the poster sees how many liked it", "Games are live and never saved"],
+  },
 ] as const;
 
 /**
  * The page's one orchestrated moment: a single phone that stays with you while
  * the writing beside it changes.
  *
- * It is one sequence rather than four separate sections because the product is
- * one loop — see, know why, match, do something — and cutting it into four
- * scroll-and-fade blocks is what made the old page read as a feature list. The
+ * It is one sequence rather than five separate sections because the product is
+ * one loop — see, know why, match, do something, and the campus around it —
+ * and cutting it into separate scroll-and-fade blocks is what made the old page read as a feature list. The
  * phone is pinned for the length of the section and crossfades between the
  * real app screens, so what is being claimed and what is being shown are never
  * more than a sentence apart.
  *
- * Without a pointer, or with reduced motion, it degrades to the same four
+ * Without a pointer, or with reduced motion, it degrades to the same five
  * beats stacked — each with its own phone, no pinning, no scrubbing.
  */
 export function ProductScroll() {

@@ -71,7 +71,7 @@ class CaseActionIn(ApiModel):
 
 
 class ContentRemoveIn(ApiModel):
-    subject_type: Literal["photo", "confession", "message"]
+    subject_type: Literal["photo", "confession", "message", "post"]
     subject_id: uuid.UUID
     reason: str = Field(min_length=3, max_length=500)
 

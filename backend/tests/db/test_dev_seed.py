@@ -1,5 +1,5 @@
 """`python -m app.cli seed dev`: demo students that are real, discoverable
-students locally, and refused anywhere else."""
+students locally, with a post each on Campus, and refused anywhere else."""
 
 from __future__ import annotations
 
@@ -62,12 +62,22 @@ async def test_demo_students_are_real_students_and_can_be_removed(auth: AuthHarn
     seeded_assets = [asset for asset in assets if asset.moderation == {
         "provider": "dev_seed", "decision": "approved", "labels": []
     }]  # fmt: skip
-    assert len(seeded_assets) == 6
+    # Two profile photos each, plus the one on their Campus post.
+    assert len(seeded_assets) == 9
+
+    # Campus shows their posts the same way, each with its photo and caption.
+    posts = (await auth.client.get("/v1/campus/feed")).json()["posts"]
+    assert len(posts) == 3
+    for post in posts:
+        assert post["photo"]["url"]
+        assert post["caption"]
+        assert post["likeCount"] is None  # someone else's post
     key = str(seeded_assets[0].variants["large"])
     assert await storage.head(key) is not None
 
     assert await dev_seed.remove_students(auth.db, storage, local) == 3
     assert await feed_ids(auth) == []
+    assert (await auth.client.get("/v1/campus/feed")).json()["posts"] == []
     assert await storage.head(key) is None
     remaining = await auth.db.scalar(
         select(func.count()).select_from(User).where(User.email.startswith("dev-seed-"))

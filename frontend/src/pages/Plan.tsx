@@ -9,6 +9,7 @@ import { usePlanPurchase } from "@/hooks/usePlanPurchase";
 import { formatResetDay } from "@/lib/likeQuota";
 import { useApp } from "@/state/useApp";
 import type { PlanId } from "@/types";
+import { InlineError } from "@/components/ui/Feedback";
 
 const STAGE_LABEL: Record<string, string> = {
   starting: "Setting up…",
@@ -124,9 +125,7 @@ export default function PlanPage() {
         </div>
 
         {problem && (
-          <p className="mt-4 rounded-2xl bg-destructive/10 px-4 py-3 text-sm" role="alert">
-            {problem}
-          </p>
+          <InlineError title="That didn't go through." detail={problem} className="mt-4" />
         )}
 
         {buyable && (

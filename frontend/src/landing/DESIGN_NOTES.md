@@ -71,8 +71,9 @@ the sequence it is.
 while the writing beside it changes, crossfading between the real app screens
 as each beat comes into view.
 
-It is one sequence rather than four sections because the product is one loop.
-Cutting it into four scroll-and-fade blocks is what made the old page read as a
+It is one sequence rather than five sections because the product is one loop
+(the fifth beat, Campus, is the feed around it). Cutting it into separate
+scroll-and-fade blocks is what made the old page read as a
 feature list. Everything else on the page gets quiet entrances — scattered
 effects on every card read as generated, and one orchestrated moment lands
 harder than ten small ones.
@@ -101,7 +102,7 @@ scrolling is what people expect, and the hook destroys the instance on unmount
 so nothing leaks into it.
 
 **Reduced motion turns it off entirely** — native scrolling, no pinning, no
-scrubbing, and `ProductScroll` degrades to four stacked beats each carrying
+scrubbing, and `ProductScroll` degrades to five stacked beats each carrying
 its own phone. That is also the layout below `lg`.
 
 ## Constraints kept

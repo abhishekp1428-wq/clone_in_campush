@@ -10,6 +10,8 @@ export const ROUTES = {
   discover: "/discover",
   matches: "/matches",
   confessions: "/confessions",
+  campus: "/campus",
+  campusGame: "/campus/game/:gameId",
   duo: "/duo/:duoId",
   profile: "/profile",
   editProfile: "/edit-profile",
@@ -23,7 +25,10 @@ export const ROUTES = {
   admin: "/admin",
 } as const;
 
-export type AppPath = (typeof ROUTES)[Exclude<keyof typeof ROUTES, "duo">];
+export type AppPath = (typeof ROUTES)[Exclude<keyof typeof ROUTES, "duo" | "campusGame">];
+
+/** A live game started from the Campus feed. */
+export const campusGamePath = (gameId: string) => `/campus/game/${encodeURIComponent(gameId)}`;
 
 /** A Duo's home. */
 export const duoPath = (duoId: DuoId) => `/duo/${encodeURIComponent(duoId)}`;

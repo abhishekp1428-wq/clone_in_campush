@@ -2,10 +2,11 @@
 
 ``python -m app.cli seed dev`` makes demo students on a campus exactly as the
 app would: an account with a verified membership, a passed live check, two
-photos processed by the media pipeline into the media store, and a profile
-completed through the same checks as onboarding. Discover then has people to
-show on a developer's machine, and a developer can sign in as one of them (the
-code arrives in Mailpit).
+photos processed by the media pipeline into the media store, a profile
+completed through the same checks as onboarding, and a photo posted to the
+Campus feed. Discover and Campus then have people to show on a developer's
+machine, and a developer can sign in as one of them (the code arrives in
+Mailpit).
 
 They are refused outside ``local`` and ``development`` (:mod:`app.db.seeding`),
 and marked by their address: every one is ``dev-seed-<n>@<campus domain>``.
@@ -29,6 +30,7 @@ from app.core.errors import AppError
 from app.core.ids import uuid7
 from app.db.enums import Identity, MediaPurpose, MediaStatus, MembershipMethod
 from app.db.models import (
+    CampusPost,
     College,
     CollegeDomain,
     CollegeMembership,
@@ -38,6 +40,7 @@ from app.db.models import (
 )
 from app.db.seeding import assert_dev_seed_allowed
 from app.infra.storage import ObjectStorage, ObjectStorageError
+from app.modules.campus.service import POST_LIFETIME
 from app.modules.media import images
 from app.modules.media.service import (
     VARIANT_CACHE_CONTROL,
@@ -75,6 +78,13 @@ _ANSWERS = (
     "Explaining why this song is underrated.",
 )
 _PROGRAMS = tuple(program for program in catalog.PROGRAM_OPTIONS if program != "Other")
+_CAPTIONS = (
+    "Golden hour behind the library.",
+    "The canteen queue at 1pm. Worth it.",
+    "Fest setup is finally up.",
+    "Found the quiet corner of the campus.",
+    "Last lecture of the week.",
+)
 
 
 class SeedError(Exception):
@@ -160,10 +170,15 @@ async def _college(db: AsyncSession, slug: str) -> tuple[College, str]:
 
 
 async def _photo(
-    db: AsyncSession, storage: ObjectStorage, owner: User, n: int, index: int
+    db: AsyncSession,
+    storage: ObjectStorage,
+    owner: User,
+    n: int,
+    index: int,
+    purpose: MediaPurpose = MediaPurpose.PROFILE_PHOTO,
 ) -> MediaAsset:
-    """A processed profile photo, as the media worker leaves one (the original
-    is deleted after processing, so only the variants are stored)."""
+    """A processed photo, as the media worker leaves one (the original is
+    deleted after processing, so only the variants are stored)."""
     data = demo_photo(n, index)
     processed = images.process(data, "image/jpeg")
     asset_id = uuid7()
@@ -174,7 +189,7 @@ async def _photo(
     asset = MediaAsset(
         id=asset_id,
         owner_id=owner.id,
-        purpose=MediaPurpose.PROFILE_PHOTO,
+        purpose=purpose,
         status=MediaStatus.READY,
         content_type="image/jpeg",
         declared_bytes=len(data),
@@ -189,6 +204,27 @@ async def _photo(
     )
     db.add(asset)
     return asset
+
+
+async def _campus_post(
+    db: AsyncSession, storage: ObjectStorage, owner: User, college: College, n: int
+) -> None:
+    """One photo on the Campus feed, as a student's post would be: the photo is
+    processed and ready, and the post expires a day after it was made."""
+    asset = await _photo(db, storage, owner, n, PHOTOS_EACH, MediaPurpose.CAMPUS_POST)
+    await db.flush()
+    now = datetime.now(UTC)
+    db.add(
+        CampusPost(
+            id=uuid7(),
+            college_id=college.id,
+            author_id=owner.id,
+            media_asset_id=asset.id,
+            caption=_CAPTIONS[n % len(_CAPTIONS)],
+            created_at=now,
+            expires_at=now + POST_LIFETIME,
+        )
+    )
 
 
 async def seed_students(
@@ -243,6 +279,10 @@ async def seed_students(
         except AppError as exc:
             await db.rollback()
             raise SeedError(f"{email}: {exc.title} {exc.fields or ''}".strip()) from exc
+        # After the profile: its own commit, since nothing else follows it (the
+        # last student's post would otherwise stay uncommitted).
+        await _campus_post(db, storage, user, college, n)
+        await db.commit()
         created.append(email)
     return Seeded(created=created, existing=existing)
 

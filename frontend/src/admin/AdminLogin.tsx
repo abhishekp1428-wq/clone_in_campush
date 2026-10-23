@@ -5,6 +5,7 @@ import { describeError } from "@/services/api";
 import type { AdminAccount } from "./adminClient";
 import { adminService } from "./adminClient";
 import { Button, Field, inputClass } from "./components/Primitives";
+import { InlineError } from "@/components/ui/Feedback";
 
 export function AdminLogin({ onSignedIn }: { onSignedIn: (account: AdminAccount) => void }) {
   const [email, setEmail] = useState("");
@@ -66,9 +67,7 @@ export function AdminLogin({ onSignedIn }: { onSignedIn: (account: AdminAccount)
           </Field>
 
           {problem && (
-            <p className="rounded-xl bg-destructive/10 px-3 py-2 text-sm" role="alert">
-              {problem}
-            </p>
+            <InlineError title="That was refused." detail={problem} />
           )}
 
           <Button type="submit" busy={busy} className="w-full">

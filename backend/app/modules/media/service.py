@@ -152,6 +152,7 @@ async def create_upload(
     owner_id: uuid.UUID,
     content_type: str,
     size: int,
+    purpose: MediaPurpose = MediaPurpose.PROFILE_PHOTO,
 ) -> tuple[MediaAsset, PresignedPost]:
     if size > settings.media_max_upload_bytes:
         limit_mb = settings.media_max_upload_bytes // (1024 * 1024)
@@ -192,7 +193,7 @@ async def create_upload(
     asset = MediaAsset(
         id=asset_id,
         owner_id=owner_id,
-        purpose=MediaPurpose.PROFILE_PHOTO,
+        purpose=purpose,
         status=MediaStatus.PENDING_UPLOAD,
         content_type=content_type,
         declared_bytes=size,
@@ -383,7 +384,11 @@ async def set_profile_photos(
     }
     for asset_id in wanted:
         asset = assets.get(asset_id)
-        if asset is None or asset.status is MediaStatus.DELETED:
+        if (
+            asset is None
+            or asset.status is MediaStatus.DELETED
+            or asset.purpose is not MediaPurpose.PROFILE_PHOTO
+        ):
             raise unprocessable("photo_not_found", "One of these photos no longer exists.")
         if asset.status is not MediaStatus.READY:
             raise unprocessable("photo_not_ready", "Wait for every photo to finish processing.")

@@ -120,7 +120,33 @@ describe("api client", () => {
   it("never exposes a raw server body when it isn't a problem document", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("<html>Traceback…</html>", { status: 502 })));
     const error = (await api.post("/v1/x").catch((e: unknown) => e)) as ApiError;
-    expect(error.code).toBe("server_error");
+    expect(error.code).toBe("api_unreachable");
     expect(error.message).not.toContain("Traceback");
+  });
+
+  it("says the server can't be reached when the API never answered", async () => {
+    // What the dev server's proxy sends when nothing listens on :8000, and what
+    // a load balancer sends while the API is down: a 5xx that is not ours.
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("Internal Server Error", { status: 500 })));
+    const error = (await api.post("/v1/auth/email/start").catch((e: unknown) => e)) as ApiError;
+    expect(error.code).toBe("api_unreachable");
+    expect(describeError(error)).toMatch(/can't be reached/);
+    expect(describeError(error)).not.toMatch(/on our side/);
+  });
+
+  it("keeps 'on our side' for a real error the API reported itself", async () => {
+    const problem = { type: "about:blank", title: "Internal error.", status: 500, code: "internal_error" };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify(problem), {
+          status: 500,
+          headers: { "Content-Type": "application/problem+json" },
+        }),
+      ),
+    );
+    const error = (await api.post("/v1/x").catch((e: unknown) => e)) as ApiError;
+    expect(error.code).toBe("internal_error");
+    expect(describeError(error)).toMatch(/on our side/);
   });
 });

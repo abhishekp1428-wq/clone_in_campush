@@ -5,6 +5,8 @@ import type { ActivityService } from "./activities/ActivityService";
 import { HttpActivityService } from "./activities/HttpActivityService";
 import type { AuthService } from "./auth/AuthService";
 import { HttpAuthService } from "./auth/HttpAuthService";
+import type { CampusService } from "./campus/CampusService";
+import { HttpCampusService } from "./campus/HttpCampusService";
 import type { ChatService } from "./chat/ChatService";
 import { HttpChatService } from "./chat/HttpChatService";
 import type { ConfessionService } from "./confessions/ConfessionService";
@@ -78,8 +80,20 @@ export const mediaService: MediaService = new HttpMediaService();
 
 /** The campus confessions wall the whole college shares (server). */
 export const confessionService: ConfessionService = new HttpConfessionService();
+/** The Campus feed (day-long photo posts) and the quick games played from it (server). */
+export const campusService: CampusService = new HttpCampusService();
 
 export type { ConfessionReportReason, ConfessionSort } from "./confessions/ConfessionService";
+export type {
+  CampusFeedPage,
+  CampusGame,
+  CampusPerson,
+  CampusPost,
+  CampusReportReason,
+  GameInvite,
+  GameRound,
+  IncomingInvite,
+} from "./campus/CampusService";
 
 export type { CollegeSummary, MemberUser, SessionUser, SignInResult } from "./auth/AuthService";
 export type {

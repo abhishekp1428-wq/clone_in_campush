@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Compass, Feather, Heart, User, type LucideIcon } from "lucide-react";
+import { Compass, Feather, Heart, Images, User, type LucideIcon } from "lucide-react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { matchesBadgeCount } from "@/lib/duo";
@@ -17,11 +17,13 @@ interface NavItemConfig {
 
 /**
  * Discover = people you haven't met yet; Matches = people you have (and who
- * like you); Confessions = the campus wall, by username; Profile = you.
+ * like you); Campus = everyone's photos from today, to like or play a game
+ * over; Confessions = the anonymous wall; Profile = you.
  */
 const NAV_ITEMS: readonly NavItemConfig[] = [
   { to: ROUTES.discover, label: "Discover", icon: Compass },
   { to: ROUTES.matches, label: "Matches", icon: Heart },
+  { to: ROUTES.campus, label: "Campus", icon: Images },
   { to: ROUTES.confessions, label: "Confessions", icon: Feather },
   {
     to: ROUTES.profile,
@@ -124,7 +126,7 @@ export function AppShell() {
       </main>
 
       <nav aria-label="Main" className="fixed inset-x-3 bottom-3 z-30">
-        <div className="glass mx-auto flex max-w-md items-stretch rounded-[1.4rem] border border-border px-3 pb-[env(safe-area-inset-bottom)] card-shadow">
+        <div className="glass mx-auto flex max-w-md items-stretch rounded-[1.4rem] border border-border px-1.5 pb-[env(safe-area-inset-bottom)] card-shadow">
           {NAV_ITEMS.map((item) => (
             <NavItem
               key={item.to}

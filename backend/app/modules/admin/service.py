@@ -32,12 +32,14 @@ from app.db.enums import (
 from app.db.models.admin import AdminSession, AdminUser
 from app.db.models.audit import AuditLog
 from app.db.models.billing import Entitlement, Plan
+from app.db.models.campus import CampusPost
 from app.db.models.chat import DuoMessage
 from app.db.models.colleges import CollegeMembership
 from app.db.models.confessions import Confession
 from app.db.models.discovery import Report
 from app.db.models.identity import User, UserSession
 from app.db.models.likes import Match
+from app.db.models.media import MediaAsset
 from app.db.models.moderation import ModerationAction, ModerationCase
 from app.db.models.profiles import Profile
 from app.modules.admin import totp
@@ -56,6 +58,7 @@ from app.modules.admin.schemas import (
     UserActionIn,
     UserSummaryOut,
 )
+from app.modules.media.service import MediaUrls
 
 
 async def login_admin(
@@ -164,6 +167,7 @@ async def get_case_detail(
     case_id: uuid.UUID,
     admin: AdminUser,
     field_cipher: FieldCipher | None = None,
+    urls: MediaUrls | None = None,
 ) -> CaseDetailOut:
     """Fetches case details, all filed reports, and held content with auditing."""
     case = await db.get(ModerationCase, case_id)
@@ -216,6 +220,23 @@ async def get_case_detail(
                 },
             )
             await db.commit()
+    elif case.subject_type == ReportSubject.POST:
+        post = await db.get(CampusPost, case.subject_id)
+        if post:
+            photo_url = None
+            asset = await db.get(MediaAsset, post.media_asset_id)
+            if urls is not None and asset is not None:
+                photos = await urls.photos([asset])
+                photo_url = photos[0].url if photos else None
+            held_content = {
+                "post_id": str(post.id),
+                "caption": post.caption,
+                "photo_url": photo_url,
+                "report_count": post.report_count,
+                "hidden": post.hidden_at is not None,
+                "created_at": post.created_at.isoformat(),
+                "expires_at": post.expires_at.isoformat(),
+            }
     elif case.subject_type == ReportSubject.PROFILE:
         profile = await db.scalar(select(Profile).where(Profile.user_id == case.subject_id))
         if profile:
@@ -320,6 +341,13 @@ async def act_on_case(
         confession = await db.get(Confession, case.subject_id)
         if confession is not None:
             confession.hidden_at = now
+    if (
+        body.action == ModerationActionKind.REMOVE_CONTENT
+        and case.subject_type == ReportSubject.POST
+    ):
+        post = await db.get(CampusPost, case.subject_id)
+        if post is not None:
+            post.hidden_at = now
 
     record_audit(
         db,
@@ -354,6 +382,11 @@ async def remove_content(
         if message is None:
             raise not_found("content_not_found", "Message not found.")
         message.removed_at = now
+    elif body.subject_type == "post":
+        post = await db.get(CampusPost, body.subject_id)
+        if post is None:
+            raise not_found("content_not_found", "Post not found.")
+        post.hidden_at = now
 
     record_audit(
         db,

@@ -21,6 +21,7 @@ import {
   Tag,
 } from "../components/Primitives";
 import { when } from "../format";
+import { InlineError } from "@/components/ui/Feedback";
 
 type Pending = "suspend" | "ban" | "restore" | "grant" | "revoke" | null;
 
@@ -233,9 +234,7 @@ function AccountDetail({
               />
             </Field>
             {refused && (
-              <p className="rounded-xl bg-destructive/10 px-3 py-2 text-sm" role="alert">
-                {refused}
-              </p>
+              <InlineError title="That was refused." detail={refused} />
             )}
             <div className="flex gap-2">
               <Button

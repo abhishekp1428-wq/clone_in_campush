@@ -66,6 +66,25 @@ describe("HttpMediaService", () => {
     expect(polls).toBe(2);
   });
 
+  it("says when a photo is for a Campus post", async () => {
+    const ready = photo(ASSET);
+    const fetchMock = stubApi({
+      "POST /v1/media/uploads": () => jsonResponse(201, authorised),
+      "POST /campus-crush-media": () => new Response(null, { status: 204 }),
+      [`POST /v1/media/${ASSET}/complete`]: () =>
+        jsonResponse(200, state("ready", { photo: ready })),
+    });
+
+    await expect(
+      new HttpMediaService().upload(blob(), undefined, "campus_post"),
+    ).resolves.toEqual(ready);
+    expect(sentBody(fetchMock.mock.calls[0]?.[1])).toEqual({
+      contentType: "image/jpeg",
+      bytes: 1234,
+      purpose: "campus_post",
+    });
+  });
+
   it("reports a photo the server refused, with its reason", async () => {
     stubApi({
       "POST /v1/media/uploads": () => jsonResponse(201, authorised),

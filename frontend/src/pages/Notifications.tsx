@@ -3,7 +3,7 @@ import { ArrowLeft, Bell, CalendarHeart, Heart, MessageCircle, Sparkles } from "
 import type { LucideIcon } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { duoPath, ROUTES } from "@/app/routes";
-import { EmptyState, Skeleton } from "@/components/ui/Feedback";
+import { EmptyState, PageError, Skeleton } from "@/components/ui/Feedback";
 import { useBackNavigation } from "@/hooks/useBackNavigation";
 import { useNotifications } from "@/hooks/useNotifications";
 import { formatTimeAgo } from "@/lib/date";
@@ -84,16 +84,7 @@ export default function Notifications() {
             ))}
           </div>
         ) : problem !== null ? (
-          <div className="rounded-2xl bg-card p-5 text-center ring-1 ring-border" role="alert">
-            <p className="text-sm">{problem}</p>
-            <button
-              type="button"
-              onClick={retry}
-              className="mt-4 rounded-xl bg-card px-4 py-2 text-sm font-medium ring-1 ring-border transition hover:bg-background tap"
-            >
-              Try again
-            </button>
-          </div>
+          <PageError message={problem} onRetry={retry} />
         ) : (items ?? []).length === 0 ? (
           <div className="mt-8">
             <EmptyState

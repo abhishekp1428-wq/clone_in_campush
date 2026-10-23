@@ -92,10 +92,16 @@ export function errorFromResponse(status: number, body: unknown, requestId?: str
       retryAfter: body.retryAfter,
     });
   }
+  // The API answers every error with a problem+json body. A 5xx without one
+  // was produced by something standing in front of it — the dev server's proxy,
+  // or the load balancer in production — which means the API itself was never
+  // reached (not running, restarting, or crashed on boot). That is a different
+  // thing to tell a student than "we broke something", and a different thing
+  // to look for when debugging.
   return new ApiError({
     kind: "http",
     status,
-    code: status >= 500 ? "server_error" : "http_error",
+    code: status >= 500 ? "api_unreachable" : "http_error",
     title: "The request failed.",
     requestId,
   });
@@ -121,6 +127,9 @@ export function describeError(error: unknown): string {
   if (error.status === 403) return "You can't do that.";
   if (error.status === 404) return "We couldn't find that.";
   if (error.status === 429) return "Slow down a little and try again in a moment.";
+  if (error.code === "api_unreachable") {
+    return "Campus Crush can't be reached right now. Try again in a moment.";
+  }
   if (error.status >= 500) return "Something went wrong on our side. Try again.";
   return error.message || "Something went wrong. Try again.";
 }

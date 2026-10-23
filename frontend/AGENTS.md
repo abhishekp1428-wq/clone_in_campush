@@ -5,9 +5,9 @@
 Campus Crush is a mobile-only React + TypeScript app backed by the FastAPI
 backend in `../backend`. The server owns sign-in, college and human
 verification, the profile and onboarding, photos, Discover, likes, the like
-quota, plans, matches, and the Duo's conversation, activities and rooms; the
-app shows what the server says. Duo music and films are a fictional demo
-catalogue made on the device; Confessions are still an on-device preview.
+quota, plans, matches, the Duo's conversation, activities and rooms, the
+confessions wall and the Campus feed; the app shows what the server says. Duo
+music and films are a fictional demo catalogue made on the device.
 Nothing may act or answer for the other person in a Duo. Read [ARCHITECTURE.md](./ARCHITECTURE.md)
 before making structural changes, and `../docs/production/` for the backend.
 
@@ -54,10 +54,16 @@ before making structural changes, and `../docs/production/` for the backend.
 - A write that could be retried (a like, an unmatch) sends an idempotency key:
   one per user action, reused by that action's retries.
 - Use `ROUTES`, `duoPath()`, `duoChatPath()`, `duoRoomPath()`,
-  `duoActivityPath()`, `duoMomentsPath()` from `src/app/routes.ts` for navigation.
-- The bottom nav is Discover · Matches · Confessions · Profile only. Don't add
-  tabs or people directories; Discover is the only way to find people, Duo is
-  entered from a match, and people who like you live at the top of Matches.
+  `duoActivityPath()`, `duoMomentsPath()`, `campusGamePath()` from
+  `src/app/routes.ts` for navigation.
+- The bottom nav is Discover · Matches · Campus · Confessions · Profile only.
+  Don't add tabs or people directories; Discover is the only way to find
+  people, Duo is entered from a match, and people who like you live at the top
+  of Matches. Campus is a feed of today's posts, not a directory: nothing there
+  becomes a like, a match or a Duo.
+- Campus posts last 24 hours and only their author sees the like count. A game
+  played from a post needs the author's consent and is never saved — don't add
+  scores, history or anything that outlives the game.
 - Discover never scrolls: the card takes whatever height is left, and short
   screens drop secondary lines (`.card-extra`) instead.
 - Confessions show a username, never a name, and a handle never links to a

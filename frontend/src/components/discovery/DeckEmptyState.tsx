@@ -34,16 +34,18 @@ export function DeckEmptyState({
 }: DeckEmptyStateProps) {
   const { title, body } = COPY[kind];
   const Icon = kind === "filtered" ? SlidersHorizontal : kind === "none" ? Sparkles : Compass;
+  // No box: a dashed card around a heading and two buttons reads as a
+  // placeholder, and nothing here is missing or broken. `absolute inset-0`,
+  // like the deck and the skeleton beside it, so it fills the deck's area and
+  // the centring is against that rather than against its own text.
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}
-      className="flex h-full min-h-[17rem] flex-col items-center justify-center rounded-[1.75rem] border border-dashed border-border bg-card/60 px-8 text-center"
+      className="absolute inset-0 flex flex-col items-center justify-center px-8 text-center"
     >
-      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-plum">
-        <Icon className="h-6 w-6" aria-hidden />
-      </span>
+      <Icon className="h-7 w-7 text-plum" aria-hidden />
       <h2 className="mt-4 font-display text-[1.35rem] leading-tight">{title}</h2>
       <p className="mt-1.5 max-w-[16rem] text-sm text-muted-foreground">{body}</p>
       <div className="mt-6 flex w-full max-w-[15rem] flex-col gap-2">

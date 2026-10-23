@@ -1,0 +1,112 @@
+"""Campus DTOs.
+
+A post names its author the way Discover does (first name, programme, year and
+main photo): the feed is everyone on campus, not anonymous like Confessions.
+How many people liked a post is in the response only for its author.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Literal
+
+from pydantic import Field
+
+from app.core.schemas import ApiModel
+from app.modules.media.schemas import PhotoOut
+
+CAPTION_MAX_LENGTH = 220
+
+
+class CampusPersonOut(ApiModel):
+    """Who posted, or who is playing: enough to recognise them, nothing more."""
+
+    public_id: uuid.UUID
+    name: str
+    program: str
+    year: str
+    # Their main profile photo's thumbnail; absent while it is reprocessed.
+    photo_url: str | None
+
+
+class CampusPostOut(ApiModel):
+    id: uuid.UUID
+    author: CampusPersonOut
+    photo: PhotoOut
+    caption: str
+    created_at: datetime
+    expires_at: datetime
+    mine: bool
+    liked_by_me: bool
+    # Only on the viewer's own posts; null on everyone else's.
+    like_count: int | None
+
+
+class CampusFeedOut(ApiModel):
+    posts: list[CampusPostOut]
+    # Pass back as ``cursor`` for the next page; null when this is the last.
+    next_cursor: str | None
+
+
+class CampusPostCreate(ApiModel):
+    """A post from a photo uploaded with purpose ``campus_post`` and processed."""
+
+    media_asset_id: uuid.UUID
+    caption: str = Field(default="", max_length=CAPTION_MAX_LENGTH)
+
+
+class CampusLikeOut(ApiModel):
+    liked: bool
+    # As on the post: the count only when it is the viewer's own post.
+    like_count: int | None
+
+
+# --- games ------------------------------------------------------------------------------------
+
+
+class GameInviteCreate(ApiModel):
+    """Ask the author of ``post_id`` to play. They have a minute to answer."""
+
+    post_id: uuid.UUID
+
+
+class GameInviteOut(ApiModel):
+    id: uuid.UUID
+    to: CampusPersonOut
+    expires_at: datetime
+
+
+class GamePickIn(ApiModel):
+    round: int = Field(ge=0)
+    # The option's index in the question (This or That has two).
+    choice: int = Field(ge=0, le=1)
+
+
+class GameRoundOut(ApiModel):
+    question_id: str
+    mine: int
+    theirs: int
+
+
+GameStatus = Literal["playing", "finished", "left"]
+
+
+class GameOut(ApiModel):
+    """A game as one player sees it. Nothing here is ever written to the database:
+    the game lives in Redis for a few minutes and is gone afterwards."""
+
+    id: uuid.UUID
+    kind: Literal["this_or_that"]
+    partner: CampusPersonOut
+    question_ids: list[str]
+    # The round being played (``len(question_ids)`` once every round is revealed).
+    round: int
+    # Revealed rounds, in order: both picks are shown only once both are in.
+    results: list[GameRoundOut]
+    my_pick: int | None
+    they_picked: bool
+    status: GameStatus
+    # Who left, when the game ended early.
+    left_by: Literal["me", "them"] | None
+    expires_at: datetime

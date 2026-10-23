@@ -47,7 +47,8 @@ async def test_schema_round_trip(migrated_database: str, db_engine: AsyncEngine)
     # duo_queue_items, duo_track_reactions, duo_scene_reactions, duo_media_states.
     # Phases 17-20: confessions, confession_loves, notifications, payment_orders,
     # payment_webhook_events, admin_users, admin_sessions.
-    assert public_tables == 48
+    # The Campus feed: campus_posts, campus_post_likes.
+    assert public_tables == 50
     assert private_tables == 2
 
 

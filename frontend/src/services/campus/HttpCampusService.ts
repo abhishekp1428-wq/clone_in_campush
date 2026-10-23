@@ -1,0 +1,139 @@
+/**
+ * The Campus feed and its games, on the server.
+ *
+ * Posts are kept on the server for a day so everyone on campus sees the same
+ * feed; games are held there only while they're played (in Redis, never in the
+ * database), so both players see the same rounds and neither can peek early.
+ */
+import { api } from "@/services/api";
+import type { components } from "@/services/api/schema.gen";
+import type {
+  CampusFeedPage,
+  CampusGame,
+  CampusPerson,
+  CampusPost,
+  CampusReportReason,
+  CampusService,
+  GameInvite,
+} from "./CampusService";
+
+type Schemas = components["schemas"];
+
+export function toPerson(dto: Schemas["CampusPersonOut"]): CampusPerson {
+  return {
+    publicId: dto.publicId,
+    name: dto.name,
+    program: dto.program,
+    year: dto.year,
+    photoUrl: dto.photoUrl ?? null,
+  };
+}
+
+function toPost(dto: Schemas["CampusPostOut"]): CampusPost {
+  return {
+    id: dto.id,
+    author: toPerson(dto.author),
+    photo: dto.photo,
+    caption: dto.caption,
+    createdAt: Date.parse(dto.createdAt),
+    expiresAt: Date.parse(dto.expiresAt),
+    mine: dto.mine,
+    likedByMe: dto.likedByMe,
+    likeCount: dto.likeCount ?? null,
+  };
+}
+
+function toGame(dto: Schemas["GameOut"]): CampusGame {
+  return {
+    id: dto.id,
+    partner: toPerson(dto.partner),
+    questionIds: dto.questionIds,
+    round: dto.round,
+    results: dto.results,
+    myPick: dto.myPick ?? null,
+    theyPicked: dto.theyPicked,
+    status: dto.status,
+    leftBy: dto.leftBy ?? null,
+    expiresAt: Date.parse(dto.expiresAt),
+  };
+}
+
+const postPath = (postId: string) => `/v1/campus/posts/${encodeURIComponent(postId)}`;
+const invitePath = (inviteId: string) =>
+  `/v1/campus/games/invites/${encodeURIComponent(inviteId)}`;
+const gamePath = (gameId: string) => `/v1/campus/games/${encodeURIComponent(gameId)}`;
+
+export class HttpCampusService implements CampusService {
+  async feed(cursor?: string | null, signal?: AbortSignal): Promise<CampusFeedPage> {
+    const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+    const dto = await api.get<Schemas["CampusFeedOut"]>(`/v1/campus/feed${query}`, { signal });
+    return { posts: dto.posts.map(toPost), nextCursor: dto.nextCursor ?? null };
+  }
+
+  async post(mediaAssetId: string, caption: string): Promise<CampusPost> {
+    const body: Schemas["CampusPostCreate"] = { mediaAssetId, caption };
+    // Not retried: the server refuses a photo posted twice, so a repeat after
+    // a dropped response would read as a failure.
+    return toPost(await api.post<Schemas["CampusPostOut"]>("/v1/campus/posts", body));
+  }
+
+  async remove(postId: string): Promise<void> {
+    await api.delete<undefined>(postPath(postId));
+  }
+
+  async setLike(postId: string, liked: boolean): Promise<void> {
+    // Liking and unliking are idempotent by nature (a set, not a toggle), so a
+    // dropped response is safe to repeat.
+    const retry = { idempotencyKey: crypto.randomUUID(), retries: 1 };
+    const path = `${postPath(postId)}/like`;
+    if (liked) await api.put<Schemas["CampusLikeOut"]>(path, undefined, retry);
+    else await api.delete<Schemas["CampusLikeOut"]>(path, retry);
+  }
+
+  async report(postId: string, reason: CampusReportReason): Promise<void> {
+    const body: Schemas["ReportCreate"] = {
+      subjectType: "post",
+      subjectId: postId,
+      reason,
+      detail: "",
+    };
+    await api.post<undefined>("/v1/reports", body);
+  }
+
+  async invite(postId: string): Promise<GameInvite> {
+    const body: Schemas["GameInviteCreate"] = { postId };
+    const dto = await api.post<Schemas["GameInviteOut"]>("/v1/campus/games/invites", body);
+    return { id: dto.id, to: toPerson(dto.to), expiresAt: Date.parse(dto.expiresAt) };
+  }
+
+  async cancelInvite(inviteId: string): Promise<void> {
+    await api.delete<undefined>(invitePath(inviteId));
+  }
+
+  async accept(inviteId: string): Promise<CampusGame> {
+    return toGame(await api.post<Schemas["GameOut"]>(`${invitePath(inviteId)}/accept`));
+  }
+
+  async decline(inviteId: string): Promise<void> {
+    await api.post<undefined>(`${invitePath(inviteId)}/decline`);
+  }
+
+  async game(gameId: string, signal?: AbortSignal): Promise<CampusGame> {
+    return toGame(await api.get<Schemas["GameOut"]>(gamePath(gameId), { signal }));
+  }
+
+  async pick(gameId: string, round: number, choice: number): Promise<CampusGame> {
+    const body: Schemas["GamePickIn"] = { round, choice };
+    // A pick is final on the server and a repeat changes nothing, so it's safe to retry.
+    return toGame(
+      await api.post<Schemas["GameOut"]>(`${gamePath(gameId)}/picks`, body, {
+        idempotencyKey: crypto.randomUUID(),
+        retries: 1,
+      }),
+    );
+  }
+
+  async leave(gameId: string): Promise<void> {
+    await api.post<undefined>(`${gamePath(gameId)}/leave`);
+  }
+}

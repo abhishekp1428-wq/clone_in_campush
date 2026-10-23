@@ -19,7 +19,11 @@ The server sends events, each with the server's time ``at``:
 - ``presence:update``: the other member's presence in a Duo (never one's own);
 - ``match:new`` (to the person who was liked back), ``duo:ended`` (to both members,
   without a reason), ``session:revoked`` (then the connection closes with 4401);
-- ``typing``, ``message:new``, ``message:reaction``, ``message:read`` (Phase 13).
+- ``typing``, ``message:new``, ``message:reaction``, ``message:read`` (Phase 13);
+- Campus: ``campus:post:likes`` (to a post's author: the new count, never who),
+  ``campus:invite`` / ``campus:invite:cancelled`` (to the author asked to play),
+  ``campus:invite:declined`` (to the inviter), ``campus:game:started`` and
+  ``campus:game:updated`` (to both players: re-read the game).
 """
 
 from __future__ import annotations

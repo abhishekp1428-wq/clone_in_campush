@@ -15,6 +15,7 @@ import { EASE_OUT_QUINT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { otpService, type OtpChallenge, type SignInResult } from "@/services";
 import { describeError, isApiError } from "@/services/api";
+import { InlineError } from "@/components/ui/Feedback";
 
 /**
  * `wrong`: that code isn't it (more tries left). `expired`: ask for a new code.
@@ -287,28 +288,21 @@ export function OtpStep({ challenge: initialChallenge, onVerified, onChangeEmail
           >
             <div className="pt-3">
               {problem.tone === "error" ? (
+                // The shake stays: it answers the student's own action (a wrong
+                // code) and says "this didn't take" before they read a word.
                 <motion.div
                   initial={{ x: 0 }}
                   animate={{ x: [0, -5, 5, -3, 0] }}
                   transition={{ duration: 0.4 }}
-                  role="alert"
-                  className="rounded-xl bg-destructive/10 px-3.5 py-2.5 text-xs font-medium text-destructive"
                 >
-                  {problem.title}
-                  <span className="mt-0.5 block font-normal text-muted-foreground">
-                    {problem.sub}
-                  </span>
+                  <InlineError title={problem.title} detail={problem.sub} />
                 </motion.div>
               ) : (
-                <div
-                  role="alert"
-                  className="rounded-xl bg-muted px-3.5 py-2.5 text-xs font-medium text-foreground/80"
-                >
-                  {problem.title}
-                  <span className="mt-0.5 block font-normal text-muted-foreground">
-                    {problem.sub}
-                  </span>
-                </div>
+                // A notice, not an error (a code was resent): plain text.
+                <p role="status" className="text-[0.8rem] leading-snug">
+                  <span className="font-medium text-foreground/80">{problem.title}</span>{" "}
+                  <span className="text-muted-foreground">{problem.sub}</span>
+                </p>
               )}
             </div>
           </motion.div>

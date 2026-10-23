@@ -123,7 +123,11 @@ async def test_invitations_expire_and_both_are_told(auth: AuthHarness) -> None:
         )
     ).all()
     assert {"duoId": events[-1]["duoId"], "invitationId": other, "change": "updated"} == events[-1]
-    assert await auth.app.state.housekeeper.run_all_once() == {"expire_invitations": 0}
+    # Running again changes nothing, for this job and every other registered one.
+    assert await auth.app.state.housekeeper.run_all_once() == {
+        "expire_invitations": 0,
+        "expire_campus_posts": 0,
+    }
 
 
 async def invite_from_new_pair(auth: AuthHarness) -> dict[str, str]:

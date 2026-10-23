@@ -10,6 +10,7 @@ import { signInProblem, type AuthProblem } from "@/lib/authErrors";
 import { EASE_OUT_QUINT, STEP_SLIDE_VARIANTS } from "@/lib/motion";
 import { otpService, type OtpChallenge, type SignInResult } from "@/services";
 import { useApp } from "@/state/useApp";
+import { InlineError } from "@/components/ui/Feedback";
 
 type LoginStep = "email" | "code" | "noAccount";
 
@@ -155,17 +156,7 @@ export default function LoginScreen() {
               />
               <div className="mt-2.5 min-h-[2.6rem]">
                 {problem ? (
-                  <motion.p
-                    initial={{ opacity: 0, y: -4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    role="alert"
-                    className="rounded-xl bg-destructive/10 px-3.5 py-2.5 text-xs font-medium text-destructive"
-                  >
-                    {problem.title}
-                    <span className="mt-0.5 block font-normal text-muted-foreground">
-                      {problem.detail}
-                    </span>
-                  </motion.p>
+                  <InlineError title={problem.title} detail={problem.detail} />
                 ) : (
                   <p className="text-xs leading-relaxed text-muted-foreground">
                     The college email you joined with.

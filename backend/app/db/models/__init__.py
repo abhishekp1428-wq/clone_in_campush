@@ -7,6 +7,7 @@ from app.db.models.activities import ActivityAnswer, ActivityRun, DuoMoment
 from app.db.models.admin import AdminSession, AdminUser
 from app.db.models.audit import AuditLog, IdempotencyKey
 from app.db.models.billing import Entitlement, Plan
+from app.db.models.campus import CampusPost, CampusPostLike
 from app.db.models.chat import DuoMessage, MessageReaction
 from app.db.models.colleges import College, CollegeDomain, CollegeMembership, CollegeVerification
 from app.db.models.confessions import Confession, ConfessionLove
@@ -38,6 +39,8 @@ __all__ = [
     "AuditLog",
     "AuthIdentity",
     "Block",
+    "CampusPost",
+    "CampusPostLike",
     "College",
     "CollegeDomain",
     "CollegeMembership",
