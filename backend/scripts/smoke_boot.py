@@ -52,7 +52,7 @@ def main() -> int:
         "MEDIA_WORKER": "embedded",
         "CORS_ALLOWED_ORIGINS": "http://localhost:5173",
     }
-    flags = subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0
+    flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) if sys.platform == "win32" else 0
     process = subprocess.Popen(  # noqa: S603
         [
             sys.executable,

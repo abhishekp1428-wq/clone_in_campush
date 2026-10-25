@@ -53,13 +53,12 @@ class FakeGateway:
             {"amount": amount_paise, "currency": currency, "receipt": receipt, "notes": notes}
         )
         self.last_order_id = f"order_{uuid.uuid4().hex[:14]}"
-        return GatewayOrder(
-            id=self.last_order_id, amount_paise=amount_paise, currency=currency
-        )
+        return GatewayOrder(id=self.last_order_id, amount_paise=amount_paise, currency=currency)
 
     async def fetch_payment(self, payment_id: str) -> GatewayPayment:
         if self.fail or self.last_order_id is None:
             from app.modules.payments.razorpay import RazorpayError
+
             raise RazorpayError("payment unavailable")
         return GatewayPayment(
             id=payment_id,

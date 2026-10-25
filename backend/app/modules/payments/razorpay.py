@@ -135,7 +135,6 @@ class RazorpayGateway:
             log.error("razorpay_unreachable", error_type=type(exc).__name__)
             raise RazorpayError("Razorpay could not be reached") from exc
 
-
     async def fetch_payment(self, payment_id: str) -> GatewayPayment:
         """Fetch authoritative payment details directly from Razorpay."""
 
@@ -152,9 +151,7 @@ class RazorpayGateway:
                     status=response.status_code,
                     error=_described(response),
                 )
-                raise RazorpayError(
-                    f"Could not verify Razorpay payment ({response.status_code})"
-                )
+                raise RazorpayError(f"Could not verify Razorpay payment ({response.status_code})")
 
             body = response.json()
             return GatewayPayment(
@@ -174,9 +171,7 @@ class RazorpayGateway:
                 "razorpay_payment_fetch_error",
                 error_type=type(exc).__name__,
             )
-            raise RazorpayError(
-                "Could not verify Razorpay payment"
-            ) from exc
+            raise RazorpayError("Could not verify Razorpay payment") from exc
 
 
 def _described(response: requests.Response) -> str:

@@ -204,13 +204,9 @@ async def verify_payment(
     is_local_simulation = settings.razorpay_simulate_local
     if not is_local_simulation:
         key_secret = settings.razorpay_key_secret.get_secret_value()
-        valid = verify_order_signature(
-            body.order_id, body.payment_id, body.signature, key_secret
-        )
+        valid = verify_order_signature(body.order_id, body.payment_id, body.signature, key_secret)
         if not valid:
-            raise bad_request(
-                "invalid_signature", "Payment signature verification failed."
-            )
+            raise bad_request("invalid_signature", "Payment signature verification failed.")
 
         try:
             payment = await gateway.fetch_payment(body.payment_id)
