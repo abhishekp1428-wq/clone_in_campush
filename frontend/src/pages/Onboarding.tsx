@@ -65,7 +65,6 @@ const STEP_FOR_FIELD: Readonly<Record<string, OnboardingStepKey>> = {
   firstHangout: "hangout",
   prompts: "prompt1",
   "prompts.0": "prompt1",
-  "prompts.1": "prompt2",
   photos: "photos",
   bio: "bio",
 };

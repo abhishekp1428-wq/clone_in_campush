@@ -104,7 +104,7 @@ def completeness(bundle: ProfileBundle) -> int:
         score += 10
     if len(bundle.values(SelectionCategory.INTEREST)) >= 4:
         score += 8
-    if len(bundle.prompts) >= 2:
+    if len(bundle.prompts) >= 1:
         score += 6
     if bundle.profile.campus_location:
         score += 6
@@ -280,7 +280,7 @@ async def complete_onboarding(
         ),
     }
     red_flags = check_red_flags(body.red_flags, body.custom_red_flag, problems)
-    prompts = check_prompts(_prompt_pairs(body.prompts), problems, minimum=2)
+    prompts = check_prompts(_prompt_pairs(body.prompts), problems, minimum=1)
     bio = check_bio(body.bio, problems)
     if "username" not in problems.fields and not await username_free(db, username, user_id):
         problems.add("username", "That username is taken.")

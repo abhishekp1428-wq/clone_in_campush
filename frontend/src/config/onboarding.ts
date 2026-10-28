@@ -67,11 +67,6 @@ export const STEPS = [
     support: "Choose one, then tell your version.",
   },
   {
-    key: "prompt2",
-    title: "One more thing worth knowing.",
-    support: "Pick a different one — another side of you.",
-  },
-  {
     key: "photos",
     title: "Show us your world.",
     support:

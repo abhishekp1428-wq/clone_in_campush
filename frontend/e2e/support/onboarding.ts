@@ -15,7 +15,7 @@ export async function next(page: Page, label = "Continue") {
 }
 
 export async function progressIs(page: Page, question: number) {
-  await expect(page.getByLabel(`Onboarding progress — question ${question} of 16`)).toBeVisible();
+  await expect(page.getByLabel(`Onboarding progress — question ${question} of 15`)).toBeVisible();
 }
 
 /** Questions 1–3: name and username, birthday, identity. */
@@ -64,10 +64,7 @@ export async function answerUpToPhotos(page: Page) {
   await page.getByRole("button", { name: /^My ideal Sunday is…/ }).click();
   await page.getByLabel("My ideal Sunday is…").fill("Chai, a long walk and no plans.");
   await next(page);
-  await page.getByRole("button", { name: /^I'm surprisingly good at…/ }).click();
-  await page.getByLabel("I'm surprisingly good at…").fill("Remembering birthdays.");
-  await next(page);
-  await progressIs(page, 14);
+  await progressIs(page, 13);
 }
 
 /** From the photos question (with its photos in) to "Looks good". */
@@ -75,7 +72,7 @@ export async function finishFromPhotos(page: Page) {
   await next(page);
   await page.getByLabel("Bio").fill("Tea, trees and terrible puns. Ask me about my playlist.");
   await next(page, "Preview profile");
-  await progressIs(page, 16);
+  await progressIs(page, 15);
   await page.getByRole("button", { name: "Looks good ✦" }).click();
 }
 

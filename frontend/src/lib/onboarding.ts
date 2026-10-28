@@ -52,7 +52,6 @@ export function createEmptyOnboardingData(): OnboardingData {
     customRedFlag: "",
     firstHangout: [],
     prompt1: { q: "", a: "" },
-    prompt2: { q: "", a: "" },
     photos: [],
     bio: "",
   };
@@ -140,12 +139,6 @@ export function isStepComplete(
     }
     case "prompt1":
       return data.prompt1.q !== "" && data.prompt1.a.trim().length >= 3;
-    case "prompt2":
-      return (
-        data.prompt2.q !== "" &&
-        data.prompt2.q !== data.prompt1.q &&
-        data.prompt2.a.trim().length >= 3
-      );
     case "photos":
       return data.photos.length >= PHOTO_LIMITS.min;
     case "bio":
@@ -195,7 +188,7 @@ export function userProfileFrom(own: OwnProfile): UserProfile {
 
 /** Answered prompts only (both question and answer present). */
 function answeredPrompts(data: OnboardingData): Prompt[] {
-  return [data.prompt1, data.prompt2].filter((p) => p.q && p.a.trim());
+  return [data.prompt1].filter((p) => p.q && p.a.trim());
 }
 
 /**

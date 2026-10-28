@@ -28,7 +28,6 @@ function answers(): OnboardingData {
     redFlags: ["flaky"],
     firstHangout: ["Campus walk"],
     prompt1: { q: "My ideal Sunday is…", a: "Chai." },
-    prompt2: { q: "I'm surprisingly good at…", a: "Chess." },
     photos: [photo("0192f5c0-0000-7000-8000-0000000000b1"), photo("0192f5c0-0000-7000-8000-0000000000b2")],
     bio: "Tea, trees and puns.",
   };
@@ -79,10 +78,7 @@ describe("HttpProfileService", () => {
       birthDate: "2005-05-07",
       identity: "woman",
       customIntention: "", // only sent with a custom intention
-      prompts: [
-        { question: "My ideal Sunday is…", answer: "Chai." },
-        { question: "I'm surprisingly good at…", answer: "Chess." },
-      ],
+      prompts: [{ question: "My ideal Sunday is…", answer: "Chai." }],
     });
     expect(body).not.toHaveProperty("college");
     expect(body).not.toHaveProperty("photos");

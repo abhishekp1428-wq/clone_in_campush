@@ -13,7 +13,6 @@ export type OnboardingStepKey =
   | "redFlags"
   | "hangout"
   | "prompt1"
-  | "prompt2"
   | "photos"
   | "bio"
   | "preview";
@@ -98,7 +97,6 @@ export interface OnboardingData {
   customRedFlag: string;
   firstHangout: string[];
   prompt1: Prompt;
-  prompt2: Prompt;
   /** Processed on the server, in order; the first is the main photo. */
   photos: ProfilePhoto[];
   bio: string;
@@ -110,7 +108,7 @@ export type OnboardingMultiSelectField =
   | "campusRhythm"
   | "firstHangout";
 
-export type OnboardingPromptField = "prompt1" | "prompt2";
+export type OnboardingPromptField = "prompt1";
 
 /** Only these phases are persisted, so a refresh resumes the questions. */
 export type OnboardingDraftPhase = "intro" | "question";

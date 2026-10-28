@@ -253,7 +253,8 @@ def _birth(years: int, days: int = 0) -> str:
         ),
         ({"redFlags": ["not_a_red_flag"]}, "redFlags"),
         ({"customRedFlag": "x" * 101}, "customRedFlag"),
-        ({"prompts": [{"question": "My ideal Sunday is…", "answer": "Chai"}]}, "prompts"),
+        # Onboarding asks for one prompt, so none at all is the rule to enforce.
+        ({"prompts": []}, "prompts"),
         (
             {
                 "prompts": [

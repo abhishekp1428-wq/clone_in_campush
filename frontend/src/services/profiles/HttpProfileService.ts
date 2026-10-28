@@ -42,7 +42,6 @@ function toDraft(data: OnboardingData): DraftAnswers {
     customRedFlag: data.customRedFlag,
     firstHangout: data.firstHangout,
     prompt1: data.prompt1,
-    prompt2: data.prompt2,
     bio: data.bio,
   };
 }
@@ -80,7 +79,6 @@ function fromDraft(dto: OnboardingStateDto): OnboardingProgress {
       customRedFlag: draft.customRedFlag ?? "",
       firstHangout: draft.firstHangout ?? [],
       prompt1: { q: draft.prompt1?.q ?? "", a: draft.prompt1?.a ?? "" },
-      prompt2: { q: draft.prompt2?.q ?? "", a: draft.prompt2?.a ?? "" },
       bio: draft.bio ?? "",
     },
   };
@@ -116,7 +114,7 @@ function toAnswers(data: OnboardingData): ProfileAnswers {
     firstHangout: data.firstHangout,
     redFlags: data.redFlags,
     customRedFlag: data.customRedFlag,
-    prompts: [data.prompt1, data.prompt2].map((prompt) => ({ question: prompt.q, answer: prompt.a })),
+    prompts: [data.prompt1].map((prompt) => ({ question: prompt.q, answer: prompt.a })),
     bio: data.bio,
   };
 }

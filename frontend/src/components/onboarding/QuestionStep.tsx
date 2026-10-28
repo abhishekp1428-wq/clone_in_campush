@@ -11,11 +11,9 @@ import {
   MULTI_SELECT_STEPS,
   PHOTO_LIMITS,
   PROMPT_SET_1,
-  PROMPT_SET_2,
   type MultiSelectStepKey,
 } from "@/config/onboarding";
 import { useCustomOptions } from "@/hooks/useCustomOptions";
-import { findOption } from "@/lib/customAnswers";
 import { MIN_AGE, sanitizeDisplayName } from "@/lib/onboarding";
 import type {
   OnboardingData,
@@ -211,28 +209,17 @@ function StepAnswer({
     case "redFlags":
       return <RedFlagsStep data={data} onPatch={onPatch} labelledBy={titleId} />;
 
-    case "prompt1":
-    case "prompt2": {
-      const isSecond = key === "prompt2";
-      // The second prompt can't repeat the first.
-      const prompts = isSecond
-        ? PROMPT_SET_2.filter((prompt) => prompt !== data.prompt1.q)
-        : PROMPT_SET_1;
-      const current = data[key];
+    case "prompt1": {
+      const current = data.prompt1;
       return (
         <PromptFields
-          prompts={prompts}
+          prompts={PROMPT_SET_1}
           selected={current.q}
           answer={current.a}
           onSelect={(q) =>
-            onSetPrompt(key, { q, a: q === current.q ? current.a : "" })
+            onSetPrompt("prompt1", { q, a: q === current.q ? current.a : "" })
           }
-          onAnswer={(a) => onSetPrompt(key, { ...current, a })}
-          rejectWritten={(q) =>
-            isSecond && findOption([data.prompt1.q], q) !== undefined
-              ? "You answered that one already. Try another side of you."
-              : null
-          }
+          onAnswer={(a) => onSetPrompt("prompt1", { ...current, a })}
         />
       );
     }

@@ -79,7 +79,7 @@ test("photos upload to storage, keep their order across a reload, and change lat
   // The photo grid is the server's: a reload brings back the same photos, in order.
   await page.waitForTimeout(800); // progress autosaves shortly after the last change
   await page.reload();
-  await progressIs(page, 14);
+  await progressIs(page, 13);
   await expectGridPhotos(page, 3);
   expect(await gridPhotoIds(page)).toEqual([third, first, second]);
 
