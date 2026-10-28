@@ -174,7 +174,10 @@ async def verify_payment(
     if order is None:
         raise not_found("payment_order_not_found", "Payment order was not found.")
 
-    if order.plan_id not in ("crush_plus_weekly", "crush_plus_monthly"):
+    # Whether a plan can be paid for is the plan's own business (a paid, active
+    # row), not a list here that a new tier has to be remembered into.
+    ordered_plan = await db.get(Plan, order.plan_id)
+    if ordered_plan is None or ordered_plan.price_paise <= 0:
         raise unprocessable("invalid_plan", "The payment order has an unsupported plan.")
 
     # A retry for the same completed payment must not create another entitlement.

@@ -106,6 +106,8 @@ async def plans(db: AsyncSession) -> list[PlanOut]:
             currency=plan.currency,
             period=plan.period,
             likes_per_period=plan.likes_per_period,
+            message_allowance=plan.message_allowance,
+            feature_use_allowance=plan.feature_use_allowance,
             badge=plan.badge,
             is_default=plan.is_default,
         )
@@ -165,7 +167,8 @@ def _quota_out(period: QuotaPeriod) -> LikeQuotaOut:
 
 
 def _untouched(plan: Plan, now: datetime) -> LikeQuotaOut:
-    """No period yet (or a new plan): the full allowance, from now."""
+    """No period yet (or a new plan): the full allowance, from now. A plan with
+    no ceiling never opens a period at all, so this is all it ever reports."""
     return LikeQuotaOut(
         plan_id=plan.id,
         allowance=plan.likes_per_period,
@@ -180,6 +183,8 @@ async def quota(db: AsyncSession, user_id: uuid.UUID, now: datetime | None = Non
     """The student's quota right now (L3). Reading never starts a period."""
     now = now or datetime.now(UTC)
     plan = await effective_plan(db, user_id, now)
+    if plan.likes_per_period is None:  # unlimited: nothing is ever spent
+        return _untouched(plan, now)
     period = await _open_period(db, user_id, now)
     if period is None or period.plan_id != plan.id:
         return _untouched(plan, now)
@@ -381,13 +386,17 @@ async def like(
         select(exists().where(Like.from_user_id == viewer.user_id, Like.to_user_id == other_id))
     )
     spent = False
+    plan = await effective_plan(db, viewer.user_id, now)
     if not already:
-        period = await _period_for_like(db, viewer.user_id, now)
-        if not await _spend(db, period):
-            result = LikeResult(outcome="no_likes", quota=_quota_out(period), match_id=None)
-            await _remember(db, viewer.user_id, idempotency_key, request_hash, result, now)
-            await db.commit()
-            return LikeDone(result=result, spent=False)
+        # A plan with no ceiling spends nothing, but the like is still new, and
+        # `spent` is what decides whether this call makes the match.
+        if plan.likes_per_period is not None:
+            period = await _period_for_like(db, viewer.user_id, now)
+            if not await _spend(db, period):
+                result = LikeResult(outcome="no_likes", quota=_quota_out(period), match_id=None)
+                await _remember(db, viewer.user_id, idempotency_key, request_hash, result, now)
+                await db.commit()
+                return LikeDone(result=result, spent=False)
         db.add(Like(from_user_id=viewer.user_id, to_user_id=other_id))
         await db.flush()
         spent = True

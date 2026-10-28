@@ -1,4 +1,4 @@
-export type PlanId = "free" | "crush_plus_weekly" | "crush_plus_monthly";
+export type PlanId = "free" | "crush_weekly" | "crush_plus_weekly" | "crush_plus_monthly";
 
 /** How often a plan's likes refill. */
 export type PlanPeriod = "week" | "month";
@@ -6,14 +6,17 @@ export type PlanPeriod = "week" | "month";
 export interface Plan {
   id: PlanId;
   name: string;
-  /** Display price, e.g. "₹29 / week". */
+  /** Display price, e.g. "₹49 / week". */
   price: string;
-  /** Display quota, e.g. "25 likes / week". */
+  /** Display quota, e.g. "15 swaps / week". */
   quota: string;
   tagline: string;
   features: string[];
-  /** Likes granted per period. */
-  likes: number;
+  /** Swaps granted per period; null when the plan has no ceiling. */
+  likes: number | null;
+  /** Messages per period, and uses of the rooms and activities. Null is unlimited. */
+  messages: number | null;
+  featureUses: number | null;
   period: PlanPeriod;
   badge?: string;
   /**
@@ -30,9 +33,10 @@ export interface Plan {
  */
 export interface LikeQuota {
   planId: PlanId;
-  allowance: number;
+  /** Null on a plan with no ceiling: there is nothing counting down. */
+  allowance: number | null;
   used: number;
-  remaining: number;
+  remaining: number | null;
   /** Epoch ms when the current period started (or starts, before the first like). */
   periodStart: number;
   /** Epoch ms when likes refill. */

@@ -2862,7 +2862,7 @@ export interface components {
          */
         LikeQuotaOut: {
             /** Allowance */
-            allowance: number;
+            allowance: number | null;
             /**
              * Periodend
              * Format: date-time
@@ -2876,7 +2876,7 @@ export interface components {
             /** Planid */
             planId: string;
             /** Remaining */
-            remaining: number;
+            remaining: number | null;
             /** Used */
             used: number;
         };
@@ -3437,12 +3437,16 @@ export interface components {
             badge: string | null;
             /** Currency */
             currency: string;
+            /** Featureuseallowance */
+            featureUseAllowance: number | null;
             /** Id */
             id: string;
             /** Isdefault */
             isDefault: boolean;
             /** Likesperperiod */
-            likesPerPeriod: number;
+            likesPerPeriod: number | null;
+            /** Messageallowance */
+            messageAllowance: number | null;
             /** Name */
             name: string;
             period: components["schemas"]["PlanPeriod"];

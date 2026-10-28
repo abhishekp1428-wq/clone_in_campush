@@ -2651,8 +2651,15 @@
         "description": "The student's likes for the current period. The server decides; the app\nonly shows it. ``period_start``/``period_end`` are when the period began\nand when likes refill (a period begins with the first like after the last\none ended, so before that it shows the full allowance from now).",
         "properties": {
           "allowance": {
-            "title": "Allowance",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowance"
           },
           "periodEnd": {
             "format": "date-time",
@@ -2669,8 +2676,15 @@
             "type": "string"
           },
           "remaining": {
-            "title": "Remaining",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining"
           },
           "used": {
             "title": "Used",
@@ -4066,6 +4080,17 @@
             "title": "Currency",
             "type": "string"
           },
+          "featureUseAllowance": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Featureuseallowance"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -4075,8 +4100,26 @@
             "type": "boolean"
           },
           "likesPerPeriod": {
-            "title": "Likesperperiod",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Likesperperiod"
+          },
+          "messageAllowance": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Messageallowance"
           },
           "name": {
             "title": "Name",
@@ -4097,6 +4140,8 @@
           "currency",
           "period",
           "likesPerPeriod",
+          "messageAllowance",
+          "featureUseAllowance",
           "badge",
           "isDefault"
         ],

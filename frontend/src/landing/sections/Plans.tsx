@@ -6,7 +6,7 @@ import { CtaLink } from "../components/CtaLink";
 import { SectionHeader } from "../components/SectionHeader";
 import { ANCHOR, CONTAINER, EASE, IN_VIEW, SECTION_Y, SURFACE } from "../tokens";
 
-/** "₹29 / week" → amount and period; the free plan is "₹0 forever". */
+/** "₹49 / week" → amount and period; the free plan is "₹0 forever". */
 function priceParts(price: string): { amount: string; period: string } {
   const [amount = price, period = ""] = price.split(" / ");
   return { amount, period: period ? `/ ${period}` : "forever" };

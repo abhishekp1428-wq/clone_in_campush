@@ -63,7 +63,7 @@ class FakeGateway:
         return GatewayPayment(
             id=payment_id,
             order_id=self.last_order_id,
-            amount_paise=2900,
+            amount_paise=4900,
             currency="INR",
             status="captured",
         )
@@ -93,7 +93,7 @@ def _signature(order_id: str, payment_id: str) -> str:
     ).hexdigest()
 
 
-async def _checkout(auth: AuthHarness, plan_id: str = "crush_plus_weekly") -> dict[str, Any]:
+async def _checkout(auth: AuthHarness, plan_id: str = "crush_weekly") -> dict[str, Any]:
     response = await auth.client.post("/v1/payments/checkout", json={"planId": plan_id})
     assert response.status_code == 200, response.text
     body: dict[str, Any] = response.json()
@@ -145,7 +145,7 @@ async def test_a_signed_payment_grants_the_plan_on_the_order(auth: AuthHarness) 
     """The entitlement follows the plan the recorded order was created for, not
     anything the client says about it."""
     await verified_student(auth)
-    checkout = await _checkout(auth, "crush_plus_weekly")
+    checkout = await _checkout(auth, "crush_weekly")
     payment_id = "pay_RzpReal0002"
 
     response = await auth.client.post(
@@ -158,11 +158,11 @@ async def test_a_signed_payment_grants_the_plan_on_the_order(auth: AuthHarness) 
     )
 
     assert response.status_code == 200, response.text
-    assert response.json()["planId"] == "crush_plus_weekly"
+    assert response.json()["planId"] == "crush_weekly"
 
     quota = (await auth.client.get("/v1/me/like-quota")).json()
-    assert quota["planId"] == "crush_plus_weekly"
-    assert quota["allowance"] == 25
+    assert quota["planId"] == "crush_weekly"
+    assert quota["allowance"] == 15
 
 
 async def test_an_unknown_plan_cannot_be_checked_out(auth: AuthHarness) -> None:
@@ -173,7 +173,7 @@ async def test_an_unknown_plan_cannot_be_checked_out(auth: AuthHarness) -> None:
 
 
 async def test_checkout_needs_a_session(auth: AuthHarness) -> None:
-    response = await auth.client.post("/v1/payments/checkout", json={"planId": "crush_plus_weekly"})
+    response = await auth.client.post("/v1/payments/checkout", json={"planId": "crush_weekly"})
     assert response.status_code == 401
 
 
@@ -186,22 +186,22 @@ async def test_the_order_is_created_at_razorpay_before_checkout_opens(
     """A payment against an id Razorpay never issued cannot be captured, and is
     refunded: the order is created there first, for the plan's own price."""
     await verified_student(auth)
-    checkout = await _checkout(auth, "crush_plus_weekly")
+    checkout = await _checkout(auth, "crush_weekly")
 
     [call] = gateway(auth).created
-    assert call["amount"] == 2900
+    assert call["amount"] == 4900
     assert call["currency"] == "INR"
-    assert call["notes"] == {"plan_id": "crush_plus_weekly"}
+    assert call["notes"] == {"plan_id": "crush_weekly"}
     # The id handed to Checkout is the one Razorpay returned.
     assert checkout["orderId"].startswith("order_")
-    assert checkout["amount"] == 2900
+    assert checkout["amount"] == 4900
 
 
 async def test_checkout_fails_loudly_when_razorpay_refuses(auth: AuthHarness) -> None:
     await verified_student(auth)
     gateway(auth).fail = True
 
-    response = await auth.client.post("/v1/payments/checkout", json={"planId": "crush_plus_weekly"})
+    response = await auth.client.post("/v1/payments/checkout", json={"planId": "crush_weekly"})
     assert response.status_code == 503
     assert response.json()["code"] == "payment_provider_unavailable"
 

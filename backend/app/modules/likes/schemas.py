@@ -24,7 +24,10 @@ class PlanOut(ApiModel):
     price_paise: int
     currency: str
     period: PlanPeriod
-    likes_per_period: int
+    # null on all three means unlimited.
+    likes_per_period: int | None
+    message_allowance: int | None
+    feature_use_allowance: int | None
     badge: str | None
     is_default: bool
 
@@ -40,9 +43,10 @@ class LikeQuotaOut(ApiModel):
     one ended, so before that it shows the full allowance from now)."""
 
     plan_id: str
-    allowance: int
+    # null when the plan has no ceiling; ``used`` still counts for the record.
+    allowance: int | None
     used: int
-    remaining: int
+    remaining: int | None
     period_start: datetime
     period_end: datetime
 

@@ -85,7 +85,9 @@ async def show(db: AsyncSession, *, email: str) -> str:
     now = datetime.now(UTC)
     plan = await effective_plan(db, user.id, now)
     current = await quota(db, user.id, now)
+    if current.allowance is None:  # an unlimited plan has nothing to count down
+        return f"{email}: {plan.name}, unlimited swaps"
     return (
-        f"{email}: {plan.name}, {current.remaining} of {current.allowance} likes left, "
+        f"{email}: {plan.name}, {current.remaining} of {current.allowance} swaps left, "
         f"refills {current.period_end:%Y-%m-%d %H:%M} UTC"
     )

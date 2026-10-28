@@ -27,9 +27,9 @@ async def test_grants_expire_and_can_be_revoked(auth: AuthHarness) -> None:
     message = await admin.grant(
         auth.db, email=email, plan_id="crush_plus_monthly", days=30, note="pilot"
     )
-    assert "Crush+ Monthly" in message
+    assert "Crush+" in message
     assert (await quota(auth))["planId"] == "crush_plus_monthly"
-    assert "100 likes left" in await admin.show(auth.db, email=email)
+    assert "unlimited swaps" in await admin.show(auth.db, email=email)
 
     # Expired: back to Free on its own.
     await auth.db.execute(
@@ -41,8 +41,8 @@ async def test_grants_expire_and_can_be_revoked(auth: AuthHarness) -> None:
     await auth.db.commit()
     assert (await quota(auth))["planId"] == "free"
 
-    await admin.grant(auth.db, email=email, plan_id="crush_plus_weekly", days=7, note=None)
-    assert (await quota(auth))["planId"] == "crush_plus_weekly"
+    await admin.grant(auth.db, email=email, plan_id="crush_weekly", days=7, note=None)
+    assert (await quota(auth))["planId"] == "crush_weekly"
     assert "1 grant(s) revoked" in await admin.revoke(auth.db, email=email)
     assert (await quota(auth))["planId"] == "free"
     actions = (await auth.db.scalars(select(AuditLog.action).order_by(AuditLog.created_at))).all()
@@ -69,7 +69,7 @@ async def test_grants_are_checked(
     await make_student(auth)
     values: dict[str, object] = {
         "email": await email_of(auth),
-        "plan_id": "crush_plus_weekly",
+        "plan_id": "crush_weekly",
         "days": 7,
         "note": None,
     }
@@ -83,12 +83,12 @@ def test_the_cli_takes_plan_commands() -> None:
     from app.cli import _parser
 
     grant = _parser().parse_args(
-        ["plans", "grant", "--email", "a@example.edu", "--plan", "crush_plus_weekly", "--days", "7"]
+        ["plans", "grant", "--email", "a@example.edu", "--plan", "crush_weekly", "--days", "7"]
     )
     assert (grant.group, grant.command, grant.plan, grant.days) == (
         "plans",
         "grant",
-        "crush_plus_weekly",
+        "crush_weekly",
         7,
     )
     for command in ("revoke", "show"):

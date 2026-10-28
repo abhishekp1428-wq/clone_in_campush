@@ -26,8 +26,8 @@ import { InlineError } from "@/components/ui/Feedback";
 type Pending = "suspend" | "ban" | "restore" | "grant" | "revoke" | null;
 
 const PLANS = [
-  { id: "crush_plus_weekly", label: "Crush+ (weekly)", days: 7 },
-  { id: "crush_plus_monthly", label: "Crush+ Monthly", days: 30 },
+  { id: "crush_weekly", label: "Crush (weekly)", days: 7 },
+  { id: "crush_plus_monthly", label: "Crush+ (monthly)", days: 30 },
 ] as const;
 
 const DEFAULT_PLAN = PLANS[0];

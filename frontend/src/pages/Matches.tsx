@@ -63,7 +63,7 @@ export default function Matches() {
   const [viewId, openView, closeView] = useOverlayParam("view");
   const [match, setMatch] = useState<DiscoveryCard | null>(null);
   const [likesSheet, setLikesSheet] = useState<LikesSheetMode | null>(null);
-  const outOfLikes = likeQuota !== null && likeQuota.remaining <= 0;
+  const outOfLikes = likeQuota?.remaining != null && likeQuota.remaining <= 0;
   // Someone may have liked the student back elsewhere: the server's matches are the truth.
   useEffect(() => {
     refreshMatches().catch(() => undefined);

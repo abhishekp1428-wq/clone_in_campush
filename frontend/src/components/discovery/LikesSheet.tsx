@@ -23,7 +23,8 @@ interface LikesSheetProps {
 export function LikesSheet({ mode, quota, onClose }: LikesSheetProps) {
   const navigate = useNavigate();
   const plan = planFor(quota?.planId ?? null);
-  const out = mode === "blocked" || (quota !== null && quota.remaining <= 0);
+  // null remaining is an unlimited plan, which is never out.
+  const out = mode === "blocked" || (quota?.remaining != null && quota.remaining <= 0);
   const title =
     mode === "blocked"
       ? "You're out of swaps for now."

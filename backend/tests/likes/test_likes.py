@@ -226,4 +226,4 @@ async def test_nothing_is_saved_without_likes_left(auth: AuthHarness) -> None:
     periods = (
         await auth.db.scalars(select(QuotaPeriod).where(QuotaPeriod.user_id == student.user_id))
     ).all()
-    assert [(p.used, p.allowance) for p in periods] == [(7, 7)]
+    assert [(p.used, p.allowance) for p in periods] == [(5, 5)]

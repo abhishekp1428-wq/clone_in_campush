@@ -1,6 +1,10 @@
 """The app presents plans from frontend/src/config/plans.ts (the landing page and
 Help show them to people who aren't signed in). The server's ``plans`` table
-decides every quota. This keeps the two from drifting apart."""
+decides every allowance. This keeps the two from drifting apart.
+
+Only **active** plans are compared: a retired plan stays in the table so old
+entitlements still resolve, but the app must not offer it.
+"""
 
 from __future__ import annotations
 
@@ -13,11 +17,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models import Plan
 
 CATALOGUE = Path(__file__).resolve().parents[3] / "frontend" / "src" / "config" / "plans.ts"
+_NUMBER = r"(?:\d+|null)"
 _ENTRY = re.compile(
     r'id: "(?P<id>[a-z_]+)",\s*name: "(?P<name>[^"]+)",\s*price: "(?P<price>[^"]+)",'
-    r'\s*quota: "(?P<quota>[^"]+)",.*?likes: (?P<likes>\d+),\s*period: "(?P<period>week|month)"',
+    rf'\s*quota: "(?P<quota>[^"]+)",.*?likes: (?P<likes>{_NUMBER}),'
+    rf"\s*messages: (?P<messages>{_NUMBER}),"
+    rf'\s*featureUses: (?P<feature_uses>{_NUMBER}),\s*period: "(?P<period>week|month)"',
     re.S,
 )
+
+
+def _count(raw: str) -> int | None:
+    """``null`` in the catalogue is unlimited, which is NULL in the table."""
+    return None if raw == "null" else int(raw)
 
 
 def app_plans() -> dict[str, dict[str, str]]:
@@ -28,14 +40,33 @@ def app_plans() -> dict[str, dict[str, str]]:
 
 async def test_the_apps_plans_match_the_servers(db_session: AsyncSession) -> None:
     shown = app_plans()
-    stored = {plan.id: plan for plan in (await db_session.scalars(select(Plan))).all()}
+    stored = {
+        plan.id: plan
+        for plan in (await db_session.scalars(select(Plan).where(Plan.is_active.is_(True)))).all()
+    }
     assert set(shown) == set(stored)
     for plan_id, plan in stored.items():
         entry = shown[plan_id]
         rupees = plan.price_paise // 100
         assert entry["name"] == plan.name
-        assert int(entry["likes"]) == plan.likes_per_period
+        assert _count(entry["likes"]) == plan.likes_per_period
+        assert _count(entry["messages"]) == plan.message_allowance
+        assert _count(entry["feature_uses"]) == plan.feature_use_allowance
         assert entry["period"] == plan.period.value
-        assert entry["quota"] == f"{plan.likes_per_period} likes / {plan.period.value}"
+        expected_quota = (
+            "Unlimited"
+            if plan.likes_per_period is None
+            else f"{plan.likes_per_period} swaps / {plan.period.value}"
+        )
+        assert entry["quota"] == expected_quota
         expected_price = "₹0" if rupees == 0 else f"₹{rupees} / {plan.period.value}"
         assert entry["price"] == expected_price
+
+
+async def test_a_retired_plan_is_not_offered(db_session: AsyncSession) -> None:
+    """crush_plus_weekly undercut Crush at ₹49/week, so it is inactive. It stays
+    in the table for any entitlement that still names it, and the app hides it."""
+    retired = await db_session.get(Plan, "crush_plus_weekly")
+    assert retired is not None
+    assert retired.is_active is False
+    assert "crush_plus_weekly" not in app_plans()

@@ -31,7 +31,17 @@ class Plan(Base):
     __tablename__ = "plans"
     __table_args__ = (
         CheckConstraint("price_paise >= 0", name="price_non_negative"),
-        CheckConstraint("likes_per_period > 0", name="likes_positive"),
+        CheckConstraint(
+            "likes_per_period IS NULL OR likes_per_period > 0", name="likes_positive"
+        ),
+        CheckConstraint(
+            "message_allowance IS NULL OR message_allowance >= 0",
+            name="message_allowance_non_negative",
+        ),
+        CheckConstraint(
+            "feature_use_allowance IS NULL OR feature_use_allowance >= 0",
+            name="feature_use_allowance_non_negative",
+        ),
     )
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
@@ -39,7 +49,14 @@ class Plan(Base):
     price_paise: Mapped[int] = mapped_column(Integer, nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
     period: Mapped[PlanPeriod] = mapped_column(str_enum(PlanPeriod, "plan_period"), nullable=False)
-    likes_per_period: Mapped[int] = mapped_column(Integer, nullable=False)
+    # NULL means unlimited on all three: Crush+ has no ceiling, and a sentinel
+    # number would be one the UI had to keep pretending wasn't there.
+    likes_per_period: Mapped[int | None] = mapped_column(Integer)
+    # Messages a student may send across all their Duos in a period.
+    message_allowance: Mapped[int | None] = mapped_column(Integer)
+    # Uses of everything else that isn't free to all: Duo rooms and activities.
+    # Campus and Confessions are open to everyone and never counted.
+    feature_use_allowance: Mapped[int | None] = mapped_column(Integer)
     badge: Mapped[str | None] = mapped_column(String(40))
     is_default: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)

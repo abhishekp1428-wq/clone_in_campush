@@ -76,14 +76,18 @@ export default function PlanPage() {
           ) : (
             <div>
               <p className="font-display text-2xl leading-none">
-                {likeQuota.remaining}
+                {likeQuota.allowance === null ? "Unlimited" : likeQuota.remaining}
                 <span className="font-body text-sm text-muted-foreground">
                   {" "}
-                  of {likeQuota.allowance} swaps {periodLabel(current.period)}
+                  {likeQuota.allowance === null
+                    ? "swaps"
+                    : `of ${likeQuota.allowance} swaps ${periodLabel(current.period)}`}
                 </span>
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                {current.name} · refreshes {formatResetDay(likeQuota.periodEnd)}
+                {current.name}
+                {likeQuota.allowance !== null &&
+                  ` · refreshes ${formatResetDay(likeQuota.periodEnd)}`}
               </p>
             </div>
           )}

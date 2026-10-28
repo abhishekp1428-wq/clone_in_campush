@@ -68,7 +68,8 @@ export default function Discover() {
   const [inFlight, setInFlight] = useState<ReadonlySet<ProfileId>>(() => new Set());
   const deck = useDiscoverDeck(preferences, inFlight);
   // The server decides every like; this only saves a pointless request.
-  const outOfLikes = likeQuota !== null && likeQuota.remaining <= 0;
+  // null remaining is an unlimited plan, which is never out.
+  const outOfLikes = likeQuota?.remaining != null && likeQuota.remaining <= 0;
   const top = deck.cards[0];
 
   // Reported or blocked from their profile: closing it is a history step (not
