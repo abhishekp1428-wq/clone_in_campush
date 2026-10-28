@@ -1,11 +1,14 @@
-// The like quota's words. The quota itself is the server's (GET /v1/me/like-quota):
-// the app shows it but never decides whether a like is allowed. Only likes spend
-// it; passing, viewing and browsing never do.
+// The quota's words. A **swap** is what the student spends to like someone: the
+// quota itself is the server's (GET /v1/me/like-quota), and the app shows it but
+// never decides whether a like is allowed. Only likes spend a swap; passing,
+// viewing and browsing never do.
+//
+// "Likes you" keeps its name — a swap is the currency, a like is what it buys.
 
-/** "5 likes left", "1 like left", "No likes left". */
-export function likesLeftLabel(remaining: number): string {
-  if (remaining <= 0) return "No likes left";
-  return `${remaining} ${remaining === 1 ? "like" : "likes"} left`;
+/** "5 swaps", "1 swap", "No swaps left". */
+export function swapsLabel(remaining: number): string {
+  if (remaining <= 0) return "No swaps left";
+  return `${remaining} ${remaining === 1 ? "swap" : "swaps"}`;
 }
 
 /** "Mon, 29 Sep" in the viewer's locale (and timezone). */

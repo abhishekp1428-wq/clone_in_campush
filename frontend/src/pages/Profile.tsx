@@ -129,7 +129,7 @@ export default function Profile() {
           <span className="block text-sm font-semibold">
             {likeQuota === null
               ? "Likes & plan"
-              : `${currentPlan.name} · ${likeQuota.remaining} of ${likeQuota.allowance} likes left ${periodLabel(currentPlan.period)}`}
+              : `${currentPlan.name} · ${likeQuota.remaining} of ${likeQuota.allowance} swaps ${periodLabel(currentPlan.period)}`}
           </span>
           <span className="block text-xs text-muted-foreground">
             {likeQuota === null

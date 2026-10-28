@@ -34,8 +34,9 @@ const topCard = (page: Page) => page.getByLabel(/Why you're seeing them:/).first
 /** Discover's likes counter, which shows the server's count. */
 const likesLeft = (page: Page, label: string) =>
   page.getByRole("button", { name: label, exact: true });
+// A swap is what a like spends; "Likes you" keeps its own name.
 const leftLabel = (left: number) =>
-  left === 0 ? "No likes left" : `${left} ${left === 1 ? "like" : "likes"} left`;
+  left === 0 ? "No swaps left" : `${left} ${left === 1 ? "swap" : "swaps"}`;
 
 async function openDiscover(page: Page) {
   await page.goto("/discover");
@@ -109,8 +110,8 @@ test("Free has 7 likes a week, the server refuses the 8th, and a like back is a 
   // The 8th: the app says so, and the card stays.
   const eighth = topCard(page);
   await expect(eighth).toBeVisible();
-  await page.getByRole("button", { name: "Like (no likes left)" }).click();
-  await expect(page.getByText("You're out of likes for now.")).toBeVisible();
+  await page.getByRole("button", { name: "Like (no swaps left)" }).click();
+  await expect(page.getByText("You're out of swaps for now.")).toBeVisible();
   await page.getByRole("button", { name: "Keep browsing" }).click();
   await expect(topCard(page)).toBeVisible();
 

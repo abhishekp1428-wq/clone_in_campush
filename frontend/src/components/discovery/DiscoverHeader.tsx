@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Heart } from "lucide-react";
 import { DISCOVER_TAGLINE } from "@/config/campus";
-import { likesLeftLabel } from "@/lib/likeQuota";
+import { swapsLabel } from "@/lib/likeQuota";
 import { cn } from "@/lib/utils";
 import { useSignedInUser } from "@/state/useApp";
 
@@ -40,7 +40,7 @@ export function DiscoverHeader({ likesRemaining, onLikes }: DiscoverHeaderProps)
                 exit={{ y: 10, opacity: 0 }}
                 transition={{ duration: 0.2 }}
               >
-                {likesRemaining === null ? "Likes" : likesLeftLabel(likesRemaining)}
+                {likesRemaining === null ? "Swaps" : swapsLabel(likesRemaining)}
               </motion.span>
             </AnimatePresence>
           </span>

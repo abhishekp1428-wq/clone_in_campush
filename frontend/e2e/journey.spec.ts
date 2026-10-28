@@ -56,7 +56,7 @@ test("landing → sign-up → verification → onboarding → photos → Discove
 
   // Nobody else on the campus yet: the empty state, not an error or a bundled profile.
   await expect(page.getByRole("heading", { name: "No one here yet." })).toBeVisible();
-  await expect(likesLeft(page, "7 likes left")).toBeVisible();
+  await expect(likesLeft(page, "7 swaps")).toBeVisible();
 
   // Two classmates join (through the real API); Discover shows them.
   const others = await Promise.all([
@@ -86,23 +86,23 @@ test("landing → sign-up → verification → onboarding → photos → Discove
   await page.getByRole("button", { name: "Like", exact: true }).click();
   await expect(page.getByText("Couldn't send that like").first()).toBeVisible({ timeout: 20_000 });
   await expect(topCard(page)).toHaveAccessibleName(new RegExp(`^${liked}, `)); // put back
-  await expect(likesLeft(page, "7 likes left")).toBeVisible(); // nothing was spent
+  await expect(likesLeft(page, "7 swaps")).toBeVisible(); // nothing was spent
 
   // Back online: the retry spends exactly one like.
   await page.unroute("**/v1/likes");
   await page.getByRole("button", { name: "Like", exact: true }).click();
-  await expect(likesLeft(page, "6 likes left")).toBeVisible();
+  await expect(likesLeft(page, "6 swaps")).toBeVisible();
   await expect(page.getByRole("heading", { name: "You're all caught up." })).toBeVisible();
 
   // A reload, then a reopened browser: the same server state.
   await page.reload();
-  await expect(likesLeft(page, "6 likes left")).toBeVisible();
+  await expect(likesLeft(page, "6 swaps")).toBeVisible();
   await expect(page.getByRole("heading", { name: "You're all caught up." })).toBeVisible();
   const saved = await context.storageState();
   const reopened = await browser.newContext({ storageState: saved });
   const again = await reopened.newPage();
   await again.goto("/profile");
-  await expect(again.getByText("Free · 6 of 7 likes left this week")).toBeVisible();
+  await expect(again.getByText("Free · 6 of 7 swaps this week")).toBeVisible();
   await reopened.close();
 
   await Promise.all(others.map((student) => student.context().close()));

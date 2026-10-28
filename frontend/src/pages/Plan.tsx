@@ -79,7 +79,7 @@ export default function PlanPage() {
                 {likeQuota.remaining}
                 <span className="font-body text-sm text-muted-foreground">
                   {" "}
-                  of {likeQuota.allowance} likes left {periodLabel(current.period)}
+                  of {likeQuota.allowance} swaps {periodLabel(current.period)}
                 </span>
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -151,7 +151,7 @@ export default function PlanPage() {
 
         {changed && chosen.purchasable === false && (
           <p className="mt-5 rounded-2xl bg-card px-4 py-3 text-sm text-muted-foreground ring-1 ring-border">
-            Monthly billing isn't open yet. Crush+ weekly gives you 25 likes a week in the
+            Monthly billing isn't open yet. Crush+ weekly gives you 25 swaps a week in the
             meantime.
           </p>
         )}

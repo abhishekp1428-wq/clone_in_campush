@@ -32,7 +32,7 @@ interface CardFaceProps {
 
 /**
  * What a Discover card shows. Every variant keeps the same identity block
- * (name, age, program · year, college) and a shared-context line that opens
+ * (name, age, college) and a shared-context line that opens
  * "Why you're seeing them"; they differ in what leads.
  */
 export function ProfileCardFace(props: CardFaceProps) {
@@ -119,15 +119,15 @@ function Identity({ profile, tone }: { profile: DiscoveryProfile; tone: Tone }) 
       <p className={cn("truncate text-[0.78rem]", onPhoto ? "text-white/60" : "text-muted-foreground")}>
         @{profile.username}
       </p>
+      {/* Branch and year are deliberately not on the card: on one campus they
+          narrow someone down to a handful of people before they've chosen to
+          share that. They stay on the full profile. */}
       <p
         className={cn(
-          "mt-1 truncate text-[0.84rem] font-medium",
-          onPhoto ? "text-white/90" : "text-foreground/80",
+          "mt-1 truncate text-xs",
+          onPhoto ? "text-white/65" : "text-muted-foreground",
         )}
       >
-        {profile.program} · {profile.year}
-      </p>
-      <p className={cn("truncate text-xs", onPhoto ? "text-white/65" : "text-muted-foreground")}>
         {placeLine(profile.college, profile.city, profile.campusLocation)}
       </p>
     </div>

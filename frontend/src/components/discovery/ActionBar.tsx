@@ -64,7 +64,7 @@ export function ActionBar({
           onLike();
         }}
         disabled={disabled}
-        aria-label={outOfLikes ? "Like (no likes left)" : "Like"}
+        aria-label={outOfLikes ? "Like (no swaps left)" : "Like"}
         className={cn(
           "flex h-16 w-16 items-center justify-center rounded-full transition-[background-color,color,filter] disabled:opacity-40",
           outOfLikes

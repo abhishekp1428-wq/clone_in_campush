@@ -40,7 +40,7 @@ const BEATS = [
     body: "No one sees that you liked them unless they liked you back. When it lands, it opens somewhere to go — not an empty thread waiting for whoever blinks first.",
     screen: <MatchScreen />,
     label: "Matches",
-    points: ["A pass is private and permanent", "Seven likes a week, free", "Unmatch or block from anywhere"],
+    points: ["A pass is private and permanent", "Seven swaps a week, free", "Unmatch or block from anywhere"],
   },
   {
     id: "duo",

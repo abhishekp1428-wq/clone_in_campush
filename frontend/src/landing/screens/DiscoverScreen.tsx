@@ -21,7 +21,7 @@ export function DiscoverScreen({ liked }: { liked: boolean }) {
           </p>
         </div>
         <span className="flex items-center gap-1.5 pb-0.5 text-sm font-medium">
-          <Heart className="h-4 w-4 fill-primary text-primary" /> 7 likes left
+          <Heart className="h-4 w-4 fill-primary text-primary" /> 7 swaps
         </span>
       </div>
 

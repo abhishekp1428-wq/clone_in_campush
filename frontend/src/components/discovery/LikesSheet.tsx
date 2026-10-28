@@ -26,7 +26,7 @@ export function LikesSheet({ mode, quota, onClose }: LikesSheetProps) {
   const out = mode === "blocked" || (quota !== null && quota.remaining <= 0);
   const title =
     mode === "blocked"
-      ? "You're out of likes for now."
+      ? "You're out of swaps for now."
       : out
         ? "You've used your likes for now."
         : "Your likes";
