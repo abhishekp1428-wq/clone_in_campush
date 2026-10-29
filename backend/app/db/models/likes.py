@@ -114,6 +114,8 @@ class QuotaPeriod(Base):
     __table_args__ = (
         UniqueConstraint("user_id", "period_start"),
         CheckConstraint("used >= 0 AND used <= allowance", name="used_within_allowance"),
+        CheckConstraint("messages_used >= 0", name="messages_used_non_negative"),
+        CheckConstraint("feature_uses_used >= 0", name="feature_uses_used_non_negative"),
         CheckConstraint("period_end > period_start", name="period_order"),
         Index("ix_quota_periods_user_id_period_end", "user_id", "period_end"),
     )
@@ -129,5 +131,14 @@ class QuotaPeriod(Base):
     period_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     allowance: Mapped[int] = mapped_column(Integer, nullable=False)
     used: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # Messages sent, and uses of the rooms and activities, in this same period.
+    # Checked against the plan at spend time rather than frozen here, so an
+    # upgrade mid-period takes effect at once.
+    messages_used: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    feature_uses_used: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     created_at: Mapped[datetime] = created_at_column()
     updated_at: Mapped[datetime] = updated_at_column()

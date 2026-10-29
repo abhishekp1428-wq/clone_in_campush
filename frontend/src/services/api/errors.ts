@@ -111,6 +111,15 @@ export function errorFromResponse(status: number, body: unknown, requestId?: str
  * Plain words for an error, for places that don't have their own copy. Screens
  * with specific wording (a wrong code, no likes left) check `error.code` first.
  */
+/**
+ * The plan refused this, not the server. 402 means the request was understood
+ * and is only being held back by the student's tier, so the screen offers the
+ * upgrade rather than showing an error.
+ */
+export function isPlanLimit(error: unknown): boolean {
+  return isApiError(error) && error.status === 402;
+}
+
 export function describeError(error: unknown): string {
   if (!isApiError(error)) return "Something went wrong. Try again.";
   switch (error.kind) {
@@ -127,6 +136,8 @@ export function describeError(error: unknown): string {
   if (error.status === 403) return "You can't do that.";
   if (error.status === 404) return "We couldn't find that.";
   if (error.status === 429) return "Slow down a little and try again in a moment.";
+  // 402 is the plan refusing, not a failure: the server sends what to say.
+  if (error.status === 402) return error.detail || error.message;
   if (error.code === "api_unreachable") {
     return "Campus Crush can't be reached right now. Try again in a moment.";
   }

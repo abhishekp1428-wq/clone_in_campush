@@ -42,6 +42,7 @@ from app.modules.activities.schemas import AnswerIn, RunOut, RunsPage
 from app.modules.duos import moments
 from app.modules.duos.lifecycle import partner_of
 from app.modules.duos.service import member_duo
+from app.modules.likes import allowances
 from app.modules.profiles import catalog
 from app.modules.rooms import media, music
 
@@ -236,6 +237,7 @@ async def start(
     open_run = await _open_run(db, match.id, kind)
     created = False
     if open_run is None:
+        await allowances.spend(db, viewer, "feature_use")
         content = await _new_content(db, match, kind, viewer)
         run_id = await db.scalar(
             insert(ActivityRun)

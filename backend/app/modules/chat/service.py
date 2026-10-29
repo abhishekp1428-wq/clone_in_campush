@@ -44,6 +44,7 @@ from app.modules.chat.schemas import (
 )
 from app.modules.chat.summary import decrypt_text, encrypt_text, receipts_on, visible_to
 from app.modules.duos.service import member_duo
+from app.modules.likes import allowances
 
 MESSAGE_SENT = "message.sent"
 MESSAGE_REACTION = "message.reaction"
@@ -146,6 +147,7 @@ async def send(
         reactions = await _reactions(db, viewer_id, [existing.id])
         await db.commit()
         return message_out(cipher, viewer_id, existing, reactions[existing.id]), False
+    await allowances.spend(db, viewer_id, "message")
     match.message_seq += 1
     message = DuoMessage(
         match_id=match.id,

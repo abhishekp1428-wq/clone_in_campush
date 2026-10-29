@@ -2,6 +2,8 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Music, RotateCw, Send, Smile, Sparkles, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
+import { ROUTES } from "@/app/routes";
+import { useChatLock } from "@/state/chatLock";
 import { duoPath, duoRoomPath } from "@/app/routes";
 import { DuoAvatars } from "@/components/duo/DuoAvatars";
 import { useDuoContext } from "@/components/duo/duoContext";
@@ -55,6 +57,7 @@ export default function DuoChat() {
     isPartnerTyping,
   } = useApp();
   const navigate = useNavigate();
+  const locked = useChatLock(duo.id);
   const reduce = useReducedMotion();
   const back = useBackNavigation(duoPath(duo.id));
   const player = useMusicPlayer();
@@ -260,6 +263,26 @@ export default function DuoChat() {
         )}
       </AnimatePresence>
 
+      {locked ? (
+        /* The plan closed this conversation. No box to type into: a composer
+           that cannot send is worse than saying so plainly. */
+        <div
+          role="status"
+          className="shrink-0 border-t border-border bg-background px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-center"
+        >
+          <p className="font-display text-[1.05rem] leading-tight">{locked.message}</p>
+          {locked.detail && (
+            <p className="mt-1 text-sm text-muted-foreground">{locked.detail}</p>
+          )}
+          <button
+            type="button"
+            onClick={() => navigate(ROUTES.plan)}
+            className="mt-3.5 min-h-11 w-full max-w-xs rounded-full bg-foreground px-6 text-sm font-semibold text-background tap"
+          >
+            See plans
+          </button>
+        </div>
+      ) : (
       <div className="flex shrink-0 items-center gap-2 border-t border-border bg-background px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <button
           type="button"
@@ -296,6 +319,7 @@ export default function DuoChat() {
           <Send className="h-4 w-4" />
         </button>
       </div>
+      )}
     </div>
   );
 }

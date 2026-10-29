@@ -29,6 +29,7 @@ import {
   type ProfileChanges,
 } from "@/services";
 import { describeError, isApiError, onUnauthorized } from "@/services/api";
+import { chatLock } from "@/state/chatLock";
 import { toRun } from "@/services/activities/HttpActivityService";
 import {
   toInvitation,
@@ -812,6 +813,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         commit(withMessageStatus(socialRef.current, duoId, clientId, "failed"));
         if (isApiError(error) && error.status === 410) {
           commit(applyUnmatch(socialRef.current, duoId, Date.now()));
+        }
+        // The plan refused it, not the server: close the composer and offer
+        // the upgrade instead of leaving a retry that will be refused again.
+        if (isApiError(error) && error.status === 402) {
+          chatLock.set({ duoId, message: error.message, detail: error.detail });
         }
       }
     },

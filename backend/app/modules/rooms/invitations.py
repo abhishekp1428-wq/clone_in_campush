@@ -27,6 +27,7 @@ from app.db.enums import ActivityKind, DuoRoom, InvitationStatus
 from app.db.models import DuoInvitation
 from app.infra.outbox import emit
 from app.modules.duos.service import member_duo
+from app.modules.likes import allowances
 from app.modules.rooms.schemas import InvitationCreate, InvitationOut, InvitationView
 
 INVITATION_CHANGED = "invitation.changed"
@@ -151,6 +152,7 @@ async def send(
     match, _partner = await member_duo(db, viewer, duo_id, lock=True)
     now = datetime.now(UTC)
     await expire_due(db, match.id, now)
+    await allowances.spend(db, viewer, "feature_use", now)
     pending = await db.scalar(
         select(DuoInvitation).where(
             DuoInvitation.match_id == match.id,
