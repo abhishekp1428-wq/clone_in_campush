@@ -159,6 +159,7 @@ export function ProductScroll() {
 
         {/* The phone, pinned. Hidden below `lg`, where the beats carry their own. */}
         <div className="hidden lg:block">
+          {/* safe-area-exempt: hidden below `lg`, so it never meets a notch. */}
           <div className="sticky top-0 flex h-screen items-center justify-center">
             <div className="relative w-[min(23rem,38vh)]">
               {BEATS.map((beat, i) => (

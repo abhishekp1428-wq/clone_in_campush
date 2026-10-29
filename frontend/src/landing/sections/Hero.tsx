@@ -62,7 +62,14 @@ export function Hero() {
       aria-labelledby="hero-title"
       onPointerMove={onPointerMove}
       onPointerLeave={onPointerLeave}
-      className={cn(s.bg, "relative isolate overflow-hidden pb-20 pt-28 sm:pb-28 sm:pt-36 lg:pb-32 lg:pt-44")}
+      className={cn(
+        s.bg,
+        "relative isolate overflow-hidden pb-20 sm:pb-28 lg:pb-32",
+        // Clears the fixed nav, which is itself pushed down by the notch
+        // on a phone: without the inset the heading starts under it.
+        "pt-[calc(7rem+env(safe-area-inset-top))] sm:pt-[calc(9rem+env(safe-area-inset-top))]",
+        "lg:pt-[calc(11rem+env(safe-area-inset-top))]",
+      )}
     >
       {/* Late afternoon: warm light low on the left, and a whisper of paper
           grain. It fades out at the bottom so the hero melts into dusk. */}

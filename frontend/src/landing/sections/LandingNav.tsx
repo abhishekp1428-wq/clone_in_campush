@@ -41,7 +41,11 @@ export function LandingNav({ sectionsReady }: { sectionsReady: boolean }) {
   return (
     <header
       className={cn(
-        "fixed inset-x-0 top-0 z-50 transition-[background-color,box-shadow] duration-300",
+        // The viewport is `viewport-fit=cover`, so the page runs under the
+        // status bar and notch. Anything pinned to the top must sit below it
+        // or it lands on the clock and the battery.
+        "fixed inset-x-0 top-0 z-50 pt-[env(safe-area-inset-top)]",
+        "transition-[background-color,box-shadow] duration-300",
         scrolled || menuOpen ? "bg-background shadow-[0_1px_0_hsl(var(--border))]" : "bg-transparent",
       )}
     >
