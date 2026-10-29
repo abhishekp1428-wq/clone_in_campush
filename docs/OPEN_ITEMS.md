@@ -85,3 +85,49 @@ PostgreSQL, Valkey, Mailpit and the object store with it — so the API starts
 failing with `connection refused` and `git`-unrelated test runs die partway.
 Set Docker Desktop to start at login and stay running, otherwise every session
 begins by restarting it.
+
+---
+
+## 5. The realtime test suite is flaky (2–3 of 32 per run)
+
+**Status:** pre-existing, cause not fully found. Investigated 2026-10-29.
+
+`tests/realtime/` fails 2–3 tests on most runs, a different set each time,
+always a timeout waiting for an event that never arrived. Verified pre-existing
+by stashing all current work and re-running: the same rate, so it is not
+something recently introduced.
+
+**What was ruled out:**
+
+- *The dispatcher polling.* Committing a transaction that emitted events wakes
+  the dispatcher through an `after_commit` hook (`infra/outbox.py`), so
+  dispatch starts immediately rather than waiting for `POLL_SECONDS`. Tests run
+  it by hand anyway (`outbox_worker: "external"`).
+- *Connect-then-ready ordering.* `gateway.py` registers the connection with the
+  hub **before** sending `ready`, so there is no window where a client is told
+  it is connected but cannot receive.
+- *A backlog racing the event under test.* Draining the outbox before opening a
+  socket made some cases stable but not all.
+
+**What was found and fixed along the way** (see the commit for the hub):
+
+- **No resync after a lost subscription.** Valkey pub/sub keeps nothing, so
+  anything published while an instance is unsubscribed is gone — and the outbox
+  has already marked it delivered. The WebSockets stay open through that, so
+  the app sat there looking fine while quietly missing events. Re-subscribing
+  now sends `ready` again, which the app already treats as "read everything
+  again".
+- **`subscribe()` returning before Valkey confirms.** The hub set `_subscribed`
+  as soon as the command was *sent*. Anything published in the window before
+  Valkey registered the subscriber was dropped. It now waits for the
+  subscription confirmation.
+
+Both are real production fixes. Neither removed the test flakiness, which
+suggests the remaining cause is in the test harness — most likely shared state
+between app instances across tests (the outbox table and the one pub/sub
+channel are shared, and each test builds a new app). Worth another look with
+fresh eyes; the failures are timeouts, meaning events are genuinely lost, not
+merely slow.
+
+**Do not** paper over this with retries or longer timeouts until the cause is
+known: a lost event in a test is the same bug as a lost message on a phone.

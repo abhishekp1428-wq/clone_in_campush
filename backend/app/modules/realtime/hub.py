@@ -49,6 +49,9 @@ log = get_logger(__name__)
 
 CHANNEL = "campus-crush:realtime"
 RESUBSCRIBE_SECONDS = 2.0
+# How long to wait for Valkey to confirm SUBSCRIBE before treating the
+# connection as lost. The confirmation is a round trip on a live socket.
+SUBSCRIBE_TIMEOUT_SECONDS = 5.0
 
 
 # --- publishing (any process: the API, the worker) ----------------------------------------------
@@ -189,6 +192,21 @@ class RealtimeHub:
     async def start(self) -> None:
         self._listener = asyncio.create_task(self._listen())
 
+    def _resync(self) -> None:
+        """Tells every connection here to read everything again.
+
+        ``ready`` is what the app already acts on after a reconnect, so this
+        reuses that path rather than inventing an event the client would have
+        to learn.
+        """
+        connections = self.connections()
+        if not connections:
+            return
+        log.info("realtime_resync_after_subscription_lost", connections=len(connections))
+        message = event("ready")
+        for connection in connections:
+            connection.send(message)
+
     async def wait_subscribed(self) -> None:
         """Returns once this instance receives what's published (startup, tests)."""
         await self._subscribed.wait()
@@ -203,11 +221,31 @@ class RealtimeHub:
         await self._client.aclose()
 
     async def _listen(self) -> None:
+        # Valkey pub/sub keeps nothing: anything published while this instance
+        # is not subscribed is gone, and the outbox has already marked it
+        # dispatched. The connections themselves stay open throughout, so
+        # without this the app would sit there looking fine and quietly miss
+        # whatever happened during the gap.
+        lost = False
         while True:
-            pubsub = self._client.pubsub(ignore_subscribe_messages=True)
+            # Not ignoring the subscribe reply: `subscribe()` returns once the
+            # command has been *sent*, and Valkey drops anything published
+            # before it has actually registered this subscriber. Waiting for
+            # the confirmation closes a window where events vanish with nothing
+            # to show for it.
+            pubsub = self._client.pubsub(ignore_subscribe_messages=False)
             try:
                 await pubsub.subscribe(CHANNEL)
+                while True:
+                    reply = await pubsub.get_message(timeout=SUBSCRIBE_TIMEOUT_SECONDS)
+                    if reply is None:
+                        raise ConnectionError("no answer to SUBSCRIBE")
+                    if reply.get("type") == "subscribe":
+                        break
                 self._subscribed.set()
+                if lost:
+                    lost = False
+                    self._resync()
                 while True:
                     message = await pubsub.get_message(timeout=1.0)
                     if message is None or message.get("type") != "message":
@@ -220,6 +258,7 @@ class RealtimeHub:
                         self.deliver(envelope)
             except (RedisError, OSError):
                 self._subscribed.clear()
+                lost = True
                 log.warning("realtime_subscription_lost")
                 await asyncio.sleep(RESUBSCRIBE_SECONDS)
             finally:

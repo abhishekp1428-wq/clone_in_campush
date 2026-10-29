@@ -15,6 +15,7 @@ from tests.auth.conftest import AuthHarness
 from tests.conftest import make_settings, running_app
 from tests.discovery.conftest import act_as
 from tests.duos.conftest import like, matched_pair, new_member
+from tests.profiles.conftest import verified_student
 from tests.realtime.conftest import connect, deliver, ready, subscribed
 
 OPERATOR = Operator(label="test operator")
@@ -169,3 +170,17 @@ async def test_presence_of_a_vanished_instance_expires(
     assert (await store.of(user, duo)).state == "offline"
     members = await auth.app.state.redis.client.smembers(f"rt:presence:{user}")
     assert members == set()  # the stale entry was tidied away
+
+
+async def test_a_lost_subscription_tells_everyone_to_read_again(auth: AuthHarness) -> None:
+    """Valkey pub/sub keeps nothing, so whatever is published while an instance
+    is unsubscribed is gone and the outbox has already marked it delivered. The
+    connection stays open through all of that, so the app would otherwise sit
+    there looking fine and quietly miss things. Re-subscribing sends `ready`
+    again, which is what the app already treats as "read everything again"."""
+    await verified_student(auth)
+    async with ready(auth.app, auth.client.cookies) as socket:
+        hub = auth.app.state.realtime
+        # The listener saw the connection drop and has just got it back.
+        hub._resync()
+        assert (await socket.next("ready"))["type"] == "ready"
