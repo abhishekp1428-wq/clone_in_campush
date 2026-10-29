@@ -61,6 +61,10 @@ class MediaPurpose(StrEnum):
     PROFILE_PHOTO = "profile_photo"
     # The photo on a post in the Campus feed (lives 24 hours with its post).
     CAMPUS_POST = "campus_post"
+    # A photograph of a college ID or library card, for the one-off check that
+    # the student really belongs to this campus. Deleted as soon as an operator
+    # decides: it carries a name and a roll number and is nobody else's business.
+    ID_CARD = "id_card"
 
 
 class MediaStatus(StrEnum):
@@ -275,3 +279,16 @@ class AdminRole(StrEnum):
     MODERATOR = "moderator"
     SUPPORT = "support"
     ADMIN = "admin"
+
+
+class IdCardKind(StrEnum):
+    """What the student chose to prove they belong to the campus."""
+
+    COLLEGE_ID = "college_id"
+    LIBRARY_CARD = "library_card"
+
+
+class IdCheckStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"

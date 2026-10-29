@@ -14,6 +14,7 @@ import type {
   AdminUserSummary,
   AuditEntry,
   CaseStatus,
+  IdCheckReview,
   ModerationAction,
   ModerationCase,
   ModerationCaseDetail,
@@ -137,5 +138,25 @@ export class HttpAdminService implements AdminService {
         limit: params?.limit,
       })}`,
     );
+  }
+
+  /** Cards waiting to be checked, oldest first. */
+  async idChecks(): Promise<IdCheckReview[]> {
+    const dto = await api.get<Schemas["IdCheckReviewOut"][]>("/v1/admin/id-checks");
+    return dto.map((item) => ({
+      id: item.id,
+      userId: item.userId,
+      kind: item.kind,
+      photoUrl: item.photoUrl ?? null,
+      collegeName: item.collegeName ?? null,
+      studentName: item.studentName ?? null,
+      submittedAt: item.submittedAt,
+    }));
+  }
+
+  /** Answers one. Either way the photograph is deleted. */
+  async decideIdCheck(checkId: string, approve: boolean, reason: string): Promise<void> {
+    const body: Schemas["IdCheckDecision"] = { approve, reason };
+    await api.post<undefined>(`/v1/admin/id-checks/${encodeURIComponent(checkId)}`, body);
   }
 }

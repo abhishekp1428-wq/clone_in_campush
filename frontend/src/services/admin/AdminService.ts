@@ -66,4 +66,21 @@ export interface AdminService {
   revokePlan(input: { userId: string; reason: string }): Promise<void>;
 
   auditLog(params?: { targetType?: string; limit?: number }): Promise<AuditEntry[]>;
+  /** College IDs and library cards waiting for an operator, oldest first. */
+  idChecks(): Promise<IdCheckReview[]>;
+  /** Answers one; the photograph is deleted either way. */
+  decideIdCheck(checkId: string, approve: boolean, reason: string): Promise<void>;
+}
+
+/** One college ID or library card waiting for an operator. */
+export interface IdCheckReview {
+  id: string;
+  userId: string;
+  kind: "college_id" | "library_card";
+  /** Signed and short-lived; null once the decision is made and the image gone. */
+  photoUrl: string | null;
+  collegeName: string | null;
+  studentName: string | null;
+  /** ISO 8601, like the other admin screens use. */
+  submittedAt: string;
 }

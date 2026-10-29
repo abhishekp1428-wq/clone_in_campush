@@ -34,7 +34,7 @@ from app.db.models.audit import AuditLog
 from app.db.models.billing import Entitlement, Plan
 from app.db.models.campus import CampusPost
 from app.db.models.chat import DuoMessage
-from app.db.models.colleges import CollegeMembership
+from app.db.models.colleges import College, CollegeMembership
 from app.db.models.confessions import Confession
 from app.db.models.discovery import Report
 from app.db.models.identity import User, UserSession
@@ -58,6 +58,8 @@ from app.modules.admin.schemas import (
     UserActionIn,
     UserSummaryOut,
 )
+from app.modules.idcheck import service as idcheck
+from app.modules.idcheck.schemas import IdCheckReviewOut
 from app.modules.media.service import MediaUrls
 
 
@@ -574,4 +576,58 @@ async def list_audit_logs(
             created_at=r.created_at,
         )
         for r in rows
+    ]
+
+
+async def id_check_queue(
+    db: AsyncSession, urls: MediaUrls, limit: int
+) -> list[IdCheckReviewOut]:
+    """Cards waiting for an operator, with the photograph to look at.
+
+    This is the only place the image is ever returned, and only while the
+    decision is outstanding: deciding deletes it.
+    """
+    checks = await idcheck.pending(db, limit)
+    if not checks:
+        return []
+    assets = {
+        asset.id: asset
+        for asset in (
+            await db.scalars(
+                select(MediaAsset).where(
+                    MediaAsset.id.in_([c.media_asset_id for c in checks if c.media_asset_id])
+                )
+            )
+        ).all()
+    }
+    photos = {photo.id: photo.url for photo in await urls.photos(list(assets.values()))}
+    profiles = {
+        profile.user_id: profile
+        for profile in (
+            await db.scalars(
+                select(Profile).where(Profile.user_id.in_([c.user_id for c in checks]))
+            )
+        ).all()
+    }
+    colleges = {
+        row.user_id: row.name
+        for row in (
+            await db.execute(
+                select(CollegeMembership.user_id, College.name).join(
+                    College, College.id == CollegeMembership.college_id
+                ).where(CollegeMembership.user_id.in_([c.user_id for c in checks]))
+            )
+        ).all()
+    }
+    return [
+        IdCheckReviewOut(
+            id=check.id,
+            user_id=check.user_id,
+            kind=check.kind,
+            photo_url=photos.get(check.media_asset_id) if check.media_asset_id else None,
+            college_name=colleges.get(check.user_id),
+            student_name=profiles[check.user_id].name if check.user_id in profiles else None,
+            submitted_at=check.created_at,
+        )
+        for check in checks
     ]

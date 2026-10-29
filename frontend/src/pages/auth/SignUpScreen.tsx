@@ -9,6 +9,7 @@ import { GoogleSignInButton } from "@/components/signup/GoogleSignInButton";
 import { HumanIntroStep } from "@/components/signup/HumanIntroStep";
 import { JoinCampusForm } from "@/components/signup/JoinCampusForm";
 import { OtpStep } from "@/components/signup/OtpStep";
+import { IdCardStep } from "@/components/signup/IdCardStep";
 import { VerificationSuccessStep } from "@/components/signup/VerificationSuccessStep";
 import { VerifiedStep } from "@/components/signup/VerifiedStep";
 import { useToast } from "@/components/ui/use-toast";
@@ -27,6 +28,7 @@ type SignUpStep =
   | "verified"
   | "humanIntro"
   | "camera"
+  | "idCard"
   | "verifiedFinal";
 
 interface GoogleState {
@@ -160,6 +162,9 @@ export default function SignUpScreen() {
     verified: () => go("join", -1),
     humanIntro: () => go("verified", -1),
     camera: () => go("humanIntro", -1),
+    // No way back from the card: the live check is already recorded, and
+    // retaking it would mean doing the whole thing again for nothing.
+    idCard: undefined,
     verifiedFinal: undefined,
   };
 
@@ -215,7 +220,9 @@ export default function SignUpScreen() {
       case "humanIntro":
         return <HumanIntroStep onContinue={() => go("camera")} />;
       case "camera":
-        return <CameraStep onDone={() => go("verifiedFinal")} />;
+        return <CameraStep onDone={() => go("idCard")} />;
+      case "idCard":
+        return <IdCardStep onDone={() => go("verifiedFinal")} />;
       case "verifiedFinal":
         return <VerificationSuccessStep onContinue={finish} />;
     }

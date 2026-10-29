@@ -87,6 +87,8 @@ def deployed_overrides(env: str = "production") -> dict[str, Any]:
         "razorpay_key_id": "rzp_live_campusexampleid",
         "razorpay_key_secret": "Zm9yLXRlc3RpbmctZGVwbG95ZWQtY29uZmln",
         "razorpay_webhook_secret": "d2ViaG9vay1zZWNyZXQtZm9yLWRlcGxveWVk",
+        # A deployment never answers its own ID checks.
+        "id_check_auto_approve": False,
     }
 
 
@@ -112,6 +114,8 @@ def make_settings(**overrides: Any) -> Settings:
         "media_worker": "external",
         "outbox_worker": "external",
         "razorpay_simulate_local": False,
+        # Nobody is in the operator console during a test run.
+        "id_check_auto_approve": True,
     }
     values.update(overrides)
     return Settings(_env_file=None, **values)

@@ -17,7 +17,7 @@ UploadContentType = Literal["image/jpeg", "image/png", "image/webp"]
 VisibleStatus = Literal["pending_upload", "processing", "ready", "rejected", "failed"]
 # What the photo is for. A Campus post's photo can never be put on a profile, and
 # a profile photo can never be posted, so one deletion cannot reach the other.
-UploadPurpose = Literal["profile_photo", "campus_post"]
+UploadPurpose = Literal["profile_photo", "campus_post", "id_card"]
 
 
 class UploadRequest(ApiModel):

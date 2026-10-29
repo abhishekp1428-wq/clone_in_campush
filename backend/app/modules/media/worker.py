@@ -42,7 +42,13 @@ from app.core.config import Settings
 from app.core.logging import get_logger
 from app.db.database import Database
 from app.db.enums import JobStatus, MediaStatus
-from app.db.models import CampusPost, MediaAsset, MediaProcessingJob, ProfilePhoto
+from app.db.models import (
+    CampusPost,
+    IdCardCheck,
+    MediaAsset,
+    MediaProcessingJob,
+    ProfilePhoto,
+)
 from app.infra.storage import ObjectStorage, ObjectStorageError
 from app.modules.media import images
 from app.modules.media.moderation import ModerationProvider, ModerationUnavailableError
@@ -370,6 +376,7 @@ class MediaProcessor:
                         MediaAsset.updated_at < now - UNUSED_AFTER,
                         ~exists().where(ProfilePhoto.media_asset_id == MediaAsset.id),
                         ~exists().where(CampusPost.media_asset_id == MediaAsset.id),
+                        ~exists().where(IdCardCheck.media_asset_id == MediaAsset.id),
                     )
                     .limit(SWEEP_BATCH)
                     .with_for_update(of=MediaAsset, skip_locked=True)

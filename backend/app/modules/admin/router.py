@@ -36,7 +36,9 @@ from app.modules.admin.schemas import (
     UserActionIn,
     UserSummaryOut,
 )
-from app.modules.media.deps import MediaUrlsDep
+from app.modules.idcheck import service as idcheck
+from app.modules.idcheck.schemas import IdCheckDecision, IdCheckReviewOut
+from app.modules.media.deps import MediaUrlsDep, StorageDep
 
 router = APIRouter(
     prefix="/admin",
@@ -220,3 +222,34 @@ async def list_audit_logs(
     limit: int = Query(default=50, ge=1, le=100),
 ) -> list[AuditLogOut]:
     return await service.list_audit_logs(db, target_type=target_type, limit=limit)
+
+
+@router.get(
+    "/id-checks",
+    response_model=list[IdCheckReviewOut],
+    summary="College ID and library cards waiting to be checked (oldest first)",
+)
+async def list_id_checks(
+    admin: RequireModerator,
+    db: SessionDep,
+    urls: MediaUrlsDep,
+    limit: int = Query(default=50, ge=1, le=100),
+) -> list[IdCheckReviewOut]:
+    return await service.id_check_queue(db, urls, limit)
+
+
+@router.post(
+    "/id-checks/{check_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Approve or refuse a card; the photograph is deleted either way",
+)
+async def decide_id_check(
+    check_id: uuid.UUID,
+    body: IdCheckDecision,
+    admin: RequireModerator,
+    db: SessionDep,
+    storage: StorageDep,
+) -> None:
+    await idcheck.decide(
+        db, storage, check_id, approve=body.approve, reason=body.reason, admin_id=admin.id
+    )

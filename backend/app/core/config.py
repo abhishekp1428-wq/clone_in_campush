@@ -179,6 +179,11 @@ class Settings(BaseSettings):
     razorpay_key_secret: SecretStr = SecretStr("test_razorpay_secret_key_123456789")
     razorpay_webhook_secret: SecretStr = SecretStr("test_razorpay_webhook_secret_123456789")
     razorpay_simulate_local: bool = True
+    # Approve a submitted ID card without an operator. Off by default, so a
+    # deployment never answers its own checks by accident; local development
+    # turns it on, where nobody is sitting in the console and a queue nobody
+    # works would block every sign-up. Refused outside local and test.
+    id_check_auto_approve: bool = False
 
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod
@@ -295,6 +300,14 @@ class Settings(BaseSettings):
         elif not self.media_moderation_region:
             raise ValueError(
                 "MEDIA_MODERATION_PROVIDER=aws_rekognition requires MEDIA_MODERATION_REGION"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _validate_id_check(self) -> Self:
+        if self.id_check_auto_approve and self.app_env not in (AppEnv.LOCAL, AppEnv.TEST):
+            raise ValueError(
+                f"ID_CHECK_AUTO_APPROVE is only for local and test, not {self.app_env}"
             )
         return self
 

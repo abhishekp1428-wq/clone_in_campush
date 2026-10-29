@@ -1,6 +1,6 @@
 // Helpers for the sign-in specs: unique addresses and reading codes from Mailpit.
 import { expect, type Page } from "@playwright/test";
-import { giveProfilePhotos } from "./photos";
+import { giveProfilePhotos, photoFile } from "./photos";
 
 const MAILPIT_API = process.env.E2E_MAILPIT_API ?? "http://localhost:8025/api/v1";
 
@@ -73,7 +73,21 @@ export async function passHumanCheck(page: Page): Promise<void> {
   // The fake camera can take a while to start when the machine is busy.
   await expect(page.getByText("Local development check")).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Finish check" }).click();
-  await expect(page.getByRole("heading", { name: "You're verified." })).toBeVisible();
+
+  // Then the card that says which student: the live check only proved a real
+  // person was there. Local development answers it without an operator.
+  await expect(page.getByRole("heading", { name: "Which card do you have?" })).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.getByRole("button", { name: /^College ID/ }).click();
+  await page.getByTestId("id-card-input").setInputFiles(await photoFile(page, 40, "id-card.jpg"));
+  const send = page.getByRole("button", { name: "Send it" });
+  await expect(send).toBeEnabled({ timeout: 60_000 });
+  await send.click();
+
+  await expect(page.getByRole("heading", { name: "You're verified." })).toBeVisible({
+    timeout: 30_000,
+  });
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("button", { name: "Let's go" })).toBeVisible();
 }

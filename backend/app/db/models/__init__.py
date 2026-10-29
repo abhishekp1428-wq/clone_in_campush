@@ -12,6 +12,7 @@ from app.db.models.chat import DuoMessage, MessageHide, MessageReaction
 from app.db.models.colleges import College, CollegeDomain, CollegeMembership, CollegeVerification
 from app.db.models.confessions import Confession, ConfessionLove
 from app.db.models.discovery import Block, DiscoveryPreference, Pass, Report
+from app.db.models.idcheck import IdCardCheck
 from app.db.models.identity import AuthIdentity, OtpChallenge, User, UserSession
 from app.db.models.likes import DuoMember, Like, Match, QuotaPeriod
 from app.db.models.media import MediaAsset, MediaProcessingJob, ProfilePhoto
@@ -57,6 +58,7 @@ __all__ = [
     "DuoSceneReaction",
     "DuoTrackReaction",
     "Entitlement",
+    "IdCardCheck",
     "IdempotencyKey",
     "Like",
     "LivenessSession",

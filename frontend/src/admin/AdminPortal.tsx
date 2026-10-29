@@ -18,8 +18,9 @@ import { Button } from "./components/Primitives";
 import { Accounts } from "./sections/Accounts";
 import { AuditTrail } from "./sections/AuditTrail";
 import { CaseQueue } from "./sections/CaseQueue";
+import { IdChecks } from "./sections/IdChecks";
 
-type Section = "queue" | "accounts" | "audit";
+type Section = "queue" | "idChecks" | "accounts" | "audit";
 
 const ROLE_LABEL: Record<string, string> = {
   support: "Support",
@@ -84,6 +85,7 @@ export default function AdminPortal() {
 
   const sections: { id: Section; label: string; shown: boolean }[] = [
     { id: "queue", label: "Report queue", shown: ROLE_ABILITIES[account.role].readQueue },
+    { id: "idChecks", label: "ID checks", shown: ROLE_ABILITIES[account.role].readQueue },
     { id: "accounts", label: "Accounts", shown: true },
     // The trail is the administrator's own oversight tool.
     { id: "audit", label: "Audit trail", shown: account.role === "admin" },
@@ -140,6 +142,7 @@ export default function AdminPortal() {
 
       <main className="mx-auto max-w-5xl px-4 py-5">
         {active === "queue" && <CaseQueue role={account.role} />}
+        {active === "idChecks" && <IdChecks role={account.role} />}
         {active === "accounts" && <Accounts role={account.role} />}
         {active === "audit" && <AuditTrail />}
       </main>

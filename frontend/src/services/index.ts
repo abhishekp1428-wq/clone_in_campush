@@ -19,6 +19,8 @@ import { HttpDuoService } from "./duos/HttpDuoService";
 import { SocketDuoSync } from "./duo/SocketDuoSync";
 import { HttpLikesService } from "./likes/HttpLikesService";
 import type { LikesService } from "./likes/LikesService";
+import { HttpIdCheckService } from "./idcheck/HttpIdCheckService";
+import type { IdCheckService } from "./idcheck/IdCheckService";
 import { HttpLivenessService } from "./liveness/HttpLivenessService";
 import { HttpMediaService } from "./media/HttpMediaService";
 import type { MediaService } from "./media/MediaService";
@@ -46,6 +48,8 @@ import type { UsernameService } from "./username/UsernameService";
 export const authService: AuthService = new HttpAuthService();
 export const otpService: OtpService = new HttpOtpService();
 export const livenessService: LivenessService = new HttpLivenessService();
+/** The college ID or library card an operator checks (server). */
+export const idCheckService: IdCheckService = new HttpIdCheckService();
 /** Discover, people who like you, blocks and reports (server). */
 export const discoveryService: DiscoveryService = new HttpDiscoveryService();
 /** Likes, the quota and matches (server). */

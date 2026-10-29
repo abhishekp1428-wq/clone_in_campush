@@ -10,6 +10,7 @@ export type {
   AdminUserSummary,
   AuditEntry,
   CaseStatus,
+  IdCheckReview,
   ModerationAction,
   ModerationCase,
   ModerationCaseDetail,
