@@ -64,21 +64,25 @@ them now would mostly create conflicts. Worth doing once that work lands.
 
 ---
 
-## 3. `origin.py` only allows a fixed list of localhost ports
+## 3. ~~`origin.py` only allows a fixed list of localhost ports~~ — fixed
 
-**Status:** behaviour left as the contributor wrote it. Raised 2026-10-24.
+**Status:** fixed 2026-10-29, after it bit a real sign-out.
 
-The local-development origin allowance went from "any `http://localhost:` port"
-to an explicit list (`:5173`, and bare `localhost`/`127.0.0.1`). A dev server on
-a fallback port — Vite picks 5174 when 5173 is taken — is refused with
-`origin_not_allowed`. Either add the port to `CORS_ALLOWED_ORIGINS` or widen the
-check again.
+ab8d938 narrowed the local-development origin allowance from "any
+`http://localhost:` port" to a fixed list. Because `require_trusted_origin`
+only runs on unsafe methods, the symptom was horrible to read: the app browsed
+perfectly and then refused to **log out** with "You can't do that." Vite had
+fallen back to `:5174` because something else held `:5173`, and `:5174` was not
+on the list.
 
-**Observed 2026-10-29.** Serving the production build on `:4173` behind a proxy
-(the same shape as the nginx container) produced two `403 Forbidden` responses
-during sign-in, for exactly this reason. So it is not only a dev-server
-annoyance: any origin not in that list is refused, which includes a container
-whose public origin hasn't been added to `CORS_ALLOWED_ORIGINS`.
+Local development now accepts any loopback origin (`localhost` or `127.0.0.1`,
+any port, http or https). Deployed environments are unchanged: they still
+require the origin to be in `CORS_ALLOWED_ORIGINS`.
+
+Still worth knowing for deployments: a container whose public origin is not in
+`CORS_ALLOWED_ORIGINS` will refuse every POST the same way. Serving the
+production build on `:4173` behind a proxy produced exactly that, two
+`403 Forbidden`s during sign-in.
 
 ---
 

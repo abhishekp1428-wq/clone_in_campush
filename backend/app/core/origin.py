@@ -20,6 +20,12 @@ from app.core.errors import forbidden
 _UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
 
+def _is_loopback(origin: str) -> bool:
+    """``http(s)://localhost`` or ``127.0.0.1``, with or without a port."""
+    parsed = urlsplit(origin)
+    return parsed.scheme in ("http", "https") and parsed.hostname in ("localhost", "127.0.0.1")
+
+
 def _origin_of(url: str) -> str | None:
     parts = urlsplit(url)
     if not parts.scheme or not parts.netloc:
@@ -39,13 +45,11 @@ async def require_trusted_origin(request: Request) -> None:
         origin = _origin_of(referer) if referer else None
     if origin is None:
         raise forbidden("origin_missing", "This request must come from the Campus Crush app.")
-    if settings.app_env.value == "local" and origin in (
-        "http://localhost",
-        "https://localhost",
-        "http://localhost:5173",
-        "http://127.0.0.1",
-        "http://127.0.0.1:5173",
-    ):
+    # Local development: any port on the loopback host. A fixed list of ports
+    # breaks the moment Vite falls back to 5174 because something already has
+    # 5173 — and it breaks on a POST only, so the app browses fine and then
+    # refuses to log out, which is a miserable thing to debug.
+    if settings.app_env.value == "local" and _is_loopback(origin):
         return
     if origin not in trusted:
         raise forbidden("origin_not_allowed", "This request must come from the Campus Crush app.")
