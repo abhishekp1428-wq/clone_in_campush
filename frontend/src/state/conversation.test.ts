@@ -81,6 +81,8 @@ describe("the conversation on the device", () => {
       last: null,
       unread: 1,
       partnerReadUpTo: null,
+      partnerDeliveredUpTo: 0,
+      partnerReadAt: null,
     });
     state = withServerMessages(state, DUO, [message(1, "them", "a"), message(2, "them", "b")]);
     state = withUnreadFromThem(state, DUO);
@@ -108,6 +110,8 @@ describe("the conversation on the device", () => {
       last: { from: "them", text: "from the server", time: T0 },
       unread: 0,
       partnerReadUpTo: null,
+      partnerDeliveredUpTo: 0,
+      partnerReadAt: null,
     });
     const duo = state.duos[0];
     expect(duo && lastMessageOf(duo)?.text).toBe("from the server");

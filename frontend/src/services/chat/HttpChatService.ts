@@ -35,6 +35,10 @@ export function toConversation(dto: Schemas["ConversationSummary"]): Conversatio
       : null,
     unread: dto.unread,
     partnerReadUpTo: dto.partnerReadUpTo ?? null,
+    // The matches-list summary doesn't carry these; the open conversation's
+    // own page does, and sets them when it loads.
+    partnerDeliveredUpTo: 0,
+    partnerReadAt: null,
   };
 }
 

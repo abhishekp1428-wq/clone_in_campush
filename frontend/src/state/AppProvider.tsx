@@ -96,6 +96,7 @@ import {
   withMessageReaction,
   withMessageStatus,
   withoutMessage,
+  withPartnerDelivered,
   withPartnerRead,
   withPendingMessage,
   withSavedPlan,
@@ -771,17 +772,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  /** The chat opened (or the app came back online): the newest messages, or what's new since. */
+  /**
+   * The chat opened (or the app came back online): the newest messages, or
+   * what's new since.
+   *
+   * `fresh` asks for the newest page instead of only what came after what's
+   * loaded. An edited or deleted message keeps its seq, so asking for "after
+   * the newest" would never bring the change back.
+   */
   const openConversation = useCallback(
-    async (duoId: DuoId) => {
+    async (duoId: DuoId, fresh = false) => {
       const duo = findDuo(socialRef.current, duoId);
       const loaded = duo?.messages.reduce((latest, m) => Math.max(latest, m.seq ?? 0), 0) ?? 0;
-      const page = await chatService.page(
-        duoId,
-        loadedChats.current.has(duoId) && loaded > 0 ? { after: loaded } : {},
-      );
+      const incremental = !fresh && loadedChats.current.has(duoId) && loaded > 0;
+      const page = await chatService.page(duoId, incremental ? { after: loaded } : {});
       loadedChats.current.add(duoId);
-      commit(withServerMessages(socialRef.current, duoId, page.messages, page.partnerReadUpTo));
+      let next = withServerMessages(
+        socialRef.current,
+        duoId,
+        page.messages,
+        page.partnerReadUpTo,
+      );
+      next = withPartnerDelivered(next, duoId, page.partnerDeliveredUpTo);
+      if (page.partnerReadUpTo !== null) {
+        next = withPartnerRead(next, duoId, page.partnerReadUpTo, page.partnerReadAt ?? Date.now());
+      }
+      commit(next);
+      // Tell them this device has it: their second tick. Not gated by the
+      // receipts setting — "it arrived" is the sender's own business.
+      const newest = page.messages.reduce((latest, m) => Math.max(latest, m.seq ?? 0), 0);
+      if (newest > 0) void chatService.markDelivered(duoId, newest).catch(() => undefined);
     },
     [commit],
   );
@@ -856,6 +876,38 @@ export function AppProvider({ children }: { children: ReactNode }) {
       void deliver(duoId, message.clientId, message.text);
     },
     [commit, deliver],
+  );
+
+  const editMessage = useCallback(
+    async (duoId: DuoId, messageId: string, text: string) => {
+      const message = await chatService.edit(duoId, messageId, text);
+      commit(withServerMessages(socialRef.current, duoId, [message]));
+    },
+    [commit],
+  );
+
+  const deleteMessage = useCallback(
+    async (duoId: DuoId, messageId: string) => {
+      // The tombstone comes back from the server: the other person sees that
+      // something was removed, so this side must show it too.
+      const message = await chatService.deleteForEveryone(duoId, messageId);
+      commit(withServerMessages(socialRef.current, duoId, [message]));
+    },
+    [commit],
+  );
+
+  const hideMessage = useCallback(
+    async (duoId: DuoId, messageId: string) => {
+      const before = socialRef.current;
+      commit(withoutMessage(before, duoId, messageId));
+      try {
+        await chatService.hideForMe(duoId, messageId);
+      } catch (error) {
+        commit(before); // it's still there for them; put it back
+        throw error;
+      }
+    },
+    [commit],
   );
 
   const setStarter = useCallback(
@@ -1264,7 +1316,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
             );
             return;
           case "message:read":
-            commit(withPartnerRead(socialRef.current, event.duoId, event.upToSeq));
+            commit(
+              withPartnerRead(
+                socialRef.current,
+                event.duoId,
+                event.upToSeq,
+                Date.parse(event.at),
+              ),
+            );
+            return;
+          case "message:delivered":
+            commit(withPartnerDelivered(socialRef.current, event.duoId, event.upToSeq));
+            return;
+          case "message:changed":
+            // The words never travel in an event: re-read that conversation.
+            // The words never travel in an event, and an edit keeps its seq,
+            // so this has to be a fresh page rather than "what's new since".
+            openConversation(event.duoId, true).catch(() => undefined);
             return;
           case "message:removed":
             commit(withoutMessage(socialRef.current, event.duoId, event.messageId));
@@ -1475,6 +1543,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       unmatch,
       sendMessage,
       retryMessage,
+      editMessage,
+      deleteMessage,
+      hideMessage,
       openConversation,
       readConversation,
       sendTyping,
@@ -1541,6 +1612,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       unmatch,
       sendMessage,
       retryMessage,
+      editMessage,
+      deleteMessage,
+      hideMessage,
       openConversation,
       readConversation,
       sendTyping,

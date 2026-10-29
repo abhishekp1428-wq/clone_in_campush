@@ -107,6 +107,10 @@ export interface ConversationSummary {
   unread: number;
   /** How far the other person has read; null when either has read receipts off. */
   partnerReadUpTo: number | null;
+  /** How far their device has the conversation: the second tick. Never gated. */
+  partnerDeliveredUpTo: number;
+  /** Epoch ms of their last read, for "Seen 1m ago"; null when receipts are off. */
+  partnerReadAt: number | null;
 }
 
 // -------------------------------------------------------------- activities

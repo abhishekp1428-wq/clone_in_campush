@@ -54,6 +54,10 @@ export type ServerEvent =
       at: string;
     }
   | { type: "message:read"; duoId: DuoId; upToSeq: number; at: string }
+  // Their device has it: the second tick.
+  | { type: "message:delivered"; duoId: DuoId; upToSeq: number; at: string }
+  // The sender edited it or took it back: re-read that one message.
+  | { type: "message:changed"; duoId: DuoId; messageId: string; at: string }
   | { type: "message:removed"; duoId: DuoId; messageId: string; at: string }
   // Who answered which part of a run: never what.
   | {
@@ -138,6 +142,8 @@ const SERVER_EVENTS: ReadonlySet<string> = new Set([
   "message:reaction",
   "message:read",
   "message:removed",
+  "message:delivered",
+  "message:changed",
   "activity:started",
   "activity:answered",
   "activity:ready",

@@ -126,6 +126,12 @@ export interface AppContextValue {
   isPartnerTyping(duoId: DuoId): boolean;
   sendMessage(duoId: DuoId, text: string): void;
   retryMessage(duoId: DuoId, messageId: string): void;
+  /** New words for one of the viewer's own messages. */
+  editMessage(duoId: DuoId, messageId: string, text: string): Promise<void>;
+  /** Takes a message back for both; it stays as a tombstone with no words. */
+  deleteMessage(duoId: DuoId, messageId: string): Promise<void>;
+  /** Hides a message for the viewer only; the other person keeps theirs. */
+  hideMessage(duoId: DuoId, messageId: string): Promise<void>;
   setStarter(duoId: DuoId, starter: ConversationStarter | null): void;
   reactToMessage(duoId: DuoId, messageId: string, emoji: MessageReactionEmoji): void;
 

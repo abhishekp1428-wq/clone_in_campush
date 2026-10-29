@@ -22,6 +22,8 @@ export const EMPTY_CONVERSATION: ConversationSummary = {
   last: null,
   unread: 0,
   partnerReadUpTo: null,
+  partnerDeliveredUpTo: 0,
+  partnerReadAt: null,
 };
 
 /** No activities yet (or not heard from the server yet). */

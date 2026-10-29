@@ -336,15 +336,35 @@ export function withMessageStatus(
 }
 
 /** The other person has read the viewer's messages up to `upToSeq`. */
-export function withPartnerRead(state: SocialState, duoId: DuoId, upToSeq: number): SocialState {
+export function withPartnerRead(
+  state: SocialState,
+  duoId: DuoId,
+  upToSeq: number,
+  at: number = Date.now(),
+): SocialState {
   return updateDuo(state, duoId, (duo) => {
     const readUpTo = Math.max(duo.conversation.partnerReadUpTo ?? 0, upToSeq);
     return {
       ...duo,
       messages: withReadMarks(duo.messages, readUpTo),
-      conversation: { ...duo.conversation, partnerReadUpTo: readUpTo },
+      conversation: { ...duo.conversation, partnerReadUpTo: readUpTo, partnerReadAt: at },
     };
   });
+}
+
+/** Their device has the conversation up to `upToSeq`: the second tick. */
+export function withPartnerDelivered(
+  state: SocialState,
+  duoId: DuoId,
+  upToSeq: number,
+): SocialState {
+  return updateDuo(state, duoId, (duo) => ({
+    ...duo,
+    conversation: {
+      ...duo.conversation,
+      partnerDeliveredUpTo: Math.max(duo.conversation.partnerDeliveredUpTo, upToSeq),
+    },
+  }));
 }
 
 /** The viewer has read up to `upToSeq`: what's left unread is what came after. */

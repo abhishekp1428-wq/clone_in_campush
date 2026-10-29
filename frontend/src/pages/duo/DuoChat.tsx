@@ -1,22 +1,37 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, Music, RotateCw, Send, Smile, Sparkles, X } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  CheckCheck,
+  Music,
+  Pencil,
+  RotateCw,
+  Send,
+  Smile,
+  Sparkles,
+  X,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
+import { useToast } from "@/components/ui/use-toast";
+import { describeError } from "@/services/api";
 import { useChatLock } from "@/state/chatLock";
 import { duoPath, duoRoomPath } from "@/app/routes";
 import { DuoAvatars } from "@/components/duo/DuoAvatars";
+import { MessageActionsSheet } from "@/components/duo/MessageActionsSheet";
 import { useDuoContext } from "@/components/duo/duoContext";
 import { Photo } from "@/components/ui/Photo";
 import { CAN_GO_BACK, useBackNavigation } from "@/hooks/useBackNavigation";
 import { useMusicPlayer } from "@/hooks/useMediaPlayers";
 import { formatMessageTime } from "@/lib/date";
+import { seenLabel, ticksFor } from "@/lib/messageReceipt";
 import { presenceLine } from "@/lib/duo";
 import { SPRING } from "@/lib/motion";
 import type { SharedSignal } from "@/lib/sharedContext";
 import { cn } from "@/lib/utils";
 import { useApp } from "@/state/useApp";
-import type { Message, MessageReactionEmoji } from "@/types";
+import type { ConversationSummary, Message, MessageReactionEmoji } from "@/types";
 
 const EMOJIS = [
   "😊", "😂", "🥹", "😍", "😎", "🤔", "😅", "🙌",
@@ -55,7 +70,11 @@ export default function DuoChat() {
     readConversation,
     sendTyping,
     isPartnerTyping,
+    editMessage,
+    deleteMessage,
+    hideMessage,
   } = useApp();
+  const { toast } = useToast();
   const navigate = useNavigate();
   const locked = useChatLock(duo.id);
   const reduce = useReducedMotion();
@@ -64,10 +83,19 @@ export default function DuoChat() {
   const [draft, setDraft] = useState("");
   const [showEmoji, setShowEmoji] = useState(false);
   const [picker, setPicker] = useState<string | null>(null);
+  const [acting, setActing] = useState<Message | null>(null);
+  const [editing, setEditing] = useState<Message | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
   const typing = isPartnerTyping(duo.id);
+
+  // "Seen 4m ago" goes stale on its own, so the clock has to move.
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // The conversation is the server's: load it when the chat opens.
   useEffect(() => {
@@ -94,9 +122,26 @@ export default function DuoChat() {
   const send = () => {
     const text = draft.trim();
     if (!text) return;
-    sendMessage(duo.id, text);
+    if (editing) {
+      attempt(editMessage(duo.id, editing.id, text), "Couldn't change it");
+      setEditing(null);
+    } else {
+      sendMessage(duo.id, text);
+    }
     setDraft("");
     setShowEmoji(false);
+  };
+
+  const cancelEdit = () => {
+    setEditing(null);
+    setDraft("");
+  };
+
+  /** Runs one of the message actions, saying so plainly if it doesn't work. */
+  const attempt = (work: Promise<void>, whenItFails: string) => {
+    void work.catch((error: unknown) => {
+      toast({ title: whenItFails, description: describeError(error) });
+    });
   };
 
   const fillDraft = (text: string) => {
@@ -179,6 +224,8 @@ export default function DuoChat() {
                   key={message.id}
                   message={message}
                   showReceipt={message.id === lastMine?.id}
+                  conversation={duo.conversation}
+                  now={now}
                   pickerOpen={picker === message.id}
                   onOpenPicker={(id) => setPicker((current) => (current === id ? null : id))}
                   onReact={(emoji) => {
@@ -186,6 +233,10 @@ export default function DuoChat() {
                     setPicker(null);
                   }}
                   onRetry={() => retryMessage(duo.id, message.id)}
+                  onHold={() => {
+                    setPicker(null);
+                    setActing(message);
+                  }}
                 />
               ))}
             </AnimatePresence>
@@ -283,6 +334,25 @@ export default function DuoChat() {
           </button>
         </div>
       ) : (
+      <>
+      {editing && (
+        <div className="flex shrink-0 items-center gap-2 border-t border-border bg-card px-4 py-2">
+          <Pencil className="h-3.5 w-3.5 shrink-0 text-primary-ink" aria-hidden />
+          <span className="min-w-0 flex-1 truncate text-xs">
+            <span className="font-semibold">Editing</span>{" "}
+            <span className="text-muted-foreground">{editing.text}</span>
+          </span>
+          <button
+            type="button"
+            onClick={cancelEdit}
+            aria-label="Stop editing"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
       <div className="flex shrink-0 items-center gap-2 border-t border-border bg-background px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <button
           type="button"
@@ -301,7 +371,7 @@ export default function DuoChat() {
             if (event.target.value.trim()) sendTyping(duo.id);
           }}
           onKeyDown={handleKey}
-          placeholder="Message…"
+          placeholder={editing ? "Edit your message…" : "Message…"}
           aria-label={`Message ${partner.name}`}
           enterKeyHint="send"
           className="min-h-11 min-w-0 flex-1 rounded-full bg-card px-4 text-base outline-none ring-1 ring-border transition focus:ring-foreground/30"
@@ -319,28 +389,68 @@ export default function DuoChat() {
           <Send className="h-4 w-4" />
         </button>
       </div>
+      </>
       )}
+
+      <MessageActionsSheet
+        message={acting}
+        onClose={() => setActing(null)}
+        onEdit={(message) => {
+          setEditing(message);
+          setDraft(message.text);
+          inputRef.current?.focus();
+        }}
+        onDeleteForEveryone={(message) =>
+          attempt(deleteMessage(duo.id, message.id), "Couldn't delete it")
+        }
+        onDeleteForMe={(message) => attempt(hideMessage(duo.id, message.id), "Couldn't hide it")}
+      />
     </div>
   );
 }
 
+/** A press this long opens the actions instead of the reaction picker. */
+const HOLD_MS = 450;
+
 function MessageBubble({
   message,
   showReceipt,
+  conversation,
+  now,
   pickerOpen,
   onOpenPicker,
   onReact,
   onRetry,
+  onHold,
 }: {
   message: Message;
   showReceipt: boolean;
+  conversation: ConversationSummary;
+  now: number;
   pickerOpen: boolean;
   onOpenPicker: (id: string) => void;
   onReact: (emoji: MessageReactionEmoji) => void;
   onRetry: () => void;
+  onHold: () => void;
 }) {
   const mine = message.from === "me";
   const failed = message.status === "failed";
+  const held = useRef(false);
+  const timer = useRef<number | undefined>(undefined);
+
+  const startHold = () => {
+    held.current = false;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      held.current = true;
+      onHold();
+    }, HOLD_MS);
+  };
+  const endHold = () => window.clearTimeout(timer.current);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const ticks = ticksFor(message, conversation.partnerDeliveredUpTo);
+  const seen = seenLabel(message, conversation.partnerReadUpTo, conversation.partnerReadAt, now);
   return (
     <motion.li
       initial={{ opacity: 0, y: 8 }}
@@ -352,9 +462,18 @@ function MessageBubble({
         type="button"
         onClick={(event) => {
           event.stopPropagation();
-          onOpenPicker(message.id);
+          // A long press already opened the actions; don't also react.
+          if (held.current) return;
+          if (!message.deleted) onOpenPicker(message.id);
         }}
-        aria-label={`React to “${message.text}”`}
+        onPointerDown={message.deleted ? undefined : startHold}
+        onPointerUp={endHold}
+        onPointerLeave={endHold}
+        onPointerCancel={endHold}
+        onContextMenu={(event) => event.preventDefault()}
+        aria-label={
+          message.deleted ? "Deleted message" : `React to or change “${message.text}”`
+        }
         className={cn(
           "max-w-[78%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-left text-[0.93rem] leading-relaxed transition-[box-shadow]",
           mine ? "rounded-br-md bg-foreground text-background" : "rounded-bl-md bg-card ring-1 ring-border",
@@ -362,14 +481,28 @@ function MessageBubble({
           pickerOpen && "ring-2 ring-primary/40",
         )}
       >
-        {message.text}
+        {message.deleted ? (
+          <span className="italic opacity-70">This message was deleted</span>
+        ) : (
+          message.text
+        )}
         <span
           className={cn(
             "mt-0.5 block text-right text-[0.62rem]",
             mine ? "text-background/55" : "text-muted-foreground",
           )}
         >
+          {message.editedAt !== null && !message.deleted && "edited · "}
           {formatMessageTime(message.time)}
+          {mine && ticks !== "none" && (
+            <span className="ml-1 inline-flex align-middle" aria-hidden>
+              {ticks === "delivered" ? (
+                <CheckCheck className="h-3 w-3" />
+              ) : (
+                <Check className="h-3 w-3" />
+              )}
+            </span>
+          )}
         </span>
       </button>
 
@@ -430,7 +563,10 @@ function MessageBubble({
       ) : (
         showReceipt && (
           <span className="mt-1 text-[0.66rem] text-muted-foreground">
-            {message.status === "read" ? "Read" : message.status === "sending" ? "Sending…" : "Sent"}
+            {message.status === "sending"
+              ? "Sending…"
+              : /* "Seen" only once they really have; otherwise the ticks say it. */
+                (seen ?? (ticks === "delivered" ? "Delivered" : "Sent"))}
           </span>
         )
       )}

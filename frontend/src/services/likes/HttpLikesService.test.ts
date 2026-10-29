@@ -141,6 +141,9 @@ describe("HttpLikesService", () => {
       last: { from: "them", text: "See you at 5!", time: Date.parse("2026-09-25T11:00:00Z") },
       unread: 2,
       partnerReadUpTo: 3,
+      // The matches list doesn't carry these; the open conversation's page does.
+      partnerDeliveredUpTo: 0,
+      partnerReadAt: null,
     });
     expect(matches[1]?.conversation.last).toBeNull();
     // And the activities at a glance.
