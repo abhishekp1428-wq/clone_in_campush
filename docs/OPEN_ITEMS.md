@@ -74,6 +74,12 @@ a fallback port — Vite picks 5174 when 5173 is taken — is refused with
 `origin_not_allowed`. Either add the port to `CORS_ALLOWED_ORIGINS` or widen the
 check again.
 
+**Observed 2026-10-29.** Serving the production build on `:4173` behind a proxy
+(the same shape as the nginx container) produced two `403 Forbidden` responses
+during sign-in, for exactly this reason. So it is not only a dev-server
+annoyance: any origin not in that list is refused, which includes a container
+whose public origin hasn't been added to `CORS_ALLOWED_ORIGINS`.
+
 ---
 
 ## 4. Docker Desktop does not stay running on this machine

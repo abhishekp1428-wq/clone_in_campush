@@ -91,13 +91,10 @@ export default function Campus() {
 
   return (
     <div className="px-4 pt-[max(1.5rem,env(safe-area-inset-top))]">
-      <header className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="font-display text-[1.75rem] leading-none">Campus</h1>
-          <p className="mt-1.5 text-xs text-muted-foreground">
-            {COLLEGE_NAME} · posts disappear after a day
-          </p>
-        </div>
+      {/* The subtitle sits under both, not beside the button: at 375px it wraps
+          to two lines and the second one ends up tucked under the button. */}
+      <header className="flex items-center justify-between gap-3">
+        <h1 className="min-w-0 font-display text-[1.75rem] leading-none">Campus</h1>
         {/* The way in to posting: always in the same place, always a plus. */}
         <button
           type="button"
@@ -110,6 +107,9 @@ export default function Campus() {
           <span>New post</span>
         </button>
       </header>
+      <p className="mt-1.5 text-xs text-muted-foreground">
+        {COLLEGE_NAME} · posts disappear after a day
+      </p>
 
       {/* Dragged with a finger; `no-scrollbar` keeps the native bar out of the
           way, as every other horizontal strip in the app does. */}

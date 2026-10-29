@@ -100,7 +100,7 @@ export default function Confessions() {
               aria-pressed={active}
               onClick={() => setSort(option.value)}
               className={cn(
-                "min-h-9 rounded-full px-3.5 text-[0.82rem] font-medium transition-colors duration-200",
+                "min-h-11 rounded-full px-3.5 text-[0.82rem] font-medium transition-colors duration-200",
                 active
                   ? "bg-foreground text-background"
                   : "text-foreground/70 ring-1 ring-border hover:text-foreground",

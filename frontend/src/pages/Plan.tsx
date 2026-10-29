@@ -57,7 +57,7 @@ export default function PlanPage() {
           type="button"
           onClick={back}
           aria-label="Back"
-          className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-card"
+          className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-card"
         >
           <ArrowLeft className="h-5 w-5" />
         </button>

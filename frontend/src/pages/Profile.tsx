@@ -48,7 +48,7 @@ export default function Profile() {
           type="button"
           onClick={() => navigate(ROUTES.settings)}
           aria-label="Settings"
-          className="flex h-9 w-9 items-center justify-center rounded-full bg-card ring-1 ring-border tap"
+          className="flex h-11 w-11 items-center justify-center rounded-full bg-card ring-1 ring-border tap"
         >
           <Settings className="h-4 w-4" />
         </button>
@@ -81,7 +81,7 @@ export default function Profile() {
             <button
               type="button"
               onClick={() => navigate(ROUTES.editProfile)}
-              className="flex items-center gap-1.5 rounded-full bg-black/30 px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-black/45"
+              className="flex min-h-11 items-center gap-1.5 rounded-full bg-black/30 px-3.5 text-xs font-semibold transition-colors hover:bg-black/45"
             >
               <Pencil className="h-3.5 w-3.5" /> Edit
             </button>
@@ -170,7 +170,7 @@ export default function Profile() {
           <button
             type="button"
             onClick={() => navigate(ROUTES.editProfile)}
-            className="mt-3 rounded-full bg-foreground px-4 py-2 text-xs font-semibold text-background tap"
+            className="mt-3 inline-flex min-h-11 items-center rounded-full bg-foreground px-5 text-xs font-semibold text-background tap"
           >
             Improve profile
           </button>
