@@ -1,7 +1,9 @@
 """Campus DTOs.
 
-A post names its author the way Discover does (first name, programme, year and
-main photo): the feed is everyone on campus, not anonymous like Confessions.
+A post names its author (name and main photo): the feed is everyone on campus,
+not anonymous like Confessions. Branch and year are deliberately absent — on
+one campus they narrow someone to a handful of people, so they are not sent at
+all rather than merely hidden in the app.
 How many people liked a post is in the response only for its author.
 """
 
@@ -24,8 +26,6 @@ class CampusPersonOut(ApiModel):
 
     public_id: uuid.UUID
     name: str
-    program: str
-    year: str
     # Their main profile photo's thumbnail; absent while it is reprocessed.
     photo_url: str | None
 

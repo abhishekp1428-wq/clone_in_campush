@@ -327,7 +327,7 @@ async def delete_for_everyone(
 async def hide_for_me(
     db: AsyncSession, viewer_id: uuid.UUID, duo_id: uuid.UUID, message_id: uuid.UUID
 ) -> None:
-    """"Delete for me": gone for this student, untouched for the other. Either
+    """ "Delete for me": gone for this student, untouched for the other. Either
     person may hide any message in their own Duo, including one they received."""
     match, _partner = await member_duo(db, viewer_id, duo_id)
     message = await db.scalar(

@@ -151,8 +151,6 @@ def person_out(profile: Profile, photo_url: str | None) -> CampusPersonOut:
     return CampusPersonOut(
         public_id=profile.public_id,
         name=profile.name,
-        program=profile.program,
-        year=profile.year,
         photo_url=photo_url,
     )
 

@@ -4,8 +4,6 @@ import type { ProfilePhoto } from "@/types";
 export interface CampusPerson {
   publicId: string;
   name: string;
-  program: string;
-  year: string;
   /** Their main profile photo's thumbnail; null while it reprocesses. */
   photoUrl: string | null;
 }

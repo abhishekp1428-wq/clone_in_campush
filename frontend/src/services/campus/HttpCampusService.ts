@@ -23,8 +23,6 @@ export function toPerson(dto: Schemas["CampusPersonOut"]): CampusPerson {
   return {
     publicId: dto.publicId,
     name: dto.name,
-    program: dto.program,
-    year: dto.year,
     photoUrl: dto.photoUrl ?? null,
   };
 }

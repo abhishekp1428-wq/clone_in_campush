@@ -259,10 +259,10 @@ function Content({
         {profile.verified && <Verified size={20} className="self-center" />}
       </h2>
       <p className="text-sm text-muted-foreground">@{profile.username}</p>
-      <p className="mt-1 text-[0.95rem] font-medium text-foreground/85">
-        {profile.program} · {profile.year}
-      </p>
-      <p className="text-sm text-muted-foreground">{profile.college}</p>
+      {/* Branch and year are not shown to other students anywhere: on one
+          campus they narrow someone to a handful of people before they have
+          chosen to share it. The student still sees their own on Profile. */}
+      <p className="mt-1 text-sm text-muted-foreground">{profile.college}</p>
       <p className="mt-0.5 flex items-center gap-1 text-sm text-muted-foreground">
         <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden />
         <span className="sr-only">Based in </span>

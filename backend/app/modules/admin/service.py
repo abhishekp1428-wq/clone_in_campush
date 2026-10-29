@@ -579,9 +579,7 @@ async def list_audit_logs(
     ]
 
 
-async def id_check_queue(
-    db: AsyncSession, urls: MediaUrls, limit: int
-) -> list[IdCheckReviewOut]:
+async def id_check_queue(db: AsyncSession, urls: MediaUrls, limit: int) -> list[IdCheckReviewOut]:
     """Cards waiting for an operator, with the photograph to look at.
 
     This is the only place the image is ever returned, and only while the
@@ -613,9 +611,9 @@ async def id_check_queue(
         row.user_id: row.name
         for row in (
             await db.execute(
-                select(CollegeMembership.user_id, College.name).join(
-                    College, College.id == CollegeMembership.college_id
-                ).where(CollegeMembership.user_id.in_([c.user_id for c in checks]))
+                select(CollegeMembership.user_id, College.name)
+                .join(College, College.id == CollegeMembership.college_id)
+                .where(CollegeMembership.user_id.in_([c.user_id for c in checks]))
             )
         ).all()
     }

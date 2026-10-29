@@ -243,7 +243,7 @@ const SwipeCardImpl = forwardRef<SwipeCardHandle, SwipeCardProps>(function Swipe
         tabIndex={isTop ? 0 : -1}
         role="group"
         aria-roledescription="profile card"
-        aria-label={`${profile.name}, ${profile.age}. ${profile.program}, ${profile.year}. Why you're seeing them: ${why.join(", ")}. Press Enter to view profile.`}
+        aria-label={`${profile.name}, ${profile.age}. Why you're seeing them: ${why.join(", ")}. Press Enter to view profile.`}
         className={cn(
           "relative h-full w-full select-none rounded-[1.75rem] outline-none focus-visible:ring-4 focus-visible:ring-primary/35",
           isTop ? "cursor-grab active:cursor-grabbing" : "pointer-events-none",

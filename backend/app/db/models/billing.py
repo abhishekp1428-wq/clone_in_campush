@@ -31,9 +31,7 @@ class Plan(Base):
     __tablename__ = "plans"
     __table_args__ = (
         CheckConstraint("price_paise >= 0", name="price_non_negative"),
-        CheckConstraint(
-            "likes_per_period IS NULL OR likes_per_period > 0", name="likes_positive"
-        ),
+        CheckConstraint("likes_per_period IS NULL OR likes_per_period > 0", name="likes_positive"),
         CheckConstraint(
             "message_allowance IS NULL OR message_allowance >= 0",
             name="message_allowance_non_negative",

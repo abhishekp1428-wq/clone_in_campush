@@ -562,25 +562,15 @@
             ],
             "title": "Photourl"
           },
-          "program": {
-            "title": "Program",
-            "type": "string"
-          },
           "publicId": {
             "format": "uuid",
             "title": "Publicid",
-            "type": "string"
-          },
-          "year": {
-            "title": "Year",
             "type": "string"
           }
         },
         "required": [
           "publicId",
           "name",
-          "program",
-          "year",
           "photoUrl"
         ],
         "title": "CampusPersonOut",

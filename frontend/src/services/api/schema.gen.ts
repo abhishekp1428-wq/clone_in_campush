@@ -2052,15 +2052,11 @@ export interface components {
             name: string;
             /** Photourl */
             photoUrl: string | null;
-            /** Program */
-            program: string;
             /**
              * Publicid
              * Format: uuid
              */
             publicId: string;
-            /** Year */
-            year: string;
         };
         /**
          * CampusPostCreate

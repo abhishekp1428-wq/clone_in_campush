@@ -51,9 +51,7 @@ def visible_to(viewer_id: uuid.UUID) -> list[ColumnElement[bool]]:
             Report.subject_type == ReportSubject.MESSAGE,
             Report.subject_id == DuoMessage.id,
         ),
-        ~exists().where(
-            MessageHide.message_id == DuoMessage.id, MessageHide.user_id == viewer_id
-        ),
+        ~exists().where(MessageHide.message_id == DuoMessage.id, MessageHide.user_id == viewer_id),
     ]
 
 

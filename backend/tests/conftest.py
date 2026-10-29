@@ -114,8 +114,10 @@ def make_settings(**overrides: Any) -> Settings:
         "media_worker": "external",
         "outbox_worker": "external",
         "razorpay_simulate_local": False,
-        # Nobody is in the operator console during a test run.
-        "id_check_auto_approve": True,
+        # Nobody is in the operator console during a test run. Only where the
+        # settings allow it, so a test that asks for another environment gets
+        # that environment's real rules.
+        "id_check_auto_approve": str(overrides.get("app_env", "test")) in ("local", "test"),
     }
     values.update(overrides)
     return Settings(_env_file=None, **values)

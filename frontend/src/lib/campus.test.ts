@@ -7,7 +7,7 @@ const HOUR = 3_600_000;
 function post(id: string, author: string): CampusPost {
   return {
     id,
-    author: { publicId: author, name: author, program: "CSE", year: "2nd year", photoUrl: null },
+    author: { publicId: author, name: author, photoUrl: null },
     photo: { id: `photo-${id}`, url: "", thumbnailUrl: "", width: 4, height: 5 },
     caption: "",
     createdAt: 0,

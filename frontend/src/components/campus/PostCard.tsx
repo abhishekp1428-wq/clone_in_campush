@@ -82,7 +82,7 @@ export const PostCard = memo(function PostCard({
             {mine && <span className="font-normal text-muted-foreground"> · You</span>}
           </span>
           <span className="block truncate text-[0.72rem] text-muted-foreground">
-            {author.program} · {author.year} · {formatTimeAgo(post.createdAt, now)}
+            {formatTimeAgo(post.createdAt, now)}
           </span>
         </span>
         <span
