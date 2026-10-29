@@ -84,6 +84,10 @@ export interface Message {
   status: MessageStatus;
   /** At most one per person. */
   reactions: MessageReaction[];
+  /** Epoch ms when the sender changed the words; null if never edited. */
+  editedAt: number | null;
+  /** The sender took it back for both. `text` is empty and nothing can be done to it. */
+  deleted: boolean;
 }
 
 /** An optional opener an activity suggests; never sent automatically. */

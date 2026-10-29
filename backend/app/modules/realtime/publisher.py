@@ -15,6 +15,9 @@ committed changes into realtime envelopes (see ``hub.py``):
 - ``message.reaction`` → ``message:reaction`` to both, each as they see it;
 - ``message.read`` (only emitted with reciprocal receipts) → ``message:read`` to
   the other member;
+- ``message.changed`` (the sender edited it or took it back) → ``message:changed``
+  to both, who then re-read it; the words never travel in the outbox;
+- ``message.delivered`` → ``message:delivered`` to the sender: the second tick;
 - ``message.removed`` (a moderator) → ``message:removed`` to both.
 - ``activity.changed`` → to both members: ``activity:answered`` (who answered
   which round, never what), ``activity:ready`` (both are in), or the run as each
@@ -41,7 +44,14 @@ from app.infra.outbox import OutboxDispatcher, OutboxMessage
 from app.modules.activities.service import ACTIVITY_CHANGED, view_for
 from app.modules.auth.sessions import SESSION_REVOKED
 from app.modules.chat.schemas import EMOJI
-from app.modules.chat.service import MESSAGE_REACTION, MESSAGE_READ, MESSAGE_SENT, message_out
+from app.modules.chat.service import (
+    MESSAGE_CHANGED,
+    MESSAGE_DELIVERED,
+    MESSAGE_REACTION,
+    MESSAGE_READ,
+    MESSAGE_SENT,
+    message_out,
+)
 from app.modules.duos.lifecycle import DUO_ENDED, MATCH_CREATED
 from app.modules.moderation.actions import ACCOUNT_RESTRICTED, MESSAGE_REMOVED
 from app.modules.realtime import rooms_events
@@ -137,6 +147,45 @@ def register(
             ),
         )
 
+    async def message_changed(message: OutboxMessage) -> None:
+        """The sender edited a message or took it back: both re-read it, each as
+        they see it. The words never travel in the outbox."""
+        payload = message.payload
+        async with database.session() as db:
+            match = await db.get(Match, uuid.UUID(str(payload["duoId"])))
+        if match is None or not _open(match):
+            return
+        await to_users(
+            redis,
+            [match.user_low_id, match.user_high_id],
+            event(
+                "message:changed",
+                at=message.created_at,
+                duoId=str(match.id),
+                messageId=str(payload["messageId"]),
+            ),
+        )
+
+    async def message_delivered(message: OutboxMessage) -> None:
+        """The other device has the conversation up to here: the second tick."""
+        payload = message.payload
+        to_user = uuid.UUID(str(payload["toUserId"]))
+        async with database.session() as db:
+            match = await db.get(Match, uuid.UUID(str(payload["duoId"])))
+        if match is None or not _open(match):
+            return
+        sender = match.user_high_id if match.user_low_id == to_user else match.user_low_id
+        await to_users(
+            redis,
+            [sender],
+            event(
+                "message:delivered",
+                at=message.created_at,
+                duoId=str(match.id),
+                upToSeq=int(payload["upToSeq"]),
+            ),
+        )
+
     async def message_removed(message: OutboxMessage) -> None:
         async with database.session() as db:
             match = await db.get(Match, uuid.UUID(str(message.payload["duoId"])))
@@ -200,6 +249,8 @@ def register(
     dispatcher.register(MESSAGE_SENT, message_sent)
     dispatcher.register(MESSAGE_REACTION, message_reaction)
     dispatcher.register(MESSAGE_READ, message_read)
+    dispatcher.register(MESSAGE_CHANGED, message_changed)
+    dispatcher.register(MESSAGE_DELIVERED, message_delivered)
     dispatcher.register(MESSAGE_REMOVED, message_removed)
     dispatcher.register(ACTIVITY_CHANGED, activity_changed)
     # Invitations, the queue, reactions and shared playback (Phase 15).

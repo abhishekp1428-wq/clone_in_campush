@@ -8,7 +8,7 @@ from app.db.models.admin import AdminSession, AdminUser
 from app.db.models.audit import AuditLog, IdempotencyKey
 from app.db.models.billing import Entitlement, Plan
 from app.db.models.campus import CampusPost, CampusPostLike
-from app.db.models.chat import DuoMessage, MessageReaction
+from app.db.models.chat import DuoMessage, MessageHide, MessageReaction
 from app.db.models.colleges import College, CollegeDomain, CollegeMembership, CollegeVerification
 from app.db.models.confessions import Confession, ConfessionLove
 from app.db.models.discovery import Block, DiscoveryPreference, Pass, Report
@@ -63,6 +63,7 @@ __all__ = [
     "Match",
     "MediaAsset",
     "MediaProcessingJob",
+    "MessageHide",
     "MessageReaction",
     "ModerationAction",
     "ModerationCase",

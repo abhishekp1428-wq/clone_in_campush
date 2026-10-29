@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import unicodedata
 import uuid
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import delete, select, update
@@ -28,9 +29,9 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.crypto import FieldCipher
-from app.core.errors import AppError, not_found, unprocessable
+from app.core.errors import AppError, forbidden, gone, not_found, unprocessable
 from app.core.rate_limit import Limit
-from app.db.models import DuoMember, DuoMessage, MessageReaction
+from app.db.models import DuoMember, DuoMessage, Match, MessageHide, MessageReaction
 from app.infra.outbox import emit
 from app.modules.chat.schemas import (
     EMOJI,
@@ -49,6 +50,8 @@ from app.modules.likes import allowances
 MESSAGE_SENT = "message.sent"
 MESSAGE_REACTION = "message.reaction"
 MESSAGE_READ = "message.read"
+MESSAGE_CHANGED = "message.changed"
+MESSAGE_DELIVERED = "message.delivered"
 
 SEND_LIMIT = Limit("chat-send", max_hits=30, window_seconds=60)
 REACT_LIMIT = Limit("chat-react", max_hits=60, window_seconds=60)
@@ -107,14 +110,18 @@ def message_out(
     reactions: list[ReactionOut] | None = None,
 ) -> MessageOut:
     mine = message.sender_id == viewer_id
+    deleted = message.deleted_at is not None
     return MessageOut(
         id=message.id,
         seq=message.seq,
         sender="me" if mine else "them",
-        text=decrypt_text(cipher, message),
+        # Words the sender took back are not sent to anyone, including them.
+        text="" if deleted else decrypt_text(cipher, message),
         created_at=message.created_at,
-        reactions=reactions or [],
+        reactions=[] if deleted else (reactions or []),
         client_message_id=message.client_message_id if mine else None,
+        edited_at=message.edited_at,
+        deleted=deleted,
     )
 
 
@@ -209,15 +216,20 @@ async def page(
         rows = list(reversed(newest_first[:limit]))
     reactions = await _reactions(db, viewer_id, [row.id for row in rows])
     partner_member = await db.get(DuoMember, (match.id, partner))
-    partner_read = (
-        (partner_member.last_read_seq if partner_member else 0)
-        if await receipts_on(db, viewer_id, partner)
-        else None
+    receipts = await receipts_on(db, viewer_id, partner)
+    partner_read = (partner_member.last_read_seq if partner_member else 0) if receipts else None
+    partner_read_at = (
+        (partner_member.last_read_at if partner_member else None) if receipts else None
     )
+    # Delivery is not reading: the second tick says the message reached their
+    # device, which the read-receipts setting has no business hiding.
+    partner_delivered = partner_member.delivered_up_to_seq if partner_member else 0
     return MessagesPage(
         items=[message_out(cipher, viewer_id, row, reactions[row.id]) for row in rows],
         has_older=has_older,
         partner_read_up_to=partner_read,
+        partner_delivered_up_to=partner_delivered,
+        partner_read_at=partner_read_at,
     )
 
 
@@ -235,7 +247,7 @@ async def mark_read(
                 DuoMember.user_id == viewer_id,
                 DuoMember.last_read_seq < target,
             )
-            .values(last_read_seq=target)
+            .values(last_read_seq=target, last_read_at=datetime.now(UTC))
             .returning(DuoMember.last_read_seq)
         )
     ).first()
@@ -250,6 +262,118 @@ async def mark_read(
         return target
     member = await db.get(DuoMember, (match.id, viewer_id))
     return member.last_read_seq if member else 0
+
+
+async def _own_message(
+    db: AsyncSession, viewer_id: uuid.UUID, duo_id: uuid.UUID, message_id: uuid.UUID
+) -> tuple[Match, DuoMessage]:
+    """A message the student sent, in a Duo they are in. Theirs to change."""
+    match, _partner = await member_duo(db, viewer_id, duo_id, lock=True)
+    message = await db.scalar(
+        select(DuoMessage).where(
+            DuoMessage.id == message_id,
+            DuoMessage.match_id == match.id,
+            DuoMessage.removed_at.is_(None),
+        )
+    )
+    if message is None:
+        raise not_found("message_not_found", "That message isn't available.")
+    if message.sender_id != viewer_id:
+        raise forbidden("not_your_message", "You can only change what you sent.")
+    if message.deleted_at is not None:
+        raise gone("message_deleted", "That message was deleted.")
+    return match, message
+
+
+async def edit(
+    db: AsyncSession,
+    cipher: FieldCipher,
+    viewer_id: uuid.UUID,
+    duo_id: uuid.UUID,
+    message_id: uuid.UUID,
+    text: str,
+) -> MessageOut:
+    """New words for a message the student sent. Editing costs no allowance:
+    the message was already paid for when it was sent."""
+    cleaned = clean_text(text)
+    if not cleaned:
+        raise unprocessable("message_empty", "Say something, or delete it instead.")
+    match, message = await _own_message(db, viewer_id, duo_id, message_id)
+    message.body = encrypt_text(cipher, match.id, cleaned)
+    message.edited_at = datetime.now(UTC)
+    emit(db, MESSAGE_CHANGED, {"duoId": str(match.id), "messageId": str(message.id)})
+    await db.commit()
+    reactions = await _reactions(db, viewer_id, [message.id])
+    return message_out(cipher, viewer_id, message, reactions[message.id])
+
+
+async def delete_for_everyone(
+    db: AsyncSession,
+    cipher: FieldCipher,
+    viewer_id: uuid.UUID,
+    duo_id: uuid.UUID,
+    message_id: uuid.UUID,
+) -> MessageOut:
+    """Takes the words back from both sides. The row stays so the other person
+    sees that something was removed, rather than a conversation that quietly
+    rewrites itself."""
+    match, message = await _own_message(db, viewer_id, duo_id, message_id)
+    message.deleted_at = datetime.now(UTC)
+    emit(db, MESSAGE_CHANGED, {"duoId": str(match.id), "messageId": str(message.id)})
+    await db.commit()
+    return message_out(cipher, viewer_id, message)
+
+
+async def hide_for_me(
+    db: AsyncSession, viewer_id: uuid.UUID, duo_id: uuid.UUID, message_id: uuid.UUID
+) -> None:
+    """"Delete for me": gone for this student, untouched for the other. Either
+    person may hide any message in their own Duo, including one they received."""
+    match, _partner = await member_duo(db, viewer_id, duo_id)
+    message = await db.scalar(
+        select(DuoMessage).where(DuoMessage.id == message_id, DuoMessage.match_id == match.id)
+    )
+    if message is None:
+        raise not_found("message_not_found", "That message isn't available.")
+    await db.execute(
+        insert(MessageHide)
+        .values(message_id=message.id, user_id=viewer_id)
+        .on_conflict_do_nothing()
+    )
+    await db.commit()
+
+
+async def mark_delivered(
+    db: AsyncSession, viewer_id: uuid.UUID, duo_id: uuid.UUID, up_to_seq: int
+) -> int:
+    """This device has the conversation up to ``up_to_seq``: the second tick for
+    the other person. Only moves forward, and never needs their permission —
+    delivery is not reading, so the read-receipts setting does not gate it."""
+    match, _partner = await member_duo(db, viewer_id, duo_id)
+    target = min(up_to_seq, match.message_seq)
+    moved = (
+        await db.execute(
+            update(DuoMember)
+            .where(
+                DuoMember.match_id == match.id,
+                DuoMember.user_id == viewer_id,
+                DuoMember.delivered_up_to_seq < target,
+            )
+            .values(delivered_up_to_seq=target)
+            .returning(DuoMember.delivered_up_to_seq)
+        )
+    ).first()
+    if moved is not None:
+        emit(
+            db,
+            MESSAGE_DELIVERED,
+            {"duoId": str(match.id), "toUserId": str(viewer_id), "upToSeq": target},
+        )
+    await db.commit()
+    if moved is not None:
+        return target
+    member = await db.get(DuoMember, (match.id, viewer_id))
+    return member.delivered_up_to_seq if member else 0
 
 
 async def react(

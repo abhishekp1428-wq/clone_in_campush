@@ -21,6 +21,8 @@ export function toMessage(dto: Schemas["MessageOut"], partnerReadUpTo: number | 
       from: reaction.from,
       at: Date.parse(dto.createdAt),
     })),
+    editedAt: dto.editedAt ? Date.parse(dto.editedAt) : null,
+    deleted: dto.deleted,
   };
 }
 
@@ -53,6 +55,8 @@ export class HttpChatService implements ChatService {
       messages: dto.items.map((item) => toMessage(item, dto.partnerReadUpTo)),
       hasOlder: dto.hasOlder,
       partnerReadUpTo: dto.partnerReadUpTo,
+      partnerDeliveredUpTo: dto.partnerDeliveredUpTo ?? 0,
+      partnerReadAt: dto.partnerReadAt ? Date.parse(dto.partnerReadAt) : null,
     };
   }
 
@@ -79,6 +83,35 @@ export class HttpChatService implements ChatService {
   async markRead(duoId: DuoId, upToSeq: number): Promise<number> {
     const body: Schemas["ReadUpTo"] = { upToSeq };
     const dto = await api.post<Schemas["ReadUpTo"]>(`${path(duoId)}/read`, body, {
+      idempotencyKey: crypto.randomUUID(),
+      retries: 1,
+    });
+    return dto.upToSeq;
+  }
+
+  async edit(duoId: DuoId, messageId: string, text: string): Promise<Message> {
+    const body: Schemas["MessageEdit"] = { text };
+    const dto = await api.patch<Schemas["MessageOut"]>(
+      `${path(duoId)}/${encodeURIComponent(messageId)}`,
+      body,
+    );
+    return toMessage(dto);
+  }
+
+  async deleteForEveryone(duoId: DuoId, messageId: string): Promise<Message> {
+    const dto = await api.delete<Schemas["MessageOut"]>(
+      `${path(duoId)}/${encodeURIComponent(messageId)}`,
+    );
+    return toMessage(dto);
+  }
+
+  async hideForMe(duoId: DuoId, messageId: string): Promise<void> {
+    await api.delete<undefined>(`${path(duoId)}/${encodeURIComponent(messageId)}/for-me`);
+  }
+
+  async markDelivered(duoId: DuoId, upToSeq: number): Promise<number> {
+    const body: Schemas["DeliveredUpTo"] = { upToSeq };
+    const dto = await api.post<Schemas["DeliveredUpTo"]>(`${path(duoId)}/delivered`, body, {
       idempotencyKey: crypto.randomUUID(),
       retries: 1,
     });

@@ -48,7 +48,14 @@ class DuoMessage(Base):
     # AES-GCM (purpose "duo-message", owner: the Duo's id).
     body: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
     # A moderator took it down: hidden from both members.
+    # A moderator took it down; the sender taking it back is `deleted_at`.
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The sender changed the words after sending.
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The sender took it back for everyone. The row stays, so the other person
+    # sees that something was removed rather than a conversation that quietly
+    # rewrites itself.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at_column()
 
 
@@ -69,3 +76,17 @@ class MessageReaction(Base):
     )
     created_at: Mapped[datetime] = created_at_column()
     updated_at: Mapped[datetime] = updated_at_column()
+
+
+class MessageHide(Base):
+    """One student's "delete for me": the message stays for the other person."""
+
+    __tablename__ = "message_hides"
+
+    message_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("duo_messages.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    created_at: Mapped[datetime] = created_at_column()

@@ -17,7 +17,9 @@ from app.core.origin import require_trusted_origin
 from app.modules.auth.deps import RateLimiterDep
 from app.modules.chat import service
 from app.modules.chat.schemas import (
+    DeliveredUpTo,
     MessageCreate,
+    MessageEdit,
     MessageOut,
     MessagesPage,
     ReactionSet,
@@ -103,3 +105,68 @@ async def post_read(
 ) -> ReadUpTo:
     await limiter.hit(service.READ_LIMIT, str(student.user.id))
     return ReadUpTo(up_to_seq=await service.mark_read(db, student.user.id, duo_id, body.up_to_seq))
+
+
+@router.patch(
+    "/{message_id}",
+    response_model=MessageOut,
+    summary="Change the words of a message the student sent",
+)
+async def patch_message(
+    duo_id: uuid.UUID,
+    message_id: uuid.UUID,
+    body: MessageEdit,
+    student: CurrentStudentDep,
+    db: SessionDep,
+    cipher: FieldCipherDep,
+    limiter: RateLimiterDep,
+) -> MessageOut:
+    await limiter.hit(service.SEND_LIMIT, str(student.user.id))
+    return await service.edit(db, cipher, student.user.id, duo_id, message_id, body.text)
+
+
+@router.delete(
+    "/{message_id}",
+    response_model=MessageOut,
+    summary="Take a message back for both of them; the other side sees it was deleted",
+)
+async def delete_message(
+    duo_id: uuid.UUID,
+    message_id: uuid.UUID,
+    student: CurrentStudentDep,
+    db: SessionDep,
+    cipher: FieldCipherDep,
+) -> MessageOut:
+    return await service.delete_for_everyone(db, cipher, student.user.id, duo_id, message_id)
+
+
+@router.delete(
+    "/{message_id}/for-me",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Hide a message for this student only; it stays for the other",
+)
+async def hide_message(
+    duo_id: uuid.UUID,
+    message_id: uuid.UUID,
+    student: CurrentStudentDep,
+    db: SessionDep,
+) -> None:
+    await service.hide_for_me(db, student.user.id, duo_id, message_id)
+
+
+@router.post(
+    "/delivered",
+    response_model=DeliveredUpTo,
+    summary="This device has the conversation up to here (the second tick)",
+)
+async def post_delivered(
+    duo_id: uuid.UUID,
+    body: DeliveredUpTo,
+    student: CurrentStudentDep,
+    db: SessionDep,
+    limiter: RateLimiterDep,
+) -> DeliveredUpTo:
+    await limiter.hit(service.READ_LIMIT, str(student.user.id))
+    return DeliveredUpTo(
+        up_to_seq=await service.mark_delivered(db, student.user.id, duo_id, body.up_to_seq)
+    )

@@ -102,6 +102,13 @@ class DuoMember(Base):
     last_read_seq: Mapped[int] = mapped_column(
         BigInteger, nullable=False, default=0, server_default="0"
     )
+    # When they last read, for "Seen 1m ago".
+    last_read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # How far their device has actually received: the second tick. Like
+    # last_read_seq it only moves forward.
+    delivered_up_to_seq: Mapped[int] = mapped_column(
+        BigInteger, nullable=False, default=0, server_default="0"
+    )
     created_at: Mapped[datetime] = created_at_column()
     updated_at: Mapped[datetime] = updated_at_column()
 

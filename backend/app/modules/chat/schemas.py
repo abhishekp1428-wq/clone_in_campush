@@ -50,6 +50,11 @@ class MessageOut(ApiModel):
     created_at: datetime
     reactions: list[ReactionOut]
     client_message_id: str | None
+    # The sender changed the words after sending; the app marks it "edited".
+    edited_at: datetime | None = None
+    # The sender took it back for everyone. ``text`` is empty when so: the row
+    # is kept only so the other person sees something was removed.
+    deleted: bool = False
 
 
 class MessagesPage(ApiModel):
@@ -60,11 +65,28 @@ class MessagesPage(ApiModel):
     items: list[MessageOut]
     has_older: bool
     partner_read_up_to: int | None
+    # How far the other member's device has the conversation (the second tick),
+    # and when they last read, for "Seen 1m ago". Both null when read receipts
+    # are off for either of them (D4).
+    partner_delivered_up_to: int | None = None
+    partner_read_at: datetime | None = None
 
 
 class MessageCreate(ApiModel):
     client_message_id: str = Field(pattern=CLIENT_ID_PATTERN)
     text: str = Field(max_length=4 * MESSAGE_MAX)
+
+
+class MessageEdit(ApiModel):
+    """New words for a message the student sent."""
+
+    text: str = Field(max_length=4 * MESSAGE_MAX)
+
+
+class DeliveredUpTo(ApiModel):
+    """How far this device has received, for the second tick."""
+
+    up_to_seq: int = Field(ge=0)
 
 
 class ReactionSet(ApiModel):

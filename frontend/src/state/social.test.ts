@@ -31,6 +31,8 @@ const message = {
   time: T0,
   status: "sent" as const,
   reactions: [],
+  editedAt: null,
+  deleted: false,
 };
 
 describe("withServerDuo", () => {

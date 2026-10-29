@@ -7,6 +7,10 @@ export interface MessagesPage {
   hasOlder: boolean;
   /** How far the other person has read; null unless both have read receipts on. */
   partnerReadUpTo: number | null;
+  /** How far their device has the conversation: the second tick. Not gated by receipts. */
+  partnerDeliveredUpTo: number;
+  /** Epoch ms of their last read, for "Seen 1m ago"; null unless receipts are on. */
+  partnerReadAt: number | null;
 }
 
 /**
@@ -27,4 +31,15 @@ export interface ChatService {
   react(duoId: DuoId, messageId: string, emoji: MessageReactionEmoji | null): Promise<Message>;
   /** The viewer has read up to this seq. Returns where their read point is. */
   markRead(duoId: DuoId, upToSeq: number): Promise<number>;
+  /** New words for a message the viewer sent. */
+  edit(duoId: DuoId, messageId: string, text: string): Promise<Message>;
+  /** Takes a message back for both; it stays as a tombstone with no words. */
+  deleteForEveryone(duoId: DuoId, messageId: string): Promise<Message>;
+  /** Hides a message for the viewer only; the other person keeps it. */
+  hideForMe(duoId: DuoId, messageId: string): Promise<void>;
+  /**
+   * This device has the conversation up to `upToSeq` — the second tick for the
+   * other person. Unlike reading, it isn't gated by the receipts setting.
+   */
+  markDelivered(duoId: DuoId, upToSeq: number): Promise<number>;
 }

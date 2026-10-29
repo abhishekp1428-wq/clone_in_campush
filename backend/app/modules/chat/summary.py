@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.crypto import DecryptionError, FieldCipher
 from app.core.logging import get_logger
 from app.db.enums import ReportSubject
-from app.db.models import DuoMember, DuoMessage, Match, Report, UserSettings
+from app.db.models import DuoMember, DuoMessage, Match, MessageHide, Report, UserSettings
 from app.modules.chat.schemas import ConversationSummary, LastMessage
 
 log = get_logger(__name__)
@@ -37,13 +37,22 @@ def decrypt_text(cipher: FieldCipher, message: DuoMessage) -> str:
 
 
 def visible_to(viewer_id: uuid.UUID) -> list[ColumnElement[bool]]:
-    """Messages a student sees: not removed by a moderator, not reported by them."""
+    """Messages a student sees: not removed by a moderator, not reported by
+    them, and not one they deleted for themselves.
+
+    A message the sender took back for everyone is still here: it comes through
+    with no words and ``deleted`` set, so the other person sees that something
+    was removed rather than a conversation that quietly rewrites itself.
+    """
     return [
         DuoMessage.removed_at.is_(None),
         ~exists().where(
             Report.reporter_id == viewer_id,
             Report.subject_type == ReportSubject.MESSAGE,
             Report.subject_id == DuoMessage.id,
+        ),
+        ~exists().where(
+            MessageHide.message_id == DuoMessage.id, MessageHide.user_id == viewer_id
         ),
     ]
 

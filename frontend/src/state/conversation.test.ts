@@ -33,6 +33,8 @@ function message(seq: number | null, from: "me" | "them", text: string, clientId
     time: T0 + (seq ?? 99) * 1000,
     status: seq === null ? "sending" : "sent",
     reactions: [],
+    editedAt: null,
+    deleted: false,
   };
 }
 

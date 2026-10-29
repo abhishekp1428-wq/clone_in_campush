@@ -837,6 +837,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         time: now,
         status: "sending",
         reactions: [],
+        editedAt: null,
+        deleted: false,
       };
       commit(withPendingMessage(socialRef.current, duoId, message), [
         { type: "duo:message_sent", duoId, who: "me", messageId: clientId, at: now },
