@@ -479,7 +479,29 @@ repeat this every few months.
 
 ## 14. The web app on Vercel **(console)**
 
-Import the repository, root directory `frontend`.
+Import the repository and **set Root Directory to `frontend`**. This is not a
+convenience: `frontend/vercel.json` is only read when it sits at the root
+Vercel builds from. Miss it and the build still succeeds, the home page still
+loads, and every deep link 404s — open `/discover` directly, or press reload
+anywhere but `/`, and the deploy looks broken.
+
+Vercel then picks up `frontend/vercel.json`, which is committed:
+
+| Setting | Why |
+|---|---|
+| `rewrites: /(.*) → /index.html` | The app routes in the browser (`BrowserRouter`). Vercel serves a real file if one matches and only then rewrites, so assets and fonts are untouched — this catches `/discover`, `/duo/…/chat` and the rest. **This is the one that matters.** |
+| `buildCommand` / `outputDirectory` | Stated rather than detected, so a Vercel change of defaults cannot alter the build. |
+| `Cache-Control` on `/assets/(.*)` | Vite fingerprints those filenames, so they are safe to cache forever. Everything else, `index.html` included, keeps Vercel's revalidating default — an `index.html` cached past a deploy would point at asset hashes that no longer exist. |
+| `nosniff`, `DENY`, `Referrer-Policy`, HSTS | The API sets its own headers (`app/core/middleware.py`); these cover the HTML and assets Vercel serves, which the API never sees. |
+
+There is deliberately **no Content-Security-Policy**. A correct one here has to
+allow the liveness camera component, Google Identity, the S3 photo origin and
+framer-motion's inline styles; a wrong one breaks sign-up in a way that only
+shows on a real device. It belongs in a change of its own, tested on hardware.
+
+Under **Settings → Node.js Version**, choose **22.x**. `package.json` asks for
+`>=20.19.0`, which Vercel is free to satisfy with whatever it likes; naming the
+major means a Vercel default changing cannot move your build.
 
 Set **`VITE_API_ORIGIN=https://api.yourdomain.com`**.
 
@@ -507,6 +529,15 @@ out. That exact failure is written up in `docs/OPEN_ITEMS.md` item 3.
 Keep `SESSION_COOKIE_SAMESITE=lax` as long as the app and the API share a
 registrable domain. Only if they do not must it become `none`, with the
 third-party-cookie problems described at the top.
+
+**Preview deployments will not be able to sign in**, and that is worth knowing
+before it confuses someone. Every pull request gets its own URL
+(`campus-crush-<hash>.vercel.app`), which is not in `CORS_ALLOWED_ORIGINS` and
+is cross-site to your cookie domain, so browsing works and every write answers
+403. Either add each preview origin you actually want to use and set
+`SESSION_COOKIE_SAMESITE=none`, or treat previews as build checks only and test
+signed-in behaviour on production and locally. Scope `VITE_API_ORIGIN` to the
+Production environment so a preview cannot quietly write to the real database.
 
 ## 15. Routine operations **(shell)**
 
