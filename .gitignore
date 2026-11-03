@@ -1,3 +1,12 @@
-
 # macOS metadata
 .DS_Store
+
+# The deployment host's real configuration: database password, auth secret,
+# field-encryption keys, Razorpay and object-store credentials. It is written
+# on the server and never committed. Only the template belongs in git.
+deploy/.env
+deploy/.env.*
+!deploy/.env.example
+
+# Database dumps taken by deploy/backup.sh.
+deploy/backups/

@@ -91,7 +91,10 @@ def test_load_settings_reads_the_process_environment(monkeypatch: pytest.MonkeyP
     assert settings.log_level == "WARNING"
 
 
-@pytest.mark.parametrize("template", ["backend/.env.example", "frontend/.env.example"])
+@pytest.mark.parametrize(
+    "template",
+    ["backend/.env.example", "frontend/.env.example", "deploy/.env.example"],
+)
 def test_env_templates_contain_no_secrets(template: str) -> None:
     path = REPO_ROOT / template
     text = path.read_text(encoding="utf-8")
@@ -126,6 +129,9 @@ def test_backend_env_template_documents_every_setting() -> None:
     [
         ("backend/.env", True),
         ("backend/.env.production", True),
+        # The self-hosted deployment's real configuration: database password,
+        # auth secret, field-encryption keys, Razorpay and R2 credentials.
+        ("deploy/.env", True),
         ("frontend/.env", True),
         ("frontend/.env.local", True),
         ("backend/.env.example", False),

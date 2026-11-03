@@ -98,9 +98,10 @@ begins by restarting it.
 
 ---
 
-## 5. The realtime test suite is flaky (2–3 of 32 per run)
+## 5. Event-driven tests are flaky (2–3 per full-suite run)
 
-**Status:** pre-existing, cause not fully found. Investigated 2026-10-29.
+**Status:** pre-existing, cause not fully found. Investigated 2026-10-29,
+narrowed 2026-11-03.
 
 `tests/realtime/` fails 2–3 tests on most runs, a different set each time,
 always a timeout waiting for an event that never arrived. Verified pre-existing
@@ -138,6 +139,38 @@ between app instances across tests (the outbox table and the one pub/sub
 channel are shared, and each test builds a new app). Worth another look with
 fresh eyes; the failures are timeouts, meaning events are genuinely lost, not
 merely slow.
+
+### It is not confined to `tests/realtime/`, and it reproduces in 2 minutes
+
+Found 2026-11-03. `tests/outbox/` and `tests/discovery/` fail the same way in a
+full run. They are outside `tests/realtime/` but share its one dependency: they
+wait on an event travelling through the outbox table and the single pub/sub
+channel.
+
+**Do not spend 23 minutes on the full suite to see this.** It reproduces with:
+
+```bash
+python -m pytest tests/outbox -q                  # 9 passed — always
+python -m pytest tests/outbox tests/realtime -q   # 8-10 failed
+```
+
+`tests/outbox/` passes alone every time and fails only once the realtime tests
+run beside it. That is shared state, not a defect in either module.
+
+**Measured rate** (same command, same machine, 2026-11-03):
+
+| Tree | Result |
+|---|---|
+| with that day's config/deployment work | 10 failed, 31 passed |
+| same work stashed, clean `HEAD` | 8 failed, 33 passed |
+
+A different set of tests each time, at the same rate on both trees — which is
+how that day's work was cleared of having caused it. Use this comparison, not
+intuition, before blaming a change: stash it and run the two-minute reproducer
+twice.
+
+Whoever picks this up should start by giving each test its own pub/sub channel
+and its own outbox scope.
 
 **Do not** paper over this with retries or longer timeouts until the cause is
 known: a lost event in a test is the same bug as a lost message on a phone.

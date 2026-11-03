@@ -1,0 +1,36 @@
+# TLS and the public entrance for the API. Caddy obtains and renews the
+# certificate from Let's Encrypt by itself, so no private key is ever kept in
+# the repository or in the environment file.
+#
+# This is the only container that publishes a port. PostgreSQL, Valkey and the
+# API are reachable on the internal Docker network and nowhere else.
+#
+# Security headers (HSTS, CSP, X-Frame-Options, …) are set by the application
+# in app/core/middleware.py and are deliberately not repeated here: two places
+# setting the same header is how they end up disagreeing.
+
+{$API_DOMAIN} {
+	encode zstd gzip
+
+	# Discard whatever the client claims about its own address, before the
+	# proxy records the address it actually saw.
+	#
+	# Caddy appends the real peer IP to X-Forwarded-For, and Uvicorn reads that
+	# list from the right while skipping addresses it trusts, so the default
+	# behaviour is already correct. This line removes the client's ability to
+	# put anything in the header at all — the per-IP sign-in rate limits are
+	# only as honest as that header, so it is worth not having to reason about.
+	request_header -X-Forwarded-For
+
+	# GET /v1/realtime is a WebSocket. It needs no configuration: Caddy passes
+	# the upgrade through, and sets no read or write timeout on a proxied
+	# connection, so a socket that sits idle between events is not cut. The app
+	# decides when to close one (IDLE_TIMEOUT_SECONDS in
+	# app/modules/realtime/gateway.py).
+	reverse_proxy api:8000
+
+	log {
+		output stdout
+		format json
+	}
+}

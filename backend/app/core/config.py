@@ -7,9 +7,10 @@ injection) and never reads ``os.environ`` directly.
 Values come from environment variables. For local development only, an
 optional ``backend/.env`` file is also read (it is gitignored and excluded from
 the container image). In staging and production every value comes from the
-task definition and AWS Secrets Manager. Invalid or missing required values
-stop the process at startup with an error that names the variable but never
-prints a secret.
+deployment's own configuration — a task definition and AWS Secrets Manager on
+AWS, or the host's own environment file on a self-hosted box — and never from a
+file baked into the image. Invalid or missing required values stop the process
+at startup with an error that names the variable but never prints a secret.
 
 Variables are documented in ``docs/production/phase-03/ENVIRONMENT.md`` and
 ``backend/.env.example``.
@@ -17,6 +18,7 @@ Variables are documented in ``docs/production/phase-03/ENVIRONMENT.md`` and
 
 from __future__ import annotations
 
+import ipaddress
 import re
 from enum import StrEnum
 from pathlib import Path
@@ -57,6 +59,23 @@ def _split_csv(value: object) -> object:
     return value
 
 
+def _is_private_host(host: str | None) -> bool:
+    """True when nothing outside this machine's own network can reach ``host``.
+
+    A container name on a Docker network (``postgres``) carries no dots and
+    resolves only inside that network. Anything else has to be a private or
+    loopback address literal: a public DNS name is not private however it is
+    spelled.
+    """
+    if not host:
+        return False
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return "." not in host
+    return address.is_private or address.is_loopback
+
+
 class Settings(BaseSettings):
     """The API's configuration. Field names map to upper-case environment variables."""
 
@@ -79,6 +98,19 @@ class Settings(BaseSettings):
 
     # --- web security -----------------------------------------------------------------
     cors_allowed_origins: Annotated[list[str], NoDecode] = Field(default_factory=list)
+
+    # --- backing services ---------------------------------------------------------------
+    # How this process reaches PostgreSQL and Valkey.
+    #   "tls"     — across a network, so the connection must be encrypted: a
+    #               managed provider (Neon, Upstash, RDS, ElastiCache).
+    #   "private" — containers sharing one host's private network, published on
+    #               no public interface. Encryption buys nothing between two
+    #               processes on the same machine, and terminating it would mean
+    #               keeping certificates on the box that already holds the data.
+    # "private" is checked rather than trusted: both hosts must be container
+    # names or private addresses, so pointing it at a managed provider over the
+    # public internet fails at startup.
+    backing_services: Literal["tls", "private"] = "tls"
 
     # --- database ---------------------------------------------------------------------
     database_url: SecretStr
@@ -288,7 +320,7 @@ class Settings(BaseSettings):
             )
         if self.media_access_key_id is not None and self.media_s3_endpoint_url is None:
             raise ValueError(
-                "MEDIA_ACCESS_KEY_ID is only for a local MEDIA_S3_ENDPOINT_URL; "
+                "MEDIA_ACCESS_KEY_ID needs MEDIA_S3_ENDPOINT_URL; "
                 "Amazon S3 is reached with the task role"
             )
         if self.media_moderation_provider == "local_dev":
@@ -333,14 +365,28 @@ class Settings(BaseSettings):
             insecure = [o for o in self.cors_allowed_origins if not o.startswith("https://")]
             if insecure:
                 raise ValueError(f"{self.app_env} requires https CORS origins, got {insecure}")
-            if not self.redis_url.get_secret_value().startswith("rediss://"):
-                raise ValueError(f"{self.app_env} requires TLS to Redis (rediss://)")
-            query = urlsplit(self.database_url.get_secret_value()).query
-            if "ssl=require" not in query and "ssl=verify-full" not in query:
-                raise ValueError(
-                    f"{self.app_env} requires TLS to PostgreSQL "
-                    "(add ?ssl=require or ?ssl=verify-full to DATABASE_URL)"
-                )
+            if self.backing_services == "private":
+                # The guarantee is topological, so it is verified: a host that
+                # anything off this machine can resolve has to use TLS.
+                for name, url in (
+                    ("DATABASE_URL", self.database_url),
+                    ("REDIS_URL", self.redis_url),
+                ):
+                    host = urlsplit(url.get_secret_value()).hostname
+                    if not _is_private_host(host):
+                        raise ValueError(
+                            f"BACKING_SERVICES=private but {name} points at {host!r}, which is "
+                            "reachable from outside this host; use BACKING_SERVICES=tls"
+                        )
+            else:
+                if not self.redis_url.get_secret_value().startswith("rediss://"):
+                    raise ValueError(f"{self.app_env} requires TLS to Redis (rediss://)")
+                query = urlsplit(self.database_url.get_secret_value()).query
+                if "ssl=require" not in query and "ssl=verify-full" not in query:
+                    raise ValueError(
+                        f"{self.app_env} requires TLS to PostgreSQL "
+                        "(add ?ssl=require or ?ssl=verify-full to DATABASE_URL)"
+                    )
             if self.database_echo:
                 raise ValueError("DATABASE_ECHO must be off outside local development")
             secret = self.auth_secret.get_secret_value().lower()
@@ -352,8 +398,18 @@ class Settings(BaseSettings):
                 raise ValueError(f"{self.app_env} requires EMAIL_TRANSPORT=ses and SES_REGION")
             if self.session_cookie_secure is False:
                 raise ValueError(f"{self.app_env} requires secure session cookies")
+            # An S3-compatible store (Cloudflare R2) is allowed, but only over
+            # TLS and with its own credentials: off AWS there is no instance
+            # role to fall back on, and a bucket nobody can sign for is worse
+            # than one that refuses to start.
             if self.media_s3_endpoint_url is not None:
-                raise ValueError(f"{self.app_env} stores media in Amazon S3 (no endpoint URL)")
+                if not self.media_s3_endpoint_url.startswith("https://"):
+                    raise ValueError(f"{self.app_env} requires https for MEDIA_S3_ENDPOINT_URL")
+                if self.media_access_key_id is None:
+                    raise ValueError(
+                        f"{self.app_env} needs MEDIA_ACCESS_KEY_ID and MEDIA_SECRET_ACCESS_KEY "
+                        "for an S3-compatible MEDIA_S3_ENDPOINT_URL"
+                    )
             if "local" in self.media_bucket:
                 raise ValueError(f"{self.app_env} requires its own MEDIA_BUCKET")
             for entry in self.field_encryption_keys.get_secret_value().split(","):

@@ -94,6 +94,32 @@ def test_deployed_environments_refuse_test_mode_payment_credentials(env: str) ->
     assert make_settings(app_env="local").razorpay_key_id.startswith("rzp_test")
 
 
+@pytest.mark.parametrize("env", ["staging", "production"])
+def test_private_backing_services_skip_tls_but_must_really_be_private(env: str) -> None:
+    """A self-hosted box runs PostgreSQL and Valkey as containers on its own
+    network, where there is no network to encrypt. The promise is topological,
+    so it is checked: a host anything off the machine could resolve still needs
+    TLS, however BACKING_SERVICES is set."""
+    private = {
+        **deployed_overrides(env),
+        "backing_services": "private",
+        "database_url": "postgresql+asyncpg://app:pw@postgres:5432/campus_crush",
+        "redis_url": "redis://valkey:6379/0",
+    }
+    settings = make_settings(**private)
+    assert settings.backing_services == "private"
+    # A private address literal is as private as a container name.
+    assert make_settings(
+        **{**private, "database_url": "postgresql+asyncpg://app:pw@10.0.0.5:5432/campus_crush"}
+    )
+    for field, value in (
+        ("database_url", "postgresql+asyncpg://app:pw@db.example.com:5432/cc"),
+        ("redis_url", "redis://cache.upstash.io:6379"),
+    ):
+        with pytest.raises(ValidationError, match="reachable from outside this host"):
+            make_settings(**{**private, field: value})
+
+
 def test_development_and_local_accept_plain_connections() -> None:
     real_providers = {
         "liveness_provider": "aws_rekognition",

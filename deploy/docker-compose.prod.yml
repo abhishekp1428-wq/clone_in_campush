@@ -1,0 +1,172 @@
+# Campus Crush — the production stack on one self-hosted host.
+#
+# Usage, from this directory, on the server:
+#   docker compose -f docker-compose.prod.yml up -d --build
+#   docker compose -f docker-compose.prod.yml logs -f api
+#   docker compose -f docker-compose.prod.yml down          # keeps the volumes
+#
+# Configuration comes from ./.env, which Compose reads for both the ${…}
+# substitutions below and the API's own settings. It is gitignored: it holds
+# the database password, the auth secret and the field-encryption keys.
+# See ./.env.example and docs/production/DEPLOY_ORACLE.md.
+#
+# Only Caddy publishes a port. PostgreSQL, Valkey and the API have no `ports`
+# at all, so nothing outside this host can open a connection to them — which
+# is what BACKING_SERVICES=private asserts, and what the API verifies at
+# startup before it will accept that setting.
+#
+# The project name is deliberately NOT "campus-crush": that is the local
+# development stack's name, and Compose derives volume names from it. Sharing
+# it would point this stack at the developer's own postgres-data volume, where
+# POSTGRES_PASSWORD is ignored (PostgreSQL only reads it when it initialises a
+# new cluster) and the only symptom is an authentication failure that looks
+# like a typo in .env.
+name: campus-crush-prod
+
+# A small host with one disk fills up quietly. Every service caps its logs.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in deploy/.env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in deploy/.env}
+      # Checksums let PostgreSQL notice a block the disk corrupted instead of
+      # serving it. This can only be chosen when the cluster is created: adding
+      # it later needs a dump and restore, so it goes in from the first boot.
+      POSTGRES_INITDB_ARGS: "--data-checksums"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    logging: *logging
+    networks:
+      internal:
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    restart: unless-stopped
+    # Unlike the local stack, this one persists. Sign-in codes, rate-limit
+    # counters and in-flight Campus games live only here, so a restart that
+    # dropped them would lock people out and abandon running games.
+    #
+    # noeviction, not an LRU policy: these keys are the source of truth for a
+    # game in progress, so running out of memory must fail a write loudly
+    # rather than silently discard someone's round.
+    command:
+      - valkey-server
+      - --appendonly
+      - "yes"
+      - --maxmemory
+      - 512mb
+      - --maxmemory-policy
+      - noeviction
+    volumes:
+      - valkey-data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    logging: *logging
+    networks:
+      internal:
+
+  api:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ./.env
+    environment:
+      # Derived from the topology rather than repeated in .env, so there is no
+      # second place to forget when the password changes.
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      REDIS_URL: redis://valkey:6379/0
+      BACKING_SERVICES: private
+      # Uvicorn believes X-Forwarded-For only from Caddy's address, and Caddy
+      # overwrites that header with the address it actually saw. Never "*":
+      # Uvicorn would then trust every hop and fall back to the left-most
+      # entry, which the client controls, so per-IP rate limits could be
+      # dodged by sending a header. See backend/Dockerfile.
+      FORWARDED_ALLOW_IPS: 172.28.0.10
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      # The entrypoint waits for PostgreSQL and runs the Alembic migrations
+      # before Uvicorn binds, so first boot is slower than a restart.
+      start_period: 120s
+    logging: *logging
+    networks:
+      internal:
+
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN in deploy/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # The issued certificates and the ACME account key. Losing this volume
+      # means re-issuing, and Let's Encrypt rate-limits that.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api:
+        condition: service_started
+    logging: *logging
+    networks:
+      internal:
+        # Fixed, because FORWARDED_ALLOW_IPS above names this address. A
+        # Compose-assigned address would change and silently stop being
+        # trusted, and every client IP would read as the proxy's.
+        ipv4_address: 172.28.0.10
+
+networks:
+  internal:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+          # Dynamic addresses come from .1.x only, which keeps Caddy's fixed
+          # .0.10 out of the pool. Docker does not reserve a statically
+          # assigned address, so without this a container starting first could
+          # be handed .0.10 — and the API would then trust the wrong one.
+          ip_range: 172.28.1.0/24
+          # Stated rather than derived: left to itself Docker takes the first
+          # address of ip_range (172.28.1.0) as the gateway.
+          gateway: 172.28.0.1
+
+volumes:
+  postgres-data:
+  valkey-data:
+  caddy-data:
+  caddy-config:

@@ -1,4 +1,6 @@
-"""Media configuration: no local store, keys or stand-ins in deployed environments."""
+"""Media configuration: a deployed environment stores photos in Amazon S3 with
+the task role, or in an S3-compatible store reached over TLS with its own
+credentials — never in a developer's local store, and never with a stand-in."""
 
 from __future__ import annotations
 
@@ -14,31 +16,52 @@ from tests.conftest import TEST_S3_SECRET_KEY, deployed_overrides, make_settings
 @pytest.mark.parametrize(
     ("overrides", "message"),
     [
+        # A compatible store is allowed, but not over plaintext: unlike a
+        # container on the same host it is reached across the internet.
         (
             {
-                "media_s3_endpoint_url": "http://localhost:9000",
+                "media_s3_endpoint_url": "http://store.example.com",
+                "media_access_key_id": "store-access-key-id",
+                "media_secret_access_key": "store-secret-access-key",
+            },
+            "https for MEDIA_S3_ENDPOINT_URL",
+        ),
+        # …and not without credentials: off AWS there is no task role, so a
+        # bucket nobody can sign for is worse than refusing to start.
+        (
+            {
+                "media_s3_endpoint_url": "https://store.example.com",
                 "media_access_key_id": None,
                 "media_secret_access_key": None,
             },
-            "stores media in Amazon S3",
-        ),
-        (
-            {
-                "media_s3_endpoint_url": "https://s3.example.com",
-                "media_access_key_id": "campus-crush-local",
-                "media_secret_access_key": "campus-crush-local-only",
-            },
-            "stores media in Amazon S3",
+            "MEDIA_ACCESS_KEY_ID",
         ),
         ({"media_access_key_id": "AKIAEXAMPLE", "media_secret_access_key": "x"}, "task role"),
         ({"media_bucket": "campus-crush-media-local"}, "its own MEDIA_BUCKET"),
     ],
 )
-def test_deployed_media_uses_s3_with_the_task_role(
+def test_deployed_media_refuses_a_store_it_cannot_reach_safely(
     env: str, overrides: dict[str, Any], message: str
 ) -> None:
     with pytest.raises(ValidationError, match=message):
         make_settings(**{**deployed_overrides(env), **overrides})
+
+
+@pytest.mark.parametrize("env", ["staging", "production"])
+def test_deployed_media_accepts_an_s3_compatible_store(env: str) -> None:
+    """Photos may live somewhere other than Amazon S3 — a self-hosted MinIO or
+    RustFS — when it is reached over TLS and carries its own credentials.
+    Cloudflare R2 is not an option for this app whatever the configuration
+    allows: it does not implement the presigned POST the upload flow needs."""
+    settings = make_settings(
+        **{
+            **deployed_overrides(env),
+            "media_s3_endpoint_url": "https://store.example.com",
+            "media_access_key_id": "store-access-key-id",
+            "media_secret_access_key": "store-secret-access-key",
+        }
+    )
+    assert settings.safe_summary()["media_store"] == "s3-compatible"
 
 
 def test_the_deployed_configuration_is_valid() -> None:
