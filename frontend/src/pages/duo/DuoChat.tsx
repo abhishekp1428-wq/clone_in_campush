@@ -471,8 +471,15 @@ function MessageBubble({
         onPointerLeave={endHold}
         onPointerCancel={endHold}
         onContextMenu={(event) => event.preventDefault()}
+        // Tapping reacts; a long press opens the rest. What "the rest" is
+        // depends on whose message it is — only your own can be edited or taken
+        // back — so the name must not offer someone else's message for changing.
         aria-label={
-          message.deleted ? "Deleted message" : `React to or change “${message.text}”`
+          message.deleted
+            ? "Deleted message"
+            : mine
+              ? `React to or change “${message.text}”`
+              : `React to “${message.text}”`
         }
         className={cn(
           "max-w-[78%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-left text-[0.93rem] leading-relaxed transition-[box-shadow]",

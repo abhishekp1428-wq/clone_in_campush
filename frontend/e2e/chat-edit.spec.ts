@@ -20,9 +20,13 @@ async function hold(page: Page, text: string): Promise<void> {
   await page.mouse.up();
 }
 
-/** The bubble for `text`. Its own text includes the time, so match the label. */
+/**
+ * The bubble for `text`. Its own text includes the time, so match the label —
+ * which says "or change" only on the sender's own copy, so this has to accept
+ * both to find the same message in either browser.
+ */
 const bubbleFor = (page: Page, text: string) =>
-  page.getByRole("button", { name: new RegExp(`change “${text}`) });
+  page.getByRole("button", { name: new RegExp(`React to (or change )?“${text}`) });
 
 async function send(page: Page, text: string): Promise<void> {
   await page.getByRole("textbox", { name: /^Message / }).fill(text);

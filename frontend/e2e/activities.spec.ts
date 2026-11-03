@@ -5,6 +5,7 @@
 import type { Page } from "@playwright/test";
 import { createProfile } from "./support/auth";
 import { uniqueHandle } from "./support/onboarding";
+import { grantPlan } from "./support/plans";
 import {
   apiStudent,
   campusEmail,
@@ -30,6 +31,12 @@ test("two students play This or That and Our Questions, sealed until both are in
   const bob = await apiStudent(browser, CAMPUS, { name: "Bob Kapoor", identity: "man" });
   await signUpByApi(page, campusEmail(CAMPUS));
   await createProfile(page, uniqueHandle(), { name: "Alice Rao" });
+  // Starting an activity costs a feature use, and this spec starts two. Free
+  // allows one in total, so on Free the second would answer 402 and this would
+  // be a test of the paywall rather than of the game. The refusal itself is
+  // covered by the backend's own tests.
+  await grantPlan(page);
+  await grantPlan(bob);
   const [aliceId, bobId] = await Promise.all([profileIdOf(page), profileIdOf(bob)]);
   await likeByApi(bob, aliceId);
   const duoId = (await likeByApi(page, bobId)).matchId ?? "";
