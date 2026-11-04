@@ -2,6 +2,7 @@ import { MotionConfig } from "framer-motion";
 import { lazy, Suspense } from "react";
 import { BrowserRouter, useLocation } from "react-router-dom";
 import { MobileFrame } from "@/components/layout/MobileFrame";
+import { isNativeApp } from "@/lib/platform";
 import { AppProvider } from "@/state/AppProvider";
 import { useApp } from "@/state/useApp";
 import { ROUTES } from "./routes";
@@ -42,7 +43,9 @@ function Surface() {
   if (session.status === "loading") {
     return <div className="min-h-screen bg-background" aria-busy />;
   }
-  if (pathname === ROUTES.root && !onboardingComplete) {
+  // The installed app opens on the app itself: someone who installed it has
+  // already been sold on it, and doesn't need the marketing page.
+  if (pathname === ROUTES.root && !onboardingComplete && !isNativeApp()) {
     return (
       <Suspense fallback={<div className="min-h-screen bg-background" />}>
         <LandingPage preloadApp={loadAppScreens} />

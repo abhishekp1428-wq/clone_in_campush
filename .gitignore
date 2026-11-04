@@ -10,3 +10,7 @@ deploy/.env.*
 
 # Database dumps taken by deploy/backup.sh.
 deploy/backups/
+
+# The signed APK published on the server. Built and copied there, never committed.
+deploy/downloads/*
+!deploy/downloads/.gitkeep

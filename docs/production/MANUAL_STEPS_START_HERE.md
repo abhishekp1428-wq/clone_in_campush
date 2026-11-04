@@ -4,18 +4,18 @@ Everything that needs a human in a console, in the order to do it. Nothing here
 can be done from code: each item is an account, a cloud resource, a provider
 dashboard, a DNS record, a secret or a policy decision.
 
-Written for whoever is setting up the infrastructure, assuming no prior AWS
-knowledge. Each item links to its full entry, which carries the exact values
-and how to verify it worked.
+**Campus Crush runs on one Oracle Cloud instance.** Caddy, the web app, the API,
+PostgreSQL and Valkey share one box and one domain; AWS is used only for email
+(SES), the liveness check and photo moderation (Rekognition), and photos (S3).
+[DEPLOY_ORACLE.md](DEPLOY_ORACLE.md) is the runbook, with exact values and how
+to check each step. This page is the checklist around it.
 
-**Secrets never appear in these documents.** "secret: yes" means the value goes
-into AWS Secrets Manager, never into Git.
+The MW-xxx registers linked below were written for an earlier all-AWS plan
+(ECS, RDS, ElastiCache, CloudFront). Where an item is about that estate, the
+Oracle runbook replaces it; the items that still apply are named here.
 
-| Register | Items | Covers |
-|---|---|---|
-| [phase-1-10/PHASE_1_10_MANUAL_WORK_FINAL.md](phase-1-10/PHASE_1_10_MANUAL_WORK_FINAL.md) | MW-001 … MW-034 | The AWS estate, email, liveness, photos, policy |
-| [phase-11-20/MANUAL_WORK_REQUIRED.md](phase-11-20/MANUAL_WORK_REQUIRED.md) | MW-035 … MW-040 | Moderation operations, WebSockets, the outbox |
-| [phase-11-20/MANUAL_WORK_FINAL.md](phase-11-20/MANUAL_WORK_FINAL.md) | MW-041 … MW-048 | Payments, the operator console, CI protection |
+**Secrets never appear in these documents.** They go into `deploy/.env` on the
+server, which is gitignored, and nowhere else.
 
 ---
 
@@ -24,7 +24,7 @@ into AWS Secrets Manager, never into Git.
 Local development and CI need **no** cloud account. Docker Compose provides
 PostgreSQL, Valkey, Mailpit (email) and RustFS (S3), the liveness and
 photo-moderation stand-ins are refused by configuration anywhere else, and
-payments run without a Razorpay account when `APP_ENV=local`.
+payments are simulated when `APP_ENV=local`.
 
 See [phase-11-20/HOW_TO_VERIFY_LOCALLY.md](phase-11-20/HOW_TO_VERIFY_LOCALLY.md).
 
@@ -32,46 +32,42 @@ See [phase-11-20/HOW_TO_VERIFY_LOCALLY.md](phase-11-20/HOW_TO_VERIFY_LOCALLY.md)
 
 | Do now | Why it cannot wait |
 |---|---|
-| **MW-041** Razorpay: sign up, complete KYC, get **live** keys | KYC approval takes working days. Nothing can be charged until it is done, and the API **refuses to start** in staging or production on the test-mode placeholders |
-| **MW-009** Domain, Route 53 hosted zone, ACM certificates | Everything else attaches to the domain. ACM validation needs DNS |
-| **MW-011** Amazon SES: request production access | A new SES account is sandboxed to verified recipients only. Students cannot receive sign-in codes until this is granted |
+| **Razorpay account activation** (KYC) for live keys | Takes working days. Until then the site runs on `APP_ENV=staging` with test keys, where nothing is charged. Production refuses anything but a live key |
+| **Amazon SES production access** in `ap-south-1` | A new SES account only sends to addresses you verified by hand, so students would never get their sign-in codes |
+| **A way to send email** | SES needs DKIM records on the sending domain, and DuckDNS can't provide them. Buy a small domain for email, or verify one address and test for spam (runbook step 7c) |
+| **A hostname** (DuckDNS: minutes) | Caddy's certificate, the CORS origin, the S3 bucket's CORS rule and the Android app all name it |
 
-## 2. The AWS estate, in dependency order
+## 2. The deployment, in order
 
-Each step's resources are used by the ones after it. Full instructions in the
-Phase 1–10 register.
+Each step is a section of [DEPLOY_ORACLE.md](DEPLOY_ORACLE.md).
 
-1. **MW-001** ECR repository (`campus-crush-api`) — holds the API image
-2. **MW-008** GitHub Actions ↔ AWS via OIDC — lets CI push the image
-3. **MW-002** RDS PostgreSQL 17, and **MW-006** its database roles
-4. **MW-003** ElastiCache (Valkey) — cache, presence, rate limits
-5. **MW-007** Secrets Manager, plus **MW-015** `AUTH_SECRET` and **MW-021** `FIELD_ENCRYPTION_KEYS`
-6. **MW-004** ECS on Fargate + Application Load Balancer, and **MW-014** proxy trust
-7. **MW-005** CloudFront + Route 53 — serves the app and routes `/v1` to the API
-8. **MW-022** S3 photo bucket, and **MW-023** the task role for S3 and Rekognition
-9. **MW-010/012** SES sending identity and the task role for email
-10. **MW-018** IAM + ECS for Rekognition Face Liveness
-11. **MW-038/039/040** CloudFront WebSocket upgrades, ALB idle timeout, Valkey pub/sub
+1. **Steps 1–6:** Oracle account, Pay As You Go, the instance, ports 80/443,
+   a reserved IP with its DuckDNS name, Docker.
+2. **Step 7:** the AWS IAM user, the liveness role, and SES.
+3. **Step 8:** the S3 photo bucket, with its CORS rule and lifecycle.
+4. **Step 9:** Razorpay in Test mode, keys and webhook.
+5. **Steps 10–12:** configure `deploy/.env` (`APP_ENV=staging` for now), boot,
+   and verify, including a successful and a failed test payment.
+6. **Step 13:** backups, and one restore you've actually run.
+7. **Step 15:** the Android signing key, the release APK, and publishing it.
+8. **Step 9c, when Razorpay activates the account:** live keys, the live
+   webhook, `APP_ENV=production`.
 
-At this point staging should serve the whole student journey. The register has a
-"staging acceptance" checklist for exactly that.
-
-## 3. Payments (new in this pass)
+## 3. Payments
 
 | ID | Task |
 |---|---|
-| **MW-041** | Live keys → `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` |
-| **MW-042** | Prove it end to end against Razorpay **test** mode, including a tampered response and a duplicate webhook |
-| **MW-043** | Webhook at `https://<domain>/v1/payments/webhook` → `RAZORPAY_WEBHOOK_SECRET`. **Without this, a student who closes the tab mid-payment pays and is not credited** |
+| **MW-041** | Live keys → `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, once Razorpay activates the account (step 9c) |
+| **MW-042** | Prove it end to end in **test** mode on the deployed site, in a browser and in the Android app (step 12) |
+| **MW-043** | Webhook at `https://<SITE_DOMAIN>/v1/payments/webhook` → `RAZORPAY_WEBHOOK_SECRET`, in Test mode and again in Live mode. **Without it, a student whose phone drops signal mid-payment pays and is not credited** |
 | **MW-044** | A ₹99/month subscription plan — only if you want monthly billing. Until it exists the API refuses that plan rather than selling it |
-| **MW-045** | CloudFront CSP entries for Checkout |
 
 ## 4. The operator console (new in this pass)
 
 | ID | Task |
 |---|---|
 | **MW-046** | Create an account per person and enrol their authenticator app. The CLI prints the secret **once** |
-| **MW-047** | Restrict `/admin` to your network or a separate host, and add a WAF rate limit on the sign-in |
+| **MW-047** | Restrict `/admin` to your network or a separate host, and rate-limit its sign-in at the proxy |
 | **MW-035** | Name who may act, and write down what earns a warning, a suspension or a ban |
 
 Until MW-046 is done nobody can work the report queue, so this blocks taking
@@ -82,10 +78,10 @@ real users.
 | ID | Task |
 |---|---|
 | **MW-048** | Branch protection requiring CI to pass. **Do this one early** — CI had been deleted, which is how eight failing tests reached `main` |
-| **MW-016 / MW-025 / MW-045** | The Content-Security-Policy, including the photo bucket and Razorpay |
+| **MW-016 / MW-025 / MW-045** | Whether to add a Content-Security-Policy. The Caddyfile sets none on purpose and says why: it must allow the liveness camera, Google sign-in, the photo bucket and Razorpay, and a wrong one breaks sign-up only on real phones |
 | **MW-019 / MW-020** | The liveness confidence threshold, and the consent notice (needs counsel) |
 | **MW-024 / MW-028** | Photo moderation policy, and the report-review cadence |
-| **MW-036** | CloudWatch alarm on `outbox_event_failed` — a stuck outbox means students stop hearing about matches and messages |
+| **MW-036** | Watch for `outbox_event_failed` in the API's logs (`docker compose -f docker-compose.prod.yml logs api`) — a stuck outbox means students stop hearing about matches and messages |
 
 ## 6. Product decisions still open
 

@@ -43,6 +43,14 @@ export class CheckoutDismissed extends Error {
   }
 }
 
+/** The student closed the sheet after Razorpay had refused a payment. */
+export class CheckoutFailed extends Error {
+  constructor(reason: string) {
+    super(reason);
+    this.name = "CheckoutFailed";
+  }
+}
+
 export class CheckoutUnavailable extends Error {
   constructor() {
     super("Couldn't reach the payment screen. Check your connection and try again.");
@@ -77,21 +85,40 @@ export interface CheckoutIdentity {
   email?: string;
 }
 
+export interface CheckoutOptions {
+  /**
+   * Inside a WebView (see `inWebView`), the URL Razorpay posts the signed
+   * result to after walking the student to their bank and back. The page then
+   * leaves for the bank, so the promise never resolves: the server confirms the
+   * payment at that URL and sends the student to their plan page.
+   */
+  returnTo?: string;
+}
+
 /**
  * Shows Razorpay's sheet for `checkout` and resolves with what it returned.
  *
- * Rejects with `CheckoutDismissed` when the student closes it, and with
+ * A refused payment does not end it. Razorpay keeps the sheet open and offers
+ * "Retry payment" right there, so a failure is only remembered: if the student
+ * then pays, that payment is what this resolves with. Settling on the first
+ * failure would ignore the retry — the student would be charged and the app
+ * would never ask the server to grant the plan.
+ *
+ * Rejects with `CheckoutFailed` when the student gives up after a refusal,
+ * `CheckoutDismissed` when they close it without trying, and
  * `CheckoutUnavailable` when the script cannot load. A resolved value is not a
  * paid plan: the server has to verify it.
  */
 export async function openCheckout(
   checkout: Checkout,
   identity: CheckoutIdentity = {},
+  { returnTo }: CheckoutOptions = {},
 ): Promise<CheckoutResult> {
   const Razorpay = await loadScript();
 
   return new Promise<CheckoutResult>((resolve, reject) => {
     let settled = false;
+    let refusal: string | null = null;
     const settle = (run: () => void) => {
       if (settled) return;
       settled = true;
@@ -108,6 +135,7 @@ export async function openCheckout(
       ...(checkout.subscriptionId ? { subscription_id: checkout.subscriptionId } : {}),
       prefill: { name: identity.name ?? "", email: identity.email ?? "" },
       theme: { color: "#e11d48" },
+      ...(returnTo ? { redirect: true, callback_url: returnTo } : {}),
       handler: (response: RazorpaySuccess) =>
         settle(() =>
           resolve({
@@ -120,20 +148,18 @@ export async function openCheckout(
         ),
       modal: {
         // Closing the sheet is a choice, not a failure: the screen goes back to
-        // the plans rather than showing an error.
-        ondismiss: () => settle(() => reject(new CheckoutDismissed())),
+        // the plans, explaining a refusal only if there was one.
+        ondismiss: () =>
+          settle(() =>
+            reject(refusal === null ? new CheckoutDismissed() : new CheckoutFailed(refusal)),
+          ),
       },
     });
 
-    instance.on("payment.failed", (response) =>
-      settle(() =>
-        reject(
-          new Error(
-            response.error?.description ?? "That payment didn't go through. Nothing was charged.",
-          ),
-        ),
-      ),
-    );
+    instance.on("payment.failed", (response) => {
+      refusal =
+        response.error?.description ?? "That payment didn't go through. Nothing was charged.";
+    });
 
     instance.open();
   });

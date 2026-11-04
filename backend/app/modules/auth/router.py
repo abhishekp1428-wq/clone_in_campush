@@ -276,8 +276,9 @@ async def demo_login(
             profile = Profile(
                 user_id=user.id,
                 # Usernames are unique: deriving it from the address keeps a
-                # second demo account from colliding with the first.
-                username=email.partition("@")[0].replace("+", ".")[:30],
+                # second demo account from colliding with the first. 20 is the
+                # column's length (Profile.username); more fails the insert.
+                username=email.partition("@")[0].replace("+", ".")[:20],
                 name="Aarushi",
                 birth_date=datetime(2004, 5, 14, tzinfo=UTC).date(),
                 identity=Identity.WOMAN,

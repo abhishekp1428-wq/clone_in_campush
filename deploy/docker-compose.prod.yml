@@ -161,6 +161,8 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - web:/srv/web:ro
+      # The signed APK students download. Copied here by hand; not in git.
+      - ./downloads:/srv/downloads:ro
       # The issued certificates and the ACME account key. Losing this volume
       # means re-issuing, and Let's Encrypt rate-limits that.
       - caddy-data:/data

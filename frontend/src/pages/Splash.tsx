@@ -24,6 +24,9 @@ export default function Splash() {
               ? ROUTES.discover
               : ROUTES.onboarding
             : ROUTES.welcome,
+          // Replace, not push: Back from where it leads must not land here,
+          // or the splash forwards straight back again and Back goes nowhere.
+          { replace: true },
         ),
       LEAVE_AT_MS,
     );

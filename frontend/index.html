@@ -17,8 +17,17 @@
       property="og:description"
       content="A more thoughtful way to meet people from your campus. Discover, match, and do something together in your Duo."
     />
-    <link rel="icon" type="image/png" href="/logo.png" />
-    <link rel="apple-touch-icon" href="/logo.png" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <!-- Installing from the browser: Android reads the manifest, iPhones read
+         the apple-* tags ("Add to Home Screen" opens it full screen, without
+         Safari's bars). The touch icon is opaque because iOS paints a
+         transparent one onto black. Icons come from scripts/brand_assets.py. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Campus Crush" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <!-- The three fonts the first screen sets text in. Low priority: they come
          right after the scripts rather than competing with them, so on a slow
          connection the page shows up first (in a fallback font) instead of

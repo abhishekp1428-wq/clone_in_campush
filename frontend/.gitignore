@@ -1,5 +1,7 @@
 node_modules/
 dist/
+# Written by scripts/android.mjs from scripts/offline.html.
+native-shell/
 .env
 .env.*
 !.env.example

@@ -7,7 +7,7 @@
     python -m app.cli colleges domain-activate|domain-deactivate --domain iiitm.ac.in
     python -m app.cli colleges domain-google --domain iiitm.ac.in --allow|--deny
     python -m app.cli media setup-local-bucket
-    python -m app.cli plans grant --email a@college.edu --plan crush_plus_weekly --days 7 [--note …]
+    python -m app.cli plans grant --email a@college.edu --plan crush_weekly --days 7 [--note …]
     python -m app.cli plans revoke --email a@college.edu
     python -m app.cli plans show --email a@college.edu
     python -m app.cli moderation cases [--status open|closed] [--limit 50]
@@ -91,7 +91,7 @@ def _parser() -> argparse.ArgumentParser:
     plan_commands = plans.add_subparsers(dest="command", required=True)
     grant = plan_commands.add_parser("grant", help="give a student a paid plan for some days")
     grant.add_argument("--email", required=True)
-    grant.add_argument("--plan", required=True, help="crush_plus_weekly or crush_plus_monthly")
+    grant.add_argument("--plan", required=True, help="crush_weekly or crush_plus_monthly")
     grant.add_argument("--days", required=True, type=int)
     grant.add_argument("--note")
     for name in ("revoke", "show"):

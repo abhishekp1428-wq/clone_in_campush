@@ -91,3 +91,13 @@ async def test_a_made_up_session_cookie_is_not_an_identity(auth: AuthHarness) ->
     assert restored.json() == {"authenticated": False, "user": None}
     # And it opens nothing behind the guards either.
     assert (await auth.client.get("/v1/profile/me")).status_code == 401
+
+
+async def test_a_long_address_still_gets_a_demo_profile(auth: AuthHarness) -> None:
+    """The username is made from the part before the @, and the column holds 20
+    characters. A longer address used to fail the whole sign-in with a 500."""
+    email = "a.rather.long.demo.address.1793772@example.edu"
+    response = await auth.client.post("/v1/auth/demo-login", json=_body(email))
+    assert response.status_code == 200, response.text
+    profile = (await auth.client.get("/v1/profile/me")).json()
+    assert len(profile["username"]) <= 20

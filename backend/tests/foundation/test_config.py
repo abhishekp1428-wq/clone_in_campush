@@ -79,10 +79,10 @@ def test_deployed_environments_require_tls_and_https(env: str) -> None:
 
 
 @pytest.mark.parametrize("env", ["staging", "production"])
-def test_deployed_environments_refuse_test_mode_payment_credentials(env: str) -> None:
-    """Shipping the test-mode Razorpay placeholders would take real money
-    against a key that cannot settle it, and would check webhook signatures
-    against a secret the provider never signs with."""
+def test_deployed_environments_refuse_the_shipped_payment_placeholders(env: str) -> None:
+    """The placeholders exist so local development needs no Razorpay account.
+    A deployed environment on them would check payments and webhooks against
+    secrets Razorpay never signs with."""
     valid = deployed_overrides(env)
     with pytest.raises(ValidationError, match="RAZORPAY_KEY_ID"):
         make_settings(**{**valid, "razorpay_key_id": "rzp_test_campus_crush_key"})
@@ -92,6 +92,30 @@ def test_deployed_environments_refuse_test_mode_payment_credentials(env: str) ->
         make_settings(**{**valid, "razorpay_webhook_secret": "short"})
     # Local development keeps working on the placeholders.
     assert make_settings(app_env="local").razorpay_key_id.startswith("rzp_test")
+
+
+@pytest.mark.parametrize("env", ["staging", "production"])
+def test_deployed_environments_refuse_simulated_payments(env: str) -> None:
+    """Simulated payments skip Razorpay and its signature check. Left on in a
+    deployment, any student could grant themselves a plan without paying."""
+    with pytest.raises(ValidationError, match="RAZORPAY_SIMULATE_LOCAL=false"):
+        make_settings(**{**deployed_overrides(env), "razorpay_simulate_local": True})
+    # Local development has no Razorpay account, so it may simulate.
+    assert make_settings(app_env="local", razorpay_simulate_local=True).razorpay_simulate_local
+
+
+def test_staging_runs_on_razorpay_test_keys_and_production_only_on_live_ones() -> None:
+    """Staging is the rehearsal on real phones: Checkout works and no money
+    moves. On production a test key would grant every student a plan for a
+    payment that never happened."""
+    test_keys = {
+        "razorpay_key_id": "rzp_test_Ab12Cd34Ef56Gh",
+        "razorpay_key_secret": "Xy9TestLooksRandom0aBc",  # real secrets are random
+    }
+    staging = make_settings(**{**deployed_overrides("staging"), **test_keys})
+    assert staging.razorpay_key_id.startswith("rzp_test_")
+    with pytest.raises(ValidationError, match="live RAZORPAY_KEY_ID"):
+        make_settings(**{**deployed_overrides("production"), **test_keys})
 
 
 @pytest.mark.parametrize("env", ["staging", "production"])

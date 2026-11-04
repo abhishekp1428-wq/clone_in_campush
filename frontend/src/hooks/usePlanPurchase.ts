@@ -3,12 +3,13 @@ import { describeError } from "@/services/api";
 import { paymentService } from "@/services";
 import type { Subscription } from "@/services/payments/PaymentService";
 import { CheckoutDismissed, openCheckout } from "@/services/payments/razorpayCheckout";
+import { inWebView } from "@/lib/platform";
 import type { PlanId } from "@/types";
 
 export type PurchaseStage = "idle" | "starting" | "paying" | "verifying";
 
 /**
- * Buying Crush+.
+ * Buying a plan.
  *
  * The stages exist because a real payment has them: asking our server for an
  * order, the student in Razorpay's sheet, and then our server verifying what
@@ -47,7 +48,12 @@ export function usePlanPurchase(onChanged?: (plan: Subscription) => void) {
         const checkout = await paymentService.startCheckout(planId, key);
 
         setStage("paying");
-        const result = await openCheckout(checkout, identity);
+        // In a WebView the payment finishes on another page: the server takes
+        // Razorpay's redirect at /v1/payments/callback and brings the student
+        // back to /plan?payment=…, which the Plan page reports on. This origin
+        // is the API's too (Caddy serves both).
+        const returnTo = inWebView() ? `${window.location.origin}/v1/payments/callback` : undefined;
+        const result = await openCheckout(checkout, identity, { returnTo });
 
         setStage("verifying");
         const now = await paymentService.confirm(result);
@@ -67,17 +73,5 @@ export function usePlanPurchase(onChanged?: (plan: Subscription) => void) {
     [onChanged],
   );
 
-  const cancel = useCallback(async () => {
-    setProblem(null);
-    try {
-      const now = await paymentService.cancel();
-      if (!alive.current) return;
-      setSubscription(now);
-      onChanged?.(now);
-    } catch (error) {
-      if (alive.current) setProblem(describeError(error));
-    }
-  }, [onChanged]);
-
-  return { subscription, stage, busy: stage !== "idle", problem, buy, cancel };
+  return { subscription, stage, busy: stage !== "idle", problem, buy };
 }

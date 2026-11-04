@@ -1,5 +1,113 @@
 package com.campuscrush.app;
 
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebView;
+import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.BridgeWebViewClient;
+import java.net.URISyntaxException;
 
-public class MainActivity extends BridgeActivity {}
+/**
+ * The app, plus what a payment needs to finish inside it.
+ *
+ * Razorpay Checkout can't keep a bank's page on screen inside a WebView, so in
+ * the app it runs in redirect mode (see src/hooks/usePlanPurchase.ts): it takes
+ * the student to Razorpay, then to their bank, then posts the signed result to
+ * the site's /v1/payments/callback, which sends them to their plan page.
+ *
+ * Capacitor sends any page outside the app's own site to Chrome. That's right
+ * for a link, but here leaving the site is the point, and a step that landed in
+ * Chrome would finish the payment there while the app sat on a bank page. So
+ * once the app is off its own site, every web page stays in it until it's back.
+ */
+public class MainActivity extends BridgeActivity {
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getBridge().setWebViewClient(new PaymentJourney());
+        getOnBackPressedDispatcher().addCallback(this, new BackThroughTheApp());
+    }
+
+    /**
+     * Back (the button or the edge swipe) steps back through the app's own
+     * screens, the way it does in a browser tab. Without this Capacitor leaves
+     * it to the activity, which closes the app from whatever screen it's on.
+     * On the first screen there is nothing to go back to, so Android closes
+     * the app as it would any other.
+     */
+    private class BackThroughTheApp extends OnBackPressedCallback {
+
+        BackThroughTheApp() {
+            super(true);
+        }
+
+        @Override
+        public void handleOnBackPressed() {
+            WebView web = getBridge().getWebView();
+            if (web.canGoBack()) {
+                web.goBack();
+                return;
+            }
+            setEnabled(false);
+            getOnBackPressedDispatcher().onBackPressed();
+            setEnabled(true);
+        }
+    }
+
+    private class PaymentJourney extends BridgeWebViewClient {
+
+        PaymentJourney() {
+            super(getBridge());
+        }
+
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            Uri url = request.getUrl();
+            String scheme = url.getScheme();
+            if ("intent".equals(scheme)) {
+                // How a page opens a UPI app (GPay, PhonePe…) by package. Capacitor's
+                // generic handler can't read this form, so the payment would stall.
+                openIntent(url);
+                return true;
+            }
+            boolean web = "http".equals(scheme) || "https".equals(scheme);
+            if (web && !onOwnSite(view.getUrl())) {
+                return false;
+            }
+            return super.shouldOverrideUrlLoading(view, request);
+        }
+
+        private boolean onOwnSite(String current) {
+            if (current == null) {
+                return true;
+            }
+            Uri page = Uri.parse(current);
+            Uri site = Uri.parse(getBridge().getAppUrl());
+            return site.getHost() != null && site.getHost().equals(page.getHost()) && site.getPort() == page.getPort();
+        }
+    }
+
+    private void openIntent(Uri url) {
+        try {
+            Intent intent = Intent.parseUri(url.toString(), Intent.URI_INTENT_SCHEME);
+            intent.addCategory(Intent.CATEGORY_BROWSABLE);
+            intent.setComponent(null);
+            try {
+                startActivity(intent);
+            } catch (ActivityNotFoundException missing) {
+                // The app isn't installed: follow the page's own fallback, if it gave one.
+                String fallback = intent.getStringExtra("browser_fallback_url");
+                if (fallback != null) {
+                    getBridge().getWebView().loadUrl(fallback);
+                }
+            }
+        } catch (URISyntaxException malformed) {
+            // Not a link anything can open; the page stays as it was.
+        }
+    }
+}

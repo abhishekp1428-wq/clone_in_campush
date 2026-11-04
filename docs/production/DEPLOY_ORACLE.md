@@ -1,8 +1,9 @@
-# Deploying the API on Oracle Cloud
+# Deploying Campus Crush on Oracle Cloud
 
-The manual steps to put the Campus Crush API on an Oracle Cloud Always Free ARM
-instance, with the web app on Vercel. Follow it top to bottom; the order
-matters in a few places and those are called out.
+The manual steps to put Campus Crush on one Oracle Cloud Always Free ARM
+instance: the web app, the API, and the Android app's download, all from one
+domain. Follow it top to bottom; the order matters in a few places and those
+are called out.
 
 Everything here was checked against this repository, and the stack in
 `deploy/` was booted with `APP_ENV=production` before this was written. What
@@ -50,12 +51,13 @@ resolve, it refuses to start and tells you to use TLS instead.
 Do these first. Each one can block the launch by a day, and two of them stop
 the API from starting at all.
 
-### 1. Razorpay live keys — **the API will not start without them**
+### 1. Razorpay — test keys today, live keys before real money
 
-`APP_ENV=production` refuses the test-mode placeholders the app ships with: a
-`rzp_test_` key cannot settle real money, and webhook signatures would be
-checked against a secret Razorpay never signs with. You need a live
-`RAZORPAY_KEY_ID` (starting `rzp_live_`), its secret, and a webhook secret.
+Launch on `APP_ENV=staging` with Razorpay **test** keys: Checkout, the bank
+step, the webhook and the plan appearing all run for real, and no money moves.
+`APP_ENV=production` accepts only a **live** key (`rzp_live_…`), and Razorpay
+issues those after it activates your account (KYC and a review of the site),
+which can take days. Submit the activation now; step 9 covers both modes.
 
 Note `docs/OPEN_ITEMS.md` item 1 while you are in there: Crush (₹49/week) is
 buyable today, Crush+ (₹99/month) is not. That is unfinished subscription work,
@@ -68,13 +70,17 @@ have individually verified. Every student's sign-in code would be rejected and
 the app would look broken for no visible reason. Request production access for
 the `ap-south-1` region; approval can take 24 hours.
 
+SES also needs DNS records on the domain you send from, and **DuckDNS can't
+provide them**. Decide how you'll send before you start: step 7c has the options.
+
 ### 3. A hostname that resolves to the instance
 
 Caddy gets its TLS certificate from Let's Encrypt, which requires DNS to point
 at the instance **before** the first start. Let's Encrypt rate-limits failed
 attempts, so get this in place early.
 
-**You do not need to buy a domain to launch.** A free dynamic-DNS hostname
+**You do not need to buy a domain to serve the site** (email is separate; see
+step 7c). A free dynamic-DNS hostname
 (DuckDNS and similar) pointed at the instance's IP is enough: Caddy will get a
 certificate for it over HTTP-01, and because the web app and the API share that
 one name, the session cookie is first-party and works in every browser.
@@ -197,7 +203,7 @@ dig +short campuscrush.duckdns.org
 ## 6. Install Docker on the instance **(shell)**
 
 ```bash
-ssh ubuntu@api.yourdomain.com
+ssh ubuntu@campuscrush.duckdns.org   # your SITE_DOMAIN, or the instance's IP
 
 sudo apt-get update && sudo apt-get upgrade -y
 sudo apt-get install -y ca-certificates curl git
@@ -322,6 +328,16 @@ Its ARN goes in `LIVENESS_CLIENT_ROLE_ARN`.
 at your registrar), then request production access as described above. Set
 `EMAIL_FROM` to an address on the verified domain.
 
+DuckDNS can't be that domain. SES verifies a domain through DKIM CNAME records
+(`<token>._domainkey.<domain>`), and DuckDNS's API only manages address and TXT
+records. You have two ways to send:
+
+- **A domain you own (recommended).** About $10–11 a year, used only for email.
+  The site can stay on DuckDNS; nothing else has to move.
+- **One verified email address.** SES confirms it with a link, and needs no DNS.
+  Mail isn't signed for a domain you control, so more sign-in codes may land in
+  spam. Test with real inboxes, including your college's, before relying on it.
+
 ## 8. The S3 media bucket — CORS and lifecycle **(console)**
 
 Create bucket `campus-crush-media` in `ap-south-1`, with **Block all public
@@ -382,10 +398,38 @@ Object Storage is not a safe choice here: its S3 compatibility list omits
 
 ## 9. Razorpay **(console)**
 
-In the Razorpay dashboard, add a webhook:
+Start in **Test mode** with `APP_ENV=staging`, and switch to live once a real
+phone has paid on the deployed site.
 
-- **URL:** `https://api.yourdomain.com/v1/payments/webhook`
-- **Secret:** a value you generate; it goes in `RAZORPAY_WEBHOOK_SECRET`
+**a. Keys.** With the dashboard in Test mode, generate an API key. The key id
+(`rzp_test_…`) goes in `RAZORPAY_KEY_ID`, the secret in `RAZORPAY_KEY_SECRET`.
+
+**b. Webhook.** In the dashboard's Webhooks settings, add one:
+
+- **URL:** `https://campuscrush.duckdns.org/v1/payments/webhook` (your `SITE_DOMAIN`)
+- **Secret:** `openssl rand -hex 32`; the same value goes in `RAZORPAY_WEBHOOK_SECRET`
+- **Active events:** `payment.captured`
+
+The webhook is the backstop. If a phone loses signal between paying and coming
+back, Razorpay still tells the API, and the plan is granted anyway. Granting is
+idempotent, so the webhook and the app's own confirmation never grant twice.
+
+Getting back from Checkout needs no dashboard setting. In a browser, Checkout
+stays in a pop-up over the page. Inside the Android app it runs in redirect
+mode, because a WebView can't keep a bank's page open in a pop-up: the student
+goes to Razorpay and their bank, and Razorpay posts the signed result to
+`/v1/payments/callback` on this same site, which sends them to their plan page
+with the outcome.
+
+**c. Going live.** Once Razorpay has activated the account:
+
+1. Switch the dashboard to Live mode and generate live keys.
+2. Add the webhook again with a new secret. Test and Live mode keep separate
+   webhook lists, so the test one does nothing for live payments.
+3. In `deploy/.env`: `APP_ENV=production`, the `rzp_live_` key id and secret,
+   and the new webhook secret.
+4. `docker compose -f docker-compose.prod.yml up -d` recreates the API with
+   the new settings. If one is wrong, the API exits and names it (appendix).
 
 ## 10. Clone and configure **(shell)**
 
@@ -412,7 +456,8 @@ Hex rather than base64 deliberately: the password is substituted into
 instead of the password.
 
 Now edit `.env` and fill in everything. `deploy/.env.example` documents each
-value; `deploy/.env` is gitignored, and a test asserts that.
+value; `deploy/.env` is gitignored, and a test asserts that. Until Razorpay has
+activated live payments, set `APP_ENV=staging` and use your test keys (step 9).
 
 **`FIELD_ENCRYPTION_KEYS` is not recoverable.** It decrypts students' private
 profile fields. Lose it and that data is gone — back it up somewhere other than
@@ -493,6 +538,13 @@ ID card photo, profile, a photo upload, a swap, and a chat message with a
 second account. That exercises SES, Rekognition, STS, S3 and the WebSocket in
 the order a student will.
 
+Then pay, once in the browser and once in the Android app (step 15): Profile →
+Plan → Crush, pay by Netbanking with any bank, and choose **Success** on
+Razorpay's test page. The plan page must say "Payment confirmed" and show the
+date Crush runs until. Do it again choosing **Failure**: the page must say the
+payment didn't go through, with nothing changed. In the dashboard, the webhook's
+delivery log should show `payment.captured` answered with `200`.
+
 ## 13. Backups, and a restore you have actually run **(shell)**
 
 Nothing is watching this database. There is no managed snapshot to fall back
@@ -523,7 +575,7 @@ gunzip -c backups/<newest>.sql.gz \
   | docker compose -f docker-compose.prod.yml exec -T postgres \
       psql -U campus_crush -d campus_crush
 docker compose -f docker-compose.prod.yml start api
-curl -s https://api.yourdomain.com/health/ready
+curl -s https://campuscrush.duckdns.org/health/ready   # your SITE_DOMAIN
 ```
 
 A backup you have never restored is a guess. Put a reminder in your calendar to
@@ -582,7 +634,82 @@ neither in `CORS_ALLOWED_ORIGINS` nor same-site to the cookie, so browsing
 works and every write answers 403. Treat them as build checks, and test
 signed-in behaviour locally and on production.
 
-## 15. Routine operations **(shell)**
+## 15. The Android app **(your computer, then shell)**
+
+The APK is a window onto the site: it opens `https://<SITE_DOMAIN>`
+(`frontend/capacitor.config.ts`), so every deploy reaches it without a new APK.
+Build a new one only when something native changes (the icon, the name, a
+permission, anything in `frontend/android/`) or the domain does.
+
+iPhones can't install an APK. On an iPhone the landing page tells students to
+use Safari's Share → **Add to Home Screen**, which opens the site full screen
+with its own icon. An App Store app needs an Apple developer account and a Mac,
+and isn't part of this setup.
+
+**a. The signing key: make it once, and never lose it.** Android only installs
+an update signed with the same key as the app already on the phone. Lose the
+key and every student has to uninstall and reinstall. In `frontend/android/`:
+
+```bash
+keytool -genkeypair -v -keystore campus-crush-release.jks -alias campuscrush \
+  -keyalg RSA -keysize 4096 -validity 10000
+```
+
+`keytool` comes with the JDK (Android Studio bundles one in `jbr/bin`). It asks
+for a password and a name. Then create `frontend/android/keystore.properties`:
+
+```properties
+storeFile=campus-crush-release.jks
+storePassword=<that password>
+keyAlias=campuscrush
+keyPassword=<that password>
+```
+
+Git ignores both files. Back up the `.jks` file and its password together,
+somewhere other than this computer.
+
+**b. Build it.** You need a JDK 21 and the Android SDK (Android Studio installs
+both). Set `JAVA_HOME` to the JDK, and `ANDROID_HOME` to the SDK (Android
+Studio → Settings → Android SDK shows the path). Then, in `frontend/`:
+
+```bash
+npm ci
+CAP_SERVER_URL=https://campuscrush.duckdns.org npm run android:build -- release
+```
+
+In PowerShell, set the variable first:
+`$env:CAP_SERVER_URL="https://campuscrush.duckdns.org"; npm run android:build -- release`.
+
+The script refuses a release build over plain http or without
+`keystore.properties`. The APK lands in
+`frontend/android/app/build/outputs/apk/release/app-release.apk`. It's about
+4 MB and installs on Android 7 and newer.
+
+**c. Publish it.** Copy it to the server under the name the site links to:
+
+```bash
+scp frontend/android/app/build/outputs/apk/release/app-release.apk \
+    ubuntu@campuscrush.duckdns.org:/opt/campus-crush/deploy/downloads/campus-crush.apk
+```
+
+Nothing needs restarting. Check it from your computer:
+
+```bash
+curl -sI https://campuscrush.duckdns.org/downloads/campus-crush.apk | grep -i content-type
+# content-type: application/vnd.android.package-archive
+```
+
+Once it answers, Android phones see **Get the Android app** on the landing page;
+until then they see no link at all. Chrome asks the student to confirm the
+download, then Android asks them to allow installs from Chrome. Both are normal
+for an app from outside the Play Store, and the page says so under the link.
+
+**d. Every later APK.** Raise `versionCode` (and `versionName`) in
+`frontend/android/app/build.gradle`, build, and copy it over the same file.
+Android installs it over the old app because the key matches and the version
+is higher.
+
+## 16. Routine operations **(shell)**
 
 ```bash
 cd /opt/campus-crush/deploy
@@ -620,7 +747,8 @@ to more than one replica without changing that — two containers running
 
 `APP_ENV=production` validates its configuration before serving anything and
 exits with a message naming the variable. The checks live in
-`_validate_for_environment` in `backend/app/core/config.py`.
+`_validate_for_environment` in `backend/app/core/config.py`. `APP_ENV=staging`
+runs every one of them too, except that it accepts Razorpay test keys.
 
 | It refuses | Because |
 |---|---|
@@ -635,7 +763,8 @@ exits with a message naming the variable. The checks live in
 | `ID_CHECK_AUTO_APPROVE=true` | A deployment must never answer its own identity checks |
 | `MEDIA_BUCKET` containing `local` | A deployment sharing a developer's bucket |
 | `MEDIA_S3_ENDPOINT_URL` over `http://`, or without credentials | Off AWS there is no instance role to sign with, and a bucket nobody can sign for is worse than a refusal to start |
-| A `rzp_test_` key, or short payment secrets | Real money against a key that cannot settle it |
+| A key that isn't `rzp_live_` (production only), the shipped placeholder keys, or payment secrets under 20 characters | A test key would grant plans for payments that never happened |
+| `RAZORPAY_SIMULATE_LOCAL=true` | It skips Razorpay and its signature check, so anyone could grant themselves a plan |
 
 Each of these has cost somebody a production incident somewhere. The API
 failing to start is the cheapest possible version of that.

@@ -9,7 +9,9 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig([
-  globalIgnores(["dist", "node_modules"]),
+  // android/ is the native project: its only JavaScript is what Gradle copies in
+  // from Capacitor. native-shell/ is written by scripts/android.mjs.
+  globalIgnores(["dist", "node_modules", "android", "native-shell"]),
   {
     files: ["src/**/*.{ts,tsx}"],
     extends: [

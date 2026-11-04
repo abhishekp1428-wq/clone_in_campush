@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import uuid
 from collections.abc import AsyncIterator
 from typing import Any
@@ -220,3 +221,192 @@ async def test_the_monthly_plan_is_refused_until_it_can_be_billed(
     assert response.json()["code"] == "plan_not_purchasable"
     # And nothing was created at Razorpay for it.
     assert gateway(auth).created == []
+
+
+# --- the webhook and the browser race each other -----------------------------------------------
+
+# The settings' test-mode default, which Razorpay signs webhooks with here.
+WEBHOOK_SECRET = "test_razorpay_webhook_secret_123456789"
+
+
+def _captured(event_id: str, order_id: str, payment_id: str) -> tuple[bytes, str]:
+    """A signed `payment.captured` webhook, as Razorpay sends it."""
+    body = json.dumps(
+        {
+            "id": event_id,
+            "event": "payment.captured",
+            "payload": {
+                "payment": {
+                    "entity": {
+                        "id": payment_id,
+                        "order_id": order_id,
+                        "amount": 4900,
+                        "currency": "INR",
+                        "status": "captured",
+                    }
+                }
+            },
+        }
+    ).encode()
+    signature = hmac.new(WEBHOOK_SECRET.encode(), body, hashlib.sha256).hexdigest()
+    return body, signature
+
+
+async def _deliver(auth: AuthHarness, body: bytes, signature: str) -> Any:
+    return await auth.client.post(
+        "/v1/payments/webhook",
+        content=body,
+        headers={"X-Razorpay-Signature": signature, "Content-Type": "application/json"},
+    )
+
+
+async def _active_entitlements(auth: AuthHarness) -> int:
+    counted = await auth.db.scalar(
+        select(func.count()).select_from(Entitlement).where(Entitlement.revoked_at.is_(None))
+    )
+    return int(counted or 0)
+
+
+async def test_the_webhook_landing_first_does_not_refuse_the_students_confirmation(
+    auth: AuthHarness,
+) -> None:
+    """Razorpay delivers `payment.captured` to the server and the payment to the
+    browser at the same moment, and the webhook often wins. The student's own
+    confirmation that follows is for the same payment, so it has to succeed —
+    not answer "already verified with another payment" to someone who just paid.
+    """
+    await verified_student(auth)
+    checkout = await _checkout(auth)
+    payment_id = "pay_RzpRace0001"
+
+    delivered = await _deliver(auth, *_captured("evt_race_1", checkout["orderId"], payment_id))
+    assert delivered.status_code == 200, delivered.text
+
+    confirmed = await auth.client.post(
+        "/v1/payments/verify",
+        json={
+            "paymentId": payment_id,
+            "signature": _signature(checkout["orderId"], payment_id),
+            "orderId": checkout["orderId"],
+        },
+    )
+    assert confirmed.status_code == 200, confirmed.text
+    assert confirmed.json()["planId"] == "crush_weekly"
+    # One payment, one plan.
+    assert await _active_entitlements(auth) == 1
+
+
+async def test_a_redelivered_webhook_grants_nothing_twice(auth: AuthHarness) -> None:
+    """Razorpay retries a webhook it isn't sure arrived; the second delivery is
+    recognised by its event id and changes nothing."""
+    await verified_student(auth)
+    checkout = await _checkout(auth)
+    body, signature = _captured("evt_twice_1", checkout["orderId"], "pay_RzpTwice001")
+
+    first = await _deliver(auth, body, signature)
+    second = await _deliver(auth, body, signature)
+
+    assert first.json() == {"status": "ok"}
+    assert second.json() == {"status": "already_processed"}
+    assert await _active_entitlements(auth) == 1
+    quota = (await auth.client.get("/v1/me/like-quota")).json()
+    assert quota["planId"] == "crush_weekly"
+
+
+async def test_an_unsigned_webhook_is_refused(auth: AuthHarness) -> None:
+    await verified_student(auth)
+    checkout = await _checkout(auth)
+    body, _ = _captured("evt_forged_1", checkout["orderId"], "pay_RzpForged01")
+
+    forged = await _deliver(auth, body, "0" * 64)
+
+    assert forged.status_code == 400
+    assert forged.json()["code"] == "invalid_signature"
+    assert await _active_entitlements(auth) == 0
+
+
+# --- Checkout's redirect mode, which the Android app uses -------------------------------------
+
+
+async def _callback(auth: AuthHarness, form: dict[str, str]) -> Any:
+    """Razorpay's cross-site form POST. A Lax session cookie doesn't travel with
+    it, so it is sent with none."""
+    auth.client.cookies.clear()
+    return await auth.client.post(
+        "/v1/payments/callback", data=form, headers={"Origin": "https://api.razorpay.com"}
+    )
+
+
+async def test_a_signed_redirect_grants_the_plan_without_a_session(auth: AuthHarness) -> None:
+    """In the app, Razorpay walks the student to their bank and back, then posts
+    the signed result here. The plan goes to the order's owner — the signature,
+    not a cookie, is what proves it — and the student lands on their plan page."""
+    await verified_student(auth)
+    checkout = await _checkout(auth)
+    payment_id = "pay_RzpRedirect01"
+
+    response = await _callback(
+        auth,
+        {
+            "razorpay_payment_id": payment_id,
+            "razorpay_order_id": checkout["orderId"],
+            "razorpay_signature": _signature(checkout["orderId"], payment_id),
+        },
+    )
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/plan?payment=success"
+    assert await _active_entitlements(auth) == 1
+
+
+async def test_a_forged_redirect_grants_nothing(auth: AuthHarness) -> None:
+    await verified_student(auth)
+    checkout = await _checkout(auth)
+
+    response = await _callback(
+        auth,
+        {
+            "razorpay_payment_id": "pay_RzpForged02",
+            "razorpay_order_id": checkout["orderId"],
+            "razorpay_signature": "0" * 64,
+        },
+    )
+
+    assert response.status_code == 303
+    assert response.headers["location"].startswith("/plan?payment=failed")
+    assert await _active_entitlements(auth) == 0
+
+
+async def test_a_refused_payment_comes_back_with_the_banks_reason(auth: AuthHarness) -> None:
+    await verified_student(auth)
+    await _checkout(auth)
+
+    response = await _callback(
+        auth,
+        {"error[code]": "BAD_REQUEST_ERROR", "error[description]": "Declined by the bank"},
+    )
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/plan?payment=failed&reason=Declined+by+the+bank"
+    assert await _active_entitlements(auth) == 0
+
+
+async def test_the_redirect_after_the_webhook_is_still_a_success(auth: AuthHarness) -> None:
+    """The webhook and the redirect report the same payment; whichever is second
+    finds it already granted and says so, rather than calling it a failure."""
+    await verified_student(auth)
+    checkout = await _checkout(auth)
+    payment_id = "pay_RzpBoth00001"
+    await _deliver(auth, *_captured("evt_both_1", checkout["orderId"], payment_id))
+
+    response = await _callback(
+        auth,
+        {
+            "razorpay_payment_id": payment_id,
+            "razorpay_order_id": checkout["orderId"],
+            "razorpay_signature": _signature(checkout["orderId"], payment_id),
+        },
+    )
+
+    assert response.headers["location"] == "/plan?payment=success"
+    assert await _active_entitlements(auth) == 1

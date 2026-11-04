@@ -3,6 +3,7 @@ import { useRef, useState, type PointerEvent } from "react";
 import { ROUTES } from "@/app/routes";
 import { cn } from "@/lib/utils";
 import { CtaLink } from "../components/CtaLink";
+import { GetTheApp } from "../components/GetTheApp";
 import { Headline } from "../components/Headline";
 import { Magnetic } from "../components/Magnetic";
 import { CONTAINER, EASE, GRAIN, SPRINGS, SURFACE, TYPE } from "../tokens";
@@ -127,6 +128,7 @@ export function Hero() {
           >
             Free to join with your college email. 18+.
           </motion.p>
+          <GetTheApp className="mt-3" />
         </div>
 
         <motion.div

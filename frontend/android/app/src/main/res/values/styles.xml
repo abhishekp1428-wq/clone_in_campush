@@ -16,7 +16,11 @@
     </style>
 
 
+    <!-- While the app starts: the brand background and launcher icon on
+         Android 12+, the splash bitmap on older versions. Both come from
+         scripts/brand_assets.py. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
+        <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
     </style>
 </resources>

@@ -36,7 +36,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, event, select, update
+from sqlalchemy import delete, event, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
 
@@ -154,20 +154,25 @@ class OutboxDispatcher:
     # --- one batch ---------------------------------------------------------------------------
 
     async def _claim(self) -> list[_Claimed]:
-        now = datetime.now(UTC)
-        due = (
-            select(OutboxEvent.id)
-            .where(
-                OutboxEvent.dispatched_at.is_(None),
-                OutboxEvent.failed_at.is_(None),
-                OutboxEvent.available_at <= now,
-                (OutboxEvent.locked_at.is_(None)) | (OutboxEvent.locked_at < now - STALE_AFTER),
-            )
-            .order_by(OutboxEvent.available_at, OutboxEvent.created_at)
-            .limit(BATCH)
-            .with_for_update(skip_locked=True)
-        )
         async with self.database.session() as db:
+            # The database's clock, not this machine's. It's what stamps
+            # `available_at`, and two clocks always disagree: judged by this
+            # machine's, a database running ahead makes a new event look not due
+            # yet, so the wake on commit finds nothing and the event sits until
+            # the next poll. Everything that decides "due" uses this one clock.
+            now: datetime = (await db.execute(select(func.now()))).scalar_one()
+            due = (
+                select(OutboxEvent.id)
+                .where(
+                    OutboxEvent.dispatched_at.is_(None),
+                    OutboxEvent.failed_at.is_(None),
+                    OutboxEvent.available_at <= now,
+                    (OutboxEvent.locked_at.is_(None)) | (OutboxEvent.locked_at < now - STALE_AFTER),
+                )
+                .order_by(OutboxEvent.available_at, OutboxEvent.created_at)
+                .limit(BATCH)
+                .with_for_update(skip_locked=True)
+            )
             ids = list((await db.scalars(due)).all())
             if not ids:
                 return []
@@ -242,7 +247,7 @@ class OutboxDispatcher:
         await self._settle(
             item,
             {
-                "available_at": datetime.now(UTC) + timedelta(seconds=delay),
+                "available_at": func.now() + timedelta(seconds=delay),
                 "locked_at": None,
                 "last_error": error,
             },
@@ -292,7 +297,7 @@ async def retry_failed(db: AsyncSession, event_id: uuid.UUID | None = None) -> i
     query = (
         update(OutboxEvent)
         .where(OutboxEvent.failed_at.is_not(None))
-        .values(failed_at=None, attempts=0, available_at=datetime.now(UTC), locked_at=None)
+        .values(failed_at=None, attempts=0, available_at=func.now(), locked_at=None)
         .returning(OutboxEvent.id)
     )
     if event_id is not None:

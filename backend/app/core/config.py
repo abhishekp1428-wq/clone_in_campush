@@ -34,6 +34,12 @@ BACKEND_ROOT = Path(__file__).resolve().parents[2]
 _ROLE_ARN = re.compile(r"^arn:aws[a-z-]*:iam::\d{12}:role/[\w+=,.@/-]{1,512}$")
 _BUCKET = re.compile(r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")
 MEBIBYTE = 1024 * 1024
+# What the settings ship with, so local development needs no Razorpay account.
+# Matched exactly: a real secret is random and may well contain "test".
+_RAZORPAY_PLACEHOLDER_KEYS = frozenset({"rzp_test_campus_crush_key"})
+_RAZORPAY_PLACEHOLDER_SECRETS = frozenset(
+    {"test_razorpay_secret_key_123456789", "test_razorpay_webhook_secret_123456789"}
+)
 LOCAL_ENV_FILE = BACKEND_ROOT / ".env"
 
 
@@ -419,23 +425,38 @@ class Settings(BaseSettings):
                         f"{self.app_env} requires generated FIELD_ENCRYPTION_KEYS secrets "
                         "(43+ random characters each)"
                     )
-            # Payments ship with test-mode placeholders so local development
-            # needs no Razorpay account. Starting a deployed environment on them
-            # would take real money against a key that cannot settle it, and
-            # would verify webhooks against a secret the provider never signs.
-            if self.razorpay_key_id.startswith("rzp_test") or "campus_crush_key" in (
-                self.razorpay_key_id
+            # Payments ship with placeholders so local development needs no
+            # Razorpay account. A deployed environment on them would verify
+            # payments and webhooks against secrets Razorpay never signs with.
+            if self.razorpay_key_id in _RAZORPAY_PLACEHOLDER_KEYS:
+                raise ValueError(f"{self.app_env} requires your own RAZORPAY_KEY_ID")
+            # Simulated payments never reach Razorpay: checkout invents the order
+            # and verification skips the signature. That is how local development
+            # works without an account (hence the default), and on a deployed
+            # server it would let anyone grant themselves a plan.
+            if self.razorpay_simulate_local:
+                raise ValueError(f"{self.app_env} requires RAZORPAY_SIMULATE_LOCAL=false")
+            # Staging is the dress rehearsal on real phones, so it takes a real
+            # Razorpay *test* key — Checkout works and no money moves. Production
+            # takes money, so only a live key will do: on a test key every
+            # student would "pay" and be granted a plan for nothing.
+            if self.app_env is AppEnv.PRODUCTION and not self.razorpay_key_id.startswith(
+                "rzp_live_"
             ):
                 raise ValueError(
-                    f"{self.app_env} requires a live RAZORPAY_KEY_ID (rzp_live_…), "
-                    f"got {self.razorpay_key_id!r}"
+                    "production requires a live RAZORPAY_KEY_ID (rzp_live_…); "
+                    "run APP_ENV=staging to deploy on test keys"
                 )
             for name, holder in (
                 ("RAZORPAY_KEY_SECRET", self.razorpay_key_secret),
                 ("RAZORPAY_WEBHOOK_SECRET", self.razorpay_webhook_secret),
             ):
-                secret = holder.get_secret_value().lower()
-                if len(secret) < 20 or "test" in secret or "change-me" in secret:
+                secret = holder.get_secret_value()
+                if (
+                    len(secret) < 20
+                    or secret in _RAZORPAY_PLACEHOLDER_SECRETS
+                    or "change-me" in secret.lower()
+                ):
                     raise ValueError(f"{self.app_env} requires a generated {name}")
         return self
 

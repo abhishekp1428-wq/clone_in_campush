@@ -92,6 +92,11 @@ lint/tmp/
 # Cordova plugins for Capacitor
 capacitor-cordova-android-plugins
 
+# The release signing key and its passwords. Never in git; keep a backup.
+keystore.properties
+*.jks
+*.keystore
+
 # Copied web assets
 app/src/main/assets/public
 

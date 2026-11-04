@@ -1,5 +1,15 @@
 apply plugin: 'com.android.application'
 
+// The release signing key lives outside git: android/keystore.properties names
+// the keystore file and its passwords. Android installs an update only when it
+// is signed with the same key as the app already on the phone, so losing that
+// file means students have to uninstall to update. Back it up.
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('keystore.properties')
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
+}
+
 android {
     namespace = "com.campuscrush.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,6 +17,8 @@ android {
         applicationId "com.campuscrush.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
+        // Raise versionCode for every APK you publish: Android will not install
+        // an update whose code is lower than the one already on the phone.
         versionCode 1
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -16,8 +28,26 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    buildTypes {
+    signingConfigs {
         release {
+            if (keystorePropertiesFile.exists()) {
+                storeFile rootProject.file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            // A test build may open http://10.0.2.2 (the computer running the
+            // emulator) or a laptop on the same Wi-Fi.
+            manifestPlaceholders = [usesCleartextTraffic: "true"]
+        }
+        release {
+            // The app students install only ever talks https.
+            manifestPlaceholders = [usesCleartextTraffic: "false"]
+            signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

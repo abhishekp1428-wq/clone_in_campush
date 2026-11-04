@@ -1,4 +1,4 @@
-export type PlanId = "free" | "crush_weekly" | "crush_plus_weekly" | "crush_plus_monthly";
+export type PlanId = "free" | "crush_weekly" | "crush_plus_monthly";
 
 /** How often a plan's likes refill. */
 export type PlanPeriod = "week" | "month";

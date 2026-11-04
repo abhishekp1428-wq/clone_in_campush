@@ -1,9 +1,10 @@
 import { ArrowLeft, Heart, Loader2, ShieldCheck } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { PlanCard } from "@/components/plan/PlanCard";
 import { useToast } from "@/components/ui/use-toast";
-import { periodLabel, planFor, PLANS } from "@/config/plans";
+import { periodLabel, PLAN_IDS, planFor, PLANS } from "@/config/plans";
 import { useBackNavigation } from "@/hooks/useBackNavigation";
 import { usePlanPurchase } from "@/hooks/usePlanPurchase";
 import { formatResetDay } from "@/lib/likeQuota";
@@ -18,23 +19,46 @@ const STAGE_LABEL: Record<string, string> = {
 };
 
 /**
- * Likes & plan: the quota the server counts, and buying Crush+.
+ * Likes & plan: the quota the server counts, and buying a plan.
  *
  * The plan the student holds is the server's answer, never this screen's: it is
  * granted only after the server verifies the payment's signature against the
  * order it created, so the new quota is read back rather than assumed.
+ *
+ * `?plan=` preselects one, which is how onboarding hands over a student who
+ * chose a paid plan there.
  */
 export default function PlanPage() {
   const { plan, likeQuota, currentUser, refreshQuota } = useApp();
   const { toast } = useToast();
   const back = useBackNavigation(ROUTES.profile);
   const current = planFor(plan);
-  const [selectedId, setSelectedId] = useState<PlanId>(current.id);
+  const [params, setParams] = useSearchParams();
+  const asked = params.get("plan");
+  const [selectedId, setSelectedId] = useState<PlanId>(
+    PLAN_IDS.find((id) => id === asked) ?? current.id,
+  );
 
-  const { subscription, stage, busy, problem, buy, cancel } = usePlanPurchase(() => {
+  const { subscription, stage, busy, problem, buy } = usePlanPurchase(() => {
     // The quota comes with the plan, so both are re-read from the server.
     refreshQuota();
   });
+
+  // Back from Razorpay's redirect (the Android app pays that way): the server
+  // has already decided, so say what it decided — once, then tidy the URL so a
+  // reload doesn't say it again.
+  const [returned, setReturned] = useState<string | null>(null);
+  useEffect(() => {
+    const outcome = params.get("payment");
+    if (outcome === null) return;
+    if (outcome === "success") {
+      refreshQuota();
+      toast({ title: "Payment confirmed", description: "Your plan is active now." });
+    } else {
+      setReturned(params.get("reason") ?? "That payment didn't go through.");
+    }
+    setParams({}, { replace: true });
+  }, [params, setParams, refreshQuota, toast]);
 
   const chosen = planFor(selectedId);
   const changed = selectedId !== current.id;
@@ -45,8 +69,11 @@ export default function PlanPage() {
       name: currentUser?.name,
       email: currentUser?.email,
     });
-    if (bought?.active) {
-      toast({ title: "You're on Crush+", description: "Your new likes are ready." });
+    if (bought?.active && bought.validUntil !== null) {
+      toast({
+        title: `You're on ${planFor(bought.planId as PlanId).name}`,
+        description: `Paid and confirmed. It's yours until ${formatResetDay(bought.validUntil)}.`,
+      });
     }
   };
 
@@ -92,27 +119,37 @@ export default function PlanPage() {
             </div>
           )}
         </div>
+        {returned && (
+          // Back from the bank with a refusal: said first, where the student
+          // lands, rather than beside a buy button further down the page.
+          <InlineError
+            title="That payment didn't go through."
+            detail={`${returned} Nothing has changed; you can try again below.`}
+            className="mt-4"
+          />
+        )}
         <p className="mt-3 text-xs text-muted-foreground">
           Only likes use your quota. Browsing, viewing profiles, passing and your Duos are
           always free.
         </p>
 
         {subscription?.active && subscription.validUntil !== null && (
-          <div className="mt-4 rounded-2xl bg-card p-4 text-sm ring-1 ring-border">
+          // A paid plan is one period, bought once: nothing renews, so there is
+          // nothing to cancel, and the date is when it simply ends.
+          <div
+            role="status"
+            className="mt-4 flex items-start gap-3 rounded-2xl bg-card p-4 text-sm ring-1 ring-border"
+          >
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary-ink" aria-hidden />
             <p>
-              {subscription.cancelAtPeriodEnd
-                ? `Crush+ ends ${formatResetDay(subscription.validUntil)}. You keep it until then.`
-                : `Crush+ renews ${formatResetDay(subscription.validUntil)}.`}
+              <span className="font-semibold">
+                {planFor(subscription.planId as PlanId).name} is active until{" "}
+                {formatResetDay(subscription.validUntil)}.
+              </span>{" "}
+              <span className="text-muted-foreground">
+                It doesn't renew on its own. Get it again whenever you like.
+              </span>
             </p>
-            {!subscription.cancelAtPeriodEnd && (
-              <button
-                type="button"
-                onClick={cancel}
-                className="mt-2.5 text-xs font-semibold text-primary-ink underline underline-offset-2"
-              >
-                Cancel renewal
-              </button>
-            )}
           </div>
         )}
 
@@ -155,14 +192,14 @@ export default function PlanPage() {
 
         {changed && chosen.purchasable === false && (
           <p className="mt-5 rounded-2xl bg-card px-4 py-3 text-sm text-muted-foreground ring-1 ring-border">
-            Monthly billing isn't open yet. Crush+ weekly gives you 25 swaps a week in the
+            Monthly billing isn't open yet. Crush gives you 15 swaps a week in the
             meantime.
           </p>
         )}
 
         {changed && chosen.id === "free" && (
           <p className="mt-5 rounded-2xl bg-card px-4 py-3 text-sm text-muted-foreground ring-1 ring-border">
-            Crush+ stays until the period you paid for ends, then Free takes over.
+            {current.name} stays until the period you paid for ends, then Free takes over.
           </p>
         )}
         <div className="h-6" />

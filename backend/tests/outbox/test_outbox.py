@@ -7,10 +7,10 @@ import asyncio
 import uuid
 from collections import Counter
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.db.database import Database
@@ -101,11 +101,10 @@ async def test_a_failing_handler_is_retried_then_given_up_on(
     assert row.failed_at is None
     assert row.attempts == 1
     assert row.last_error == "ConnectionError"  # the kind of error, never its message
-    assert row.available_at > datetime.now(UTC)  # retried later
-    assert await dispatcher.drain() == 0  # not yet due
+    assert await dispatcher.drain() == 0  # retried later: not yet due
 
     async with database.session() as db:  # time passes
-        await db.execute(update(OutboxEvent).values(available_at=datetime.now(UTC)))
+        await db.execute(update(OutboxEvent).values(available_at=func.now()))
         await db.commit()
     monkeypatch.setattr(outbox, "BACKOFF_SECONDS", (0,))
     while await dispatcher.drain():
@@ -114,6 +113,81 @@ async def test_a_failing_handler_is_retried_then_given_up_on(
     assert row.failed_at is not None
     assert row.attempts == outbox.MAX_ATTEMPTS
     assert attempts == list(range(1, outbox.MAX_ATTEMPTS + 1))
+
+
+# Far more than any real skew, so these can't pass by luck. Two machines' clocks
+# always disagree a little; a Docker VM's was measured swinging over a second.
+APP_CLOCK_OFF_BY = [timedelta(minutes=-5), timedelta(minutes=5)]
+
+
+def _app_clock_off_by(monkeypatch: pytest.MonkeyPatch, offset: timedelta) -> None:
+    class Skewed(datetime):
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> datetime:
+            return datetime.now(tz) + offset
+
+    monkeypatch.setattr(outbox, "datetime", Skewed)
+
+
+@pytest.mark.parametrize("offset", APP_CLOCK_OFF_BY)
+async def test_an_event_is_due_as_soon_as_it_commits_whatever_the_apps_clock_says(
+    database: Database, monkeypatch: pytest.MonkeyPatch, offset: timedelta
+) -> None:
+    """`available_at` defaults to the database's now(). Judged against the app's
+    clock, a database running ahead makes a new event look not due yet: the wake
+    on commit finds nothing, and the event waits for the next poll."""
+    _app_clock_off_by(monkeypatch, offset)
+    dispatcher = OutboxDispatcher(database)
+    recorder = Recorder()
+    dispatcher.register("test.skew", recorder)
+    await _emit(database, "test.skew")
+    assert await dispatcher.drain() == 1
+    assert len(recorder.effects) == 1
+
+
+@pytest.mark.parametrize("offset", APP_CLOCK_OFF_BY)
+async def test_a_retry_waits_its_backoff_whatever_the_apps_clock_says(
+    database: Database, monkeypatch: pytest.MonkeyPatch, offset: timedelta
+) -> None:
+    _app_clock_off_by(monkeypatch, offset)
+    dispatcher = OutboxDispatcher(database)
+
+    async def broken(message: OutboxMessage) -> None:
+        raise ConnectionError("the gateway is down")
+
+    dispatcher.register("test.flaky", broken)
+    await _emit(database, "test.flaky")
+    assert await dispatcher.drain() == 1
+    async with database.session() as db:
+        wait = await db.scalar(select(OutboxEvent.available_at - func.now()))
+    assert timedelta(0) < wait <= timedelta(seconds=outbox.BACKOFF_SECONDS[0])
+
+
+@pytest.mark.parametrize("offset", APP_CLOCK_OFF_BY)
+async def test_an_operators_retry_is_due_at_once_whatever_the_apps_clock_says(
+    database: Database, monkeypatch: pytest.MonkeyPatch, offset: timedelta
+) -> None:
+    _app_clock_off_by(monkeypatch, offset)
+    monkeypatch.setattr(outbox, "MAX_ATTEMPTS", 1)
+    dispatcher = OutboxDispatcher(database)
+    working = False
+
+    async def recovers(message: OutboxMessage) -> None:
+        if not working:
+            raise ConnectionError("the gateway is down")
+
+    dispatcher.register("test.flaky", recovers)
+    await _emit(database, "test.flaky")
+    assert await dispatcher.drain() == 1
+    (row,) = await _rows(database)
+    assert row.failed_at is not None
+
+    working = True
+    async with database.session() as db:
+        assert await outbox.retry_failed(db) == 1
+    assert await dispatcher.drain() == 1
+    (row,) = await _rows(database)
+    assert row.dispatched_at is not None
 
 
 async def test_two_dispatchers_never_deliver_the_same_event(database: Database) -> None:

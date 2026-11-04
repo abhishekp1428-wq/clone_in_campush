@@ -50,6 +50,43 @@ def _period_duration(period: PlanPeriod) -> timedelta:
     return timedelta(days=30)
 
 
+async def _grant(
+    db: AsyncSession, order: PaymentOrder, plan: Plan, payment_id: str, now: datetime, note: str
+) -> datetime:
+    """Marks `order` paid by `payment_id` and gives its student the plan.
+
+    The one place a payment becomes a plan. The browser's confirmation and
+    Razorpay's webhook race each other, and whichever arrives second has to
+    recognise the same payment — so both record its id here, and both replace
+    whatever plan the student held rather than stacking a second one on it.
+    """
+    valid_until = now + _period_duration(plan.period)
+    order.razorpay_payment_id = payment_id
+    order.status = PaymentStatus.ACTIVE
+    order.current_period_start = now
+    order.current_period_end = valid_until
+    await db.execute(
+        update(Entitlement)
+        .where(
+            Entitlement.user_id == order.user_id,
+            Entitlement.revoked_at.is_(None),
+            Entitlement.valid_until > now,
+        )
+        .values(revoked_at=now)
+    )
+    db.add(
+        Entitlement(
+            user_id=order.user_id,
+            plan_id=plan.id,
+            source=EntitlementSource.SUBSCRIPTION,
+            valid_from=now,
+            valid_until=valid_until,
+            note=note,
+        )
+    )
+    return valid_until
+
+
 async def create_checkout(
     db: AsyncSession,
     user_id: uuid.UUID,
@@ -104,7 +141,7 @@ async def create_checkout(
         # Refusing is the only honest answer until MW-044 is done.
         raise unprocessable(
             "plan_not_purchasable",
-            "This plan can't be bought yet. Crush+ weekly is available now.",
+            "This plan can't be bought yet. Crush is available now.",
         )
     else:
         # The order must exist at Razorpay before Checkout opens: a payment with
@@ -158,7 +195,7 @@ async def verify_payment(
     settings: Settings,
     gateway: RazorpayGateway,
 ) -> VerifyPaymentOut:
-    """Verify the recorded order and provider payment before granting access."""
+    """The browser's confirmation, after Checkout's sheet reports a payment."""
     if not body.order_id:
         raise bad_request(
             "missing_identifier",
@@ -174,52 +211,86 @@ async def verify_payment(
     if order is None:
         raise not_found("payment_order_not_found", "Payment order was not found.")
 
+    # Recurring subscriptions need their own provider-side lifecycle. Do not
+    # treat a subscription signature as proof that an order was captured.
+    if body.subscription_id and order.status != PaymentStatus.ACTIVE:
+        raise unprocessable(
+            "subscription_verification_unavailable",
+            "Subscription verification is not available yet.",
+        )
+
+    valid_until = await confirm_payment(
+        db, order, body.payment_id, body.signature, settings, gateway
+    )
+    return VerifyPaymentOut(
+        success=True,
+        plan_id=order.plan_id,
+        status="active",
+        valid_until=valid_until,
+    )
+
+
+async def order_for_callback(db: AsyncSession, order_id: str) -> PaymentOrder | None:
+    """The order a Checkout redirect reports on, found by Razorpay's id alone.
+
+    The redirect arrives as a cross-site POST from Razorpay, which a
+    SameSite=Lax session cookie does not travel with, so there is no student to
+    match it against. It doesn't need one: only Razorpay can sign for the order,
+    and the plan goes to whoever the order belongs to.
+    """
+    order: PaymentOrder | None = await db.scalar(
+        select(PaymentOrder).where(PaymentOrder.razorpay_order_id == order_id)
+    )
+    return order
+
+
+async def confirm_payment(
+    db: AsyncSession,
+    order: PaymentOrder,
+    payment_id: str,
+    signature: str,
+    settings: Settings,
+    gateway: RazorpayGateway,
+) -> datetime:
+    """Proves Razorpay captured `payment_id` for `order`, then grants its plan.
+
+    The single check behind both ways a payment comes back: Checkout's sheet
+    calling /verify in a browser, and Razorpay's redirect to /callback inside
+    the app. Returns when the plan now runs until.
+    """
     # Whether a plan can be paid for is the plan's own business (a paid, active
     # row), not a list here that a new tier has to be remembered into.
     ordered_plan = await db.get(Plan, order.plan_id)
     if ordered_plan is None or ordered_plan.price_paise <= 0:
         raise unprocessable("invalid_plan", "The payment order has an unsupported plan.")
 
-    # A retry for the same completed payment must not create another entitlement.
+    # The same payment reported twice — by the browser and the webhook, or a
+    # retry after a dropped response — is one plan, not two.
     if order.status == PaymentStatus.ACTIVE:
-        if order.razorpay_payment_id != body.payment_id:
+        if order.razorpay_payment_id != payment_id:
             raise bad_request(
                 "payment_already_used",
                 "This order has already been verified with another payment.",
             )
         if order.current_period_end is None:
             raise bad_request("invalid_payment_order", "The payment order is incomplete.")
-        return VerifyPaymentOut(
-            success=True,
-            plan_id=order.plan_id,
-            status="active",
-            valid_until=order.current_period_end,
-        )
+        return order.current_period_end
 
-    # Recurring subscriptions need their own provider-side lifecycle. Do not
-    # treat a subscription signature as proof that an order was captured.
-    if body.subscription_id:
-        raise unprocessable(
-            "subscription_verification_unavailable",
-            "Subscription verification is not available yet.",
-        )
-
-    is_local_simulation = settings.razorpay_simulate_local
-    if not is_local_simulation:
+    if not settings.razorpay_simulate_local:
         key_secret = settings.razorpay_key_secret.get_secret_value()
-        valid = verify_order_signature(body.order_id, body.payment_id, body.signature, key_secret)
-        if not valid:
+        order_id = order.razorpay_order_id or ""
+        if not verify_order_signature(order_id, payment_id, signature, key_secret):
             raise bad_request("invalid_signature", "Payment signature verification failed.")
 
         try:
-            payment = await gateway.fetch_payment(body.payment_id)
+            payment = await gateway.fetch_payment(payment_id)
         except RazorpayError as exc:
             raise service_unavailable(
                 "payment_provider_unavailable",
                 "Payment status could not be confirmed. Please try again.",
             ) from exc
 
-        if payment.id != body.payment_id:
+        if payment.id != payment_id:
             raise bad_request("payment_mismatch", "The payment ID does not match.")
         if payment.order_id != order.razorpay_order_id:
             raise bad_request("payment_mismatch", "The payment does not match this order.")
@@ -239,46 +310,16 @@ async def verify_payment(
     if plan is None or not plan.is_active:
         raise unprocessable("invalid_plan", "The purchased plan is no longer available.")
 
-    valid_until = now + _period_duration(plan.period)
-
     try:
-        order.razorpay_payment_id = body.payment_id
-        order.status = PaymentStatus.ACTIVE
-        order.current_period_start = now
-        order.current_period_end = valid_until
-
-        await db.execute(
-            update(Entitlement)
-            .where(
-                Entitlement.user_id == user_id,
-                Entitlement.revoked_at.is_(None),
-                Entitlement.valid_until > now,
-            )
-            .values(revoked_at=now)
-        )
-
-        db.add(
-            Entitlement(
-                user_id=user_id,
-                plan_id=order.plan_id,
-                source=EntitlementSource.SUBSCRIPTION,
-                valid_from=now,
-                valid_until=valid_until,
-                note=f"Razorpay payment {body.payment_id}",
-            )
+        valid_until = await _grant(
+            db, order, plan, payment_id, now, note=f"Razorpay payment {payment_id}"
         )
         await db.commit()
     except Exception as exc:
         log.error("grant_entitlement_failed", error=str(exc))
         await db.rollback()
         raise
-
-    return VerifyPaymentOut(
-        success=True,
-        plan_id=order.plan_id,
-        status="active",
-        valid_until=valid_until,
-    )
+    return valid_until
 
 
 async def handle_webhook(
@@ -323,27 +364,24 @@ async def handle_webhook(
     sub_id = sub_entity.get("id")
     order_id = entity.get("order_id")
 
-    if event_type in ("payment.captured", "order.paid") and order_id:
+    payment_id = entity.get("id")
+    if event_type in ("payment.captured", "order.paid") and order_id and payment_id:
+        # The safety net for a student whose app closed between paying and
+        # confirming: Razorpay tells the server directly, and the plan is theirs.
         order = await db.scalar(
             select(PaymentOrder).where(PaymentOrder.razorpay_order_id == order_id)
         )
         if order and order.status != PaymentStatus.ACTIVE:
             plan = await db.get(Plan, order.plan_id)
             if plan:
-                now = datetime.now(UTC)
-                valid_until = now + _period_duration(plan.period)
-                order.status = PaymentStatus.ACTIVE
-                order.current_period_start = now
-                order.current_period_end = valid_until
-                entitlement = Entitlement(
-                    user_id=order.user_id,
-                    plan_id=plan.id,
-                    source=EntitlementSource.SUBSCRIPTION,
-                    valid_from=now,
-                    valid_until=valid_until,
-                    note=f"Webhook event {event_id}",
+                await _grant(
+                    db,
+                    order,
+                    plan,
+                    str(payment_id),
+                    datetime.now(UTC),
+                    note=f"Razorpay payment {payment_id} (webhook {event_id})",
                 )
-                db.add(entitlement)
 
     elif event_type in ("subscription.cancelled", "subscription.halted") and sub_id:
         sub_order = await db.scalar(

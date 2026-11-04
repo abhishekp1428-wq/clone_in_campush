@@ -7,8 +7,9 @@ import { PLANS } from "@/config/plans";
 import type { Plan, PlanId } from "@/types";
 
 // "Choose how you want to explore." — free is always a clear, easy path.
-// Paid plans can't be bought yet (payments come later), so choosing one says so
-// honestly and starts on Free; the server decides every student's plan.
+// Choosing a paid plan finishes onboarding and opens that plan's payment; the
+// student is on Free until the server has verified it, so walking away from the
+// payment costs them nothing. A plan that can't be bought yet says so.
 export function PlanScreen({ onChoose }: { onChoose: (plan: Plan) => void }) {
   const [selectedId, setSelectedId] = useState<PlanId | null>(null);
   const plan = PLANS.find((p) => p.id === selectedId);
@@ -48,14 +49,21 @@ export function PlanScreen({ onChoose }: { onChoose: (plan: Plan) => void }) {
                 {plan.id !== "free" && (
                   <div className="mb-3 flex items-center gap-2.5 rounded-2xl bg-primary/10 px-4 py-3 text-sm">
                     <ShieldCheck className="h-4 w-4 shrink-0 text-primary-ink" />
-                    <span>
-                      <span className="font-semibold">
-                        {plan.name} isn't available yet.
-                      </span>{" "}
-                      <span className="text-muted-foreground">
-                        Payments open soon. You'll start on Free, no card needed.
+                    {plan.purchasable === false ? (
+                      <span>
+                        <span className="font-semibold">{plan.name} isn't open yet.</span>{" "}
+                        <span className="text-muted-foreground">
+                          You'll start on Free. Crush is available now.
+                        </span>
                       </span>
-                    </span>
+                    ) : (
+                      <span>
+                        <span className="font-semibold">You'll pay on the next screen.</span>{" "}
+                        <span className="text-muted-foreground">
+                          Secured by Razorpay. Free stays yours if you change your mind.
+                        </span>
+                      </span>
+                    )}
                   </div>
                 )}
                 <button
@@ -63,7 +71,9 @@ export function PlanScreen({ onChoose }: { onChoose: (plan: Plan) => void }) {
                   onClick={() => onChoose(plan)}
                   className="w-full rounded-full bg-foreground py-4 text-sm font-semibold text-background transition hover:bg-foreground/90 tap"
                 >
-                  Start free
+                  {plan.id === "free" || plan.purchasable === false
+                    ? "Start free"
+                    : `Continue to ${plan.name} · ${plan.price}`}
                 </button>
               </motion.div>
             ) : (

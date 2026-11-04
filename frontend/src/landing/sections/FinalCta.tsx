@@ -3,6 +3,7 @@ import { useRef } from "react";
 import { ROUTES } from "@/app/routes";
 import { cn } from "@/lib/utils";
 import { CtaLink } from "../components/CtaLink";
+import { GetTheApp } from "../components/GetTheApp";
 import { Headline } from "../components/Headline";
 import { Magnetic } from "../components/Magnetic";
 import { Reveal } from "../components/Reveal";
@@ -57,8 +58,8 @@ export function FinalCta() {
             Log in
           </CtaLink>
         </Reveal>
-        <Reveal delay={0.55}>
-          <p className="mt-8 text-sm text-white/55">Opens right in your phone's browser.</p>
+        <Reveal delay={0.55} className="mt-8">
+          <GetTheApp onDark center fallback="Opens right in your phone's browser." />
         </Reveal>
       </div>
     </section>

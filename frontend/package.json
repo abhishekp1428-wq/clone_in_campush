@@ -16,6 +16,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "android:sync": "node scripts/android.mjs sync",
+    "android:build": "node scripts/android.mjs build",
     "api:types": "openapi-typescript ../backend/openapi/openapi.json -o src/services/api/schema.gen.ts"
   },
   "dependencies": {

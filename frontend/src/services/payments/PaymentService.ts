@@ -34,7 +34,7 @@ export interface Subscription {
 }
 
 /**
- * Buying and holding Crush+.
+ * Buying and holding a paid plan.
  *
  * Nothing here decides whether the student has paid. The browser opens
  * Checkout and hands what it gets back to the server, which verifies the
@@ -47,6 +47,4 @@ export interface PaymentService {
   /** Hands Checkout's answer to the server; resolves with the plan now held. */
   confirm(result: CheckoutResult): Promise<Subscription>;
   current(signal?: AbortSignal): Promise<Subscription>;
-  /** Stops it renewing; the plan stays until the period ends. */
-  cancel(): Promise<Subscription>;
 }

@@ -31,6 +31,7 @@ import type {
   OnboardingMultiSelectField,
   OnboardingPromptField,
   OnboardingStepKey,
+  Plan,
   Prompt,
 } from "@/types";
 
@@ -335,9 +336,12 @@ export default function Onboarding() {
 
   // Discover plays the "You're all set" arrival, so go straight there.
   // Plans can't be bought yet: every choice starts on the plan the server gives (Free).
-  const finishWithPlan = () => {
+  const finishWithPlan = (plan: Plan) => {
     finishPlanStep();
-    navigate(ROUTES.discover, { replace: true });
+    // A paid plan they can buy goes straight to paying for it; anything else
+    // starts them on Free in Discover.
+    const buying = plan.id !== "free" && plan.purchasable !== false;
+    navigate(buying ? `${ROUTES.plan}?plan=${plan.id}` : ROUTES.discover, { replace: true });
   };
 
   const editSection = (key: OnboardingStepKey) => {

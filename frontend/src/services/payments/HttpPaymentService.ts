@@ -70,11 +70,4 @@ export class HttpPaymentService implements PaymentService {
     const dto = await api.get<Schemas["SubscriptionOut"]>("/v1/payments/subscription", { signal });
     return toSubscription(dto);
   }
-
-  async cancel(): Promise<Subscription> {
-    await api.post<Schemas["CancelSubscriptionOut"]>("/v1/payments/subscription/cancel");
-    // The server decides what "cancelled" leaves the student holding until the
-    // period ends, so the new state is read back rather than assumed.
-    return this.current();
-  }
 }

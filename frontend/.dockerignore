@@ -11,6 +11,11 @@ dist
 .env
 .env.*
 
+# The native Android project and the shell scripts/android.mjs writes: the web
+# image never uses them, and Gradle's build output alone runs to megabytes.
+android
+native-shell
+
 # Test output, not input.
 test-results
 playwright-report

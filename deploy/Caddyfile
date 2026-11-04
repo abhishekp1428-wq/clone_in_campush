@@ -42,6 +42,20 @@
 		reverse_proxy api:8000
 	}
 
+	# The Android app, published by copying the signed APK to
+	# deploy/downloads/campus-crush.apk on the server (DEPLOY_ORACLE.md, "The
+	# Android app"). No SPA fallback here on purpose: a missing file is a 404,
+	# which is how the web app knows not to offer a download that isn't there.
+	handle /downloads/* {
+		root * /srv
+		header /downloads/*.apk {
+			Content-Type application/vnd.android.package-archive
+			# A new version replaces the file under the same name.
+			Cache-Control no-cache
+		}
+		file_server
+	}
+
 	# Everything else is the web app's own files, built by the `web` service in
 	# docker-compose.prod.yml. The app routes in the browser, so a path that is
 	# not a file is still index.html — without try_files, every deep link and
