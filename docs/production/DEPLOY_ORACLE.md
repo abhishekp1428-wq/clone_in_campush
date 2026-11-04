@@ -453,6 +453,20 @@ with the outcome.
 
 ## 10. Clone and configure **(shell)**
 
+**If the repository is private**, give the server its own read-only key, so your
+personal GitHub login never goes on it:
+
+```bash
+ssh-keygen -q -t ed25519 -f ~/.ssh/github_deploy -N "" -C campus-crush-server
+printf 'Host github.com\n  IdentityFile ~/.ssh/github_deploy\n  IdentitiesOnly yes\n' >> ~/.ssh/config
+ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts
+cat ~/.ssh/github_deploy.pub
+```
+
+On GitHub, open the repository's **Settings → Deploy keys → Add deploy key**, paste
+that public key, and leave **Allow write access** off. Then clone over SSH:
+`git clone git@github.com:OWNER/REPO.git /opt/campus-crush`.
+
 ```bash
 sudo mkdir -p /opt/campus-crush
 sudo chown "$USER":"$USER" /opt/campus-crush
