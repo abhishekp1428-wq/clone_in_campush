@@ -169,17 +169,29 @@ about either firewall.
 
 One record, because one name serves everything.
 
-- **Your own domain:** an **A record** at your registrar pointing
-  `campuscrush.yourdomain.com` (or the bare domain) at the instance's public IP.
-- **No domain yet:** create a free hostname at <https://www.duckdns.org>, set
-  its IP to the instance's, and use `yourname.duckdns.org`.
+**First, make the instance's IP permanent.** Oracle gives a new instance an
+*ephemeral* public IP, which changes if the instance is ever stopped and
+started. DuckDNS would then point at someone else's machine and Caddy's
+certificate would stop matching. In the console: Networking → **IP Management**
+→ find the instance's public IP → **Edit** → change it from Ephemeral to
+**Reserved**. A reserved IP attached to a running instance is free.
 
-Whichever you choose, that exact hostname is `SITE_DOMAIN` in `deploy/.env`.
-Confirm it resolves before step 11 — a failed certificate attempt counts
-against Let's Encrypt's rate limit:
+**Then the hostname:**
+
+- **DuckDNS (free, no purchase).** Sign in at <https://www.duckdns.org> with
+  GitHub or Google, choose a subdomain — `campuscrush`, say — and set its
+  **current ip** to the reserved IP. Your hostname is
+  `campuscrush.duckdns.org`. No updater daemon is needed, because the IP is now
+  reserved and will not change.
+- **Your own domain**, if you have one: an **A record** at your registrar
+  pointing `campuscrush.yourdomain.com` at the same IP.
+
+That exact hostname is `SITE_DOMAIN` in `deploy/.env`, and `https://` plus it is
+`CORS_ALLOWED_ORIGINS`. Confirm it resolves before step 11 — a failed
+certificate attempt counts against Let's Encrypt's rate limit:
 
 ```bash
-dig +short campuscrush.yourdomain.com
+dig +short campuscrush.duckdns.org
 ```
 
 ## 6. Install Docker on the instance **(shell)**
@@ -327,7 +339,7 @@ accept the app's origin. Use exactly the origins in `CORS_ALLOWED_ORIGINS`:
 ```json
 [
   {
-    "AllowedOrigins": ["https://campuscrush.yourdomain.com"],
+    "AllowedOrigins": ["https://campuscrush.duckdns.org"],
     "AllowedMethods": ["POST", "GET"],
     "AllowedHeaders": ["*"],
     "MaxAgeSeconds": 600
@@ -434,7 +446,7 @@ Run these from your laptop, not the instance — that is the only way to test
 both firewalls.
 
 ```bash
-SITE=campuscrush.yourdomain.com   # your SITE_DOMAIN
+SITE=campuscrush.duckdns.org   # your SITE_DOMAIN
 
 # The web app itself: index.html over TLS
 curl -sI "https://$SITE/" | head -1
@@ -552,24 +564,23 @@ This build is 50 files totalling 5.4 MB, against limits of 20,000 files and
    URL from that same variable (`realtimeUrl()` in
    `src/services/realtime/RealtimeClient.ts`), so the API calls and the socket
    both go to Caddy, which does proxy upgrades — step 12 proves it with a `101`.
-3. Pages does not read `vercel.json`, so give it its own SPA fallback: a file
-   `frontend/public/_redirects` containing `/* /index.html 200`. Vite copies
-   `public/` into `dist/`, and the same file works on Netlify.
+3. Give Pages an SPA fallback of its own: a file `frontend/public/_redirects`
+   containing `/* /index.html 200`. Vite copies `public/` into `dist/`, and the
+   same file works on Netlify. (Caddy does this with `try_files`, which is why
+   there is no such file today.)
 4. Set `SITE_DOMAIN=api.yourdomain.com` and
    `CORS_ALLOWED_ORIGINS=https://app.yourdomain.com` in `deploy/.env`, change
-   the bucket CORS rule from step 8 to that same origin, and restart.
+   the bucket CORS rule from step 8 to that same origin, and restart. Caddy's
+   static handler then simply stops being used.
 
 An origin missing from `CORS_ALLOWED_ORIGINS` does not break browsing — it
 refuses every POST, which reads as "You can't do that" when someone signs out.
 That exact failure is written up in `docs/OPEN_ITEMS.md` item 3.
 
-`frontend/vercel.json` stays in the repository so Vercel still works if you ever
-take a Pro plan. Cloudflare Pages simply ignores it.
-
-**Preview deployments cannot sign in**, on either provider. Each gets its own
-hostname, which is neither in `CORS_ALLOWED_ORIGINS` nor same-site to the
-cookie, so browsing works and every write answers 403. Treat them as build
-checks, and test signed-in behaviour locally and on production.
+**Preview deployments cannot sign in.** Each gets its own hostname, which is
+neither in `CORS_ALLOWED_ORIGINS` nor same-site to the cookie, so browsing
+works and every write answers 403. Treat them as build checks, and test
+signed-in behaviour locally and on production.
 
 ## 15. Routine operations **(shell)**
 

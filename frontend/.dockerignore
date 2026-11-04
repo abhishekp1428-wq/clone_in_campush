@@ -4,3 +4,17 @@ dist
 .github
 *.log
 .DS_Store
+
+# Vite reads .env and .env.* at build time, so a developer's local override
+# would be baked into the production bundle — VITE_API_ORIGIN pointing at
+# localhost, for instance. The deployment passes what it needs as build args.
+.env
+.env.*
+
+# Test output, not input.
+test-results
+playwright-report
+
+# e2e/ and playwright.config.ts are deliberately NOT ignored: `npm run build`
+# runs `tsc -b`, which builds tsconfig.e2e.json, and that fails if they are
+# missing.
