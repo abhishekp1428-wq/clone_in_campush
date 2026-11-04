@@ -11,20 +11,34 @@ marked **(console)**.
 
 ## The shape of it
 
+One origin serves everything. The web app and the API share a domain, so the
+session cookie is first-party.
+
 ```
-            Vercel                      Oracle Cloud (Mumbai or Hyderabad)
-  ┌────────────────────────┐    ┌──────────────────────────────────────────┐
-  │ app.yourdomain.com     │    │ VM.Standard.A1.Flex — 2 OCPU / 12 GB     │
-  │ the React build        │    │                                          │
-  └───────────┬────────────┘    │  caddy   :80 :443  TLS, the only ports   │
-              │ https + wss     │    │                                     │
-              └────────────────▶│  api     :8000     FastAPI + uvicorn     │
-                                │    ├── postgres    private network only  │
-                                │    └── valkey      private network only  │
-                                └──────────────────────────────────────────┘
-                                             │
-             AWS (SES, Rekognition, S3) ◀────┘      Razorpay ◀── webhook
+                       Oracle Cloud (Mumbai or Hyderabad)
+     ┌──────────────────────────────────────────────────────────────┐
+     │ VM.Standard.A1.Flex — 2 OCPU / 12 GB, Always Free            │
+     │                                                              │
+ ───▶│ caddy  :80 :443   TLS. The only published ports.             │
+https│   ├── /            the React build, from the `web` volume    │
+ wss │   ├── /v1/*    ──▶ api   :8000   FastAPI + uvicorn           │
+     │   └── /health/* ──▶                 ├── postgres   private   │
+     │                                     └── valkey     private   │
+     └──────────────────────────────────────────────────────────────┘
+                   │                            │
+   AWS (SES, Rekognition, S3) ◀─────────────────┘    Razorpay ◀── webhook
 ```
+
+**Why one origin rather than a CDN for the frontend.** Safari has blocked
+third-party cookies by default since 2020. A web app on a different registrable
+domain from the API — `something.pages.dev` or `something.vercel.app` talking
+to `api.yourdomain.com` — needs `SameSite=none`, and that cookie is a
+third-party cookie: students on iPhones would not stay signed in, while it
+worked perfectly on your laptop. Serving both from one name removes the
+question, needs no purchased domain to start, and costs nothing.
+
+Moving the frontend to a CDN later is a supported change rather than a rewrite.
+Step 14 covers it.
 
 PostgreSQL and Valkey are containers on the host's own Docker network with no
 published ports. That is what `BACKING_SERVICES=private` asserts, and the API
@@ -54,18 +68,21 @@ have individually verified. Every student's sign-in code would be rejected and
 the app would look broken for no visible reason. Request production access for
 the `ap-south-1` region; approval can take 24 hours.
 
-### 3. A domain you control
+### 3. A hostname that resolves to the instance
 
 Caddy gets its TLS certificate from Let's Encrypt, which requires DNS to point
 at the instance **before** the first start. Let's Encrypt rate-limits failed
-attempts, so getting this in place early is worth it.
+attempts, so get this in place early.
 
-A domain is also what makes the session cookie work. `app.yourdomain.com`
-calling `api.yourdomain.com` is *same-site* (one registrable domain), so the
-default `SESSION_COOKIE_SAMESITE=lax` applies. A frontend left on
-`something.vercel.app` talking to your own API domain is *cross-site*: it needs
-`SameSite=none`, and that cookie is a third-party cookie, which Safari blocks
-today and Chrome is phasing out. Put both on your own domain.
+**You do not need to buy a domain to launch.** A free dynamic-DNS hostname
+(DuckDNS and similar) pointed at the instance's IP is enough: Caddy will get a
+certificate for it over HTTP-01, and because the web app and the API share that
+one name, the session cookie is first-party and works in every browser.
+
+Buy a real domain when you want one — Cloudflare Registrar sells at cost,
+around $10–11 a year for a `.com`, renewals at the same price. Changing over is
+`SITE_DOMAIN` in `deploy/.env`, the CORS origin beside it, and the bucket's CORS
+rule from step 8. Nothing in the code refers to the name.
 
 ---
 
@@ -150,13 +167,19 @@ about either firewall.
 
 ## 5. DNS **(console)**
 
-At your registrar, an **A record**: `api.yourdomain.com` → the instance's
-public IP. Point the app's own name at Vercel per step 14.
+One record, because one name serves everything.
 
-Confirm it has propagated before step 11:
+- **Your own domain:** an **A record** at your registrar pointing
+  `campuscrush.yourdomain.com` (or the bare domain) at the instance's public IP.
+- **No domain yet:** create a free hostname at <https://www.duckdns.org>, set
+  its IP to the instance's, and use `yourname.duckdns.org`.
+
+Whichever you choose, that exact hostname is `SITE_DOMAIN` in `deploy/.env`.
+Confirm it resolves before step 11 — a failed certificate attempt counts
+against Let's Encrypt's rate limit:
 
 ```bash
-dig +short api.yourdomain.com
+dig +short campuscrush.yourdomain.com
 ```
 
 ## 6. Install Docker on the instance **(shell)**
@@ -304,13 +327,18 @@ accept the app's origin. Use exactly the origins in `CORS_ALLOWED_ORIGINS`:
 ```json
 [
   {
-    "AllowedOrigins": ["https://app.yourdomain.com"],
+    "AllowedOrigins": ["https://campuscrush.yourdomain.com"],
     "AllowedMethods": ["POST", "GET"],
     "AllowedHeaders": ["*"],
     "MaxAgeSeconds": 600
   }
 ]
 ```
+
+That origin is `https://` plus your `SITE_DOMAIN` — the same value as
+`CORS_ALLOWED_ORIGINS`. Photos are uploaded by the browser straight to S3, so
+if this does not match, uploads fail with a CORS error while everything else
+works.
 
 **Lifecycle** — an upload that was never processed should not be kept:
 
@@ -406,29 +434,41 @@ Run these from your laptop, not the instance — that is the only way to test
 both firewalls.
 
 ```bash
-# TLS and liveness
-curl -i https://api.yourdomain.com/health/live
+SITE=campuscrush.yourdomain.com   # your SITE_DOMAIN
 
-# Dependencies
-curl -s https://api.yourdomain.com/health/ready
+# The web app itself: index.html over TLS
+curl -sI "https://$SITE/" | head -1
+
+# A deep link must ALSO return the app, not a 404. This is the one that
+# catches a missing SPA fallback.
+curl -s -o /dev/null -w '%{http_code}\n' "https://$SITE/discover"   # 200
+
+# The API behind the same origin
+curl -s "https://$SITE/health/ready"
 # {"status":"ready","checks":{"database":"ok","redis":"ok"}}
 
 # http must redirect to https
-curl -sI http://api.yourdomain.com/health/live | head -1
+curl -sI "http://$SITE/" | head -1
+
+# Hashed assets must come back cacheable
+asset=$(curl -s "https://$SITE/" | grep -o 'assets/index-[^"]*\.js' | head -1)
+curl -sI "https://$SITE/$asset" | grep -i cache-control
+# cache-control: public, max-age=31536000, immutable
 
 # The database must NOT be reachable from the internet.
 # Both must print "refused" (this form works in Git Bash on Windows, where
 # there is no nc).
 for p in 5432 6379; do
-  (echo > /dev/tcp/api.yourdomain.com/$p) 2>/dev/null \
+  (echo > /dev/tcp/"$SITE"/$p) 2>/dev/null \
     && echo "$p OPEN — stop and fix this" || echo "$p refused"
 done
 
 # The WebSocket must upgrade (101)
 curl -i -N -H "Connection: Upgrade" -H "Upgrade: websocket" \
-     -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" \
-     -H "Origin: https://app.yourdomain.com" \
-     https://api.yourdomain.com/v1/realtime | head -1
+     -H "Sec-WebSocket-Version: 13" \
+     -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" \
+     -H "Origin: https://$SITE" \
+     "https://$SITE/v1/realtime" | head -1
 ```
 
 The WebSocket closes immediately without a session cookie — that is correct.
@@ -477,67 +517,59 @@ curl -s https://api.yourdomain.com/health/ready
 A backup you have never restored is a guess. Put a reminder in your calendar to
 repeat this every few months.
 
-## 14. The web app on Vercel **(console)**
+## 14. The web app is already running — and moving it to a CDN later
 
-Import the repository and **set Root Directory to `frontend`**. This is not a
-convenience: `frontend/vercel.json` is only read when it sits at the root
-Vercel builds from. Miss it and the build still succeeds, the home page still
-loads, and every deep link 404s — open `/discover` directly, or press reload
-anywhere but `/`, and the deploy looks broken.
+Step 11 published it. The `web` service builds the React app with the
+frontend's own Dockerfile and leaves it in a volume; Caddy serves that at `/`
+and proxies `/v1/*` and `/health/*` to the API. There is nothing else to deploy
+and nothing to configure — `VITE_API_ORIGIN` stays empty, so the bundle calls
+`/v1` on whatever host served it.
 
-Vercel then picks up `frontend/vercel.json`, which is committed:
+That is the arrangement to launch on: no second provider, no purchased domain,
+and a first-party session cookie in every browser.
 
-| Setting | Why |
-|---|---|
-| `rewrites: /(.*) → /index.html` | The app routes in the browser (`BrowserRouter`). Vercel serves a real file if one matches and only then rewrites, so assets and fonts are untouched — this catches `/discover`, `/duo/…/chat` and the rest. **This is the one that matters.** |
-| `buildCommand` / `outputDirectory` | Stated rather than detected, so a Vercel change of defaults cannot alter the build. |
-| `Cache-Control` on `/assets/(.*)` | Vite fingerprints those filenames, so they are safe to cache forever. Everything else, `index.html` included, keeps Vercel's revalidating default — an `index.html` cached past a deploy would point at asset hashes that no longer exist. |
-| `nosniff`, `DENY`, `Referrer-Policy`, HSTS | The API sets its own headers (`app/core/middleware.py`); these cover the HTML and assets Vercel serves, which the API never sees. |
+### Later: the frontend on a CDN
 
-There is deliberately **no Content-Security-Policy**. A correct one here has to
-allow the liveness camera component, Google Identity, the S3 photo origin and
-framer-motion's inline styles; a wrong one breaks sign-up in a way that only
-shows on a real device. It belongs in a change of its own, tested on hardware.
+Worth doing when students are far from Mumbai, or the box's bandwidth starts to
+matter. It is a configuration change, not a rewrite.
 
-Under **Settings → Node.js Version**, choose **22.x**. `package.json` asks for
-`>=20.19.0`, which Vercel is free to satisfy with whatever it likes; naming the
-major means a Vercel default changing cannot move your build.
+**Use Cloudflare Pages rather than Vercel's free plan.** Vercel's Hobby plan is
+limited to non-commercial use, and taking payment from visitors is on their list
+of what that excludes — Crush and Crush+ are exactly that, and their terms let
+them disable a Hobby deployment with or without notice. Cloudflare Pages permits
+commercial use, does not meter static bandwidth, and allows 500 builds a month.
+This build is 50 files totalling 5.4 MB, against limits of 20,000 files and
+25 MiB each.
 
-Set **`VITE_API_ORIGIN=https://api.yourdomain.com`**.
+1. Serve the app from `app.yourdomain.com` and the API from
+   `api.yourdomain.com` — **both under one registrable domain**, which keeps
+   them same-site so `SESSION_COOKIE_SAMESITE` stays `lax`. A bare
+   `*.pages.dev` would make the session a third-party cookie, and iPhones would
+   not stay signed in.
+2. In Cloudflare Pages: root directory `frontend`, build command
+   `npm run build`, output `dist`, and
+   `VITE_API_ORIGIN=https://api.yourdomain.com`. The app builds its WebSocket
+   URL from that same variable (`realtimeUrl()` in
+   `src/services/realtime/RealtimeClient.ts`), so the API calls and the socket
+   both go to Caddy, which does proxy upgrades — step 12 proves it with a `101`.
+3. Pages does not read `vercel.json`, so give it its own SPA fallback: a file
+   `frontend/public/_redirects` containing `/* /index.html 200`. Vite copies
+   `public/` into `dist/`, and the same file works on Netlify.
+4. Set `SITE_DOMAIN=api.yourdomain.com` and
+   `CORS_ALLOWED_ORIGINS=https://app.yourdomain.com` in `deploy/.env`, change
+   the bucket CORS rule from step 8 to that same origin, and restart.
 
-The tempting alternative is to leave it empty and add a `vercel.json` rewrite
-sending `/v1/*` to the API, which would keep everything same-origin. Don't.
-The HTTP calls would work, but **proxying a WebSocket upgrade through a Vercel
-rewrite is not something Vercel documents or guarantees** — their edge network
-generally terminates WebSocket connections at the load balancer, and reports of
-rewrites carrying upgrades are inconsistent and version-dependent. If it fails
-you do not get an error you would notice: chat, games and Duo rooms simply stop
-updating while the rest of the app looks fine.
+An origin missing from `CORS_ALLOWED_ORIGINS` does not break browsing — it
+refuses every POST, which reads as "You can't do that" when someone signs out.
+That exact failure is written up in `docs/OPEN_ITEMS.md` item 3.
 
-Pointing `VITE_API_ORIGIN` at the API directly avoids the question entirely.
-The app builds its socket URL from that same variable (`realtimeUrl()` in
-`src/services/realtime/RealtimeClient.ts`), so both the API calls and the
-WebSocket go straight to Caddy, which does proxy upgrades — step 12 verifies
-it with a `101`.
+`frontend/vercel.json` stays in the repository so Vercel still works if you ever
+take a Pro plan. Cloudflare Pages simply ignores it.
 
-Add your own domain (`app.yourdomain.com`) in Vercel, then make sure
-`CORS_ALLOWED_ORIGINS` in `deploy/.env` lists that exact origin and restart the
-API. An origin missing from that list does not break browsing — it refuses
-every POST, which shows up as "You can't do that" when someone tries to sign
-out. That exact failure is written up in `docs/OPEN_ITEMS.md` item 3.
-
-Keep `SESSION_COOKIE_SAMESITE=lax` as long as the app and the API share a
-registrable domain. Only if they do not must it become `none`, with the
-third-party-cookie problems described at the top.
-
-**Preview deployments will not be able to sign in**, and that is worth knowing
-before it confuses someone. Every pull request gets its own URL
-(`campus-crush-<hash>.vercel.app`), which is not in `CORS_ALLOWED_ORIGINS` and
-is cross-site to your cookie domain, so browsing works and every write answers
-403. Either add each preview origin you actually want to use and set
-`SESSION_COOKIE_SAMESITE=none`, or treat previews as build checks only and test
-signed-in behaviour on production and locally. Scope `VITE_API_ORIGIN` to the
-Production environment so a preview cannot quietly write to the real database.
+**Preview deployments cannot sign in**, on either provider. Each gets its own
+hostname, which is neither in `CORS_ALLOWED_ORIGINS` nor same-site to the
+cookie, so browsing works and every write answers 403. Treat them as build
+checks, and test signed-in behaviour locally and on production.
 
 ## 15. Routine operations **(shell)**
 
@@ -564,8 +596,10 @@ docker compose -f docker-compose.prod.yml restart api
 df -h && docker system df
 ```
 
-Migrations run automatically on every start, so a deploy that adds one needs
-nothing extra. Because migrations run in the entrypoint, do not scale the API
+That one `up -d --build` rebuilds both halves: the API image and the web app,
+which the `web` service republishes into the volume Caddy serves. Migrations
+run automatically on every start, so a deploy that adds one needs nothing
+extra. Because migrations run in the entrypoint, do not scale the API
 to more than one replica without changing that — two containers running
 `alembic upgrade head` at once will race.
 

@@ -125,6 +125,31 @@ services:
     networks:
       internal:
 
+  # Builds the web app and exits. Caddy serves what it leaves in the volume, so
+  # the host needs nothing but Docker — no Node, no toolchain. It uses the
+  # `build` stage of the frontend's existing Dockerfile rather than a second
+  # copy of the build steps.
+  #
+  # VITE_API_ORIGIN is deliberately not set: the app and the API share one
+  # origin here, so the bundle calls /v1 on whatever host served it.
+  web:
+    build:
+      context: ../frontend
+      target: build
+    # Copied over, not replaced. Asset filenames carry their content hash, so
+    # an old one left behind is harmless — and it means a browser still holding
+    # the previous index.html can finish loading instead of breaking mid-deploy.
+    # `docker volume rm campus-crush-prod_web` clears the accumulation.
+    command: sh -c "cp -a /app/dist/. /srv/web/ && echo 'web app published'"
+    volumes:
+      - web:/srv/web
+    restart: "no"
+    logging: *logging
+    # It only copies files into the volume — npm ran at build time — but naming
+    # the network keeps Compose from creating a second one just for this.
+    networks:
+      internal:
+
   caddy:
     image: caddy:2.10-alpine
     restart: unless-stopped
@@ -132,9 +157,10 @@ services:
       - "80:80"
       - "443:443"
     environment:
-      API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN in deploy/.env}
+      SITE_DOMAIN: ${SITE_DOMAIN:?set SITE_DOMAIN in deploy/.env}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - web:/srv/web:ro
       # The issued certificates and the ACME account key. Losing this volume
       # means re-issuing, and Let's Encrypt rate-limits that.
       - caddy-data:/data
@@ -142,6 +168,8 @@ services:
     depends_on:
       api:
         condition: service_started
+      web:
+        condition: service_completed_successfully
     logging: *logging
     networks:
       internal:
@@ -170,3 +198,5 @@ volumes:
   valkey-data:
   caddy-data:
   caddy-config:
+  # The built web app, written by `web` and served by Caddy.
+  web:

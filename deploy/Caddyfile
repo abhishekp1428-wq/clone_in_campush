@@ -1,15 +1,23 @@
-# TLS and the public entrance for the API. Caddy obtains and renews the
+# TLS and the public entrance for the whole app. Caddy obtains and renews the
 # certificate from Let's Encrypt by itself, so no private key is ever kept in
 # the repository or in the environment file.
 #
+# One origin serves both the web app and the API, deliberately. The session
+# cookie is then first-party, which is the only arrangement that works in every
+# browser: Safari has blocked third-party cookies by default since 2020, so a
+# frontend on a different registrable domain cannot keep students signed in on
+# an iPhone. It also means CORS has one entry and no preflight on same-origin
+# requests.
+#
+# Moving the web app to a CDN later is a supported change, not a rewrite: serve
+# it from app.yourdomain.com with the API on api.yourdomain.com — still one
+# registrable domain, so the cookie stays first-party — and set VITE_API_ORIGIN
+# at build time. The static handler below simply stops being used.
+#
 # This is the only container that publishes a port. PostgreSQL, Valkey and the
 # API are reachable on the internal Docker network and nowhere else.
-#
-# Security headers (HSTS, CSP, X-Frame-Options, …) are set by the application
-# in app/core/middleware.py and are deliberately not repeated here: two places
-# setting the same header is how they end up disagreeing.
 
-{$API_DOMAIN} {
+{$SITE_DOMAIN} {
 	encode zstd gzip
 
 	# Discard whatever the client claims about its own address, before the
@@ -22,12 +30,45 @@
 	# only as honest as that header, so it is worth not having to reason about.
 	request_header -X-Forwarded-For
 
-	# GET /v1/realtime is a WebSocket. It needs no configuration: Caddy passes
-	# the upgrade through, and sets no read or write timeout on a proxied
-	# connection, so a socket that sits idle between events is not cut. The app
-	# decides when to close one (IDLE_TIMEOUT_SECONDS in
+	# The API. /v1/realtime is a WebSocket and needs no configuration: Caddy
+	# passes the upgrade through, and sets no read or write timeout on a
+	# proxied connection, so a socket that sits idle between events is not cut.
+	# The app decides when to close one (IDLE_TIMEOUT_SECONDS in
 	# app/modules/realtime/gateway.py).
-	reverse_proxy api:8000
+	handle /v1/* {
+		reverse_proxy api:8000
+	}
+	handle /health/* {
+		reverse_proxy api:8000
+	}
+
+	# Everything else is the web app's own files, built by the `web` service in
+	# docker-compose.prod.yml. The app routes in the browser, so a path that is
+	# not a file is still index.html — without try_files, every deep link and
+	# every reload away from "/" would be a 404.
+	handle {
+		root * /srv/web
+
+		# The API sets these on its own responses (app/core/middleware.py).
+		# These cover the HTML and assets Caddy serves, which it never sees.
+		# Deliberately no Content-Security-Policy: a correct one has to allow
+		# the liveness camera component, Google Identity, the photo bucket and
+		# framer-motion's inline styles, and a wrong one breaks sign-up in a
+		# way that only shows on a real phone.
+		header {
+			X-Content-Type-Options nosniff
+			X-Frame-Options DENY
+			Referrer-Policy strict-origin-when-cross-origin
+			Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		}
+		# Vite fingerprints these filenames, so they are safe to keep forever.
+		# index.html is not listed: one cached past a deploy would ask for
+		# asset names that no longer exist.
+		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+
+		try_files {path} /index.html
+		file_server
+	}
 
 	log {
 		output stdout
