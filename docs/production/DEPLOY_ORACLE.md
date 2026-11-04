@@ -158,9 +158,19 @@ the public subnet's Security List → Add Ingress Rules:
 **b. The instance's own firewall.** Oracle's Ubuntu images ship an iptables
 ruleset that accepts SSH and little else:
 
+The new rules must go **above** the `REJECT` rule, or they do nothing, and its
+position varies between images. Find its number first:
+
 ```bash
-sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
-sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
+sudo iptables -L INPUT --line-numbers -n
+```
+
+Then insert at that number. On the Ubuntu 24.04 image used here `REJECT` was
+line 5:
+
+```bash
+sudo iptables -I INPUT 5 -m state --state NEW -p tcp --dport 443 -j ACCEPT
+sudo iptables -I INPUT 5 -m state --state NEW -p tcp --dport 80 -j ACCEPT
 sudo netfilter-persistent save
 ```
 
@@ -176,11 +186,21 @@ about either firewall.
 One record, because one name serves everything.
 
 **First, make the instance's IP permanent.** Oracle gives a new instance an
-*ephemeral* public IP, which changes if the instance is ever stopped and
-started. DuckDNS would then point at someone else's machine and Caddy's
-certificate would stop matching. In the console: Networking → **IP Management**
-→ find the instance's public IP → **Edit** → change it from Ephemeral to
-**Reserved**. A reserved IP attached to a running instance is free.
+*ephemeral* public IP. It survives a stop and start, but it's deleted if the
+instance is ever terminated or rebuilt, and DuckDNS would then point at someone
+else's machine. A *reserved* IP stays yours until you delete it.
+
+Oracle can't convert one into the other, so the address changes: do this before
+you set up DNS. On the instance, go to **Networking** → **Attached VNICs** → the
+VNIC → **IP administration** → **⋯** → **Edit**:
+
+1. Set **Public IP type** to **No public IP** and click **Update**. This deletes
+   the ephemeral address.
+2. Open **Edit** again, choose **Reserved public IP**, create a new one, and
+   click **Update**.
+
+Don't use **Reserve IPv4 address** in that menu: it reserves the private address.
+A reserved IP attached to a running instance is free.
 
 **Then the hostname:**
 
