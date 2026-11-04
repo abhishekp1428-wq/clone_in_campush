@@ -127,15 +127,15 @@ services:
 
   # Builds the web app and exits. Caddy serves what it leaves in the volume, so
   # the host needs nothing but Docker — no Node, no toolchain. It uses the
-  # `build` stage of the frontend's existing Dockerfile rather than a second
-  # copy of the build steps.
+  # `publish` stage of the frontend's Dockerfile: the finished files, without the
+  # 1.2 GB of Node and packages it took to make them.
   #
   # VITE_API_ORIGIN is deliberately not set: the app and the API share one
   # origin here, so the bundle calls /v1 on whatever host served it.
   web:
     build:
       context: ../frontend
-      target: build
+      target: publish
     # Copied over, not replaced. Asset filenames carry their content hash, so
     # an old one left behind is harmless — and it means a browser still holding
     # the previous index.html can finish loading instead of breaking mid-deploy.

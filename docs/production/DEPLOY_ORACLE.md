@@ -464,13 +464,29 @@ cat ~/.ssh/github_deploy.pub
 ```
 
 On GitHub, open the repository's **Settings → Deploy keys → Add deploy key**, paste
-that public key, and leave **Allow write access** off. Then clone over SSH:
-`git clone git@github.com:OWNER/REPO.git /opt/campus-crush`.
+that public key, and leave **Allow write access** off.
+
+**Download only what the server builds from.** The repository is about 120 MB, and
+110 MB of that is `launch-film`, which the server never reads. This takes no history
+and skips every folder the build doesn't use, leaving about 7 MB:
 
 ```bash
 sudo mkdir -p /opt/campus-crush
 sudo chown "$USER":"$USER" /opt/campus-crush
-git clone <your-repo-url> /opt/campus-crush
+git clone --filter=blob:none --depth=1 --single-branch --branch main --sparse \
+  git@github.com:OWNER/REPO.git /opt/campus-crush
+cd /opt/campus-crush
+git sparse-checkout set --no-cone \
+  '/.gitignore' '/.gitattributes' '/deploy/' \
+  '/backend/' '!/backend/tests/' '!/backend/openapi/' '!/backend/docker/' \
+              '!/backend/scripts/' '!/backend/docker-compose.yml' '!/backend/*.md' \
+  '/frontend/' '!/frontend/android/' '!/frontend/brand/' '!/frontend/scripts/' '!/frontend/*.md'
+```
+
+`git pull` works as usual after this. Keep `frontend/e2e`: the build type-checks it.
+Then configure it:
+
+```bash
 cd /opt/campus-crush/deploy
 
 cp .env.example .env

@@ -1,6 +1,6 @@
 # Builds the web app. There is deliberately no runtime stage: in production
 # Caddy serves the files directly — deploy/docker-compose.prod.yml runs this
-# image's `build` stage, copies /app/dist into a volume and exits — and local
+# image's `publish` stage, copies /app/dist into a volume and exits — and local
 # development uses the Vite dev server. Nothing serves the app from a container.
 FROM node:22-alpine AS build
 WORKDIR /app
@@ -14,3 +14,9 @@ COPY . ./
 # instead of shipping. It type-checks the e2e project too, which is why
 # .dockerignore keeps e2e/ in the build context.
 RUN npm run build
+
+# What the server keeps: the finished site and nothing else. Without this it would
+# hold 1.2 GB of Node and node_modules to publish about 4 MB of files. BusyBox is
+# here only for the `cp` the deployment runs.
+FROM busybox:1.37 AS publish
+COPY --from=build /app/dist /app/dist
