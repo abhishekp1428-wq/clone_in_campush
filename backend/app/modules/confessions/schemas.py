@@ -32,12 +32,6 @@ class ConfessionOut(ApiModel):
     username: str = "student"
 
 
-class ConfessionsListOut(ApiModel):
-    items: list[ConfessionOut]
-    cursor: str | None = None
-    has_more: bool = False
-
-
 class LoveResponse(ApiModel):
     loves: int
     loved_by_me: bool

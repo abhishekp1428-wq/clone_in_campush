@@ -199,7 +199,6 @@ export const CAMPUS_LOCATIONS = [
   "Day scholar",
   "Off-campus flat",
 ] as const;
-export type CampusLocation = (typeof CAMPUS_LOCATIONS)[number];
 
 interface IntentCopy {
   label: string;
@@ -381,7 +380,6 @@ export const ONBOARDING_INTERESTS = [
   "Theatre",
   "Nature",
 ] as const;
-export type OnboardingInterest = (typeof ONBOARDING_INTERESTS)[number];
 
 export const ONBOARDING_VIBES = [
   "Calm",
@@ -397,7 +395,6 @@ export const ONBOARDING_VIBES = [
   "Chill",
   "Competitive",
 ] as const;
-export type OnboardingVibe = (typeof ONBOARDING_VIBES)[number];
 
 export const CAMPUS_RHYTHMS = [
   "Café & conversations",
@@ -409,7 +406,6 @@ export const CAMPUS_RHYTHMS = [
   "Hostel chill",
   "Always exploring",
 ] as const;
-export type CampusRhythm = (typeof CAMPUS_RHYTHMS)[number];
 
 export const HANGOUTS = [
   "Coffee & conversation",

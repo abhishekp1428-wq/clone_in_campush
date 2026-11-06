@@ -113,12 +113,6 @@ export type OnboardingPromptField = "prompt1";
 /** Only these phases are persisted, so a refresh resumes the questions. */
 export type OnboardingDraftPhase = "intro" | "question";
 
-export interface OnboardingDraft {
-  phase: OnboardingDraftPhase;
-  stepIndex: number;
-  data: OnboardingData;
-}
-
 /** What the profile preview card renders. */
 export interface ProfilePreviewModel {
   name: string;

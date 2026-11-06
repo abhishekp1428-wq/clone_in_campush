@@ -12,7 +12,6 @@ import { LandingFooter } from "./sections/LandingFooter";
 import { LandingNav } from "./sections/LandingNav";
 import { MomentsStory } from "./sections/MomentsStory";
 import { Plans } from "./sections/Plans";
-import { ProductScroll } from "./sections/ProductScroll";
 import { Safety } from "./sections/Safety";
 import { SharedStory } from "./sections/SharedStory";
 
@@ -67,17 +66,16 @@ export default function LandingPage({ preloadApp }: { preloadApp: () => Promise<
         {/* Heights measured at 390px and 1440px wide. */}
         {rest && (
           <>
-            <Later phone={960} wide={1050}>
+            <Later phone={1100} wide={985}>
               <CampusStory />
             </Later>
-            <ProductScroll />
-            <Later phone={1100} wide={930}>
+            <Later phone={670} wide={795}>
               <SharedStory />
             </Later>
-            <Later phone={1950} wide={1840}>
+            <Later phone={1450} wide={1050}>
               <DuoStory />
             </Later>
-            <Later phone={780} wide={670}>
+            <Later phone={355} wide={565}>
               <MomentsStory />
             </Later>
             <Later phone={1060} wide={1050}>

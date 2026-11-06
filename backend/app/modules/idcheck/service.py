@@ -51,11 +51,6 @@ def view(check: IdCardCheck | None) -> IdCheckOut:
     )
 
 
-async def is_verified(db: AsyncSession, user_id: uuid.UUID) -> bool:
-    check = await latest(db, user_id)
-    return check is not None and check.status is IdCheckStatus.APPROVED
-
-
 async def submit(
     db: AsyncSession,
     storage: ObjectStorage,

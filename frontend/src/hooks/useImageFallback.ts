@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FALLBACK_PHOTO } from "@/data/demoPhotos";
+import { FALLBACK_PHOTO } from "@/data/fallbackPhoto";
 
 /**
  * `src`/`onError` for an image that should show the local placeholder when it

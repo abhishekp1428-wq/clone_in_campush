@@ -1,13 +1,11 @@
-import { motion, useInView } from "framer-motion";
+import { motion } from "framer-motion";
 import { Lock, Sparkles, Users } from "lucide-react";
-import { useRef } from "react";
+import { ROOM_ICONS, ROOM_TONES } from "@/components/duo/icons";
+import { ROOMS } from "@/config/rooms";
 import { cn } from "@/lib/utils";
-import { PhoneFrame } from "../components/PhoneFrame";
+import type { DuoRoomId } from "@/types";
 import { SectionHeader } from "../components/SectionHeader";
-import { PARTNER } from "../data";
-import { DuoScreen } from "../screens/DuoScreen";
 import { ANCHOR, CONTAINER, EASE, GRAIN, IN_VIEW, SECTION_Y } from "../tokens";
-import { DuoRooms } from "./DuoRooms";
 
 const POINTS = [
   { icon: Lock, text: "Only the two of you are in it." },
@@ -15,7 +13,9 @@ const POINTS = [
   { icon: Sparkles, text: "What you do together is kept as a moment." },
 ] as const;
 
-/** "hey" gets crossed out for something better — the whole idea of Duo in two messages. */
+const ROOM_ORDER: readonly DuoRoomId[] = ["music", "movie", "games", "questions", "hangout", "campus"];
+
+/** "hey" gets crossed out for something better: the whole idea of Duo in two messages. */
 function BetterThanHey() {
   return (
     <motion.div
@@ -23,7 +23,7 @@ function BetterThanHey() {
       whileInView="on"
       viewport={IN_VIEW}
       className="mt-10 flex flex-col items-start gap-2.5"
-      aria-label={`Instead of “hey”: “${PARTNER.name}, pick a song for me?”`}
+      aria-label="Instead of “hey”: “Pick a song for me?”"
     >
       <span className="relative rounded-2xl rounded-bl-md bg-white/10 px-4 py-2 text-white/70">
         hey
@@ -40,17 +40,13 @@ function BetterThanHey() {
         }}
         className="rounded-2xl rounded-bl-md gradient-rose-deep px-4 py-2 font-medium text-white"
       >
-        {PARTNER.name}, pick a song for me?
+        Pick a song for me?
       </motion.span>
     </motion.div>
   );
 }
 
 export function DuoStory() {
-  const phoneRef = useRef<HTMLDivElement>(null);
-  // The Duo screen animates as it mounts, so mount it when it's seen.
-  const phoneSeen = useInView(phoneRef, { once: true, amount: 0.3 });
-
   return (
     <section
       id="duo"
@@ -64,15 +60,15 @@ export function DuoStory() {
       </div>
 
       <div className={CONTAINER}>
-        <div className="grid items-center gap-12 sm:gap-16 lg:grid-cols-[1.05fr_0.95fr]">
+        <div className="grid gap-12 sm:gap-16 lg:grid-cols-[1.05fr_0.95fr]">
+          <SectionHeader
+            surface="night"
+            title="A match shouldn't end at ‘hey.’"
+            titleId="duo-title"
+            lead="Once you match, you get your own Duo — a private space to talk, listen, watch, play, and do something together."
+          />
           <div>
-            <SectionHeader
-              surface="night"
-              title="A match shouldn't end at ‘hey.’"
-              titleId="duo-title"
-              lead="Once you match, you get your own Duo — a private space to talk, listen, watch, play, and do something together."
-            />
-            <ul className="mt-8 space-y-3.5">
+            <ul className="space-y-3.5">
               {POINTS.map(({ icon: Icon, text }, i) => (
                 <motion.li
                   key={text}
@@ -91,19 +87,6 @@ export function DuoStory() {
             </ul>
             <BetterThanHey />
           </div>
-
-          <div ref={phoneRef} className="mx-auto w-[min(74vw,18.5rem)] sm:w-[19.5rem]">
-            <motion.div
-              initial={{ opacity: 0, y: 40, rotate: 3 }}
-              whileInView={{ opacity: 1, y: 0, rotate: 0 }}
-              viewport={IN_VIEW}
-              transition={{ duration: 1, ease: EASE }}
-            >
-              <PhoneFrame label={`A Duo on Campus Crush: ${PARTNER.name} and you, what you share, and rooms to go into together.`}>
-                {phoneSeen ? <DuoScreen /> : <div className="duo-atmosphere h-full" />}
-              </PhoneFrame>
-            </motion.div>
-          </div>
         </div>
 
         <div className="mt-20 max-w-2xl sm:mt-24 lg:mt-32">
@@ -115,7 +98,30 @@ export function DuoStory() {
             keeping becomes a shared moment.
           </p>
         </div>
-        <DuoRooms />
+
+        <ul className="mt-10 grid gap-x-12 sm:grid-cols-2 lg:grid-cols-3">
+          {ROOM_ORDER.map((id, i) => {
+            const Icon = ROOM_ICONS[id];
+            return (
+              <motion.li
+                key={id}
+                initial={{ opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={IN_VIEW}
+                transition={{ duration: 0.6, ease: EASE, delay: (i % 3) * 0.08 }}
+                className="flex items-start gap-3.5 border-t border-white/15 py-5"
+              >
+                <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full", ROOM_TONES[id].chip)}>
+                  <Icon className="h-4 w-4" aria-hidden />
+                </span>
+                <span>
+                  <span className="block font-display text-[1.2rem] leading-tight">{ROOMS[id].title}</span>
+                  <span className="mt-1 block text-sm leading-relaxed text-white/65">{ROOMS[id].headline}</span>
+                </span>
+              </motion.li>
+            );
+          })}
+        </ul>
       </div>
     </section>
   );

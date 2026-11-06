@@ -49,16 +49,13 @@ on the page; it is designed for phones (360–430 px wide).
 - **Your profile:** 16 questions, saved on the server as you go (a refresh or
   another device resumes where you stopped). Photos upload to object storage
   and are processed there; you need two.
-- **Discover:** people from your campus, ordered by what you share. Locally,
-  Discover and Campus are empty until others exist: `python -m app.cli seed dev`
-  in `backend/` adds demo classmates with photos and a Campus post each (local
-  and development only).
+- **Discover:** people from your campus, ordered by what you share. It's empty
+  until others have joined, so sign up a second account to try it locally.
 - **Likes:** the Free plan has 7 likes a week; passing and browsing are free.
   The count is the server's. Paid plans can't be bought yet ("payments open
   soon"); an operator can grant one (`python -m app.cli plans grant`).
-- **Get a match:** demo students have already liked you, so like one in
-  Discover and the Match Moment opens → **Start your Duo**. Signed up after
-  seeding? Run `seed dev` again so they like you too.
+- **Get a match:** like each other from two accounts; the Match Moment opens →
+  **Start your Duo**.
 - **Log out and back in:** Profile → Settings → **Log out**. **Log in** takes
   your college email and a code; your profile, likes and matches come back on
   any device. What happened inside a Duo stays on the device it happened on.

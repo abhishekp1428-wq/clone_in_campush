@@ -38,55 +38,6 @@ async def _should_notify(db: AsyncSession, user_id: uuid.UUID, kind: Notificatio
             return settings.notify_moments
 
 
-async def deliver_notification(
-    db: AsyncSession,
-    user_id: uuid.UUID,
-    kind: NotificationKind,
-    source_id: str,
-    title: str,
-    body: str,
-) -> Notification | None:
-    """Delivers or collapses an in-app notification if preferences allow it."""
-    if not await _should_notify(db, user_id, kind):
-        return None
-
-    # Check for an existing unread notification of the same kind and source
-    existing = await db.scalar(
-        select(Notification).where(
-            Notification.user_id == user_id,
-            Notification.kind == kind,
-            Notification.source_id == source_id,
-            Notification.read_at.is_(None),
-        )
-    )
-
-    if existing is not None:
-        # Collapse into the existing notification
-        existing.collapsed_count += 1
-        existing.title = title
-        if kind == NotificationKind.MESSAGE:
-            existing.body = f"{existing.collapsed_count} new messages"
-        else:
-            existing.body = body
-        existing.updated_at = datetime.now(UTC)
-        await db.commit()
-        await db.refresh(existing)
-        return existing
-
-    notification = Notification(
-        user_id=user_id,
-        kind=kind,
-        source_id=source_id,
-        title=title,
-        body=body,
-        collapsed_count=1,
-    )
-    db.add(notification)
-    await db.commit()
-    await db.refresh(notification)
-    return notification
-
-
 async def list_notifications(
     db: AsyncSession, user_id: uuid.UUID, limit: int = 50
 ) -> NotificationsListOut:

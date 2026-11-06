@@ -182,9 +182,8 @@ src/
                 ("MITS Gwalior · Hostel"), confession rules, like-quota wording, dates, parsers,
                 motion presets, idle scheduling; image.ts prepares uploaded photos
   landing/      The public landing page (see "The landing page"): sections/ one file per
-                beat of the page, screens/ the app screens shown inside its phone, components/
-                its own primitives (PhoneFrame, Headline, CtaLink, Face…), data.ts the demo
-                story it tells, tokens.ts its type scale, spacing and motion
+                beat of the page, components/ its own primitives (Headline, CtaLink…),
+                data.ts its navigation, tokens.ts its type scale, spacing and motion
 ```
 
 Dependencies flow one way: `pages → components → state/services → data/config/lib → types`.
@@ -433,11 +432,9 @@ the app: **Join** opens `/signup`, **Log in** opens `/login`.
   first). `useLandingDocument` lets visitors pinch-zoom and turns on smooth
   anchor scrolling (not under reduced motion), then gives the app its own
   viewport back when they move into it.
-- **It shows the real product.** The story (Aarushi, the viewer "Abhay", what
-  they share) comes from bundled profiles and the real `getSharedContext`, and
-  the Discover beat uses the app's own `ProfileCardFace`. `PhoneFrame` renders
-  app-sized screens (375×812) scaled to fit, marked `inert` and described by
-  one label, so they're a picture to screen readers and keyboards.
+- **It describes the real product, and shows nobody.** No invented students,
+  sample photos or mock-up screens. Every room and plan named on the page is
+  read from the app's own config.
 - **Honest copy.** No stats, testimonials, partner logos or "AI matching",
   and no scores, streaks or leaderboards. Plans are read from `config/plans.ts`,
   and only likes are counted. There are no Privacy, Terms or Contact links
@@ -445,13 +442,9 @@ the app: **Join** opens `/signup`, **Log in** opens `/login`.
 - **Its own look.** Type scale, spacing, easing and springs live in
   `landing/tokens.ts`. Headlines mark their italic accent with `*asterisks*`
   (`Headline`). There's no Three.js or smooth-scroll library: they cost a phone
-  on campus data more than they add. Depth is CSS 3D (the hero tilt, the room
-  cards flipping).
-- **Nothing animates where nobody can see it.** The hero film and the room tour
-  advance only while on screen, the closing section's light pauses off screen,
-  and photos use `Face` (lazy, no shimmer) rather than `Photo`, whose loading
-  shimmer would run forever on a lazy image that hasn't loaded. Each section
-  plays its entrance once.
+  on campus data more than they add. 
+- **Nothing animates where nobody can see it.** The closing section's light
+  pauses off screen, and each section plays its entrance once.
 - **Built for a phone on mobile data.** This is the page a campus poster sends
   people to, so most visitors arrive on a phone, often on a slow connection:
   - *The hero paints first.* `useAfterFirstPaint` builds the rest of the page
@@ -462,15 +455,6 @@ the app: **Join** opens `/signup`, **Log in** opens `/login`.
     the browser skips laying out and painting it until the visitor nears it —
     which also keeps the fonts' arrival cheap, since only what's on screen is
     re-set in them.
-  - *Photos are sized for where they're shown.* The demo photo services serve any
-    size; `landing/photos.ts` asks for one of two widths (thumb 240, card 640),
-    so each photo is fetched once however many places show it. The app's card
-    loads a whole gallery up front, so the hero's phone gets only each person's
-    first photo, and the Discover section's flip-through card mounts only when
-    the visitor is about a screen away.
-  - *The phone frame never forces a layout.* `PhoneFrame` scales its screen from
-    a ResizeObserver (which reports after the browser's own layout) and sets the
-    scale directly on the element.
   - On a phone over slow 4G with the CPU slowed 4×, the first visit downloads
     about 470 KB before scrolling (about 1.2 MB before) and first paints in
     2–3 s (4 s before).
@@ -532,10 +516,6 @@ words for toasts, and a 401 notifies `onUnauthorized`. Types come from
   test): the viewer's answers, other students, Edit profile and the discovery
   filters all draw from the same lists, so shared context compares like with
   like.
-- Bundled students (`data/profiles.ts`, all fictional) only illustrate the
-  landing page and the welcome screen. They are authored with literal types, so
-  a typo in an interest, vibe, rhythm, hangout, program or year is a compile
-  error.
 - **Custom answers.** Every choice question in onboarding (program through the
   second prompt) and in Edit profile ends with "Add your own" (`AddOwn`), so a
   student can answer in their own words. Typed answers are tidied and matched
@@ -582,9 +562,6 @@ at runtime, in configuration or in the lockfile depends on Base44.
 - Reading pages (Help, Privacy, Community guidelines) use `DocumentPage`,
   `DocSection` and `Faq` (`components/layout/DocumentPage.tsx`), and state only
   what the app actually does.
-- Bundled students only illustrate the landing and welcome screens. Each one's
-  face photo (`faceImage` in `data/profiles.ts`) must plausibly be them and be
-  used by nobody else.
 - Motion: springs in `lib/motion.ts`; micro 0.12–0.22 s, standard 0.2–0.4 s,
   major 0.4–0.7 s, Match Moment and reveals 0.7–1.4 s. Every animation checks
   `useReducedMotion()` and falls back to short fades.

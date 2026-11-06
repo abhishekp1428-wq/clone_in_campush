@@ -1,8 +1,7 @@
 // The `test` every spec uses.
 //
-// * Hermetic: the bundled sample profiles' demo photos come from third-party
-//   hosts until Phase 9 replaces them, so external images are answered with a
-//   local placeholder, and any other external request is blocked (it then shows
+// * Hermetic: external images are answered with a local placeholder, and any
+//   other external request is blocked (it then shows
 //   up as a console error and fails the test). Students' own photos come from
 //   the local object store, which is allowed like the API.
 // * Strict: it fails the test on any browser console error or uncaught page

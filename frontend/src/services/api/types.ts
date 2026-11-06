@@ -3,8 +3,6 @@
 import type { components } from "./schema.gen";
 
 type Schemas = components["schemas"];
-
-export type SessionUserDto = Schemas["SessionUser"];
 export type AuthResultDto = Schemas["AuthResult"];
 export type SessionResponseDto = Schemas["SessionResponse"];
 export type ChallengeResponseDto = Schemas["ChallengeResponse"];

@@ -28,13 +28,13 @@ before making structural changes, and `../docs/production/` for the backend.
   The exception is `src/landing/`, the public website for signed-out visitors
   at `/`: it is responsive (phones first) and renders outside the frame.
 - On the landing page, show only what's true: no stats, testimonials, partner
-  logos or AI-matching claims, and no links to pages that don't exist. Build its
-  demo from real app data and components (`landing/data.ts`), keep anything that
-  loops paused while off screen, and use `Face` rather than `Photo` for its images.
+  logos or AI-matching claims, no links to pages that don't exist, and no invented
+  students, sample photos or mock-up screens. Keep anything that loops paused
+  while off screen.
 - Keep the landing page light for a phone on mobile data (ARCHITECTURE.md, "The
   landing page"): never import the app's screens into `src/landing` (the app is
-  a separate chunk), wrap new sections after the hero in `Later` with their
-  measured heights, and size photos with `photoAt`.
+  a separate chunk), and wrap new sections after the hero in `Later` with their
+  measured heights.
 - Fonts are self-hosted (`public/fonts`, `@font-face` in `src/index.css`); don't
   add a Google Fonts link back.
 - Size screens with `h-app` / `min-h-app` / `max-h-app*` utilities, never
@@ -116,9 +116,6 @@ before making structural changes, and `../docs/production/` for the backend.
 - Don't leave dead ends: a row with a chevron must open something, and a link
   must go somewhere real. Reading pages use `DocumentPage` and describe only
   what the app does; change them when what the server keeps changes.
-- Bundled students (`data/profiles.ts`) only illustrate the landing and welcome
-  screens. Never show them in the app as if they were real students. Each one's
-  face photo must plausibly be them and be used by nobody else.
 - Follow "Keeping it smooth" in ARCHITECTURE.md: transform/opacity only, no CSS
   `transition` or CSS entrance animation on framer-transformed elements (wrap
   them in `Rise`), no `backdrop-filter` or big `blur()` over moving content, no

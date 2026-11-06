@@ -6,9 +6,7 @@ import {
   type MotionValue,
 } from "framer-motion";
 import { useRef } from "react";
-import { PROFILES } from "@/data/profiles";
 import { cn } from "@/lib/utils";
-import { Face } from "../components/Face";
 import { Reveal } from "../components/Reveal";
 import { ANCHOR, CONTAINER, EASE, IN_VIEW, SECTION_Y, SURFACE, TYPE } from "../tokens";
 
@@ -41,47 +39,29 @@ function LitWord({
 // ---------------------------------------------------------------- campus map
 
 const PLACES = ["Programs", "Years", "Clubs", "Cafés", "Sports", "Hostels", "Events", "Interests"];
-const PEOPLE = PROFILES.slice(0, 5).map((profile) => profile.photos[0]);
 
-/** A point on a circle around the map's centre, in percent, with its angle. */
-function around(index: number, count: number, radius: number, turn = 0) {
-  const angle = (index / count) * Math.PI * 2 - Math.PI / 2 + turn;
-  return { angle, x: 50 + radius * Math.cos(angle), y: 50 + radius * Math.sin(angle) };
+/** A point on a circle around the map's centre, in percent. */
+function around(index: number, count: number, radius: number) {
+  const angle = (index / count) * Math.PI * 2 - Math.PI / 2;
+  return { x: 50 + radius * Math.cos(angle), y: 50 + radius * Math.sin(angle) };
 }
 
-/** How far apart two angles are, going the short way round. */
-const gap = (a: number, b: number) => {
-  const d = Math.abs(a - b) % (Math.PI * 2);
-  return Math.min(d, Math.PI * 2 - d);
-};
-
-/**
- * One campus as a small universe: the places everyone shares on the outer ring,
- * people inside it, and lines where their worlds already overlap.
- */
+/** One campus as a small universe: everything it shares, all leading back to it. */
 function CampusMap() {
   const places = PLACES.map((label, i) => ({ label, ...around(i, PLACES.length, 43) }));
-  const people = PEOPLE.map((photo, i) => ({ photo, ...around(i, PEOPLE.length, 25, 0.35) }));
-  // Everyone is tied to the two places nearest them — short spokes, not a tangle.
-  const links = people.flatMap((person) =>
-    [...places]
-      .sort((a, b) => gap(a.angle, person.angle) - gap(b.angle, person.angle))
-      .slice(0, 2)
-      .map((place) => ({ from: person, to: place })),
-  );
 
   return (
     <div className="relative mx-auto aspect-square w-full max-w-[21.5rem] sm:max-w-[28rem] lg:max-w-[30rem]" aria-hidden>
       <div className="absolute inset-[7%] rounded-full border border-dashed border-foreground/10" />
       <div className="absolute inset-[25%] rounded-full bg-[radial-gradient(closest-side,hsl(350_78%_63%/0.1),transparent)]" />
       <motion.svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full" initial="off" whileInView="on" viewport={IN_VIEW}>
-        {links.map(({ from, to }, i) => (
+        {places.map((place, i) => (
           <motion.line
-            key={i}
-            x1={from.x}
-            y1={from.y}
-            x2={to.x}
-            y2={to.y}
+            key={place.label}
+            x1={50}
+            y1={50}
+            x2={place.x}
+            y2={place.y}
             stroke="hsl(var(--primary))"
             strokeOpacity={0.35}
             strokeWidth={0.35}
@@ -119,27 +99,6 @@ function CampusMap() {
         </span>
       ))}
 
-      {people.map((person, i) => (
-        <span
-          key={i}
-          className="absolute -translate-x-1/2 -translate-y-1/2"
-          style={{ left: `${person.x}%`, top: `${person.y}%` }}
-        >
-          <motion.span
-            className="block"
-            initial={{ opacity: 0, scale: 0.6 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            viewport={IN_VIEW}
-            transition={{ duration: 0.7, ease: EASE, delay: 0.3 + i * 0.08 }}
-          >
-            <Face
-              src={person.photo}
-              px={48}
-              className="block h-9 w-9 rounded-full ring-[2.5px] ring-background sm:h-12 sm:w-12 sm:ring-[3px]"
-            />
-          </motion.span>
-        </span>
-      ))}
     </div>
   );
 }

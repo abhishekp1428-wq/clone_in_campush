@@ -9,7 +9,7 @@ import type { MusicPlayer, MusicService } from "./MusicService";
  */
 export class DemoMusicService implements MusicService {
   readonly player: MusicPlayer = new SynthPlayer(1);
-  readonly sourceLabel = "Demo track · made in your browser";
+  readonly sourceLabel = "Original track · made in your browser";
 
   catalog(): readonly MusicTrack[] {
     return MUSIC_TRACKS;

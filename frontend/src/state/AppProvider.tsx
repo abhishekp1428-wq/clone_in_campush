@@ -347,34 +347,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [admit],
   );
 
-  const loginAsDemo = useCallback(
-    async (role: "student" | "new_user" = "student") => {
-      const isNew = role === "new_user";
-      const email = isNew
-        ? `new.student.${Date.now()}@campuscrush.in`
-        : "demo.student@campuscrush.in";
-
-      // The demo sign-in is a real sign-in: the server creates the account, its
-      // college membership and its profile, then issues an ordinary session.
-      // Standing in a fabricated student here when the call failed made a
-      // broken backend look like a working app, which is the one thing a demo
-      // must never do.
-      try {
-        const result = await authService.demoLogin({
-          email,
-          markVerified: !isNew,
-          markOnboarded: !isNew,
-        });
-        const finished = await admit(result.user);
-        return finished === null ? null : { onboardingComplete: finished };
-      } catch (error) {
-        setSession({ status: "unavailable", message: describeError(error) });
-        return null;
-      }
-    },
-    [admit],
-  );
-
   const completeOnboarding = useCallback((profile: OwnProfile) => setOwnProfile(profile), []);
 
   // Photo URLs are signed and expire (an hour at most): re-read the profile well
@@ -1507,7 +1479,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       session,
       retrySession,
       completeSignIn,
-      loginAsDemo,
       completeHumanVerification,
       onboardingComplete,
       currentUser,
@@ -1577,7 +1548,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       session,
       retrySession,
       completeSignIn,
-      loginAsDemo,
       completeHumanVerification,
       onboardingComplete,
       currentUser,

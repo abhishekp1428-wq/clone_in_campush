@@ -42,9 +42,6 @@ export const THIS_OR_THAT_QUESTIONS: readonly ThisOrThatQuestion[] = choiceQuest
   content.thisOrThat.questions,
 );
 
-/** Questions per This or That session. */
-export const THIS_OR_THAT_ROUNDS = content.thisOrThat.rounds;
-
 export interface OurQuestion {
   id: string;
   text: string;
@@ -90,9 +87,6 @@ export const WOULD_YOU_RATHER_QUESTIONS: readonly ChoiceQuestion[] = choiceQuest
   content.wouldYouRather.questions,
 );
 
-/** Questions per Would You Rather session. */
-export const WOULD_YOU_RATHER_ROUNDS = content.wouldYouRather.rounds;
-
 /** The profile answers Guess Me asks about. */
 export type GuessMeField = "firstHangout" | "campusRhythm" | "vibes" | "interests" | "intention";
 
@@ -121,10 +115,6 @@ export const GUESS_ME_QUESTIONS: readonly GuessMeQuestion[] = content.guessMe.qu
     return { id, field, prompt, pool: GUESS_ME_POOLS[field] };
   },
 );
-
-/** Questions per Guess Me session, and options per question. */
-export const GUESS_ME_ROUNDS = content.guessMe.rounds;
-export const GUESS_ME_OPTIONS = content.guessMe.options;
 
 /** Two Truths: how many statements, and how long each may be (characters). */
 export const TWO_TRUTHS_STATEMENTS = content.twoTruths.statements;

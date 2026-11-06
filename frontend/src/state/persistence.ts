@@ -15,7 +15,6 @@ import {
 import { parseDuo, SEALED_DUO } from "@/lib/parseDuo";
 import {
   readStoredJson,
-  removeStored,
   STORAGE_KEYS,
   userScopedKey,
   writeStoredJson,
@@ -120,8 +119,4 @@ export function saveAppState(userId: string, state: PersistedAppState): void {
     [SEALED_DUO]: true,
   }));
   writeStoredJson(stateKey(userId), { ...state, social: { ...state.social, duos } });
-}
-
-export function clearAppState(userId: string): void {
-  removeStored(stateKey(userId));
 }

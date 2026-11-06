@@ -49,7 +49,6 @@ export interface AppContextValue {
    */
   completeSignIn(result: SignInResult): Promise<{ onboardingComplete: boolean } | null>;
   /** 1-click demo login for fast manual and automated testing without OTP. */
-  loginAsDemo(role?: "student" | "new_user"): Promise<{ onboardingComplete: boolean } | null>;
   /** The server just decided the liveness check passed: reflect it in the session. */
   completeHumanVerification(): void;
   /** Ends the session on the server (rejects with ApiError if that fails). */

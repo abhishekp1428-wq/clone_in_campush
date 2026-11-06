@@ -31,7 +31,7 @@ async def get_optional_user(
     # Only a session the server issued and can still resolve identifies anyone.
     # A cookie whose *prefix* grants identity is a forgeable credential, and a
     # swallowed lookup error silently turns a broken database into a signed-in
-    # user. /auth/demo-login issues a real session instead.
+    # user.
     resolved = await resolve_session(db, token, settings)
     if resolved is None:
         return None

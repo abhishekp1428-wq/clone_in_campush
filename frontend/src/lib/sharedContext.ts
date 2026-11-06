@@ -259,22 +259,6 @@ export function sharedChips(signals: readonly SharedSignal[], max = 4): string[]
 /** Shown when two people have nothing obvious in common yet. */
 export const NO_SHARED_REASON = "Someone from another corner of campus";
 
-/**
- * Concise, human reasons someone is in the viewer's queue, e.g.
- * ["3 shared interests", "You both chose Coffee & conversation", "Same year"].
- * Never exposes the ranking itself.
- */
-export function getWhyYoureSeeingThem(
-  profile: ContextTraits,
-  viewer: ContextTraits | null,
-  max = 3,
-): string[] {
-  const reasons = deriveSharedSignals(viewer, profile)
-    .slice(0, max)
-    .map((signal) => signal.short);
-  return reasons.length > 0 ? reasons : [NO_SHARED_REASON];
-}
-
 /** The same reasons, from signals the server already found (most useful first). */
 export function whyFromSignals(signals: readonly SharedSignal[], max = 3): string[] {
   const reasons = signals.slice(0, max).map((signal) => signal.short);

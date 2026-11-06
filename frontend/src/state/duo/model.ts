@@ -1,7 +1,6 @@
 // Building blocks for Duo transitions: a new Duo, and keeping moments. Everything
 // here is pure: (duo, …, now) → duo.
 import { ACTIVITIES } from "@/config/activities";
-import { newId } from "@/lib/ids";
 import type {
   ActivityKind,
   ActivitySummary,
@@ -11,9 +10,7 @@ import type {
   DuoMovieState,
   DuoMusicState,
   DuoRoomId,
-  MomentKind,
   ProfileId,
-  SharedMoment,
 } from "@/types";
 
 /** A conversation nothing has been said in (or not heard from the server yet). */
@@ -74,24 +71,4 @@ export function newDuo(id: DuoId, profileId: ProfileId, now: number): Duo {
 
 export function roomOf(kind: ActivityKind): DuoRoomId {
   return ACTIVITIES[kind].room;
-}
-
-export interface MomentInput {
-  room: DuoRoomId;
-  type: MomentKind;
-  title: string;
-  detail: string;
-  /** One moment per source: a run id, `song:<id>`, `scene:<id>`. */
-  runId: string;
-}
-
-/** Keeps a moment, once per source. */
-export function withMoment(duo: Duo, input: MomentInput, now: number): Duo {
-  if (duo.moments.some((existing) => existing.runId === input.runId)) return duo;
-  const moment: SharedMoment = { id: newId("moment", now), createdAt: now, ...input };
-  return { ...duo, moments: [...duo.moments, moment], lastActivityAt: now };
-}
-
-export function completedRuns(duo: Duo): number {
-  return duo.runs.filter((run) => run.status === "completed").length;
 }

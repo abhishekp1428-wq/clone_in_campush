@@ -1,5 +1,8 @@
 # Landing page: design notes
 
+**Update, 2026-11-06:** the page no longer shows invented students, sample photos,
+phone mock-ups or the hero film. Notes below about those are history.
+
 Rewritten 2026-10-18. These are the decisions behind the current page, so the
 next person changing it knows what was deliberate.
 

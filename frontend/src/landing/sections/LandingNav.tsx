@@ -84,13 +84,6 @@ export function LandingNav({ sectionsReady }: { sectionsReady: boolean }) {
 
         <div className="flex items-center gap-2 sm:gap-3">
           <Link
-            to="/admin"
-            className="hidden rounded-full border border-purple-500/20 bg-purple-500/5 px-3 py-1.5 text-xs font-semibold text-purple-600 dark:text-purple-400 transition-all hover:bg-purple-500/10 hover:border-purple-500/30 sm:inline-flex items-center gap-1.5"
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            Executive Portal
-          </Link>
-          <Link
             to={ROUTES.login}
             className="hidden rounded-full px-2 py-2 text-sm font-medium text-foreground/70 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary sm:inline-block"
           >
@@ -137,16 +130,6 @@ export function LandingNav({ sectionsReady }: { sectionsReady: boolean }) {
                   </a>
                 </li>
               ))}
-              <li className="mt-3 border-t border-border pt-4">
-                <Link
-                  to="/admin"
-                  onClick={() => setMenuOpen(false)}
-                  className="flex items-center gap-2 py-2 text-[1rem] font-semibold text-purple-600 dark:text-purple-400"
-                >
-                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                  Executive Portal (C-Suite)
-                </Link>
-              </li>
               <li>
                 <Link
                   to={ROUTES.login}

@@ -245,7 +245,7 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
         <h1 className="mt-6 text-center font-display text-[1.6rem] leading-tight">{track.title}</h1>
         <p className="text-sm text-white/70">{track.artist}</p>
         <p className="mt-1 text-[0.66rem] uppercase tracking-[0.16em] text-white/40" title={musicService.sourceLabel}>
-          {track.mood} · Demo track
+          {track.mood} · Original track
         </p>
       </div>
 

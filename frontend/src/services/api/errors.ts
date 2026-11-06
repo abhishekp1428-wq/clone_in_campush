@@ -107,19 +107,6 @@ export function errorFromResponse(status: number, body: unknown, requestId?: str
   });
 }
 
-/**
- * Plain words for an error, for places that don't have their own copy. Screens
- * with specific wording (a wrong code, no likes left) check `error.code` first.
- */
-/**
- * The plan refused this, not the server. 402 means the request was understood
- * and is only being held back by the student's tier, so the screen offers the
- * upgrade rather than showing an error.
- */
-export function isPlanLimit(error: unknown): boolean {
-  return isApiError(error) && error.status === 402;
-}
-
 export function describeError(error: unknown): string {
   if (!isApiError(error)) return "Something went wrong. Try again.";
   switch (error.kind) {

@@ -112,8 +112,7 @@ async def get_own_profile(
     # No stand-in profile for a student whose own profile will not load: the
     # app writes to what this returns, so a fabricated "Aarushi" would be
     # edited, saved over and shown to other students as theirs. A failed read
-    # is a failure, and the guarded screens offer their retry. Local
-    # development gets a real profile from /auth/demo-login.
+    # is a failure, and the guarded screens offer their retry.
     bundle = await load_bundle(db, student.user.id)
     if bundle is None:
         raise profile_not_found()

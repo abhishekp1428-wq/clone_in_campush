@@ -14,12 +14,8 @@ import type { Transition } from "framer-motion";
 /** The content column. Wide: the page's subject is a screen, and it needs room. */
 export const CONTAINER = "mx-auto w-full max-w-[88rem] px-5 sm:px-8 lg:px-14";
 
-/** A narrower measure for reading — prose should not run the full width. */
-export const PROSE = "max-w-[34rem]";
-
 /** Vertical rhythm. `tight` is for beats that belong to the one above them. */
 export const SECTION_Y = "py-20 sm:py-28 lg:py-40";
-export const SECTION_Y_TIGHT = "py-14 sm:py-20 lg:py-24";
 
 /** Anchored sections clear the fixed navbar. */
 export const ANCHOR = "scroll-mt-16";

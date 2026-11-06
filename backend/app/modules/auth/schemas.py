@@ -62,9 +62,3 @@ class AuthResult(ApiModel):
 class SessionResponse(ApiModel):
     authenticated: bool
     user: SessionUser | None = None
-
-
-class DemoLoginRequest(ApiModel):
-    email: str = Field(default="demo.student@mitsgwalior.in", max_length=320)
-    mark_verified: bool = True
-    mark_onboarded: bool = True

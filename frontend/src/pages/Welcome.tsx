@@ -1,61 +1,13 @@
 import { motion, useReducedMotion, type MotionProps } from "framer-motion";
-import { ArrowRight, Heart, Mail, Sparkles } from "lucide-react";
+import { ArrowRight, Heart, Mail } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { Logo } from "@/components/brand/Logo";
-import { Photo } from "@/components/ui/Photo";
 import { CAMPUS_LABEL } from "@/config/campus";
-import { PROFILES } from "@/data/profiles";
 
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 
 type Entrance = Pick<MotionProps, "initial" | "animate" | "transition">;
-
-/** Three sample students (the landing page's illustrations), fanned like a hand of cards. */
-const FAN = [
-  { id: "cc-aarushi", rotate: -9, x: "-58%", y: 10 },
-  { id: "cc-kabir", rotate: 0, x: "0%", y: -6 },
-  { id: "cc-tara", rotate: 9, x: "58%", y: 10 },
-] as const;
-
-/**
- * A decorative fan of sample photos (hidden from screen readers; nobody real is
- * shown before signing in). The cards size themselves to the space the screen
- * has (container query units), so a short phone gets a smaller fan instead of a
- * squeezed layout, and a very short one none.
- */
-function CampusFan({ reduce }: { reduce: boolean }) {
-  const cards = FAN.flatMap((card) => {
-    const profile = PROFILES.find((sample) => sample.id === card.id);
-    return profile ? [{ ...card, profile }] : [];
-  });
-  return (
-    <div className="hide-when-short relative flex h-full items-center justify-center" aria-hidden>
-      {cards.map(({ id, profile, rotate, x, y }, i) => (
-        <motion.div
-          key={id}
-          className="absolute aspect-[3/4] h-[min(12.5rem,80cqh)] overflow-hidden rounded-[1.4rem] bg-muted card-shadow ring-4 ring-background"
-          style={{ zIndex: i === 1 ? 2 : 1 }}
-          initial={reduce ? { opacity: 0, rotate, x, y } : { opacity: 0, rotate: 0, x: "0%", y: 30 }}
-          animate={{ opacity: 1, rotate, x, y }}
-          transition={{ duration: reduce ? 0.3 : 0.9, delay: reduce ? 0 : 0.2 + i * 0.08, ease: EASE }}
-        >
-          <Photo src={profile.photos[0]} alt="" frameClassName="h-full w-full" />
-        </motion.div>
-      ))}
-      <motion.span
-        // Centred on the middle card's bottom edge: half its height below the
-        // middle, less the 6px it's lifted, less half the badge.
-        className="absolute bottom-[calc(50%_-_min(6.25rem,40cqh)_-_1rem)] z-10 flex h-11 w-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_10px_24px_-8px_hsl(var(--primary)/0.7)] ring-4 ring-background"
-        initial={{ opacity: 0, scale: reduce ? 1 : 0.4 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.5, delay: reduce ? 0 : 0.75, ease: EASE }}
-      >
-        <Heart className="h-5 w-5 fill-current" />
-      </motion.span>
-    </div>
-  );
-}
 
 export default function Welcome() {
   const navigate = useNavigate();
@@ -98,9 +50,16 @@ export default function Welcome() {
           <Logo />
         </motion.div>
 
-        {/* The space between the logo and the words: students from the campus. */}
-        <div className="min-h-0 py-6 [container-type:size]">
-          <CampusFan reduce={Boolean(reduce)} />
+        {/* The space between the logo and the words. */}
+        <div className="hide-when-short flex min-h-0 items-center justify-center py-6" aria-hidden>
+          <motion.span
+            className="flex h-20 w-20 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_18px_40px_-12px_hsl(var(--primary)/0.7)] ring-8 ring-card"
+            initial={{ opacity: 0, scale: reduce ? 1 : 0.6 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.6, delay: reduce ? 0 : 0.2, ease: EASE }}
+          >
+            <Heart className="h-9 w-9 fill-current" />
+          </motion.span>
         </div>
 
         <div>
@@ -172,14 +131,6 @@ export default function Welcome() {
             >
               Already have an account?{" "}
               <span className="font-semibold text-foreground">Log in</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate(ROUTES.login)}
-              className="flex w-full items-center justify-center gap-2 rounded-full border border-primary/30 bg-primary/10 py-3 text-xs font-semibold text-primary transition-colors hover:bg-primary/20 tap"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              1-Click Demo Testing Mode
             </button>
           </motion.div>
 

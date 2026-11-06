@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, type PanInfo } from "framer-motion";
 import { useState } from "react";
 import { Badge, type BadgeTone } from "@/components/ui/Bits";
-import { FALLBACK_PHOTO } from "@/data/demoPhotos";
+import { FALLBACK_PHOTO } from "@/data/fallbackPhoto";
 import { useImageFallback } from "@/hooks/useImageFallback";
 import { placeLine } from "@/lib/place";
 import { cn } from "@/lib/utils";

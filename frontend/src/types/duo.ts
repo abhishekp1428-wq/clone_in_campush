@@ -52,9 +52,6 @@ export type ActivityRunStatus =
   | "readyToReveal"
   | "completed";
 
-/** An activity's state within a Duo, including never played. */
-export type ActivityStatus = "notStarted" | ActivityRunStatus;
-
 // ------------------------------------------------------------ conversation
 
 export type MessageSender = Participant;
@@ -143,9 +140,6 @@ export interface ChoiceRound {
   mine: Choice;
   theirs: Choice;
 }
-
-/** Kept for readability where only This or That is meant. */
-export type ThisOrThatRound = ChoiceRound;
 
 /** The viewer's pick on a question the other person hasn't answered yet. */
 export interface SealedChoice {
@@ -273,14 +267,6 @@ export type DuoActivityRun =
   | CampusBingoRun
   | SongSwapRun
   | MoviePickRun;
-
-/** Activities answered once each and revealed together ("Ready? Reveal"). */
-export type RevealedTogetherRun =
-  | OurQuestionsRun
-  | CampusMemoryRun
-  | FirstHangoutRun
-  | CampusBingoRun
-  | SongSwapRun;
 
 /** An answer, as the app sends it: what it is depends on the activity. */
 export type ActivityAnswer =
