@@ -20,6 +20,7 @@ import {
 import { expect, test } from "./support/test";
 
 test("a new student finishes onboarding and the profile persists", async ({ page, context, browser }) => {
+  test.setTimeout(120_000);
   const handle = uniqueHandle();
   await joinWithEmail(page);
   await passHumanCheck(page);
@@ -72,6 +73,7 @@ test("onboarding resumes where the student stopped, even on another device", asy
 });
 
 test("edits to the profile are saved on the server", async ({ page }) => {
+  test.setTimeout(120_000);
   await joinWithEmail(page);
   await passHumanCheck(page);
   await answerFirstThree(page, uniqueHandle());

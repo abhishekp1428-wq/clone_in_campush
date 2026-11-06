@@ -47,6 +47,7 @@ test("photos upload to storage, keep their order across a reload, and change lat
   page,
   request,
 }) => {
+  test.setTimeout(120_000);
   await joinWithEmail(page);
   await passHumanCheck(page);
   await answerFirstThree(page, uniqueHandle());

@@ -83,15 +83,18 @@ export default function DuoHome() {
   const fresh = duo.runs.length === 0 && duo.moments.length === 0 && duo.messages.length === 0;
 
   // The very first Duo introduces itself once; no tutorial, no tooltips.
-  const [welcomeWanted] = useState(() => fresh && !flags.firstDuoWelcomeSeen);
+  const [welcomeWanted, setWelcomeWanted] = useState(() => fresh && !flags.firstDuoWelcomeSeen);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
+  // It waits for a sheet opened first, rather than landing underneath it.
+  const sheetOpen = settingsOpen || sheet !== null;
   useEffect(() => {
-    if (!welcomeWanted) return;
+    if (!welcomeWanted || sheetOpen) return;
     const timer = window.setTimeout(() => setWelcomeOpen(true), reduce ? 0 : WELCOME_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [welcomeWanted, reduce]);
+  }, [welcomeWanted, sheetOpen, reduce]);
   const closeWelcome = () => {
     setWelcomeOpen(false);
+    setWelcomeWanted(false);
     setFlag("firstDuoWelcomeSeen");
   };
 

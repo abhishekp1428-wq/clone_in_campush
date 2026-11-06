@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_PREFERENCES } from "@/config/discovery";
 import { discoveryCard, publicProfile } from "@/test/fixtures";
 import { jsonResponse, problemResponse, stubApi } from "@/test/http";
-import type { DiscoveryPreferences, ProfileId } from "@/types";
+import type { DiscoveryPreferences } from "@/types";
 import { useDiscoverDeck } from "./useDiscoverDeck";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -11,12 +11,8 @@ const item = (n: number) => ({ profile: publicProfile(id(n), { name: `Student ${
 const page = (numbers: number[], nextCursor: string | null, emptyReason: string | null = null) =>
   jsonResponse(200, { items: numbers.map(item), nextCursor, emptyReason });
 
-const NOBODY: ReadonlySet<ProfileId> = new Set();
-
-function deck(preferences: DiscoveryPreferences = DEFAULT_PREFERENCES, hidden = NOBODY) {
-  return renderHook(({ prefs, hide }) => useDiscoverDeck(prefs, hide), {
-    initialProps: { prefs: preferences, hide: hidden },
-  });
+function deck(preferences: DiscoveryPreferences = DEFAULT_PREFERENCES) {
+  return renderHook(({ prefs }) => useDiscoverDeck(prefs), { initialProps: { prefs: preferences } });
 }
 
 const names = (cards: readonly { profile: { id: string } }[]) => cards.map((c) => c.profile.id);
@@ -59,10 +55,51 @@ describe("useDiscoverDeck", () => {
         return page([1, 2], null);
       },
     });
-    const { result } = deck(DEFAULT_PREFERENCES, new Set([id(1), id(2)]));
+    const { result } = deck();
+    await waitFor(() => expect(result.current.cards).toHaveLength(2));
+    act(() => {
+      result.current.remove(id(1));
+      result.current.remove(id(2));
+    });
     await waitFor(() => expect(result.current.emptyReason).toBe("exhausted"));
     expect(result.current.cards).toEqual([]);
-    expect(calls).toBe(1);
+    expect(calls).toBe(2);
+  });
+
+  it("a page already on its way can't bring back someone decided meanwhile", async () => {
+    let calls = 0;
+    let answer: (response: Response) => void = () => undefined;
+    stubApi({
+      "GET /v1/discovery/feed": () => {
+        calls += 1;
+        if (calls === 1) return page([1], null);
+        return new Promise<Response>((resolve) => {
+          answer = resolve;
+        });
+      },
+    });
+    const { result } = deck();
+    await waitFor(() => expect(names(result.current.cards)).toEqual([id(1)]));
+    // The last card goes: the deck asks again, before the server has the decision.
+    act(() => void result.current.remove(id(1)));
+    await waitFor(() => expect(calls).toBe(2));
+    await act(async () => {
+      answer(page([1], null));
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(result.current.emptyReason).toBe("exhausted"));
+    expect(result.current.cards).toEqual([]);
+  });
+
+  it("someone put back is in the deck again, whatever comes next", async () => {
+    stubApi({ "GET /v1/discovery/feed": () => page([1, 2, 3, 4, 5], null) });
+    const { result, rerender } = deck();
+    await waitFor(() => expect(result.current.cards).toHaveLength(5));
+    act(() => void result.current.remove(id(1)));
+    act(() => result.current.putFront(discoveryCard(id(1))));
+    rerender({ prefs: { ...DEFAULT_PREFERENCES, genderPref: "women" } });
+    await waitFor(() => expect(result.current.cards).toHaveLength(5));
+    expect(names(result.current.cards)).toContain(id(1));
   });
 
   it("starts over for new preferences, and after a stale cursor", async () => {
@@ -77,7 +114,7 @@ describe("useDiscoverDeck", () => {
     });
     const { result, rerender } = deck();
     await waitFor(() => expect(names(result.current.cards)).toEqual([id(1), id(2), id(3), id(4)]));
-    rerender({ prefs: { ...DEFAULT_PREFERENCES, genderPref: "women" }, hide: NOBODY });
+    rerender({ prefs: { ...DEFAULT_PREFERENCES, genderPref: "women" } });
     await waitFor(() => expect(result.current.status).toBe("ready"));
     expect(calls).toBeGreaterThanOrEqual(4);
   });
