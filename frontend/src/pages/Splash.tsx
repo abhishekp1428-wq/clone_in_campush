@@ -21,7 +21,7 @@ export default function Splash() {
         navigate(
           onboardingComplete
             ? plan
-              ? ROUTES.discover
+              ? ROUTES.campus
               : ROUTES.onboarding
             : ROUTES.welcome,
           // Replace, not push: Back from where it leads must not land here,

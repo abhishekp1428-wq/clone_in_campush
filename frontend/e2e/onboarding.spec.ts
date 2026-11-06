@@ -28,7 +28,7 @@ test("a new student finishes onboarding and the profile persists", async ({ page
 
   // The celebration hands over to plan selection; the free plan goes to Discover.
   await chooseFreePlan(page);
-  await expect(page).toHaveURL(/\/discover$/);
+  await expect(page).toHaveURL(/\/campus$/);
 
   // Reload: the server has the profile.
   await page.goto("/profile");
@@ -77,7 +77,7 @@ test("edits to the profile are saved on the server", async ({ page }) => {
   await answerFirstThree(page, uniqueHandle());
   await answerTheRest(page);
   await chooseFreePlan(page);
-  await expect(page).toHaveURL(/\/discover$/);
+  await expect(page).toHaveURL(/\/campus$/);
 
   await page.goto("/edit-profile");
   await page.getByLabel("Bio").fill("Updated bio: sunsets, samosas and startup ideas.");

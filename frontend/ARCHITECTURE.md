@@ -85,8 +85,12 @@ After onboarding the app has five tabs, and nothing else in the bottom nav:
   sorted into New matches, Active Duos, Conversations and (collapsed) Past
   matches.
 - **Campus** — today's photos from everyone at the college, by name and face
-  this time. Double-tap to like one (**only its author sees how many did**),
-  report one, or ask whoever posted it to a round of This or That. A post
+  this time. Every photo sits in the same **4:5 frame** (tap for the whole photo;
+  Crop in the composer chooses what's in the frame, before upload). Double-tap to
+  like one (**only its author sees how many did**),
+  report one, or ask whoever posted it to a round of This or That. The circles
+  at the top play the same posts as **stories**: 5 seconds each, one person after
+  another, tap to skip, hold to pause, swipe sideways or down. A post
   disappears 24 hours after it's shared; the game is played live and never
   saved. It's the one place with no matching in it: nothing you do there
   becomes a like, a match or a Duo.
@@ -113,7 +117,7 @@ hard-code path strings.
 | `/signup`                     | Sign-up wizard                | public              |
 | `/login`                      | Login                         | public              |
 | `/onboarding`                 | Onboarding → plan choice      | public              |
-| `/`                           | Landing page before onboarding; Discover after | public |
+| `/`                           | Landing page before onboarding; Campus after | public |
 | `/discover`                   | Discover (`?view=<id>` opens a profile) | finished onboarding |
 | `/matches`                    | Matches (`?view=<id>` opens a profile) | finished onboarding |
 | `/campus`                     | Campus feed                   | finished onboarding |
@@ -154,8 +158,7 @@ src/
     discovery/  Card stack (SwipeCard + ProfileCardFace variants), action bar, likes-you
                 rail (shown on Matches), profile view + gallery, filters, likes sheet,
                 Match Moment, intro
-    campus/    Post card, the New post composer, actions sheet, invite banner
-    confessions/ Confession card, composer sheet, report / delete sheet
+    campus/    Post card, story viewer, the New post composer, actions sheet, invite banner
     duo/        Duo header, settings sheet; home/ holds the Duo home's parts (hero, first-Duo
                 welcome, invitations, experiences, conversation preview, moments wall),
                 rooms/ a screen per room (music/ and movie/ hold their players and art),
@@ -489,7 +492,6 @@ interfaces:
 | `discoveryService`   | `HttpDiscoveryService`   | Feed, profile view, pass and undo, people who like you, blocks, reports, preferences, counts |
 | `likesService`       | `HttpLikesService`       | Likes, the quota, matches, unmatch |
 | `duoService`         | `HttpDuoService`         | A Duo's snapshot, seen, mute, and reports made inside it (`/v1/duos`, `/v1/reports`) |
-| `confessionService`  | `HttpConfessionService`  | The campus confessions wall (`/v1/confessions`) |
 | `campusService`      | `HttpCampusService`      | The Campus feed, likes, and the live games played from it (`/v1/campus`, `/v1/reports`) |
 | `duoPartnerService`  | `MockDuoPartnerService`  | **Local preview**: the simulated other person in a Duo |
 | `chatService`        | `HttpChatService`        | A Duo's conversation: pages, sends, reactions, read (`/v1/duos/{id}/messages`) |
@@ -662,8 +664,8 @@ These rules keep it that way:
 - **Paid plans can't be bought yet.** Everyone is on Free unless an operator
   grants a plan; the plan screens say payments open soon.
 - **Splash never shows.** Before onboarding, `/` is the landing page. After
-  it, the `index` (Discover) route outranks the `/` Splash route, so `/` shows
-  Discover directly. To show the splash, delete the `index` route in
+  it, the `index` (Campus) route outranks the `/` Splash route, so `/` shows
+  Campus directly. To show the splash, delete the `index` route in
   `app/AppScreens.tsx`.
 - Theme (dark mode), incognito, read receipts and the notification toggles are
   stored but not applied yet (muting a Duo does hide its badge).

@@ -19,6 +19,10 @@ const CAPTION = "Golden hour behind the library";
 async function post(page: Page, caption: string): Promise<void> {
   await page.getByRole("button", { name: "New post" }).first().click();
   await page.getByTestId("campus-photo-input").setInputFiles(await photoFile(page, 210));
+  // The crop is what gets uploaded and checked, in place of the first upload.
+  await page.getByRole("button", { name: "Crop", exact: true }).click();
+  await page.getByRole("dialog", { name: "Crop photo" }).getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("dialog", { name: "Crop photo" })).toBeHidden();
   // The photo uploads and is checked before Share is offered.
   const share = page.getByRole("button", { name: "Share with campus" });
   await expect(share).toBeEnabled({ timeout: 60_000 });
@@ -63,6 +67,26 @@ test("a post reaches the campus, and a game is played from it and never saved", 
   await expect(bob.getByText(CAPTION, { exact: false })).toBeVisible({ timeout: 30_000 });
   await expectPhotoLoaded(bob, /^Alice: /);
   await expect(bob.getByText("only you see this")).toHaveCount(0);
+
+  // Her circle opens her post as a story, full screen. Back closes it and stays on
+  // Campus; he has watched it now, so the circle goes quiet.
+  await bob.getByRole("button", { name: "Alice's story" }).click();
+  const story = bob.getByRole("dialog", { name: "Alice's story" });
+  await expect(story.getByText(CAPTION)).toBeVisible();
+  await expect(story.getByRole("button", { name: "Play with Alice" })).toBeVisible();
+  await bob.goBack();
+  await expect(story).toBeHidden();
+  await expect(bob).toHaveURL(/\/campus$/);
+  await expect(bob.getByRole("button", { name: "Alice's story, seen" })).toBeVisible();
+
+  // The feed shows every photo at one shape; the whole photo is a tap away, and
+  // Back returns to the feed.
+  await bob.getByRole("button", { name: "View the full photo" }).click();
+  const full = bob.getByRole("dialog", { name: "Alice's full photo" });
+  await expect(full.getByRole("img")).toBeVisible();
+  await full.getByRole("button", { name: "Close" }).dblclick();
+  await expect(full).toBeHidden();
+  await expect(bob).toHaveURL(/\/campus$/);
 
   // He double-taps the photo to like it: Alice's own count goes up live,
   // without her reloading.

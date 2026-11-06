@@ -49,7 +49,8 @@ export default function Privacy() {
         </p>
         <p>
           What stays only in this browser is small and about this device alone: your choice of
-          theme, whether subtitles are on, and which rooms you have opened. Clearing this
+          theme, whether subtitles are on, which rooms you have opened, and which Campus stories
+          you have watched. Clearing this
           browser's site data forgets those and nothing else.
         </p>
       </DocSection>

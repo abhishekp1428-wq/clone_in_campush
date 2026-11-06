@@ -3,12 +3,15 @@ students locally, with a post each on Campus, and refused anywhere else."""
 
 from __future__ import annotations
 
+import uuid
+from datetime import UTC, datetime, timedelta
+
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from app import dev_seed
 from app.core.config import AppEnv, Settings
-from app.db.models import MediaAsset, User
+from app.db.models import CampusPost, DuoMember, Like, Match, MediaAsset, User
 from app.db.seeding import SeedingNotAllowedError
 from app.infra.storage import ObjectStorage
 from tests.auth.conftest import AuthHarness
@@ -103,3 +106,116 @@ def test_the_cli_takes_seed_commands() -> None:
     dev = _parser().parse_args(["seed", "dev", "--count", "5", "--college", "x"])
     assert (dev.group, dev.command, dev.count, dev.college) == ("seed", "dev", 5, "x")
     assert _parser().parse_args(["seed", "remove-dev"]).command == "remove-dev"
+
+
+async def test_liking_a_demo_student_makes_a_match(auth: AuthHarness) -> None:
+    """Demo students have already liked the real students on their campus, so a
+    swipe right goes through the real path and comes back a match."""
+    settings, storage = parts(auth)
+    local = settings.model_copy(update={"app_env": AppEnv.LOCAL})
+    cipher = auth.app.state.field_cipher
+    student = await make_student(auth)
+
+    seeded = await dev_seed.seed_students(
+        auth.db, storage, cipher, local, count=2, college_slug=COLLEGE
+    )
+    assert seeded.likes == 2
+    assert "2 new likes" in dev_seed.summary(seeded)
+
+    # Only real students are liked: the demo students don't like each other.
+    likes = (await auth.db.scalars(select(Like))).all()
+    assert {like.to_user_id for like in likes} == {student.user_id}
+
+    items = (await auth.client.get("/v1/discovery/feed")).json()["items"]
+    assert len(items) == 2
+    liked = await auth.client.post(
+        "/v1/likes",
+        json={"profileId": items[0]["profile"]["id"]},
+        headers={"Idempotency-Key": uuid.uuid4().hex},
+    )
+    assert liked.status_code == 200, liked.text
+    assert liked.json()["outcome"] == "matched"
+    assert len((await auth.client.get("/v1/matches")).json()["items"]) == 1
+
+    # Running it again adds nothing new, and reaches a student who joined since.
+    again = await dev_seed.seed_students(
+        auth.db, storage, cipher, local, count=2, college_slug=COLLEGE
+    )
+    assert again.likes == 0
+    await make_student(auth)
+    later = await dev_seed.seed_students(
+        auth.db, storage, cipher, local, count=2, college_slug=COLLEGE
+    )
+    assert later.likes == 2
+
+    # Removing the demo students takes their likes and the match with them.
+    await dev_seed.remove_students(auth.db, storage, local)
+    assert await auth.db.scalar(select(func.count()).select_from(Like)) == 0
+    assert await auth.db.scalar(select(func.count()).select_from(Match)) == 0
+
+
+async def test_seeding_again_brings_back_expired_campus_posts(auth: AuthHarness) -> None:
+    """Posts last a day, so the demo feed would otherwise stay empty for good:
+    existing demo students are left alone except for that."""
+    settings, storage = parts(auth)
+    local = settings.model_copy(update={"app_env": AppEnv.LOCAL})
+    cipher = auth.app.state.field_cipher
+    await make_student(auth)
+    await dev_seed.seed_students(auth.db, storage, cipher, local, count=2, college_slug=COLLEGE)
+
+    await auth.db.execute(
+        update(CampusPost).values(expires_at=datetime.now(UTC) - timedelta(hours=1))
+    )
+    await auth.db.commit()
+    assert (await auth.client.get("/v1/campus/feed")).json()["posts"] == []
+
+    await dev_seed.seed_students(auth.db, storage, cipher, local, count=2, college_slug=COLLEGE)
+    assert len((await auth.client.get("/v1/campus/feed")).json()["posts"]) == 2
+
+    # A post that is still live isn't doubled.
+    await dev_seed.seed_students(auth.db, storage, cipher, local, count=2, college_slug=COLLEGE)
+    assert len((await auth.client.get("/v1/campus/feed")).json()["posts"]) == 2
+
+
+async def test_a_like_made_before_seeding_becomes_a_match(auth: AuthHarness) -> None:
+    """A student who liked a demo student before it liked them back would
+    otherwise be stuck: a mutual like, no match, and the card gone from Discover."""
+    settings, storage = parts(auth)
+    local = settings.model_copy(update={"app_env": AppEnv.LOCAL})
+    cipher = auth.app.state.field_cipher
+    await dev_seed.seed_students(auth.db, storage, cipher, local, count=1, college_slug=COLLEGE)
+    student = await make_student(auth)  # joined after the seed: no like from the demo yet
+
+    items = (await auth.client.get("/v1/discovery/feed")).json()["items"]
+    liked = await auth.client.post(
+        "/v1/likes",
+        json={"profileId": items[0]["profile"]["id"]},
+        headers={"Idempotency-Key": uuid.uuid4().hex},
+    )
+    assert liked.json()["outcome"] == "liked"
+    assert (await auth.client.get("/v1/matches")).json()["items"] == []
+
+    seeded = await dev_seed.seed_students(
+        auth.db, storage, cipher, local, count=1, college_slug=COLLEGE
+    )
+    assert (seeded.likes, seeded.matches) == (1, 1)
+    assert "1 new matches" in dev_seed.summary(seeded)
+    assert len((await auth.client.get("/v1/matches")).json()["items"]) == 1
+    members = await auth.db.scalars(select(DuoMember.user_id))
+    assert student.user_id in set(members)
+
+    # Done once: running it again changes nothing.
+    again = await dev_seed.seed_students(
+        auth.db, storage, cipher, local, count=1, college_slug=COLLEGE
+    )
+    assert (again.likes, again.matches) == (0, 0)
+    assert len((await auth.client.get("/v1/matches")).json()["items"]) == 1
+
+    # Someone who unmatched meant it: seeding doesn't bring the match back.
+    match_id = (await auth.client.get("/v1/matches")).json()["items"][0]["matchId"]
+    assert (await auth.client.post(f"/v1/matches/{match_id}/unmatch")).status_code == 204
+    after = await dev_seed.seed_students(
+        auth.db, storage, cipher, local, count=1, college_slug=COLLEGE
+    )
+    assert after.matches == 0
+    assert (await auth.client.get("/v1/matches")).json()["items"] == []

@@ -142,7 +142,7 @@ test("a returning student logs in and gets their profile back; logging out ends 
   const alreadySeen = (await mailFor(email)).length;
   await page.getByRole("button", { name: "Send code" }).click();
   await enterCode(page, await latestCode(email, alreadySeen));
-  await expect(page).toHaveURL(/\/discover$/);
+  await expect(page).toHaveURL(/\/campus$/);
 });
 
 test("when the session cookie is gone, the app asks them to sign in again", async ({ page, context }) => {

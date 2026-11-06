@@ -23,13 +23,18 @@ The frontend dev server (`npm run dev` in `frontend/`) proxies `/v1` to
 `http://localhost:8000`. Sign-in codes arrive in Mailpit (below). Sign up with
 any address at `@mitsgwl.ac.in`; the live check uses the local stand-in.
 
-Discover is empty until other students exist. For demo classmates (real
-accounts with processed photos, local and development only):
+Discover and Campus are empty until other students exist. For demo classmates
+(real accounts with processed photos, local and development only):
 
 ```powershell
-.venv\Scripts\python -m app.cli seed dev --count 8   # dev-seed-1..8@mitsgwl.ac.in
-.venv\Scripts\python -m app.cli seed remove-dev      # deletes them and their photos
+.venv\Scripts\python -m app.cli seed dev          # dev-seed-1..12@mitsgwl.ac.in
+.venv\Scripts\python -m app.cli seed remove-dev   # deletes them and their photos
 ```
+
+Each demo student has a Campus post and has already liked every real student on
+the campus, so liking one in Discover makes a match straight away. Run `seed dev`
+again after signing up a new student (they get those likes too) or when the feed
+is quiet (posts last a day, and an expired one is replaced).
 
 You can sign in as a demo student too: the code arrives in Mailpit.
 

@@ -82,13 +82,13 @@ export default function LoginScreen() {
     if (!mounted.current) return;
     if (!outcome) {
       // The profile didn't load: the app's guarded screens offer a retry.
-      navigate(ROUTES.discover, { replace: true });
+      navigate(ROUTES.campus, { replace: true });
       return;
     }
     const finished = outcome.onboardingComplete;
     if (result.isNewUser) go("noAccount");
     else if (!result.user.humanVerified) navigate(ROUTES.signup, { replace: true });
-    else navigate(finished ? ROUTES.discover : ROUTES.onboarding, { replace: true });
+    else navigate(finished ? ROUTES.campus : ROUTES.onboarding, { replace: true });
   };
 
   // 1-click demo login for testing without OTP
@@ -101,10 +101,10 @@ export default function LoginScreen() {
       const outcome = await loginAsDemo(role);
       if (!mounted.current) return;
       if (!outcome) {
-        navigate(ROUTES.discover, { replace: true });
+        navigate(ROUTES.campus, { replace: true });
         return;
       }
-      navigate(outcome.onboardingComplete ? ROUTES.discover : ROUTES.onboarding, { replace: true });
+      navigate(outcome.onboardingComplete ? ROUTES.campus : ROUTES.onboarding, { replace: true });
     } catch (err) {
       if (mounted.current) setProblem(signInProblem(err, "login"));
     } finally {
@@ -123,7 +123,7 @@ export default function LoginScreen() {
     const next = !session.user.humanVerified
       ? ROUTES.signup
       : onboardingComplete
-        ? ROUTES.discover
+        ? ROUTES.campus
         : ROUTES.onboarding;
     return <Navigate to={next} replace />;
   }

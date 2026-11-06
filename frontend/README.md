@@ -33,7 +33,7 @@ proxies `/v1` to `http://localhost:8000` (`DEV_API_TARGET` changes it).
 Signed-out visitors at `/` get the public landing page: a one-page website
 (phones first, but it works at any width) that explains Campus Crush and sends
 people to sign up or log in. Once you've finished onboarding, `/` opens
-straight into Discover instead.
+straight into Campus instead.
 
 On a desktop browser the app itself renders as a 375×667 phone screen centred
 on the page; it is designed for phones (360–430 px wide).
@@ -50,13 +50,15 @@ on the page; it is designed for phones (360–430 px wide).
   another device resumes where you stopped). Photos upload to object storage
   and are processed there; you need two.
 - **Discover:** people from your campus, ordered by what you share. Locally,
-  Discover is empty until others exist: `python -m app.cli seed dev` in
-  `backend/` adds demo classmates with photos (local and development only).
+  Discover and Campus are empty until others exist: `python -m app.cli seed dev`
+  in `backend/` adds demo classmates with photos and a Campus post each (local
+  and development only).
 - **Likes:** the Free plan has 7 likes a week; passing and browsing are free.
   The count is the server's. Paid plans can't be bought yet ("payments open
   soon"); an operator can grant one (`python -m app.cli plans grant`).
-- **Get a match:** sign in as a demo student in another browser (its code is in
-  Mailpit too), like each other, and the Match Moment opens → **Start your Duo**.
+- **Get a match:** demo students have already liked you, so like one in
+  Discover and the Match Moment opens → **Start your Duo**. Signed up after
+  seeding? Run `seed dev` again so they like you too.
 - **Log out and back in:** Profile → Settings → **Log out**. **Log in** takes
   your college email and a code; your profile, likes and matches come back on
   any device. What happened inside a Duo stays on the device it happened on.

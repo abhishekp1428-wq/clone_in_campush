@@ -191,7 +191,7 @@ function StarterPick({
   );
 }
 
-/** "Explore your Duo": the rooms, as a touch-friendly horizontal rail. */
+/** "Explore your Duo": the rooms, two to a row so every card fits the screen whole. */
 export function RoomRail({
   rooms,
   reasons,
@@ -205,7 +205,7 @@ export function RoomRail({
   onOpen: OpenExperience;
 }) {
   return (
-    <ul className="no-scrollbar -mx-4 flex snap-x gap-2.5 overflow-x-auto px-4 pb-2" aria-label="Rooms">
+    <ul className="grid grid-cols-2 gap-2.5 pb-2" aria-label="Rooms">
       {rooms.map((room, i) => (
         <RoomCard
           key={room}
@@ -238,9 +238,9 @@ function RoomCard({
   const Icon = ROOM_ICONS[room];
   return (
     <motion.li
-      className="shrink-0 snap-start"
-      initial={{ opacity: 0, x: 16 }}
-      animate={{ opacity: 1, x: 0 }}
+      className="min-w-0"
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.05 + index * 0.05, duration: 0.35 }}
     >
       <motion.button
@@ -249,7 +249,7 @@ function RoomCard({
         onClick={() => onOpen(room, null, ref.current)}
         whileTap={{ scale: 0.96 }}
         aria-label={`${info.title}. ${info.headline}${reason ? ` Recommended because ${reason.toLowerCase()}` : ""}`}
-        className="flex h-[10.5rem] w-[9.25rem] flex-col rounded-[1.4rem] bg-card/90 p-3.5 text-left ring-1 ring-border transition-[box-shadow] duration-200 hover:shadow-[0_12px_28px_-14px_hsl(330_40%_30%/0.45)]"
+        className="flex h-[10.5rem] w-full flex-col rounded-[1.4rem] bg-card/90 p-3.5 text-left ring-1 ring-border transition-[box-shadow] duration-200 hover:shadow-[0_12px_28px_-14px_hsl(330_40%_30%/0.45)]"
       >
         <span className="flex items-start justify-between">
           <span className={cn("flex h-10 w-10 items-center justify-center rounded-2xl", ROOM_TONES[room].chip)}>

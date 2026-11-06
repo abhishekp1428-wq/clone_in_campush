@@ -56,11 +56,16 @@ before making structural changes, and `../docs/production/` for the backend.
 - Use `ROUTES`, `duoPath()`, `duoChatPath()`, `duoRoomPath()`,
   `duoActivityPath()`, `duoMomentsPath()`, `campusGamePath()` from
   `src/app/routes.ts` for navigation.
-- The bottom nav is Discover · Matches · Campus · Confessions · Profile only.
-  Don't add tabs or people directories; Discover is the only way to find
+- The bottom nav is Campus · Discover · Matches · Confessions · Profile only,
+  and the app opens on Campus. Don't add tabs or people directories; Discover is the only way to find
   people, Duo is entered from a match, and people who like you live at the top
   of Matches. Campus is a feed of today's posts, not a directory: nothing there
   becomes a like, a match or a Duo.
+- Campus photos all show at `POST_RATIO` (`lib/crop.ts`), in the feed and the
+  composer's preview, so the cropper's frame is what gets seen. Keep double tap
+  to like working alongside tap to open.
+- The Campus circles are stories, not links to posts: they play the same posts,
+  and which ones were watched is kept on the device, only to dim a circle.
 - Campus posts last 24 hours and only their author sees the like count. A game
   played from a post needs the author's consent and is never saved — don't add
   scores, history or anything that outlives the game.

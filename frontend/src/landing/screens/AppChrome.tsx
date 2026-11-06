@@ -2,9 +2,9 @@ import { Compass, Feather, Heart, Images, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const TABS = [
+  { label: "Campus", icon: Images },
   { label: "Discover", icon: Compass },
   { label: "Matches", icon: Heart },
-  { label: "Campus", icon: Images },
   { label: "Confessions", icon: Feather },
   { label: "Profile", icon: User },
 ] as const;

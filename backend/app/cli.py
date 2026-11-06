@@ -19,7 +19,7 @@
         --reason "…" --operator "name"
     python -m app.cli outbox failed [--limit 50]
     python -m app.cli outbox retry --id <event id> | --all
-    python -m app.cli seed dev [--count 8] [--college mits-gwalior]
+    python -m app.cli seed dev [--count 12] [--college mits-gwalior]
     python -m app.cli seed remove-dev
 
 In staging and production these run as a one-off ECS task with the app's
@@ -134,7 +134,7 @@ def _parser() -> argparse.ArgumentParser:
     seed = groups.add_parser("seed", help="development data (local and development only)")
     seed_commands = seed.add_subparsers(dest="command", required=True)
     dev = seed_commands.add_parser("dev", help="demo students with photos on a campus")
-    dev.add_argument("--count", type=int, default=8)
+    dev.add_argument("--count", type=int, default=12)
     dev.add_argument("--college", default=dev_seed.DEFAULT_COLLEGE, help="the college's slug")
     seed_commands.add_parser("remove-dev", help="delete every demo student and their photos")
 

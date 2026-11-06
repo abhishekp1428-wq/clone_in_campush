@@ -52,7 +52,8 @@ test("landing → sign-up → verification → onboarding → photos → Discove
   await answerFirstThree(page, uniqueHandle());
   await answerTheRest(page);
   await chooseFreePlan(page);
-  await expect(page).toHaveURL(/\/discover$/);
+  await expect(page).toHaveURL(/\/campus$/);
+  await openDiscover(page);
 
   // Nobody else on the campus yet: the empty state, not an error or a bundled profile.
   await expect(page.getByRole("heading", { name: "No one here yet." })).toBeVisible();

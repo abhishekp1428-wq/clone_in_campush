@@ -8,6 +8,8 @@ export const STORAGE_KEYS = {
   onboardingDraft: "campus_crush_onboarding_draft_v1",
   /** This device's side of the confessions wall: its posts, loves and reports. */
   confessions: "campus_crush_confessions_v1",
+  /** Campus stories this student has watched here: post id → when it expires. */
+  seenStories: "campus_crush_seen_stories_v1",
 } as const;
 
 /**
@@ -29,7 +31,7 @@ const RETIRED_SCOPED_PREFIXES = [`${STORAGE_KEYS.onboardingDraft}:`] as const;
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];
 
 /** Keys whose data belongs to one signed-in student; each is stored per user id. */
-export type UserScopedBase = typeof STORAGE_KEYS.appState;
+export type UserScopedBase = typeof STORAGE_KEYS.appState | typeof STORAGE_KEYS.seenStories;
 export type UserScopedKey = `${UserScopedBase}:${string}`;
 
 type AnyKey = StorageKey | UserScopedKey;
@@ -103,5 +105,7 @@ export function removeRetiredStorage(): void {
 
 /** "Log out and clear this device": removes every student's saved data from this browser. */
 export function removeAllStudentData(): void {
-  for (const key of userScopedKeys(STORAGE_KEYS.appState)) removeStored(key);
+  for (const base of [STORAGE_KEYS.appState, STORAGE_KEYS.seenStories] as const) {
+    for (const key of userScopedKeys(base)) removeStored(key);
+  }
 }

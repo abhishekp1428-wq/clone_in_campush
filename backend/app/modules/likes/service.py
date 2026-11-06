@@ -330,7 +330,7 @@ async def _match_between(db: AsyncSession, a: uuid.UUID, b: uuid.UUID) -> Match 
     return match
 
 
-async def _make_match(db: AsyncSession, liker: uuid.UUID, other: uuid.UUID) -> Match:
+async def make_match(db: AsyncSession, liker: uuid.UUID, other: uuid.UUID) -> Match:
     """The pair's match and its Duo, created (or, after a block was lifted, started
     again with fresh Duo state)."""
     low, high = _pair(liker, other)
@@ -406,7 +406,7 @@ async def like(
     )
     match: Match | None = None
     if liked_back and spent:
-        match = await _make_match(db, viewer.user_id, other_id)
+        match = await make_match(db, viewer.user_id, other_id)
     elif liked_back:  # a repeat like: report the pair's match if it's current
         existing = await _match_between(db, viewer.user_id, other_id)
         match = existing if existing and existing.status is MatchStatus.ACTIVE else None

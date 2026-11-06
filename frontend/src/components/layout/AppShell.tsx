@@ -16,14 +16,14 @@ interface NavItemConfig {
 }
 
 /**
- * Discover = people you haven't met yet; Matches = people you have (and who
- * like you); Campus = everyone's photos from today, to like or play a game
- * over; Confessions = the anonymous wall; Profile = you.
+ * Campus = everyone's photos from today, to like or play a game over (where
+ * the app opens); Discover = people you haven't met yet; Matches = people you
+ * have (and who like you); Confessions = the anonymous wall; Profile = you.
  */
 const NAV_ITEMS: readonly NavItemConfig[] = [
+  { to: ROUTES.campus, label: "Campus", icon: Images },
   { to: ROUTES.discover, label: "Discover", icon: Compass },
   { to: ROUTES.matches, label: "Matches", icon: Heart },
-  { to: ROUTES.campus, label: "Campus", icon: Images },
   { to: ROUTES.confessions, label: "Confessions", icon: Feather },
   {
     to: ROUTES.profile,
@@ -104,7 +104,7 @@ export function AppShell() {
 
   const isActive = (item: NavItemConfig) =>
     location.pathname.startsWith(item.to) ||
-    (item.to === ROUTES.discover && location.pathname === ROUTES.root) ||
+    (item.to === ROUTES.campus && location.pathname === ROUTES.root) ||
     (item.alsoActiveOn ?? []).some((path) => location.pathname.startsWith(path));
 
   return (

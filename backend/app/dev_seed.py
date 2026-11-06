@@ -8,6 +8,13 @@ Campus feed. Discover and Campus then have people to show on a developer's
 machine, and a developer can sign in as one of them (the code arrives in
 Mailpit).
 
+Every demo student has also liked every real student on the campus, so liking
+one back in Discover makes a real match, through the same path as any other. If
+the student liked them first, nothing is left for them to swipe on, so the seed
+makes that match itself. Run it again after signing up a new student (they get
+those likes too) or when the feed has gone quiet: posts last a day, and an
+expired one is replaced.
+
 They are refused outside ``local`` and ``development`` (:mod:`app.db.seeding`),
 and marked by their address: every one is ``dev-seed-<n>@<campus domain>``.
 ``python -m app.cli seed remove-dev`` deletes exactly those accounts (and
@@ -17,11 +24,12 @@ everything they own) and their photos.
 from __future__ import annotations
 
 import io
+import uuid
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 
 from PIL import Image, ImageDraw
-from sqlalchemy import select
+from sqlalchemy import exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -34,13 +42,17 @@ from app.db.models import (
     College,
     CollegeDomain,
     CollegeMembership,
+    Like,
+    Match,
     MediaAsset,
+    Profile,
     ProfilePhoto,
     User,
 )
 from app.db.seeding import assert_dev_seed_allowed
 from app.infra.storage import ObjectStorage, ObjectStorageError
 from app.modules.campus.service import POST_LIFETIME
+from app.modules.likes.service import make_match
 from app.modules.media import images
 from app.modules.media.service import (
     VARIANT_CACHE_CONTROL,
@@ -69,6 +81,8 @@ _NAMES = (
     ("Reyansh Iyer", Identity.MAN),
     ("Sam Menon", Identity.NON_BINARY),
     ("Tara Bhat", Identity.WOMAN),
+    ("Rohan Das", Identity.MAN),
+    ("Naina Sethi", Identity.WOMAN),
 )
 _ANSWERS = (
     "Chai, a long walk and no plans.",
@@ -84,6 +98,13 @@ _CAPTIONS = (
     "Fest setup is finally up.",
     "Found the quiet corner of the campus.",
     "Last lecture of the week.",
+    "Chai break between labs.",
+    "The hostel terrace after dark.",
+    "Cricket on the main ground.",
+    "Library, third floor, window seat.",
+    "Rain on the way to class.",
+    "Practice before the cultural night.",
+    "Maggi at midnight. No regrets.",
 )
 
 
@@ -95,6 +116,8 @@ class SeedError(Exception):
 class Seeded:
     created: list[str]
     existing: list[str]
+    likes: int = 0
+    matches: int = 0
 
 
 def seed_email(n: int, domain: str) -> str:
@@ -227,6 +250,82 @@ async def _campus_post(
     )
 
 
+async def _has_live_post(db: AsyncSession, owner_id: uuid.UUID) -> bool:
+    live: bool | None = await db.scalar(
+        select(
+            exists().where(
+                CampusPost.author_id == owner_id,
+                CampusPost.expires_at > datetime.now(UTC),
+            )
+        )
+    )
+    return bool(live)
+
+
+async def _like_real_students(
+    db: AsyncSession, college: College, demo_students: list[uuid.UUID]
+) -> tuple[int, int]:
+    """Every demo student likes every real student who finished onboarding on the
+    campus; returns how many likes and matches are new.
+
+    Only the one direction, so the match is normally made by the real student's
+    own like. The exception is a student who already liked the demo student: Discover
+    won't show that card again, so a pair that likes each other and has never
+    matched is matched here. An ended match stays ended: they unmatched."""
+    real = (
+        await db.scalars(
+            select(User.id)
+            .join(CollegeMembership, CollegeMembership.user_id == User.id)
+            .join(Profile, Profile.user_id == User.id)
+            .where(
+                CollegeMembership.college_id == college.id,
+                Profile.onboarding_completed_at.is_not(None),
+                ~User.email.startswith(SEED_PREFIX, autoescape=True),
+            )
+        )
+    ).all()
+    already = {
+        (row[0], row[1])
+        for row in await db.execute(
+            select(Like.from_user_id, Like.to_user_id).where(Like.from_user_id.in_(demo_students))
+        )
+    }
+    likes = [
+        Like(from_user_id=demo, to_user_id=student)
+        for demo in demo_students
+        for student in real
+        if (demo, student) not in already
+    ]
+    db.add_all(likes)
+    await db.flush()
+
+    liked_back = {
+        (row[0], row[1])
+        for row in await db.execute(
+            select(Like.from_user_id, Like.to_user_id).where(Like.to_user_id.in_(demo_students))
+        )
+    }
+    matched = {
+        (row[0], row[1])
+        for row in await db.execute(
+            select(Match.user_low_id, Match.user_high_id).where(
+                or_(
+                    Match.user_low_id.in_(demo_students),
+                    Match.user_high_id.in_(demo_students),
+                )
+            )
+        )
+    }
+    matches = 0
+    for demo in demo_students:
+        for student in real:
+            if (student, demo) in liked_back and tuple(sorted((demo, student))) not in matched:
+                await make_match(db, student, demo)
+                matches += 1
+    await db.commit()
+    return len(likes), matches
+
+
 async def seed_students(
     db: AsyncSession,
     storage: ObjectStorage,
@@ -236,7 +335,8 @@ async def seed_students(
     count: int,
     college_slug: str = DEFAULT_COLLEGE,
 ) -> Seeded:
-    """Demo students 1..count on the college; ones already there are left alone."""
+    """Demo students 1..count on the college. Ones already there keep everything
+    they have, but get a new Campus post if theirs has expired."""
     assert_dev_seed_allowed(settings.app_env)
     if not 1 <= count <= MAX_STUDENTS:
         raise SeedError(f"count must be 1 to {MAX_STUDENTS}")
@@ -244,15 +344,22 @@ async def seed_students(
     today = datetime.now(UTC).date()
     created: list[str] = []
     existing: list[str] = []
+    demo_students: list[uuid.UUID] = []
     for n in range(1, count + 1):
         email = seed_email(n, domain)
-        if await db.scalar(select(User.id).where(User.email == email)) is not None:
+        found = await db.scalar(select(User).where(User.email == email))
+        if found is not None:
             existing.append(email)
+            demo_students.append(found.id)
+            if not await _has_live_post(db, found.id):
+                await _campus_post(db, storage, found, college, n)
+                await db.commit()
             continue
         now = datetime.now(UTC)
         user = User(email=email, human_verified_at=now)
         db.add(user)
         await db.flush()
+        demo_students.append(user.id)
         db.add(
             CollegeMembership(
                 user_id=user.id,
@@ -284,7 +391,8 @@ async def seed_students(
         await _campus_post(db, storage, user, college, n)
         await db.commit()
         created.append(email)
-    return Seeded(created=created, existing=existing)
+    likes, matches = await _like_real_students(db, college, demo_students)
+    return Seeded(created=created, existing=existing, likes=likes, matches=matches)
 
 
 async def remove_students(db: AsyncSession, storage: ObjectStorage, settings: Settings) -> int:
@@ -308,4 +416,6 @@ async def remove_students(db: AsyncSession, storage: ObjectStorage, settings: Se
 def summary(seeded: Seeded) -> str:
     lines = [f"created {len(seeded.created)}, already there {len(seeded.existing)}"]
     lines += [f"  {email}" for email in seeded.created]
+    lines.append(f"{seeded.likes} new likes for real students: like a demo student to match")
+    lines.append(f"{seeded.matches} new matches from likes made before this")
     return "\n".join(lines)

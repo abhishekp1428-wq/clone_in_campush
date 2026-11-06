@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, Compass } from "lucide-react";
+import { ArrowLeft, Images } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { LogoMark } from "@/components/brand/Logo";
@@ -38,11 +38,11 @@ export default function NotFound() {
         <div className="mt-8 flex flex-col gap-3">
           <button
             type="button"
-            onClick={() => navigate(onboardingComplete ? ROUTES.discover : ROUTES.root, { replace: true })}
+            onClick={() => navigate(onboardingComplete ? ROUTES.campus : ROUTES.root, { replace: true })}
             className="flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-foreground text-sm font-semibold text-background transition-[filter] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
-            <Compass className="h-4 w-4" aria-hidden />
-            {onboardingComplete ? "Back to Discover" : "Go to the start"}
+            <Images className="h-4 w-4" aria-hidden />
+            {onboardingComplete ? "Back to Campus" : "Go to the start"}
           </button>
           {canGoBack && (
             <button
