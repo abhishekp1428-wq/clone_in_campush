@@ -51,14 +51,16 @@ export function LandingNav({ sectionsReady }: { sectionsReady: boolean }) {
         <a
           href="#top"
           aria-label="Campus Crush, back to top"
-          className="rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="min-w-0 flex-1 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
-          {/* On the narrowest phones (360 px is the common Android width) the mark
-              and wordmark step down a size so Get app and the menu fit beside them;
-              below 359 px only the mark is left. */}
+          {/* Get app and the menu always fit; the wordmark takes what's left. On the
+              narrowest phones (360 px is the common Android width) it steps down a
+              size. When it still doesn't fit, which a phone's font size can cause at
+              any width, it wraps onto a second line that's out of sight, and only the
+              mark stays: never half a word, never a button pushed off the screen. */}
           <Logo
-            markClass="h-7 w-7 min-[420px]:h-8 min-[420px]:w-8"
-            className="gap-2 whitespace-nowrap min-[420px]:gap-2.5 [&>span:last-child]:text-[1.15rem] min-[420px]:[&>span:last-child]:text-[1.4rem] [&>span:last-child]:max-[359px]:hidden"
+            markClass="h-7 w-7 shrink-0 min-[420px]:h-8 min-[420px]:w-8"
+            className="flex h-9 w-full flex-wrap content-start gap-x-1.5 gap-y-4 overflow-hidden min-[420px]:gap-x-2.5 [&>span:last-child]:whitespace-nowrap [&>span:last-child]:text-[1.15rem] [&>span:last-child]:leading-9 min-[420px]:[&>span:last-child]:text-[1.4rem]"
           />
         </a>
 
@@ -87,7 +89,7 @@ export function LandingNav({ sectionsReady }: { sectionsReady: boolean }) {
         </ul>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
-          <GetAppButton tone="paper" className="shrink-0 whitespace-nowrap px-3.5 min-[420px]:px-4 [&>svg]:hidden sm:[&>svg]:block">
+          <GetAppButton tone="paper" className="shrink-0 whitespace-nowrap px-3 min-[420px]:px-4 [&>svg]:hidden sm:[&>svg]:block">
             Get app
           </GetAppButton>
           <button

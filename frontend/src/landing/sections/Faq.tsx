@@ -36,7 +36,7 @@ export function Faq() {
   const f = FIELD.board;
   return (
     <section aria-labelledby="faq-title" className={cn(f.bg, "pb-20 sm:pb-28 lg:pb-36")}>
-      <div className={cn(CONTAINER, "grid gap-8 border-t border-border pt-16 sm:pt-20 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20")}>
+      <div className={cn(CONTAINER, "grid grid-cols-1 gap-8 border-t border-border pt-16 sm:pt-20 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-20")}>
         <div>
           <h2 id="faq-title" className={TYPE.h2}>
             Fair questions.

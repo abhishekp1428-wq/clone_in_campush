@@ -152,7 +152,7 @@ export function Ritual() {
   const [kept, setKept] = useState<string | null>(null);
   return (
     <section aria-labelledby="ritual-title" className={cn(f.bg, SECTION_Y)}>
-      <div className={cn(CONTAINER, "grid items-center gap-12 lg:grid-cols-[1.1fr_0.9fr] lg:gap-20")}>
+      <div className={cn(CONTAINER, "grid grid-cols-1 items-center gap-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-20")}>
         <div>
           <h2 id="ritual-title" className={TYPE.h2}>
             Choose. Lock in. 3·2·1.

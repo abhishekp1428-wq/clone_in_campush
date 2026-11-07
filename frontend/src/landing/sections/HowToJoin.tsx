@@ -26,7 +26,7 @@ export function HowToJoin() {
   const f = FIELD.marigold;
   return (
     <section id="how" aria-labelledby="how-title" className={cn(f.bg, SECTION_Y, ANCHOR)}>
-      <div className={cn(CONTAINER, "grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20")}>
+      <div className={cn(CONTAINER, "grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-20")}>
         <div>
           <h2 id="how-title" className={TYPE.h2}>
             Four steps. The last one's the fun one.

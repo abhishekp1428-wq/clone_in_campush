@@ -332,7 +332,7 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
           onChange={(event) => player.setVolume(Number(event.target.value) / 100)}
           aria-label="Volume"
           // A 6px track with transparent padding around it: easy to hit, still slim.
-          className="box-content h-1.5 flex-1 cursor-pointer appearance-none rounded-full bg-white/20 bg-clip-content py-[0.95rem] accent-white"
+          className="box-content h-1.5 min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-white/20 bg-clip-content py-[0.95rem] accent-white"
         />
         <button
           type="button"

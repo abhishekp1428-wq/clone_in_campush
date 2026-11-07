@@ -30,7 +30,7 @@ export function Why() {
           know their name. Social apps won't fix that, they just give you followers. Dating apps show
           you strangers from across the city, and the chat dies at “hey”.
         </p>
-        <ul className={cn("mt-12 grid border-t-2 sm:mt-16 lg:grid-cols-3", f.line)}>
+        <ul className={cn("mt-12 grid grid-cols-1 border-t-2 sm:mt-16 lg:grid-cols-3", f.line)}>
           {REASONS.map((reason, i) => (
             <li
               key={reason.title}

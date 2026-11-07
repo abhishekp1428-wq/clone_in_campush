@@ -28,7 +28,7 @@ export function Safety() {
   return (
     <section id="safety" aria-labelledby="safety-title" className={cn(f.bg, SECTION_Y, ANCHOR)}>
       <div className={CONTAINER}>
-        <div className="grid gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:gap-20">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-20">
           <div>
             <h2 id="safety-title" className={TYPE.h2}>
               Real people. Your campus. Your call.
@@ -37,7 +37,7 @@ export function Safety() {
               It's your own college, so trust matters more here, not less.
             </p>
           </div>
-          <ul className="grid gap-x-10 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-x-10 sm:grid-cols-2">
             {PROMISES.map((promise) => (
               <li key={promise.title} className={cn("border-t-2 py-5", f.line)}>
                 <h3 className={TYPE.h3}>{promise.title}</h3>

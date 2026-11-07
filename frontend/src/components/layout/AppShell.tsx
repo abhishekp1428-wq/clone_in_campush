@@ -46,9 +46,12 @@ function NavItem({ item, active, badge }: NavItemProps) {
       to={item.to}
       aria-current={active ? "page" : undefined}
       aria-label={badge > 0 ? `${item.label}, ${badge} new` : item.label}
-      className="relative flex min-h-14 flex-1 flex-col items-center justify-center gap-1 py-2"
+      // min-w-0: five tabs share the bar equally whatever the font size. Without
+      // it a tab can't shrink below its label, and with a phone's font turned up
+      // the row pushed the last tab (Profile) off the screen.
+      className="relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 py-2"
     >
-      <span className="relative flex h-9 w-12 items-center justify-center">
+      <span className="relative flex h-9 w-12 max-w-full items-center justify-center">
         <motion.span
           className="relative"
           initial={false}
@@ -78,7 +81,7 @@ function NavItem({ item, active, badge }: NavItemProps) {
       </span>
       <span
         className={cn(
-          "text-[0.75rem] leading-none transition-colors",
+          "max-w-full truncate px-0.5 text-[0.75rem] leading-none transition-colors",
           active ? "font-semibold text-foreground" : "font-medium text-muted-foreground",
         )}
       >

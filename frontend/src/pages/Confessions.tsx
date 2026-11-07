@@ -85,7 +85,7 @@ export default function Confessions() {
         <PenLine className="h-4 w-4 shrink-0 text-primary-ink" aria-hidden />
       </motion.button>
 
-      <div className="mt-5 flex gap-2" role="group" aria-label="Show">
+      <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label="Show">
         {SORTS.map((option) => {
           const active = sort === option.value;
           return (

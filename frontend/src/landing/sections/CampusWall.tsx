@@ -89,8 +89,8 @@ export function CampusWall() {
   const f = FIELD.board;
   return (
     <section aria-labelledby="campus-title" className={cn(f.bg, SECTION_Y, "overflow-hidden border-t border-border")}>
-      <div className={cn(CONTAINER, "grid gap-20 lg:gap-28")}>
-        <div className="grid items-center gap-10 lg:grid-cols-[1fr_1fr] lg:gap-20">
+      <div className={cn(CONTAINER, "grid grid-cols-1 gap-20 lg:gap-28")}>
+        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-20">
           <div>
             <h2 id="campus-title" className={TYPE.h2}>
               The whole campus, gone by tomorrow.
@@ -111,7 +111,7 @@ export function CampusWall() {
           </div>
         </div>
 
-        <div className="grid items-center gap-12 lg:grid-cols-[1fr_1fr] lg:gap-20">
+        <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-20">
           <ul className="order-2 mx-auto flex w-full max-w-[28rem] flex-col gap-4 lg:order-1">
             {NOTES.map((note) => (
               <PinnedNote key={note.text} note={note} />

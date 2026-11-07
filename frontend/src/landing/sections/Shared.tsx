@@ -16,7 +16,7 @@ export function Shared() {
   const f = FIELD.board;
   return (
     <section aria-labelledby="zero-title" className={cn(f.bg, SECTION_Y, "overflow-hidden")}>
-      <div className={cn(CONTAINER, "grid items-center gap-14 lg:grid-cols-[1fr_1fr] lg:gap-24")}>
+      <div className={cn(CONTAINER, "grid grid-cols-1 items-center gap-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-24")}>
         <div>
           <h2 id="zero-title" className={TYPE.h2}>
             You don't start from zero.

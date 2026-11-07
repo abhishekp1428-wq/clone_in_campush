@@ -24,7 +24,7 @@ export function Mutual() {
       className={cn(f.bg, "relative", reduce ? "py-20" : "h-[200svh]")}
     >
       <div className={cn(!reduce && "sticky top-0 flex min-h-[100svh] items-center overflow-hidden pb-16 pt-[calc(4.5rem+env(safe-area-inset-top))]")}>
-        <div className={cn(CONTAINER, "grid items-center gap-8 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16")}>
+        <div className={cn(CONTAINER, "grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-16")}>
           <div>
             <h2 id="mutual-title" className={cn(TYPE.hero, "leading-[1]")}>
               It's mutual.

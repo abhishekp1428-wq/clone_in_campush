@@ -27,7 +27,7 @@ export function Plans() {
           </p>
         </div>
 
-        <ul className="mt-10 grid gap-4 sm:mt-14 md:grid-cols-3">
+        <ul className="mt-10 grid grid-cols-1 gap-4 sm:mt-14 md:grid-cols-3">
           {PLANS.map((plan, i) => {
             const { amount, period } = priceParts(plan.price);
             return (
