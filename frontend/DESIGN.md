@@ -56,6 +56,7 @@ Rules:
 
 - **Delight lives where it's rare.** A match can take 500ms. Something done 50 times a day stays under 300ms and mostly invisible.
 - **Interruptible things use springs**, not keyframes.
+- **Live signals stay small.** The typing dots (`TypingBubble`) take the shape of the other person's next bubble, enter in 160ms, and loop on CSS keyframes so they keep time while a keyboard is open and the list scrolls.
 - **Transform and opacity only**, plus `clip-path` for the iris. Hover motion is gated to fine pointers.
 - **A sheet never crosses live text.** Text scrolls with the page; only pictures pin. This is why `Hero` pins the poster and not the words. A diagonal edge moving through a sentence reads as a mistake, however good the frame looks.
 - Every animation has a `useReducedMotion` path. Effects must start from where the element already is, so nothing important is hidden behind timing.

@@ -16,6 +16,8 @@ const NOTES = [
   { sheet: "bg-[hsl(300_44%_82%)]", pin: "bg-primary" },
 ] as const;
 
+const JUST_POSTED_MS = 15_000;
+
 /** Every note goes up a little crooked, and always the same way. */
 const TILTS = [-0.9, 0.7, -0.4, 1.1, 0.3, -1.2] as const;
 
@@ -42,14 +44,15 @@ export const ConfessionCard = memo(function ConfessionCard({
   const hash = stableHash(id);
   const note = NOTES[hash % NOTES.length] ?? NOTES[0];
   const tilt = TILTS[hash % TILTS.length] ?? 0;
-  // A love knocks the note on its pin; a note arriving swings in.
+  // A love knocks the note on its pin, and one that has just gone up swings in.
+  // Opening the wall doesn't: that happens many times a day.
   const { rotate, kick } = useSwing(tilt);
   const arrived = useRef(false);
   useEffect(() => {
     if (arrived.current) return;
     arrived.current = true;
-    kick(36);
-  }, [kick]);
+    if (now - createdAt < JUST_POSTED_MS) kick(36);
+  }, [createdAt, kick, now]);
 
   return (
     <motion.article

@@ -31,7 +31,7 @@ import { useOverlayParam } from "@/hooks/useOverlayParam";
 import { useScrolledPast } from "@/hooks/useScrolledPast";
 import { hangoutOverlap, planHighlights } from "@/lib/activities";
 import { formatShortDate } from "@/lib/date";
-import { duoMoodLine, pendingInvitation, resumeItems } from "@/lib/duo";
+import { duoMoodLine, latestSentInvitation, pendingInvitation, resumeItems } from "@/lib/duo";
 import { getRecommendedDuoExperience, roomReasons, visibleRooms } from "@/lib/duoRecommendations";
 import { EASE_OUT_QUINT } from "@/lib/motion";
 import { isRecord } from "@/lib/parse";
@@ -113,7 +113,7 @@ export default function DuoHome() {
   const { rooms, hidden } = visibleRooms(duo);
   const [resume] = resumeItems(duo, partner.name, player.playing && player.trackId !== null);
   const incoming = pendingInvitation(duo);
-  const sent = [...duo.invitations].reverse().find((inv) => inv.from === "me") ?? null;
+  const sent = latestSentInvitation(duo);
   const typing = app.isPartnerTyping(duo.id);
   const unreadFromThem = duo.conversation.unread;
   const savedPlan = duo.runs.find(

@@ -41,7 +41,7 @@ export function FirstHangout({
   onTalk,
 }: ActivityScreenProps) {
   const { revealRun, savePlan } = useApp();
-  const { run, error, busy, answer, act, restart } = useRun(duo, "first_hangout");
+  const { run, error, limit, busy, answer, act, restart } = useRun(duo, "first_hangout");
   const [stage, setStage] = useState<"pick" | "countdown" | "revealed">("pick");
   const [stepIndex, setStepIndex] = useState(0);
   const [picks, setPicks] = useState<HangoutPicks>(EMPTY_PICKS);
@@ -60,7 +60,7 @@ export function FirstHangout({
   );
 
   if (!run) {
-    return <ActivityLoading title={title} room="hangout" error={error} onRetry={restart} onClose={onClose} />;
+    return <ActivityLoading limit={limit} title={title} room="hangout" error={error} onRetry={restart} onClose={onClose} />;
   }
 
   // Revealed.

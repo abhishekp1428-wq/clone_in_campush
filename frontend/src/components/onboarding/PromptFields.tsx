@@ -92,7 +92,7 @@ export function PromptFields({
               placeholder={
                 promptPlaceholder(selected) ?? "Say it like you'd say it out loud."
               }
-              className="mt-4 w-full resize-none rounded-2xl border border-border bg-card px-4 py-3.5 text-[0.95rem] leading-relaxed outline-none transition-colors focus:border-foreground"
+              className="field-paper mt-4 w-full resize-none rounded-[0.9rem] border border-transparent px-4 py-3.5 text-[0.95rem] leading-relaxed outline-none transition-colors focus:border-foreground"
             />
             <p className="mt-1.5 text-right text-xs text-muted-foreground">
               {answer.length}/{limit}

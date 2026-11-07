@@ -88,7 +88,7 @@ export function WrittenAnswerEditor({
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.14 } }}
       transition={{ duration: 0.22, ease: EASE_OUT_QUINT }}
-      className="scroll-mb-36 scroll-mt-4 rounded-2xl border border-foreground bg-card p-4 shadow-[0_0_0_4px_hsl(var(--foreground)/0.06)]"
+      className="scroll-mb-36 scroll-mt-4 on-paper rounded-[0.9rem] bg-background p-4 shadow-[0_0_0_4px_hsl(var(--foreground)/0.06)]"
     >
       <p className="font-title text-[1.08rem] leading-tight">{title}</p>
       {support && <p className="mt-0.5 text-xs text-muted-foreground">{support}</p>}

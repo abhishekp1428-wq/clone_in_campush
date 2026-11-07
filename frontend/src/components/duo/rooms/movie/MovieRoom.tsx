@@ -69,7 +69,7 @@ export function MovieRoom(props: ActivityScreenProps) {
 
 function PickTogether({ duo, partner, me, presence, live, onClose }: ActivityScreenProps) {
   const { nextMovieRound, chooseMovie } = useApp();
-  const { run, error, busy, answer, act, restart } = useRun(duo, "movie_pick");
+  const { run, error, limit, busy, answer, act, restart } = useRun(duo, "movie_pick");
   const [picked, setPicked] = useState<string | null>(null);
   // The round this screen locked a pick in and waits on; once both are in, the
   // countdown plays, then the round stays on screen.
@@ -95,7 +95,7 @@ function PickTogether({ duo, partner, me, presence, live, onClose }: ActivityScr
   );
 
   if (!run || !latest) {
-    return <ActivityLoading title="Movie Room" room="movie" error={error} onRetry={restart} onClose={onClose} />;
+    return <ActivityLoading title="Movie Room" room="movie" error={error} limit={limit} onRetry={restart} onClose={onClose} />;
   }
 
   if (counting !== null) {
@@ -355,7 +355,11 @@ function Watch({
   }, [player, movie, progress, playing, sceneSaid, listening, shared]);
 
   useDuoEvents(duo.id, (event) => {
-    if (event.type === "duo:reaction_added" && event.who === "them" && event.target.kind === "scene") {
+    if (
+      event.type === "duo:reaction_added" &&
+      event.who === "them" &&
+      (event.target.kind === "scene" || event.target.kind === "screening")
+    ) {
       float(event.emoji, false);
     }
   });
@@ -446,7 +450,7 @@ function Watch({
             aria-label="Play"
             className="absolute inset-0 flex items-center justify-center bg-black/35"
           >
-            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/95 text-foreground shadow-xl">
+            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-paper text-ink shadow-xl">
               <Play className="ml-0.5 h-7 w-7" />
             </span>
           </button>
@@ -518,10 +522,10 @@ function Watch({
         <span className="ml-auto flex shrink-0 items-center gap-1.5 text-[0.77rem] text-white/60">
           <Portrait src={me.photo} label="You" size={20} className="ring-1" />
           <Portrait src={partner.photo} label={partner.name} size={20} className="-ml-2.5 ring-1" />
-          {partnerHere && shared.playing
-            ? "Watching together"
-            : shared.playing && shared.by === "them" && !listening
-              ? `${partner.name} is watching · tap play to join`
+          {shared.playing && !listening && (partnerHere || shared.by === "them")
+            ? `${partner.name} is watching · tap play to join`
+            : partnerHere && shared.playing
+              ? "Watching together"
               : `You · ${partner.name}`}
         </span>
       </div>
@@ -540,7 +544,10 @@ function Watch({
             key={emoji}
             type="button"
             whileTap={{ scale: 0.88 }}
-            onClick={() => float(emoji, true)}
+            onClick={() => {
+              float(emoji, true);
+              app.reactToScreening(duo.id, emoji);
+            }}
             aria-label={`React ${emoji}`}
             className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-lg transition-colors hover:bg-white/15"
           >

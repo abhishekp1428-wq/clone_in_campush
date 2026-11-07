@@ -43,7 +43,8 @@ export type ServerEvent =
   | { type: "duo:ended"; duoId: DuoId; at: string }
   | { type: "session:revoked"; at: string }
   | { type: "error"; code: string; command: string; duoId?: DuoId; at: string }
-  | { type: "typing"; duoId: DuoId; at: string }
+  | { type: "typing" | "typing:stop"; duoId: DuoId; at: string }
+  | { type: "movie:reaction"; duoId: DuoId; emoji: MovieEmoji; at: string }
   | { type: "message:new"; duoId: DuoId; message: components["schemas"]["MessageOut"]; at: string }
   | {
       type: "message:reaction";
@@ -103,6 +104,9 @@ export type ServerEvent =
   | { type: "campus:game:started"; gameId: string; inviteId: string; at: string }
   | { type: "campus:game:updated"; gameId: string; at: string };
 
+/** The reactions a screening offers; the server takes no others. */
+export type MovieEmoji = "😂" | "❤️" | "😮";
+
 type Command =
   | { type: "ping" }
   | { type: "visibility"; visible: boolean }
@@ -110,13 +114,24 @@ type Command =
   | { type: "duo:leave"; duoId: DuoId }
   | { type: "room:enter"; duoId: DuoId; room: DuoRoomId }
   | { type: "room:leave"; duoId: DuoId; room: DuoRoomId }
-  | { type: "typing"; duoId: DuoId }
+  | { type: "typing" | "typing:stop"; duoId: DuoId }
+  | { type: "movie:reaction"; duoId: DuoId; emoji: MovieEmoji }
   | ({ type: "media:command"; duoId: DuoId; media: "music" | "movie" } & MediaCommand);
 
 export const PING_MS = 25_000;
 /** "Typing" is said at most this often per Duo (the server drops anything more). */
 export const TYPING_EVERY_MS = 3_000;
+/**
+ * A phone's connection can die without saying so: a lift, a change of network.
+ * Heard nothing for this long, even with pings going out, and it's gone.
+ */
+const SILENCE_MS = PING_MS + 10_000;
+/** How long a connection gets to answer when the app comes back to the front. */
+export const WAKE_ANSWER_MS = 4_000;
+/** How long an attempt to connect gets before it counts as failed. */
+export const CONNECT_TIMEOUT_MS = 10_000;
 const BACKOFF_MS = [1_000, 2_000, 4_000, 8_000, 15_000, 30_000];
+const CLOSE_ABNORMAL = 1006;
 const CLOSE_UNAUTHORIZED = 4401;
 const CLOSE_FORBIDDEN = 4403;
 
@@ -138,6 +153,8 @@ const SERVER_EVENTS: ReadonlySet<string> = new Set([
   "session:revoked",
   "error",
   "typing",
+  "typing:stop",
+  "movie:reaction",
   "message:new",
   "message:reaction",
   "message:read",
@@ -187,6 +204,9 @@ export class RealtimeClient {
   private attempt = 0;
   private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   private pingTimer: ReturnType<typeof setInterval> | undefined;
+  private connectTimer: ReturnType<typeof setTimeout> | undefined;
+  private wakeTimer: ReturnType<typeof setTimeout> | undefined;
+  private lastHeard = 0;
   private currentStatus: RealtimeStatus = "idle";
   private readonly statusListeners = new Set<(status: RealtimeStatus) => void>();
   private readonly eventListeners = new Set<(event: ServerEvent) => void>();
@@ -234,11 +254,22 @@ export class RealtimeClient {
     this.setStatus("idle");
   }
 
-  /** The device came back online: don't wait for the backoff. */
-  retryNow(): void {
-    if (!this.wanted || this.currentStatus !== "reconnecting") return;
-    clearTimeout(this.reconnectTimer);
-    this.connect("reconnecting");
+  /**
+   * The app came back to the front, or the network came back. If it's down, try
+   * now instead of waiting out the backoff; if it looks up, find out, because a
+   * socket that died while the phone slept can look open for minutes.
+   */
+  wake(): void {
+    if (!this.wanted) return;
+    if (this.currentStatus === "reconnecting") {
+      if (this.socket) return; // already trying
+      clearTimeout(this.reconnectTimer);
+      this.connect("reconnecting");
+    } else if (this.currentStatus === "open") {
+      clearTimeout(this.wakeTimer);
+      this.send({ type: "ping" });
+      this.wakeTimer = setTimeout(() => this.drop(), WAKE_ANSWER_MS);
+    }
   }
 
   joinDuo(duoId: DuoId): void {
@@ -273,6 +304,19 @@ export class RealtimeClient {
   }
 
   /**
+   * The student stopped: emptied the box, paused, sent it, or left. Saying so
+   * clears the dots at once, and the next keystroke is said straight away.
+   */
+  stopTyping(duoId: DuoId): void {
+    if (this.typedAt.delete(duoId)) this.send({ type: "typing:stop", duoId });
+  }
+
+  /** A reaction during a screening: it floats up the other person's screen. */
+  movieReaction(duoId: DuoId, emoji: MovieEmoji): void {
+    this.send({ type: "movie:reaction", duoId, emoji });
+  }
+
+  /**
    * Play, pause, seek… for both members, over the open connection (the fastest
    * way). Returns false when there's no open connection to the Duo: send it by
    * REST instead.
@@ -296,7 +340,10 @@ export class RealtimeClient {
     const url = this.options.url ?? realtimeUrl();
     const socket = this.options.socket ? this.options.socket(url) : new WebSocket(url);
     this.socket = socket;
+    this.connectTimer = setTimeout(() => this.drop(), CONNECT_TIMEOUT_MS);
     socket.onmessage = (message: MessageEvent) => {
+      this.lastHeard = Date.now();
+      clearTimeout(this.wakeTimer);
       if (typeof message.data !== "string") return;
       let parsed: unknown;
       try {
@@ -309,7 +356,7 @@ export class RealtimeClient {
     socket.onclose = (close: CloseEvent) => {
       if (this.socket !== socket) return;
       this.socket = null;
-      clearInterval(this.pingTimer);
+      this.stopTimers();
       this.closed(close.code);
     };
   }
@@ -318,8 +365,11 @@ export class RealtimeClient {
     if (event.type === "ready") {
       this.attempt = 0;
       this.setStatus("open");
-      clearInterval(this.pingTimer);
-      this.pingTimer = setInterval(() => this.send({ type: "ping" }), PING_MS);
+      this.stopTimers();
+      this.pingTimer = setInterval(() => {
+        if (Date.now() - this.lastHeard > SILENCE_MS) this.drop();
+        else this.send({ type: "ping" });
+      }, PING_MS);
       // Say again what this app had asked for before the (re)connect.
       if (!this.visible) this.send({ type: "visibility", visible: false });
       for (const duoId of this.duos) this.send({ type: "duo:join", duoId });
@@ -341,11 +391,6 @@ export class RealtimeClient {
     const base = BACKOFF_MS[Math.min(this.attempt, BACKOFF_MS.length - 1)] ?? 30_000;
     const jitter = 0.7 + 0.6 * (this.options.random ?? Math.random)();
     this.attempt += 1;
-    if (this.attempt > 3) {
-      // Don't flood console with repeated WS reconnect failures if server WS is offline
-      this.setStatus("idle");
-      return;
-    }
     this.setStatus("reconnecting");
     this.reconnectTimer = setTimeout(() => this.connect("reconnecting"), Math.round(base * jitter));
   }
@@ -358,8 +403,20 @@ export class RealtimeClient {
     return false;
   }
 
-  private teardown(): void {
+  /** Gives up on this socket and takes the reconnect path, as if it had closed. */
+  private drop(): void {
+    this.teardown();
+    this.closed(CLOSE_ABNORMAL);
+  }
+
+  private stopTimers(): void {
     clearInterval(this.pingTimer);
+    clearTimeout(this.connectTimer);
+    clearTimeout(this.wakeTimer);
+  }
+
+  private teardown(): void {
+    this.stopTimers();
     const socket = this.socket;
     this.socket = null;
     if (socket) {

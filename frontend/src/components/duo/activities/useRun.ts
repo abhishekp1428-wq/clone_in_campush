@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { describeError, isApiError } from "@/services/api";
+import type { PlanLimit } from "./ActivityShell";
 import { useApp } from "@/state/useApp";
 import type { ActivityAnswer, ActivityKind, Duo, DuoActivityRun } from "@/types";
 
@@ -14,6 +15,8 @@ export interface RunHandle<K extends ActivityKind> {
   run: RunOf<K> | undefined;
   /** What went wrong with the last call, in plain words. */
   error: string | null;
+  /** The plan's allowance ran out: not an error to retry, but an offer to upgrade. */
+  limit: PlanLimit | null;
   /** A call is on its way. */
   busy: boolean;
   /** Seals one answer. A failed answer sent again never counts twice. */
@@ -32,6 +35,12 @@ export interface RunHandle<K extends ActivityKind> {
  * opens; the server picks the questions. It stays current with what the server
  * sends (the other person answering, a reveal).
  */
+/** The server's 402 for a spent allowance, in its own words. */
+function planLimitOf(failure: unknown): PlanLimit | null {
+  if (!isApiError(failure) || failure.code !== "feature_limit_reached") return null;
+  return { title: failure.message, detail: failure.detail ?? "" };
+}
+
 export function useRun<K extends ActivityKind>(
   duo: Duo,
   kind: K,
@@ -40,6 +49,7 @@ export function useRun<K extends ActivityKind>(
   const { startActivity, answerActivity } = useApp();
   const [runId, setRunId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [limit, setLimit] = useState<PlanLimit | null>(null);
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
   // The answer on its way: sent again (after a failure) under the same command id.
@@ -56,7 +66,9 @@ export function useRun<K extends ActivityKind>(
         setError(null);
       },
       (failure: unknown) => {
-        if (current) setError(describeError(failure));
+        if (!current) return;
+        setError(describeError(failure));
+        setLimit(planLimitOf(failure));
       },
     );
     return () => {
@@ -76,6 +88,7 @@ export function useRun<K extends ActivityKind>(
         return matches(next) ? next : null;
       } catch (failure) {
         setError(describeError(failure));
+        setLimit(planLimitOf(failure));
         return null;
       } finally {
         setBusy(false);
@@ -122,8 +135,9 @@ export function useRun<K extends ActivityKind>(
   const restart = useCallback(() => {
     setRunId(null);
     setError(null);
+    setLimit(null);
     setAttempt((count) => count + 1);
   }, []);
 
-  return { run, error, busy, answer, act, restart, begin };
+  return { run, error, limit, busy, answer, act, restart, begin };
 }

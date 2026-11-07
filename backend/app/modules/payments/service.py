@@ -10,11 +10,13 @@ Enforces:
 
 from __future__ import annotations
 
+import hashlib
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import record_audit
@@ -43,11 +45,59 @@ from app.modules.payments.schemas import (
 
 log = get_logger(__name__)
 
+# The column's width: `payment_webhook_events.event_id`.
+_MAX_EVENT_ID = 100
+
 
 def _period_duration(period: PlanPeriod) -> timedelta:
     if period == PlanPeriod.WEEK:
         return timedelta(days=7)
     return timedelta(days=30)
+
+
+def _entity(payload: dict[str, Any], kind: str) -> dict[str, Any]:
+    """The payment or subscription inside a webhook, or nothing."""
+    container = payload.get("payload")
+    held = container.get(kind) if isinstance(container, dict) else None
+    entity = held.get("entity") if isinstance(held, dict) else None
+    return entity if isinstance(entity, dict) else {}
+
+
+def _audit_record(
+    event_type: str, payment: dict[str, Any], subscription: dict[str, Any]
+) -> dict[str, Any]:
+    """What a webhook leaves behind: enough to trace a payment, and no more.
+
+    The event itself carries the student's phone, email, UPI id and card digits.
+    Razorpay keeps those; nothing here reads them, so they aren't copied.
+    """
+    return {
+        "event": event_type,
+        "order_id": payment.get("order_id"),
+        "payment_id": payment.get("id"),
+        "subscription_id": subscription.get("id"),
+        "amount": payment.get("amount"),
+        "currency": payment.get("currency"),
+        "status": payment.get("status"),
+    }
+
+
+def _already_granted(order: PaymentOrder, payment_id: str) -> datetime | None:
+    """When `order` is already paid by this payment, how long its plan runs.
+
+    The same payment reported twice — by the browser and the webhook, or a retry
+    after a dropped response — is one plan, not two.
+    """
+    if order.status != PaymentStatus.ACTIVE:
+        return None
+    if order.razorpay_payment_id != payment_id:
+        raise bad_request(
+            "payment_already_used",
+            "This order has already been verified with another payment.",
+        )
+    if order.current_period_end is None:
+        raise bad_request("invalid_payment_order", "The payment order is incomplete.")
+    return order.current_period_end
 
 
 async def _grant(
@@ -264,17 +314,9 @@ async def confirm_payment(
     if ordered_plan is None or ordered_plan.price_paise <= 0:
         raise unprocessable("invalid_plan", "The payment order has an unsupported plan.")
 
-    # The same payment reported twice — by the browser and the webhook, or a
-    # retry after a dropped response — is one plan, not two.
-    if order.status == PaymentStatus.ACTIVE:
-        if order.razorpay_payment_id != payment_id:
-            raise bad_request(
-                "payment_already_used",
-                "This order has already been verified with another payment.",
-            )
-        if order.current_period_end is None:
-            raise bad_request("invalid_payment_order", "The payment order is incomplete.")
-        return order.current_period_end
+    granted_until = _already_granted(order, payment_id)
+    if granted_until is not None:
+        return granted_until
 
     if not settings.razorpay_simulate_local:
         key_secret = settings.razorpay_key_secret.get_secret_value()
@@ -305,6 +347,15 @@ async def confirm_payment(
                 "The payment amount or currency does not match the order.",
             )
 
+    # Asking Razorpay took a network round trip, and the webhook reports the same
+    # moment. Whoever holds this row first grants; the other finds it done. Without
+    # it each sees the order unpaid, and the student ends up holding two plans.
+    await db.refresh(order, with_for_update=True)
+    granted_until = _already_granted(order, payment_id)
+    if granted_until is not None:
+        await db.commit()
+        return granted_until
+
     now = datetime.now(UTC)
     plan = await db.get(Plan, order.plan_id)
     if plan is None or not plan.is_active:
@@ -326,10 +377,16 @@ async def handle_webhook(
     db: AsyncSession,
     raw_body: bytes,
     signature_header: str | None,
+    event_id_header: str | None,
     payload: dict[str, Any],
     settings: Settings,
 ) -> dict[str, str]:
-    """Processes inbound Razorpay webhooks idempotently."""
+    """Processes inbound Razorpay webhooks idempotently.
+
+    Delivery is at least once and in no promised order. Anything but a 2xx is a
+    failure to Razorpay, which retries for 24 hours and then turns the webhook
+    off, so a genuine event is never refused for its contents.
+    """
     if not signature_header:
         raise bad_request("missing_signature", "Missing X-Razorpay-Signature header.")
 
@@ -337,43 +394,53 @@ async def handle_webhook(
     if not verify_webhook_signature(raw_body, signature_header, webhook_secret):
         raise bad_request("invalid_signature", "Invalid webhook signature.")
 
-    event_id = str(payload.get("event_id") or payload.get("id") or "")
-    if not event_id:
-        raise bad_request("missing_event_id", "Webhook payload missing event identifier.")
-
-    # Deduplicate event
-    existing_event = await db.scalar(
-        select(PaymentWebhookEvent).where(PaymentWebhookEvent.event_id == event_id)
-    )
-    if existing_event is not None:
-        return {"status": "already_processed"}
+    # Razorpay sends the event's id in a header; the body has none. The signature
+    # already proved the event genuine, so without the header the event's own
+    # bytes stand in for the id.
+    event_id = (event_id_header or "").strip()
+    if not event_id or len(event_id) > _MAX_EVENT_ID:
+        event_id = hashlib.sha256(raw_body).hexdigest()
 
     event_type = str(payload.get("event") or "unknown")
-    event_row = PaymentWebhookEvent(
-        event_id=event_id,
-        event_type=event_type,
-        payload=payload,
-        processed_at=datetime.now(UTC),
-    )
-    db.add(event_row)
-
-    # Handle subscription / payment events
-    entity = payload.get("payload", {}).get("payment", {}).get("entity", {})
-    sub_entity = payload.get("payload", {}).get("subscription", {}).get("entity", {})
-
+    entity = _entity(payload, "payment")
+    sub_entity = _entity(payload, "subscription")
     sub_id = sub_entity.get("id")
     order_id = entity.get("order_id")
-
     payment_id = entity.get("id")
+
+    # Claiming the event is one statement, so two copies landing together can't
+    # both pass a check and then collide: the second waits, and finds it taken.
+    claimed = await db.scalar(
+        insert(PaymentWebhookEvent)
+        .values(
+            event_id=event_id,
+            event_type=event_type,
+            payload=_audit_record(event_type, entity, sub_entity),
+            processed_at=datetime.now(UTC),
+        )
+        .on_conflict_do_nothing(index_elements=[PaymentWebhookEvent.event_id])
+        .returning(PaymentWebhookEvent.id)
+    )
+    if claimed is None:
+        return {"status": "already_processed"}
+
     if event_type in ("payment.captured", "order.paid") and order_id and payment_id:
         # The safety net for a student whose app closed between paying and
         # confirming: Razorpay tells the server directly, and the plan is theirs.
         order = await db.scalar(
-            select(PaymentOrder).where(PaymentOrder.razorpay_order_id == order_id)
+            select(PaymentOrder).where(PaymentOrder.razorpay_order_id == order_id).with_for_update()
         )
         if order and order.status != PaymentStatus.ACTIVE:
             plan = await db.get(Plan, order.plan_id)
-            if plan:
+            paid_in_full = (
+                entity.get("amount") == order.amount_paise
+                and entity.get("currency") == order.currency
+            )
+            if not paid_in_full:
+                # The same refusal the student's confirmation makes. Answered with
+                # a 200 all the same: a retry can't change what was paid.
+                log.error("payment_webhook_amount_mismatch", event_id=event_id)
+            elif plan:
                 await _grant(
                     db,
                     order,

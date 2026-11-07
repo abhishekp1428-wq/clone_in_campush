@@ -36,8 +36,12 @@ export default function CampusGamePage() {
   const [problem, setProblem] = useState<string | null>(null);
   const seen = useRef<number | null>(null);
   const revealTimer = useRef<number | undefined>(undefined);
+  // The newest read asked for. A live update, the poll and a pick can all be in
+  // flight, and an older answer landing last would put a finished round back.
+  const asked = useRef(0);
 
   const apply = useCallback((game: CampusGame) => {
+    if (seen.current !== null && game.results.length < seen.current) return;
     // A round revealed since the last look gets its moment before the next question.
     if (seen.current !== null && game.results.length > seen.current) {
       const latest = game.results[game.results.length - 1] ?? null;
@@ -51,8 +55,11 @@ export default function CampusGamePage() {
 
   const refresh = useCallback(
     async (signal?: AbortSignal) => {
+      asked.current += 1;
+      const ticket = asked.current;
       try {
-        apply(await campusService.game(gameId, signal));
+        const game = await campusService.game(gameId, signal);
+        if (ticket === asked.current) apply(game);
       } catch (error) {
         if (signal?.aborted) return;
         if (isApiError(error) && (error.status === 404 || error.status === 410)) {
@@ -93,6 +100,7 @@ export default function CampusGamePage() {
     if (loaded.state !== "ready") return;
     const { game } = loaded;
     setProblem(null);
+    asked.current += 1; // a read already on its way doesn't know about this pick
     setLoaded({ state: "ready", game: { ...game, myPick: choice } });
     try {
       apply(await campusService.pick(game.id, game.round, choice));

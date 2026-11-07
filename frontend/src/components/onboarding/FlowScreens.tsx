@@ -15,7 +15,7 @@ export function OnboardingIntro({ onStart }: { onStart: () => void }) {
           transition={{ type: "spring", stiffness: 260, damping: 22, delay: 0.05 }}
           className="self-start"
         >
-          <LogoMark className="h-12 w-12" />
+          <LogoMark className="h-12 w-12" sizes="48px" />
         </motion.div>
         <h1 className="mt-6 font-display text-[2.4rem] leading-[1.12]">
           <RevealText text="Let's make your profile." delay={0.18} />

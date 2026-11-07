@@ -25,7 +25,7 @@ import { useRun } from "./useRun";
 export function SongSwap({ duo, partner, me, presence, live, onClose }: ActivityScreenProps) {
   const { revealRun, mediaCommand } = useApp();
   const navigate = useNavigate();
-  const { run, error, busy, answer, act, restart } = useRun(duo, "song_swap");
+  const { run, error, limit, busy, answer, act, restart } = useRun(duo, "song_swap");
   const [stage, setStage] = useState<"pick" | "countdown" | "revealed">("pick");
   const [picked, setPicked] = useState<string | null>(null);
 
@@ -45,6 +45,7 @@ export function SongSwap({ duo, partner, me, presence, live, onClose }: Activity
   if (!run) {
     return (
       <ActivityLoading
+        limit={limit}
         title="Pick a song for each other"
         room="music"
         error={error}

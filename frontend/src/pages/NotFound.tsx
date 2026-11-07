@@ -25,7 +25,7 @@ export default function NotFound() {
         transition={{ duration: 0.5, ease: EASE }}
         className="relative w-full max-w-sm text-center"
       >
-        <LogoMark className="mx-auto h-14 w-14" />
+        <LogoMark className="mx-auto h-14 w-14" sizes="56px" />
         <p className="mt-6 text-xs font-semibold uppercase tracking-[0.2em] text-primary-ink">Page not found</p>
         <h1 className="mt-3 font-display text-[2.1rem] leading-[1.08] tracking-tight text-balance">
           This page isn't on the <span className="italic text-primary">map.</span>

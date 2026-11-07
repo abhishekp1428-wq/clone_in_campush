@@ -245,7 +245,7 @@ export function GetAppProvider({ children }: { children: ReactNode }) {
 
   const open = useCallback(() => {
     setOpened(true);
-    dialog.current?.showModal();
+    if (!dialog.current?.open) dialog.current?.showModal();
   }, []);
   const close = useCallback(() => dialog.current?.close(), []);
 

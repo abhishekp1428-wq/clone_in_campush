@@ -24,6 +24,7 @@ import {
   realtime,
   roomsService,
   settingsService,
+  type MovieEmoji,
   type RealtimeStatus,
   type OwnProfile,
   type ProfileChanges,
@@ -115,7 +116,11 @@ const SAVE_WITHIN_MS = 400;
 /** "Seen" reaches the server at most this often per Duo (the device shows it at once). */
 const SEEN_SYNC_MS = 4_000;
 /** "typing…" stays up this long after the other person last typed. */
-const PARTNER_TYPING_MS = 6_000;
+// Longer than the 3 s between "typing" signals, and no longer: it only matters when
+// the "stopped" signal never comes, because the other phone lost its connection.
+const PARTNER_TYPING_MS = 4_500;
+// After "stopped", a moment for the message itself to take the dots' place.
+const TYPING_STOP_GRACE_MS = 350;
 
 function duoProfile(state: SocialState, duoId: DuoId): DiscoveryProfile | undefined {
   const duo = findDuo(state, duoId);
@@ -719,13 +724,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [typingIn, setTypingIn] = useState<ReadonlySet<DuoId>>(() => new Set());
   const typingTimers = useRef(new Map<DuoId, number>());
 
-  const setTyping = useCallback((duoId: DuoId, typing: boolean) => {
+  const setTyping = useCallback((duoId: DuoId, typing: boolean, forMs = PARTNER_TYPING_MS) => {
     window.clearTimeout(typingTimers.current.get(duoId));
     typingTimers.current.delete(duoId);
     if (typing) {
       typingTimers.current.set(
         duoId,
-        window.setTimeout(() => setTyping(duoId, false), PARTNER_TYPING_MS),
+        window.setTimeout(() => setTyping(duoId, false), forMs),
       );
     }
     setTypingIn((current) => {
@@ -915,6 +920,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   /** The student is typing in this Duo's chat (the other person sees "typing…"). */
   const sendTyping = useCallback((duoId: DuoId) => realtime.typing(duoId), []);
+  const stopTyping = useCallback((duoId: DuoId) => realtime.stopTyping(duoId), []);
+  const reactToScreening = useCallback(
+    (duoId: DuoId, emoji: MovieEmoji) => realtime.movieReaction(duoId, emoji),
+    [],
+  );
 
   const isPartnerTyping = useCallback((duoId: DuoId) => typingIn.has(duoId), [typingIn]);
 
@@ -1233,8 +1243,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!liveAllowed) return;
     realtime.start();
     realtime.setVisible(document.visibilityState === "visible");
-    const onVisibility = () => realtime.setVisible(document.visibilityState === "visible");
-    const onOnline = () => realtime.retryNow();
+    const onVisibility = () => {
+      const visible = document.visibilityState === "visible";
+      realtime.setVisible(visible);
+      if (visible) realtime.wake();
+    };
+    const onOnline = () => realtime.wake();
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("online", onOnline);
     return () => {
@@ -1311,6 +1325,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
             return;
           case "typing":
             setTyping(event.duoId, true);
+            return;
+          case "movie:reaction":
+            duoSync.publish({
+              type: "duo:reaction_added",
+              duoId: event.duoId,
+              who: "them",
+              target: { kind: "screening" },
+              emoji: event.emoji,
+              at: Date.parse(event.at),
+            });
+            return;
+          case "typing:stop":
+            if (typingTimers.current.has(event.duoId)) {
+              setTyping(event.duoId, true, TYPING_STOP_GRACE_MS);
+            }
             return;
           case "activity:started":
           case "activity:revealed":
@@ -1520,6 +1549,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       openConversation,
       readConversation,
       sendTyping,
+      stopTyping,
+      reactToScreening,
       isPartnerTyping,
       setStarter,
       reactToMessage,
@@ -1588,6 +1619,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       openConversation,
       readConversation,
       sendTyping,
+      stopTyping,
+      reactToScreening,
       isPartnerTyping,
       setStarter,
       reactToMessage,

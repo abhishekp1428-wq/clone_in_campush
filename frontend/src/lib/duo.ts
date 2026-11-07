@@ -40,12 +40,14 @@ export function activeDuoWith(duos: readonly Duo[], profileId: ProfileId): Duo |
   return duos.find((duo) => duo.profileId === profileId && duo.status === "active");
 }
 
+/** Invitations are kept newest first, as the server sends them. */
 export function pendingInvitation(duo: Duo): DuoInvitation | null {
-  return (
-    [...duo.invitations]
-      .reverse()
-      .find((inv) => inv.from === "them" && inv.status === "pending") ?? null
-  );
+  return duo.invitations.find((inv) => inv.from === "them" && inv.status === "pending") ?? null;
+}
+
+/** The invitation the viewer sent last: the one whose outcome they're waiting on. */
+export function latestSentInvitation(duo: Duo): DuoInvitation | null {
+  return duo.invitations.find((inv) => inv.from === "me") ?? null;
 }
 
 export function duoAttention(duo: Duo): DuoAttention {

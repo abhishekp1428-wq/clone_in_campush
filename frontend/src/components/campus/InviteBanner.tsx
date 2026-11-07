@@ -11,6 +11,10 @@ import { describeError } from "@/services/api";
 import { toPerson } from "@/services/campus/HttpCampusService";
 import { outgoingInvite, useOutgoingInvite } from "@/state/campusInvites";
 import { Avatar } from "./Avatar";
+import { backToGame } from "./backToGame";
+
+/** How often someone waiting on an invite checks it hasn't started without them. */
+const WAITING_LOOK_MS = 4_000;
 
 /** Seconds left until `expiresAt`, ticking. */
 function useSecondsLeft(expiresAt: number | null): number {
@@ -100,6 +104,32 @@ export function InviteBanner() {
     [navigate, toast],
   );
 
+  // The acceptance normally arrives live. If the connection dropped at that moment
+  // it never will, and the student would be left waiting outside a game that had
+  // started, so while they wait they also look for themselves.
+  const waitingId = waiting?.id;
+  useEffect(() => {
+    if (!waitingId) return undefined;
+    const look = () => {
+      campusService
+        .currentGame()
+        .then((gameId) => {
+          if (!gameId || outgoingInvite.get()?.id !== waitingId) return;
+          outgoingInvite.set(null);
+          navigate(campusGamePath(gameId));
+        })
+        .catch(() => undefined); // the next look tries again
+    };
+    const timer = window.setInterval(look, WAITING_LOOK_MS);
+    const off = realtime.on((event) => {
+      if (event.type === "ready") look();
+    });
+    return () => {
+      window.clearInterval(timer);
+      off();
+    };
+  }, [navigate, waitingId]);
+
   // An invitation nobody answered just goes away.
   useEffect(() => {
     if (incoming && incomingLeft === 0) setIncoming(null);
@@ -120,6 +150,7 @@ export function InviteBanner() {
       navigate(campusGamePath(game.id));
     } catch (error) {
       setIncoming(null);
+      if (await backToGame(error, navigate)) return;
       toast({ title: "Couldn't start the game", description: describeError(error) });
     } finally {
       setBusy(false);

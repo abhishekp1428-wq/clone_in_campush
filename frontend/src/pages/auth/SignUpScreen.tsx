@@ -17,6 +17,7 @@ import { useClientConfig } from "@/hooks/useClientConfig";
 import { useTimeouts } from "@/hooks/useTimeouts";
 import { isNotACollegeGoogleAccount, signInProblem, type AuthProblem } from "@/lib/authErrors";
 import { EASE_OUT_QUINT, STEP_SLIDE_VARIANTS } from "@/lib/motion";
+import { isInstalledApp } from "@/lib/platform";
 import { authService, otpService, type OtpChallenge, type SignInResult } from "@/services";
 import { emailInCredential } from "@/services/google/googleIdentity";
 import { useApp } from "@/state/useApp";
@@ -170,7 +171,9 @@ export default function SignUpScreen() {
 
   if (entryRedirect) return <Navigate to={entryRedirect} replace />;
 
-  const googleClientId = clientConfig?.googleClientId ?? null;
+  // Google refuses sign-in inside an app's WebView, and home-screen web apps can't
+  // finish its popup on iPhone, so installed apps use the email code.
+  const googleClientId = isInstalledApp() ? null : (clientConfig?.googleClientId ?? null);
 
   const renderStep = (current: SignUpStep): ReactNode => {
     switch (current) {

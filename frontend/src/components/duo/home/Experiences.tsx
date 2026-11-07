@@ -179,7 +179,7 @@ function StarterPick({
           <span className="block truncate text-[0.79rem] text-white/65">{ROOMS[room].headline}</span>
         </span>
         {recommended && (
-          <span className="shrink-0 rounded-full bg-marigold text-ink px-2 py-0.5 text-[0.75rem] font-bold uppercase tracking-wider text-foreground">
+          <span className="shrink-0 rounded-full bg-marigold px-2 py-0.5 text-[0.75rem] font-bold uppercase tracking-wider text-ink">
             Recommended
           </span>
         )}

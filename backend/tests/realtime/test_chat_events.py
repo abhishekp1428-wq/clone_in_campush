@@ -62,6 +62,53 @@ async def test_reactions_and_reads_arrive_live(auth: AuthHarness) -> None:
         await alice_live.silent("message:read")
 
 
+async def test_stopping_reaches_the_other_member_and_typing_can_start_again(
+    auth: AuthHarness,
+) -> None:
+    """The dots go when the typing does, not several seconds later."""
+    await subscribed(auth.app)
+    pair = await matched_pair(auth)
+    async with (
+        ready(auth.app, pair.a.student.cookies) as alice,
+        ready(auth.app, pair.b.student.cookies) as bob,
+    ):
+        for socket in (alice, bob):
+            await socket.send(type="duo:join", duoId=pair.duo_id)
+            await socket.next("duo:joined")
+        await bob.silent("typing")
+
+        await alice.send(type="typing:stop", duoId=pair.duo_id)  # never said it started
+        await bob.silent("typing:stop")
+
+        await alice.send(type="typing", duoId=pair.duo_id)
+        await bob.next("typing")
+        await alice.send(type="typing:stop", duoId=pair.duo_id)
+        assert (await bob.next("typing:stop"))["duoId"] == pair.duo_id
+
+        # Inside the limit, because stopping reset it.
+        await alice.send(type="typing", duoId=pair.duo_id)
+        await bob.next("typing")
+
+
+async def test_a_reaction_during_a_film_reaches_the_other_member(auth: AuthHarness) -> None:
+    await subscribed(auth.app)
+    pair = await matched_pair(auth)
+    async with (
+        ready(auth.app, pair.a.student.cookies) as alice,
+        ready(auth.app, pair.b.student.cookies) as bob,
+    ):
+        await alice.send(type="movie:reaction", duoId=pair.duo_id, emoji="😂")  # not joined
+        for socket in (alice, bob):
+            await socket.send(type="duo:join", duoId=pair.duo_id)
+            await socket.next("duo:joined")
+        await bob.silent("movie:reaction")
+
+        await alice.send(type="movie:reaction", duoId=pair.duo_id, emoji="😮")
+        heard = await bob.next("movie:reaction")
+        assert (heard["duoId"], heard["emoji"]) == (pair.duo_id, "😮")
+        await alice.silent("movie:reaction")  # never back to the one who reacted
+
+
 async def test_typing_reaches_the_other_member_now_and_then(
     auth: AuthHarness, monkeypatch: pytest.MonkeyPatch
 ) -> None:

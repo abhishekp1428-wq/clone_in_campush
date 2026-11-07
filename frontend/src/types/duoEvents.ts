@@ -10,7 +10,8 @@ import type {
 export type ReactionTarget =
   | { kind: "message"; messageId: string }
   | { kind: "track"; trackId: string }
-  | { kind: "scene"; movieId: string };
+  | { kind: "scene"; movieId: string }
+  | { kind: "screening" };
 
 /**
  * The events two people's apps exchange in real time: the viewer's own actions,

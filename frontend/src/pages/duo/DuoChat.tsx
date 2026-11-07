@@ -20,6 +20,7 @@ import { useChatLock } from "@/state/chatLock";
 import { duoPath, duoRoomPath } from "@/app/routes";
 import { DuoAvatars } from "@/components/duo/DuoAvatars";
 import { MessageActionsSheet } from "@/components/duo/MessageActionsSheet";
+import { TypingBubble } from "@/components/duo/TypingBubble";
 import { useDuoContext } from "@/components/duo/duoContext";
 import { Photo } from "@/components/ui/Photo";
 import { CAN_GO_BACK, useBackNavigation } from "@/hooks/useBackNavigation";
@@ -43,6 +44,10 @@ const REACTIONS: readonly MessageReactionEmoji[] = ["❤️", "😂", "✨", "�
 
 /** Longest message, in characters. */
 const MESSAGE_LIMIT = 500;
+/** No key for this long and the student has paused: the dots go, as on WhatsApp. */
+const TYPING_IDLE_MS = 2_500;
+/** Closer to the end than this counts as at the end, so new messages follow. */
+const NEAR_END_PX = 96;
 
 /** Openers built from shared context, for an empty conversation. Never sent automatically. */
 function openersFor(signals: readonly SharedSignal[]): string[] {
@@ -68,6 +73,7 @@ export default function DuoChat() {
     openConversation,
     readConversation,
     sendTyping,
+    stopTyping,
     isPartnerTyping,
     editMessage,
     deleteMessage,
@@ -89,6 +95,28 @@ export default function DuoChat() {
   const listRef = useRef<HTMLDivElement>(null);
 
   const typing = isPartnerTyping(duo.id);
+  const typingIdle = useRef<number | undefined>(undefined);
+  const atEnd = useRef(true);
+  const shownCount = useRef(0);
+
+  const typed = (text: string) => {
+    window.clearTimeout(typingIdle.current);
+    if (!text.trim() || editing) {
+      stopTyping(duo.id);
+      return;
+    }
+    sendTyping(duo.id);
+    typingIdle.current = window.setTimeout(() => stopTyping(duo.id), TYPING_IDLE_MS);
+  };
+
+  // Leaving with words in the box isn't still typing.
+  useEffect(
+    () => () => {
+      window.clearTimeout(typingIdle.current);
+      stopTyping(duo.id);
+    },
+    [duo.id, stopTyping],
+  );
 
   // "Seen 4m ago" goes stale on its own, so the clock has to move.
   useEffect(() => {
@@ -113,14 +141,24 @@ export default function DuoChat() {
   const openers = useMemo(() => openersFor(signals), [signals]);
   const lastMine = [...duo.messages].reverse().find((m) => m.from === "me");
 
+  // New messages and the dots follow the conversation, unless the student has
+  // scrolled back to read: that stays put, except for what they sent themselves.
+  const lastFrom = duo.messages.at(-1)?.from;
   useEffect(() => {
     const list = listRef.current;
-    list?.scrollTo({ top: list.scrollHeight, behavior: reduce ? "auto" : "smooth" });
-  }, [duo.messages.length, typing, reduce]);
+    const count = duo.messages.length;
+    const added = count - shownCount.current;
+    shownCount.current = count;
+    if (!list || !(atEnd.current || (added > 0 && lastFrom === "me"))) return;
+    // A page arriving at once lands at the end; it isn't something happening.
+    list.scrollTo({ top: list.scrollHeight, behavior: reduce || added > 1 ? "auto" : "smooth" });
+  }, [duo.messages.length, lastFrom, typing, reduce]);
 
   const send = () => {
     const text = draft.trim();
     if (!text) return;
+    window.clearTimeout(typingIdle.current);
+    stopTyping(duo.id);
     if (editing) {
       attempt(editMessage(duo.id, editing.id, text), "Couldn't change it");
       setEditing(null);
@@ -168,7 +206,7 @@ export default function DuoChat() {
         <div className="min-w-0 flex-1">
           <p className="truncate text-[0.95rem] font-semibold">{partner.name}</p>
           <p className="truncate text-xs text-muted-foreground" aria-live="polite">
-            {typing ? "typing…" : presenceLine(presence, partner.name)}
+            {typing ? <span className="font-medium text-success">typing…</span> : presenceLine(presence, partner.name)}
           </p>
         </div>
         {player.playing && (
@@ -188,73 +226,67 @@ export default function DuoChat() {
         role="log"
         aria-label={`Conversation with ${partner.name}`}
         onClick={() => setPicker(null)}
+        onScroll={(event) => {
+          const list = event.currentTarget;
+          atEnd.current = list.scrollHeight - list.scrollTop - list.clientHeight < NEAR_END_PX;
+        }}
       >
-        {duo.messages.length === 0 ? (
-          <div className="flex min-h-full flex-col items-center justify-center pb-6 text-center">
-            <DuoAvatars
-              partnerPhoto={partner.photo}
-              partnerName={partner.name}
-              viewerPhoto={me.photo}
-              size={64}
-              overlap={16}
-            />
-            <p className="mt-5 max-w-[16rem] font-display text-[1.3rem] leading-snug">
-              Start with something more interesting than 'hey'.
-            </p>
-            <ul className="mt-5 flex w-full max-w-xs flex-col gap-2">
-              {openers.map((line) => (
-                <li key={line}>
-                  <button
-                    type="button"
-                    onClick={() => fillDraft(line)}
-                    className="min-h-11 w-full rounded-2xl bg-card px-4 py-2.5 text-left text-sm ring-1 ring-border transition hover:ring-primary/40"
-                  >
-                    {line}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : (
-          <ol className="space-y-2">
-            <AnimatePresence initial={false}>
-              {duo.messages.map((message) => (
-                <MessageBubble
-                  key={message.id}
-                  message={message}
-                  showReceipt={message.id === lastMine?.id}
-                  conversation={duo.conversation}
-                  now={now}
-                  pickerOpen={picker === message.id}
-                  onOpenPicker={(id) => setPicker((current) => (current === id ? null : id))}
-                  onReact={(emoji) => {
-                    reactToMessage(duo.id, message.id, emoji);
-                    setPicker(null);
-                  }}
-                  onRetry={() => retryMessage(duo.id, message.id)}
-                  onHold={() => {
-                    setPicker(null);
-                    setActing(message);
-                  }}
-                />
-              ))}
-            </AnimatePresence>
-            {typing && (
-              <li className="flex justify-start" role="status" aria-label={`${partner.name} is typing`}>
-                <span className="flex items-center gap-1 rounded-2xl rounded-bl-md bg-card px-4 py-3 ring-1 ring-border">
-                  {[0, 1, 2].map((i) => (
-                    <motion.span
-                      key={i}
-                      className="h-1.5 w-1.5 rounded-full bg-muted-foreground/60"
-                      animate={reduce ? undefined : { y: [0, -3, 0] }}
-                      transition={{ duration: 0.8, repeat: Infinity, delay: i * 0.15 }}
-                    />
-                  ))}
-                </span>
-              </li>
-            )}
-          </ol>
-        )}
+        <div className="flex min-h-full flex-col">
+          {duo.messages.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center pb-6 text-center">
+              <DuoAvatars
+                partnerPhoto={partner.photo}
+                partnerName={partner.name}
+                viewerPhoto={me.photo}
+                size={64}
+                overlap={16}
+              />
+              <p className="mt-5 max-w-[16rem] font-display text-[1.3rem] leading-snug">
+                Start with something more interesting than 'hey'.
+              </p>
+              <ul className="mt-5 flex w-full max-w-xs flex-col gap-2">
+                {openers.map((line) => (
+                  <li key={line}>
+                    <button
+                      type="button"
+                      onClick={() => fillDraft(line)}
+                      className="min-h-11 w-full rounded-2xl bg-card px-4 py-2.5 text-left text-sm ring-1 ring-border transition hover:ring-primary/40"
+                    >
+                      {line}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <ol className="space-y-2">
+              <AnimatePresence initial={false}>
+                {duo.messages.map((message) => (
+                  <MessageBubble
+                    key={message.id}
+                    message={message}
+                    showReceipt={message.id === lastMine?.id}
+                    conversation={duo.conversation}
+                    now={now}
+                    pickerOpen={picker === message.id}
+                    onOpenPicker={(id) => setPicker((current) => (current === id ? null : id))}
+                    onReact={(emoji) => {
+                      reactToMessage(duo.id, message.id, emoji);
+                      setPicker(null);
+                    }}
+                    onRetry={() => retryMessage(duo.id, message.id)}
+                    onHold={() => {
+                      setPicker(null);
+                      setActing(message);
+                    }}
+                  />
+                ))}
+              </AnimatePresence>
+            </ol>
+          )}
+          {/* Outside the list, so the very first conversation shows it too. */}
+          <TypingBubble name={partner.name} show={typing} />
+        </div>
       </div>
 
       <AnimatePresence>
@@ -367,7 +399,7 @@ export default function DuoChat() {
           value={draft}
           onChange={(event) => {
             setDraft(event.target.value.slice(0, MESSAGE_LIMIT));
-            if (event.target.value.trim()) sendTyping(duo.id);
+            typed(event.target.value);
           }}
           onKeyDown={handleKey}
           placeholder={editing ? "Edit your message…" : "Message…"}

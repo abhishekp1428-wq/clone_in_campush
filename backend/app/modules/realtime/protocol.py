@@ -10,6 +10,10 @@ Every frame is one JSON object with a ``type``. The app sends commands:
   of a joined Duo the student is in.
 - ``{"type": "typing", "duoId": …}``: the student is typing in a joined Duo's chat
   (sent at most every 3 s; passed on to the other member, never stored).
+- ``{"type": "typing:stop", "duoId": …}``: the student stopped (emptied the box,
+  paused, sent it, or left), so the dots go at once rather than fading.
+- ``{"type": "movie:reaction", "duoId": …, "emoji": …}``: a reaction during a
+  screening, passed on to the other member and never stored.
 
 The server sends events, each with the server's time ``at``:
 
@@ -19,7 +23,8 @@ The server sends events, each with the server's time ``at``:
 - ``presence:update``: the other member's presence in a Duo (never one's own);
 - ``match:new`` (to the person who was liked back), ``duo:ended`` (to both members,
   without a reason), ``session:revoked`` (then the connection closes with 4401);
-- ``typing``, ``message:new``, ``message:reaction``, ``message:read`` (Phase 13);
+- ``typing``, ``typing:stop``, ``message:new``, ``message:reaction``,
+  ``message:read`` (Phase 13); ``movie:reaction`` (the emoji, to the other member);
 - Campus: ``campus:post:likes`` (to a post's author: the new count, never who),
   ``campus:invite`` / ``campus:invite:cancelled`` (to the author asked to play),
   ``campus:invite:declined`` (to the inviter), ``campus:game:started`` and
@@ -59,6 +64,7 @@ CLOSE_TRY_LATER = 1013  # this connection fell too far behind: reconnect
 
 RoomId = Literal["music", "movie", "games", "questions", "hangout", "campus", "moments"]
 PresenceState = Literal["online", "in_activity", "away", "offline"]
+MovieEmoji = Literal["😂", "❤️", "😮"]
 
 
 class Ping(ApiModel):
@@ -97,6 +103,17 @@ class Typing(ApiModel):
     duo_id: uuid.UUID
 
 
+class TypingStopped(ApiModel):
+    type: Literal["typing:stop"]
+    duo_id: uuid.UUID
+
+
+class MovieReaction(ApiModel):
+    type: Literal["movie:reaction"]
+    duo_id: uuid.UUID
+    emoji: MovieEmoji
+
+
 class MediaCommandMessage(ApiModel):
     """Play, pause, seek, select, next or clear (as ``POST …/media/{media}/commands``).
     The result reaches both members as ``media:state``."""
@@ -111,7 +128,16 @@ class MediaCommandMessage(ApiModel):
 
 
 Command = Annotated[
-    Ping | Visibility | DuoJoin | DuoLeave | RoomEnter | RoomLeave | Typing | MediaCommandMessage,
+    Ping
+    | Visibility
+    | DuoJoin
+    | DuoLeave
+    | RoomEnter
+    | RoomLeave
+    | Typing
+    | TypingStopped
+    | MovieReaction
+    | MediaCommandMessage,
     Field(discriminator="type"),
 ]
 COMMAND: TypeAdapter[Command] = TypeAdapter(Command)

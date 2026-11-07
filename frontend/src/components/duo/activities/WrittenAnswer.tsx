@@ -63,7 +63,7 @@ export function WrittenAnswer({
   const { revealRun } = useApp();
   const copy = COPY[kind];
   const answerId = useId();
-  const { run, error, busy, answer, act, restart } = useRun(duo, kind);
+  const { run, error, limit, busy, answer, act, restart } = useRun(duo, kind);
   const [stage, setStage] = useState<"answer" | "countdown" | "revealed">("answer");
   const [draft, setDraft] = useState("");
 
@@ -96,6 +96,7 @@ export function WrittenAnswer({
   if (!run) {
     return (
       <ActivityLoading
+        limit={limit}
         title={ACTIVITIES[kind].title}
         room={copy.room}
         error={error}
@@ -203,7 +204,7 @@ export function WrittenAnswer({
         onChange={(event) => setDraft(event.target.value.slice(0, OUR_QUESTION_ANSWER_LIMIT))}
         rows={4}
         placeholder="Your answer…"
-        className="mt-4 w-full resize-none rounded-[1.4rem] bg-white/95 px-4 py-3.5 text-base text-foreground outline-none placeholder:text-muted-foreground focus:ring-4 focus:ring-primary/30"
+        className="field-paper mt-4 w-full resize-none rounded-[1rem] px-4 py-3.5 text-base font-medium outline-none focus:ring-4 focus:ring-primary/30"
       />
       <p className="mt-1.5 text-right text-xs tabular-nums text-white/50">
         {draft.length}/{OUR_QUESTION_ANSWER_LIMIT}

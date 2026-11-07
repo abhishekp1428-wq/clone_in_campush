@@ -110,7 +110,7 @@ export type {
 export { profileCache } from "./discovery/profileCache";
 export type { LikeOutcome, LikeResult, ServerMatch } from "./likes/LikesService";
 export type { DuoMemberState, DuoSnapshot } from "./duos/DuoService";
-export type { RealtimeStatus, ServerEvent } from "./realtime/RealtimeClient";
+export type { MovieEmoji, RealtimeStatus, ServerEvent } from "./realtime/RealtimeClient";
 export type { OnboardingProgress, OwnProfile, ProfileChanges } from "./profiles/ProfileService";
 export type { AppNotification, NotificationKind } from "./notifications/NotificationService";
 export type { Checkout, Subscription } from "./payments/PaymentService";

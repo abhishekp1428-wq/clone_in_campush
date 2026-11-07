@@ -41,7 +41,7 @@ export function ChoiceGame({
   onTalk,
 }: ActivityScreenProps & { kind: ChoiceGameKind }) {
   const info = ACTIVITIES[kind];
-  const { run, error, busy, answer, restart } = useRun(duo, kind);
+  const { run, error, limit, busy, answer, restart } = useRun(duo, kind);
   const [selected, setSelected] = useState<Choice | null>(null);
   // The question whose pick is locked in and waiting for the other person's.
   const [awaiting, setAwaiting] = useState<string | null>(null);
@@ -61,7 +61,7 @@ export function ChoiceGame({
 
   if (!run) {
     return (
-      <ActivityLoading title={info.title} room="games" error={error} onRetry={restart} onClose={onClose} />
+      <ActivityLoading limit={limit} title={info.title} room="games" error={error} onRetry={restart} onClose={onClose} />
     );
   }
 
