@@ -139,7 +139,7 @@ export default function CampusGamePage() {
       exitLabel={over ? "Back to Campus" : "Leave the game"}
     >
       <p className="mt-4 flex items-center justify-center gap-2 text-xs text-white/70">
-        <Avatar person={game.partner} className="h-6 w-6 text-[0.7rem]" />
+        <Avatar person={game.partner} className="h-6 w-6 text-[0.77rem]" />
         You &amp; {partner}
       </p>
 
@@ -173,7 +173,7 @@ export default function CampusGamePage() {
       </AnimatePresence>
 
       {problem && (
-        <p role="alert" className="mt-4 text-center text-xs font-medium text-rose-200">
+        <p role="alert" className="mt-4 text-center text-xs font-medium text-destructive">
           {problem}
         </p>
       )}
@@ -186,7 +186,7 @@ function BackButton({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="mt-6 min-h-12 rounded-full bg-white px-6 text-sm font-semibold text-foreground tap"
+      className="mt-6 min-h-12 rounded-full bg-paper px-6 text-sm font-semibold text-ink tap"
     >
       Back to Campus
     </button>
@@ -233,7 +233,7 @@ function Question({
               aria-pressed={mine}
               className={cn(
                 "flex min-h-16 items-center justify-between rounded-[1.25rem] px-5 text-left text-lg font-semibold transition-colors",
-                mine ? "bg-white text-foreground" : "bg-white/10 text-white hover:bg-white/15",
+                mine ? "bg-paper text-ink" : "bg-white/10 text-white hover:bg-white/15",
               )}
             >
               {option.label}
@@ -296,11 +296,11 @@ function Reveal({ round, partner }: { round: GameRound; partner: string }) {
       <p className="mt-4 font-display text-3xl">{same ? "Same pick!" : "Different picks"}</p>
       <div className="mt-6 grid grid-cols-2 gap-3 text-left">
         <div className="rounded-2xl bg-white/10 p-4">
-          <p className="text-[0.7rem] uppercase tracking-wider text-white/55">You</p>
+          <p className="text-[0.77rem] uppercase tracking-wider text-white/55">You</p>
           <p className="mt-1 font-semibold">{label(round.mine)}</p>
         </div>
         <div className="rounded-2xl bg-white/10 p-4">
-          <p className="text-[0.7rem] uppercase tracking-wider text-white/55">{partner}</p>
+          <p className="text-[0.77rem] uppercase tracking-wider text-white/55">{partner}</p>
           <p className="mt-1 font-semibold">{label(round.theirs)}</p>
         </div>
       </div>
@@ -366,7 +366,7 @@ function Finished({
       <button
         type="button"
         onClick={onDone}
-        className="mx-auto mt-5 min-h-12 rounded-full bg-white px-6 text-sm font-semibold text-foreground tap"
+        className="mx-auto mt-5 min-h-12 rounded-full bg-paper px-6 text-sm font-semibold text-ink tap"
       >
         Back to Campus
       </button>

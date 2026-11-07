@@ -2,6 +2,7 @@ import { ArrowLeft, ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
+import { canRunApp } from "@/lib/platform";
 import { useApp } from "@/state/useApp";
 
 interface DocumentPageProps {
@@ -22,7 +23,7 @@ export function DocumentPage({ title, intro, children }: DocumentPageProps) {
 
   const leave = () => {
     if (location.key !== "default") navigate(-1);
-    else navigate(onboardingComplete ? ROUTES.settings : ROUTES.root, { replace: true });
+    else navigate(onboardingComplete && canRunApp() ? ROUTES.settings : ROUTES.root, { replace: true });
   };
 
   return (
@@ -36,10 +37,10 @@ export function DocumentPage({ title, intro, children }: DocumentPageProps) {
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <h1 className="font-display text-lg">{title}</h1>
+        <h1 className="font-title text-lg">{title}</h1>
       </div>
-      <div className="mx-auto max-w-md px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-6">
-        {intro && <p className="text-[0.95rem] leading-relaxed text-muted-foreground">{intro}</p>}
+      <div className="doc-body mx-auto max-w-md px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-6">
+        {intro && <p className="text-[1.075rem] leading-relaxed text-muted-foreground">{intro}</p>}
         {children}
       </div>
     </div>
@@ -50,8 +51,8 @@ export function DocumentPage({ title, intro, children }: DocumentPageProps) {
 export function DocSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mt-9">
-      <h2 className="font-display text-[1.35rem] leading-tight">{title}</h2>
-      <div className="mt-3 space-y-3 text-[0.95rem] leading-relaxed text-foreground/85">{children}</div>
+      <h2 className="font-title text-[1.35rem] leading-tight">{title}</h2>
+      <div className="mt-3 space-y-3 text-[1.075rem] leading-relaxed text-foreground/85">{children}</div>
     </section>
   );
 }
@@ -60,14 +61,14 @@ export function DocSection({ title, children }: { title: string; children: React
 export function Faq({ q, children }: { q: string; children: ReactNode }) {
   return (
     <details className="group rounded-2xl bg-card ring-1 ring-border [&_summary::-webkit-details-marker]:hidden">
-      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 text-[0.95rem] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 text-[1.075rem] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {q}
         <ChevronDown
           className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
           aria-hidden
         />
       </summary>
-      <div className="space-y-2 px-4 pb-4 text-[0.92rem] leading-relaxed text-muted-foreground">{children}</div>
+      <div className="space-y-2 px-4 pb-4 text-[1.05rem] leading-relaxed text-muted-foreground">{children}</div>
     </details>
   );
 }

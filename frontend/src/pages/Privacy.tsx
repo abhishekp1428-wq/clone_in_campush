@@ -77,7 +77,7 @@ export default function Privacy() {
           for. Your birthday only ever shows as your age.
         </p>
         <p>
-          On Confessions, only your @username appears, and it doesn't open your profile. Inside a
+          On Confessions, other students see neither your name nor your username. We keep who wrote each confession so you can delete your own and so moderators can act on a report. Inside a
           Duo, everything stays between the two of you.
         </p>
       </DocSection>

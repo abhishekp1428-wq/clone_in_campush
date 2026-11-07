@@ -2,14 +2,17 @@
 
 ## Project context
 
-Campus Crush is a mobile-only React + TypeScript app backed by the FastAPI
+Campus Crush is a phone-only social and dating app (always both, never "just a
+dating app"): React + TypeScript, backed by the FastAPI
 backend in `../backend`. The server owns sign-in, college and human
 verification, the profile and onboarding, photos, Discover, likes, the like
 quota, plans, matches, the Duo's conversation, activities and rooms, the
 confessions wall and the Campus feed; the app shows what the server says. Duo
 music and films are a fictional demo catalogue made on the device.
 Nothing may act or answer for the other person in a Duo. Read [ARCHITECTURE.md](./ARCHITECTURE.md)
-before making structural changes, and `../docs/production/` for the backend.
+before making structural changes, `../docs/production/` for the backend,
+[PRODUCT.md](./PRODUCT.md) for what it is and who it's for, and
+[DESIGN.md](./DESIGN.md) before any visual change.
 
 ## Commands
 
@@ -18,19 +21,32 @@ before making structural changes, and `../docs/production/` for the backend.
 - `npm run lint`, `npm run build` (type-checks, then builds) and `npm run test`
   (Vitest) must pass before finishing a change. `npm run test:e2e` runs the
   Playwright specs against the real stack (it starts its own API).
+- After changing `tailwind.config.ts`, stop `npm run dev` and start it again. Tailwind caches the config in the process, so a running server compiles a new colour to nothing: no error, just elements that silently lose their background. Vite's own restart doesn't clear it.
 - After a backend API change: export the OpenAPI document in `../backend`
   (`scripts/export_openapi.py`), then `npm run api:types`.
 
 ## Conventions
 
-- Keep it mobile-only: no desktop layouts and no `sm:`/`md:`/`lg:` variants.
-  Wide screens are handled by `MobileFrame` (a centred 375×667 phone card).
-  The exception is `src/landing/`, the public website for signed-out visitors
-  at `/`: it is responsive (phones first) and renders outside the frame.
+- **The app only runs installed on a phone** (`canRunApp()` in `lib/platform.ts`):
+  the Android app, or the web app added to a home screen. In any browser, on any
+  device, `/` is the website, `/help`, `/privacy` and `/guidelines` are public web
+  pages, and every other path redirects to the install sheet. There is no login or
+  sign-up on the website, so don't add links to them in `src/landing`. Only `/admin`
+  stays on the web. The phone frame on a wide screen is for developers on
+  `npm run dev` (`import.meta.env.DEV`) and never ships. To see what a visitor sees,
+  use `npm run build` and `vite preview`. This gate decides what the interface offers;
+  it isn't a security boundary, because the API can't tell a home-screen web app from
+  a browser tab.
+- Keep the app mobile-only: no desktop layouts and no `sm:`/`md:`/`lg:` variants.
+  The exception is `src/landing/`, which is responsive (phones first).
 - On the landing page, show only what's true: no stats, testimonials, partner
-  logos or AI-matching claims, no links to pages that don't exist, and no invented
-  students, sample photos or mock-up screens. Keep anything that loops paused
-  while off screen.
+  logos or AI-matching claims, and no links to pages that don't exist. Fictional
+  people may show how the product works, but only as labelled cut-paper drawings
+  (`PaperPortrait`, `SampleTag`), never as photos or testimonials, and never in
+  the app, which has real students or nobody. Keep anything that loops paused while
+  off screen.
+- A sheet never crosses live text on the landing page: words scroll with the page
+  and only pictures pin (see DESIGN.md, "Motion").
 - Keep the landing page light for a phone on mobile data (ARCHITECTURE.md, "The
   landing page"): never import the app's screens into `src/landing` (the app is
   a separate chunk), and wrap new sections after the hero in `Later` with their
@@ -71,8 +87,13 @@ before making structural changes, and `../docs/production/` for the backend.
   scores, history or anything that outlives the game.
 - Discover never scrolls: the card takes whatever height is left, and short
   screens drop secondary lines (`.card-extra`) instead.
-- Confessions show a username, never a name, and a handle never links to a
-  profile. Keep the composer's guard against @handles and contact details.
+- Confessions are anonymous to every student (decision D7, confirmed 2026-11-07):
+  no name and no username, and the server keeps the author only for ownership and
+  moderation. Say "anonymous", and say what the server keeps. Keep the composer's
+  guard against @handles and contact details.
+- Branch and year are never shown to another student and never sent to their
+  browser: the server uses them to order Discover and for filters, and stops there.
+  Don't add them to `PublicProfileResponse`, to signals, or to a Duo.
 - Store intents and red flags as their ids (`IntentId`, `RedFlagId`), never as
   the words on screen; words live in `config/onboarding.ts`. Red flags are
   private: never render them anywhere but their owner's own onboarding step.
@@ -105,9 +126,11 @@ before making structural changes, and `../docs/production/` for the backend.
   live in `lib/username.ts`, and whether a handle is free is always asked of
   `usernameService`.
 - Every animation must respect `useReducedMotion()`.
-- Keep text readable (WCAG AA): small coral text is `text-primary-ink`, gold text
-  `text-gold-ink`, white words on a coral fill need `bg-primary-strong` or
-  `gradient-rose-deep`. Brand coral itself is for fills, icons and big type.
+- Keep text readable (WCAG AA): small pink text is `text-primary-ink`, marigold text
+  `text-gold-ink`, and words on a rani or marigold fill are `text-ink`, never white.
+  Colours have jobs (DESIGN.md): rani is you, marigold is shared and kept, mor is
+  live. `lib/palette.test.ts` fails the build below AA; add new pairings to it.
+  Use solid paper rather than tints, gradients or glows.
 - Never disable zoom in the viewport; keep text fields at 16px or more, and tap
   targets at 44px where the layout allows (24px minimum).
 - Logins are passwordless (college email + a one-time code the server emails,
@@ -120,6 +143,7 @@ before making structural changes, and `../docs/production/` for the backend.
   `transition` or CSS entrance animation on framer-transformed elements (wrap
   them in `Rise`), no `backdrop-filter` or big `blur()` over moving content, no
   framer `drag`/`layout` on re-rendering elements.
-- Reuse the motion vocabulary (`SelectionFill`, `Rise`, `RevealText`, `Aurora`)
-  rather than inventing one-off animations.
+- Reuse the motion vocabulary (`useSwing`, `TearStub`, `SelectionFill`, `Rise`,
+  `RevealText`, `Aurora`, `animate-stamp`) rather than inventing one-off animations,
+  and spend delight only on rare moments (DESIGN.md, "Motion").
 - Never commit secrets; `.env*` files are gitignored.

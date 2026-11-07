@@ -69,7 +69,7 @@ export function PlanScreen({ onChoose }: { onChoose: (plan: Plan) => void }) {
                 <button
                   type="button"
                   onClick={() => onChoose(plan)}
-                  className="w-full rounded-full bg-foreground py-4 text-sm font-semibold text-background transition hover:bg-foreground/90 tap"
+                  className="w-full rounded-full bg-primary py-4 text-sm font-semibold text-ink transition hover:bg-primary/90 tap"
                 >
                   {plan.id === "free" || plan.purchasable === false
                     ? "Start free"

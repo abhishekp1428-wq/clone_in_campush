@@ -22,22 +22,28 @@ Playwright (Edge) for the end-to-end specs in `e2e/`.
 index.html → src/main.tsx → app/App.tsx
   <AppProvider>            state/AppProvider.tsx — global state + persistence
     <BrowserRouter>
-      <Surface>            `/` before onboarding → <LandingPage/> (lazy chunk, no frame)
-        <MobileFrame>      everything else: components/layout/MobileFrame.tsx — phone-width shell
+      <Surface>            in a browser: <LandingPage/> or <WebReading/> only (canRunApp())
+        <MobileFrame>      installed on a phone, or `npm run dev`: phone-width shell
           <AppScreens/>    app/AppScreens.tsx (lazy chunk):
             <ScrollToTop/>   resets scroll on each pushed route
             <AppRoutes/>     route table (below)
             <Toaster/>       toast notifications
 ```
 
-`Surface` (in `app/App.tsx`) picks between the two: a visitor who hasn't
-finished onboarding and is at `/` gets the landing page; anything else gets the
-app. Both are chunks of their own: people using the app never download the
-landing page, and a visitor on the landing page doesn't download the app before
-they need it. The phone frame draws at once and the screens arrive inside it.
-Once the landing page has loaded and settled it fetches the app in the
-background (`usePreloadApp`: skipped on data saver or 2G, and done at once if a
-finger touches Join or Log in), so the tap into the app is instant.
+`Surface` (in `app/App.tsx`) decides by `canRunApp()` (`lib/platform.ts`). The app
+only runs installed on a phone: the Android app (`isNativeApp`, Capacitor) or the web
+app on a home screen (`isInstalledWebApp`). A computer doesn't count even with the
+web app installed. In a browser, a visitor gets the website: `/` is the landing
+page, `/help`, `/privacy` and `/guidelines` are ordinary web pages (`WebReading`,
+no phone frame), and every other path redirects to `/#get`, which opens the install
+sheet (`landing/components/GetApp.tsx`). `/admin` is unaffected.
+`import.meta.env.DEV` opens the gate for developers and is false in every production
+build, so that door doesn't exist on a deployed site. It decides what the interface
+offers and isn't a security boundary: the API can't tell the two apart.
+
+The website, the reading pages and the app are chunks of their own, so a visitor
+never downloads the app at all. `lib/installPrompt.ts` is imported from `main.tsx`
+because Chrome's one install event fires before the landing chunk arrives.
 
 Libraries only the app uses (Radix toasts, canvas-confetti) are split into an
 `app-vendor` chunk in `vite.config.ts`, so they stay off the landing page too.
@@ -48,7 +54,7 @@ The product is designed for 360–430 px phones only. `MobileFrame` (styles in
 `src/index.css`, `.mobile-frame`) keeps it that way everywhere:
 
 - **Phones (≤ 430 px):** the frame is just the page; the window scrolls.
-- **Wider screens:** the same mobile UI renders as a 375×667 phone screen
+- **Wider screens:** the same mobile UI renders as a phone screen
   centred on the page (it shrinks to fit shorter windows). The card has a
   `transform`, which makes it the containing block for `position: fixed` UI
   (bottom nav, sheets, modals, toasts), and an inner scroller (`#app-scroll`)
@@ -573,10 +579,10 @@ at runtime, in configuration or in the lockfile depends on Base44.
   the headline rises and the name arrives in gold, then it moves on by itself
   (or on a tap) into plan selection.
 - Timers that must not outlive a screen use `useTimeouts()`.
-- Fonts are served from `public/fonts`, not Google Fonts: Fraunces (upright and
-  italic) and Inter, both under the SIL Open Font License, as variable woff2
-  files split into Latin and extended Latin, with `@font-face` rules at the top
-  of `src/index.css`. The three the first screen sets text in are preloaded at
+- Fonts are served from `public/fonts`, not Google Fonts: Shrikhand and Anek
+  Latin, both under the SIL Open Font License, as woff2 files split into Latin and
+  extended Latin, with `@font-face` rules at the top
+  of `src/index.css`. The two the first screen sets text in are preloaded at
   low priority in `index.html`. Extended Latin downloads only when a character
   needs it (₹ does). To add a style, add its woff2 for both subsets and a rule
   for each. Running locally without internet, the app now keeps its type.

@@ -78,7 +78,7 @@ export function GuessMe({ duo, partner, presence, onClose, onTalk }: ActivityScr
                 transition={{ delay: 0.12 + i * 0.07 }}
                 className="rounded-2xl bg-white/8 px-4 py-3 ring-1 ring-white/10"
               >
-                <p className="text-[0.7rem] text-white/55">{promptOf(r.questionId)}</p>
+                <p className="text-[0.77rem] text-white/55">{promptOf(r.questionId)}</p>
                 <p className="mt-0.5 text-[0.9rem] font-medium">
                   {r.options[r.answer]}
                   {r.guess !== r.answer && (
@@ -92,7 +92,7 @@ export function GuessMe({ duo, partner, presence, onClose, onTalk }: ActivityScr
           <button
             type="button"
             onClick={onTalk}
-            className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-white text-sm font-semibold text-foreground tap"
+            className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-paper text-sm font-semibold text-ink tap"
           >
             Talk about it <ArrowRight className="h-4 w-4" aria-hidden />
           </button>
@@ -156,7 +156,7 @@ export function GuessMe({ duo, partner, presence, onClose, onTalk }: ActivityScr
                 className={cn(
                   "relative flex min-h-14 w-full items-center gap-3 rounded-2xl px-4 text-left text-[0.98rem] transition-colors",
                   revealed && isAnswer
-                    ? "bg-white text-foreground shadow-xl"
+                    ? "bg-paper text-ink shadow-xl"
                     : chosen
                       ? "bg-white/90 text-foreground"
                       : "bg-white/10 text-white ring-1 ring-white/15 hover:bg-white/15",
@@ -164,7 +164,7 @@ export function GuessMe({ duo, partner, presence, onClose, onTalk }: ActivityScr
               >
                 <span className="flex-1">{option}</span>
                 {revealed && isAnswer && (
-                  <span className="flex items-center gap-1.5 text-[0.7rem] font-semibold uppercase tracking-wider text-primary-ink">
+                  <span className="flex items-center gap-1.5 text-[0.77rem] font-semibold uppercase tracking-wider text-primary-ink">
                     <Portrait src={partner.photo} label={partner.name} size={22} className="ring-0" />
                     {partner.name}
                   </span>
@@ -183,7 +183,7 @@ export function GuessMe({ duo, partner, presence, onClose, onTalk }: ActivityScr
             <button
               type="button"
               onClick={goOn}
-              className="mt-5 flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-semibold text-foreground tap"
+              className="mt-5 flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-paper text-sm font-semibold text-ink tap"
             >
               {answered >= total ? "See what you learned" : "Next"}
               <ArrowRight className="h-4 w-4" aria-hidden />

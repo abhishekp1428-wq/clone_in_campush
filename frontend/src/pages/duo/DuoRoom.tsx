@@ -69,7 +69,7 @@ export default function DuoRoom() {
           <button
             type="button"
             onClick={back}
-            className="mt-6 min-h-12 rounded-full bg-white px-6 text-sm font-semibold text-foreground"
+            className="mt-6 min-h-12 rounded-full bg-paper px-6 text-sm font-semibold text-ink"
           >
             Back to your Duo
           </button>

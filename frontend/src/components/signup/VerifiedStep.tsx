@@ -10,7 +10,7 @@ export function VerifiedStep({ onContinue }: { onContinue: () => void }) {
         initial={reduce ? { opacity: 0 } : { scale: 0.5, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ type: "spring", stiffness: 260, damping: 20 }}
-        className="relative flex h-20 w-20 items-center justify-center rounded-full bg-emerald-500/12"
+        className="relative flex h-20 w-20 items-center justify-center rounded-full bg-success/12"
       >
         <motion.span
           initial={{ scale: 0 }}
@@ -21,7 +21,7 @@ export function VerifiedStep({ onContinue }: { onContinue: () => void }) {
             stiffness: 300,
             damping: 18,
           }}
-          className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-500 text-white"
+          className="flex h-11 w-11 items-center justify-center rounded-full bg-success text-ink"
         >
           <Check className="h-6 w-6" strokeWidth={3} />
         </motion.span>
@@ -36,7 +36,7 @@ export function VerifiedStep({ onContinue }: { onContinue: () => void }) {
         type="button"
         whileTap={{ scale: 0.98 }}
         onClick={onContinue}
-        className="mt-8 flex items-center gap-2 rounded-full bg-foreground px-8 py-4 text-sm font-semibold text-background transition-[filter] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        className="mt-8 flex items-center gap-2 rounded-full bg-primary px-8 py-4 text-sm font-semibold text-ink transition-[filter] hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >
         Continue <ArrowRight className="h-4 w-4" aria-hidden />
       </motion.button>

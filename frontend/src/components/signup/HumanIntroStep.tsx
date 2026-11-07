@@ -47,7 +47,7 @@ export function HumanIntroStep({ onContinue }: { onContinue: () => void }) {
           type="button"
           whileTap={{ scale: 0.98 }}
           onClick={onContinue}
-          className="flex w-full items-center justify-center gap-2 rounded-full bg-foreground py-4 text-sm font-semibold text-background transition-[filter] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className="flex w-full items-center justify-center gap-2 rounded-full bg-primary py-4 text-sm font-semibold text-ink transition-[filter] hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           Continue <ArrowRight className="h-4 w-4" aria-hidden />
         </motion.button>

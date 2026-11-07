@@ -19,42 +19,45 @@ export function LogoMark({ className = "h-9 w-9" }: { className?: string }) {
   );
 }
 
+type LogoTone = "board" | "ink";
+
 interface WordmarkProps {
   className?: string;
-  onDark?: boolean;
+  /** "ink" is for a bright sheet, where rani words would disappear. */
+  tone?: LogoTone;
 }
 
-export function Wordmark({ className = "", onDark = false }: WordmarkProps) {
+export function Wordmark({ className = "", tone = "board" }: WordmarkProps) {
   return (
     <span
       className={cn(
-        "font-display text-[1.3rem] leading-none tracking-tight",
-        onDark ? "text-white" : "text-foreground",
+        "font-display text-[1.4rem] leading-none",
+        tone === "ink" ? "text-ink" : "text-foreground",
         className,
       )}
     >
-      Campus <span className="italic text-primary">Crush</span>
+      Campus <span className={tone === "ink" ? undefined : "text-primary"}>Crush</span>
     </span>
   );
 }
 
 interface LogoProps {
   className?: string;
-  onDark?: boolean;
+  tone?: LogoTone;
   showWord?: boolean;
   markClass?: string;
 }
 
 export function Logo({
   className = "",
-  onDark = false,
+  tone = "board",
   showWord = true,
   markClass = "h-9 w-9",
 }: LogoProps) {
   return (
     <span className={cn("inline-flex items-center gap-2.5", className)}>
       <LogoMark className={markClass} />
-      {showWord && <Wordmark onDark={onDark} />}
+      {showWord && <Wordmark tone={tone} />}
     </span>
   );
 }

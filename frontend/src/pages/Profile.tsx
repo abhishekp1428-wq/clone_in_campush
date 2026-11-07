@@ -185,7 +185,7 @@ export default function Profile() {
           </h2>
           {currentUser.prompts.map((prompt, i) => (
             <div key={i} className="rounded-2xl bg-card p-4 ring-1 ring-border">
-              <p className="font-display text-base">{prompt.q}</p>
+              <p className="font-title text-base">{prompt.q}</p>
               <p className="mt-1.5 text-sm leading-relaxed text-foreground/80">
                 {prompt.a}
               </p>
@@ -206,7 +206,7 @@ export default function Profile() {
             <item.icon className="h-4 w-4 text-muted-foreground" />
             <span className="text-sm font-medium">{item.label}</span>
             {item.to === ROUTES.notifications && unreadNotifications > 0 && (
-              <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[0.7rem] font-semibold text-primary-foreground">
+              <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[0.77rem] font-semibold text-primary-foreground">
                 {unreadNotifications > 99 ? "99+" : unreadNotifications}
               </span>
             )}

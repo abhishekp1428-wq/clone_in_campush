@@ -38,8 +38,11 @@ test("landing → sign-up → verification → onboarding → photos → Discove
   test.setTimeout(240_000);
 
   // Landing → sign-up with a college email (a real emailed code).
+  // The website offers the install; the sign-up itself runs in the app (and on
+  // `npm run dev`, which is what this suite drives).
   await page.goto("/");
-  await page.getByRole("link", { name: "Join Campus Crush" }).first().click();
+  await expect(page.getByRole("button", { name: "Get the app" }).first()).toBeVisible();
+  await page.goto("/signup");
   const email = campusEmail(CAMPUS);
   await page.getByLabel("College email").fill(email);
   await page.getByRole("button", { name: "Verify" }).click();

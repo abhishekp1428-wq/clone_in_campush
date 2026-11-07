@@ -172,7 +172,7 @@ export default function Campus() {
                     className={cn(
                       "rounded-full p-[2.5px]",
                       group.unseen
-                        ? "bg-gradient-to-tr from-primary via-plum to-gold"
+                        ? "bg-primary"
                         : "bg-border",
                     )}
                   >
@@ -180,7 +180,7 @@ export default function Campus() {
                       <Avatar person={group.author} className="h-14 w-14 text-lg" />
                     </span>
                   </span>
-                  <span className="w-full truncate text-center text-[0.68rem] text-muted-foreground">
+                  <span className="w-full truncate text-center text-[0.75rem] text-muted-foreground">
                     {group.mine ? "You" : firstName(group.author.name)}
                   </span>
                 </button>

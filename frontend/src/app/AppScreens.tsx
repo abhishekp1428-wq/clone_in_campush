@@ -115,7 +115,7 @@ function ScreenErrorFallback({ reset }: { reset: () => void }) {
         <button
           type="button"
           onClick={reset}
-          className="min-h-12 rounded-full bg-foreground text-sm font-semibold text-background"
+          className="min-h-12 rounded-full bg-primary text-sm font-semibold text-ink"
         >
           Try again
         </button>

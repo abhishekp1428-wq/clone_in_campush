@@ -164,18 +164,18 @@ export function TwoTruths({ duo, partner, presence, live, onClose, onTalk }: Act
                   "relative flex w-full items-start gap-3 rounded-[1.4rem] px-4 py-4 text-left transition-colors",
                   revealed
                     ? isLie
-                      ? "bg-white text-foreground shadow-2xl"
+                      ? "bg-paper text-ink shadow-2xl"
                       : "bg-white/10 text-white/70 ring-1 ring-white/10"
                     : chosen
-                      ? "bg-white text-foreground shadow-xl"
+                      ? "bg-paper text-ink shadow-xl"
                       : "bg-white/10 text-white ring-1 ring-white/15 hover:bg-white/15",
                 )}
               >
                 <span
                   className={cn(
-                    "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[0.7rem] font-bold",
+                    "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[0.77rem] font-bold",
                     revealed && isLie
-                      ? "bg-rose-500 text-white"
+                      ? "bg-destructive text-ink"
                       : chosen
                         ? "bg-primary-strong text-primary-foreground"
                         : "bg-white/15 text-white/70",
@@ -205,7 +205,7 @@ export function TwoTruths({ duo, partner, presence, live, onClose, onTalk }: Act
                 <button
                   type="button"
                   onClick={onTalk}
-                  className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-white text-sm font-semibold text-foreground tap"
+                  className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-paper text-sm font-semibold text-ink tap"
                 >
                   Ask about it <ArrowRight className="h-4 w-4" aria-hidden />
                 </button>
@@ -229,7 +229,7 @@ export function TwoTruths({ duo, partner, presence, live, onClose, onTalk }: Act
                   }
                 }}
                 disabled={picked === null || busy}
-                className="flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-semibold text-foreground transition disabled:bg-white/20 disabled:text-white/50 tap"
+                className="flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-paper text-sm font-semibold text-ink transition disabled:bg-white/20 disabled:text-white/50 tap"
               >
                 <Check className="h-4 w-4" aria-hidden /> That's the one
               </button>
@@ -290,13 +290,13 @@ function YourThree({
             transition={{ ...SPRING.card, delay: 0.1 + i * 0.07 }}
             className={cn(
               "flex items-start gap-3 rounded-[1.4rem] px-4 py-4",
-              i === run.lieIndex ? "bg-white text-foreground shadow-xl" : "bg-white/10 text-white/80 ring-1 ring-white/10",
+              i === run.lieIndex ? "bg-paper text-ink shadow-xl" : "bg-white/10 text-white/80 ring-1 ring-white/10",
             )}
           >
             <span
               className={cn(
-                "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[0.7rem] font-bold",
-                i === run.lieIndex ? "bg-rose-500 text-white" : "bg-white/15 text-white/70",
+                "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[0.77rem] font-bold",
+                i === run.lieIndex ? "bg-destructive text-ink" : "bg-white/15 text-white/70",
               )}
             >
               {i === run.lieIndex ? <X className="h-3.5 w-3.5" /> : i + 1}
@@ -310,7 +310,7 @@ function YourThree({
           <button
             type="button"
             onClick={onTalk}
-            className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-white text-sm font-semibold text-foreground tap"
+            className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-paper text-sm font-semibold text-ink tap"
           >
             Tell them the story <ArrowRight className="h-4 w-4" aria-hidden />
           </button>
@@ -393,7 +393,7 @@ function WriteThree({
               onClick={() => setLie(i)}
               className={cn(
                 "mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors",
-                lie === i ? "bg-rose-500 text-white" : "bg-white/10 text-white/75 hover:bg-white/15",
+                lie === i ? "bg-destructive text-ink" : "bg-white/10 text-white/75 hover:bg-white/15",
               )}
             >
               <X className="h-3 w-3" aria-hidden /> {lie === i ? "This one isn't true" : "Not true?"}
@@ -409,7 +409,7 @@ function WriteThree({
             if (ready && lie !== null) onSubmit(trimmed, lie).catch(() => undefined);
           }}
           disabled={!ready || busy}
-          className="min-h-14 w-full rounded-full bg-white text-sm font-semibold text-foreground transition disabled:bg-white/20 disabled:text-white/50 tap"
+          className="min-h-14 w-full rounded-full bg-paper text-sm font-semibold text-ink transition disabled:bg-white/20 disabled:text-white/50 tap"
         >
           Lock in
         </button>

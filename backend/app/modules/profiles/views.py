@@ -80,8 +80,6 @@ def public_response(
         name=profile.name,
         age=bundle.age,
         college=CollegeSummary.of(college),
-        program=profile.program,
-        year=profile.year,
         city=profile.city,
         campus_location=profile.campus_location or "",
         intention=intention,

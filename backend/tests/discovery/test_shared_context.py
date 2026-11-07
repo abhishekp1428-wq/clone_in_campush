@@ -73,11 +73,19 @@ def test_program_other_is_not_something_in_common() -> None:
 
 
 def test_weights_stay_inside() -> None:
-    signal = shared_signals(VIEWER, Traits(year="2nd year"))[0]
+    signal = shared_signals(VIEWER, Traits(interests=("Music",)))[0]
     # The API model built from a signal carries only these two.
     from app.modules.discovery.service import _signals_out
 
     assert _signals_out([signal])[0].model_dump(by_alias=True) == {
-        "kind": "year",
-        "values": ["2nd year"],
+        "kind": "interests",
+        "values": ["Music"],
     }
+
+
+def test_branch_and_year_order_the_deck_but_never_leave_the_server() -> None:
+    from app.modules.discovery.service import _signals_out
+
+    signals = shared_signals(VIEWER, VIEWER)
+    assert {"program", "year"} <= {s.kind for s in signals}
+    assert not {"program", "year"} & {s.kind for s in _signals_out(signals)}

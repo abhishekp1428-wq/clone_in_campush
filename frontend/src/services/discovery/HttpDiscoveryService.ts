@@ -25,8 +25,6 @@ function toProfile(dto: ProfileDto): DiscoveryProfile {
     name: dto.name,
     username: dto.username,
     age: dto.age,
-    program: dto.program,
-    year: dto.year,
     college: dto.college.name,
     city: dto.city,
     campusLocation: dto.campusLocation,

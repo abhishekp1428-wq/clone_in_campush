@@ -3880,8 +3880,6 @@ export interface components {
             name: string;
             /** Photos */
             photos: components["schemas"]["PhotoOut"][];
-            /** Program */
-            program: string;
             /** Prompts */
             prompts: components["schemas"]["PromptOut"][];
             /** Username */
@@ -3890,8 +3888,6 @@ export interface components {
             verified: boolean;
             /** Vibes */
             vibes: string[];
-            /** Year */
-            year: string;
         };
         /** QueueAdd */
         QueueAdd: {
@@ -4216,7 +4212,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "hangout" | "interests" | "intention" | "rhythm" | "program" | "year" | "vibe";
+            kind: "hangout" | "interests" | "intention" | "rhythm" | "vibe";
             /** Values */
             values: string[];
         };

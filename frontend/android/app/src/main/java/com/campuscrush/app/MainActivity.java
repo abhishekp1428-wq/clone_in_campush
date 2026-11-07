@@ -95,14 +95,26 @@ public class MainActivity extends BridgeActivity {
     private void openIntent(Uri url) {
         try {
             Intent intent = Intent.parseUri(url.toString(), Intent.URI_INTENT_SCHEME);
+            // This came from a web page, so it may only do what a browser link can:
+            // reach an app that accepts links, never a chosen component, and never
+            // be handed access to this app's own files.
             intent.addCategory(Intent.CATEGORY_BROWSABLE);
             intent.setComponent(null);
+            intent.setSelector(null);
+            intent.setClipData(null);
+            intent.setFlags(
+                intent.getFlags()
+                    & ~(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                        | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
+            );
             try {
                 startActivity(intent);
             } catch (ActivityNotFoundException missing) {
                 // The app isn't installed: follow the page's own fallback, if it gave one.
                 String fallback = intent.getStringExtra("browser_fallback_url");
-                if (fallback != null) {
+                if (fallback != null && "https".equals(Uri.parse(fallback).getScheme())) {
                     getBridge().getWebView().loadUrl(fallback);
                 }
             }

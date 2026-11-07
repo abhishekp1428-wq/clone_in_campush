@@ -92,7 +92,7 @@ export function FilterSheet({ open, onClose, countFor }: FilterSheetProps) {
               onClick={apply}
               disabled={saving}
               aria-busy={saving}
-              className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-foreground text-sm font-semibold text-background tap disabled:opacity-70"
+              className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-primary text-sm font-semibold text-ink tap disabled:opacity-70"
             >
               Show me people <ArrowRight className="h-4 w-4" aria-hidden />
             </button>

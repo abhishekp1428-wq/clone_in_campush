@@ -65,14 +65,14 @@ export function DuoSettingsSheet({
               Block
             </Row>
             <Row
-              icon={<HeartOff className="h-4 w-4 text-rose-500" aria-hidden />}
+              icon={<HeartOff className="h-4 w-4 text-destructive" aria-hidden />}
               onClick={() => setMode("unmatch")}
-              className="text-rose-600"
+              className="text-destructive"
             >
               Unmatch
             </Row>
           </div>
-          <p className="px-1 text-center text-[0.72rem] leading-relaxed text-muted-foreground">
+          <p className="px-1 text-center text-[0.79rem] leading-relaxed text-muted-foreground">
             Everything in this Duo stays between you two. Every message, answer, song and
             reaction from {name} is {name}'s own.
           </p>

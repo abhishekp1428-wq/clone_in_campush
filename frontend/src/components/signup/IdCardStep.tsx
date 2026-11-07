@@ -119,7 +119,7 @@ export function IdCardStep({ onDone }: { onDone: () => void }) {
                 aria-hidden
               />
               <span className="text-sm font-semibold">{label}</span>
-              <span className="text-[0.7rem] leading-snug text-muted-foreground">{hint}</span>
+              <span className="text-[0.77rem] leading-snug text-muted-foreground">{hint}</span>
             </motion.button>
           );
         })}
@@ -189,7 +189,7 @@ export function IdCardStep({ onDone }: { onDone: () => void }) {
           type="button"
           onClick={() => void send()}
           disabled={photo.state !== "ready" || kind === null || sending}
-          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground text-sm font-semibold text-background transition-opacity disabled:opacity-40 tap"
+          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-semibold text-ink transition-opacity disabled:opacity-40 tap"
         >
           {sending ? (
             "Sending…"

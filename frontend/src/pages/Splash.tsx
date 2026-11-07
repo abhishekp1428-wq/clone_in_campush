@@ -39,13 +39,8 @@ export default function Splash() {
   return (
     <motion.div
       exit={{ opacity: 0 }}
-      className="fixed inset-0 flex flex-col items-center justify-center gradient-ink text-white"
+      className="fixed inset-0 flex flex-col items-center justify-center bg-primary text-ink"
     >
-      <motion.span
-        className="absolute h-80 w-80 rounded-full bg-primary/30 blur-3xl"
-        animate={{ scale: [1, 1.2, 1], opacity: [0.3, 0.5, 0.3] }}
-        transition={{ duration: 3, repeat: Infinity }}
-      />
       <motion.div
         initial={{ scale: 0.7, opacity: 0, y: 10 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
@@ -58,7 +53,7 @@ export default function Splash() {
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.35, duration: 0.5 }}
-        className="relative mt-6 font-display text-3xl tracking-tight"
+        className="relative mt-6 font-display text-[2.4rem] leading-none"
       >
         Campus Crush
       </motion.h1>
@@ -66,18 +61,18 @@ export default function Splash() {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 0.6 }}
-        className="relative mt-2 text-sm text-white/55"
+        className="relative mt-3 text-[1.1rem] font-medium"
       >
-        Meet someone worth knowing
+        Find your people. Or your person.
       </motion.p>
       <motion.span
         initial={{ opacity: 0 }}
         animate={{ opacity: leaving ? 0 : 1 }}
         transition={{ delay: 1 }}
-        className="absolute bottom-12 h-1 w-10 overflow-hidden rounded-full bg-white/15"
+        className="absolute bottom-12 h-1 w-10 overflow-hidden rounded-full bg-ink/20"
       >
         <motion.span
-          className="block h-full w-1/2 rounded-full bg-white/70"
+          className="block h-full w-1/2 rounded-full bg-ink"
           animate={{ x: ["-100%", "300%"] }}
           transition={{ duration: 1, repeat: Infinity, ease: "easeInOut" }}
         />

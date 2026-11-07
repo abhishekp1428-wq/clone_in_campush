@@ -1,0 +1,95 @@
+/// <reference types="node" />
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+// The palette is calibrated, and this keeps it that way: every pairing the
+// interface actually uses is measured against the real values in index.css, so a
+// token can't drift below WCAG AA without failing the build.
+
+const css = readFileSync(resolve(process.cwd(), "src/index.css"), "utf8").split(String.fromCharCode(13)).join("");
+
+function tokens(block: string): Record<string, string> {
+  const found: Record<string, string> = {};
+  for (const [, name, value] of block.matchAll(/--([a-z-]+):\s*(\d+ \d+% \d+%)\s*;/g)) {
+    if (name && value) found[name] = value;
+  }
+  return found;
+}
+
+const between = (from: string, to: string) => css.slice(css.indexOf(from), css.indexOf(to, css.indexOf(from)));
+const board = tokens(between(":root {", "@layer base {\n  * {"));
+const paper = { ...board, ...tokens(between(".on-paper {", "}")) };
+
+function rgb(triple: string): [number, number, number] {
+  const [h = 0, s = 0, l = 0] = triple.split(" ").map((part) => parseFloat(part));
+  const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
+  const channel = (n: number) => {
+    const k = (n + h / 30) % 12;
+    return l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+  };
+  return [channel(0), channel(8), channel(4)];
+}
+
+function luminance(triple: string): number {
+  const [r, g, b] = rgb(triple).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+const AA = 4.5;
+
+describe("the palette is calibrated to WCAG AA", () => {
+  it("reads the tokens", () => {
+    expect(Object.keys(board).length).toBeGreaterThan(20);
+    expect(Object.keys(paper).length).toBeGreaterThan(Object.keys(board).length - 1);
+  });
+
+  const onTheBoard: readonly [string, string][] = [
+    ["foreground", "background"],
+    ["foreground", "card"],
+    ["foreground", "popover"],
+    ["muted-foreground", "background"],
+    ["muted-foreground", "card"],
+    ["muted-foreground", "popover"],
+    ["primary-ink", "background"],
+    ["primary-ink", "card"],
+    ["primary-ink", "popover"],
+    ["gold-ink", "background"],
+    ["gold-ink", "card"],
+    ["success", "background"],
+    ["success", "card"],
+    ["destructive", "background"],
+    ["destructive", "card"],
+    ["ink", "primary"],
+    ["ink", "gold"],
+    ["ink", "mor"],
+    ["ink", "plum"],
+    ["ink", "paper"],
+  ];
+
+  it.each(onTheBoard)("%s on %s", (text, surface) => {
+    expect(contrast(board[text] ?? "", board[surface] ?? "")).toBeGreaterThanOrEqual(AA);
+  });
+
+  const onPaper: readonly [string, string][] = [
+    ["foreground", "background"],
+    ["foreground", "card"],
+    ["foreground", "muted"],
+    ["muted-foreground", "background"],
+    ["muted-foreground", "muted"],
+    ["primary-ink", "background"],
+    ["primary-ink", "muted"],
+    ["gold-ink", "background"],
+    ["success", "background"],
+    ["destructive", "background"],
+  ];
+
+  it.each(onPaper)("%s on %s, on a paper sheet", (text, surface) => {
+    expect(contrast(paper[text] ?? "", paper[surface] ?? "")).toBeGreaterThanOrEqual(AA);
+  });
+});

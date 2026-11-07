@@ -9,15 +9,10 @@ interface AuthShellProps {
   children: ReactNode;
 }
 
-/** Shared frame for the login and sign-up screens: soft backdrop, back button, logo. */
+/** Shared frame for the login and sign-up screens: back button, logo, then the board. */
 export function AuthShell({ onBack, children }: AuthShellProps) {
   return (
     <div className="relative min-h-app overflow-hidden bg-background">
-      <div className="pointer-events-none absolute inset-0">
-        <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-primary/15 blur-3xl" />
-        <div className="absolute -left-20 top-1/3 h-64 w-64 rounded-full bg-plum/10 blur-3xl" />
-        <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-accent/40 to-transparent" />
-      </div>
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
@@ -30,12 +25,12 @@ export function AuthShell({ onBack, children }: AuthShellProps) {
               type="button"
               onClick={onBack}
               aria-label="Back"
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-card ring-1 ring-border transition hover:bg-muted tap"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-card ring-1 ring-border transition hover:bg-muted tap"
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
           ) : (
-            <span className="h-10 w-10" />
+            <span className="h-11 w-11" />
           )}
           <Logo showWord={false} markClass="h-9 w-9" />
         </div>

@@ -270,7 +270,7 @@ export function CameraStep({ onDone }: { onDone: () => void }) {
 
       {body()}
 
-      <p className="mt-auto pt-4 text-center text-[0.7rem] leading-relaxed text-muted-foreground">
+      <p className="mt-auto pt-4 text-center text-[0.77rem] leading-relaxed text-muted-foreground">
         Your camera is used only for this verification step. It's not part of
         your public profile.
       </p>

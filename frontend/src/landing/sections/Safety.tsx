@@ -1,60 +1,62 @@
-import { BadgeCheck, EyeOff, ScanFace, ShieldCheck, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Reveal } from "../components/Reveal";
-import { SectionHeader } from "../components/SectionHeader";
-import { ANCHOR, CONTAINER, SECTION_Y, SURFACE } from "../tokens";
+import { ANCHOR, CONTAINER, FIELD, SECTION_Y, TYPE } from "../tokens";
 
 // Only what the app actually does. No "100% safe", no "zero fake profiles".
-const PILLARS: readonly { icon: LucideIcon; title: string; line: string }[] = [
+const PROMISES = [
   {
-    icon: BadgeCheck,
-    title: "College verified",
-    line: "Sign-up checks your college email, so this is your campus community.",
+    title: "Everyone's checked.",
+    line: "A college email, a live human check and a college ID or library card. Three different locks.",
   },
   {
-    icon: ScanFace,
-    title: "Human verified",
-    line: "A quick live check when you join helps keep profiles real.",
+    title: "Your red flags stay yours.",
+    line: "Some answers are never shown to anyone, and your birthday only ever appears as your age.",
   },
   {
-    icon: EyeOff,
-    title: "Private preferences",
-    line: "Some answers — like your red flags — are never shown on your profile.",
+    title: "Report or block, right there.",
+    line: "It's on every profile. Blocking takes them out of Discover and ends any Duo you had.",
   },
   {
-    icon: ShieldCheck,
-    title: "You're in control",
-    line: "Report or block anyone in a couple of taps, and Campus posts are gone after a day. Your Duo stays between the two of you.",
+    title: "A Duo stays in the Duo.",
+    line: "Only the two of you can see inside. Unmatch and it's gone for both of you.",
   },
-];
+] as const;
+
+const NEVER = ["Scores", "Streaks", "Levels", "Rankings"] as const;
 
 export function Safety() {
+  const f = FIELD.paper;
   return (
-    <section id="safety" aria-labelledby="safety-title" className={cn(SURFACE.day.bg, SECTION_Y, ANCHOR, "relative")}>
-      <div className={cn(CONTAINER, "grid gap-12 sm:gap-14 lg:grid-cols-[0.85fr_1.15fr] lg:gap-20")}>
-        <SectionHeader
-          surface="day"
-          title="Real people. Your campus."
-          titleId="safety-title"
-          lead="Campus Crush is built around a community you're already part of — and you decide what you share."
-        />
-        <ul className="grid gap-3 sm:grid-cols-2 sm:gap-4">
-          {PILLARS.map(({ icon: Icon, title, line }, i) => (
-            <li key={title}>
-              {/* Phones: icon beside the words; wider: icon above. */}
-              <Reveal
-                delay={(i % 2) * 0.08 + Math.floor(i / 2) * 0.12}
-                className="flex h-full items-start gap-4 rounded-[1.4rem] bg-card p-5 ring-1 ring-border sm:block sm:rounded-[1.6rem] sm:p-6"
-              >
-                <Icon className="mt-0.5 h-6 w-6 shrink-0 text-primary-ink" aria-hidden />
-                <span className="block sm:mt-5">
-                  <span className="block text-lg font-semibold">{title}</span>
-                  <span className="mt-1 block leading-relaxed text-muted-foreground sm:mt-1.5">{line}</span>
-                </span>
-              </Reveal>
-            </li>
-          ))}
-        </ul>
+    <section id="safety" aria-labelledby="safety-title" className={cn(f.bg, SECTION_Y, ANCHOR)}>
+      <div className={CONTAINER}>
+        <div className="grid gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:gap-20">
+          <div>
+            <h2 id="safety-title" className={TYPE.h2}>
+              Real people. Your campus. Your call.
+            </h2>
+            <p className={cn(TYPE.lead, f.muted, "mt-5 max-w-[26em]")}>
+              It's your own college, so trust matters more here, not less.
+            </p>
+          </div>
+          <ul className="grid gap-x-10 sm:grid-cols-2">
+            {PROMISES.map((promise) => (
+              <li key={promise.title} className={cn("border-t-2 py-5", f.line)}>
+                <h3 className={TYPE.h3}>{promise.title}</h3>
+                <p className={cn(TYPE.body, f.muted, "mt-1.5")}>{promise.line}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className={cn("mt-14 border-t-2 pt-7 sm:mt-20", f.line)}>
+          <p className={cn(TYPE.h3)}>What you'll never find here</p>
+          <ul className="mt-3 flex flex-wrap gap-x-7 gap-y-1">
+            {NEVER.map((word) => (
+              <li key={word} className="font-shout text-[clamp(2.5rem,9.4vw,5.5rem)] uppercase leading-none">
+                <s className="decoration-primary decoration-[0.09em]">{word}</s>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     </section>
   );

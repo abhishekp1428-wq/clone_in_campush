@@ -167,11 +167,11 @@ export function ChoiceGame({
               className={cn(
                 "relative flex min-h-[7.25rem] w-full flex-col justify-center rounded-[1.6rem] px-6 text-left transition-colors",
                 isSelected || mine || theirs
-                  ? "bg-white text-foreground shadow-2xl"
+                  ? "bg-paper text-ink shadow-2xl"
                   : "bg-white/10 text-white ring-1 ring-white/15 hover:bg-white/15",
               )}
             >
-              <span className="text-[0.66rem] font-semibold uppercase tracking-[0.18em] opacity-55">
+              <span className="text-[0.75rem] font-semibold uppercase tracking-[0.18em] opacity-55">
                 {kind === "this_or_that" ? (i === 0 ? "This" : "That") : i === 0 ? "Or this" : "Or that"}
               </span>
               <span className="mt-1 font-display text-[1.55rem] leading-tight">{option.label}</span>
@@ -197,7 +197,7 @@ export function ChoiceGame({
           );
         })}
         {phase === "choose" && (
-          <span className="pointer-events-none absolute left-1/2 top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-foreground text-[0.7rem] font-semibold uppercase text-white ring-4 ring-white/10">
+          <span className="pointer-events-none absolute left-1/2 top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-foreground text-[0.77rem] font-semibold uppercase text-white ring-4 ring-white/10">
             or
           </span>
         )}
@@ -230,7 +230,7 @@ export function ChoiceGame({
               <button
                 type="button"
                 onClick={goOn}
-                className="mt-5 flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-semibold text-foreground tap"
+                className="mt-5 flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-paper text-sm font-semibold text-ink tap"
               >
                 {run.status === "completed" ? "See how it went" : "Next question"}
                 <ArrowRight className="h-4 w-4" aria-hidden />
@@ -247,7 +247,7 @@ export function ChoiceGame({
                 type="button"
                 onClick={lockIn}
                 disabled={selected === null || phase !== "choose" || busy}
-                className="min-h-14 w-full rounded-full bg-white text-sm font-semibold text-foreground transition disabled:bg-white/20 disabled:text-white/50 tap"
+                className="min-h-14 w-full rounded-full bg-paper text-sm font-semibold text-ink transition disabled:bg-white/20 disabled:text-white/50 tap"
               >
                 {phase === "choose" ? "Lock in" : "Locked in"}
               </button>
@@ -296,11 +296,11 @@ function Summary({
             transition={{ delay: 0.15 + i * 0.06 }}
             className="rounded-2xl bg-white/8 px-4 py-2.5 ring-1 ring-white/10"
           >
-            <p className="text-[0.7rem] text-white/55">{r.question.prompt}</p>
+            <p className="text-[0.77rem] text-white/55">{r.question.prompt}</p>
             <p className="text-[0.84rem] font-medium">
               {r.same ? (
                 <span className="inline-flex items-center gap-1.5">
-                  <Check className="h-3.5 w-3.5 text-amber-200" aria-hidden /> Both: {r.mine}
+                  <Check className="h-3.5 w-3.5 text-gold-ink" aria-hidden /> Both: {r.mine}
                 </span>
               ) : (
                 <>
@@ -320,7 +320,7 @@ function Summary({
         <button
           type="button"
           onClick={onTalk}
-          className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-white text-sm font-semibold text-foreground tap"
+          className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-paper text-sm font-semibold text-ink tap"
         >
           Talk about it <ArrowRight className="h-4 w-4" aria-hidden />
         </button>

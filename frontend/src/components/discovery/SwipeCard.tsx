@@ -81,7 +81,10 @@ const SwipeCardImpl = forwardRef<SwipeCardHandle, SwipeCardProps>(function Swipe
   // A restored card starts off-screen on its very first frame (no flash at centre).
   const x = useMotionValue(enterFromLeft ? RESTORE_FROM_X : 0);
   const y = useMotionValue(0);
-  const rotate = useTransform(x, [-240, 240], [-11, 11]);
+  // Paper pivots around the fingers holding it: grab the bottom half and the top
+  // swings the other way.
+  const grip = useRef(1);
+  const rotate = useTransform(x, (value) => Math.max(-14, Math.min(14, (value / 240) * 11 * grip.current)));
   const likeOpacity = useTransform(x, [30, 110], [0, 1]);
   const passOpacity = useTransform(x, [-110, -30], [1, 0]);
   const viewOpacity = useTransform(y, [-110, -30], [1, 0]);
@@ -140,11 +143,14 @@ const SwipeCardImpl = forwardRef<SwipeCardHandle, SwipeCardProps>(function Swipe
   // `drag` attaches layout projection, which re-measures the page (forced
   // reflows) every time a card re-renders, e.g. as the next card is promoted.
   const panFrom = useRef({ x: 0, y: 0 });
+  const wasArmed = useRef(false);
   const canPan = isTop && !whyOpen;
 
-  const handlePanStart = () => {
+  const handlePanStart = (event: globalThis.PointerEvent | MouseEvent | TouchEvent, info: PanInfo) => {
     if (!canPan || leaving.current) return;
     dragged.current = true;
+    const card = (event.target as Element | null)?.closest("[data-swipe-card]")?.getBoundingClientRect();
+    grip.current = card && info.point.y - window.scrollY > card.top + card.height / 2 ? -1 : 1;
     x.stop();
     y.stop();
     panFrom.current = { x: x.get(), y: y.get() };
@@ -152,7 +158,14 @@ const SwipeCardImpl = forwardRef<SwipeCardHandle, SwipeCardProps>(function Swipe
 
   const handlePan = (_event: unknown, info: PanInfo) => {
     if (!canPan || leaving.current || !dragged.current) return;
-    x.set(panFrom.current.x + info.offset.x);
+    const nextX = panFrom.current.x + info.offset.x;
+    // One light tick the moment a release would count, on phones that can.
+    const armed = Math.abs(nextX) > SWIPE_DISTANCE;
+    if (armed !== wasArmed.current) {
+      wasArmed.current = armed;
+      if (armed) navigator.vibrate?.(8);
+    }
+    x.set(nextX);
     y.set(panFrom.current.y + info.offset.y);
   };
 
@@ -233,6 +246,7 @@ const SwipeCardImpl = forwardRef<SwipeCardHandle, SwipeCardProps>(function Swipe
       aria-hidden={!isTop}
     >
       <motion.div
+        data-swipe-card
         onPanStart={handlePanStart}
         onPan={handlePan}
         onPanEnd={handlePanEnd}

@@ -52,7 +52,6 @@ function openersFor(signals: readonly SharedSignal[]): string[] {
     if (signal.kind === "hangout") lines.push(`${value} — where would we go first?`);
     if (signal.kind === "interests") lines.push(`Okay, how did you get into ${value.toLowerCase()}?`);
     if (signal.kind === "rhythm") lines.push("What's your favourite spot on campus right now?");
-    if (signal.kind === "year") lines.push("How's this semester treating you so far?");
   }
   lines.push("What's been the best part of your week?");
   return [...new Set(lines)].slice(0, 3);
@@ -176,7 +175,7 @@ export default function DuoChat() {
           <button
             type="button"
             onClick={() => navigate(duoRoomPath(duo.id, "music"), { state: CAN_GO_BACK })}
-            className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary/10 px-2.5 text-[0.7rem] font-semibold text-primary-ink"
+            className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary/10 px-2.5 text-[0.77rem] font-semibold text-primary-ink"
           >
             <Music className="h-3.5 w-3.5" aria-hidden /> Playing
           </button>
@@ -268,7 +267,7 @@ export default function DuoChat() {
           >
             <Sparkles className="h-4 w-4 shrink-0 text-gold" aria-hidden />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[0.78rem] text-plum">{duo.starter.context}</span>
+              <span className="block truncate text-[0.85rem] text-plum">{duo.starter.context}</span>
               <button
                 type="button"
                 onClick={() => duo.starter && fillDraft(duo.starter.text)}
@@ -321,7 +320,7 @@ export default function DuoChat() {
           role="status"
           className="shrink-0 border-t border-border bg-background px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-center"
         >
-          <p className="font-display text-[1.05rem] leading-tight">{locked.message}</p>
+          <p className="font-title text-[1.05rem] leading-tight">{locked.message}</p>
           {locked.detail && (
             <p className="mt-1 text-sm text-muted-foreground">{locked.detail}</p>
           )}
@@ -374,7 +373,7 @@ export default function DuoChat() {
           placeholder={editing ? "Edit your message…" : "Message…"}
           aria-label={`Message ${partner.name}`}
           enterKeyHint="send"
-          className="min-h-11 min-w-0 flex-1 rounded-full bg-card px-4 text-base outline-none ring-1 ring-border transition focus:ring-foreground/30"
+          className="field-paper min-h-11 min-w-0 flex-1 rounded-full px-4 text-base font-medium outline-none ring-0 ring-border transition focus:ring-foreground/30"
         />
         <button
           type="button"
@@ -495,7 +494,7 @@ function MessageBubble({
         )}
         <span
           className={cn(
-            "mt-0.5 block text-right text-[0.62rem]",
+            "mt-0.5 block text-right text-[0.75rem]",
             mine ? "text-background/55" : "text-muted-foreground",
           )}
         >
@@ -521,7 +520,7 @@ function MessageBubble({
               initial={{ scale: 0.4, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               transition={SPRING.snap}
-              className="rounded-full bg-card px-1.5 py-0.5 text-[0.7rem] shadow-sm ring-1 ring-border"
+              className="rounded-full bg-card px-1.5 py-0.5 text-[0.77rem] shadow-sm ring-1 ring-border"
             >
               {reaction.emoji}
             </motion.span>
@@ -563,13 +562,13 @@ function MessageBubble({
         <button
           type="button"
           onClick={onRetry}
-          className="mt-1 inline-flex min-h-8 items-center gap-1 text-[0.72rem] font-medium text-rose-600"
+          className="mt-1 inline-flex min-h-8 items-center gap-1 text-[0.79rem] font-medium text-destructive"
         >
           <RotateCw className="h-3 w-3" aria-hidden /> Couldn't send. Tap to retry
         </button>
       ) : (
         showReceipt && (
-          <span className="mt-1 text-[0.66rem] text-muted-foreground">
+          <span className="mt-1 text-[0.75rem] text-muted-foreground">
             {message.status === "sending"
               ? "Sending…"
               : /* "Seen" only once they really have; otherwise the ticks say it. */

@@ -5154,10 +5154,6 @@
             "title": "Photos",
             "type": "array"
           },
-          "program": {
-            "title": "Program",
-            "type": "string"
-          },
           "prompts": {
             "items": {
               "$ref": "#/components/schemas/PromptOut"
@@ -5179,10 +5175,6 @@
             },
             "title": "Vibes",
             "type": "array"
-          },
-          "year": {
-            "title": "Year",
-            "type": "string"
           }
         },
         "required": [
@@ -5191,8 +5183,6 @@
           "name",
           "age",
           "college",
-          "program",
-          "year",
           "city",
           "campusLocation",
           "intention",
@@ -6061,8 +6051,6 @@
               "interests",
               "intention",
               "rhythm",
-              "program",
-              "year",
               "vibe"
             ],
             "title": "Kind",

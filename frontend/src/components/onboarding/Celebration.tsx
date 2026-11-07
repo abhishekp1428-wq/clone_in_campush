@@ -27,12 +27,12 @@ const TAP_READY_MS = 1100;
 const CONFETTI_READY_MS = 200;
 
 // The brand palette, as hex for the confetti canvas.
-const GOLD = "#E7B96A";
-const ROSE = "#EC657B";
-const BLUSH = "#F9B8C3";
-const CREAM = "#FFF6E9";
-const LILAC = "#D0A6DD";
-const PALETTE = [GOLD, ROSE, BLUSH, CREAM, LILAC];
+const GOLD = "#FDB81F";
+const ROSE = "#FF197C";
+const BLUSH = "#FF88AE";
+const PAPER = "#FFF0EB";
+const LILAC = "#E5C4EC";
+const PALETTE = [GOLD, ROSE, BLUSH, PAPER, LILAC];
 
 const HEART_PATH =
   "M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z";
@@ -90,7 +90,7 @@ const STARS = Array.from({ length: 16 }, (_, i) => ({
   top: 8 + ((i * 53) % 80),
   size: 2 + (i % 3),
   delay: (i * 0.41) % 2.8,
-  color: [GOLD, ROSE, CREAM][i % 3] ?? CREAM,
+  color: [GOLD, ROSE, PAPER][i % 3] ?? PAPER,
 }));
 
 interface CelebrationProps {
@@ -173,7 +173,7 @@ export function Celebration({ name, onContinue }: CelebrationProps) {
         if (tapReady) finish();
       }}
     >
-      <Aurora tone="night" />
+      <Aurora />
       <div aria-hidden className="pointer-events-none absolute inset-0">
         {STARS.map((star, i) => (
           <span
@@ -211,7 +211,7 @@ export function Celebration({ name, onContinue }: CelebrationProps) {
               className="absolute inset-0 animate-breathe rounded-full"
               style={{
                 background:
-                  "radial-gradient(closest-side, hsl(350 85% 62% / 0.55), hsl(38 90% 60% / 0.16) 58%, transparent)",
+                  "radial-gradient(closest-side, hsl(334 100% 55% / 0.5), hsl(41 98% 56% / 0.14) 58%, transparent)",
               }}
             />
           </motion.span>
@@ -307,7 +307,7 @@ export function Celebration({ name, onContinue }: CelebrationProps) {
             event.stopPropagation();
             finish();
           }}
-          className="min-h-11 rounded-full px-5 text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-white/50 transition-colors hover:text-white/80"
+          className="min-h-11 rounded-full px-5 text-[0.75rem] font-semibold uppercase tracking-[0.22em] text-white/50 transition-colors hover:text-white/80"
         >
           Tap to continue
         </button>

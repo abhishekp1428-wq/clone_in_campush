@@ -231,7 +231,7 @@ export default function EditProfile() {
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <h1 className="font-display text-lg">Edit profile</h1>
+        <h1 className="font-title text-lg">Edit profile</h1>
         <button
           type="button"
           onClick={() => void save()}
@@ -313,7 +313,7 @@ export default function EditProfile() {
               <Pill size="sm" active>
                 {form.college}
               </Pill>
-              <span className="inline-flex items-center gap-1 text-xs text-emerald-700">
+              <span className="inline-flex items-center gap-1 text-xs text-success">
                 <BadgeCheck className="h-3.5 w-3.5" aria-hidden /> From your college email
               </span>
             </div>
@@ -467,7 +467,7 @@ export default function EditProfile() {
                     updatePrompt(i, { q: e.target.value === WRITE_OWN ? "" : e.target.value })
                   }
                   aria-label="Prompt question"
-                  className="min-h-11 w-full bg-transparent font-display text-base outline-none"
+                  className="min-h-11 w-full bg-transparent text-base font-medium outline-none"
                 >
                   {PROMPT_BANK.map((question) => (
                     <option key={question} value={question}>
@@ -486,7 +486,7 @@ export default function EditProfile() {
                     }
                     placeholder={CUSTOM_ANSWER_COPY.prompt.placeholder}
                     aria-label={CUSTOM_ANSWER_COPY.prompt.fieldLabel}
-                    className="min-w-0 flex-1 bg-transparent font-display text-base outline-none placeholder:text-muted-foreground/70"
+                    className="min-w-0 flex-1 bg-transparent text-base font-medium outline-none placeholder:text-muted-foreground/70"
                   />
                   <button
                     type="button"
@@ -533,7 +533,7 @@ export default function EditProfile() {
           onClick={() => void save()}
           disabled={saving || photosBusy || tooFewPhotos}
           aria-busy={saving}
-          className="mt-8 mb-10 flex w-full items-center justify-center gap-2 rounded-full bg-foreground py-4 text-sm font-semibold text-background tap disabled:opacity-70"
+          className="mt-8 mb-10 flex w-full items-center justify-center gap-2 rounded-full bg-primary py-4 text-sm font-semibold text-ink tap disabled:opacity-70"
         >
           {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
           {saving ? "Saving changes…" : "Save changes"}

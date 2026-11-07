@@ -18,8 +18,6 @@ export default function NotFound() {
   return (
     <div className="relative flex min-h-app items-center justify-center overflow-hidden bg-background px-6">
       <div className="pointer-events-none absolute inset-0" aria-hidden>
-        <div className="glow absolute -right-28 -top-28 h-80 w-80 text-primary/25" />
-        <div className="glow absolute -bottom-24 -left-24 h-72 w-72 text-plum/15" />
       </div>
       <motion.div
         initial={{ opacity: 0, y: reduce ? 0 : 14 }}
@@ -39,7 +37,7 @@ export default function NotFound() {
           <button
             type="button"
             onClick={() => navigate(onboardingComplete ? ROUTES.campus : ROUTES.root, { replace: true })}
-            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-foreground text-sm font-semibold text-background transition-[filter] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-semibold text-ink transition-[filter] hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             <Images className="h-4 w-4" aria-hidden />
             {onboardingComplete ? "Back to Campus" : "Go to the start"}

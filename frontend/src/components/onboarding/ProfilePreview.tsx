@@ -20,7 +20,7 @@ function TagRow({ label, items, tone = "default" }: TagRowProps) {
   if (items.length === 0) return null;
   return (
     <div className="mt-3">
-      <p className="text-[0.62rem] font-semibold uppercase tracking-wider text-muted-foreground">
+      <p className="text-[0.75rem] font-semibold uppercase tracking-wider text-muted-foreground">
         {label}
       </p>
       <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -128,7 +128,7 @@ export function ProfilePreview({ profile }: { profile: ProfilePreviewModel }) {
         <TagRow label="Campus rhythm" items={profile.campusRhythm} tone="gold" />
         {profile.lookingForIsCustom ? (
           <div className="mt-3">
-            <p className="text-[0.62rem] font-semibold uppercase tracking-wider text-muted-foreground">
+            <p className="text-[0.75rem] font-semibold uppercase tracking-wider text-muted-foreground">
               Looking for
             </p>
             <p className="mt-1 text-sm leading-relaxed text-foreground/85">“{profile.lookingFor}”</p>
@@ -141,7 +141,7 @@ export function ProfilePreview({ profile }: { profile: ProfilePreviewModel }) {
           <div className="mt-4 space-y-2.5">
             {profile.prompts.map((prompt) => (
               <div key={prompt.q} className="rounded-2xl bg-muted/60 p-3.5">
-                <p className="font-display text-[0.95rem]">{prompt.q}</p>
+                <p className="font-title text-[0.95rem]">{prompt.q}</p>
                 <p className="mt-1 text-sm leading-relaxed text-foreground/75">
                   {prompt.a}
                 </p>

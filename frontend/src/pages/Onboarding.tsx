@@ -373,7 +373,7 @@ export default function Onboarding() {
             <button
               type="button"
               onClick={() => setLoadAttempt((n) => n + 1)}
-              className="min-h-12 rounded-full bg-foreground px-8 text-sm font-semibold text-background tap"
+              className="min-h-12 rounded-full bg-primary px-8 text-sm font-semibold text-ink tap"
             >
               Try again
             </button>

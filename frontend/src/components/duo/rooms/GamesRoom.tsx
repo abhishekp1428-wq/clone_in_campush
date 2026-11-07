@@ -94,7 +94,7 @@ function GameRow({
           <span className={cn("block truncate text-xs", played > 0 ? "text-white/55" : "text-white/70")}>
             {info.purpose}
           </span>
-          <span className="mt-0.5 block truncate text-[0.7rem] text-white/45">{status}</span>
+          <span className="mt-0.5 block truncate text-[0.77rem] text-white/45">{status}</span>
         </span>
         <ChevronRight className="h-4 w-4 shrink-0 text-white/50" aria-hidden />
       </motion.button>

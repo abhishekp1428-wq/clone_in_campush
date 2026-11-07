@@ -132,13 +132,13 @@ class OwnProfileResponse(ApiModel):
 class PublicProfileResponse(ApiModel):
     # Opaque and stable (not the account id, which would reveal when they joined).
     # Discover, passes, likes, blocks and reports refer to people by it.
+    # Branch and year are deliberately absent: on one campus they narrow someone
+    # down to a handful of people, and anything sent here is readable in the browser.
     id: uuid.UUID
     username: str
     name: str
     age: int
     college: CollegeSummary
-    program: str
-    year: str
     city: str
     campus_location: str
     intention: IntentValue

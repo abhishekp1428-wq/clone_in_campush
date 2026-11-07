@@ -51,6 +51,23 @@ export default {
         ring: "hsl(var(--ring))",
         gold: "hsl(var(--gold))",
         plum: "hsl(var(--plum))",
+        // The aubergine of the board, for words on bright paper.
+        ink: "hsl(var(--ink))",
+        // The blush sheet, and marigold under its own name.
+        paper: "hsl(var(--paper))",
+        marigold: "hsl(var(--gold))",
+        success: "hsl(var(--success))",
+      },
+      // Anek Latin has a smaller eye than most UI faces, so the named sizes sit
+      // a step above Tailwind's defaults.
+      fontSize: {
+        xs: ["0.8125rem", { lineHeight: "1.15rem" }],
+        sm: ["0.9375rem", { lineHeight: "1.3rem" }],
+        base: ["1.0625rem", { lineHeight: "1.5rem" }],
+        lg: ["1.2rem", { lineHeight: "1.65rem" }],
+        xl: ["1.35rem", { lineHeight: "1.8rem" }],
+        "2xl": ["1.6rem", { lineHeight: "2rem" }],
+        "3xl": ["2rem", { lineHeight: "2.35rem" }],
       },
       fontFamily: {
         heading: ["var(--font-heading)"],

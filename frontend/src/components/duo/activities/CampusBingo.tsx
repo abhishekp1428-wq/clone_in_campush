@@ -134,9 +134,9 @@ export function CampusBingo({ duo, partner, me, presence, live, onClose, onTalk 
                 disabled={revealed}
                 onClick={() => toggle(item.id)}
                 className={cn(
-                  "relative flex h-[5.6rem] w-full flex-col justify-end rounded-2xl p-2.5 text-left text-[0.72rem] leading-snug transition-colors",
+                  "relative flex h-[5.6rem] w-full flex-col justify-end rounded-2xl p-2.5 text-left text-[0.79rem] leading-snug transition-colors",
                   both
-                    ? "bg-white text-foreground shadow-[0_10px_30px_-12px_hsl(38_90%_60%/0.8)] ring-2 ring-gold"
+                    ? "bg-paper text-ink shadow-[0_10px_30px_-12px_hsl(38_90%_60%/0.8)] ring-2 ring-gold"
                     : checked
                       ? "bg-white/90 text-foreground"
                       : onlyTheirs
@@ -179,7 +179,7 @@ export function CampusBingo({ duo, partner, me, presence, live, onClose, onTalk 
               <button
                 type="button"
                 onClick={onTalk}
-                className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-white text-sm font-semibold text-foreground tap"
+                className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-paper text-sm font-semibold text-ink tap"
               >
                 Talk about it <ArrowRight className="h-4 w-4" aria-hidden />
               </button>
@@ -198,7 +198,7 @@ export function CampusBingo({ duo, partner, me, presence, live, onClose, onTalk 
                 type="button"
                 onClick={lockIn}
                 disabled={marks.length === 0 || busy}
-                className="min-h-14 w-full rounded-full bg-white text-sm font-semibold text-foreground transition disabled:bg-white/20 disabled:text-white/50 tap"
+                className="min-h-14 w-full rounded-full bg-paper text-sm font-semibold text-ink transition disabled:bg-white/20 disabled:text-white/50 tap"
               >
                 {marks.length === 0 ? "Mark what you've done" : `Lock in ${marks.length}`}
               </button>

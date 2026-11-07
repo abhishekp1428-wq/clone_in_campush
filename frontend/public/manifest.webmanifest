@@ -1,13 +1,15 @@
 {
   "name": "Campus Crush",
   "short_name": "Campus Crush",
-  "description": "Meet someone worth knowing, from your own campus.",
+  "description": "The social and dating app for your campus.",
   "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#FAF6F0",
-  "theme_color": "#FAF6F0",
+  "orientation": "portrait",
+  "categories": ["social", "lifestyle"],
+  "background_color": "#21071C",
+  "theme_color": "#21071C",
   "icons": [
     { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

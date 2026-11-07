@@ -168,7 +168,7 @@ export function PostComposer({ open, onClose, onPosted }: PostComposerProps) {
           type="button"
           onClick={() => void share()}
           disabled={photo.state !== "ready" || posting || over}
-          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground text-sm font-semibold text-background transition-opacity disabled:opacity-40 tap"
+          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-semibold text-ink transition-opacity disabled:opacity-40 tap"
         >
           {posting ? (
             "Sharing…"

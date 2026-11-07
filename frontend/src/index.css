@@ -2,58 +2,48 @@
  * Fonts are served from this site (public/fonts), not Google Fonts: no
  * render-blocking stylesheet from another domain, the files the first screen
  * needs are preloaded in index.html, and the app keeps its type offline.
- * Each file is a variable font (weights as a range; Fraunces also has an
- * optical-size axis), split like Google splits them: Latin, and extended Latin
- * — which a browser only downloads when a character needs it (₹ is one).
- * Fraunces and Inter are both under the SIL Open Font License.
+ *
+ * Shrikhand is the voice: a fat display face drawn from Indian sign painting,
+ * one weight, for feeling and for names. Anek Latin, from the Indian foundry Ek
+ * Type, does everything else. It's a variable font trimmed to wght 400-800 and
+ * wdth 75-112, so one file covers both the condensed poster shout and body text.
+ * Each is split like Google splits them: Latin, and extended Latin, which a
+ * browser only downloads when a character needs it (the rupee sign is one).
+ * Both are under the SIL Open Font License.
  */
 @font-face {
-  font-family: 'Fraunces';
+  font-family: 'Shrikhand';
   font-style: normal;
-  font-weight: 400 700;
+  font-weight: 400;
   font-display: swap;
-  src: url(/fonts/fraunces-latin.woff2) format('woff2');
+  src: url(/fonts/shrikhand-latin.woff2) format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: 'Fraunces';
+  font-family: 'Shrikhand';
   font-style: normal;
-  font-weight: 400 700;
+  font-weight: 400;
   font-display: swap;
-  src: url(/fonts/fraunces-latin-ext.woff2) format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  src: url(/fonts/shrikhand-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
-  font-family: 'Fraunces';
-  font-style: italic;
-  font-weight: 400 500;
+  font-family: 'Anek Latin';
+  font-style: normal;
+  font-weight: 400 800;
+  font-stretch: 75% 112%;
   font-display: swap;
-  src: url(/fonts/fraunces-italic-latin.woff2) format('woff2');
+  src: url(/fonts/anek-latin.woff2) format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: 'Fraunces';
-  font-style: italic;
-  font-weight: 400 500;
-  font-display: swap;
-  src: url(/fonts/fraunces-italic-latin-ext.woff2) format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
-}
-@font-face {
-  font-family: 'Inter';
+  font-family: 'Anek Latin';
   font-style: normal;
-  font-weight: 400 700;
+  font-weight: 400 800;
+  font-stretch: 75% 112%;
   font-display: swap;
-  src: url(/fonts/inter-latin.woff2) format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'Inter';
-  font-style: normal;
-  font-weight: 400 700;
-  font-display: swap;
-  src: url(/fonts/inter-latin-ext.woff2) format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  src: url(/fonts/anek-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
 @tailwind base;
@@ -61,67 +51,60 @@
 @tailwind utilities;
 
 @layer base {
+  /* One theme, chosen from where this gets used: a hostel room at night, screen
+     down low, phone on mobile data. Aubergine is the noticeboard, never black;
+     rani pink is the logo's own colour; marigold is the second voice. */
   :root {
-    --background: 36 38% 97%;
-    --foreground: 280 22% 13%;
-    --card: 36 44% 99%;
-    --card-foreground: 280 22% 13%;
-    --popover: 36 44% 99%;
-    --popover-foreground: 280 22% 13%;
-    --primary: 350 78% 63%;
-    --primary-foreground: 36 60% 99%;
-    /* The coral for words. Brand coral reads 3.2:1 on cream — fine for fills,
-       icons and big type, not for small text — so small coral text uses this
-       deeper ink (4.75:1 or better on every light surface and tint). */
-    --primary-ink: 350 62% 46%;
-    /* A coral fill that carries white words (badges, the Like button): 4.96:1. */
-    --primary-strong: 350 66% 50%;
-    --secondary: 280 18% 95%;
-    --secondary-foreground: 280 22% 18%;
-    --muted: 33 28% 94%;
-    --muted-foreground: 280 10% 44%;
-    --accent: 285 26% 95%;
-    --accent-foreground: 280 22% 20%;
-    /* Errors are words on a light tint, so they use the coral ink. */
-    --destructive: 350 62% 46%;
-    --destructive-foreground: 36 60% 99%;
-    --border: 33 26% 90%;
-    --input: 33 26% 90%;
-    --ring: 350 78% 63%;
-    --gold: 38 72% 56%;
-    /* Gold for words: brand gold is 2:1 on cream, this is 4.95:1 at worst. */
-    --gold-ink: 32 75% 32%;
-    --plum: 276 30% 40%;
-    --radius: 1.1rem;
-    --font-heading: 'Inter', ui-sans-serif, system-ui, sans-serif;
-    --font-body: 'Inter', ui-sans-serif, system-ui, sans-serif;
-    --font-display: 'Fraunces', ui-serif, Georgia, serif;
+    /* Calibrated in OKLCH at hue 335, so each surface is an even step of perceived
+       lightness (0.185, 0.232, 0.279), then written here as HSL for Tailwind.
+       src/lib/palette.test.ts fails the build if a pairing drops below AA. */
+    --background: 311 63% 8%;
+    --foreground: 6 100% 97%;
+    --card: 311 48% 12%;
+    --card-foreground: 6 100% 97%;
+    --popover: 312 38% 17%;
+    --popover-foreground: 6 100% 97%;
+    /* Colour means something here.
+       Rani, the logo's pink: you, and what you do. It carries aubergine words,
+       never white ones (5.1:1 against 3.5:1). */
+    --primary: 334 100% 55%;
+    --primary-foreground: 311 63% 8%;
+    --primary-ink: 341 100% 77%;
+    --primary-strong: 334 100% 55%;
+    --secondary: 312 38% 17%;
+    --secondary-foreground: 6 100% 97%;
+    --muted: 312 38% 17%;
+    --muted-foreground: 316 20% 79%;
+    --accent: 312 38% 17%;
+    --accent-foreground: 6 100% 97%;
+    --destructive: 10 100% 76%;
+    --destructive-foreground: 311 63% 8%;
+    --border: 313 27% 22%;
+    --input: 314 18% 29%;
+    --ring: 341 100% 77%;
+    /* Marigold: what the two of you share, and what gets kept. */
+    --gold: 41 98% 56%;
+    --gold-ink: 41 91% 68%;
+    /* Mor, peacock: live, right now, together. */
+    --mor: 184 100% 38%;
+    --success: 180 65% 60%;
+    /* Lilac paper, the fourth sheet. */
+    --plum: 289 51% 85%;
+    /* The aubergine of the board, for words on bright paper, and the blush sheet
+       anything gets read or written on. */
+    --ink: 311 63% 8%;
+    --paper: 13 100% 96%;
+    --radius: 0.9rem;
+    --font-heading: 'Anek Latin', ui-sans-serif, system-ui, sans-serif;
+    --font-body: 'Anek Latin', ui-sans-serif, system-ui, sans-serif;
+    --font-display: 'Shrikhand', 'Anek Latin', Georgia, serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     /* Height of the app screen: the viewport on phones, the phone card on wider
        screens. Size screens with the `*-app` utilities, never dvh/vh. */
     --app-h: 100dvh;
-    /* Page around the phone card on wider screens. */
-    --canvas: 30 22% 96.5%;
-  }
-
-  .dark {
-    --background: 280 22% 9%;
-    --foreground: 36 40% 96%;
-    --card: 280 22% 12%;
-    --card-foreground: 36 40% 96%;
-    --popover: 280 22% 12%;
-    --popover-foreground: 36 40% 96%;
-    --primary: 350 78% 66%;
-    --primary-foreground: 280 22% 12%;
-    --secondary: 280 18% 18%;
-    --secondary-foreground: 36 40% 96%;
-    --muted: 280 16% 18%;
-    --muted-foreground: 36 20% 70%;
-    --accent: 285 22% 20%;
-    --accent-foreground: 36 40% 96%;
-    --border: 280 16% 22%;
-    --input: 280 16% 22%;
-    --ring: 350 78% 66%;
+    /* The board around the phone card on wider screens. */
+    --canvas: 311 70% 5%;
+    color-scheme: dark;
   }
 }
 
@@ -131,12 +114,14 @@
   }
   /* Pinch-zoom stays available (people who need larger text rely on it), but
      a quick double tap never zooms the app by accident. */
-  html { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  html { position: relative; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   body {
     @apply bg-background text-foreground font-body antialiased;
     text-rendering: optimizeLegibility;
   }
-  ::selection { background: hsl(var(--primary) / 0.22); }
+  ::selection { background: hsl(var(--gold)); color: hsl(var(--ink)); }
+  input, textarea { caret-color: hsl(var(--primary)); }
+  * { scrollbar-color: hsl(var(--border)) transparent; scrollbar-width: thin; }
 }
 
 @layer components {
@@ -151,34 +136,36 @@
     overflow-x: clip;
   }
 
-  /* Wider than the largest supported phone: show the same mobile UI as a
-     375×667 phone screen centred on the page (shrinking to fit short windows).
-     The transform makes the card the containing block for position:fixed UI
-     (bottom nav, sheets, modals, toasts), and the inner scroller takes over page
-     scrolling so that UI stays pinned. */
+  /* Wider than the largest supported phone: the same mobile UI as a phone
+     screen on the board, as tall as the window allows. The transform makes the
+     card the containing block for position:fixed UI (bottom nav, sheets, modals,
+     toasts), and the inner scroller takes over page scrolling so that UI stays
+     pinned. */
   @media (min-width: 431px) {
     .mobile-canvas {
       display: flex;
       align-items: center;
       justify-content: center;
+      gap: clamp(2.5rem, 6vw, 6rem);
       height: 100dvh;
+      padding-inline: 1.5rem;
       overflow: hidden;
       background: hsl(var(--canvas));
     }
     .mobile-frame {
-      --app-h: min(667px, calc(100dvh - 32px));
+      --app-h: min(844px, calc(100dvh - 40px));
       flex: none;
-      width: 375px;
+      width: 390px;
       height: var(--app-h);
       min-height: 0;
       margin: 0;
       overflow: hidden;
-      border-radius: 12px;
+      border-radius: 28px;
       transform: translateZ(0);
       background: hsl(var(--background));
       box-shadow:
-        0 0 0 1px hsl(218 11% 85%),
-        0 2px 10px hsl(0 0% 0% / 0.1);
+        0 0 0 1px hsl(var(--border)),
+        0 30px 70px -30px hsl(0 0% 0% / 0.8);
     }
     .mobile-frame-scroll {
       height: 100%;
@@ -188,6 +175,15 @@
       scrollbar-width: none;
     }
     .mobile-frame-scroll::-webkit-scrollbar { display: none; }
+  }
+  /* A phone on its side: every pixel of height is the screen. */
+  @media (min-width: 431px) and (max-height: 520px) {
+    .mobile-frame { --app-h: 100dvh; border-radius: 0; }
+  }
+  /* The note beside the phone, on a screen with room for one. */
+  .frame-aside { display: none; }
+  @media (min-width: 1040px) and (min-height: 560px) {
+    .frame-aside { display: block; width: min(24rem, 30vw); flex: none; }
   }
 }
 
@@ -204,15 +200,19 @@
   /* A tab screen minus the space AppShell reserves for its floating nav. */
   .min-h-app-tab { min-height: calc(var(--app-h) - 6rem - env(safe-area-inset-bottom)); }
 
-  .font-display { font-family: var(--font-display); }
-  .text-balance { text-wrap: balance; }
-
-  /* The floating nav. Nearly opaque rather than a live backdrop blur: a blur
-     over scrolling content is re-rendered every frame and makes scrolling
-     stutter on mid-range phones. */
-  .glass {
-    background: hsl(var(--card) / 0.96);
+  /* Shrikhand has one weight and is italic by nature: never fake either. */
+  .font-display {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-style: normal;
+    font-synthesis: none;
+    letter-spacing: 0;
   }
+  /* The poster shout: Anek at its narrowest and heaviest. */
+  .font-shout { font-family: var(--font-body); font-weight: 800; font-stretch: 75%; letter-spacing: 0.005em; }
+  /* A small heading on a working screen, where Shrikhand would be too loud. */
+  .font-title { font-family: var(--font-body); font-weight: 700; font-stretch: 92%; letter-spacing: -0.005em; }
+  .text-balance { text-wrap: balance; }
 
   .no-scrollbar::-webkit-scrollbar { display: none; }
   .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -228,68 +228,70 @@
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(100deg, transparent 30%, hsl(0 0% 100% / 0.42) 50%, transparent 70%);
+    background: linear-gradient(100deg, transparent 30%, hsl(0 0% 100% / 0.07) 50%, transparent 70%);
     transform: translateX(-100%);
     animation: shimmer 1.4s ease-in-out infinite;
   }
 
-  /* A soft glow in the current text colour (e.g. `glow text-primary/40`). A
-     radial gradient looks like a blurred blob but costs nothing to animate. */
-  .glow { background: radial-gradient(closest-side, currentColor 30%, transparent); }
+  /* Paper on the board: lifted, with a shadow that has a direction. */
+  .card-shadow { box-shadow: 0 1px 1px hsl(307 70% 3% / 0.5), 0 14px 30px -12px hsl(307 70% 3% / 0.75); }
+  .soft-shadow { box-shadow: 0 1px 1px hsl(307 70% 3% / 0.4), 0 8px 18px -10px hsl(307 70% 3% / 0.6); }
 
-  .card-shadow { box-shadow: 0 1px 2px hsl(280 22% 13% / 0.04), 0 18px 40px -12px hsl(280 22% 13% / 0.18); }
-  .soft-shadow { box-shadow: 0 1px 2px hsl(280 22% 13% / 0.04), 0 8px 24px -10px hsl(280 22% 13% / 0.12); }
+  /* A whole subtree on blush paper: sheets, printed posts. The same tokens, so
+     whatever sits inside simply turns dark-on-light. */
+  .on-paper {
+    --background: 13 100% 96%;
+    --foreground: 311 63% 8%;
+    --card: 15 100% 98%;
+    --card-foreground: 311 63% 8%;
+    --popover: 15 100% 98%;
+    --popover-foreground: 311 63% 8%;
+    --muted: 12 65% 90%;
+    --secondary: 12 65% 90%;
+    --secondary-foreground: 311 63% 8%;
+    --accent: 12 65% 90%;
+    --accent-foreground: 311 63% 8%;
+    --muted-foreground: 313 20% 32%;
+    --border: 12 42% 83%;
+    --input: 12 42% 83%;
+    --primary-ink: 333 98% 36%;
+    --gold-ink: 36 86% 27%;
+    --success: 180 100% 20%;
+    --destructive: 3 65% 42%;
+    --ring: 333 98% 36%;
+    --plum: 313 20% 32%;
+    color: hsl(var(--foreground));
+    color-scheme: light;
+  }
 
-  .gradient-ink { background: linear-gradient(160deg, hsl(280 22% 13%), hsl(285 28% 20%)); }
-  /* Duo: the same palette, warmer and a little more intimate than Discover. */
-  .duo-atmosphere {
-    background:
-      radial-gradient(120% 55% at 50% -8%, hsl(350 78% 90% / 0.85), transparent 62%),
-      radial-gradient(70% 45% at 105% 18%, hsl(28 80% 88% / 0.55), transparent 70%),
-      hsl(var(--background));
+  /* Somewhere to write: a strip of paper on the board. */
+  .field-paper {
+    --muted-foreground: 313 20% 32%;
+    background-color: hsl(var(--paper));
+    color: hsl(var(--ink));
+    border-color: transparent;
   }
-  .gradient-duo { background: linear-gradient(150deg, hsl(282 30% 18%), hsl(334 42% 30%) 70%, hsl(350 55% 42%)); }
-  .gradient-activity {
-    background:
-      radial-gradient(90% 45% at 50% 0%, hsl(350 70% 45% / 0.35), transparent 70%),
-      linear-gradient(170deg, hsl(282 28% 14%), hsl(300 26% 17%) 55%, hsl(330 30% 20%));
+  .field-paper::placeholder, .field-paper input::placeholder, .field-paper textarea::placeholder {
+    color: hsl(313 20% 32%);
   }
-  .duo-card-surface { background: linear-gradient(135deg, hsl(var(--card)), hsl(350 60% 97%)); }
-  /* Immersive rooms: the same plum, each leaning a little warmer or darker. */
-  .room-music {
-    background:
-      radial-gradient(90% 50% at 50% 0%, hsl(350 75% 55% / 0.32), transparent 70%),
-      linear-gradient(172deg, hsl(284 30% 12%), hsl(318 30% 17%) 58%, hsl(345 38% 22%));
-  }
-  .room-movie {
-    background:
-      radial-gradient(80% 40% at 50% 0%, hsl(38 70% 55% / 0.14), transparent 70%),
-      linear-gradient(180deg, hsl(280 24% 7%), hsl(284 22% 11%));
-  }
-  .room-games {
-    background:
-      radial-gradient(90% 45% at 100% 0%, hsl(38 80% 58% / 0.2), transparent 70%),
-      linear-gradient(165deg, hsl(282 28% 13%), hsl(300 26% 17%) 55%, hsl(330 30% 20%));
-  }
-  .room-questions {
-    background:
-      radial-gradient(90% 45% at 50% 0%, hsl(350 70% 45% / 0.35), transparent 70%),
-      linear-gradient(170deg, hsl(282 28% 14%), hsl(300 26% 17%) 55%, hsl(330 30% 20%));
-  }
-  .room-hangout {
-    background:
-      radial-gradient(90% 45% at 0% 0%, hsl(30 85% 60% / 0.22), transparent 70%),
-      linear-gradient(165deg, hsl(282 28% 13%), hsl(330 30% 18%) 60%, hsl(18 40% 22%));
-  }
-  .room-campus {
-    background:
-      radial-gradient(90% 45% at 50% 0%, hsl(38 70% 60% / 0.2), transparent 70%),
-      linear-gradient(165deg, hsl(280 26% 13%), hsl(310 26% 17%) 55%, hsl(340 32% 22%));
-  }
+
+  .gradient-ink { background: hsl(var(--card)); }
+  /* Duo: the same board, a shade warmer. */
+  .duo-atmosphere { background: hsl(318 54% 10%); }
+  .gradient-duo { background: hsl(330 62% 17%); }
+  .gradient-activity { background: hsl(320 52% 13%); }
+  .duo-card-surface { background: hsl(var(--card)); }
+  /* Each room is its own flat sheet, so walking into one is a hard cut. White
+     words read on all of them. */
+  .room-music { background: hsl(336 70% 18%); }
+  .room-movie { background: hsl(311 70% 5%); }
+  .room-games { background: hsl(190 76% 14%); }
+  .room-questions { background: hsl(280 42% 19%); }
+  .room-hangout { background: hsl(22 62% 17%); }
+  .room-campus { background: hsl(150 42% 14%); }
   .room-moments { background: hsl(var(--background)); }
-  .gradient-rose { background: linear-gradient(150deg, hsl(350 80% 66%), hsl(12 76% 64%)); }
-  /* The same sweep, deep enough to carry white words (4.5:1 or better along it). */
-  .gradient-rose-deep { background: linear-gradient(150deg, hsl(350 66% 50%), hsl(6 72% 46%)); }
+  .gradient-rose { background: hsl(var(--primary)); }
+  .gradient-rose-deep { background: hsl(var(--primary)); }
   /* Brand colours for words, at a contrast that reads (see --primary-ink).
      Defined here rather than in tailwind.config so a running dev server
      picks them up without a restart. */
@@ -302,12 +304,77 @@
   .text-primary-ink { color: hsl(var(--primary-ink)); }
   .text-gold-ink { color: hsl(var(--gold-ink)); }
   .bg-primary-strong { background-color: hsl(var(--primary-strong)); }
-  .gradient-warm { background: linear-gradient(150deg, hsl(350 78% 96%), hsl(36 50% 97%)); }
+  .gradient-warm { background: hsl(var(--card)); }
+
+  /* A tear-off stub: a sheet with a notch bitten out of each side. */
+  .stub {
+    --notch: 0.7rem;
+    --notch-y: 62%;
+    -webkit-mask:
+      radial-gradient(circle var(--notch) at 0 var(--notch-y), transparent 98%, #000) left / 51% 100% no-repeat,
+      radial-gradient(circle var(--notch) at 100% var(--notch-y), transparent 98%, #000) right / 51% 100% no-repeat;
+    mask:
+      radial-gradient(circle var(--notch) at 0 var(--notch-y), transparent 98%, #000) left / 51% 100% no-repeat,
+      radial-gradient(circle var(--notch) at 100% var(--notch-y), transparent 98%, #000) right / 51% 100% no-repeat;
+  }
 
   .tap { transition: transform .12s cubic-bezier(.2,.8,.2,1); }
   .tap:active { transform: scale(.96); }
 }
 
+/* The website's install sheet: rises from the bottom edge on a phone, sits in
+   the middle of a wide screen. A native <dialog>, so the backdrop is ::backdrop. */
+.get-app-sheet {
+  width: 100%;
+  max-width: 30rem;
+  margin: auto auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: 1.5rem 1.5rem 0 0;
+  background: hsl(var(--paper));
+  color: hsl(var(--ink));
+}
+.get-app-sheet::backdrop { background: hsl(var(--ink) / 0.8); }
+.get-app-sheet[open] { animation: sheet-up .34s cubic-bezier(.22,1,.36,1) both; }
+@media (min-width: 640px) {
+  .get-app-sheet { margin: auto; border-radius: 1.5rem; }
+}
+/* Reading pages get a proper column on the website. */
+.web-reading .doc-body { max-width: 44rem; }
+
+/* The moment of contact is the point of a stamp: it arrives fast and big, slams
+   a touch past flat, and sits there crooked. */
+@keyframes stamp {
+  from { transform: scale(2.2) rotate(-10deg); opacity: 0; }
+  58% { transform: scale(.92) rotate(-3deg); opacity: 1; }
+  to { transform: scale(1) rotate(-3deg); opacity: 1; }
+}
+/* A letter taking a step: it lifts, leans into the stride and lands. It starts
+   and ends where it would be anyway, so the headline is never hidden. */
+@keyframes step {
+  0%, 100% { transform: none; }
+  38% { transform: translateY(-.13em) rotate(-5deg); }
+  72% { transform: translateY(.025em) rotate(2deg); }
+}
+/* A poster passing the middle of a thumb-flicked row sways on its pin. */
+@keyframes poster-sway {
+  from { transform: rotate(-3.5deg) translateY(10px); }
+  50% { transform: none; }
+  to { transform: rotate(3.5deg) translateY(10px); }
+}
+.animate-stamp { animation: stamp .3s cubic-bezier(.23,1,.32,1) both; }
+.walk-letter {
+  display: inline-block;
+  animation: step .52s cubic-bezier(.23,1,.32,1) both;
+  animation-delay: calc(.35s + var(--i) * 36ms);
+}
+@supports (animation-timeline: view(inline)) {
+  @media (max-width: 1023px) and (prefers-reduced-motion: no-preference) {
+    .poster-sway { animation: poster-sway linear both; animation-timeline: view(inline); }
+  }
+}
+
+@keyframes sheet-up { from { transform: translateY(2.5rem); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 @keyframes shimmer { to { transform: translateX(100%); } }
 @keyframes float-up { 0% { opacity: 0; transform: translateY(8px); } 100% { opacity: 1; transform: translateY(0); } }
 @keyframes pop-in { 0% { opacity: 0; transform: scale(.9); } 60% { transform: scale(1.02); } 100% { opacity: 1; transform: scale(1); } }
@@ -320,7 +387,7 @@
 @keyframes unfill-x { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 /* One light sweep across a button that just became available. */
 @keyframes sheen { from { transform: translateX(-120%) skewX(-18deg); } to { transform: translateX(420%) skewX(-18deg); } }
-/* A cream veil lifting off a newly added photo, like a print developing. */
+/* A paper veil lifting off a newly added photo, like a print developing. */
 @keyframes develop { from { opacity: .9; } to { opacity: 0; } }
 /* Slow colour drifts behind the celebration moments. */
 @keyframes aurora-a { from { transform: translate3d(-14%, -8%, 0) scale(1); } to { transform: translate3d(10%, 8%, 0) scale(1.2); } }
@@ -356,13 +423,8 @@
 .animate-float-away { animation: float-away 1.8s cubic-bezier(.22,1,.36,1) both; }
 .animate-ripple { animation: ripple 2.2s ease-out infinite; }
 
-/* The student's name on the celebration: warm gold into rose. */
-.text-gold-gradient {
-  background: linear-gradient(100deg, hsl(40 85% 74%), hsl(28 90% 80%) 45%, hsl(350 85% 80%));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
+/* The student's name on the celebration. */
+.text-gold-gradient { color: hsl(var(--gold)); }
 
 /* The Discover card stretches to the room left above its action buttons. On short
    phones it drops secondary lines (statement, interests) and gives photos more

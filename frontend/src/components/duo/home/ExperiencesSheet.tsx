@@ -80,7 +80,7 @@ export function ExperiencesSheet({ mode, partnerName, onClose, onOpen, onInvite 
                     <RoomIcon className="h-[1.1rem] w-[1.1rem]" aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[0.6rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                    <span className="block text-[0.75rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                       {info.category}
                     </span>
                     <span className="block text-sm font-semibold">{info.title}</span>
@@ -101,7 +101,7 @@ export function ExperiencesSheet({ mode, partnerName, onClose, onOpen, onInvite 
                           >
                             <Icon className="h-4 w-4 text-muted-foreground" aria-hidden />
                             <span className="flex-1">{ACTIVITIES[kind].title}</span>
-                            <span className="text-[0.7rem] text-muted-foreground">{ACTIVITIES[kind].length}</span>
+                            <span className="text-[0.77rem] text-muted-foreground">{ACTIVITIES[kind].length}</span>
                           </button>
                         </li>
                       );

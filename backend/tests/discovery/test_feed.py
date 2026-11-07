@@ -118,11 +118,11 @@ async def test_the_order_follows_what_they_share(auth: AuthHarness) -> None:
     assert set(ids[1:]) == {s.public_id for s in strangers}
     kinds = [signal["kind"] for signal in page["items"][0]["signals"]]
     assert kinds[:3] == ["interests", "hangout", "intention"]
-    assert set(kinds) == {"interests", "hangout", "intention", "rhythm", "program", "year", "vibe"}
+    # Branch and year order the deck but are never sent (see service._PRIVATE_SIGNALS).
+    assert set(kinds) == {"interests", "hangout", "intention", "rhythm", "vibe"}
     for signal in page["items"][0]["signals"]:
         assert set(signal) == {"kind", "values"}  # never a weight or score
-    # Only the year is shared with the strangers.
-    assert page["items"][1]["signals"] == [{"kind": "year", "values": ["2nd year"]}]
+    assert page["items"][1]["signals"] == []  # they share only a year, which stays private
     # Stable: the same order every time.
     assert await feed_ids(auth) == ids
     act_as(auth, kindred)

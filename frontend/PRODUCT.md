@@ -1,0 +1,77 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Stack
+
+React 18, TypeScript (strict), Vite 8, React Router 7, Tailwind CSS 3, framer-motion 11, lucide-react, Capacitor for the Android build. FastAPI backend in `../backend`. See `ARCHITECTURE.md`.
+
+## Users
+
+- **Primary: Indian college students, 18 to mid-twenties**, on budget and mid-range Android phones, usually on mobile data. The launch campus is MITS Gwalior. They use the app between lectures, in the canteen and, most of all, late at night in a hostel room with the lights off.
+- **Secondary: people deciding whether it's safe to join** (a cautious first-year, a friend who was sent the link) and, through the parent company's site, colleges and partners.
+
+## Product Purpose
+
+Campus Crush is a social app and a dating app, for one college at a time. It helps students find their people or their person on their own campus. The problem it solves: you share a campus with thousands of people and still don't know how to start, social apps only hand you followers, and general dating apps give you strangers from anywhere and a chat that dies at "hey". Success is a connection, friendly or romantic, that turns into something two people actually did together.
+
+## Positioning
+
+The social and dating app for your college, and nobody else's (always both: never "just a dating app"). Three things set it apart, in this order:
+
+1. **Only your campus.** Verified college email, a live human check, and an ID card check. Everyone you see studies where you study.
+2. **You see why before you decide.** Discover shows what you share as plain reasons, never a score.
+3. **A match opens a room.** A Duo is a private space with things to do together, so there's always something better than "hey".
+
+Campus Crush is a product of **SixSevnSocials** (the company's own spelling; its site is https://sixsevnsocials.com), whose thesis is "connection over attention": give people something to do together rather than an empty chat or an endless feed.
+
+## Operating Context
+
+- Built and deployed to a self-hosted staging server. Launch is pending email delivery (SES production access) and live payment keys.
+- One campus is seeded. The landing page says "your campus", not the college's name.
+
+## Capabilities and Constraints
+
+The flow, verified from the code:
+
+- **Join:** college email and a six-digit code, or Google where the campus uses it. Passwordless. Then a live human check, then a photo of a college ID or library card reviewed by an operator.
+- **Profile:** a guided onboarding, saved on the server as you go.
+- **Campus:** today's photos from everyone at the college, by name, in a 4:5 frame, with stories. Posts are gone after 24 hours. Only the author sees the like count. You can invite someone to a live round of This or That from a post; it's never saved. Nothing here becomes a like, a match or a Duo.
+- **Discover:** one card at a time, ordered by what you share, with Pass, Undo, Like and View. It never scrolls.
+- **Matches:** people who like you at the top, then matches, active Duos, conversations and past matches.
+- **Duo:** the private space two matched students share. Rooms: Music, Movie, Games (This or That, Two Truths, Guess Me, Would You Rather), Questions, First Hangout, Campus, Moments. The ritual is choose, lock in, 3·2·1, reveal. Music and films are a fictional demo catalogue made on the device; the UI says so.
+- **Confessions:** the campus wall, under a username, never a name. It is not anonymous and must not be called that. A handle doesn't link to a profile.
+- **Safety:** report and block, private red flags that are never shown to anyone, a composer guard against handles and contact details on Confessions.
+- **Plans** (`config/plans.ts`, mirroring the server): Free ₹0 (5 swaps a week, 1 message then chat locks, one go at the rooms and games), Crush ₹49/week (15 swaps, 10 messages, 10 goes), Crush+ ₹99/month (unlimited, not purchasable yet). Campus and Confessions are open on every plan and never counted.
+- 18+. The app itself is phone-only and is shown as a phone screen on wide windows. Only the landing page is responsive.
+
+The product rules in `AGENTS.md` bind every surface: no compatibility scores, streaks, levels or rankings; never nag; a Duo's contents never leave the Duo; branch and year are never shown to another student.
+
+## Brand Commitments
+
+- The name is written "Campus Crush". The mark is the heart-in-C in `public/logo.png`: hot rani pink. It stays.
+- Launch-film voice, which may be reused: "Your campus just got interesting.", "You don't start from zero.", "Make little moments, not just messages.", "Meet someone worth knowing."
+- Voice: warm, specific, a little cheeky, never corporate, never hype. Written the way a sharp friend talks about campus. Indian English and campus life are the default setting: canteen, hostel, chai, fest, lab.
+- Parent line, shown in the footer: a SixSevnSocials product.
+
+## Evidence on Hand
+
+- Real content to draw on: `src/data/duoActivities.json` (questions and starters), `config/rooms.ts`, `config/plans.ts`, `config/onboarding.ts`, `docs/campus-feed/README.md`.
+- **Never fabricate:** users, student counts, partner colleges, testimonials, press, ratings, success stories, compatibility claims, AI-matching claims.
+- **Sample people (user brief, 2026-11-07):** fictional people, profiles and conversations may be used on the landing page to show how the product works. They must always be labelled as samples and never appear as testimonials or real users. They never appear inside the app, which shows only real students.
+
+## Product Principles
+
+1. Something to do beats something to say.
+2. Show the reason, never the score.
+3. Mutual or nothing: nobody is told who passed on them.
+4. Honest about what's real: say "username", not "anonymous"; say "opens soon", not "buy".
+5. Never nag. Nobody owes the app their attention.
+
+## Accessibility & Inclusion
+
+WCAG 2.2 AA. Text at 4.5:1, 44px tap targets where the layout allows, pinch-zoom always available, 16px or larger in fields, every animation respects reduced motion. Identity options are the student's own words (`AddOwn`).

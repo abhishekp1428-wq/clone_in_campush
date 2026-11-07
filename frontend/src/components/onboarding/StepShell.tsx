@@ -29,7 +29,7 @@ export function StepShell({
           type="button"
           onClick={onBack}
           aria-label="Back"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-card ring-1 ring-border tap"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card ring-1 ring-border tap"
         >
           <ArrowLeft className="h-4 w-4" />
         </button>
@@ -45,7 +45,7 @@ export function StepShell({
             <span key={i} className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
               <span
                 className={cn(
-                  "block h-full w-full origin-left rounded-full bg-foreground",
+                  "block h-full w-full origin-left rounded-full bg-primary",
                   // The segment just reached fills in; going back, the one just left empties.
                   i === step && direction >= 0 && "animate-fill-x",
                   i === step + 1 && direction < 0 && "animate-unfill-x",
@@ -96,10 +96,10 @@ export function ContinueButton({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        "group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-full py-4 text-sm font-semibold transition-all duration-200 tap",
+        "group relative flex min-h-14 w-full items-center justify-center gap-2 overflow-hidden rounded-full text-[1.05rem] font-semibold transition-all duration-200 tap",
         disabled
           ? "bg-muted text-muted-foreground"
-          : "bg-foreground text-background hover:bg-foreground/90 active:scale-[0.98]",
+          : "bg-primary text-ink hover:brightness-105 active:scale-[0.98]",
       )}
     >
       {sheen > 0 && !disabled && (

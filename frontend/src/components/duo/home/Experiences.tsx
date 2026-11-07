@@ -66,7 +66,7 @@ export function ResumeCard({ item, onOpen }: { item: ResumeItem; onOpen: OpenExp
         {item.urgent && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-background" />}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[0.66rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        <span className="block text-[0.75rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
           Continue your Duo
         </span>
         <span className="block truncate text-sm font-semibold">
@@ -99,18 +99,17 @@ export function FeaturedExperience({
       whileTap={{ scale: 0.985 }}
       className="gradient-duo relative block w-full overflow-hidden rounded-[1.6rem] p-5 text-left text-white shadow-[0_18px_40px_-18px_hsl(330_45%_25%/0.7)]"
     >
-      <span className="glow pointer-events-none absolute -right-16 -top-20 h-56 w-56 text-primary/45" aria-hidden />
-      <span className="relative flex items-center gap-2 text-[0.64rem] font-semibold uppercase tracking-[0.18em] text-white/70">
+      <span className="relative flex items-center gap-2 text-[0.75rem] font-semibold uppercase tracking-[0.18em] text-white/70">
         <Icon className="h-3.5 w-3.5" aria-hidden />
         {room.category} · {experience.activity ? ACTIVITIES[experience.activity].title : room.title}
       </span>
       <span className="relative mt-2 block font-display text-[1.65rem] leading-tight">{experience.title}</span>
       <span className="relative mt-1 block text-[0.85rem] text-white/75">{room.description}</span>
       <span className="relative mt-3 flex items-start gap-1.5 text-[0.8rem] leading-snug text-white/85">
-        <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-200" aria-hidden />
+        <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold-ink" aria-hidden />
         {experience.reason}
       </span>
-      <span className="relative mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-foreground">
+      <span className="relative mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-paper px-5 text-sm font-semibold text-ink">
         Start <ArrowRight className="h-4 w-4" aria-hidden />
       </span>
     </motion.button>
@@ -132,7 +131,6 @@ export function StarterPicks({
   ];
   return (
     <div className="gradient-duo relative overflow-hidden rounded-[1.6rem] p-5 text-white shadow-[0_18px_40px_-18px_hsl(330_45%_25%/0.7)]">
-      <span className="glow pointer-events-none absolute -left-16 -top-24 h-60 w-60 text-primary/45" aria-hidden />
       <p className="relative font-display text-[1.55rem] leading-tight">Your Duo is just getting started.</p>
       <p className="relative mt-1.5 text-sm text-white/75">Pick something easy and see where it goes.</p>
       <ul className="relative mt-4 space-y-2">
@@ -178,10 +176,10 @@ function StarterPick({
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[0.92rem] font-semibold">{label}</span>
-          <span className="block truncate text-[0.72rem] text-white/65">{ROOMS[room].headline}</span>
+          <span className="block truncate text-[0.79rem] text-white/65">{ROOMS[room].headline}</span>
         </span>
         {recommended && (
-          <span className="shrink-0 rounded-full bg-amber-200/90 px-2 py-0.5 text-[0.6rem] font-bold uppercase tracking-wider text-foreground">
+          <span className="shrink-0 rounded-full bg-marigold text-ink px-2 py-0.5 text-[0.75rem] font-bold uppercase tracking-wider text-foreground">
             Recommended
           </span>
         )}
@@ -256,22 +254,22 @@ function RoomCard({
             <Icon className="h-[1.15rem] w-[1.15rem]" aria-hidden />
           </span>
           {here ? (
-            <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[0.58rem] font-bold uppercase tracking-wider text-emerald-700">
+            <span className="rounded-full bg-success/12 px-2 py-0.5 text-[0.75rem] font-bold uppercase tracking-wider text-success">
               Here now
             </span>
           ) : (
             reason && (
-              <span className="rounded-full bg-primary/10 px-2 py-0.5 whitespace-nowrap text-[0.58rem] font-bold uppercase tracking-wider text-primary-ink">
+              <span className="rounded-full bg-primary/10 px-2 py-0.5 whitespace-nowrap text-[0.75rem] font-bold uppercase tracking-wider text-primary-ink">
                 For you two
               </span>
             )
           )}
         </span>
-        <span className="mt-auto text-[0.6rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+        <span className="mt-auto text-[0.75rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
           {info.category}
         </span>
         <span className="text-[0.95rem] font-semibold leading-tight">{info.title}</span>
-        <span className="mt-0.5 line-clamp-2 text-[0.72rem] leading-snug text-muted-foreground">
+        <span className="mt-0.5 line-clamp-2 text-[0.79rem] leading-snug text-muted-foreground">
           {reason ?? info.headline}
         </span>
       </motion.button>

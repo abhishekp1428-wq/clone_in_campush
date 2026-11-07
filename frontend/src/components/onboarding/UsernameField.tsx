@@ -105,9 +105,9 @@ export function UsernameField({
     <div className="mt-5">
       <div
         className={cn(
-          "flex items-center gap-1 rounded-2xl border bg-card px-4 py-3.5 transition-colors duration-200",
+          "field-paper flex items-center gap-1 rounded-[0.9rem] border-2 px-4 py-3.5 transition-colors duration-200",
           status === "taken" || problem
-            ? "border-rose-400"
+            ? "border-destructive"
             : focused || status === "available"
               ? "border-foreground"
               : "border-border",
@@ -151,7 +151,7 @@ export function UsernameField({
               animate={{ scale: 1, rotate: 0 }}
               exit={{ scale: 0 }}
               transition={{ type: "spring", stiffness: 520, damping: 26 }}
-              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white"
+              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-success text-ink"
             >
               <Check className="h-3 w-3" aria-hidden />
             </motion.span>
@@ -163,7 +163,7 @@ export function UsernameField({
               animate={{ scale: 1 }}
               exit={{ scale: 0 }}
               transition={{ type: "spring", stiffness: 520, damping: 26 }}
-              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-rose-500 text-white"
+              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-destructive text-ink"
             >
               <X className="h-3 w-3" aria-hidden />
             </motion.span>
@@ -180,7 +180,7 @@ export function UsernameField({
           problem || status === "taken"
             ? "text-destructive"
             : status === "available"
-              ? "text-emerald-700"
+              ? "text-success"
               : "text-muted-foreground",
         )}
       >

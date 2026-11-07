@@ -80,7 +80,7 @@ export const PostCard = memo(function PostCard({
   };
 
   return (
-    <article className="overflow-hidden rounded-[1.6rem] bg-card ring-1 ring-border">
+    <article className="on-paper overflow-hidden rounded-[0.9rem] bg-background card-shadow">
       <header className="flex items-center gap-3 px-3.5 py-3">
         <Avatar person={author} className="h-10 w-10 text-base ring-2 ring-primary/25 ring-offset-2 ring-offset-card" />
         <span className="min-w-0 flex-1">
@@ -88,12 +88,12 @@ export const PostCard = memo(function PostCard({
             {author.name}
             {mine && <span className="font-normal text-muted-foreground"> · You</span>}
           </span>
-          <span className="block truncate text-[0.72rem] text-muted-foreground">
+          <span className="block truncate text-[0.79rem] text-muted-foreground">
             {formatTimeAgo(post.createdAt, now)}
           </span>
         </span>
         <span
-          className="flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-1 text-[0.66rem] font-medium tabular-nums text-muted-foreground"
+          className="flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-1 text-[0.75rem] font-medium tabular-nums text-muted-foreground"
           title="Posts disappear a day after they're shared"
         >
           <Clock className="h-3 w-3" aria-hidden />
@@ -194,7 +194,7 @@ export const PostCard = memo(function PostCard({
               type="button"
               onClick={() => onPlay(post)}
               disabled={inviting}
-              className="ml-auto flex min-h-9 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-[0.78rem] font-semibold text-background transition-opacity disabled:opacity-50 tap"
+              className="ml-auto flex min-h-9 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-[0.85rem] font-semibold text-background transition-opacity disabled:opacity-50 tap"
             >
               <Gamepad2 className="h-4 w-4" aria-hidden />
               {inviting ? "Asking…" : `Play with ${firstName(author.name)}`}

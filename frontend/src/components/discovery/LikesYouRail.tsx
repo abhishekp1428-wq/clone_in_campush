@@ -47,7 +47,7 @@ export function LikesYouRail({ profiles, onOpen }: LikesYouRailProps) {
             >
               <Photo src={profile.photos[0]} alt="" frameClassName="h-full w-full" />
               <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent px-2 pb-1.5 pt-6 text-left text-white">
-                <span className="block truncate text-[0.78rem] font-semibold leading-tight">
+                <span className="block truncate text-[0.85rem] font-semibold leading-tight">
                   {profile.name}, {profile.age}
                 </span>
               </span>

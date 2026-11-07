@@ -1,9 +1,9 @@
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { Compass, Feather, Heart, Images, User, type LucideIcon } from "lucide-react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { matchesBadgeCount } from "@/lib/duo";
-import { EASE_OUT_QUINT, SPRING } from "@/lib/motion";
+import { EASE_OUT_QUINT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useApp } from "@/state/useApp";
 
@@ -49,14 +49,6 @@ function NavItem({ item, active, badge }: NavItemProps) {
       className="relative flex min-h-14 flex-1 flex-col items-center justify-center gap-1 py-2"
     >
       <span className="relative flex h-9 w-12 items-center justify-center">
-        {/* The active tab's pill springs in; its icon gives a small hop. */}
-        <motion.span
-          aria-hidden
-          className="absolute inset-0 rounded-full bg-primary/12"
-          initial={false}
-          animate={active ? { scale: 1, opacity: 1 } : { scale: 0.5, opacity: 0 }}
-          transition={SPRING.snap}
-        />
         <motion.span
           className="relative"
           initial={false}
@@ -66,7 +58,7 @@ function NavItem({ item, active, badge }: NavItemProps) {
           <Icon
             className={cn(
               "h-[1.35rem] w-[1.35rem] transition-colors",
-              active ? "text-primary-ink" : "text-muted-foreground",
+              active ? "text-ink" : "text-muted-foreground",
             )}
             strokeWidth={2}
           />
@@ -78,7 +70,7 @@ function NavItem({ item, active, badge }: NavItemProps) {
             initial={{ scale: 0.4 }}
             animate={{ scale: 1 }}
             transition={{ type: "spring", stiffness: 520, damping: 24 }}
-            className="absolute right-0.5 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary-strong px-1 text-[0.58rem] font-bold text-primary-foreground ring-2 ring-card"
+            className="absolute -right-0.5 -top-1 flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full bg-marigold px-1 text-[0.75rem] font-bold text-ink ring-2 ring-popover"
           >
             {badge}
           </motion.span>
@@ -86,13 +78,40 @@ function NavItem({ item, active, badge }: NavItemProps) {
       </span>
       <span
         className={cn(
-          "text-[0.66rem] font-medium transition-colors",
-          active ? "text-foreground" : "text-muted-foreground",
+          "text-[0.75rem] leading-none transition-colors",
+          active ? "font-semibold text-foreground" : "font-medium text-muted-foreground",
         )}
       >
         {item.label}
       </span>
     </Link>
+  );
+}
+
+/**
+ * The one rani pill under the tabs. It runs across to the new tab, stretching on
+ * the way like something pulled, and settles. Spring, so a quick second tap
+ * redirects it mid-flight.
+ */
+function TravellingPill({ index }: { index: number }) {
+  const reduce = useReducedMotion();
+  if (index < 0) return null;
+  return (
+    <motion.span
+      aria-hidden
+      className="pointer-events-none absolute inset-y-0 left-1 flex w-[calc((100%-0.5rem)/5)] justify-center pt-2"
+      initial={false}
+      animate={{ x: `${index * 100}%` }}
+      transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 38 }}
+    >
+      <motion.span
+        key={index}
+        className="block h-9 w-12 rounded-full bg-primary"
+        initial={reduce ? false : { scaleX: 1.5, scaleY: 0.82 }}
+        animate={{ scaleX: 1, scaleY: 1 }}
+        transition={{ type: "spring", stiffness: 420, damping: 18 }}
+      />
+    </motion.span>
   );
 }
 
@@ -126,7 +145,8 @@ export function AppShell() {
       </main>
 
       <nav aria-label="Main" className="fixed inset-x-3 bottom-3 z-30">
-        <div className="glass mx-auto flex max-w-md items-stretch rounded-[1.4rem] border border-border px-1.5 pb-[env(safe-area-inset-bottom)] card-shadow">
+        <div className="relative mx-auto flex max-w-md items-stretch rounded-[1.4rem] bg-popover px-1 pb-[env(safe-area-inset-bottom)] ring-1 ring-border card-shadow">
+          <TravellingPill index={NAV_ITEMS.findIndex(isActive)} />
           {NAV_ITEMS.map((item) => (
             <NavItem
               key={item.to}

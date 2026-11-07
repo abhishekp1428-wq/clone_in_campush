@@ -49,17 +49,13 @@ export function DiscoverIntro({ onReveal, onDone }: { onReveal: () => void; onDo
           role="status"
           aria-live="polite"
         >
-          <Aurora tone="dawn" />
+          <Aurora />
           <motion.div
             className="relative"
             initial={{ scale: 0.6, rotate: -10, opacity: 0 }}
             animate={{ scale: 1, rotate: 0, opacity: 1 }}
             transition={{ type: "spring", stiffness: 280, damping: 20 }}
           >
-            <span
-              aria-hidden
-              className="glow absolute -inset-10 animate-breathe rounded-full text-primary/25"
-            />
             <LogoMark className="relative h-14 w-14" />
           </motion.div>
           <div className="relative mt-6 h-20 w-full">
