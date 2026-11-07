@@ -374,9 +374,11 @@ domain so they don't land in spam. In `ap-south-1`:
    Record** → **CNAME**). GoDaddy appends the domain to the name itself, so the
    **Name** is only the part before it, `abcd1234._domainkey`, and the **Value**
    is the whole `abcd1234.dkim.amazonses.com`.
-3. Add a DMARC record: **TXT**, name `_dmarc`, value
-   `v=DMARC1; p=none; rua=mailto:<an inbox you read>`. Mail providers increasingly
-   reject a domain that has none.
+3. DMARC: GoDaddy already created a **TXT** record named `_dmarc` with the domain
+   (`v=DMARC1; p=quarantine; …; rua=mailto:dmarc_rua@onsecureserver.net`). **Edit it;
+   never add a second one**, because two DMARC records count as none. `p=quarantine`
+   is right once SES signs the mail. Change `rua=mailto:` to an inbox you read, or the
+   reports go to GoDaddy.
 4. Within about an hour the identity shows **Verified**. Only then set
    `EMAIL_FROM=Campus Crush <no-reply@campuscrush.cc>` in `deploy/.env` and
    recreate the API (`docker compose -f docker-compose.prod.yml up -d api`).

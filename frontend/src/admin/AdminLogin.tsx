@@ -50,7 +50,7 @@ export function AdminLogin({ onSignedIn }: { onSignedIn: (account: AdminAccount)
               required
               autoComplete="username"
               className={inputClass}
-              placeholder="you@campuscrush.in"
+              placeholder="Your email"
             />
           </Field>
           <Field label="Authenticator code" hint="The 6-digit code from your authenticator app.">

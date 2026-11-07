@@ -68,7 +68,12 @@ export function Rooms() {
 
       {/* A row your thumb can flick along on a phone; a pinned wall on a wide screen. */}
       <Reveal y={16} className="mt-10 sm:mt-14">
-        <ul className="no-scrollbar flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-5 pb-4 sm:px-8 lg:mx-auto lg:grid lg:max-w-[84rem] lg:grid-cols-4 lg:gap-5 lg:overflow-visible lg:px-12 lg:pb-0">
+        {/* Focusable, so a keyboard or switch user can scroll it with the arrow keys:
+            nothing inside it takes focus. */}
+        <ul
+          tabIndex={0}
+          aria-label="Rooms in a Duo"
+          className="no-scrollbar flex snap-x snap-mandatory gap-3.5 overflow-x-auto rounded-sm px-5 pb-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:px-8 lg:mx-auto lg:grid lg:max-w-[84rem] lg:grid-cols-4 lg:gap-5 lg:overflow-visible lg:px-12 lg:pb-0">
           {POSTERS.map((poster) => (
             <RoomPoster key={poster.id} poster={poster} />
           ))}

@@ -67,13 +67,19 @@ docker compose -f "$COMPOSE_FILE" exec -T postgres \
 
 echo "[*] Verifying the archive"
 gzip -t "$partial"
-# A dump of a database with this app's schema in it is far larger than this;
-# anything smaller means the dump did not actually contain the data.
-size="$(wc -c <"$partial")"
-if [ "$size" -lt 20000 ]; then
-  echo "[!] dump is only $size bytes — refusing to keep it" >&2
+# pg_dump ends every complete dump with this line, and a dump cut short (the
+# database went away, the disk filled up) never has it. Size can't tell the two
+# apart: a new database with nobody in it dumps to about 14 KB. grep -c reads to
+# the end, so pipefail can't mistake an early exit for a failure.
+if ! gzip -cd "$partial" | tail -n 20 | grep -c "PostgreSQL database dump complete" >/dev/null; then
+  echo "[!] the dump is incomplete — refusing to keep it" >&2
   exit 1
 fi
+if ! gzip -cd "$partial" | grep -c "CREATE TABLE public.users " >/dev/null; then
+  echo "[!] the dump has no users table, so it isn't this database — refusing to keep it" >&2
+  exit 1
+fi
+size="$(wc -c <"$partial")"
 
 mv "$partial" "$final"
 trap - EXIT

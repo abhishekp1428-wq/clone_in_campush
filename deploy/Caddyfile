@@ -17,6 +17,15 @@
 # This is the only container that publishes a port. PostgreSQL, Valkey and the
 # API are reachable on the internal Docker network and nowhere else.
 
+{
+	# HTTP/3 runs over UDP 443, which neither Oracle's security list nor the host
+	# firewall opens. Advertising it anyway (Caddy does by default) sends every
+	# browser off to try a protocol that can't connect before it falls back.
+	servers {
+		protocols h1 h2
+	}
+}
+
 {$SITE_DOMAIN} {
 	encode zstd gzip
 
