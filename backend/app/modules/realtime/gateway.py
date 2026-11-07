@@ -70,10 +70,12 @@ from app.modules.realtime.protocol import (
     DuoJoin,
     DuoLeave,
     MediaCommandMessage,
+    MovieReaction,
     Ping,
     RoomEnter,
     RoomLeave,
     Typing,
+    TypingStopped,
     Visibility,
     event,
 )
@@ -279,6 +281,10 @@ class _Session:
             await self._enter(command.duo_id, command.room)
         elif isinstance(command, Typing):
             await self._typing(command.duo_id)
+        elif isinstance(command, TypingStopped):
+            await self._typing_stopped(command.duo_id)
+        elif isinstance(command, MovieReaction):
+            await self._movie_reaction(command)
         elif isinstance(command, MediaCommandMessage):
             await self._media(command)
         elif isinstance(command, RoomLeave) and conn.room == (command.duo_id, command.room):
@@ -342,6 +348,35 @@ class _Session:
         with suppress(Exception):  # typing is best effort
             await to_duo(
                 self.redis, duo_id, event("typing", duoId=str(duo_id)), except_user=conn.user_id
+            )
+
+    async def _typing_stopped(self, duo_id: uuid.UUID) -> None:
+        """Passes on that typing stopped, if it was said to have started. The next
+        "typing" then goes straight through instead of waiting out the limit."""
+        conn = self.connection
+        if duo_id not in conn.duos or self._typed.pop(duo_id, None) is None:
+            return
+        with suppress(Exception):  # typing is best effort
+            await to_duo(
+                self.redis,
+                duo_id,
+                event("typing:stop", duoId=str(duo_id)),
+                except_user=conn.user_id,
+            )
+
+    async def _movie_reaction(self, command: MovieReaction) -> None:
+        """Floats an emoji up the other member's screen; never stored."""
+        conn = self.connection
+        if command.duo_id not in conn.duos:
+            return
+        if await self._allowed(command.duo_id, "movie:reaction") is None:
+            return
+        with suppress(Exception):  # a reaction is best effort, like typing
+            await to_duo(
+                self.redis,
+                command.duo_id,
+                event("movie:reaction", duoId=str(command.duo_id), emoji=command.emoji),
+                except_user=conn.user_id,
             )
 
     async def _media(self, command: MediaCommandMessage) -> None:

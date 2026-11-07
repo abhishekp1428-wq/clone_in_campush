@@ -8,6 +8,7 @@ typed one, in every environment.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
 import json
@@ -20,6 +21,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.db.models.billing import Entitlement
+from app.db.models.payments import PaymentWebhookEvent
 from app.modules.payments.razorpay import GatewayOrder, GatewayPayment
 from tests.auth.conftest import AuthHarness, open_harness
 from tests.profiles.conftest import verified_student
@@ -229,35 +231,62 @@ async def test_the_monthly_plan_is_refused_until_it_can_be_billed(
 WEBHOOK_SECRET = "test_razorpay_webhook_secret_123456789"
 
 
-def _captured(event_id: str, order_id: str, payment_id: str) -> tuple[bytes, str]:
-    """A signed `payment.captured` webhook, as Razorpay sends it."""
+def _sign(body: bytes) -> str:
+    return hmac.new(WEBHOOK_SECRET.encode(), body, hashlib.sha256).hexdigest()
+
+
+def _captured(
+    order_id: str, payment_id: str, *, amount: int = 4900, currency: str = "INR"
+) -> tuple[bytes, str]:
+    """A signed `payment.captured` webhook, field for field as Razorpay documents it.
+
+    The body has no event id at any level: Razorpay sends that in the
+    `x-razorpay-event-id` header, which `_deliver` adds. This fixture once put an
+    `id` in the body, which matched the handler and no real delivery, so the
+    suite passed while every real webhook was refused.
+    """
     body = json.dumps(
         {
-            "id": event_id,
+            "entity": "event",
+            "account_id": "acc_BFQ7uQEaa7j2z7",
             "event": "payment.captured",
+            "contains": ["payment"],
             "payload": {
                 "payment": {
                     "entity": {
                         "id": payment_id,
-                        "order_id": order_id,
-                        "amount": 4900,
-                        "currency": "INR",
+                        "entity": "payment",
+                        "amount": amount,
+                        "currency": currency,
                         "status": "captured",
+                        "order_id": order_id,
+                        "method": "upi",
+                        "vpa": "student@upi",
+                        "email": "student@example.com",
+                        "contact": "+919876543210",
                     }
                 }
             },
+            "created_at": 1567674606,
         }
     ).encode()
-    signature = hmac.new(WEBHOOK_SECRET.encode(), body, hashlib.sha256).hexdigest()
-    return body, signature
+    return body, _sign(body)
 
 
-async def _deliver(auth: AuthHarness, body: bytes, signature: str) -> Any:
-    return await auth.client.post(
-        "/v1/payments/webhook",
-        content=body,
-        headers={"X-Razorpay-Signature": signature, "Content-Type": "application/json"},
+async def _deliver(
+    auth: AuthHarness, body: bytes, signature: str, event_id: str | None = "evt_default"
+) -> Any:
+    headers = {"X-Razorpay-Signature": signature, "Content-Type": "application/json"}
+    if event_id is not None:
+        headers["x-razorpay-event-id"] = event_id
+    # Razorpay's servers aren't a browser: no Origin and no session cookie, so
+    # anything that needs either would refuse them, and this has to as well.
+    request = auth.client.build_request(
+        "POST", "/v1/payments/webhook", content=body, headers=headers
     )
+    for browser_only in ("origin", "cookie"):
+        request.headers.pop(browser_only, None)
+    return await auth.client.send(request)
 
 
 async def _active_entitlements(auth: AuthHarness) -> int:
@@ -279,7 +308,7 @@ async def test_the_webhook_landing_first_does_not_refuse_the_students_confirmati
     checkout = await _checkout(auth)
     payment_id = "pay_RzpRace0001"
 
-    delivered = await _deliver(auth, *_captured("evt_race_1", checkout["orderId"], payment_id))
+    delivered = await _deliver(auth, *_captured(checkout["orderId"], payment_id), "evt_race_1")
     assert delivered.status_code == 200, delivered.text
 
     confirmed = await auth.client.post(
@@ -301,10 +330,10 @@ async def test_a_redelivered_webhook_grants_nothing_twice(auth: AuthHarness) -> 
     recognised by its event id and changes nothing."""
     await verified_student(auth)
     checkout = await _checkout(auth)
-    body, signature = _captured("evt_twice_1", checkout["orderId"], "pay_RzpTwice001")
+    body, signature = _captured(checkout["orderId"], "pay_RzpTwice001")
 
-    first = await _deliver(auth, body, signature)
-    second = await _deliver(auth, body, signature)
+    first = await _deliver(auth, body, signature, "evt_twice_1")
+    second = await _deliver(auth, body, signature, "evt_twice_1")
 
     assert first.json() == {"status": "ok"}
     assert second.json() == {"status": "already_processed"}
@@ -316,13 +345,133 @@ async def test_a_redelivered_webhook_grants_nothing_twice(auth: AuthHarness) -> 
 async def test_an_unsigned_webhook_is_refused(auth: AuthHarness) -> None:
     await verified_student(auth)
     checkout = await _checkout(auth)
-    body, _ = _captured("evt_forged_1", checkout["orderId"], "pay_RzpForged01")
+    body, _ = _captured(checkout["orderId"], "pay_RzpForged01")
 
-    forged = await _deliver(auth, body, "0" * 64)
+    forged = await _deliver(auth, body, "0" * 64, "evt_forged_1")
 
     assert forged.status_code == 400
     assert forged.json()["code"] == "invalid_signature"
     assert await _active_entitlements(auth) == 0
+
+
+async def test_a_signature_that_is_not_ascii_is_refused_not_a_crash(auth: AuthHarness) -> None:
+    """Anyone can send anything to a public URL. `compare_digest` raises on a
+    non-ASCII string, which would answer 500, and that looks like an outage."""
+    await verified_student(auth)
+    checkout = await _checkout(auth)
+    body, _ = _captured(checkout["orderId"], "pay_RzpLatin0001")
+
+    forged = await auth.client.post(
+        "/v1/payments/webhook",
+        content=body,
+        headers=[(b"X-Razorpay-Signature", "é".encode("latin-1"))],
+    )
+
+    assert forged.status_code == 400
+    assert forged.json()["code"] == "invalid_signature"
+
+
+async def test_a_real_delivery_without_the_event_header_still_grants(auth: AuthHarness) -> None:
+    """A signed event is genuine whatever else is missing. Refusing it would cost
+    a student their plan and, after 24 hours of refusals, the webhook itself:
+    Razorpay turns off a webhook that keeps failing."""
+    await verified_student(auth)
+    checkout = await _checkout(auth)
+    body, signature = _captured(checkout["orderId"], "pay_RzpNoHeader1")
+
+    first = await _deliver(auth, body, signature, None)
+    second = await _deliver(auth, body, signature, None)
+
+    assert first.json() == {"status": "ok"}
+    assert second.json() == {"status": "already_processed"}
+    assert await _active_entitlements(auth) == 1
+
+
+async def test_a_payment_for_the_wrong_amount_grants_nothing(auth: AuthHarness) -> None:
+    """The same check the student's own confirmation makes. It is still answered
+    with a 200: the event was received, and a retry can't change the amount."""
+    await verified_student(auth)
+    checkout = await _checkout(auth)
+    body, signature = _captured(checkout["orderId"], "pay_RzpShort0001", amount=100)
+
+    delivered = await _deliver(auth, body, signature, "evt_short_1")
+
+    assert delivered.status_code == 200, delivered.text
+    assert await _active_entitlements(auth) == 0
+
+
+async def test_order_paid_after_payment_captured_is_one_plan(auth: AuthHarness) -> None:
+    """One capture fires both events, under different event ids, in either order."""
+    await verified_student(auth)
+    checkout = await _checkout(auth)
+    body, signature = _captured(checkout["orderId"], "pay_RzpBothEvents")
+    paid = body.replace(b'"payment.captured"', b'"order.paid"')
+
+    await _deliver(auth, body, signature, "evt_cap_1")
+    await _deliver(auth, paid, _sign(paid), "evt_paid_1")
+
+    assert await _active_entitlements(auth) == 1
+
+
+async def test_two_copies_of_one_event_at_once_grant_one_plan(auth: AuthHarness) -> None:
+    """Delivery is at least once, so two copies can land together. Neither may
+    fail with a duplicate key, because a failure tells Razorpay to retry."""
+    await verified_student(auth)
+    checkout = await _checkout(auth)
+    body, signature = _captured(checkout["orderId"], "pay_RzpConcurrent")
+
+    answers = await asyncio.gather(
+        *(_deliver(auth, body, signature, "evt_together_1") for _ in range(4))
+    )
+
+    assert sorted(answer.status_code for answer in answers) == [200, 200, 200, 200]
+    assert await _active_entitlements(auth) == 1
+
+
+async def test_the_webhook_and_the_confirmation_together_grant_one_plan(
+    auth: AuthHarness,
+) -> None:
+    """Razorpay tells both at the same moment. Without a lock on the order, each
+    sees it unpaid, each replaces the plans it can see, and the student holds two."""
+    await verified_student(auth)
+    checkout = await _checkout(auth)
+    payment_id = "pay_RzpBothAtOnce"
+    body, signature = _captured(checkout["orderId"], payment_id)
+
+    delivered, confirmed = await asyncio.gather(
+        _deliver(auth, body, signature, "evt_both_at_once"),
+        auth.client.post(
+            "/v1/payments/verify",
+            json={
+                "paymentId": payment_id,
+                "signature": _signature(checkout["orderId"], payment_id),
+                "orderId": checkout["orderId"],
+            },
+        ),
+    )
+
+    assert delivered.status_code == 200, delivered.text
+    assert confirmed.status_code == 200, confirmed.text
+    assert await _active_entitlements(auth) == 1
+
+
+async def test_a_webhook_keeps_no_personal_details(auth: AuthHarness) -> None:
+    """The event carries the student's phone, UPI id and email. The audit row
+    needs none of them, and what isn't kept can't leak."""
+    await verified_student(auth)
+    checkout = await _checkout(auth)
+    body, signature = _captured(checkout["orderId"], "pay_RzpPrivate001")
+
+    await _deliver(auth, body, signature, "evt_private_1")
+
+    kept = await auth.db.scalar(
+        select(PaymentWebhookEvent.payload).where(PaymentWebhookEvent.event_id == "evt_private_1")
+    )
+    assert kept is not None
+    assert kept["payment_id"] == "pay_RzpPrivate001"
+    stored = json.dumps(kept)
+    for private in ("student@upi", "student@example.com", "+919876543210"):
+        assert private not in stored
 
 
 # --- Checkout's redirect mode, which the Android app uses -------------------------------------
@@ -397,7 +546,7 @@ async def test_the_redirect_after_the_webhook_is_still_a_success(auth: AuthHarne
     await verified_student(auth)
     checkout = await _checkout(auth)
     payment_id = "pay_RzpBoth00001"
-    await _deliver(auth, *_captured("evt_both_1", checkout["orderId"], payment_id))
+    await _deliver(auth, *_captured(checkout["orderId"], payment_id), "evt_both_1")
 
     response = await _callback(
         auth,

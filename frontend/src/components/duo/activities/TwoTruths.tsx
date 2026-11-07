@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { useApp } from "@/state/useApp";
 import { currentRun } from "@/state/duo/activities";
 import type { TwoTruthsRun } from "@/types";
+import type { PlanLimit } from "./ActivityShell";
 import {
   ActivityLoading,
   ActivityProblem,
@@ -33,7 +34,7 @@ export function TwoTruths({ duo, partner, presence, live, onClose, onTalk }: Act
   const { loadActivities } = useApp();
   // The run is only made once someone has written their three (so nobody waits
   // on a Two Truths that was opened and left empty).
-  const { run: started, error, busy, answer, begin, restart } = useRun(duo, "two_truths", {
+  const { run: started, error, limit, busy, answer, begin, restart } = useRun(duo, "two_truths", {
     start: false,
   });
   const [loaded, setLoaded] = useState(false);
@@ -67,6 +68,7 @@ export function TwoTruths({ duo, partner, presence, live, onClose, onTalk }: Act
   if (!loaded && !run) {
     return (
       <ActivityLoading
+        limit={limit}
         title={TITLE}
         room="games"
         error={loadError}
@@ -87,6 +89,7 @@ export function TwoTruths({ duo, partner, presence, live, onClose, onTalk }: Act
         partnerName={partner.name}
         busy={busy}
         error={error}
+        limit={limit}
         onSubmit={async (statements, lieIndex) => {
           const target = run ?? (await begin());
           if (!target) return;
@@ -220,7 +223,7 @@ export function TwoTruths({ duo, partner, presence, live, onClose, onTalk }: Act
             </motion.div>
           ) : (
             <motion.div key="lock" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-              <ActivityProblem error={error} />
+              <ActivityProblem error={error} limit={limit} />
               <button
                 type="button"
                 onClick={() => {
@@ -341,11 +344,13 @@ function WriteThree({
   partnerName,
   busy,
   error,
+  limit,
   onSubmit,
 }: {
   partnerName: string;
   busy: boolean;
   error: string | null;
+  limit: PlanLimit | null;
   onSubmit: (statements: string[], lieIndex: number) => Promise<void>;
 }) {
   const baseId = useId();
@@ -385,7 +390,7 @@ function WriteThree({
                 )
               }
               placeholder={i === 0 ? "I've…" : i === 1 ? "I once…" : "I can…"}
-              className="w-full rounded-xl bg-white/95 px-3.5 py-3 text-base text-foreground outline-none placeholder:text-muted-foreground focus:ring-4 focus:ring-primary/30"
+              className="field-paper w-full rounded-xl px-3.5 py-3 text-base font-medium outline-none focus:ring-4 focus:ring-primary/30"
             />
             <button
               type="button"
@@ -402,7 +407,7 @@ function WriteThree({
         ))}
       </ol>
       <div className="mt-auto pt-5">
-        <ActivityProblem error={error} />
+        <ActivityProblem error={error} limit={limit} />
         <button
           type="button"
           onClick={() => {

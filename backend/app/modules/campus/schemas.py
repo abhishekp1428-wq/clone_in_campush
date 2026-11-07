@@ -92,6 +92,10 @@ class GameRoundOut(ApiModel):
 GameStatus = Literal["playing", "finished", "left"]
 
 
+class CurrentGameOut(ApiModel):
+    game_id: uuid.UUID | None
+
+
 class GameOut(ApiModel):
     """A game as one player sees it. Nothing here is ever written to the database:
     the game lives in Redis for a few minutes and is gone afterwards."""

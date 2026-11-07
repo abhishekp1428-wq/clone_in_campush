@@ -15,13 +15,14 @@ import { useRun } from "./useRun";
  * the guess is in. Getting it wrong is the point — now you know.
  */
 export function GuessMe({ duo, partner, presence, onClose, onTalk }: ActivityScreenProps) {
-  const { run, error, busy, answer, restart } = useRun(duo, "guess_me");
+  const { run, error, limit, busy, answer, restart } = useRun(duo, "guess_me");
   // The question just guessed stays on screen with its answer until "Next".
   const [shown, setShown] = useState<string | null>(null);
 
   if (!run) {
     return (
       <ActivityLoading
+        limit={limit}
         title={ACTIVITIES.guess_me.title}
         room="games"
         error={error}
@@ -158,7 +159,7 @@ export function GuessMe({ duo, partner, presence, onClose, onTalk }: ActivityScr
                   revealed && isAnswer
                     ? "bg-paper text-ink shadow-xl"
                     : chosen
-                      ? "bg-white/90 text-foreground"
+                      ? "bg-paper text-ink"
                       : "bg-white/10 text-white ring-1 ring-white/15 hover:bg-white/15",
                 )}
               >

@@ -111,7 +111,7 @@ function StepAnswer({
             }
             placeholder="Your name"
             aria-label="Your name"
-            className="mt-7 w-full rounded-2xl border border-border bg-card px-4 py-4 text-lg outline-none transition focus:border-foreground"
+            className="mt-7 w-full field-paper rounded-[0.9rem] border border-transparent px-4 py-4 text-lg outline-none transition focus:border-foreground"
           />
           <UsernameField
             value={data.username}
@@ -189,7 +189,7 @@ function StepAnswer({
                   }
                   placeholder="Describe your identity"
                   aria-label="Describe your identity"
-                  className="mt-3 w-full rounded-2xl border border-border bg-card px-4 py-3.5 text-[0.95rem] outline-none transition focus:border-foreground"
+                  className="mt-3 w-full field-paper rounded-[0.9rem] border border-transparent px-4 py-3.5 text-[0.95rem] outline-none transition focus:border-foreground"
                 />
               </motion.div>
             )}
@@ -250,7 +250,7 @@ function StepAnswer({
             rows={4}
             aria-label="Bio"
             placeholder="Usually somewhere between the library, a coffee break, and a completely unnecessary late-night conversation."
-            className="mt-6 w-full resize-none rounded-2xl border border-border bg-card px-4 py-3.5 text-[0.95rem] leading-relaxed outline-none transition focus:border-foreground"
+            className="mt-6 w-full resize-none field-paper rounded-[0.9rem] border border-transparent px-4 py-3.5 text-[0.95rem] leading-relaxed outline-none transition focus:border-foreground"
           />
           <div className="mt-2 flex justify-between text-xs text-muted-foreground">
             <span>Give them something to reply to.</span>

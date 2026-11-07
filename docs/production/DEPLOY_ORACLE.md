@@ -447,6 +447,15 @@ The webhook is the backstop. If a phone loses signal between paying and coming
 back, Razorpay still tells the API, and the plan is granted anyway. Granting is
 idempotent, so the webhook and the app's own confirmation never grant twice.
 
+Razorpay sends each event's id in the `x-razorpay-event-id` header, not in the
+body, and the API deduplicates on it. Anything but a 2xx counts as a failure:
+Razorpay retries for 24 hours and then **turns the webhook off** and emails the
+alert address. Before 2026-11-07 the API looked for the id in the body and
+answered 400 to every real delivery, so if the webhook was saved before then,
+check it in **Settings → Webhooks** and enable it again if it shows as disabled.
+To test it, the dashboard can send a test `payment.captured`: an unknown order
+is answered 200 and grants nothing.
+
 Getting back from Checkout needs no dashboard setting. In a browser, Checkout
 stays in a pop-up over the page. Inside the Android app it runs in redirect
 mode, because a WebView can't keep a bank's page open in a pop-up: the student

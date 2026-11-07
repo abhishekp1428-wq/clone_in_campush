@@ -244,7 +244,7 @@ export function Celebration({ name, onContinue }: CelebrationProps) {
               animate={{ scale: [1, 1.09, 0.98, 1.04, 1] }}
               transition={{ delay: BEAT.heartbeat, duration: 0.8, ease: "easeInOut" }}
             >
-              <LogoMark className="h-24 w-24" />
+              <LogoMark className="h-24 w-24" sizes="96px" />
               <motion.span
                 aria-hidden
                 className="absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/40 to-transparent"

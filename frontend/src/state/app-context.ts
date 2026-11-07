@@ -23,7 +23,7 @@ import type {
   UserProfile,
 } from "@/types";
 import type { LikeOutcome } from "@/services/likes/LikesService";
-import type { RealtimeStatus } from "@/services/realtime/RealtimeClient";
+import type { MovieEmoji, RealtimeStatus } from "@/services/realtime/RealtimeClient";
 import type { MediaCommand } from "@/services/rooms/RoomsService";
 import type { SocialFlags } from "./social";
 
@@ -121,6 +121,10 @@ export interface AppContextValue {
   readConversation(duoId: DuoId): void;
   /** The student is typing (the other person sees "typing…"). */
   sendTyping(duoId: DuoId): void;
+  /** A reaction during a screening, for the other person's screen. */
+  reactToScreening(duoId: DuoId, emoji: MovieEmoji): void;
+  /** The student stopped typing: the other person's dots go at once. */
+  stopTyping(duoId: DuoId): void;
   /** Whether the other person is typing in this Duo right now. */
   isPartnerTyping(duoId: DuoId): boolean;
   sendMessage(duoId: DuoId, text: string): void;

@@ -3,6 +3,7 @@ import { Images, Loader2, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Avatar } from "@/components/campus/Avatar";
+import { backToGame } from "@/components/campus/backToGame";
 import { PostActionsSheet } from "@/components/campus/PostActionsSheet";
 import { PostCard } from "@/components/campus/PostCard";
 import { PhotoViewer } from "@/components/campus/PhotoViewer";
@@ -91,6 +92,7 @@ export default function Campus() {
       try {
         outgoingInvite.set(await campusService.invite(post.id));
       } catch (error) {
+        if (await backToGame(error, navigate)) return;
         toast({
           title: `Couldn't ask ${firstName(post.author.name)}`,
           description: describeError(error),
@@ -99,7 +101,7 @@ export default function Campus() {
         setInviting(null);
       }
     },
-    [toast],
+    [navigate, toast],
   );
 
   const shown = posts ?? [];

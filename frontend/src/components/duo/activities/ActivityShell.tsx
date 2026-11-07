@@ -1,6 +1,8 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Lock, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
+import { ROUTES } from "@/app/routes";
 import { Photo } from "@/components/ui/Photo";
 import { presenceLine } from "@/lib/duo";
 import { cn } from "@/lib/utils";
@@ -259,11 +261,39 @@ export function ReadyToReveal({
   );
 }
 
+/** The plan's allowance ran out, in the server's words. */
+export interface PlanLimit {
+  title: string;
+  detail: string;
+}
+
+/** Retrying can't help until the week turns over, so this offers the way forward. */
+function PlanLimitOffer({ limit, onClose }: { limit: PlanLimit; onClose: () => void }) {
+  const navigate = useNavigate();
+  return (
+    <div className="m-auto flex flex-col items-center px-2 text-center" role="status">
+      <p className="font-display text-[1.75rem] leading-tight text-white">{limit.title}</p>
+      {limit.detail && <p className="mt-3 max-w-xs text-white/80">{limit.detail}</p>}
+      <button
+        type="button"
+        onClick={() => navigate(ROUTES.plan)}
+        className="mt-7 min-h-12 w-full max-w-xs rounded-full bg-primary px-6 text-[1.05rem] font-semibold text-ink tap"
+      >
+        See plans
+      </button>
+      <button type="button" onClick={onClose} className="mt-1 min-h-12 px-6 text-[1rem] font-semibold text-white/85 tap">
+        Not now
+      </button>
+    </div>
+  );
+}
+
 /** Until the server has the run: a quiet line, or what went wrong and a way to try again. */
 export function ActivityLoading({
   title,
   room,
   error,
+  limit = null,
   loadingLabel = "One moment…",
   onRetry,
   onClose,
@@ -271,12 +301,16 @@ export function ActivityLoading({
   title: string;
   room: DuoRoomId;
   error: string | null;
+  limit?: PlanLimit | null;
   loadingLabel?: string;
   onRetry: () => void;
   onClose: () => void;
 }) {
   return (
     <ActivityShell title={title} room={room} onClose={onClose}>
+      {limit ? (
+        <PlanLimitOffer limit={limit} onClose={onClose} />
+      ) : (
       <div className="m-auto flex flex-col items-center text-center" role="status" aria-live="polite">
         <p className="max-w-xs text-white/75">{error ?? loadingLabel}</p>
         {error && (
@@ -289,16 +323,27 @@ export function ActivityLoading({
           </button>
         )}
       </div>
+      )}
     </ActivityShell>
   );
 }
 
 /** A call that didn't go through, said plainly above the button that made it. */
-export function ActivityProblem({ error }: { error: string | null }) {
+export function ActivityProblem({ error, limit = null }: { error: string | null; limit?: PlanLimit | null }) {
+  const navigate = useNavigate();
   if (!error) return null;
   return (
-    <p role="alert" className="mb-3 text-center text-xs text-destructive">
-      {error}
-    </p>
+    <div role="alert" className="mb-3 text-center text-xs text-destructive">
+      <p>{error}</p>
+      {limit && (
+        <button
+          type="button"
+          onClick={() => navigate(ROUTES.plan)}
+          className="mt-1 min-h-11 px-4 text-sm font-semibold text-primary-ink underline underline-offset-4 tap"
+        >
+          See plans
+        </button>
+      )}
+    </div>
   );
 }

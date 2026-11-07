@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PING_MS, RealtimeClient, TYPING_EVERY_MS, type RealtimeStatus, type ServerEvent } from "./RealtimeClient";
+import {
+  CONNECT_TIMEOUT_MS,
+  PING_MS,
+  RealtimeClient,
+  TYPING_EVERY_MS,
+  WAKE_ANSWER_MS,
+  type RealtimeStatus,
+  type ServerEvent,
+} from "./RealtimeClient";
 
 /** A stand-in for the browser's WebSocket: records what's sent, and lets a test
  * play the server (open, send events, close with a code). */
@@ -174,6 +182,101 @@ describe("RealtimeClient", () => {
     latest().onmessage?.(new MessageEvent("message", { data: "not json" }));
     latest().onmessage?.(new MessageEvent("message", { data: JSON.stringify({ type: "x" }) }));
     expect(events.map((event) => event.type)).toEqual(["ready"]);
+  });
+
+  it("keeps trying however long the outage lasts", () => {
+    // A phone goes through dead spots all day. Giving up after a few tries left
+    // chat and the Duo silently frozen until the app was reopened.
+    client.start();
+    latest().ready();
+    latest().drop(1006);
+    for (let outage = 0; outage < 12; outage += 1) {
+      vi.advanceTimersByTime(60_000);
+      expect(client.status).toBe("reconnecting");
+      latest().drop(1006);
+    }
+    client.wake(); // the signal is back
+    latest().ready();
+    expect(client.status).toBe("open");
+  });
+
+  it("notices a connection that died without saying so", () => {
+    client.start();
+    latest().ready();
+    const dead = latest();
+    // The first ping goes unanswered; by the second it's clearly gone.
+    vi.advanceTimersByTime(PING_MS * 2);
+    expect(client.status).toBe("reconnecting");
+    vi.advanceTimersByTime(1_000);
+    expect(latest()).not.toBe(dead);
+  });
+
+  it("keeps a connection that answers", () => {
+    client.start();
+    latest().ready();
+    for (let i = 0; i < 6; i += 1) {
+      vi.advanceTimersByTime(PING_MS);
+      latest().emit({ type: "pong", at: "2026-09-26T10:00:00Z" });
+    }
+    expect(client.status).toBe("open");
+    expect(sockets).toHaveLength(1);
+  });
+
+  it("checks the connection the moment the app comes back to the front", () => {
+    client.start();
+    latest().ready();
+    const asleep = latest();
+    client.wake();
+    expect(asleep.sent.at(-1)).toEqual({ type: "ping" });
+    vi.advanceTimersByTime(WAKE_ANSWER_MS - 1);
+    expect(client.status).toBe("open");
+    vi.advanceTimersByTime(1);
+    expect(client.status).toBe("reconnecting");
+  });
+
+  it("leaves alone a connection that answers on waking", () => {
+    client.start();
+    latest().ready();
+    client.wake();
+    latest().emit({ type: "pong", at: "2026-09-26T10:00:00Z" });
+    vi.advanceTimersByTime(WAKE_ANSWER_MS * 2);
+    expect(client.status).toBe("open");
+    expect(sockets).toHaveLength(1);
+  });
+
+  it("doesn't wait out the backoff once the app or the network is back", () => {
+    client.start();
+    latest().ready();
+    latest().drop(1006);
+    expect(sockets).toHaveLength(1);
+    client.wake();
+    expect(sockets).toHaveLength(2);
+    client.wake(); // already trying: not a second socket
+    expect(sockets).toHaveLength(2);
+  });
+
+  it("gives up on a connection attempt that goes nowhere", () => {
+    client.start();
+    vi.advanceTimersByTime(CONNECT_TIMEOUT_MS);
+    expect(client.status).toBe("reconnecting");
+    vi.advanceTimersByTime(1_000);
+    expect(sockets).toHaveLength(2);
+  });
+
+  it("says when typing stopped, once, and can start again at once", () => {
+    client.start();
+    latest().ready();
+    client.joinDuo(DUO);
+    client.typing(DUO, 1_000);
+    client.stopTyping(DUO);
+    client.stopTyping(DUO);
+    client.typing(DUO, 1_100);
+    const said = latest().sent.filter((frame) => /^typing/.test((frame as { type: string }).type));
+    expect(said).toEqual([
+      { type: "typing", duoId: DUO },
+      { type: "typing:stop", duoId: DUO },
+      { type: "typing", duoId: DUO },
+    ]);
   });
 
   it("closes for good when stopped", () => {

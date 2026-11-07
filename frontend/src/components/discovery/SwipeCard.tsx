@@ -276,21 +276,21 @@ const SwipeCardImpl = forwardRef<SwipeCardHandle, SwipeCardProps>(function Swipe
           <>
             <motion.span
               style={{ opacity: likeOpacity }}
-              className="pointer-events-none absolute left-5 top-8 z-20 -rotate-6 rounded-full bg-white/95 px-3.5 py-1.5 text-xs font-bold tracking-[0.2em] text-primary-ink shadow-lg"
+              className="pointer-events-none absolute left-5 top-8 z-20 -rotate-6 rounded-[0.4rem] bg-paper px-3 pb-0.5 pt-1.5 font-shout text-[1.6rem] leading-none text-primary-ink shadow-lg"
               aria-hidden
             >
               LIKE
             </motion.span>
             <motion.span
               style={{ opacity: passOpacity }}
-              className="pointer-events-none absolute right-5 top-8 z-20 rotate-6 rounded-full bg-white/95 px-3.5 py-1.5 text-xs font-bold tracking-[0.2em] text-foreground/70 shadow-lg"
+              className="pointer-events-none absolute right-5 top-8 z-20 rotate-6 rounded-[0.4rem] bg-paper px-3 pb-0.5 pt-1.5 font-shout text-[1.6rem] leading-none text-foreground/70 shadow-lg"
               aria-hidden
             >
               PASS
             </motion.span>
             <motion.span
               style={{ opacity: viewOpacity }}
-              className="pointer-events-none absolute inset-x-0 top-8 z-20 mx-auto w-fit rounded-full bg-white/95 px-3.5 py-1.5 text-xs font-bold tracking-[0.2em] text-plum shadow-lg"
+              className="pointer-events-none absolute inset-x-0 top-8 z-20 mx-auto w-fit rounded-[0.4rem] bg-paper px-3 pb-0.5 pt-1.5 font-shout text-[1.6rem] leading-none text-plum shadow-lg"
               aria-hidden
             >
               VIEW

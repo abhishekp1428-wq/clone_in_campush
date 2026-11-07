@@ -24,7 +24,7 @@ import { useRun } from "./useRun";
  */
 export function CampusBingo({ duo, partner, me, presence, live, onClose, onTalk }: ActivityScreenProps) {
   const { revealRun } = useApp();
-  const { run, error, busy, answer, act, restart } = useRun(duo, "campus_bingo");
+  const { run, error, limit, busy, answer, act, restart } = useRun(duo, "campus_bingo");
   const [stage, setStage] = useState<"mark" | "countdown" | "revealed">("mark");
   const [marks, setMarks] = useState<string[]>([]);
 
@@ -54,6 +54,7 @@ export function CampusBingo({ duo, partner, me, presence, live, onClose, onTalk 
   if (!run) {
     return (
       <ActivityLoading
+        limit={limit}
         title={ACTIVITIES.campus_bingo.title}
         room="campus"
         error={error}
@@ -138,7 +139,7 @@ export function CampusBingo({ duo, partner, me, presence, live, onClose, onTalk 
                   both
                     ? "bg-paper text-ink shadow-[0_10px_30px_-12px_hsl(38_90%_60%/0.8)] ring-2 ring-gold"
                     : checked
-                      ? "bg-white/90 text-foreground"
+                      ? "bg-paper text-ink"
                       : onlyTheirs
                         ? "bg-white/15 text-white/80 ring-1 ring-white/25"
                         : "bg-white/8 text-white/75 ring-1 ring-white/10 hover:bg-white/12",
@@ -193,6 +194,13 @@ export function CampusBingo({ duo, partner, me, presence, live, onClose, onTalk 
             </motion.div>
           ) : (
             <motion.div key="lock" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              {/* Live, like every other game: their lock-in shows here the moment it happens. */}
+              <p className="mb-3 flex items-center justify-center gap-2 text-xs text-white/60">
+                <Portrait src={partner.photo} label={partner.name} size={20} className="ring-1" />
+                {run.partnerAnswered
+                  ? `${partner.name} has marked theirs. You'll see both together.`
+                  : `${partner.name} marks theirs separately. You'll see both together.`}
+              </p>
               <ActivityProblem error={error} />
               <button
                 type="button"

@@ -10,6 +10,8 @@ import { describeError } from "@/services/api";
  * refuses, only that post goes back the way it was and `onFailure` says why:
  * one refused like shouldn't replace the whole feed with an error.
  */
+const STALE_AFTER_MS = 60_000;
+
 export function useCampusFeed(onFailure: (message: string) => void) {
   const [posts, setPosts] = useState<CampusPost[] | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -18,6 +20,7 @@ export function useCampusFeed(onFailure: (message: string) => void) {
   const [attempt, setAttempt] = useState(0);
   const failure = useRef(onFailure);
   failure.current = onFailure;
+  const loadedAt = useRef(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -27,6 +30,7 @@ export function useCampusFeed(onFailure: (message: string) => void) {
       .feed(null, controller.signal)
       .then((page) => {
         if (controller.signal.aborted) return;
+        loadedAt.current = Date.now();
         setPosts(page.posts);
         setCursor(page.nextCursor);
       })
@@ -35,6 +39,41 @@ export function useCampusFeed(onFailure: (message: string) => void) {
       });
     return () => controller.abort();
   }, [attempt]);
+
+  // Coming back to the app, or back online, catches up with the newest page: new
+  // posts go on top, and what's on screen stays where it is. Failing is fine, the
+  // feed just stays as it was.
+  useEffect(() => {
+    const catchUp = () => {
+      if (!loadedAt.current || Date.now() - loadedAt.current < STALE_AFTER_MS) return;
+      loadedAt.current = Date.now();
+      campusService
+        .feed(null)
+        .then((page) => {
+          setPosts((current) => {
+            if (!current) return current;
+            const fresh = new Map(page.posts.map((post) => [post.id, post]));
+            const known = new Set(current.map((post) => post.id));
+            return [
+              ...page.posts.filter((post) => !known.has(post.id)),
+              ...current.map((post) => fresh.get(post.id) ?? post),
+            ];
+          });
+        })
+        .catch(() => undefined);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") catchUp();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    const off = realtime.on((event) => {
+      if (event.type === "ready") catchUp();
+    });
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      off();
+    };
+  }, []);
 
   // The author's own posts update live as people like them (the count only).
   useEffect(

@@ -47,7 +47,7 @@ export default function Splash() {
         transition={{ type: "spring", stiffness: 200, damping: 16 }}
         className="relative"
       >
-        <LogoMark className="h-20 w-20" />
+        <LogoMark className="h-20 w-20" sizes="80px" />
       </motion.div>
       <motion.h1
         initial={{ opacity: 0, y: 12 }}

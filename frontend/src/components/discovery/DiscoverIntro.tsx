@@ -56,7 +56,7 @@ export function DiscoverIntro({ onReveal, onDone }: { onReveal: () => void; onDo
             animate={{ scale: 1, rotate: 0, opacity: 1 }}
             transition={{ type: "spring", stiffness: 280, damping: 20 }}
           >
-            <LogoMark className="relative h-14 w-14" />
+            <LogoMark className="relative h-14 w-14" sizes="56px" />
           </motion.div>
           <div className="relative mt-6 h-20 w-full">
             <AnimatePresence mode="wait" initial={false}>

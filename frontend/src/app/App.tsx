@@ -1,18 +1,24 @@
 import { MotionConfig } from "framer-motion";
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, useLocation } from "react-router-dom";
-import { MobileFrame } from "@/components/layout/MobileFrame";
-import { canRunApp, isInstalledApp } from "@/lib/platform";
-import { AppProvider } from "@/state/AppProvider";
-import { useApp } from "@/state/useApp";
+import { canRunApp } from "@/lib/platform";
 import { ROUTES } from "./routes";
 
 // The app and the public site are separate chunks: people using the app never
-// download the landing page, and a website visitor never downloads the app.
-const AppScreens = lazy(() => import("./AppScreens"));
+// download the landing page, and a website visitor never downloads the app (its
+// state, its session check, or its screens).
+const loadInstalledApp = () => import("./InstalledApp");
+const InstalledApp = lazy(loadInstalledApp);
 const LandingPage = lazy(() => import("@/landing/LandingPage"));
 const WebReading = lazy(() => import("@/landing/WebReading"));
 const AdminPortal = lazy(() => import("@/admin/AdminPortal"));
+
+// Where the app runs, its shell and its screens download side by side from the
+// start, rather than one waiting for the other.
+if (canRunApp()) {
+  void loadInstalledApp();
+  void import("./AppScreens");
+}
 
 /** The reading pages that stay public on the website. */
 const READING_PATHS: readonly string[] = [ROUTES.help, ROUTES.privacy, ROUTES.guidelines];
@@ -27,7 +33,6 @@ const READING_PATHS: readonly string[] = [ROUTES.help, ROUTES.privacy, ROUTES.gu
  */
 function Surface() {
   const { pathname } = useLocation();
-  const { onboardingComplete, session } = useApp();
 
   if (pathname.startsWith("/admin")) {
     return (
@@ -60,40 +65,22 @@ function Surface() {
     );
   }
 
-  // Until the server says who is signed in, no screen can be chosen correctly.
-  if (session.status === "loading") {
-    return <div className="min-h-screen bg-background" aria-busy />;
-  }
-  // The installed app opens on the app itself: someone who installed it has
-  // already been sold on it, and doesn't need the marketing page.
-  if (pathname === ROUTES.root && !onboardingComplete && !isInstalledApp()) {
-    return (
-      <Suspense fallback={<div className="min-h-screen bg-background" />}>
-        <LandingPage />
-      </Suspense>
-    );
-  }
   return (
-    // The frame is drawn at once; the screens arrive inside it.
-    <MobileFrame>
-      <Suspense fallback={null}>
-        <AppScreens />
-      </Suspense>
-    </MobileFrame>
+    <Suspense fallback={<div className="min-h-screen bg-background" aria-busy />}>
+      <InstalledApp />
+    </Suspense>
   );
 }
 
 export function App() {
   return (
-    <AppProvider>
-      {/* Every framer animation follows the OS "reduce motion" setting. */}
-      <MotionConfig reducedMotion="user">
-        {/* Route changes render as React transitions: time-sliced, so building
-            the next screen never blocks an animation that's still running. */}
-        <BrowserRouter>
-          <Surface />
-        </BrowserRouter>
-      </MotionConfig>
-    </AppProvider>
+    // Every framer animation follows the OS "reduce motion" setting.
+    <MotionConfig reducedMotion="user">
+      {/* Route changes render as React transitions: time-sliced, so building
+          the next screen never blocks an animation that's still running. */}
+      <BrowserRouter>
+        <Surface />
+      </BrowserRouter>
+    </MotionConfig>
   );
 }

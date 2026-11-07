@@ -94,6 +94,8 @@ export interface CampusService {
   accept(inviteId: string): Promise<CampusGame>;
   decline(inviteId: string): Promise<void>;
   game(gameId: string, signal?: AbortSignal): Promise<CampusGame>;
+  /** The game the student is still in, if any: closing the app doesn't end one. */
+  currentGame(): Promise<string | null>;
   pick(gameId: string, round: number, choice: number): Promise<CampusGame>;
   leave(gameId: string): Promise<void>;
 }

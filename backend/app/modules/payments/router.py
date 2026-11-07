@@ -145,18 +145,21 @@ async def razorpay_webhook(
     request: Request,
     db: SessionDep,
     x_razorpay_signature: str | None = Header(default=None),
+    x_razorpay_event_id: str | None = Header(default=None),
     settings: Settings = Depends(get_settings),
 ) -> dict[str, str]:
     raw_body = await request.body()
     payload: dict[str, Any]
     try:
-        payload = json.loads(raw_body.decode())
+        decoded = json.loads(raw_body.decode())
     except Exception:
-        payload = {}
+        decoded = None
+    payload = decoded if isinstance(decoded, dict) else {}
     return await service.handle_webhook(
         db=db,
         raw_body=raw_body,
         signature_header=x_razorpay_signature,
+        event_id_header=x_razorpay_event_id,
         payload=payload,
         settings=settings,
     )

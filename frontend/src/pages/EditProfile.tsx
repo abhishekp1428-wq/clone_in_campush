@@ -272,7 +272,7 @@ export default function EditProfile() {
           onChange={(e) => set({ bio: e.target.value.slice(0, BIO_LIMIT) })}
           rows={4}
           aria-label="Bio"
-          className="mt-2 w-full resize-none rounded-2xl border border-border bg-card px-4 py-3 text-base outline-none focus:border-foreground"
+          className="mt-2 w-full resize-none field-paper rounded-[0.9rem] border border-transparent px-4 py-3 text-base outline-none focus:border-foreground"
         />
         <div className="mt-1 text-right text-xs text-muted-foreground">
           {form.bio.length}/{BIO_LIMIT}
@@ -287,7 +287,7 @@ export default function EditProfile() {
               value={form.name}
               onChange={(e) => set({ name: sanitizeDisplayName(e.target.value) })}
               aria-label="Your name"
-              className="mt-2 w-full rounded-2xl border border-border bg-card px-4 py-3 text-base outline-none focus:border-foreground"
+              className="mt-2 w-full field-paper rounded-[0.9rem] border border-transparent px-4 py-3 text-base outline-none focus:border-foreground"
             />
           </div>
           <div>
@@ -371,7 +371,7 @@ export default function EditProfile() {
               onChange={(e) => set({ city: sanitizeCity(e.target.value) })}
               aria-label="City"
               autoComplete="address-level2"
-              className="mt-2 w-full rounded-2xl border border-border bg-card px-4 py-3 text-base outline-none focus:border-foreground"
+              className="mt-2 w-full field-paper rounded-[0.9rem] border border-transparent px-4 py-3 text-base outline-none focus:border-foreground"
             />
             <div className="mt-2 flex flex-wrap gap-2">
               {NEARBY_CITIES.map((city) => (
@@ -459,7 +459,7 @@ export default function EditProfile() {
         <h2 className={`mt-6 ${SECTION_HEADING}`}>Prompts</h2>
         <div className="mt-2 space-y-3">
           {form.prompts.map((prompt, i) => (
-            <div key={i} className="rounded-2xl bg-card p-4 ring-1 ring-border">
+            <div key={i} className="on-paper rounded-[0.9rem] bg-background p-4">
               {PROMPT_BANK.includes(prompt.q) ? (
                 <select
                   value={prompt.q}

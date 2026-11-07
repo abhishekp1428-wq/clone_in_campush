@@ -204,3 +204,20 @@ reinstalling or updating. Set `SITE_DOMAIN` on the server, then rebuild with the
   Play Store.
 - Android and Play Protect warn about any app from outside the Play Store. That can't
   be switched off from our side; only a Play Store listing removes it.
+
+## 7. A refund doesn't end the plan it paid for
+
+Found 2026-11-07 while fixing the Razorpay webhook. The webhook grants a plan on
+`payment.captured` (and `order.paid`), and nothing handles `refund.processed`, so
+a payment refunded from the Razorpay dashboard leaves the student's plan running
+until it expires (7 days for Crush). `PaymentStatus.REFUNDED` exists in the
+schema but nothing sets it.
+
+This is a policy choice, not a bug fix, so nothing was changed:
+
+1. **Refund ends the plan now.** Subscribe the webhook to `refund.processed`, mark
+   the order refunded and revoke its entitlement. Simple and strict.
+2. **Refund lets the plan run out.** Today's behaviour; write it in the refund
+   policy so support answers it the same way every time.
+
+Either way, an operator can already end one by hand: `python -m app.cli plans revoke --email …`.

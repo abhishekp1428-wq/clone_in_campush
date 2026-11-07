@@ -268,6 +268,21 @@ async def accept(
     return await state(db, redis, urls, user_id, game_id)
 
 
+async def current(redis: Redis, user_id: uuid.UUID) -> uuid.UUID | None:
+    """The game the student is still in, if any.
+
+    Closing the app doesn't end a game: without this they would be told to finish
+    a game for ten minutes, with no way back to it. It is also how an inviter
+    finds a game whose ``campus:game:started`` was lost to a dropped connection.
+    """
+
+    async def read() -> uuid.UUID | None:
+        game_id = _text(await redis.get(_busy_key(user_id)))
+        return uuid.UUID(game_id) if game_id else None
+
+    return await _guarded(read)
+
+
 async def decline(redis: Redis, user_id: uuid.UUID, invite_id: uuid.UUID) -> None:
     async def run() -> None:
         found = await _take(redis, invite_id, user_id, "to")

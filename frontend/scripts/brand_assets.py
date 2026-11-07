@@ -62,6 +62,13 @@ def save(image: Image.Image, path: Path) -> None:
 def web(logo: Image.Image) -> None:
     # The mark in the UI is drawn at most 96 CSS px (h-24); 384 covers a 4x screen.
     save(placed(logo, 384, 1.0), PUBLIC / "logo.png")
+    # What the UI draws (LogoMark): WebP, at the two sizes its srcSet offers. The
+    # 384 px PNG was 107 KB on every screen for a mark mostly drawn at 40 px.
+    for size in (128, 384):
+        mark = placed(logo, size, 1.0)
+        target = PUBLIC / f"logo-mark-{size}.webp"
+        mark.save(target, "WEBP", quality=90, method=6)
+        print(f"  {target.relative_to(FRONTEND)}  {size}x{size}  {target.stat().st_size // 1024} KB")
     save(placed(logo, 48, 1.0), PUBLIC / "favicon.png")
     # iOS: opaque, or the transparent corners turn black on the home screen.
     save(placed(logo, 180, 0.78, BACKGROUND), PUBLIC / "apple-touch-icon.png")

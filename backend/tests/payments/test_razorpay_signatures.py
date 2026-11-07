@@ -33,6 +33,12 @@ def test_order_signature_verification_fails_for_tampered_signature() -> None:
     assert verify_order_signature(order_id, payment_id, tampered_sig, TEST_SECRET) is False
 
 
+def test_a_non_ascii_signature_is_false_rather_than_an_error() -> None:
+    assert verify_order_signature("order_1", "pay_1", "signatüre", TEST_SECRET) is False
+    assert verify_subscription_signature("sub_1", "pay_1", "signatüre", TEST_SECRET) is False
+    assert verify_webhook_signature(b"{}", "signatüre", TEST_WEBHOOK_SECRET) is False
+
+
 def test_subscription_signature_verification_succeeds_for_valid_signature() -> None:
     subscription_id = "sub_123456"
     payment_id = "pay_789012"

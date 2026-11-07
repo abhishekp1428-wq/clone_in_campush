@@ -120,6 +120,10 @@ export class HttpCampusService implements CampusService {
     return toGame(await api.get<Schemas["GameOut"]>(gamePath(gameId), { signal }));
   }
 
+  async currentGame(): Promise<string | null> {
+    return (await api.get<Schemas["CurrentGameOut"]>("/v1/campus/games/current")).gameId ?? null;
+  }
+
   async pick(gameId: string, round: number, choice: number): Promise<CampusGame> {
     const body: Schemas["GamePickIn"] = { round, choice };
     // A pick is final on the server and a repeat changes nothing, so it's safe to retry.

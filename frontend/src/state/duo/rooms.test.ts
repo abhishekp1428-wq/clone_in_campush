@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { latestSentInvitation, pendingInvitation } from "@/lib/duo";
 import { positionNow } from "@/lib/playback";
 import type { Duo, DuoInvitation, QueueItem, SharedPlayback } from "@/types";
 import { newDuo } from "./model";
@@ -81,6 +82,37 @@ describe("shared playback in a Duo", () => {
     // The end of the queue: back to the first song, paused.
     const end = withCommand(next, "music", { action: "next", fromItemId: "q2" }, T0 + 4_000);
     expect([end.music.currentItemId, end.music.playback.playing]).toEqual(["q1", false]);
+  });
+});
+
+describe("invitations, newest first", () => {
+  const invitation = (id: string, overrides: Partial<DuoInvitation> = {}): DuoInvitation => ({
+    id,
+    from: "me",
+    room: "music",
+    activity: null,
+    createdAt: T0,
+    status: "sent",
+    respondedAt: null,
+    expiresAt: T0 + 86_400_000,
+    ...overrides,
+  });
+
+  it("follows the latest one sent, not the first one ever", () => {
+    // The first invitation in a Duo worked; from the second on, the sender saw no
+    // "Waiting…", no "joined you" and no Go, because the oldest one was picked.
+    const first = withInvitation(duoWithQueue(), invitation("old", { status: "accepted" }));
+    const second = withInvitation(first, invitation("new", { room: "movie", createdAt: T0 + 60_000 }));
+    expect(latestSentInvitation(second)?.id).toBe("new");
+  });
+
+  it("offers the newest invitation still waiting for an answer", () => {
+    const first = withInvitation(duoWithQueue(), invitation("old", { from: "them", status: "pending" }));
+    const second = withInvitation(
+      first,
+      invitation("new", { from: "them", status: "pending", room: "movie", createdAt: T0 + 60_000 }),
+    );
+    expect(pendingInvitation(second)?.id).toBe("new");
   });
 });
 

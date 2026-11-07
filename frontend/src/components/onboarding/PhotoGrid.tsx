@@ -184,7 +184,7 @@ export function PhotoGrid({ photos, onChange, onBusyChange, className }: PhotoGr
                 className="pointer-events-none absolute inset-0 animate-develop bg-paper"
               />
               {i === 0 && (
-                <span className="absolute left-1 top-1 rounded-full bg-ink/85 text-paper px-2 py-0.5 text-[0.75rem] font-semibold text-background">
+                <span className="absolute left-1 top-1 rounded-full bg-ink/85 px-2 py-0.5 text-[0.75rem] font-semibold text-paper">
                   Main
                 </span>
               )}

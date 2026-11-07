@@ -20,6 +20,7 @@ from app.modules.campus.schemas import (
     CampusLikeOut,
     CampusPostCreate,
     CampusPostOut,
+    CurrentGameOut,
     GameInviteCreate,
     GameInviteOut,
     GameOut,
@@ -173,6 +174,15 @@ async def decline_invite(invite_id: uuid.UUID, student: CurrentStudentDep, redis
 )
 async def cancel_invite(invite_id: uuid.UUID, student: CurrentStudentDep, redis: RedisDep) -> None:
     await games.cancel(redis, student.user.id, invite_id)
+
+
+@router.get(
+    "/games/current",
+    response_model=CurrentGameOut,
+    summary="The game you are still in, if any",
+)
+async def current_game(student: CurrentStudentDep, redis: RedisDep) -> CurrentGameOut:
+    return CurrentGameOut(game_id=await games.current(redis, student.user.id))
 
 
 @router.get(

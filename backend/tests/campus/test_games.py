@@ -189,6 +189,25 @@ async def test_leaving_ends_it_for_both(auth: AuthHarness) -> None:
     assert after.status_code == 409
 
 
+async def test_a_student_can_find_the_game_they_are_still_in(auth: AuthHarness) -> None:
+    """Closing the app doesn't end a game. Both players can find their way back,
+    and once it's over neither is told they're in it."""
+    author, player, game = await _started(auth)
+
+    for student in (author, player):
+        act_as(auth, student)
+        found = await auth.client.get("/v1/campus/games/current")
+        assert found.status_code == 200, found.text
+        assert found.json() == {"gameId": game["id"]}
+
+    left = await auth.client.post(f"/v1/campus/games/{game['id']}/leave")
+    assert left.status_code == 204, left.text
+    for student in (author, player):
+        act_as(auth, student)
+        found = await auth.client.get("/v1/campus/games/current")
+        assert found.json() == {"gameId": None}
+
+
 async def test_one_game_at_a_time(auth: AuthHarness) -> None:
     author, _, _ = await _started(auth)
     # The author is playing, so nobody can ask them to another game.

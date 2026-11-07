@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -42,6 +42,33 @@ function contrast(a: string, b: string): number {
 }
 
 const AA = 4.5;
+
+/** Every component's source, for checks a contrast table can't make. */
+function sources(dir: string): [string, string][] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry): [string, string][] => {
+    const path = resolve(dir, entry.name);
+    if (entry.isDirectory()) return entry.name === "admin" ? [] : sources(path);
+    return /\.tsx$/.test(entry.name) && !/\.test\./.test(entry.name) ? [[path, readFileSync(path, "utf8")]] : [];
+  });
+}
+
+describe("nothing is set light on light", () => {
+  // The words on the board are near-white, so they vanish on a near-white fill. It
+  // happened once, in five places, and no behaviour test can see it: the text is
+  // there, you just can't read it. Light fills carry ink, or use bg-paper.
+  const nearWhite = /(?<![:\w-])bg-white(\/[5-9]\d)?(?![\w/-])/;
+  const boardWords = /(?<![:\w-])text-(foreground|muted-foreground|primary-ink|gold-ink|white)(?![\w/-])/;
+
+  it("finds no near-white fill carrying the board's words", () => {
+    const found: string[] = [];
+    for (const [path, source] of sources(resolve(process.cwd(), "src"))) {
+      for (const literal of source.match(/"[^"\n]*"|`[^`\n]*`/g) ?? []) {
+        if (nearWhite.test(literal) && boardWords.test(literal)) found.push(`${path}: ${literal}`);
+      }
+    }
+    expect(found).toEqual([]);
+  });
+});
 
 describe("the palette is calibrated to WCAG AA", () => {
   it("reads the tokens", () => {
