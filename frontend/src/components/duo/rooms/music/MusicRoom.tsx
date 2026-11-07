@@ -244,8 +244,8 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
 
         <h1 className="mt-6 text-center font-display text-[1.6rem] leading-tight">{track.title}</h1>
         <p className="text-sm text-white/70">{track.artist}</p>
-        <p className="mt-1 text-[0.66rem] uppercase tracking-[0.16em] text-white/40" title={musicService.sourceLabel}>
-          {track.mood} · Demo track
+        <p className="mt-1 text-[0.75rem] uppercase tracking-[0.16em] text-white/40" title={musicService.sourceLabel}>
+          {track.mood} · Original track
         </p>
       </div>
 
@@ -279,7 +279,7 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
             />
           </span>
         </div>
-        <div className="flex justify-between text-[0.68rem] tabular-nums text-white/55">
+        <div className="flex justify-between text-[0.75rem] tabular-nums text-white/55">
           <span>{formatDuration(elapsed)}</span>
           <span>{formatDuration(track.durationMs)}</span>
         </div>
@@ -300,7 +300,7 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
           onClick={toggle}
           whileTap={{ scale: 0.94 }}
           aria-label={playing ? "Pause" : "Play"}
-          className="flex h-16 w-16 items-center justify-center rounded-full bg-white text-foreground shadow-xl"
+          className="flex h-16 w-16 items-center justify-center rounded-full bg-paper text-ink shadow-xl"
         >
           {playing ? <Pause className="h-6 w-6" /> : <Play className="ml-0.5 h-6 w-6" />}
         </motion.button>
@@ -355,7 +355,7 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
             className={cn(
               "flex h-11 w-11 items-center justify-center rounded-full text-lg transition-colors",
               myReaction?.emoji === emoji
-                ? "bg-white text-foreground"
+                ? "bg-paper text-ink"
                 : "bg-white/10 hover:bg-white/15",
             )}
           >
@@ -370,7 +370,7 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className="mt-3 text-center text-sm font-medium text-amber-200"
+            className="mt-3 text-center text-sm font-medium text-gold-ink"
           >
             You both liked this. Saved to your moments.
           </motion.p>
@@ -389,7 +389,7 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
               {[0, 1, 2].map((i) => (
                 <span
                   key={i}
-                  className="animate-eq w-0.5 bg-emerald-300"
+                  className="animate-eq w-0.5 bg-success"
                   style={{ height: "100%", animationDelay: `${i * 0.18}s` }}
                 />
               ))}
@@ -400,7 +400,7 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
           <button
             type="button"
             onClick={() => navigate(duoActivityPath(duo.id, "song_swap"), { state: CAN_GO_BACK })}
-            className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-white text-sm font-semibold text-foreground tap"
+            className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-paper text-sm font-semibold text-ink tap"
           >
             <Disc3 className="h-4 w-4" aria-hidden /> Pick a song for each other
           </button>
@@ -442,7 +442,7 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
               setExitOpen(false);
               onClose();
             }}
-            className="min-h-12 rounded-full bg-foreground text-sm font-semibold text-background tap"
+            className="min-h-12 rounded-full bg-primary text-sm font-semibold text-ink tap"
           >
             Back to your Duo
           </button>

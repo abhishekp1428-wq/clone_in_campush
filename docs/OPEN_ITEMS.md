@@ -174,3 +174,33 @@ and its own outbox scope.
 
 **Do not** paper over this with retries or longer timeouts until the cause is
 known: a lost event in a test is the same bug as a lost message on a phone.
+
+---
+
+## 6. The Android app trusts a free subdomain
+
+**Status:** open, should be fixed before real students install. Raised 2026-11-07.
+
+**What's wrong.** The APK is a window onto `https://campuscrush.duckdns.org`, built in
+through `CAP_SERVER_URL`. Whoever controls that name controls the app: anyone who took
+over the DuckDNS account could point it at their own server, get a valid certificate,
+and every installed app would open their site. A free dynamic-DNS name also looks
+wrong to a cautious student being asked to install a file, and such names can inherit
+a poor reputation with browser and antivirus blocklists.
+
+**Fix.** Use a domain the company owns, with two-factor login and a registrar lock on
+the account (for example a subdomain of sixsevnsocials.com). Do this before installs
+grow, because the address is inside the APK: moving later needs a new APK and everyone
+reinstalling or updating. Set `SITE_DOMAIN` on the server, then rebuild with the new
+`CAP_SERVER_URL`.
+
+**Also before launch.**
+
+- Back up the signing key in `C:\Users\abhay\.campus-crush\` somewhere offline. It's
+  on one laptop, and if it's lost, nobody can ever receive an update to the app.
+- Plan for Google's developer verification. It's already enforced in four countries and
+  planned worldwide in 2027 with no firm date for India. Apps from unverified developers
+  will need an advanced flow to install, so register before it arrives, or ship on the
+  Play Store.
+- Android and Play Protect warn about any app from outside the Play Store. That can't
+  be switched off from our side; only a Play Store listing removes it.

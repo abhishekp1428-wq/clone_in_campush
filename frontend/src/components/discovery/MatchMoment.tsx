@@ -1,4 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion, type TargetAndTransition } from "framer-motion";
+import { TearStub } from "@/components/motion/paper";
 import { ArrowRight } from "lucide-react";
 import { useRef, useState } from "react";
 import { HERO_AVATAR_SIZE, heroAvatarCenter } from "@/components/duo/duoHeaderGeometry";
@@ -112,24 +113,12 @@ function Moment({
       className="fixed inset-0 z-[60] overflow-hidden"
     >
       <div ref={probeRef} className="pointer-events-none absolute h-[max(0.75rem,env(safe-area-inset-top))]" aria-hidden />
-      <div className="absolute inset-0 gradient-ink" />
-      {/* Soft glows: radial gradients, so they animate on the compositor. */}
-      <span className="absolute left-1/2 top-[36%] h-[26rem] w-[26rem] -translate-x-1/2 -translate-y-1/2">
-        <motion.span
-          className="glow block h-full w-full text-primary/45"
-          initial={{ opacity: 0, scale: 0.6 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 1.1, ease: EASE_OUT_QUINT }}
-          style={{ willChange: "transform, opacity" }}
-          aria-hidden
-        />
-      </span>
-      <motion.span
-        className="glow absolute bottom-[12%] right-[4%] h-72 w-72 text-gold/30"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 1.2, delay: 0.3 }}
-        aria-hidden
+      {/* The rani field opens out of the Like button, down where the thumb is. */}
+      <motion.div
+        className="absolute inset-0 bg-primary"
+        initial={reduce ? { opacity: 0 } : { clipPath: "circle(3% at 50% 86%)" }}
+        animate={reduce ? { opacity: 1 } : { clipPath: "circle(130% at 50% 86%)" }}
+        transition={{ duration: 0.55, ease: EASE_OUT_QUINT }}
       />
       {/* The Duo's warmer light takes over as the photos move into its header. */}
       <motion.div
@@ -140,7 +129,7 @@ function Moment({
         aria-hidden
       />
 
-      <div className="relative flex h-full flex-col items-center justify-center px-7 text-center text-white">
+      <div className="relative flex h-full flex-col items-center justify-center px-7 text-center text-ink">
         <div className="relative flex items-center gap-11">
           {photo(0, profile.photos[0], profile.name)}
           {photo(1, viewerPhoto, viewerName || "You")}
@@ -154,7 +143,7 @@ function Moment({
           >
             <motion.path
               d="M1 2 H43"
-              stroke="white"
+              stroke="hsl(var(--ink))"
               strokeOpacity={0.75}
               strokeWidth={2}
               strokeLinecap="round"
@@ -164,7 +153,7 @@ function Moment({
             />
           </motion.svg>
           <motion.span
-            className="absolute left-1/2 top-1/2 z-20 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0_18px_6px_hsl(var(--primary)/0.65)]"
+            className="absolute left-1/2 top-1/2 z-20 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ink"
             initial={{ scale: 0 }}
             animate={{ scale: leaving ? 0 : 1 }}
             transition={{ ...SPRING.soft, delay: leaving ? 0 : reduce ? 0 : 0.85 }}
@@ -176,7 +165,7 @@ function Moment({
               return (
                 <motion.span
                   key={i}
-                  className="absolute left-1/2 top-1/2 h-1 w-1 rounded-full bg-white/80"
+                  className="absolute left-1/2 top-1/2 h-1 w-1 rounded-full bg-ink/80"
                   initial={{ opacity: 0, x: 0, y: 0 }}
                   animate={{
                     opacity: [0, 0.9, 0],
@@ -192,55 +181,70 @@ function Moment({
 
         <motion.div
           initial={{ opacity: 0, y: 14 }}
-          animate={leaving ? { opacity: 0, y: -6 } : { opacity: 1, y: 0 }}
-          transition={{ duration: leaving ? 0.2 : 0.5, delay: leaving ? 0 : 0.5, ease: EASE_OUT_QUINT }}
-          className="mt-10"
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.5, ease: EASE_OUT_QUINT }}
+          className="mt-7"
         >
-          <h1 id="match-title" className="font-display text-[2.6rem] leading-none">
+          <motion.h1 id="match-title" animate={{ opacity: leaving ? 0 : 1 }} transition={{ duration: 0.18 }} className="font-display text-[2.6rem] leading-none">
             You matched.
-          </h1>
+          </motion.h1>
           {chips.length >= 2 ? (
             <>
-              <p className="mt-4 text-sm text-white/75">
+              <motion.p
+                animate={{ opacity: leaving ? 0 : 1 }}
+                transition={{ duration: 0.14 }}
+                className="mt-4 text-[1rem] font-medium"
+              >
                 {chips.length} things brought you here.
-              </p>
-              <ul className="mt-3 flex flex-wrap justify-center gap-2">
+              </motion.p>
+              <motion.ul
+                animate={{ opacity: leaving ? 0 : 1 }}
+                transition={{ duration: 0.14 }}
+                className="mt-3 flex flex-wrap justify-center gap-2"
+              >
                 {chips.map((chip, i) => (
                   <motion.li
                     key={chip}
                     initial={{ opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: reduce ? 0 : 0.8 + i * 0.08 }}
-                    className="rounded-full bg-white/[0.14] px-3.5 py-1.5 text-[0.82rem] font-medium"
+                    className="rounded-full bg-paper px-3.5 py-1.5 text-[0.95rem] font-semibold"
                   >
                     {chip}
                   </motion.li>
                 ))}
-              </ul>
+              </motion.ul>
             </>
           ) : (
-            <p className="mx-auto mt-4 max-w-xs text-sm text-white/75">
+            <p className="mx-auto mt-4 max-w-xs text-[1.05rem] font-medium leading-snug">
               {top ? top.sentence : "You both said yes. That's a good start."}
             </p>
           )}
-          <p className="mx-auto mt-5 max-w-[17rem] text-[0.95rem] leading-snug text-white/85">
-            {firstMatch
-              ? "Want to start your Duo? It's where you can talk, play, listen or plan something together."
-              : "Want to start your Duo?"}
-          </p>
+          <TearStub
+            title="Admit two"
+            line={`Your Duo with ${profile.name}`}
+            torn={leaving}
+            duration={LEAVE_MS / 1000}
+            className="mx-auto mt-5 -rotate-2"
+          />
+          {firstMatch && (
+            <p className="mx-auto mt-4 max-w-[18rem] text-[1rem] font-medium leading-snug">
+              It's where you can talk, play, listen or plan something together.
+            </p>
+          )}
         </motion.div>
 
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={leaving ? { opacity: 0 } : { opacity: 1, y: 0 }}
           transition={{ duration: leaving ? 0.15 : 0.4, delay: leaving ? 0 : 0.9 }}
-          className="mt-10 flex w-full max-w-xs flex-col gap-2"
+          className="mt-6 flex w-full max-w-xs flex-col gap-1"
         >
           <button
             type="button"
             onClick={start}
             autoFocus
-            className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-white text-[0.95rem] font-semibold text-foreground shadow-xl transition hover:bg-white/90 tap"
+            className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-ink text-[1.05rem] font-semibold text-paper transition hover:brightness-125 tap"
           >
             Start your Duo <ArrowRight className="h-4 w-4" aria-hidden />
           </button>
@@ -248,7 +252,7 @@ function Moment({
             type="button"
             onClick={onKeepDiscovering}
             disabled={leaving}
-            className="min-h-12 rounded-full text-sm font-semibold text-white/80 transition hover:text-white"
+            className="min-h-12 rounded-full text-[1rem] font-semibold underline underline-offset-4"
           >
             Keep discovering
           </button>

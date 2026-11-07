@@ -32,8 +32,6 @@ export interface DiscoveryProfile {
   /** Their handle, without the "@". Confessions show this instead of the name. */
   username: string;
   age: number;
-  program: string;
-  year: string;
   college: string;
   city: string;
   /** Where they stay around campus ("Hostel"…), or "". */

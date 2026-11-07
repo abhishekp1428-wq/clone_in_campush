@@ -11,7 +11,7 @@
 #   15 3 * * * /opt/campus-crush/deploy/backup.sh >> /var/log/campus-crush-backup.log 2>&1
 #
 # Restore (this is the part worth rehearsing BEFORE you need it — see
-# docs/production/DEPLOY_ORACLE.md step 12):
+# docs/production/DEPLOY_ORACLE.md step 13):
 #
 #   cd /opt/campus-crush/deploy
 #   docker compose -f docker-compose.prod.yml stop api
@@ -84,17 +84,17 @@ echo "[*] Wrote $final ($size bytes)"
 # BACKUP_BUCKET is not configured.
 BACKUP_BUCKET="$(env_value BACKUP_BUCKET)"
 if [ -n "$BACKUP_BUCKET" ]; then
+  # The bucket's own keys if the store is a separate S3-compatible one; otherwise
+  # the AWS credentials the API already uses.
   endpoint="$(env_value MEDIA_S3_ENDPOINT_URL)"
+  key_id="$(env_value MEDIA_ACCESS_KEY_ID)"
+  secret="$(env_value MEDIA_SECRET_ACCESS_KEY)"
+  [ -n "$key_id" ] || key_id="$(env_value AWS_ACCESS_KEY_ID)"
+  [ -n "$secret" ] || secret="$(env_value AWS_SECRET_ACCESS_KEY)"
+  region="$(env_value MEDIA_REGION)"
   echo "[*] Uploading to s3://$BACKUP_BUCKET/postgres/"
-  docker run --rm \
-    -v "$BACKUP_DIR:/backup:ro" \
-    -e AWS_ACCESS_KEY_ID="$(env_value MEDIA_ACCESS_KEY_ID)" \
-    -e AWS_SECRET_ACCESS_KEY="$(env_value MEDIA_SECRET_ACCESS_KEY)" \
-    -e AWS_DEFAULT_REGION=auto \
-    amazon/aws-cli:2 \
-    s3 cp "/backup/$(basename "$final")" \
-    "s3://$BACKUP_BUCKET/postgres/$(basename "$final")" \
-    --endpoint-url "$endpoint"
+  # Through the environment, so neither key appears in the process list.
+  AWS_ACCESS_KEY_ID="$key_id" AWS_SECRET_ACCESS_KEY="$secret" AWS_DEFAULT_REGION="${region:-auto}"     docker run --rm     -v "$BACKUP_DIR:/backup:ro"     -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION     amazon/aws-cli:2     s3 cp "/backup/$(basename "$final")"     "s3://$BACKUP_BUCKET/postgres/$(basename "$final")"     ${endpoint:+--endpoint-url "$endpoint"}
 else
   echo "[-] BACKUP_BUCKET not set: this backup exists only on this disk."
 fi

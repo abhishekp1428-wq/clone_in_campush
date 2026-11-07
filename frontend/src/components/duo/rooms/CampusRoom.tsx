@@ -34,7 +34,7 @@ export function CampusRoom({
         transition={{ duration: 0.4 }}
         className="mt-5"
       >
-        <p className="text-[0.66rem] font-semibold uppercase tracking-[0.18em] text-white/50">
+        <p className="text-[0.75rem] font-semibold uppercase tracking-[0.18em] text-white/50">
           {COLLEGE_NAME}
         </p>
         <h1 className="mt-1 font-display text-[1.9rem] leading-tight">{room.headline}</h1>
@@ -92,7 +92,7 @@ function CampusRow({
         <span className="min-w-0 flex-1">
           <span className="block text-[1.02rem] font-semibold">{info.title}</span>
           <span className="block truncate text-xs text-white/70">{info.purpose}</span>
-          <span className="mt-0.5 block truncate text-[0.7rem] text-white/45">{status}</span>
+          <span className="mt-0.5 block truncate text-[0.77rem] text-white/45">{status}</span>
         </span>
         <ChevronRight className="h-4 w-4 shrink-0 text-white/50" aria-hidden />
       </motion.button>

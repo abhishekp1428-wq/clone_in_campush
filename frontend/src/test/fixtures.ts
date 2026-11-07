@@ -88,8 +88,6 @@ export function discoveryCard(id: string, name = "Student"): DiscoveryCard {
       name,
       username: name.toLowerCase().replace(/\W/g, ""),
       age: 20,
-      program: "Computer Science",
-      year: "2nd year",
       college: MITS.name,
       city: "Gwalior",
       campusLocation: "",

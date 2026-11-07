@@ -270,12 +270,6 @@ export function hangoutStarter(overlap: HangoutPicks): ConversationStarter {
     : { context: "You had different ideas for a first hangout.", text: "Okay, pitch me yours." };
 }
 
-// ------------------------------------------------------------- Campus Bingo
-
-export function bingoItem(id: string): BingoItem | undefined {
-  return CAMPUS_BINGO.find((item) => item.id === id);
-}
-
 export function bingoOverlap(run: CampusBingoRun): BingoItem[] {
   const mine = new Set(run.mine ?? []);
   const theirs = new Set(run.theirs ?? []);

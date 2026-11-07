@@ -122,7 +122,7 @@ class DemoScreeningPlayer implements ScreeningPlayer {
 /** Demo catalogue of fictional films with locally drawn screenings. */
 export class DemoMovieService implements MovieService {
   readonly player: ScreeningPlayer = new DemoScreeningPlayer();
-  readonly sourceLabel = "Demo screening · drawn in your browser";
+  readonly sourceLabel = "Original film · drawn in your browser";
 
   catalog(): readonly Movie[] {
     return MOVIES;

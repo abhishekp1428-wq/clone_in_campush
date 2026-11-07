@@ -156,7 +156,7 @@ function PickTogether({ duo, partner, me, presence, live, onClose }: ActivityScr
                 <span className="block aspect-square w-full overflow-hidden rounded-xl">
                   <TrackArt art={film.poster} rounded="rounded-xl" />
                 </span>
-                <span className="mt-2 flex items-center gap-1.5 text-[0.66rem] uppercase tracking-wider text-white/55">
+                <span className="mt-2 flex items-center gap-1.5 text-[0.75rem] uppercase tracking-wider text-white/55">
                   <Portrait
                     src={i === 0 ? me.photo : partner.photo}
                     label={i === 0 ? "You" : partner.name}
@@ -166,7 +166,7 @@ function PickTogether({ duo, partner, me, presence, live, onClose }: ActivityScr
                   {same ? "Both of you" : i === 0 ? "You chose" : `${partner.name} chose`}
                 </span>
                 <span className="mt-0.5 block truncate text-[0.9rem] font-semibold">{film.title}</span>
-                {!same && <span className="block text-[0.7rem] text-white/60">Tap to watch this one</span>}
+                {!same && <span className="block text-[0.77rem] text-white/60">Tap to watch this one</span>}
               </motion.button>
             ) : null,
           )}
@@ -178,7 +178,7 @@ function PickTogether({ duo, partner, me, presence, live, onClose }: ActivityScr
               type="button"
               disabled={busy}
               onClick={() => mine && choose(mine.id)}
-              className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-white text-sm font-semibold text-foreground tap"
+              className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-paper text-sm font-semibold text-ink tap"
             >
               Start watching <ArrowRight className="h-4 w-4" aria-hidden />
             </button>
@@ -187,7 +187,7 @@ function PickTogether({ duo, partner, me, presence, live, onClose }: ActivityScr
               type="button"
               disabled={busy}
               onClick={again}
-              className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-white text-sm font-semibold text-foreground tap"
+              className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-paper text-sm font-semibold text-ink tap"
             >
               <RefreshCw className="h-4 w-4" aria-hidden /> Try another round
             </button>
@@ -253,14 +253,14 @@ function PickTogether({ duo, partner, me, presence, live, onClose }: ActivityScr
                 onClick={() => setPicked(id)}
                 className={cn(
                   "w-full rounded-2xl p-2 text-left transition-colors",
-                  picked === id ? "bg-white text-foreground shadow-xl" : "bg-white/8 hover:bg-white/12",
+                  picked === id ? "bg-paper text-ink shadow-xl" : "bg-white/8 hover:bg-white/12",
                 )}
               >
                 <span className="block aspect-square w-full overflow-hidden rounded-xl">
                   <TrackArt art={film.poster} rounded="rounded-xl" />
                 </span>
                 <span className="mt-1.5 block truncate text-[0.85rem] font-semibold">{film.title}</span>
-                <span className="block truncate text-[0.68rem] opacity-70">
+                <span className="block truncate text-[0.75rem] opacity-70">
                   {film.genre} · {film.runtime}
                 </span>
               </button>
@@ -276,7 +276,7 @@ function PickTogether({ duo, partner, me, presence, live, onClose }: ActivityScr
             lockIn().catch(() => undefined);
           }}
           disabled={!picked || busy}
-          className="min-h-14 w-full rounded-full bg-white text-sm font-semibold text-foreground transition disabled:bg-white/20 disabled:text-white/50 tap"
+          className="min-h-14 w-full rounded-full bg-paper text-sm font-semibold text-ink transition disabled:bg-white/20 disabled:text-white/50 tap"
         >
           Lock in
         </button>
@@ -479,7 +479,7 @@ function Watch({
             <motion.span className="absolute inset-0 origin-left rounded-full bg-white" style={{ scaleX: progress }} />
           </span>
         </div>
-        <div className="flex justify-between text-[0.68rem] tabular-nums text-white/55">
+        <div className="flex justify-between text-[0.75rem] tabular-nums text-white/55">
           <span>{formatDuration(elapsed)}</span>
           <span>{movieService.sourceLabel}</span>
           <span>{formatDuration(movie.screeningMs)}</span>
@@ -492,7 +492,7 @@ function Watch({
           onClick={toggle}
           whileTap={{ scale: 0.94 }}
           aria-label={playing ? "Pause" : "Play"}
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white text-foreground"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-paper text-ink"
         >
           {playing ? <Pause className="h-5 w-5" /> : <Play className="ml-0.5 h-5 w-5" />}
         </motion.button>
@@ -502,7 +502,7 @@ function Watch({
           aria-pressed={duo.movie.subtitles}
           className={cn(
             "flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors",
-            duo.movie.subtitles ? "bg-white text-foreground" : "bg-white/10 text-white/80 hover:bg-white/15",
+            duo.movie.subtitles ? "bg-paper text-ink" : "bg-white/10 text-white/80 hover:bg-white/15",
           )}
         >
           <Captions className="h-4 w-4" aria-hidden /> Subtitles
@@ -515,7 +515,7 @@ function Watch({
         >
           {snapshot.muted ? <VolumeX className="h-[1.1rem] w-[1.1rem]" /> : <Volume2 className="h-[1.1rem] w-[1.1rem]" />}
         </button>
-        <span className="ml-auto flex shrink-0 items-center gap-1.5 text-[0.7rem] text-white/60">
+        <span className="ml-auto flex shrink-0 items-center gap-1.5 text-[0.77rem] text-white/60">
           <Portrait src={me.photo} label="You" size={20} className="ring-1" />
           <Portrait src={partner.photo} label={partner.name} size={20} className="-ml-2.5 ring-1" />
           {partnerHere && shared.playing
@@ -527,7 +527,7 @@ function Watch({
       </div>
 
       <div className="mt-3">
-        <p className="font-display text-[1.3rem] leading-tight">{movie.title}</p>
+        <p className="font-title text-[1.3rem] leading-tight">{movie.title}</p>
         <p className="text-xs text-white/60">
           {movie.genre} · {movie.year} · {movie.runtime}
         </p>
@@ -566,9 +566,9 @@ function Watch({
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 10 }}
-            className="mt-4 rounded-[1.4rem] bg-white p-4 text-foreground shadow-2xl"
+            className="mt-4 rounded-[1.4rem] bg-paper p-4 text-ink shadow-2xl"
           >
-            <p className="font-display text-[1.15rem]">That scene…</p>
+            <p className="font-title text-[1.15rem]">That scene…</p>
             <div className="mt-2.5 flex flex-wrap gap-2">
               {SCENE_CHOICES.map(({ label, reaction }) => (
                 <button

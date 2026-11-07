@@ -42,7 +42,7 @@ export default function Preferences() {
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <h1 className="font-display text-lg">Discovery preferences</h1>
+        <h1 className="font-title text-lg">Discovery preferences</h1>
         <button
           type="button"
           onClick={save}
@@ -63,7 +63,7 @@ export default function Preferences() {
         <button
           type="button"
           onClick={save}
-          className="mt-8 mb-10 min-h-14 w-full rounded-full bg-foreground text-sm font-semibold text-background tap"
+          className="mt-8 mb-10 min-h-14 w-full rounded-full bg-primary text-sm font-semibold text-ink tap"
         >
           Save preferences
         </button>

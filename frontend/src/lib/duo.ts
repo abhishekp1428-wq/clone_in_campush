@@ -5,7 +5,6 @@ import { ACTIVITIES, isActivityKind } from "@/config/activities";
 import { ROOMS } from "@/config/rooms";
 import type {
   ActivityKind,
-  ActivityStatus,
   Duo,
   DuoActivityRun,
   DuoInvitation,
@@ -149,11 +148,6 @@ export function latestRun(duo: Duo, kind: ActivityKind): DuoActivityRun | undefi
     if (run.kind === kind && (!latest || run.startedAt >= latest.startedAt)) latest = run;
   }
   return latest;
-}
-
-/** Where an activity stands in this Duo. */
-export function activityStatus(duo: Duo, kind: ActivityKind): ActivityStatus {
-  return latestRun(duo, kind)?.status ?? "notStarted";
 }
 
 export function completedCount(duo: Duo, kind: ActivityKind): number {

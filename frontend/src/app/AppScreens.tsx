@@ -71,7 +71,7 @@ function AppRoutes() {
             <Route element={<WithInvites />}>
               {/* The five tabs (and Profile's sub-pages) share the bottom navigation. */}
               <Route element={<AppShell />}>
-                <Route index element={<Discover />} />
+                <Route index element={<Campus />} />
                 <Route path={ROUTES.discover} element={<Discover />} />
                 <Route path={ROUTES.matches} element={<Matches />} />
                 <Route path={ROUTES.campus} element={<Campus />} />
@@ -115,7 +115,7 @@ function ScreenErrorFallback({ reset }: { reset: () => void }) {
         <button
           type="button"
           onClick={reset}
-          className="min-h-12 rounded-full bg-foreground text-sm font-semibold text-background"
+          className="min-h-12 rounded-full bg-primary text-sm font-semibold text-ink"
         >
           Try again
         </button>

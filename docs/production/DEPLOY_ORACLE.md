@@ -296,10 +296,20 @@ more:
       "Effect": "Allow",
       "Action": ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"],
       "Resource": "arn:aws:s3:::campus-crush-media/*"
+    },
+    {
+      "Sid": "MediaMissingMeansNotFound",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::campus-crush-media"
     }
   ]
 }
 ```
+
+`s3:ListBucket` looks unrelated, but without it S3 answers `403` rather than `404`
+for an object that doesn't exist, and the app would treat a missing upload as a
+storage failure.
 
 Keep the access key id and secret for `AWS_ACCESS_KEY_ID` and
 `AWS_SECRET_ACCESS_KEY`.
@@ -357,6 +367,9 @@ records. You have two ways to send:
 - **One verified email address.** SES confirms it with a link, and needs no DNS.
   Mail isn't signed for a domain you control, so more sign-in codes may land in
   spam. Test with real inboxes, including your college's, before relying on it.
+  The console's **Request production access** button stays disabled without a
+  verified domain, so this route sends the request with
+  `aws sesv2 put-account-details` from CloudShell, and AWS may still refuse it.
 
 ## 8. The S3 media bucket — CORS and lifecycle **(console)**
 
@@ -466,9 +479,8 @@ cat ~/.ssh/github_deploy.pub
 On GitHub, open the repository's **Settings → Deploy keys → Add deploy key**, paste
 that public key, and leave **Allow write access** off.
 
-**Download only what the server builds from.** The repository is about 120 MB, and
-110 MB of that is `launch-film`, which the server never reads. This takes no history
-and skips every folder the build doesn't use, leaving about 7 MB:
+**Download only what the server builds from.** This takes no history and skips
+every folder the build doesn't use, leaving about 7 MB:
 
 ```bash
 sudo mkdir -p /opt/campus-crush

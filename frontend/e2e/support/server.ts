@@ -10,7 +10,8 @@
 import { fileURLToPath } from "node:url";
 
 export const API_PORT = 8010;
-export const WEB_PORT = 5174;
+// Overridable: a second `npm run dev` lands on 5174 while one already holds 5173.
+export const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 5174);
 export const WEB_ORIGIN = `http://localhost:${WEB_PORT}`;
 
 /** The backend checkout, resolved from this file so the working directory doesn't matter. */

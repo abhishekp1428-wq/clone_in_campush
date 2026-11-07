@@ -21,6 +21,25 @@ export default function Help() {
             check shows you're a real person.
           </p>
         </Faq>
+        <Faq q="Can I use Campus Crush in a browser?">
+          <p>
+            No. It only runs as an app on your phone, and that's where you join and log in. On Android,
+            download it or install the web app. On iPhone, open the site in Safari and add it to your
+            home screen.
+          </p>
+        </Faq>
+        <Faq q="Is the Android app safe to install?">
+          <p>
+            It isn't on the Play Store yet, so Android shows its usual warnings for apps from
+            elsewhere. Download it only from this site, never from a file someone sends you: a copy
+            from anywhere else could have been changed.
+          </p>
+          <p>
+            The only permission it asks for is your camera, for the live check and your photos. It
+            can't see your contacts, location, messages or files, and nothing about you is included in
+            a phone backup.
+          </p>
+        </Faq>
         <Faq q="Why is there no password?">
           <p>
             Your college email is your key. Every time you log in, a fresh code goes to it, so
@@ -40,7 +59,7 @@ export default function Help() {
         <Faq q="How does Discover choose who I see?">
           <p>
             It shows people from your campus one at a time, starting with those you share the most
-            with: program, year, interests, campus rhythm and what you're both here for. There's no
+            with. Your branch and year help with the order but are never shown to anyone. There's no
             score. Tap "Why you're seeing them" on any card to read the reasons.
           </p>
         </Faq>
@@ -61,9 +80,10 @@ export default function Help() {
             ))}
           </ul>
           <p>
-            Only likes count. Browsing, passing and viewing profiles are always free. Your likes
-            refill when your week (or month) is up; Profile → Likes &amp; plan shows when, and is
-            also where you move to Crush+. Payment goes through Razorpay, and your new likes
+            Browsing, passing and viewing profiles are always free, and so are Campus and
+            Confessions. Your plan also sets how many messages you can send and how many goes you
+            get at the rooms and games. Everything refills when your week (or month) is up; Profile →
+            Likes &amp; plan shows when, and is also where you can change plan. Payment goes through Razorpay, and your new likes
             appear once the payment is confirmed.
           </p>
         </Faq>
@@ -94,8 +114,10 @@ export default function Help() {
       <DocSection title="Confessions">
         <Faq q="Are confessions anonymous?">
           <p>
-            They show your @username, never your name, and a username doesn't open a profile.
-            Posts that tag an @handle or include an email address or phone number are held back.
+            Yes, to everyone on campus: a confession shows no name and no username, and nothing
+            links it to your profile. The server keeps who wrote it, so you can delete your own and
+            moderators can act on a report. Posts that tag an @handle or include an email address or
+            phone number are held back.
             See the{" "}
             <Link to={ROUTES.guidelines} className={linkClass}>
               Community guidelines

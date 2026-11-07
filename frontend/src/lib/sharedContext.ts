@@ -15,24 +15,17 @@ export interface ContextTraits {
   campusRhythm: readonly string[];
   firstHangout: readonly string[];
   intention: IntentValue;
-  program: string;
-  year: string;
 }
 
-export type SharedSignalKind =
-  | "hangout"
-  | "intention"
-  | "interests"
-  | "rhythm"
-  | "program"
-  | "year"
-  | "vibe";
+// Branch and year are never compared in front of anyone: the server uses them to
+// order Discover, and they never leave it.
+export type SharedSignalKind = "hangout" | "intention" | "interests" | "rhythm" | "vibe";
 
 export interface SharedSignal {
   kind: SharedSignalKind;
   /** Full sentence, e.g. "You both chose Coffee & conversation." */
   sentence: string;
-  /** Compact reason, e.g. "3 shared interests" or "Same year". */
+  /** Compact reason, e.g. "3 shared interests". */
   short: string;
   /** The shared values, for chips. */
   values: readonly string[];
@@ -81,15 +74,6 @@ export function describeSignal(
         short: "Similar campus rhythm",
         values,
       };
-    case "program":
-      return { kind, sentence: `You're both in ${first}.`, short: "Same program", values };
-    case "year":
-      return {
-        kind,
-        sentence: first === "Postgraduate" ? "You're both postgrads." : `You're both in ${first}.`,
-        short: "Same year",
-        values,
-      };
     case "vibe": {
       const lower = values.map((vibe) => vibe.toLowerCase());
       return {
@@ -116,8 +100,6 @@ const KIND_ORDER: readonly SharedSignalKind[] = [
   "interests",
   "intention",
   "rhythm",
-  "program",
-  "year",
   "vibe",
 ];
 
@@ -165,16 +147,6 @@ function rhythmSignal(shared: string[]): WeightedSignal | null {
   return shared.length === 0 ? null : weighted("rhythm", shared, 4 + 0.5 * (shared.length - 1));
 }
 
-function programSignal(a: string, b: string): WeightedSignal | null {
-  if (!a || a !== b || a === "Other") return null;
-  return weighted("program", [a], 3);
-}
-
-function yearSignal(a: string, b: string): WeightedSignal | null {
-  if (!a || a !== b) return null;
-  return weighted("year", [a], 2.5);
-}
-
 function vibeSignal(shared: string[]): WeightedSignal | null {
   return shared.length === 0 ? null : weighted("vibe", shared, 2 + 0.5 * (shared.length - 1));
 }
@@ -193,8 +165,6 @@ export function deriveSharedSignals(
     interestSignal(overlap(other.interests, viewer.interests)),
     intentionSignal(viewer.intention, other.intention),
     rhythmSignal(overlap(other.campusRhythm, viewer.campusRhythm)),
-    programSignal(viewer.program, other.program),
-    yearSignal(viewer.year, other.year),
     vibeSignal(overlap(other.vibes, viewer.vibes)),
   ];
   const signals = candidates.filter(
@@ -209,8 +179,6 @@ export function deriveSharedSignals(
 /** What two students share, field by field, plus the few signals worth saying out loud. */
 export interface SharedContext {
   sharedInterests: string[];
-  sameProgram: boolean;
-  sameYear: boolean;
   sharedVibe: string[];
   sharedCampusRhythm: string[];
   sharedIntent: boolean;
@@ -226,8 +194,6 @@ export function getSharedContext(a: ContextTraits | null, b: ContextTraits): Sha
   const signals = deriveSharedSignals(a, b);
   return {
     sharedInterests: a ? overlap(b.interests, a.interests) : [],
-    sameProgram: !!a && !!a.program && a.program === b.program && a.program !== "Other",
-    sameYear: !!a && !!a.year && a.year === b.year,
     sharedVibe: a ? overlap(b.vibes, a.vibes) : [],
     sharedCampusRhythm: a ? overlap(b.campusRhythm, a.campusRhythm) : [],
     sharedIntent:
@@ -258,22 +224,6 @@ export function sharedChips(signals: readonly SharedSignal[], max = 4): string[]
 
 /** Shown when two people have nothing obvious in common yet. */
 export const NO_SHARED_REASON = "Someone from another corner of campus";
-
-/**
- * Concise, human reasons someone is in the viewer's queue, e.g.
- * ["3 shared interests", "You both chose Coffee & conversation", "Same year"].
- * Never exposes the ranking itself.
- */
-export function getWhyYoureSeeingThem(
-  profile: ContextTraits,
-  viewer: ContextTraits | null,
-  max = 3,
-): string[] {
-  const reasons = deriveSharedSignals(viewer, profile)
-    .slice(0, max)
-    .map((signal) => signal.short);
-  return reasons.length > 0 ? reasons : [NO_SHARED_REASON];
-}
 
 /** The same reasons, from signals the server already found (most useful first). */
 export function whyFromSignals(signals: readonly SharedSignal[], max = 3): string[] {

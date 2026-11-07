@@ -40,13 +40,11 @@ export function EmptyState({ icon: Icon, title, body, action }: EmptyStateProps)
   return (
     <div className="flex flex-col items-center justify-center text-center px-8 py-16 animate-float-up">
       {Icon && (
-        <span className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-accent text-plum">
-          <Icon className="h-7 w-7" />
-        </span>
+        <Icon className="mb-4 h-9 w-9 text-primary-ink" strokeWidth={1.75} aria-hidden />
       )}
-      <h3 className="font-display text-xl text-foreground">{title}</h3>
+      <h3 className="font-display text-[1.7rem] leading-tight text-foreground">{title}</h3>
       {body && (
-        <p className="mt-2 max-w-xs text-sm text-muted-foreground">{body}</p>
+        <p className="mt-2 max-w-xs text-[1.05rem] leading-snug text-muted-foreground">{body}</p>
       )}
       {action && <div className="mt-6">{action}</div>}
     </div>
@@ -106,7 +104,7 @@ interface PageErrorProps {
 export function PageError({ message, onRetry, className }: PageErrorProps) {
   return (
     <div role="alert" className={cn("flex flex-col items-center px-8 py-14 text-center", className)}>
-      <p className="max-w-xs text-sm text-muted-foreground">{message}</p>
+      <p className="max-w-xs text-[1.05rem] leading-snug text-muted-foreground">{message}</p>
       {onRetry && (
         <button
           type="button"

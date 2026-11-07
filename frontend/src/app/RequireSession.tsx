@@ -30,7 +30,7 @@ export function RequireSession() {
               <button
                 type="button"
                 onClick={retrySession}
-                className="min-h-12 rounded-full bg-foreground px-8 text-sm font-semibold text-background tap"
+                className="min-h-12 rounded-full bg-primary px-8 text-sm font-semibold text-ink tap"
               >
                 Try again
               </button>

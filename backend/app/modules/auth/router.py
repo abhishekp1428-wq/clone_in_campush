@@ -16,8 +16,7 @@ from app.core.errors import PROBLEM_RESPONSES, not_found
 from app.core.logging import get_logger
 from app.core.origin import require_trusted_origin
 from app.core.rate_limit import Limit
-from app.db.enums import Identity, MembershipMethod
-from app.db.models import College, CollegeMembership, Profile, User
+from app.db.models import College, Profile, User
 from app.infra.outbox import emit
 from app.modules.auth.deps import IpHashDep, OptionalUserDep, RateLimiterDep
 from app.modules.auth.google import GoogleTokenVerifier, sign_in_with_google
@@ -25,7 +24,6 @@ from app.modules.auth.otp import IssuedChallenge, OtpService
 from app.modules.auth.schemas import (
     AuthResult,
     ChallengeResponse,
-    DemoLoginRequest,
     GoogleSignInRequest,
     ResendRequest,
     SessionResponse,
@@ -40,7 +38,6 @@ from app.modules.auth.sessions import (
     revoke_session,
     set_session_cookie,
 )
-from app.modules.auth.users import find_or_create_user, normalize_email
 from app.modules.colleges.schemas import CollegeSummary
 from app.modules.colleges.service import membership_of
 
@@ -212,95 +209,3 @@ async def logout(
     response = Response(status_code=status.HTTP_204_NO_CONTENT)
     clear_session_cookie(response, settings)
     return response
-
-
-@router.post(
-    "/demo-login",
-    response_model=AuthResult,
-    summary="1-click demo login for fast local testing (local/test/development only)",
-)
-async def demo_login(
-    body: DemoLoginRequest,
-    request: Request,
-    response: Response,
-    db: SessionDep,
-    settings: SettingsDep,
-    ip_hash: IpHashDep,
-) -> AuthResult:
-    # This endpoint mints a verified, onboarded session without any identity
-    # proof. It must never exist where real students' data lives: on staging and
-    # production it is indistinguishable from a complete authentication bypass
-    # (Phases 4-6). Deployed environments answer as if the route were not routed.
-    if settings.app_env.is_deployed:
-        raise not_found("not_found", "Not found.")
-    email = normalize_email(body.email)
-    # Local takes the same path as every other environment: a real user, a real
-    # college membership, a real profile and a real session token. Short-cutting
-    # it to a synthetic session is what forced fake college and liveness guards
-    # into the authorization layer, so local stopped exercising the real stack.
-    user, created = await find_or_create_user(db, email)
-    if body.mark_verified and user.human_verified_at is None:
-        user.human_verified_at = datetime.now(UTC)
-
-    # Resolve active college or create default dev college
-    college = (
-        (await db.execute(select(College).where(College.is_active.is_(True)))).scalars().first()
-    )
-    if college is None:
-        college = College(
-            slug="campus-demo",
-            name="Campus Crush University",
-            city="Gwalior",
-            is_active=True,
-        )
-        db.add(college)
-        await db.flush()
-
-    membership = await db.scalar(
-        select(CollegeMembership).where(CollegeMembership.user_id == user.id)
-    )
-    if membership is None:
-        db.add(
-            CollegeMembership(
-                user_id=user.id,
-                college_id=college.id,
-                verified_email=user.email,
-                method=MembershipMethod.EMAIL_OTP,
-                verified_at=datetime.now(UTC),
-            )
-        )
-
-    if body.mark_onboarded:
-        profile = await db.scalar(select(Profile).where(Profile.user_id == user.id))
-        if profile is None:
-            profile = Profile(
-                user_id=user.id,
-                # Usernames are unique: deriving it from the address keeps a
-                # second demo account from colliding with the first. 20 is the
-                # column's length (Profile.username); more fails the insert.
-                username=email.partition("@")[0].replace("+", ".")[:20],
-                name="Aarushi",
-                birth_date=datetime(2004, 5, 14, tzinfo=UTC).date(),
-                identity=Identity.WOMAN,
-                program="Mathematics & Computing",
-                year="2nd year",
-                semester="4th Semester",
-                graduation_year="2026",
-                city="Gwalior",
-                campus_location="Hostel",
-                intent_id="something_real",
-                bio="I can turn a 10-minute chai break into a two-hour conversation.",
-                completeness=100,
-                onboarding_completed_at=datetime.now(UTC),
-                version=1,
-            )
-            db.add(profile)
-        elif profile.onboarding_completed_at is None:
-            profile.onboarding_completed_at = datetime.now(UTC)
-
-    token = create_session(
-        db, user.id, settings, user_agent=request.headers.get("user-agent"), ip_hash=ip_hash
-    )
-    await db.commit()
-    set_session_cookie(response, token, settings)
-    return AuthResult(user=await _session_user(db, user, college), is_new_user=created)

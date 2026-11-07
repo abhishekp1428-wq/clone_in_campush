@@ -52,12 +52,12 @@ export const MOMENT_ICONS: Readonly<Record<MomentKind, LucideIcon>> = {
  * Each room's colour, from the one palette: warm and plum-based, never neon.
  * `surface` tints a card; `deep` is the immersive room background.
  */
-export const ROOM_TONES: Readonly<Record<DuoRoomId, { chip: string; deep: string; glow: string }>> = {
-  music: { chip: "bg-primary/12 text-primary-ink", deep: "room-music", glow: "text-primary/40" },
-  movie: { chip: "bg-plum/12 text-plum", deep: "room-movie", glow: "text-gold/30" },
-  games: { chip: "bg-gold/15 text-gold-ink", deep: "room-games", glow: "text-primary/35" },
-  questions: { chip: "bg-plum/12 text-plum", deep: "room-questions", glow: "text-primary/30" },
-  hangout: { chip: "bg-gold/15 text-gold-ink", deep: "room-hangout", glow: "text-gold/35" },
-  campus: { chip: "bg-primary/12 text-primary-ink", deep: "room-campus", glow: "text-gold/30" },
-  moments: { chip: "bg-accent text-plum", deep: "room-moments", glow: "text-primary/30" },
+export const ROOM_TONES: Readonly<Record<DuoRoomId, { chip: string; deep: string }>> = {
+  music: { chip: "bg-primary/12 text-primary-ink", deep: "room-music" },
+  movie: { chip: "bg-plum/12 text-plum", deep: "room-movie" },
+  games: { chip: "bg-gold/15 text-gold-ink", deep: "room-games" },
+  questions: { chip: "bg-plum/12 text-plum", deep: "room-questions" },
+  hangout: { chip: "bg-gold/15 text-gold-ink", deep: "room-hangout" },
+  campus: { chip: "bg-primary/12 text-primary-ink", deep: "room-campus" },
+  moments: { chip: "bg-accent text-plum", deep: "room-moments" },
 };

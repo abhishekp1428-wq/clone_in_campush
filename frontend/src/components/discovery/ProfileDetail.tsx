@@ -128,7 +128,7 @@ export function ProfileDetail({
                 </button>
                 <p
                   className={cn(
-                    "min-w-0 flex-1 truncate font-display text-lg transition-opacity",
+                    "min-w-0 flex-1 truncate font-title text-lg transition-opacity",
                     condensed ? "opacity-100" : "opacity-0",
                   )}
                   aria-hidden={!condensed}
@@ -201,7 +201,7 @@ export function ProfileDetail({
                 ref={closeRef}
                 type="button"
                 onClick={onClose}
-                className="mt-6 min-h-12 rounded-full bg-foreground px-6 text-sm font-semibold text-background tap"
+                className="mt-6 min-h-12 rounded-full bg-primary px-6 text-sm font-semibold text-ink tap"
               >
                 Back
               </button>
@@ -216,7 +216,7 @@ export function ProfileDetail({
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mt-7">
-      <h3 className="text-[0.7rem] font-semibold uppercase tracking-wider text-muted-foreground">
+      <h3 className="text-[0.77rem] font-semibold uppercase tracking-wider text-muted-foreground">
         {title}
       </h3>
       <div className="mt-2.5">{children}</div>
@@ -228,7 +228,7 @@ function Tags({ items, tone }: { items: readonly string[]; tone: BadgeTone }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {items.map((item) => (
-        <Badge key={item} tone={tone} className="px-3 py-1.5 text-[0.78rem]">
+        <Badge key={item} tone={tone} className="px-3 py-1.5 text-[0.85rem]">
           {item}
         </Badge>
       ))}
@@ -271,7 +271,7 @@ function Content({
       {profile.verified && <CampusVerified className="mt-2.5" />}
 
       <div className="mt-5 rounded-2xl bg-accent p-4">
-        <p className="flex items-center gap-1.5 text-[0.7rem] font-semibold uppercase tracking-wider text-plum">
+        <p className="flex items-center gap-1.5 text-[0.77rem] font-semibold uppercase tracking-wider text-plum">
           <Sparkles className="h-3.5 w-3.5" aria-hidden />
           {chips.length > 0 ? "You have a few things in common" : "Why you're seeing them"}
         </p>
@@ -280,7 +280,7 @@ function Content({
             {chips.map((chip) => (
               <span
                 key={chip}
-                className="rounded-full bg-background px-3 py-1.5 text-[0.78rem] font-medium text-foreground/85 ring-1 ring-plum/10"
+                className="rounded-full bg-background px-3 py-1.5 text-[0.85rem] font-medium text-foreground/85 ring-1 ring-plum/10"
               >
                 {chip}
               </span>
@@ -299,16 +299,16 @@ function Content({
         </p>
       </div>
 
-      <p className="mt-7 font-display text-[1.3rem] leading-snug text-foreground">{profile.bio}</p>
+      <p className="mt-7 text-[1.25rem] font-medium leading-snug text-foreground">{profile.bio}</p>
 
       {details && (
         <>
           {profile.prompts.map((prompt) => (
             <div key={prompt.q} className="mt-4 rounded-2xl bg-card p-4 ring-1 ring-border">
-              <p className="text-[0.72rem] font-semibold uppercase tracking-wider text-muted-foreground">
+              <p className="text-[0.79rem] font-semibold uppercase tracking-wider text-muted-foreground">
                 {prompt.q}
               </p>
-              <p className="mt-1.5 font-display text-[1.12rem] leading-snug">{prompt.a}</p>
+              <p className="mt-1.5 text-[1.15rem] font-medium leading-snug">{prompt.a}</p>
             </div>
           ))}
 

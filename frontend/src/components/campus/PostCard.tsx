@@ -1,8 +1,9 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Clock, Gamepad2, Heart, MoreHorizontal } from "lucide-react";
-import { memo, useRef, useState, type PointerEvent } from "react";
+import { Clock, Gamepad2, Heart, Maximize2, MoreHorizontal } from "lucide-react";
+import { memo, useEffect, useRef, useState, type PointerEvent } from "react";
 import { SafeImage } from "@/components/ui/SafeImage";
 import { firstName, timeLeft } from "@/lib/campus";
+import { POST_RATIO } from "@/lib/crop";
 import { formatTimeAgo } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import type { CampusPost } from "@/services";
@@ -12,9 +13,6 @@ import { Avatar } from "./Avatar";
 const DOUBLE_TAP_MS = 300;
 /** How far the finger may travel and still count as a tap, not a scroll (px). */
 const TAP_SLOP = 10;
-/** Portrait no taller than 4:5, landscape no wider than 1.91:1, as photo feeds crop. */
-const MIN_RATIO = 4 / 5;
-const MAX_RATIO = 1.91;
 
 interface PostCardProps {
   post: CampusPost;
@@ -22,14 +20,17 @@ interface PostCardProps {
   onLike: (post: CampusPost, liked: boolean) => void;
   onPlay: (post: CampusPost) => void;
   onMore: (post: CampusPost) => void;
+  /** Show the whole photo: the feed shows every post at one shape. */
+  onView: (post: CampusPost) => void;
   /** True while this post's Play is waiting on the server. */
   inviting?: boolean;
 }
 
 /**
- * One post: who, the photo, and what you can do with it. A double tap on the
- * photo likes it with a heart that blooms and fades. How many people liked a
- * post is shown to its author only, so nobody else is counting.
+ * One post: who, the photo, and what you can do with it. Every photo sits in
+ * the same frame, so the feed keeps an even rhythm; a tap opens the whole of it.
+ * A double tap likes it with a heart that blooms and fades. How many people
+ * liked a post is shown to its author only, so nobody else is counting.
  */
 export const PostCard = memo(function PostCard({
   post,
@@ -37,14 +38,17 @@ export const PostCard = memo(function PostCard({
   onLike,
   onPlay,
   onMore,
+  onView,
   inviting = false,
 }: PostCardProps) {
   const reduce = useReducedMotion();
   const [bursts, setBursts] = useState<number[]>([]);
   const lastTap = useRef(0);
   const down = useRef<{ x: number; y: number } | null>(null);
+  const opening = useRef<number | undefined>(undefined);
   const { author, photo, caption, mine, likedByMe, likeCount } = post;
-  const ratio = Math.min(MAX_RATIO, Math.max(MIN_RATIO, photo.width / (photo.height || 1)));
+
+  useEffect(() => () => window.clearTimeout(opening.current), []);
 
   const pressPhoto = (event: PointerEvent<HTMLDivElement>) => {
     down.current = { x: event.clientX, y: event.clientY };
@@ -63,6 +67,8 @@ export const PostCard = memo(function PostCard({
     }
     const at = event.timeStamp;
     if (at - lastTap.current < DOUBLE_TAP_MS) {
+      // The second tap of a double tap: the first must not open the photo.
+      window.clearTimeout(opening.current);
       lastTap.current = 0;
       if (mine) return;
       setBursts((current) => [...current, at]);
@@ -70,10 +76,11 @@ export const PostCard = memo(function PostCard({
       return;
     }
     lastTap.current = at;
+    opening.current = window.setTimeout(() => onView(post), DOUBLE_TAP_MS);
   };
 
   return (
-    <article className="overflow-hidden rounded-[1.6rem] bg-card ring-1 ring-border">
+    <article className="on-paper overflow-hidden rounded-[0.9rem] bg-background card-shadow">
       <header className="flex items-center gap-3 px-3.5 py-3">
         <Avatar person={author} className="h-10 w-10 text-base ring-2 ring-primary/25 ring-offset-2 ring-offset-card" />
         <span className="min-w-0 flex-1">
@@ -81,12 +88,12 @@ export const PostCard = memo(function PostCard({
             {author.name}
             {mine && <span className="font-normal text-muted-foreground"> · You</span>}
           </span>
-          <span className="block truncate text-[0.72rem] text-muted-foreground">
+          <span className="block truncate text-[0.79rem] text-muted-foreground">
             {formatTimeAgo(post.createdAt, now)}
           </span>
         </span>
         <span
-          className="flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-1 text-[0.66rem] font-medium tabular-nums text-muted-foreground"
+          className="flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-1 text-[0.75rem] font-medium tabular-nums text-muted-foreground"
           title="Posts disappear a day after they're shared"
         >
           <Clock className="h-3 w-3" aria-hidden />
@@ -103,8 +110,9 @@ export const PostCard = memo(function PostCard({
       </header>
 
       <div
+        data-testid="post-photo"
         className="relative w-full touch-manipulation select-none overflow-hidden bg-muted"
-        style={{ aspectRatio: ratio }}
+        style={{ aspectRatio: POST_RATIO }}
         onPointerDown={pressPhoto}
         onPointerUp={tapPhoto}
         onPointerCancel={() => (down.current = null)}
@@ -116,6 +124,16 @@ export const PostCard = memo(function PostCard({
           loading="lazy"
           className="h-full w-full object-cover"
         />
+        <button
+          type="button"
+          onClick={() => onView(post)}
+          onPointerDown={(event) => event.stopPropagation()}
+          onPointerUp={(event) => event.stopPropagation()}
+          aria-label="View the full photo"
+          className="absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-white tap"
+        >
+          <Maximize2 className="h-4 w-4" aria-hidden />
+        </button>
         <AnimatePresence>
           {bursts.map((id) => (
             <motion.span
@@ -176,7 +194,7 @@ export const PostCard = memo(function PostCard({
               type="button"
               onClick={() => onPlay(post)}
               disabled={inviting}
-              className="ml-auto flex min-h-9 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-[0.78rem] font-semibold text-background transition-opacity disabled:opacity-50 tap"
+              className="ml-auto flex min-h-9 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-[0.85rem] font-semibold text-background transition-opacity disabled:opacity-50 tap"
             >
               <Gamepad2 className="h-4 w-4" aria-hidden />
               {inviting ? "Asking…" : `Play with ${firstName(author.name)}`}

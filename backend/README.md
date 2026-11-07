@@ -23,15 +23,8 @@ The frontend dev server (`npm run dev` in `frontend/`) proxies `/v1` to
 `http://localhost:8000`. Sign-in codes arrive in Mailpit (below). Sign up with
 any address at `@mitsgwl.ac.in`; the live check uses the local stand-in.
 
-Discover is empty until other students exist. For demo classmates (real
-accounts with processed photos, local and development only):
-
-```powershell
-.venv\Scripts\python -m app.cli seed dev --count 8   # dev-seed-1..8@mitsgwl.ac.in
-.venv\Scripts\python -m app.cli seed remove-dev      # deletes them and their photos
-```
-
-You can sign in as a demo student too: the code arrives in Mailpit.
+Discover and Campus are empty until other students exist. To try two-sided features,
+sign up a second account: the code arrives in Mailpit.
 
 | URL | What |
 |---|---|
@@ -60,10 +53,9 @@ starts this API itself through `scripts/serve_e2e.py` on its own database
 ```
 app/
   main.py            application factory (create_app), lifespan
-  cli.py             operator commands (colleges, plans, moderation, outbox, media, seed)
+  cli.py             operator commands (colleges, plans, moderation, outbox, media)
   worker.py          photo processing and outbox delivery as their own process
                      (MEDIA_WORKER / OUTBOX_WORKER=external)
-  dev_seed.py        demo students for local development (refused elsewhere)
   core/              config, logging, errors, middleware, dependencies
   db/                engine/session provider, models, base
   infra/             Redis, object storage, email, the outbox, external providers

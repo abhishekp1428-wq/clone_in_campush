@@ -48,7 +48,7 @@ export function LikesSheet({ mode, quota, onClose }: LikesSheetProps) {
             <button
               type="button"
               onClick={viewPlans}
-              className="min-h-12 rounded-full bg-foreground text-sm font-semibold text-background tap"
+              className="min-h-12 rounded-full bg-primary text-sm font-semibold text-ink tap"
             >
               View Crush+
             </button>
@@ -86,7 +86,7 @@ export function LikesSheet({ mode, quota, onClose }: LikesSheetProps) {
               </span>
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Only likes count. Passing and browsing never do.
+              A swap is a like. Passing and browsing never count.
             </p>
           </div>
         </div>

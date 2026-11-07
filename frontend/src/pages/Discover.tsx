@@ -64,9 +64,9 @@ export default function Discover() {
   const introDone = intro !== "playing";
   const topCard = useRef<SwipeCardHandle>(null);
 
-  // Likes on their way to the server: a refill mustn't bring those people back.
+  // Likes on their way to the server: their profile can't be decided on again.
   const [inFlight, setInFlight] = useState<ReadonlySet<ProfileId>>(() => new Set());
-  const deck = useDiscoverDeck(preferences, inFlight);
+  const deck = useDiscoverDeck(preferences);
   // The server decides every like; this only saves a pointless request.
   // null remaining is an unlimited plan, which is never out.
   const outOfLikes = likeQuota?.remaining != null && likeQuota.remaining <= 0;
@@ -265,7 +265,7 @@ export default function Discover() {
               <button
                 type="button"
                 onClick={deck.retry}
-                className="min-h-12 rounded-full bg-foreground px-8 text-sm font-semibold text-background tap"
+                className="min-h-12 rounded-full bg-primary px-8 text-sm font-semibold text-ink tap"
               >
                 Try again
               </button>

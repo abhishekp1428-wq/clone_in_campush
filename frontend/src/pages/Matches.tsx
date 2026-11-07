@@ -218,7 +218,7 @@ export default function Matches() {
                 aria-expanded={pastOpen}
                 className="flex min-h-11 w-full items-center justify-between text-left"
               >
-                <span className="text-[0.7rem] font-semibold uppercase tracking-wider text-muted-foreground">
+                <span className="text-[0.77rem] font-semibold uppercase tracking-wider text-muted-foreground">
                   Past matches · {sections.past.length}
                 </span>
                 <ChevronDown
@@ -342,9 +342,9 @@ function topSentence(
 function Section({ title, count, children }: { title: string; count: number; children: ReactNode }) {
   return (
     <section className="mt-7">
-      <h2 className="mb-3 flex items-center gap-2 text-[0.7rem] font-semibold uppercase tracking-wider text-muted-foreground">
+      <h2 className="font-shout mb-3 flex items-center gap-2 text-[1.3rem] uppercase leading-none text-marigold">
         {title}
-        <span className="rounded-full bg-muted px-1.5 py-px text-[0.62rem] text-foreground/60">
+        <span className="rounded-full bg-muted px-1.5 py-px text-[0.75rem] text-foreground/60">
           {count}
         </span>
       </h2>
@@ -368,24 +368,23 @@ function NewMatchCard({
       type="button"
       onClick={() => onOpen(duo)}
       aria-label={`${profile.name}, ${profile.age}. ${insight} Open Duo`}
-      className="relative block h-52 w-40 overflow-hidden rounded-[1.4rem] text-left card-shadow ring-1 ring-black/5 tap"
+      className="on-paper relative flex h-60 w-40 -rotate-1 flex-col overflow-hidden rounded-[0.7rem] bg-background p-1.5 text-left card-shadow tap even:rotate-1"
     >
-      <Photo src={profile.photos[0]} alt="" frameClassName="absolute inset-0" />
-      <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+      <Photo src={profile.photos[0]} alt="" frameClassName="min-h-0 w-full flex-1 rounded-[0.45rem]" />
       {isNew && (
-        <span className="absolute left-2.5 top-2.5 rounded-full bg-primary-strong px-2 py-0.5 text-[0.6rem] font-bold uppercase tracking-wider text-primary-foreground">
+        <span className="absolute left-2.5 top-2.5 rounded-full bg-primary-strong px-2 py-0.5 text-[0.75rem] font-bold uppercase tracking-wider text-primary-foreground">
           New
         </span>
       )}
-      <span className="absolute inset-x-0 bottom-0 p-3 text-white">
+      <span className="block shrink-0 px-1.5 pb-1.5 pt-2">
         <span className="flex items-baseline gap-1">
-          <span className="truncate font-display text-lg leading-tight">{profile.name},</span>
-          <span className="text-sm text-white/90">{profile.age}</span>
+          <span className="truncate font-display text-[1.2rem] leading-tight">{profile.name}</span>
+          <span className="text-[1rem] font-semibold">{profile.age}</span>
         </span>
-        <span className="mt-0.5 line-clamp-2 block text-[0.7rem] leading-snug text-white/80">
+        <span className="mt-0.5 line-clamp-1 block text-[0.85rem] leading-snug text-muted-foreground">
           {insight}
         </span>
-        <span className="mt-2 inline-flex items-center gap-1 text-[0.72rem] font-semibold">
+        <span className="mt-1 inline-flex items-center gap-1 text-[0.9rem] font-semibold text-primary-ink">
           Open Duo <ArrowRight className="h-3.5 w-3.5" aria-hidden />
         </span>
       </span>
@@ -420,11 +419,11 @@ function ActiveDuoCard({
       />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
-          <span className="truncate font-display text-[1.08rem] leading-tight">
+          <span className="truncate font-title text-[1.08rem] leading-tight">
             {profile.name} &amp; You
           </span>
           {summary.flag && !duo.muted && (
-            <span className="shrink-0 rounded-full bg-primary-strong px-2 py-0.5 text-[0.6rem] font-bold text-primary-foreground">
+            <span className="shrink-0 rounded-full bg-primary-strong px-2 py-0.5 text-[0.75rem] font-bold text-primary-foreground">
               {summary.text}
             </span>
           )}
@@ -466,7 +465,7 @@ function ConversationRow({
           </span>
           {profile.verified && <Verified size={13} />}
           {last && (
-            <span className="ml-auto shrink-0 text-[0.7rem] text-muted-foreground">
+            <span className="ml-auto shrink-0 text-[0.77rem] text-muted-foreground">
               {formatListTime(last.time)}
             </span>
           )}

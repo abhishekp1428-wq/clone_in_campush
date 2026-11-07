@@ -74,11 +74,13 @@ describe("per-student storage", () => {
     saveAppState(ALICE, initialAppState());
     saveAppState(BOB, initialAppState());
     writeStoredJson(STORAGE_KEYS.confessions, []);
+    writeStoredJson(userScopedKey(STORAGE_KEYS.seenStories, ALICE), { post: 1 });
 
     removeAllStudentData();
 
     expect(readStoredJson(userScopedKey(STORAGE_KEYS.appState, ALICE))).toBeUndefined();
     expect(readStoredJson(userScopedKey(STORAGE_KEYS.appState, BOB))).toBeUndefined();
+    expect(readStoredJson(userScopedKey(STORAGE_KEYS.seenStories, ALICE))).toBeUndefined();
     expect(readStoredJson(STORAGE_KEYS.confessions)).toEqual([]);
   });
 });

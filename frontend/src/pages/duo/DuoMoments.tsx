@@ -34,8 +34,8 @@ export default function DuoMoments() {
           <ArrowLeft className="h-[1.1rem] w-[1.1rem]" />
         </button>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate font-display text-[1.2rem] leading-tight">Your moments</h1>
-          <p className="truncate text-[0.72rem] text-muted-foreground">
+          <h1 className="truncate font-title text-[1.2rem] leading-tight">Your moments</h1>
+          <p className="truncate text-[0.79rem] text-muted-foreground">
             {partner.name} &amp; {me.name} · since {formatShortDate(duo.createdAt)}
           </p>
         </div>
@@ -54,7 +54,7 @@ export default function DuoMoments() {
             <button
               type="button"
               onClick={() => navigate(duoRoomPath(duo.id, "games"), { state: CAN_GO_BACK })}
-              className="mt-6 min-h-12 rounded-full bg-foreground px-6 text-sm font-semibold text-background tap"
+              className="mt-6 min-h-12 rounded-full bg-primary px-6 text-sm font-semibold text-ink tap"
             >
               Play something
             </button>

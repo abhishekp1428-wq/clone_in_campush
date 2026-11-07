@@ -78,17 +78,17 @@ export function SongSwap({ duo, partner, me, presence, live, onClose }: Activity
                 initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ ...SPRING.soft, delay }}
-                className="flex items-center gap-3 rounded-[1.4rem] bg-white p-3 text-foreground shadow-xl"
+                className="flex items-center gap-3 rounded-[1.4rem] bg-paper p-3 text-ink shadow-xl"
               >
                 <span className="h-16 w-16 shrink-0 overflow-hidden rounded-xl">
                   <TrackArt art={track.art} rounded="rounded-xl" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1.5 text-[0.66rem] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <span className="flex items-center gap-1.5 text-[0.75rem] font-semibold uppercase tracking-wider text-muted-foreground">
                     <Portrait src={photo} label={label} size={16} className="ring-0" />
                     {label}
                   </span>
-                  <span className="mt-0.5 block truncate font-display text-[1.15rem]">{track.title}</span>
+                  <span className="mt-0.5 block truncate font-title text-[1.15rem]">{track.title}</span>
                   <span className="block truncate text-xs text-muted-foreground">{track.artist}</span>
                 </span>
               </motion.div>
@@ -102,7 +102,7 @@ export function SongSwap({ duo, partner, me, presence, live, onClose }: Activity
           <button
             type="button"
             onClick={playTheirs}
-            className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-white text-sm font-semibold text-foreground tap"
+            className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-paper text-sm font-semibold text-ink tap"
           >
             <Play className="h-4 w-4" aria-hidden /> Play what they picked
           </button>
@@ -169,14 +169,14 @@ export function SongSwap({ duo, partner, me, presence, live, onClose }: Activity
               onClick={() => setPicked(track.id)}
               className={cn(
                 "w-full rounded-2xl p-2 text-left transition-colors",
-                picked === track.id ? "bg-white text-foreground shadow-xl" : "bg-white/8 hover:bg-white/12",
+                picked === track.id ? "bg-paper text-ink shadow-xl" : "bg-white/8 hover:bg-white/12",
               )}
             >
               <span className="block aspect-square w-full overflow-hidden rounded-xl">
                 <TrackArt art={track.art} rounded="rounded-xl" />
               </span>
               <span className="mt-1.5 block truncate text-[0.82rem] font-semibold">{track.title}</span>
-              <span className="block truncate text-[0.7rem] opacity-70">{track.artist}</span>
+              <span className="block truncate text-[0.77rem] opacity-70">{track.artist}</span>
             </button>
           </motion.li>
         ))}
@@ -190,7 +190,7 @@ export function SongSwap({ duo, partner, me, presence, live, onClose }: Activity
             answer("pick", { type: "track", trackId: picked }).catch(() => undefined);
           }}
           disabled={!picked || busy}
-          className="flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-semibold text-foreground transition disabled:bg-white/20 disabled:text-white/50 tap"
+          className="flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-paper text-sm font-semibold text-ink transition disabled:bg-white/20 disabled:text-white/50 tap"
         >
           Send it <ArrowRight className="h-4 w-4" aria-hidden />
         </button>

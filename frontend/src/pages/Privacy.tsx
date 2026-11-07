@@ -49,7 +49,8 @@ export default function Privacy() {
         </p>
         <p>
           What stays only in this browser is small and about this device alone: your choice of
-          theme, whether subtitles are on, and which rooms you have opened. Clearing this
+          theme, whether subtitles are on, which rooms you have opened, and which Campus stories
+          you have watched. Clearing this
           browser's site data forgets those and nothing else.
         </p>
       </DocSection>
@@ -76,7 +77,7 @@ export default function Privacy() {
           for. Your birthday only ever shows as your age.
         </p>
         <p>
-          On Confessions, only your @username appears, and it doesn't open your profile. Inside a
+          On Confessions, other students see neither your name nor your username. We keep who wrote each confession so you can delete your own and so moderators can act on a report. Inside a
           Duo, everything stays between the two of you.
         </p>
       </DocSection>

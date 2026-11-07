@@ -12,7 +12,7 @@ interface DobFieldsProps {
 }
 
 const FIELD_CLASS =
-  "w-full rounded-2xl border border-border bg-card px-2 py-4 text-center text-lg outline-none transition focus:border-foreground";
+  "field-paper w-full rounded-[0.9rem] border-2 px-2 py-4 text-center text-lg font-semibold outline-none transition focus:border-foreground";
 
 // Polished day / month / year entry with auto-advance between fields.
 export function DobFields({ value, onChange }: DobFieldsProps) {

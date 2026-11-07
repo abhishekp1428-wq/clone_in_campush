@@ -60,7 +60,7 @@ export function MessageActionsSheet({
             <button
               type="button"
               onClick={() => setConfirming(true)}
-              className="flex min-h-12 w-full items-center gap-3 rounded-2xl bg-card px-4 text-left text-sm font-medium text-rose-600 ring-1 ring-border transition-colors hover:bg-muted"
+              className="flex min-h-12 w-full items-center gap-3 rounded-2xl bg-card px-4 text-left text-sm font-medium text-destructive ring-1 ring-border transition-colors hover:bg-muted"
             >
               <Trash2 className="h-4 w-4 shrink-0" aria-hidden />
               Delete
@@ -84,7 +84,7 @@ export function MessageActionsSheet({
                   onDeleteForEveryone(message);
                   close();
                 }}
-                className="min-h-12 w-full rounded-full bg-rose-500 text-sm font-semibold text-white tap"
+                className="min-h-12 w-full rounded-full bg-destructive text-sm font-semibold text-white tap"
               >
                 Delete for everyone
               </button>

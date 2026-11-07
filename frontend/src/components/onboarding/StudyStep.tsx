@@ -66,7 +66,7 @@ export function StudyStep({ data, onPatch }: StudyStepProps) {
         index={0}
         hint={
           // The college the server verified for this student; it isn't an answer.
-          <span className="inline-flex items-center gap-1 text-emerald-700">
+          <span className="inline-flex items-center gap-1 text-success">
             <BadgeCheck className="h-3.5 w-3.5" aria-hidden /> Verified
           </span>
         }

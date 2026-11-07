@@ -19,19 +19,19 @@ export function TextField({
 }: TextFieldProps) {
   return (
     <label className="block">
-      <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+      <span className="font-title text-[1rem] text-foreground">
         {label}
       </span>
       <span
         className={cn(
-          "mt-1.5 flex items-center gap-2.5 rounded-2xl border border-border bg-card px-4 py-3.5 transition focus-within:border-foreground/40 focus-within:ring-2 focus-within:ring-foreground/10",
+          "field-paper mt-1.5 flex min-h-14 items-center gap-2.5 rounded-[0.9rem] px-4 transition-shadow focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2 focus-within:ring-offset-background",
           className,
         )}
       >
-        {Icon && <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />}
+        {Icon && <Icon className="h-5 w-5 shrink-0 text-ink/70" />}
         <input
           {...inputProps}
-          className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground/60"
+          className="min-w-0 flex-1 bg-transparent text-[1.1rem] font-medium outline-none"
         />
         {right}
       </span>

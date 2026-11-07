@@ -264,9 +264,9 @@ export function OtpStep({ challenge: initialChallenge, onVerified, onChangeEmail
             onKeyDown={(e) => handleKeyDown(i, e)}
             onPaste={handlePaste}
             className={cn(
-              "h-14 min-w-0 flex-1 rounded-2xl border bg-card text-center font-display text-2xl outline-none transition-all duration-200",
+              "field-paper h-16 min-w-0 flex-1 rounded-[0.8rem] border-2 text-center font-shout text-[2.1rem] outline-none transition-all duration-200",
               (status === "wrong" || status === "failed") && "border-destructive",
-              status === "success" && "border-emerald-400 bg-emerald-500/10",
+              status === "success" && "border-success bg-success/10",
               (status === "expired" || status === "locked") && "opacity-60",
               digit && status !== "wrong" && status !== "success" && "border-foreground/30",
               "focus:border-foreground/50 focus:ring-2 focus:ring-foreground/10 disabled:cursor-not-allowed",
@@ -330,7 +330,7 @@ export function OtpStep({ challenge: initialChallenge, onVerified, onChangeEmail
               initial={{ opacity: 0, scale: reduce ? 1 : 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0 }}
-              className="flex origin-left items-center gap-2 font-semibold text-emerald-700"
+              className="flex origin-left items-center gap-2 font-semibold text-success"
             >
               <CheckCircle2 className="h-4 w-4" aria-hidden /> Verified
             </motion.p>

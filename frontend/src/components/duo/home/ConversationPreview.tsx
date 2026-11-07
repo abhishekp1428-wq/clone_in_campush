@@ -34,7 +34,7 @@ export function ConversationPreview({
               <span className={cn("truncate text-sm", unread > 0 ? "font-semibold" : "font-medium")}>
                 {partner.name}
               </span>
-              <span className="ml-auto shrink-0 text-[0.68rem] text-muted-foreground">
+              <span className="ml-auto shrink-0 text-[0.75rem] text-muted-foreground">
                 {formatListTime(last.time)}
               </span>
             </span>
@@ -48,7 +48,7 @@ export function ConversationPreview({
                 {typing ? "typing…" : `${last.from === "me" ? "You: " : ""}${last.text}`}
               </span>
               {unread > 0 && (
-                <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary-strong px-1.5 text-[0.62rem] font-bold text-primary-foreground">
+                <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary-strong px-1.5 text-[0.75rem] font-bold text-primary-foreground">
                   {unread}
                 </span>
               )}
@@ -69,7 +69,7 @@ export function ConversationPreview({
         </span>
       )}
       {duo.starter && (
-        <span className="mt-3 flex items-center gap-2 rounded-xl bg-accent px-3 py-2 text-[0.78rem] text-plum">
+        <span className="mt-3 flex items-center gap-2 rounded-xl bg-accent px-3 py-2 text-[0.85rem] text-plum">
           <Sparkles className="h-3.5 w-3.5 shrink-0 text-gold" aria-hidden />
           <span className="min-w-0 flex-1 truncate">{duo.starter.context}</span>
         </span>

@@ -106,7 +106,7 @@ export function ReportFlow({ name, onSubmit, onBlock, onDone }: ReportFlowProps)
               onClick={() => void send()}
               disabled={sending}
               aria-busy={sending}
-              className="min-h-12 flex-1 rounded-full bg-foreground text-sm font-semibold text-background tap disabled:opacity-60"
+              className="min-h-12 flex-1 rounded-full bg-primary text-sm font-semibold text-ink tap disabled:opacity-60"
             >
               {sending ? "Sending…" : "Send report"}
             </button>
@@ -120,10 +120,10 @@ export function ReportFlow({ name, onSubmit, onBlock, onDone }: ReportFlowProps)
       )}
       {step === "sent" && (
         <div className="text-center">
-          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/12 text-emerald-600">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-success/12 text-success">
             <ShieldCheck className="h-6 w-6" aria-hidden />
           </span>
-          <p className="mt-3 font-display text-xl">Thanks for telling us.</p>
+          <p className="mt-3 font-title text-xl">Thanks for telling us.</p>
           <p className="mx-auto mt-1.5 max-w-xs text-sm text-muted-foreground">
             Our team will look into it. You won't see {name} in Discover again.
           </p>
@@ -132,7 +132,7 @@ export function ReportFlow({ name, onSubmit, onBlock, onDone }: ReportFlowProps)
               <button
                 type="button"
                 onClick={onBlock}
-                className="min-h-12 rounded-full text-sm font-semibold text-rose-600 ring-1 ring-rose-200 transition hover:bg-rose-50"
+                className="min-h-12 rounded-full text-sm font-semibold text-destructive ring-1 ring-destructive transition hover:bg-destructive"
               >
                 Also block {name}
               </button>
@@ -140,7 +140,7 @@ export function ReportFlow({ name, onSubmit, onBlock, onDone }: ReportFlowProps)
             <button
               type="button"
               onClick={onDone}
-              className="min-h-12 rounded-full bg-foreground text-sm font-semibold text-background tap"
+              className="min-h-12 rounded-full bg-primary text-sm font-semibold text-ink tap"
             >
               Done
             </button>
@@ -180,7 +180,7 @@ export function Confirm({
       aria-labelledby="confirm-title"
       aria-describedby="confirm-body"
     >
-      <p id="confirm-title" className="font-display text-xl leading-tight">
+      <p id="confirm-title" className="font-title text-xl leading-tight">
         {title}
       </p>
       <p id="confirm-body" className="mt-2 text-sm text-muted-foreground">
@@ -193,7 +193,7 @@ export function Confirm({
           className={cn(
             "min-h-12 rounded-full text-sm font-semibold transition",
             destructive
-              ? "bg-rose-600 text-white hover:bg-rose-700"
+              ? "bg-destructive text-ink"
               : "bg-foreground text-background",
           )}
         >

@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import type { Movie, MovieScene } from "@/types";
 
-/** The demo screening draws at half the phone's refresh rate: it's a mood, not a game. */
+/** The screening draws at half the phone's refresh rate: it's a mood, not a game. */
 const FPS = 30;
 
 type Draw = (ctx: CanvasRenderingContext2D, w: number, h: number, t: number) => void;
@@ -250,7 +250,7 @@ export function Screening({
       ref={canvasRef}
       className={cn("block h-full w-full", className)}
       role="img"
-      aria-label={`${movie.title}: a demo screening`}
+      aria-label={`${movie.title}: a screening`}
     />
   );
 }

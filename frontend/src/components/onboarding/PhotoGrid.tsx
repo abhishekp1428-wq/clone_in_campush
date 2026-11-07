@@ -63,7 +63,7 @@ let uploadCount = 0;
 const nextKey = () => `upload-${++uploadCount}`;
 
 const MOVE_BUTTON =
-  "flex h-7 w-7 items-center justify-center rounded-full bg-black/50 text-[0.7rem] text-white";
+  "flex h-7 w-7 items-center justify-center rounded-full bg-black/50 text-[0.77rem] text-white";
 
 // Photos for a profile: upload from the device, remove, reorder. The first
 // photo is always the main profile photo. Each upload goes to the server and
@@ -178,13 +178,13 @@ export function PhotoGrid({ photos, onChange, onBusyChange, className }: PhotoGr
               className="relative aspect-[3/4] overflow-hidden rounded-xl bg-muted ring-1 ring-border"
             >
               <SafeImage src={photo.url} alt={`Photo ${i + 1}`} className="h-full w-full object-cover" />
-              {/* A cream veil lifts off, like a print developing. */}
+              {/* A paper veil lifts off, like a print developing. */}
               <span
                 aria-hidden
-                className="pointer-events-none absolute inset-0 animate-develop bg-[hsl(36_60%_97%)]"
+                className="pointer-events-none absolute inset-0 animate-develop bg-paper"
               />
               {i === 0 && (
-                <span className="absolute left-1 top-1 rounded-full bg-foreground/85 px-2 py-0.5 text-[0.6rem] font-semibold text-background">
+                <span className="absolute left-1 top-1 rounded-full bg-ink/85 text-paper px-2 py-0.5 text-[0.75rem] font-semibold text-background">
                   Main
                 </span>
               )}
@@ -241,13 +241,13 @@ export function PhotoGrid({ photos, onChange, onBusyChange, className }: PhotoGr
                 transition={SPRING.card}
                 className="relative flex aspect-[3/4] flex-col items-center justify-center gap-2 rounded-xl bg-muted px-2 text-center ring-1 ring-border"
               >
-                <span className="text-[0.68rem] font-medium text-muted-foreground">
+                <span className="text-[0.75rem] font-medium text-muted-foreground">
                   Didn't finish
                 </span>
                 <button
                   type="button"
                   onClick={() => void retry(item.key, item.assetId)}
-                  className="inline-flex min-h-8 items-center gap-1 rounded-full bg-foreground px-3 text-[0.7rem] font-semibold text-background"
+                  className="inline-flex min-h-8 items-center gap-1 rounded-full bg-foreground px-3 text-[0.77rem] font-semibold text-background"
                 >
                   <RotateCcw className="h-3 w-3" aria-hidden />
                   Retry
@@ -275,7 +275,7 @@ export function PhotoGrid({ photos, onChange, onBusyChange, className }: PhotoGr
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-foreground text-background shadow-sm transition-transform duration-300 group-hover:scale-105">
               <ImagePlus className="h-[1.1rem] w-[1.1rem]" aria-hidden />
             </span>
-            <span className="text-[0.72rem] font-semibold text-foreground/80">Upload</span>
+            <span className="text-[0.79rem] font-semibold text-foreground/80">Upload</span>
           </motion.button>
         )}
       </div>

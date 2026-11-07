@@ -133,7 +133,7 @@ export default function DuoLayout() {
         <Link
           to={ROUTES.matches}
           replace
-          className="mt-6 flex min-h-12 items-center rounded-full bg-foreground px-6 text-sm font-semibold text-background"
+          className="mt-6 flex min-h-12 items-center rounded-full bg-primary px-6 text-sm font-semibold text-ink"
         >
           Back to Matches
         </Link>

@@ -22,16 +22,13 @@ export interface DiscoverDeck {
 /**
  * Discover's deck, from the server: who is in it and in what order is decided
  * there. The deck keeps a few cards and fetches the next page before it runs
- * out; decisions made meanwhile drop out server-side, so a page never repeats
- * anyone. New preferences start it over.
+ * out. New preferences start it over.
  *
- * `hidden` are people whose like is still on its way to the server: a refill
- * mustn't bring them back before the server has it.
+ * A page can be answered before the server has a decision made meanwhile, even
+ * one that has since finished: whoever left the deck stays out of it until
+ * they're put back.
  */
-export function useDiscoverDeck(
-  preferences: DiscoveryPreferences,
-  hidden: ReadonlySet<ProfileId>,
-): DiscoverDeck {
+export function useDiscoverDeck(preferences: DiscoveryPreferences): DiscoverDeck {
   const [status, setStatus] = useState<DiscoverDeck["status"]>("loading");
   const [cards, setCards] = useState<DiscoveryCard[]>([]);
   const [emptyReason, setEmptyReason] = useState<DeckEmptyReason | null>(null);
@@ -48,10 +45,7 @@ export function useDiscoverDeck(
   useEffect(() => {
     cardsRef.current = cards;
   }, [cards]);
-  const hiddenRef = useRef(hidden);
-  useEffect(() => {
-    hiddenRef.current = hidden;
-  }, [hidden]);
+  const decided = useRef(new Set<ProfileId>());
 
   const fetchPage = useCallback(async (from: string | null): Promise<void> => {
     const mine = generation.current;
@@ -61,7 +55,7 @@ export function useDiscoverDeck(
       if (mine !== generation.current) return;
       const held = new Set(cardsRef.current.map((card) => card.profile.id));
       const fresh = page.cards.filter(
-        (card) => !held.has(card.profile.id) && !hiddenRef.current.has(card.profile.id),
+        (card) => !held.has(card.profile.id) && !decided.current.has(card.profile.id),
       );
       cursor.current = page.nextCursor;
       if (from === null) shownThisSweep.current = 0;
@@ -114,12 +108,14 @@ export function useDiscoverDeck(
   }, [cards.length, status, emptyReason, pages, fetchPage]);
 
   const remove = useCallback((id: ProfileId) => {
+    decided.current.add(id);
     const removed = cardsRef.current.find((card) => card.profile.id === id);
     setCards((current) => current.filter((card) => card.profile.id !== id));
     return removed;
   }, []);
 
   const putFront = useCallback((card: DiscoveryCard) => {
+    decided.current.delete(card.profile.id);
     setEmptyReason(null);
     setCards((current) => [card, ...current.filter((c) => c.profile.id !== card.profile.id)]);
   }, []);

@@ -9,7 +9,7 @@ import type { DuoParticipant, DuoPresence } from "@/types";
 import { HERO_AVATAR_SIZE, HERO_LINE, HERO_TOP } from "../duoHeaderGeometry";
 
 const PRESENCE_DOT: Readonly<Record<DuoPresence["state"], string>> = {
-  online: "bg-emerald-500",
+  online: "bg-success",
   in_activity: "bg-gold",
   away: "bg-muted-foreground/50",
   offline: "bg-muted-foreground/30",
@@ -70,7 +70,7 @@ export function DuoHero({ partner, me, signals, presence, arrived, onViewProfile
         {portrait(me, 1)}
       </div>
 
-      <p className="mt-2.5 flex items-center gap-1.5 text-[0.72rem] text-muted-foreground" aria-live="polite">
+      <p className="mt-2.5 flex items-center gap-1.5 text-[0.79rem] text-muted-foreground" aria-live="polite">
         <span className={cn("h-1.5 w-1.5 rounded-full", PRESENCE_DOT[presence.state])} aria-hidden />
         {presenceLine(presence, partner.name)}
       </p>
@@ -88,7 +88,7 @@ export function DuoHero({ partner, me, signals, presence, arrived, onViewProfile
               initial={arrived ? false : { opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.3 + i * 0.06, duration: 0.35 }}
-              className="rounded-full bg-gradient-to-br from-primary/12 to-gold/15 px-3 py-1.5 text-[0.78rem] font-medium text-foreground/85"
+              className="rounded-full bg-primary/15 px-3 py-1.5 text-[0.85rem] font-medium text-foreground/85"
             >
               {chip}
             </motion.li>

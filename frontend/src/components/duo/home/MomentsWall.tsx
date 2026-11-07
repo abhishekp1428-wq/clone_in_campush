@@ -69,7 +69,7 @@ export function MomentsWall({
               key={fresh}
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
-              className="ml-2 rounded-full bg-primary/12 px-2 py-0.5 text-[0.7rem] font-semibold text-primary-ink"
+              className="ml-2 rounded-full bg-primary/12 px-2 py-0.5 text-[0.77rem] font-semibold text-primary-ink"
             >
               +{fresh}
             </motion.span>

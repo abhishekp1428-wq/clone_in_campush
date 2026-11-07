@@ -76,7 +76,7 @@ export function ChoiceCard({
       <span
         className={cn(
           "ml-3 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-colors duration-200",
-          selected ? "border-background bg-white text-foreground" : "border-border",
+          selected ? "border-background bg-paper text-ink" : "border-border",
         )}
       >
         <AnimatePresence initial={false}>
@@ -132,10 +132,10 @@ export function MultiChip({ label, selected, onClick, className }: MultiChipProp
 export function FieldLabel({ children, hint }: { children: ReactNode; hint?: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <span className="text-[0.66rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+      <span className="text-[0.75rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
         {children}
       </span>
-      {hint && <span className="text-[0.7rem] text-muted-foreground">{hint}</span>}
+      {hint && <span className="text-[0.77rem] text-muted-foreground">{hint}</span>}
     </div>
   );
 }

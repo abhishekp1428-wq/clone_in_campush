@@ -42,13 +42,13 @@ function Toggle({ on, onChange, label }: ToggleProps) {
       aria-label={label}
       onClick={() => onChange(!on)}
       className={cn(
-        "relative h-6 w-11 rounded-full transition-colors",
-        on ? "bg-primary" : "bg-muted",
+        "relative h-7 w-12 rounded-full transition-colors duration-200",
+        on ? "bg-primary" : "bg-input",
       )}
     >
       <span
         className={cn(
-          "absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-200",
+          "absolute left-0.5 top-0.5 h-6 w-6 rounded-full bg-paper shadow transition-transform duration-200",
           on ? "translate-x-5" : "translate-x-0",
         )}
       />
@@ -57,7 +57,7 @@ function Toggle({ on, onChange, label }: ToggleProps) {
 }
 
 const ROW_CLASS =
-  "flex min-h-14 w-full items-center gap-3 border-b border-border px-4 py-3 text-left last:border-0";
+  "flex min-h-14 w-full items-center gap-3 border-t border-border py-3 text-left";
 
 interface RowProps {
   icon: LucideIcon;
@@ -92,10 +92,10 @@ function Row({ icon: Icon, label, sub, right, onClick }: RowProps) {
 function Card({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (
     <div className="mt-5">
-      <h2 className="mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+      <h2 className="font-shout mb-1.5 text-[1.3rem] uppercase leading-none text-marigold">
         {title}
       </h2>
-      <div className="overflow-hidden rounded-2xl bg-card ring-1 ring-border">{children}</div>
+      <div className="border-b border-border">{children}</div>
       {note && <p className="mt-2 px-1 text-xs leading-relaxed text-muted-foreground">{note}</p>}
     </div>
   );
@@ -265,7 +265,7 @@ export default function Settings() {
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <h1 className="font-display text-lg">Settings</h1>
+        <h1 className="font-title text-lg">Settings</h1>
       </div>
 
       <div className="mx-auto max-w-md px-4 py-4">
@@ -424,12 +424,12 @@ export default function Settings() {
           Your profile, matches and Duos stay with your account. Log back in with your college email.
         </p>
 
-        <p className="mt-8 text-center text-[0.7rem] text-muted-foreground">
+        <p className="mt-8 text-center text-[0.77rem] text-muted-foreground">
           Campus Crush · Made with care ✦
         </p>
 
         {/* This device's own data: kept deliberately quiet, and each asks first. */}
-        <div className="mt-3 text-center text-[0.7rem] text-muted-foreground">
+        <div className="mt-3 text-center text-[0.77rem] text-muted-foreground">
           {confirm === null ? (
             <p className="flex flex-wrap items-center justify-center gap-x-3">
               <span>This device:</span>

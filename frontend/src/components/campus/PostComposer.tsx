@@ -1,15 +1,17 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { Clock, ImagePlus, Loader2, RefreshCw } from "lucide-react";
+import { Clock, Crop, ImagePlus, Loader2, RefreshCw } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ChangeEvent } from "react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { InlineError } from "@/components/ui/Feedback";
 import { CAPTION_MAX, cleanCaption } from "@/lib/campus";
-import { PhotoPrepError, preparePhoto } from "@/lib/image";
+import { POST_RATIO, type CropRect } from "@/lib/crop";
+import { cropPhoto, PhotoPrepError, preparePhoto } from "@/lib/image";
 import { SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { campusService, mediaService, type CampusPost } from "@/services";
 import { describeError } from "@/services/api";
 import { PhotoUploadError } from "@/services/media/MediaService";
+import { PhotoCropper } from "./PhotoCropper";
 
 /** Where the photo is: being sent and checked, ready to post, or refused. */
 type Photo =
@@ -46,12 +48,19 @@ interface PostComposerProps {
  * A new post: one photo and a line about it. The photo uploads and is checked
  * the moment it's picked, so it's usually ready by the time the caption is
  * written. Everyone on campus sees it for a day; then it's gone.
+ *
+ * The preview is the feed's shape, so what's shown here is what's posted, and
+ * Crop chooses what that is. A crop replaces the upload: the crop is what gets
+ * checked and stored, and the first upload is discarded.
  */
 export function PostComposer({ open, onClose, onPosted }: PostComposerProps) {
   const [photo, setPhoto] = useState<Photo>({ state: "none" });
   const [caption, setCaption] = useState("");
   const [posting, setPosting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [cropping, setCropping] = useState(false);
+  // The photo as picked: cropping again starts from all of it.
+  const picked = useRef<Blob | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const abort = useRef<AbortController | null>(null);
   const captionId = useId();
@@ -72,6 +81,7 @@ export function PostComposer({ open, onClose, onPosted }: PostComposerProps) {
 
   const reset = () => {
     discardUpload(photo);
+    picked.current = null;
     setPhoto({ state: "none" });
     setCaption("");
     setProblem(null);
@@ -79,21 +89,24 @@ export function PostComposer({ open, onClose, onPosted }: PostComposerProps) {
 
   const close = () => {
     if (posting) return;
+    // Escape over the cropper means leave the cropper, not the post.
+    if (cropping) {
+      setCropping(false);
+      return;
+    }
     reset();
     onClose();
   };
 
-  const pick = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
+  /** Uploads whatever `prepare` makes, in place of any earlier upload. */
+  const send = async (prepare: () => Promise<Blob>) => {
     discardUpload(photo);
     setProblem(null);
     const controller = new AbortController();
     abort.current = controller;
     let shown: string | null = null;
     try {
-      const prepared = await preparePhoto(file);
+      const prepared = await prepare();
       shown = URL.createObjectURL(prepared);
       setPhoto({ state: "working", preview: shown });
       const uploaded = await mediaService.upload(prepared, controller.signal, "campus_post");
@@ -106,6 +119,23 @@ export function PostComposer({ open, onClose, onPosted }: PostComposerProps) {
     }
   };
 
+  const pick = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    await send(async () => {
+      const prepared = await preparePhoto(file);
+      picked.current = prepared;
+      return prepared;
+    });
+  };
+
+  const applyCrop = async (crop: CropRect) => {
+    setCropping(false);
+    const whole = picked.current;
+    if (whole) await send(() => cropPhoto(whole, crop));
+  };
+
   const share = async () => {
     if (photo.state !== "ready" || over) return;
     setPosting(true);
@@ -113,6 +143,7 @@ export function PostComposer({ open, onClose, onPosted }: PostComposerProps) {
     try {
       const post = await campusService.post(photo.assetId, cleanCaption(caption));
       // Posted: the photo belongs to the post now, so nothing to discard.
+      picked.current = null;
       setPhoto({ state: "none" });
       setCaption("");
       onPosted(post);
@@ -127,6 +158,7 @@ export function PostComposer({ open, onClose, onPosted }: PostComposerProps) {
   const chooser = () => inputRef.current?.click();
 
   return (
+    <>
     <BottomSheet
       open={open}
       onClose={close}
@@ -136,7 +168,7 @@ export function PostComposer({ open, onClose, onPosted }: PostComposerProps) {
           type="button"
           onClick={() => void share()}
           disabled={photo.state !== "ready" || posting || over}
-          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground text-sm font-semibold text-background transition-opacity disabled:opacity-40 tap"
+          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-semibold text-ink transition-opacity disabled:opacity-40 tap"
         >
           {posting ? (
             "Sharing…"
@@ -169,13 +201,14 @@ export function PostComposer({ open, onClose, onPosted }: PostComposerProps) {
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.97 }}
             transition={SPRING.soft}
-            className="relative overflow-hidden rounded-2xl bg-muted"
+            className="relative mx-auto h-app-52 max-w-full overflow-hidden rounded-2xl bg-muted"
+            style={{ aspectRatio: POST_RATIO }}
           >
             <img
               src={preview}
               alt="The photo you're about to post"
               className={cn(
-                "max-h-[42vh] w-full object-cover transition-[filter,opacity] duration-300",
+                "h-full w-full object-cover transition-[filter,opacity] duration-300",
                 photo.state === "working" && "opacity-80 saturate-50",
               )}
             />
@@ -188,14 +221,24 @@ export function PostComposer({ open, onClose, onPosted }: PostComposerProps) {
                 />
               </span>
             )}
-            <button
-              type="button"
-              onClick={chooser}
-              disabled={posting}
-              className="glass absolute right-2.5 top-2.5 flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold tap"
-            >
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden /> Change
-            </button>
+            <div className="absolute inset-x-2.5 top-2.5 flex justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setCropping(true)}
+                disabled={posting || picked.current === null}
+                className="glass flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold tap"
+              >
+                <Crop className="h-3.5 w-3.5" aria-hidden /> Crop
+              </button>
+              <button
+                type="button"
+                onClick={chooser}
+                disabled={posting}
+                className="glass flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold tap"
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden /> Change
+              </button>
+            </div>
           </motion.div>
         ) : (
           <motion.button
@@ -248,5 +291,11 @@ export function PostComposer({ open, onClose, onPosted }: PostComposerProps) {
       </div>
       {problem && <InlineError title="That didn't post." detail={problem} className="mt-3" />}
     </BottomSheet>
+    <PhotoCropper
+      source={cropping ? picked.current : null}
+      onCancel={() => setCropping(false)}
+      onDone={(crop) => void applyCrop(crop)}
+    />
+    </>
   );
 }

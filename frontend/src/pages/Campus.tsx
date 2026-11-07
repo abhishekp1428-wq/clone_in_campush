@@ -1,19 +1,25 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Images, Loader2, Plus } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Avatar } from "@/components/campus/Avatar";
 import { PostActionsSheet } from "@/components/campus/PostActionsSheet";
 import { PostCard } from "@/components/campus/PostCard";
+import { PhotoViewer } from "@/components/campus/PhotoViewer";
 import { PostComposer } from "@/components/campus/PostComposer";
+import { StoryViewer } from "@/components/campus/StoryViewer";
 import { EmptyState, PageError, Skeleton } from "@/components/ui/Feedback";
 import { useToast } from "@/components/ui/use-toast";
 import { COLLEGE_NAME } from "@/config/campus";
 import { useCampusFeed } from "@/hooks/useCampusFeed";
-import { firstName, postersOf } from "@/lib/campus";
+import { useSeenStories } from "@/hooks/useSeenStories";
+import { firstName, storyGroups, type StoryGroup } from "@/lib/campus";
+import { cn } from "@/lib/utils";
 import { SPRING } from "@/lib/motion";
 import { campusService, type CampusPost } from "@/services";
 import { describeError } from "@/services/api";
 import { outgoingInvite, useOutgoingInvite } from "@/state/campusInvites";
+import { useSignedInUser } from "@/state/useApp";
 
 /** How often the "22h left" labels refresh while the page is open. */
 const CLOCK_MS = 60_000;
@@ -23,7 +29,8 @@ const CASCADE_MAX = 5;
 /**
  * Campus: photo posts from everyone at the college, each for a day. Like one
  * (double tap the photo), report one, or ask whoever posted it to a quick game
- * of This or That. The game is played live and never saved.
+ * of This or That. The game is played live and never saved. The circles at the
+ * top play the same posts as stories, one person after another.
  */
 export default function Campus() {
   const { toast } = useToast();
@@ -40,6 +47,20 @@ export default function Campus() {
   const [now, setNow] = useState(() => Date.now());
   const waiting = useOutgoingInvite();
   const sentinel = useRef<HTMLDivElement>(null);
+  const user = useSignedInUser();
+  const { seen, markSeen, settle } = useSeenStories(user.id);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const storyOrigin = useRef<DOMRect | null>(null);
+  // An open story or full photo is a history entry, so the phone's Back button
+  // closes it instead of leaving Campus.
+  const overlay = location.state as { story?: string; photo?: string } | null;
+  const watching = overlay?.story ?? null;
+  const viewing = posts?.find((post) => post.id === overlay?.photo) ?? null;
+  // Closing steps back through history, so a second tap on Close while the first
+  // is still animating away would step right out of Campus.
+  const overlayOpen = useRef(false);
+  overlayOpen.current = watching !== null || viewing !== null;
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), CLOCK_MS);
@@ -82,12 +103,26 @@ export default function Campus() {
   );
 
   const shown = posts ?? [];
-  const posters = postersOf(shown);
+  const groups = useMemo(() => storyGroups(posts ?? [], seen), [posts, seen]);
 
-  const scrollTo = (post: CampusPost) =>
-    document
-      .getElementById(`post-${post.id}`)
-      ?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  // The row catches up with what was watched once the story is closed.
+  useEffect(() => {
+    if (watching === null) settle();
+  }, [settle, watching]);
+
+  const watch = (group: StoryGroup, event: MouseEvent<HTMLButtonElement>) => {
+    storyOrigin.current = event.currentTarget.getBoundingClientRect();
+    navigate(location.pathname, { state: { story: group.author.publicId } });
+  };
+  const stopWatching = useCallback(() => {
+    if (!overlayOpen.current) return;
+    overlayOpen.current = false;
+    navigate(-1);
+  }, [navigate]);
+  const view = useCallback(
+    (post: CampusPost) => navigate(location.pathname, { state: { photo: post.id } }),
+    [location.pathname, navigate],
+  );
 
   return (
     <div className="px-4 pt-[max(1.5rem,env(safe-area-inset-top))]">
@@ -113,31 +148,40 @@ export default function Campus() {
 
       {/* Dragged with a finger; `no-scrollbar` keeps the native bar out of the
           way, as every other horizontal strip in the app does. */}
-      {posters.length > 0 && (
+      {groups.length > 0 && (
         <nav
           aria-label="Who posted today"
           className="no-scrollbar -mx-4 mt-5 overflow-x-auto px-4 pb-1"
         >
           <ul className="flex gap-3.5">
-            {posters.map((post, index) => (
+            {groups.map((group, index) => (
               <motion.li
-                key={post.author.publicId}
+                key={group.author.publicId}
                 initial={reduce ? false : { opacity: 0, scale: 0.8 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ ...SPRING.soft, delay: Math.min(index, 8) * 0.04 }}
               >
                 <button
                   type="button"
-                  onClick={() => scrollTo(post)}
+                  onClick={(event) => watch(group, event)}
+                  aria-label={`${group.mine ? "Your" : `${firstName(group.author.name)}'s`} story${group.unseen ? "" : ", seen"}`}
                   className="flex w-16 flex-col items-center gap-1.5 tap"
                 >
-                  <span className="rounded-full bg-gradient-to-tr from-primary via-plum to-gold p-[2.5px]">
+                  {/* Lit until everything they posted has been watched. */}
+                  <span
+                    className={cn(
+                      "rounded-full p-[2.5px]",
+                      group.unseen
+                        ? "bg-primary"
+                        : "bg-border",
+                    )}
+                  >
                     <span className="block rounded-full bg-background p-[2px]">
-                      <Avatar person={post.author} className="h-14 w-14 text-lg" />
+                      <Avatar person={group.author} className="h-14 w-14 text-lg" />
                     </span>
                   </span>
-                  <span className="w-full truncate text-center text-[0.68rem] text-muted-foreground">
-                    {post.mine ? "You" : firstName(post.author.name)}
+                  <span className="w-full truncate text-center text-[0.75rem] text-muted-foreground">
+                    {group.mine ? "You" : firstName(group.author.name)}
                   </span>
                 </button>
               </motion.li>
@@ -183,8 +227,6 @@ export default function Campus() {
             {shown.map((post, i) => (
               <motion.li
                 key={post.id}
-                id={`post-${post.id}`}
-                className="scroll-mt-4"
                 layout={reduce ? false : "position"}
                 initial={reduce ? false : { opacity: 0, y: 18 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -197,6 +239,7 @@ export default function Campus() {
                   onLike={setLiked}
                   onPlay={(target) => void play(target)}
                   onMore={setActing}
+                  onView={view}
                   inviting={inviting === post.id || waiting?.to.publicId === post.author.publicId}
                 />
               </motion.li>
@@ -213,6 +256,29 @@ export default function Campus() {
           <p className="text-xs text-muted-foreground">That's everything from today.</p>
         )}
       </div>
+
+      <AnimatePresence>
+        {watching !== null && posts !== null && (
+          <StoryViewer
+            groups={groups}
+            startWith={watching}
+            now={now}
+            origin={storyOrigin.current}
+            paused={acting !== null}
+            inviting={inviting !== null}
+            onClose={stopWatching}
+            onSeen={markSeen}
+            onLike={setLiked}
+            onPlay={(post) => {
+              stopWatching();
+              void play(post);
+            }}
+            onMore={setActing}
+            onNearEnd={() => void loadMore()}
+          />
+        )}
+        {viewing !== null && <PhotoViewer key="photo" post={viewing} onClose={stopWatching} />}
+      </AnimatePresence>
 
       <PostComposer
         open={composing}

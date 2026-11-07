@@ -88,7 +88,7 @@ export default function PlanPage() {
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <h1 className="font-display text-lg">Likes &amp; plan</h1>
+        <h1 className="font-title text-lg">Likes &amp; plan</h1>
       </div>
 
       <div className="mx-auto max-w-md px-4 py-5">
@@ -129,8 +129,8 @@ export default function PlanPage() {
           />
         )}
         <p className="mt-3 text-xs text-muted-foreground">
-          Only likes use your quota. Browsing, viewing profiles, passing and your Duos are
-          always free.
+          Your plan sets your swaps, your messages and your goes at the rooms and games. Browsing,
+          passing, Campus and Confessions are always free.
         </p>
 
         {subscription?.active && subscription.validUntil !== null && (
@@ -180,7 +180,7 @@ export default function PlanPage() {
               {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
               {busy ? (STAGE_LABEL[stage] ?? "Working…") : `Get ${chosen.name} · ${chosen.price}`}
             </button>
-            <p className="mt-2.5 flex items-start gap-2 text-[0.7rem] text-muted-foreground">
+            <p className="mt-2.5 flex items-start gap-2 text-[0.77rem] text-muted-foreground">
               <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary-ink" aria-hidden />
               <span>
                 Payment is handled by Razorpay. Your new likes appear once the payment is

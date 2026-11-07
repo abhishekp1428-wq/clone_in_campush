@@ -90,7 +90,7 @@ export function WrittenAnswerEditor({
       transition={{ duration: 0.22, ease: EASE_OUT_QUINT }}
       className="scroll-mb-36 scroll-mt-4 rounded-2xl border border-foreground bg-card p-4 shadow-[0_0_0_4px_hsl(var(--foreground)/0.06)]"
     >
-      <p className="font-display text-[1.08rem] leading-tight">{title}</p>
+      <p className="font-title text-[1.08rem] leading-tight">{title}</p>
       {support && <p className="mt-0.5 text-xs text-muted-foreground">{support}</p>}
       <textarea
         autoFocus

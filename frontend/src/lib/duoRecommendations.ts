@@ -44,8 +44,6 @@ export function roomReasons(
   if (hangout) reasons.hangout = `You both picked ${hangout}.`;
   const rhythm = shared.signals.find((signal) => signal.kind === "rhythm");
   if (rhythm) reasons.campus = rhythm.sentence;
-  else if (shared.sameYear) reasons.campus = `You're both in ${partner.year}.`;
-  else if (shared.sameProgram) reasons.campus = `You're both in ${partner.program}.`;
   if (shared.signals.length >= 3) reasons.questions = "You already have plenty to talk about.";
   return reasons;
 }

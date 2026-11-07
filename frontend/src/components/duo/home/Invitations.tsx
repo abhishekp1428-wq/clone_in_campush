@@ -96,7 +96,7 @@ export function SentInvitation({
     ? {
         sent: { icon: Send, text: `Invitation to ${room} sent`, tone: "text-muted-foreground" },
         pending: { icon: Clock, text: `Waiting for ${partner.name}…`, tone: "text-muted-foreground" },
-        accepted: { icon: Check, text: `${partner.name} joined you in ${room}`, tone: "text-emerald-700" },
+        accepted: { icon: Check, text: `${partner.name} joined you in ${room}`, tone: "text-success" },
         declined: { icon: X, text: `${partner.name} can't right now. Maybe later.`, tone: "text-muted-foreground" },
         expired: { icon: Clock, text: `Your invitation to ${room} expired`, tone: "text-muted-foreground" },
       }[invitation.status]

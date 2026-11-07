@@ -37,13 +37,13 @@ export function CameraDenied({ onRetry }: { onRetry: () => void }) {
       <p className="mt-1.5 max-w-[28ch] text-xs leading-relaxed text-white/70">
         Camera access is required to complete human verification.
       </p>
-      <p className="mt-1 max-w-[30ch] text-[0.68rem] leading-relaxed text-white/50">
+      <p className="mt-1 max-w-[30ch] text-[0.75rem] leading-relaxed text-white/50">
         {where.hint}
       </p>
       <button
         type="button"
         onClick={onRetry}
-        className="mt-5 rounded-full bg-white px-6 py-2.5 text-sm font-semibold text-foreground transition hover:bg-white/90 tap"
+        className="mt-5 rounded-full bg-paper px-6 py-2.5 text-sm font-semibold text-ink transition hover:bg-white/90 tap"
       >
         Try again
       </button>
@@ -62,7 +62,7 @@ export function CameraDenied({ onRetry }: { onRetry: () => void }) {
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.25 }}
-            className="mt-3 space-y-1.5 overflow-hidden text-left text-[0.7rem] leading-relaxed text-white/70"
+            className="mt-3 space-y-1.5 overflow-hidden text-left text-[0.77rem] leading-relaxed text-white/70"
           >
             {[...where.steps, "Come back and tap Try again."].map((step, index) => (
               <li key={step}>

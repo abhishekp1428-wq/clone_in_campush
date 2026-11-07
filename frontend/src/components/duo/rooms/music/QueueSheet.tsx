@@ -111,7 +111,7 @@ export function QueueSheet({
                         )}
                       </span>
                     </span>
-                    <span className="shrink-0 text-[0.7rem] tabular-nums text-muted-foreground">
+                    <span className="shrink-0 text-[0.77rem] tabular-nums text-muted-foreground">
                       {formatDuration(track.durationMs)}
                     </span>
                   </button>
@@ -122,7 +122,7 @@ export function QueueSheet({
           <button
             type="button"
             onClick={() => setAdding(true)}
-            className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground text-sm font-semibold text-background tap"
+            className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-semibold text-ink tap"
           >
             <Plus className="h-4 w-4" aria-hidden /> Add a song
           </button>

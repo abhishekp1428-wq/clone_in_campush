@@ -54,7 +54,7 @@ export default function SignUpScreen() {
   // passed the human check has nothing left to do here.
   const [entryRedirect] = useState(() => {
     if (session.status !== "signedIn" || !session.user.humanVerified) return null;
-    return onboardingComplete ? ROUTES.discover : ROUTES.onboarding;
+    return onboardingComplete ? ROUTES.campus : ROUTES.onboarding;
   });
   const [step, setStep] = useState<SignUpStep>(() =>
     session.status === "signedIn" ? "verified" : "join",
@@ -93,13 +93,13 @@ export default function SignUpScreen() {
       if (!mounted.current) return;
       if (!outcome) {
         // The profile didn't load: the app's guarded screens offer a retry.
-        navigate(ROUTES.discover, { replace: true });
+        navigate(ROUTES.campus, { replace: true });
         return;
       }
       const finished = outcome.onboardingComplete;
       if (finished && result.user.humanVerified) {
         toast({ title: "Welcome back", description: "You already have an account, so you're logged in." });
-        navigate(ROUTES.discover, { replace: true });
+        navigate(ROUTES.campus, { replace: true });
         return;
       }
       if (result.user.humanVerified) {

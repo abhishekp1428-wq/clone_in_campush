@@ -19,8 +19,6 @@
         --reason "…" --operator "name"
     python -m app.cli outbox failed [--limit 50]
     python -m app.cli outbox retry --id <event id> | --all
-    python -m app.cli seed dev [--count 8] [--college mits-gwalior]
-    python -m app.cli seed remove-dev
 
 In staging and production these run as a one-off ECS task with the app's
 configuration (see docs/production/phase-05/MANUAL_SETUP.md). Every moderation
@@ -39,12 +37,10 @@ from collections.abc import Awaitable, Callable, Sequence
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import dev_seed
 from app.core.config import AppEnv, Settings, load_settings
 from app.core.crypto import FieldCipher
 from app.db.database import Database
 from app.db.enums import CaseStatus, ModerationActionKind
-from app.db.seeding import SeedingNotAllowedError
 from app.infra import outbox
 from app.infra.email import EmailDeliveryError
 from app.infra.storage import ObjectStorage, ObjectStorageError
@@ -130,13 +126,6 @@ def _parser() -> argparse.ArgumentParser:
     which = retry.add_mutually_exclusive_group(required=True)
     which.add_argument("--id", type=uuid.UUID)
     which.add_argument("--all", action="store_true")
-
-    seed = groups.add_parser("seed", help="development data (local and development only)")
-    seed_commands = seed.add_subparsers(dest="command", required=True)
-    dev = seed_commands.add_parser("dev", help="demo students with photos on a campus")
-    dev.add_argument("--count", type=int, default=8)
-    dev.add_argument("--college", default=dev_seed.DEFAULT_COLLEGE, help="the college's slug")
-    seed_commands.add_parser("remove-dev", help="delete every demo student and their photos")
 
     media = groups.add_parser("media", help="the photo store")
     media_commands = media.add_subparsers(dest="command", required=True)
@@ -274,21 +263,6 @@ async def _outbox(args: argparse.Namespace, db: AsyncSession) -> str:
     )
 
 
-async def _seed(args: argparse.Namespace, db: AsyncSession, settings: Settings) -> str:
-    storage = ObjectStorage(settings)
-    if args.command == "remove-dev":
-        return f"removed {await dev_seed.remove_students(db, storage, settings)} demo students"
-    seeded = await dev_seed.seed_students(
-        db,
-        storage,
-        FieldCipher(settings.field_keyring),
-        settings,
-        count=args.count,
-        college_slug=args.college,
-    )
-    return dev_seed.summary(seeded)
-
-
 async def _list(db: AsyncSession) -> str:
     listings = await admin.list_colleges(db)
     return "\n".join(_describe(listing) for listing in listings) or "no colleges"
@@ -385,8 +359,6 @@ async def main(argv: Sequence[str] | None = None) -> int:
                 print(await _admin(args, db))
             elif args.group == "plans":
                 print(await _plans(args, db))
-            elif args.group == "seed":
-                print(await _seed(args, db, settings))
             elif args.group == "moderation":
                 print(await _moderation(args, db, settings))
             elif args.group == "outbox":
@@ -397,8 +369,6 @@ async def main(argv: Sequence[str] | None = None) -> int:
         admin.CollegeAdminError,
         plan_admin.PlanAdminError,
         moderation.ModerationError,
-        dev_seed.SeedError,
-        SeedingNotAllowedError,
         ObjectStorageError,
         EmailDeliveryError,
     ) as exc:

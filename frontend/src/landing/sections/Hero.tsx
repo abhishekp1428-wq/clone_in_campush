@@ -1,148 +1,106 @@
-import { motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
-import { useRef, useState, type PointerEvent } from "react";
-import { ROUTES } from "@/app/routes";
+import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
+import { Fragment, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { CtaLink } from "../components/CtaLink";
-import { GetTheApp } from "../components/GetTheApp";
-import { Headline } from "../components/Headline";
-import { Magnetic } from "../components/Magnetic";
-import { CONTAINER, EASE, GRAIN, SPRINGS, SURFACE, TYPE } from "../tokens";
-import { HeroFilm } from "./HeroFilm";
+import { GetAppButton } from "../components/GetApp";
+import { SwipeDeck } from "../components/SwipeDeck";
+import { FIELD, TYPE } from "../tokens";
+
+const HEADLINE = "Meet the people you keep walking past.";
 
 /**
- * The phone's resting angle, and how far the pointer can turn it (degrees).
- * The angle is for wide screens with a mouse; on phones it stands straight.
+ * "walking past" takes a walk: one step, letter by letter, across the line. The
+ * letters are already where they end up, so this never delays the headline.
  */
-const REST_WIDE = { x: 3, y: -10 };
-const REST_FLAT = { x: 0, y: 0 };
-const TURN = { x: 6, y: 10 };
-
-const wideWithMouse = () =>
-  typeof window !== "undefined" && window.matchMedia("(min-width: 1024px) and (pointer: fine)").matches;
-
-/**
- * The opening.
- *
- * The headline is set as one statement at full width rather than a short line
- * with a coloured word in it, and the campus it is about is named in the
- * sentence instead of in a pill above it — a label that only repeats what the
- * heading already says costs a line and tells you nothing.
- *
- * The phone is large and deliberately overflows its column: the product is a
- * screen, so the screen is the image.
- */
-export function Hero() {
+function Walking({ words }: { words: string }) {
   const reduce = useReducedMotion();
-  const sectionRef = useRef<HTMLElement>(null);
-  const [rest] = useState(() => (wideWithMouse() ? REST_WIDE : REST_FLAT));
-  const rotateX = useSpring(useMotionValue(rest.x), SPRINGS.follow);
-  const rotateY = useSpring(useMotionValue(rest.y), SPRINGS.follow);
-  const { scrollYProgress } = useScroll({ target: sectionRef, offset: ["start start", "end start"] });
-  // Leaving the hero, the phone drifts up: depth on scroll.
-  const lift = useTransform(scrollYProgress, [0, 1], [0, reduce ? 0 : -110]);
+  if (reduce) return <>{words}</>;
+  let i = 0;
+  return (
+    <>
+      {words.split(" ").map((word, w) => (
+        <Fragment key={word}>
+          {w > 0 && " "}
+          <span className="inline-block whitespace-nowrap">
+            {[...word].map((letter, l) => (
+              <span key={l} className="walk-letter" style={{ "--i": i++ } as CSSProperties}>
+                {letter}
+              </span>
+            ))}
+          </span>
+        </Fragment>
+      ))}
+    </>
+  );
+}
 
-  const onPointerMove = (event: PointerEvent<HTMLElement>) => {
-    if (reduce || event.pointerType !== "mouse") return;
-    const box = event.currentTarget.getBoundingClientRect();
-    const px = (event.clientX - box.left) / box.width - 0.5;
-    const py = (event.clientY - box.top) / box.height - 0.5;
-    rotateY.set(rest.y + px * TURN.y * 2);
-    rotateX.set(rest.x - py * TURN.x * 2);
-  };
-  const onPointerLeave = () => {
-    rotateX.set(rest.x);
-    rotateY.set(rest.y);
-  };
-
-  const s = SURFACE.day;
+/**
+ * The rani poster and the live deck. On a wide screen it holds still while the
+ * words scroll away, and the next sheet comes over it, pressing it down a little
+ * as it goes under.
+ */
+function Poster() {
+  const reduce = useReducedMotion();
+  const sheet = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({ target: sheet, offset: ["start start", "start -70%"] });
+  const scale = useTransform(scrollYProgress, [0.3, 1], [1, 0.93]);
+  const rotate = useTransform(scrollYProgress, [0.3, 1], [0, -2.5]);
+  // Only a pinned poster gets pressed: on a phone it scrolls with the page, and it's
+  // the moment someone might want to swipe it.
+  const [pinned] = useState(() => window.matchMedia("(min-width: 1024px)").matches);
 
   return (
-    <section
-      ref={sectionRef}
-      id="top"
-      aria-labelledby="hero-title"
-      onPointerMove={onPointerMove}
-      onPointerLeave={onPointerLeave}
-      className={cn(
-        s.bg,
-        "relative isolate overflow-hidden pb-20 sm:pb-28 lg:pb-32",
-        // Clears the fixed nav, which is itself pushed down by the notch
-        // on a phone: without the inset the heading starts under it.
-        "pt-[calc(7rem+env(safe-area-inset-top))] sm:pt-[calc(9rem+env(safe-area-inset-top))]",
-        "lg:pt-[calc(11rem+env(safe-area-inset-top))]",
-      )}
-    >
-      {/* Late afternoon: warm light low on the left, and a whisper of paper
-          grain. It fades out at the bottom so the hero melts into dusk. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 -z-10 [mask-image:linear-gradient(to_bottom,black_58%,transparent)]"
-      >
-        <div className="glow absolute -top-56 left-[-14%] h-[52rem] w-[52rem] text-primary/[0.16]" />
-        <div className="glow absolute -right-48 top-10 h-[44rem] w-[44rem] text-gold/[0.18]" />
-        <div className="absolute inset-0 opacity-[0.08] mix-blend-multiply" style={{ backgroundImage: GRAIN }} />
-      </div>
-
-      <div className={cn(CONTAINER, "grid items-center gap-14 lg:grid-cols-[1.08fr_0.92fr] lg:gap-8")}>
-        <div>
-          <Headline
-            as="h1"
-            id="hero-title"
-            immediate
-            delay={0.1}
-            text="Meet someone from your campus worth knowing."
-            className={cn(TYPE.hero, s.fg)}
-          />
-
-          <motion.p
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, ease: EASE, delay: 0.6 }}
-            className={cn(TYPE.lead, s.muted, "mt-8 max-w-[44ch]")}
-          >
-            Everyone here studies where you study. You see what you already have in common before
-            you decide — and when it's mutual, you get somewhere to go, not an empty chat.
-          </motion.p>
-
-          <motion.div
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, ease: EASE, delay: 0.75 }}
-            className="mt-10 flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:items-center"
-          >
-            <Magnetic className="w-full sm:w-auto">
-              <CtaLink to={ROUTES.signup} size="lg" className="w-full sm:w-auto">
-                Join Campus Crush
-              </CtaLink>
-            </Magnetic>
-            <CtaLink to="#product" tone="ghost" size="lg" arrow={false} className="w-full sm:w-auto">
-              See how it works
-            </CtaLink>
-          </motion.div>
-
-          <motion.p
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.8, delay: 0.95 }}
-            className={cn(TYPE.meta, s.muted, "mt-7")}
-          >
-            Free to join with your college email. 18+.
-          </motion.p>
-          <GetTheApp className="mt-3" />
-        </div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 48 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 1.1, ease: EASE, delay: 0.3 }}
-          className="relative mx-auto w-[min(80vw,22rem)] sm:w-[23rem] lg:w-[26rem] lg:translate-x-6"
-          style={{ perspective: 1600 }}
-        >
-          <motion.div style={{ rotateX, rotateY, y: lift, transformStyle: "preserve-3d" }}>
-            <HeroFilm />
-          </motion.div>
+    <div ref={sheet} className="relative bg-primary px-5 py-10 sm:px-8 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:px-0 lg:py-0">
+      <div className="flex items-center justify-center lg:sticky lg:top-16 lg:h-[calc(100svh-4rem)]">
+        <motion.div className="w-full" style={reduce || !pinned ? undefined : { scale, rotate }}>
+          <SwipeDeck />
         </motion.div>
       </div>
-    </section>
+    </div>
+  );
+}
+
+/**
+ * The opening, and the first cut of the page. The words scroll away at the speed
+ * of the page with the next sheet right behind them, so a sheet can never cross
+ * text; only the picture stays pinned to be covered. `next` is that sheet.
+ */
+export function Hero({ next }: { next: ReactNode }) {
+  return (
+    <div
+      className="relative grid grid-cols-[minmax(0,1fr)] bg-primary lg:grid-cols-[minmax(0,59%)_minmax(0,41%)]"
+    >
+      <section
+        id="top"
+        aria-labelledby="hero-title"
+        className={cn(
+          FIELD.board.bg,
+          "flex flex-col justify-center lg:col-start-1 lg:row-start-1 lg:min-h-[calc(100svh)]",
+          "px-5 pb-10 pt-[calc(6rem+env(safe-area-inset-top))] sm:px-8 sm:pb-14 sm:pt-32 lg:py-24 lg:pl-[max(3rem,calc((100vw-84rem)/2+3rem))] lg:pr-14",
+        )}
+      >
+        <h1 id="hero-title" aria-label={HEADLINE} className={cn(TYPE.hero, "max-w-[11em] text-balance")}>
+          <span aria-hidden>
+            Meet the people you keep <Walking words="walking past." />
+          </span>
+        </h1>
+        <p className={cn(TYPE.lead, FIELD.board.muted, "mt-5 max-w-[32em] sm:mt-7")}>
+          The social and dating app for your college, and nobody else's. Find your people, or your
+          person, among verified students. And when it's mutual, you get a private space with things
+          to do together, not a chat that dies at “hey”.
+        </p>
+        <div className="mt-6 flex flex-col gap-3 sm:mt-9 sm:flex-row sm:items-center">
+          <GetAppButton size="lg" className="w-full sm:w-auto" />
+          <CtaLink to="#why" tone="ghost" size="lg" arrow={false} className="hidden sm:inline-flex">
+            See how it's different
+          </CtaLink>
+        </div>
+        <p className={cn(TYPE.meta, FIELD.board.muted, "mt-4")}>Free to join with your college email. 18+.</p>
+      </section>
+
+      <Poster />
+
+      {next && <div className="relative z-10 lg:col-span-2 lg:col-start-1 lg:row-start-2">{next}</div>}
+    </div>
   );
 }

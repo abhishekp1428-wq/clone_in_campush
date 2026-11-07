@@ -34,7 +34,7 @@ export function PostActionsSheet({ post, onClose, onDelete, onReport }: PostActi
           <button
             type="button"
             onClick={() => onDelete(post)}
-            className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-rose-500 text-sm font-semibold text-white tap"
+            className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-destructive text-sm font-semibold text-white tap"
           >
             <Trash2 className="h-4 w-4" aria-hidden /> Delete post
           </button>

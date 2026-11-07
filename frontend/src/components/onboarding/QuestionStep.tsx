@@ -140,7 +140,7 @@ function StepAnswer({
             }
           />
           {age !== null && age >= MIN_AGE && (
-            <p className="mt-4 text-sm text-emerald-700">
+            <p className="mt-4 text-sm text-success">
               You're {age} — your profile will show your age, not your birthday.
             </p>
           )}
@@ -278,7 +278,7 @@ function StepAnswer({
               onClick={onConfirm}
               disabled={confirming}
               aria-busy={confirming}
-              className="flex flex-[1.6] items-center justify-center gap-2 rounded-full bg-foreground py-3.5 text-sm font-semibold text-background tap disabled:opacity-70"
+              className="flex flex-[1.6] items-center justify-center gap-2 rounded-full bg-primary py-3.5 text-sm font-semibold text-ink tap disabled:opacity-70"
             >
               {confirming ? (
                 <>

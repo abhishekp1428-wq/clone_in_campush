@@ -10,3 +10,4 @@ tests
 docker
 docker-compose.yml
 openapi
+scripts

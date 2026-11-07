@@ -62,7 +62,7 @@ async def test_public_profiles_hide_private_and_personal_fields(auth: AuthHarnes
     assert public["username"] == "shown"
     assert public["verified"] is True
     assert set(public) == {
-        "id", "username", "name", "age", "college", "program", "year", "city", "campusLocation",
+        "id", "username", "name", "age", "college", "city", "campusLocation",
         "intention", "customIntention", "interests", "vibes", "campusRhythm", "firstHangout",
         "prompts", "bio", "photos", "verified",
     }  # fmt: skip

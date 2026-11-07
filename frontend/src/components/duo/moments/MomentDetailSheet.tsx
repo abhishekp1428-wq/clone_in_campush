@@ -29,7 +29,7 @@ export function MomentDetailSheet({
           >
             <Icon className="h-6 w-6" aria-hidden />
           </span>
-          <p className="mt-4 text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+          <p className="mt-4 text-[0.75rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
             {formatShortDate(moment.createdAt)} · {momentSource(moment)}
           </p>
           <h2 className="mx-auto mt-2 max-w-xs font-display text-[1.6rem] leading-snug">{moment.title}</h2>
@@ -39,7 +39,7 @@ export function MomentDetailSheet({
           <button
             type="button"
             onClick={() => onRevisit(moment)}
-            className="mx-auto mt-6 flex min-h-12 items-center gap-2 rounded-full bg-foreground px-6 text-sm font-semibold text-background tap"
+            className="mx-auto mt-6 flex min-h-12 items-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-ink tap"
           >
             Do it again <ArrowRight className="h-4 w-4" aria-hidden />
           </button>

@@ -3,6 +3,8 @@
 // JPEG. Re-encoding also drops the original's metadata (location, camera) before
 // anything leaves the phone. The server checks and re-encodes it again anyway.
 
+import type { CropRect } from "./crop";
+
 /** Longest side of an uploaded photo, in px: the server keeps up to 1280. */
 const MAX_EDGE = 2048;
 const QUALITY = 0.88;
@@ -30,7 +32,7 @@ interface Decoded {
   release: () => void;
 }
 
-async function decode(file: File): Promise<Decoded> {
+async function decode(file: Blob): Promise<Decoded> {
   try {
     // Decodes off the main thread where supported.
     const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
@@ -60,10 +62,11 @@ async function decode(file: File): Promise<Decoded> {
   };
 }
 
-async function encode(image: Decoded): Promise<Blob> {
-  const scale = Math.min(1, MAX_EDGE / Math.max(image.width, image.height));
-  const width = Math.max(1, Math.round(image.width * scale));
-  const height = Math.max(1, Math.round(image.height * scale));
+async function encode(image: Decoded, crop?: CropRect): Promise<Blob> {
+  const area = crop ?? { x: 0, y: 0, width: image.width, height: image.height };
+  const scale = Math.min(1, MAX_EDGE / Math.max(area.width, area.height));
+  const width = Math.max(1, Math.round(area.width * scale));
+  const height = Math.max(1, Math.round(area.height * scale));
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -72,13 +75,23 @@ async function encode(image: Decoded): Promise<Blob> {
   context.fillStyle = MATTE;
   context.fillRect(0, 0, width, height);
   context.imageSmoothingQuality = "high";
-  context.drawImage(image.source, 0, 0, width, height);
+  context.drawImage(image.source, area.x, area.y, area.width, area.height, 0, 0, width, height);
   // toBlob encodes asynchronously, so a big photo doesn't freeze the screen.
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, "image/jpeg", QUALITY),
   );
   if (!blob || blob.type !== "image/jpeg") throw new PhotoPrepError("unreadable");
   return blob;
+}
+
+/** Part of an already prepared photo, as a new JPEG. */
+export async function cropPhoto(photo: Blob, crop: CropRect): Promise<Blob> {
+  const image = await decode(photo);
+  try {
+    return await encode(image, crop);
+  } finally {
+    image.release();
+  }
 }
 
 /** A picked photo, ready to upload: a JPEG of at most MAX_EDGE px on its longest side. */

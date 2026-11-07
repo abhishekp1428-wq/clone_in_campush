@@ -58,7 +58,7 @@ function PhotoStack({
   photoIndex,
 }: Pick<CardFaceProps, "profile" | "photoIndex">) {
   return (
-    <div className="absolute inset-0 bg-foreground">
+    <div className="absolute inset-0 bg-card">
       {profile.photos.map((src, i) => (
         <Photo
           key={src}
@@ -116,16 +116,15 @@ function Identity({ profile, tone }: { profile: DiscoveryProfile; tone: Tone }) 
           <Verified size={17} className={cn("self-center", onPhoto && "text-white")} />
         )}
       </h2>
-      <p className={cn("truncate text-[0.78rem]", onPhoto ? "text-white/60" : "text-muted-foreground")}>
+      <p className={cn("card-extra truncate text-[0.9rem]", onPhoto ? "text-white/75" : "text-muted-foreground")}>
         @{profile.username}
       </p>
-      {/* Branch and year are deliberately not on the card: on one campus they
-          narrow someone down to a handful of people before they've chosen to
-          share that. They stay on the full profile. */}
+      {/* Branch and year are deliberately nowhere near a card: on one campus they
+          narrow someone down to a handful of people. They aren't sent at all. */}
       <p
         className={cn(
-          "mt-1 truncate text-xs",
-          onPhoto ? "text-white/65" : "text-muted-foreground",
+          "card-extra mt-0.5 truncate text-[0.9rem]",
+          onPhoto ? "text-white/75" : "text-muted-foreground",
         )}
       >
         {placeLine(profile.college, profile.city, profile.campusLocation)}
@@ -144,7 +143,7 @@ function Interests({ profile, tone }: { profile: DiscoveryProfile; tone: Tone })
     <div className="card-extra mt-2.5 flex flex-wrap gap-1.5">
       <span
         className={cn(
-          "rounded-full px-2.5 py-1 text-[0.72rem] font-semibold ring-1 ring-inset",
+          "rounded-full px-2.5 py-1 text-[0.79rem] font-semibold ring-1 ring-inset",
           tone === "onPhoto" ? "text-white ring-white/50" : "text-plum ring-plum/25",
         )}
       >
@@ -152,14 +151,14 @@ function Interests({ profile, tone }: { profile: DiscoveryProfile; tone: Tone })
         {intentDisplay(profile.intention, profile.customIntention)}
       </span>
       {shown.map((interest) => (
-        <span key={interest} className={cn("rounded-full px-2.5 py-1 text-[0.72rem] font-medium", chip)}>
+        <span key={interest} className={cn("rounded-full px-2.5 py-1 text-[0.79rem] font-medium", chip)}>
           {interest}
         </span>
       ))}
       {more > 0 && (
         <span
           className={cn(
-            "rounded-full px-2 py-1 text-[0.72rem] font-medium",
+            "rounded-full px-2 py-1 text-[0.79rem] font-medium",
             tone === "onPhoto" ? "text-white/75" : "text-muted-foreground",
           )}
         >
@@ -173,13 +172,11 @@ function Interests({ profile, tone }: { profile: DiscoveryProfile; tone: Tone })
 /** The one-line shared context; opens "Why you're seeing them". */
 function SharedLine({
   signals,
-  tone,
   interactive,
   whyOpen,
   onToggleWhy,
   className,
 }: Pick<CardFaceProps, "signals" | "interactive" | "whyOpen" | "onToggleWhy"> & {
-  tone: Tone;
   className?: string;
 }) {
   const [top] = signals;
@@ -194,14 +191,12 @@ function SharedLine({
       aria-label={`Why you're seeing them: ${text}`}
       className={cn(
         "flex min-h-10 w-full items-center gap-2 rounded-xl px-3 py-2 text-left transition-colors",
-        tone === "onPhoto"
-          ? "bg-white/[0.17] text-white hover:bg-white/25"
-          : "bg-accent text-plum hover:bg-accent/80",
+        "bg-marigold text-ink hover:brightness-105",
         className,
       )}
     >
-      <Sparkles className={cn("h-4 w-4 shrink-0", tone === "onPhoto" ? "text-amber-200" : "text-gold")} aria-hidden />
-      <span className="min-w-0 flex-1 truncate text-[0.8rem] font-medium">{text}</span>
+      <Sparkles className="h-4 w-4 shrink-0" aria-hidden />
+      <span className="min-w-0 flex-1 truncate text-[0.95rem] font-semibold">{text}</span>
       <ChevronUp className="h-4 w-4 shrink-0 opacity-70" aria-hidden />
     </button>
   );
@@ -215,17 +210,18 @@ function PhotoLed(props: CardFaceProps) {
   return (
     <>
       <PhotoStack profile={profile} photoIndex={photoIndex} />
-      <div className={PHOTO_GRADIENT} />
       <ProgressBars count={profile.photos.length} index={photoIndex} />
-      <div className="absolute inset-x-0 bottom-0 p-4 pb-4 text-white">
+      {/* A paper caption, taped over the photo, instead of a black fade under
+          white words: it reads on any photo and it belongs to the board. */}
+      <div className="on-paper absolute inset-x-2 bottom-2 rounded-[1rem] bg-background p-3 card-shadow">
         <div className="px-1">
-          <Identity profile={profile} tone="onPhoto" />
-          <p className="card-extra mt-2 line-clamp-2 font-display text-[1.02rem] leading-snug text-white/95">
+          <Identity profile={profile} tone="onCard" />
+          <p className="card-extra mt-1.5 line-clamp-2 text-[1.05rem] font-medium leading-snug text-foreground">
             {profile.bio}
           </p>
-          <Interests profile={profile} tone="onPhoto" />
+          <Interests profile={profile} tone="onCard" />
         </div>
-        <SharedLine {...props} tone="onPhoto" className="mt-3" />
+        <SharedLine {...props} className="mt-2.5" />
       </div>
     </>
   );
@@ -247,17 +243,17 @@ function PromptLed(props: CardFaceProps) {
       <div className="card-prompt-panel absolute inset-x-0 bottom-0 flex h-[43%] flex-col bg-card px-5 pb-4 pt-3.5">
         {prompt && (
           <>
-            <p className="truncate text-[0.68rem] font-semibold uppercase tracking-wider text-muted-foreground">
+            <p className="truncate text-[0.75rem] font-semibold uppercase tracking-wider text-muted-foreground">
               {prompt.q}
             </p>
-            <p className="card-prompt-answer mt-1 line-clamp-3 font-display text-[1.1rem] leading-snug text-foreground">
+            <p className="card-prompt-answer mt-1 line-clamp-3 text-[1.2rem] font-medium leading-snug text-foreground">
               {prompt.a}
             </p>
           </>
         )}
         {/* Taller cards have room under the prompt; short ones drop this row. */}
         <Interests profile={profile} tone="onCard" />
-        <SharedLine {...props} tone="onCard" className="mt-auto" />
+        <SharedLine {...props} className="mt-auto" />
       </div>
     </>
   );
@@ -283,7 +279,7 @@ function SharedLed(props: CardFaceProps) {
           className="mt-3 block w-full rounded-2xl bg-white/[0.17] p-3.5 text-left transition-colors hover:bg-white/25"
         >
           <span className="sr-only">Why you're seeing them. </span>
-          <span className="card-extra flex items-center justify-between text-[0.66rem] font-semibold uppercase tracking-wider text-white/75">
+          <span className="card-extra flex items-center justify-between text-[0.75rem] font-semibold uppercase tracking-wider text-white/75">
             You have a few things in common
             <ChevronUp className="h-3.5 w-3.5" aria-hidden />
           </span>
@@ -293,7 +289,7 @@ function SharedLed(props: CardFaceProps) {
                 key={signal.kind}
                 className={cn("flex items-start gap-2 text-[0.84rem] leading-snug", i === 2 && "card-extra")}
               >
-                <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-200" aria-hidden />
+                <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold-ink" aria-hidden />
                 {signal.sentence}
               </span>
             ))}
@@ -319,10 +315,10 @@ function GalleryLed(props: CardFaceProps) {
       </div>
       <div className="card-gallery-panel absolute inset-x-0 bottom-0 flex h-[40%] flex-col bg-card px-5 pb-4 pt-3.5">
         <Identity profile={profile} tone="onCard" />
-        <p className="card-extra mt-1.5 line-clamp-1 font-display text-[0.98rem] text-foreground/85">
+        <p className="card-extra mt-1.5 line-clamp-1 text-[1.05rem] font-medium text-foreground/85">
           {profile.bio}
         </p>
-        <SharedLine {...props} tone="onCard" className="mt-auto" />
+        <SharedLine {...props} className="mt-auto" />
       </div>
     </>
   );
@@ -346,7 +342,7 @@ function WhyPanel({ signals, whyOpen, onToggleWhy, interactive }: CardFaceProps)
         >
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-[0.68rem] font-semibold uppercase tracking-wider text-muted-foreground">
+              <p className="text-[0.75rem] font-semibold uppercase tracking-wider text-muted-foreground">
                 Why you're seeing them
               </p>
               <p className="mt-1 text-sm font-semibold">{whySummary(signals)}</p>

@@ -7,7 +7,9 @@ import asyncio
 import uuid
 from collections import Counter
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime, timedelta, tzinfo
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+from typing import cast
 
 import pytest
 from sqlalchemy import func, select, update
@@ -121,12 +123,8 @@ APP_CLOCK_OFF_BY = [timedelta(minutes=-5), timedelta(minutes=5)]
 
 
 def _app_clock_off_by(monkeypatch: pytest.MonkeyPatch, offset: timedelta) -> None:
-    class Skewed(datetime):
-        @classmethod
-        def now(cls, tz: tzinfo | None = None) -> datetime:
-            return datetime.now(tz) + offset
-
-    monkeypatch.setattr(outbox, "datetime", Skewed)
+    skewed = SimpleNamespace(now=lambda tz: datetime.now(tz) + offset)
+    monkeypatch.setattr(outbox, "datetime", skewed)
 
 
 @pytest.mark.parametrize("offset", APP_CLOCK_OFF_BY)
@@ -159,7 +157,7 @@ async def test_a_retry_waits_its_backoff_whatever_the_apps_clock_says(
     await _emit(database, "test.flaky")
     assert await dispatcher.drain() == 1
     async with database.session() as db:
-        wait = await db.scalar(select(OutboxEvent.available_at - func.now()))
+        wait = cast(timedelta, await db.scalar(select(OutboxEvent.available_at - func.now())))
     assert timedelta(0) < wait <= timedelta(seconds=outbox.BACKOFF_SECONDS[0])
 
 

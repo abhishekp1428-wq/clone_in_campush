@@ -29,7 +29,7 @@ import json
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
@@ -77,6 +77,7 @@ from app.modules.discovery.schemas import (
     DiscoveryFilters,
     DiscoveryPreferences,
     EmptyReason,
+    PublicSignalKind,
     SharedSignalOut,
 )
 from app.modules.discovery.shared_context import Signal, Traits, relevance, shared_signals
@@ -382,8 +383,18 @@ async def _ranked(
     return ranked
 
 
+# Branch and year help order the deck, but they never leave the server: on one
+# campus "Same year" and "You're both in Civil" narrow someone down before they
+# have chosen to share it, and what reaches the browser is readable by anyone.
+_PRIVATE_SIGNALS = frozenset({"program", "year"})
+
+
 def _signals_out(signals: Sequence[Signal]) -> list[SharedSignalOut]:
-    return [SharedSignalOut(kind=s.kind, values=list(s.values)) for s in signals]
+    return [
+        SharedSignalOut(kind=cast(PublicSignalKind, s.kind), values=list(s.values))
+        for s in signals
+        if s.kind not in _PRIVATE_SIGNALS
+    ]
 
 
 async def cards(

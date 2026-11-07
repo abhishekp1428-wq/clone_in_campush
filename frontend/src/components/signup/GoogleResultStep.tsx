@@ -71,7 +71,7 @@ export function GoogleResultStep({
             initial={reduce ? { opacity: 0 } : { scale: 0.5, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ type: "spring", stiffness: 260, damping: 20 }}
-            className="relative flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/12"
+            className="relative flex h-16 w-16 items-center justify-center rounded-full bg-success/12"
           >
             <motion.span
               initial={{ scale: 0 }}
@@ -82,12 +82,12 @@ export function GoogleResultStep({
                 stiffness: 300,
                 damping: 18,
               }}
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500 text-white"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-success text-ink"
             >
               <Check className="h-5 w-5" strokeWidth={3} />
             </motion.span>
           </motion.div>
-          <h1 className="mt-5 font-display text-2xl leading-tight text-emerald-600">
+          <h1 className="mt-5 font-display text-2xl leading-tight text-[hsl(150_60%_70%)]">
             College verified ✓
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -112,7 +112,7 @@ export function GoogleResultStep({
           <button
             type="button"
             onClick={onAnotherAccount}
-            className="mt-5 w-full max-w-xs rounded-full bg-foreground py-3.5 text-sm font-semibold text-background transition hover:brightness-110 tap"
+            className="mt-5 w-full max-w-xs rounded-full bg-primary py-3.5 text-sm font-semibold text-ink transition hover:brightness-105 tap"
           >
             Try another Google account
           </button>
@@ -136,7 +136,7 @@ export function GoogleResultStep({
           <button
             type="button"
             onClick={onRetry}
-            className="mt-6 w-full max-w-xs rounded-full bg-foreground py-3.5 text-sm font-semibold text-background transition hover:brightness-110 tap"
+            className="mt-6 w-full max-w-xs rounded-full bg-primary py-3.5 text-sm font-semibold text-ink transition hover:brightness-105 tap"
           >
             Try again
           </button>

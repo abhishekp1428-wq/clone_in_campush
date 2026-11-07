@@ -4,6 +4,13 @@ import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Plan, PlanId } from "@/types";
 
+/** Each plan is its own sheet of paper. */
+const PLAN_SHEET: Readonly<Record<string, string>> = {
+  free: "bg-paper",
+  crush_weekly: "bg-primary",
+  crush_plus_monthly: "bg-marigold",
+};
+
 interface PlanCardProps {
   plan: Plan;
   selected: boolean;
@@ -24,33 +31,31 @@ export function PlanCard({ plan, selected, onSelect, current = false }: PlanCard
       aria-label={`${plan.name}, ${plan.price}, ${plan.quota}${current ? ", your current plan" : ""}`}
       aria-describedby={details}
       className={cn(
-        "relative w-full rounded-3xl border p-5 text-left transition-[border-color,box-shadow] duration-200",
-        selected
-          ? "border-foreground bg-card card-shadow"
-          : "border-border bg-card hover:border-foreground/25",
+        "relative w-full rounded-[1.1rem] p-5 text-left text-ink card-shadow transition-shadow duration-200",
+        PLAN_SHEET[plan.id] ?? "bg-paper",
+        selected && "ring-[3px] ring-foreground ring-offset-2 ring-offset-background",
       )}
     >
       {(plan.badge || current) && (
         <span
           className={cn(
-            "absolute -top-2.5 right-4 rounded-full px-2.5 py-0.5 text-[0.62rem] font-semibold",
-            current ? "bg-foreground text-background" : "bg-primary-strong text-primary-foreground",
+            "absolute -top-2.5 right-4 rounded-[0.5rem] bg-ink px-2.5 py-0.5 text-[0.8rem] font-semibold text-paper",
           )}
         >
           {current ? "Current plan" : plan.badge}
         </span>
       )}
       <div className="flex items-baseline justify-between">
-        <p className="text-sm font-semibold">{plan.name}</p>
-        <p className="font-display text-xl">{plan.price}</p>
+        <p className="font-title text-[1.35rem] leading-none">{plan.name}</p>
+        <p className="font-shout text-[2.1rem] leading-none">{plan.price}</p>
       </div>
-      <p className="mt-1 text-xs font-semibold text-primary-ink">{plan.quota}</p>
+      <p className="mt-1 text-[0.95rem] font-semibold">{plan.quota}</p>
       <div id={details}>
-        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{plan.tagline}</p>
+        <p className="mt-2 text-[1rem] font-medium leading-snug">{plan.tagline}</p>
         <ul className="mt-3 space-y-1.5">
           {plan.features.map((feature) => (
-            <li key={feature} className="flex items-center gap-2 text-xs text-foreground/80">
-              <Check className="h-3.5 w-3.5 shrink-0 text-primary-ink" aria-hidden />
+            <li key={feature} className="flex items-center gap-2 text-[0.95rem] leading-snug">
+              <Check className="h-4 w-4 shrink-0" strokeWidth={3} aria-hidden />
               {feature}
             </li>
           ))}

@@ -96,7 +96,7 @@ export function FirstHangout({
                   initial={{ opacity: 0, y: 12, scale: 0.9 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   transition={{ ...SPRING.soft, delay: 0.1 + i * 0.22 }}
-                  className="rounded-2xl bg-white px-4 py-2.5 font-display text-[1.2rem] text-foreground shadow-xl"
+                  className="rounded-2xl bg-paper px-4 py-2.5 font-display text-[1.2rem] text-ink shadow-xl"
                 >
                   {value}
                 </motion.span>
@@ -117,7 +117,7 @@ export function FirstHangout({
           <ul className="mt-5 space-y-2">
             {HANGOUT_STEPS.filter((step) => overlap[step.category].length === 0).map((step) => (
               <li key={step.category} className="rounded-2xl bg-white/8 px-4 py-3 text-sm ring-1 ring-white/10">
-                <span className="text-[0.7rem] uppercase tracking-wider text-white/55">{step.title}</span>
+                <span className="text-[0.77rem] uppercase tracking-wider text-white/55">{step.title}</span>
                 <span className="mt-0.5 block">
                   You: {mine[step.category].join(", ")}{" "}
                   <span className="text-white/45">·</span> {partner.name}:{" "}
@@ -136,7 +136,7 @@ export function FirstHangout({
               act((id) => savePlan(duo.id, id)).catch(() => undefined);
             }}
             disabled={run.saved || busy || highlights.length === 0}
-            className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-white text-sm font-semibold text-foreground transition disabled:bg-white/20 disabled:text-white/70 tap"
+            className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-paper text-sm font-semibold text-ink transition disabled:bg-white/20 disabled:text-white/70 tap"
           >
             <Bookmark className="h-4 w-4" fill={run.saved ? "currentColor" : "none"} aria-hidden />
             {run.saved ? "Saved to your Duo" : "Save this moment"}
@@ -237,7 +237,7 @@ export function FirstHangout({
                   className={cn(
                     "min-h-12 rounded-full px-5 text-[0.95rem] font-medium transition-colors",
                     active
-                      ? "bg-white text-foreground shadow-lg"
+                      ? "bg-paper text-ink shadow-lg"
                       : "bg-white/10 text-white ring-1 ring-white/15 hover:bg-white/15",
                   )}
                 >
@@ -266,7 +266,7 @@ export function FirstHangout({
           type="button"
           onClick={advance}
           disabled={chosen.length === 0 || busy}
-          className="flex min-h-14 flex-1 items-center justify-center gap-2 rounded-full bg-white text-sm font-semibold text-foreground transition disabled:bg-white/20 disabled:text-white/50 tap"
+          className="flex min-h-14 flex-1 items-center justify-center gap-2 rounded-full bg-paper text-sm font-semibold text-ink transition disabled:bg-white/20 disabled:text-white/50 tap"
         >
           {last ? "Lock in" : "Next"} <ArrowRight className="h-4 w-4" aria-hidden />
         </button>

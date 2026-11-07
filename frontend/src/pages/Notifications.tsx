@@ -64,7 +64,7 @@ export default function Notifications() {
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <h1 className="flex-1 font-display text-lg">Notifications</h1>
+        <h1 className="flex-1 font-title text-lg">Notifications</h1>
         {unread > 0 && (
           <button
             type="button"
@@ -133,7 +133,7 @@ export default function Notifications() {
                         {item.body}
                         {item.collapsedCount > 1 && ` · ${item.collapsedCount} in all`}
                       </span>
-                      <span className="mt-1 block text-[0.7rem] text-muted-foreground">
+                      <span className="mt-1 block text-[0.77rem] text-muted-foreground">
                         {formatTimeAgo(item.createdAt, Date.now())}
                       </span>
                     </span>

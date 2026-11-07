@@ -50,7 +50,7 @@ export function SafetySheet({
               onClick={() => setMode("report")}
               className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-card px-4 text-left text-sm font-medium ring-1 ring-border transition hover:ring-foreground/25"
             >
-              <Flag className="h-4 w-4 text-rose-500" aria-hidden />
+              <Flag className="h-4 w-4 text-destructive" aria-hidden />
               <span className="flex-1">Report {name}</span>
               <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />
             </button>

@@ -23,3 +23,7 @@ playwright-report
 # e2e/ and playwright.config.ts are deliberately NOT ignored: `npm run build`
 # runs `tsc -b`, which builds tsconfig.e2e.json, and that fails if they are
 # missing.
+
+# Tools for the Android app's artwork; the web image never reads them.
+brand
+scripts

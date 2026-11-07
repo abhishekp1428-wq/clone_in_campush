@@ -29,7 +29,7 @@ function Intro({ onStart }: { onStart: () => void }) {
         type="button"
         onClick={onStart}
         aria-label="Close"
-        className="absolute inset-0 bg-foreground/35"
+        className="absolute inset-0 bg-ink/70"
       />
       <motion.section
         className="gradient-duo relative m-3 w-full max-w-md overflow-hidden rounded-[1.9rem] p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-white shadow-2xl"
@@ -38,8 +38,7 @@ function Intro({ onStart }: { onStart: () => void }) {
         exit={{ y: 40, opacity: 0 }}
         transition={{ ...SPRING.sheet, delay: 0.1 }}
       >
-        <span className="glow pointer-events-none absolute -right-16 -top-24 h-64 w-64 text-primary/45" aria-hidden />
-        <p className="relative text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-white/60">
+        <p className="relative text-[0.75rem] font-semibold uppercase tracking-[0.2em] text-white/60">
           Your Duo
         </p>
         <h2 id="duo-welcome-title" className="relative mt-2 font-display text-[2rem] leading-tight">
@@ -62,7 +61,7 @@ function Intro({ onStart }: { onStart: () => void }) {
                 <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/12 ring-1 ring-white/10">
                   <Icon className="h-[1.15rem] w-[1.15rem]" />
                 </span>
-                <span className="text-[0.62rem] font-medium text-white/65">{ROOMS[room].category}</span>
+                <span className="text-[0.75rem] font-medium text-white/65">{ROOMS[room].category}</span>
               </motion.li>
             );
           })}
@@ -71,7 +70,7 @@ function Intro({ onStart }: { onStart: () => void }) {
           type="button"
           onClick={onStart}
           autoFocus
-          className="relative mt-6 flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-white text-[0.95rem] font-semibold text-foreground tap"
+          className="relative mt-6 flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-paper text-[0.95rem] font-semibold text-ink tap"
         >
           Let's start <ArrowRight className="h-4 w-4" aria-hidden />
         </button>

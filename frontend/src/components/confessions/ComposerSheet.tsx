@@ -65,7 +65,7 @@ export function ComposerSheet({ open, onClose, onPost }: ComposerSheetProps) {
           type="button"
           onClick={() => void post()}
           disabled={posting || length === 0}
-          className="min-h-12 w-full rounded-full bg-foreground text-sm font-semibold text-background transition-opacity disabled:opacity-40 tap"
+          className="min-h-12 w-full rounded-full bg-primary text-sm font-semibold text-ink transition-opacity disabled:opacity-40 tap"
         >
           {posting ? "Posting…" : "Post"}
         </button>
@@ -90,7 +90,7 @@ export function ComposerSheet({ open, onClose, onPost }: ComposerSheetProps) {
         aria-label="Your confession"
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
-        className="mt-3 w-full resize-none rounded-2xl border border-border bg-card px-4 py-3.5 font-display text-[1.05rem] leading-snug outline-none transition-colors placeholder:font-sans placeholder:text-[0.95rem] placeholder:text-muted-foreground/70 focus:border-foreground"
+        className="mt-3 w-full resize-none rounded-2xl border border-border bg-card px-4 py-3.5 font-title text-[1.05rem] leading-snug outline-none transition-colors placeholder:font-sans placeholder:text-[0.95rem] placeholder:text-muted-foreground/70 focus:border-foreground"
       />
       <div className="mt-1.5 flex items-start justify-between gap-3">
         {error ? (

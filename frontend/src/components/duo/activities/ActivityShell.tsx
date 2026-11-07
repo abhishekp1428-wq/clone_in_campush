@@ -36,10 +36,6 @@ export function ActivityShell({
   const ExitIcon = exit === "back" ? ArrowLeft : X;
   return (
     <div className={cn("relative flex min-h-app flex-col overflow-hidden text-white", ROOM_TONES[room].deep)}>
-      <span
-        className={cn("glow pointer-events-none absolute -right-32 top-1/4 h-96 w-96", ROOM_TONES[room].glow)}
-        aria-hidden
-      />
       <header className="relative flex items-center gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <button
           type="button"
@@ -49,7 +45,7 @@ export function ActivityShell({
         >
           <ExitIcon className="h-5 w-5" />
         </button>
-        <p className="flex-1 text-center text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-white/65">
+        <p className="flex-1 text-center text-[0.75rem] font-semibold uppercase tracking-[0.2em] text-white/65">
           {title}
         </p>
         <span className="w-10 text-right text-xs tabular-nums text-white/55" aria-hidden>
@@ -90,7 +86,7 @@ function PresenceChip({ person, presence }: { person: DuoParticipant; presence: 
   const here = presence.state === "in_activity" || presence.state === "online";
   return (
     <p
-      className="relative mx-auto mt-2 flex items-center gap-1.5 rounded-full bg-white/8 py-1 pl-1 pr-3 text-[0.7rem] text-white/70"
+      className="relative mx-auto mt-2 flex items-center gap-1.5 rounded-full bg-white/8 py-1 pl-1 pr-3 text-[0.77rem] text-white/70"
       aria-live="polite"
     >
       <span className="relative">
@@ -98,7 +94,7 @@ function PresenceChip({ person, presence }: { person: DuoParticipant; presence: 
         <span
           className={cn(
             "absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full ring-2 ring-[hsl(290_28%_16%)]",
-            presence.state === "in_activity" ? "bg-gold" : here ? "bg-emerald-400" : "bg-white/40",
+            presence.state === "in_activity" ? "bg-gold" : here ? "bg-success" : "bg-white/40",
           )}
           aria-hidden
         />
@@ -135,11 +131,11 @@ export function RevealCountdown({ onDone }: { onDone: () => void }) {
         {!reduce && count > 0 && (
           <motion.span
             key={count}
-            initial={{ opacity: 0, scale: 0.6 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 1.4 }}
-            transition={{ duration: 0.3, ease: "easeOut" }}
-            className="font-display text-[6rem] leading-none text-white drop-shadow-[0_0_30px_hsl(var(--primary)/0.6)]"
+            initial={{ opacity: 0, scale: 2.2, rotate: -10 }}
+            animate={{ opacity: 1, scale: 1, rotate: -3 }}
+            exit={{ opacity: 0, transition: { duration: 0.09 } }}
+            transition={{ type: "spring", stiffness: 720, damping: 30 }}
+            className="font-display text-[7rem] leading-none text-marigold"
           >
             {count}
           </motion.span>
@@ -208,7 +204,7 @@ export function WaitingForPartner({
         <button
           type="button"
           onClick={onBack}
-          className="mt-10 min-h-14 w-64 rounded-full bg-white text-sm font-semibold text-foreground tap"
+          className="mt-10 min-h-14 w-64 rounded-full bg-paper text-sm font-semibold text-ink tap"
         >
           Back to your Duo
         </button>
@@ -255,7 +251,7 @@ export function ReadyToReveal({
         type="button"
         onClick={onReveal}
         disabled={counting}
-        className="min-h-14 w-full rounded-full bg-white text-sm font-semibold text-foreground transition disabled:opacity-0 tap"
+        className="min-h-14 w-full rounded-full bg-paper text-sm font-semibold text-ink transition disabled:opacity-0 tap"
       >
         Reveal
       </button>
@@ -287,7 +283,7 @@ export function ActivityLoading({
           <button
             type="button"
             onClick={onRetry}
-            className="mt-6 min-h-12 rounded-full bg-white px-6 text-sm font-semibold text-foreground tap"
+            className="mt-6 min-h-12 rounded-full bg-paper px-6 text-sm font-semibold text-ink tap"
           >
             Try again
           </button>
@@ -301,7 +297,7 @@ export function ActivityLoading({
 export function ActivityProblem({ error }: { error: string | null }) {
   if (!error) return null;
   return (
-    <p role="alert" className="mb-3 text-center text-xs text-rose-100">
+    <p role="alert" className="mb-3 text-center text-xs text-destructive">
       {error}
     </p>
   );

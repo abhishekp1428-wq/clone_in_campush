@@ -1,27 +1,31 @@
 import { useEffect, type CSSProperties, type ReactNode } from "react";
+import { GetAppProvider } from "./components/GetApp";
+import { useOpenGetApp } from "./components/getAppContext";
+import { SheetOver } from "./components/Stack";
+import { StickyJoin } from "./components/StickyJoin";
 import { useAfterFirstPaint } from "./hooks/useAfterFirstPaint";
 import { useLandingDocument } from "./hooks/useLandingDocument";
-import { usePreloadApp } from "./hooks/usePreloadApp";
-import { useSmoothScroll } from "./hooks/useSmoothScroll";
-import { CampusStory } from "./sections/CampusStory";
-import { DuoStory } from "./sections/DuoStory";
+import { CampusWall } from "./sections/CampusWall";
+import { Faq } from "./sections/Faq";
 import { FinalCta } from "./sections/FinalCta";
 import { Hero } from "./sections/Hero";
-import { HowItWorks } from "./sections/HowItWorks";
+import { HowToJoin } from "./sections/HowToJoin";
 import { LandingFooter } from "./sections/LandingFooter";
 import { LandingNav } from "./sections/LandingNav";
-import { MomentsStory } from "./sections/MomentsStory";
+import { Mutual } from "./sections/Mutual";
 import { Plans } from "./sections/Plans";
-import { ProductScroll } from "./sections/ProductScroll";
+import { Ritual } from "./sections/Ritual";
+import { Rooms } from "./sections/Rooms";
 import { Safety } from "./sections/Safety";
-import { SharedStory } from "./sections/SharedStory";
+import { Shared } from "./sections/Shared";
+import { Why } from "./sections/Why";
 
 /**
  * A part of the page the browser doesn't lay out or paint until the visitor
- * nears it. On a phone that's most of the page — and it's also what keeps the
- * web fonts' arrival cheap, since only what's on screen gets re-set in them.
- * Until then it holds its rough height (`phone`, `wide`, in px); after that
- * the browser remembers the real one.
+ * nears it. On a phone that's most of the page, and it also keeps the web fonts'
+ * arrival cheap, since only what's on screen gets re-set in them. Until then it
+ * holds its rough height (`phone`, `wide`, in px); after that the browser
+ * remembers the real one.
  */
 function Later({ phone, wide, children }: { phone: number; wide: number; children: ReactNode }) {
   return (
@@ -36,70 +40,96 @@ function Later({ phone, wide, children }: { phone: number; wide: number; childre
 
 /**
  * The public one-page site at `/` for visitors who haven't joined yet. It's a
- * full responsive website — outside the app's phone frame — and tells one
- * story: your campus → discover → what you share → match → Duo → moments →
- * how to join. Every button into the product goes to the app's own routes.
+ * full responsive website, and the only thing a browser can do here is read it
+ * and install the app: accounts live inside the app. It tells one story:
+ * a social and dating app for one campus: try the swipe, why campus-only changes things, what you share, it's mutual,
+ * what a Duo gives you, the rest of the app, how to join, safety, price. Every
+ * button into the product opens the install sheet.
  */
-export default function LandingPage({ preloadApp }: { preloadApp: () => Promise<unknown> }) {
+export default function LandingPage() {
+  return (
+    <GetAppProvider>
+      <Page />
+    </GetAppProvider>
+  );
+}
+
+function Page() {
   useLandingDocument();
-  useSmoothScroll();
-  const intent = usePreloadApp(preloadApp);
+  const openGetApp = useOpenGetApp();
   // The hero paints on its own; the rest of the page is built right after.
   const rest = useAfterFirstPaint();
 
   // A link to a section (/#plans) can only land once that section exists.
   useEffect(() => {
     if (!rest || !window.location.hash) return;
+    if (window.location.hash === "#get") {
+      openGetApp();
+      return;
+    }
     document.getElementById(decodeURIComponent(window.location.hash.slice(1)))?.scrollIntoView({ behavior: "instant" });
-  }, [rest]);
+  }, [openGetApp, rest]);
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-background text-foreground" {...intent}>
+    <div className="relative min-h-screen overflow-x-clip bg-background text-foreground">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-[60] focus:rounded-full focus:bg-foreground focus:px-4 focus:py-2 focus:text-sm focus:text-background"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-[60] focus:rounded-full focus:bg-foreground focus:px-4 focus:py-2 focus:text-background"
       >
         Skip to content
       </a>
       <LandingNav sectionsReady={rest} />
       <main id="main">
-        <Hero />
+        <Hero
+          next={
+            rest ? (
+              <SheetOver>
+                <Later phone={1000} wide={935}>
+                  <Why />
+                </Later>
+              </SheetOver>
+            ) : null
+          }
+        />
         {/* Heights measured at 390px and 1440px wide. */}
         {rest && (
           <>
-            <Later phone={960} wide={1050}>
-              <CampusStory />
+            <Later phone={940} wide={780}>
+              <Shared />
             </Later>
-            <ProductScroll />
-            <Later phone={1100} wide={930}>
-              <SharedStory />
+            {/* Not in `Later`: it's measured against the scroll position as it arrives. */}
+            <Mutual />
+            <Later phone={830} wide={1255}>
+              <Rooms />
             </Later>
-            <Later phone={1950} wide={1840}>
-              <DuoStory />
+            <Later phone={1060} wide={750}>
+              <Ritual />
             </Later>
-            <Later phone={780} wide={670}>
-              <MomentsStory />
+            <Later phone={1695} wide={1275}>
+              <CampusWall />
             </Later>
-            <Later phone={1060} wide={1050}>
-              <HowItWorks />
+            <Later phone={910} wide={780}>
+              <HowToJoin />
             </Later>
-            <Later phone={880} wide={720}>
+            <Later phone={1105} wide={920}>
               <Safety />
             </Later>
-            <Later phone={1040} wide={930}>
+            <Later phone={1600} wide={1155}>
               <Plans />
             </Later>
-            <Later phone={560} wide={730}>
+            <Faq />
+            <SheetOver>
               <FinalCta />
-            </Later>
+            </SheetOver>
           </>
         )}
       </main>
       {rest && (
-        <Later phone={480} wide={360}>
+        <Later phone={655} wide={400}>
           <LandingFooter />
         </Later>
       )}
+      {rest && <StickyJoin />}
     </div>
   );
 }

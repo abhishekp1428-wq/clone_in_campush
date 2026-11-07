@@ -138,7 +138,7 @@ export function WrittenAnswer({
           <button
             type="button"
             onClick={onTalk}
-            className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-white text-sm font-semibold text-foreground tap"
+            className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-paper text-sm font-semibold text-ink tap"
           >
             Talk about this <ArrowRight className="h-4 w-4" aria-hidden />
           </button>
@@ -220,7 +220,7 @@ export function WrittenAnswer({
           type="button"
           onClick={lockIn}
           disabled={tooShort || busy}
-          className="min-h-14 w-full rounded-full bg-white text-sm font-semibold text-foreground transition disabled:bg-white/20 disabled:text-white/50 tap"
+          className="min-h-14 w-full rounded-full bg-paper text-sm font-semibold text-ink transition disabled:bg-white/20 disabled:text-white/50 tap"
         >
           Lock in answer
         </button>
@@ -247,9 +247,9 @@ function AnswerCard({
       initial={{ opacity: 0, x: from === "left" ? -24 : 24 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ ...SPRING.soft, delay }}
-      className="rounded-[1.4rem] bg-white p-4 text-foreground shadow-xl"
+      className="rounded-[1.4rem] bg-paper p-4 text-ink shadow-xl"
     >
-      <p className="flex items-center gap-2 text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+      <p className="flex items-center gap-2 text-[0.75rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
         <Portrait src={photo} label={label} size={22} className="ring-0" />
         {label}
       </p>

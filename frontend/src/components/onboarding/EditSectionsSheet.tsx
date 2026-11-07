@@ -34,7 +34,7 @@ export function EditSectionsSheet({ open, onClose, onPick }: EditSectionsSheetPr
           >
             <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-border" />
             <div className="flex items-center justify-between">
-              <h2 id="edit-sections-title" className="font-display text-xl">
+              <h2 id="edit-sections-title" className="font-title text-xl">
                 Edit your profile
               </h2>
               <button

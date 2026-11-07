@@ -74,10 +74,10 @@ export function DuoHeader({
           )}
         </AnimatePresence>
         <div className="min-w-0 flex-1 text-center">
-          <p className="truncate font-display text-[1.12rem] leading-tight">
+          <p className="truncate font-title text-[1.12rem] leading-tight">
             {partner.name} &amp; {me.name}
           </p>
-          <p className="flex items-center justify-center gap-1 truncate text-[0.72rem] text-muted-foreground">
+          <p className="flex items-center justify-center gap-1 truncate text-[0.79rem] text-muted-foreground">
             {muted && <BellOff className="h-3 w-3" aria-label="Muted" />}
             {subtitle}
           </p>

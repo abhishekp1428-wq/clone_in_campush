@@ -66,7 +66,7 @@ export function ResumeCard({ item, onOpen }: { item: ResumeItem; onOpen: OpenExp
         {item.urgent && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-primary ring-2 ring-background" />}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[0.66rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        <span className="block text-[0.75rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
           Continue your Duo
         </span>
         <span className="block truncate text-sm font-semibold">
@@ -99,18 +99,17 @@ export function FeaturedExperience({
       whileTap={{ scale: 0.985 }}
       className="gradient-duo relative block w-full overflow-hidden rounded-[1.6rem] p-5 text-left text-white shadow-[0_18px_40px_-18px_hsl(330_45%_25%/0.7)]"
     >
-      <span className="glow pointer-events-none absolute -right-16 -top-20 h-56 w-56 text-primary/45" aria-hidden />
-      <span className="relative flex items-center gap-2 text-[0.64rem] font-semibold uppercase tracking-[0.18em] text-white/70">
+      <span className="relative flex items-center gap-2 text-[0.75rem] font-semibold uppercase tracking-[0.18em] text-white/70">
         <Icon className="h-3.5 w-3.5" aria-hidden />
         {room.category} · {experience.activity ? ACTIVITIES[experience.activity].title : room.title}
       </span>
       <span className="relative mt-2 block font-display text-[1.65rem] leading-tight">{experience.title}</span>
       <span className="relative mt-1 block text-[0.85rem] text-white/75">{room.description}</span>
       <span className="relative mt-3 flex items-start gap-1.5 text-[0.8rem] leading-snug text-white/85">
-        <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-200" aria-hidden />
+        <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold-ink" aria-hidden />
         {experience.reason}
       </span>
-      <span className="relative mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-foreground">
+      <span className="relative mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-paper px-5 text-sm font-semibold text-ink">
         Start <ArrowRight className="h-4 w-4" aria-hidden />
       </span>
     </motion.button>
@@ -132,7 +131,6 @@ export function StarterPicks({
   ];
   return (
     <div className="gradient-duo relative overflow-hidden rounded-[1.6rem] p-5 text-white shadow-[0_18px_40px_-18px_hsl(330_45%_25%/0.7)]">
-      <span className="glow pointer-events-none absolute -left-16 -top-24 h-60 w-60 text-primary/45" aria-hidden />
       <p className="relative font-display text-[1.55rem] leading-tight">Your Duo is just getting started.</p>
       <p className="relative mt-1.5 text-sm text-white/75">Pick something easy and see where it goes.</p>
       <ul className="relative mt-4 space-y-2">
@@ -178,10 +176,10 @@ function StarterPick({
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[0.92rem] font-semibold">{label}</span>
-          <span className="block truncate text-[0.72rem] text-white/65">{ROOMS[room].headline}</span>
+          <span className="block truncate text-[0.79rem] text-white/65">{ROOMS[room].headline}</span>
         </span>
         {recommended && (
-          <span className="shrink-0 rounded-full bg-amber-200/90 px-2 py-0.5 text-[0.6rem] font-bold uppercase tracking-wider text-foreground">
+          <span className="shrink-0 rounded-full bg-marigold text-ink px-2 py-0.5 text-[0.75rem] font-bold uppercase tracking-wider text-foreground">
             Recommended
           </span>
         )}
@@ -191,7 +189,7 @@ function StarterPick({
   );
 }
 
-/** "Explore your Duo": the rooms, as a touch-friendly horizontal rail. */
+/** "Explore your Duo": the rooms, two to a row so every card fits the screen whole. */
 export function RoomRail({
   rooms,
   reasons,
@@ -205,7 +203,7 @@ export function RoomRail({
   onOpen: OpenExperience;
 }) {
   return (
-    <ul className="no-scrollbar -mx-4 flex snap-x gap-2.5 overflow-x-auto px-4 pb-2" aria-label="Rooms">
+    <ul className="grid grid-cols-2 gap-2.5 pb-2" aria-label="Rooms">
       {rooms.map((room, i) => (
         <RoomCard
           key={room}
@@ -238,9 +236,9 @@ function RoomCard({
   const Icon = ROOM_ICONS[room];
   return (
     <motion.li
-      className="shrink-0 snap-start"
-      initial={{ opacity: 0, x: 16 }}
-      animate={{ opacity: 1, x: 0 }}
+      className="min-w-0"
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.05 + index * 0.05, duration: 0.35 }}
     >
       <motion.button
@@ -249,29 +247,29 @@ function RoomCard({
         onClick={() => onOpen(room, null, ref.current)}
         whileTap={{ scale: 0.96 }}
         aria-label={`${info.title}. ${info.headline}${reason ? ` Recommended because ${reason.toLowerCase()}` : ""}`}
-        className="flex h-[10.5rem] w-[9.25rem] flex-col rounded-[1.4rem] bg-card/90 p-3.5 text-left ring-1 ring-border transition-[box-shadow] duration-200 hover:shadow-[0_12px_28px_-14px_hsl(330_40%_30%/0.45)]"
+        className="flex h-[10.5rem] w-full flex-col rounded-[1.4rem] bg-card/90 p-3.5 text-left ring-1 ring-border transition-[box-shadow] duration-200 hover:shadow-[0_12px_28px_-14px_hsl(330_40%_30%/0.45)]"
       >
         <span className="flex items-start justify-between">
           <span className={cn("flex h-10 w-10 items-center justify-center rounded-2xl", ROOM_TONES[room].chip)}>
             <Icon className="h-[1.15rem] w-[1.15rem]" aria-hidden />
           </span>
           {here ? (
-            <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[0.58rem] font-bold uppercase tracking-wider text-emerald-700">
+            <span className="rounded-full bg-success/12 px-2 py-0.5 text-[0.75rem] font-bold uppercase tracking-wider text-success">
               Here now
             </span>
           ) : (
             reason && (
-              <span className="rounded-full bg-primary/10 px-2 py-0.5 whitespace-nowrap text-[0.58rem] font-bold uppercase tracking-wider text-primary-ink">
+              <span className="rounded-full bg-primary/10 px-2 py-0.5 whitespace-nowrap text-[0.75rem] font-bold uppercase tracking-wider text-primary-ink">
                 For you two
               </span>
             )
           )}
         </span>
-        <span className="mt-auto text-[0.6rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+        <span className="mt-auto text-[0.75rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
           {info.category}
         </span>
         <span className="text-[0.95rem] font-semibold leading-tight">{info.title}</span>
-        <span className="mt-0.5 line-clamp-2 text-[0.72rem] leading-snug text-muted-foreground">
+        <span className="mt-0.5 line-clamp-2 text-[0.79rem] leading-snug text-muted-foreground">
           {reason ?? info.headline}
         </span>
       </motion.button>

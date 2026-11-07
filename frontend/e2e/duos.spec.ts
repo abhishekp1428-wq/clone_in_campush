@@ -32,6 +32,11 @@ test("a Duo is the server's: its address, its mute, a report, and its end", asyn
   browserErrors,
 }) => {
   test.setTimeout(180_000);
+  // The first Duo's welcome opens by itself a moment later, and again once the
+  // browser's storage is wiped: close it whenever it does.
+  await page.addLocatorHandler(page.getByRole("heading", { name: "Welcome to your Duo." }), async () => {
+    await page.getByRole("button", { name: "Let's start" }).click();
+  });
   const bob = await apiStudent(browser, CAMPUS, { name: "Bob Kapoor", identity: "man" });
   await signUpByApi(page, campusEmail(CAMPUS));
   await createProfile(page, uniqueHandle(), { name: "Alice Rao" });

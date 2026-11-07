@@ -35,7 +35,7 @@ export function Pill({
         "relative isolate inline-flex items-center gap-1.5 overflow-hidden rounded-full border bg-card font-medium transition-all duration-200 tap",
         PILL_SIZES[size],
         active
-          ? "text-background border-foreground shadow-sm"
+          ? "text-ink border-primary shadow-sm"
           : "text-foreground/70 border-border hover:border-foreground/30 hover:text-foreground",
         className,
       )}
@@ -49,10 +49,10 @@ export function Pill({
 export type BadgeTone = "default" | "primary" | "gold" | "plum";
 
 const BADGE_TONES: Record<BadgeTone, string> = {
-  default: "bg-muted text-muted-foreground",
-  primary: "bg-primary/12 text-primary-ink",
-  gold: "bg-gold/15 text-gold-ink",
-  plum: "bg-plum/12 text-plum",
+  default: "bg-muted text-foreground",
+  primary: "bg-primary text-ink",
+  gold: "bg-marigold text-ink",
+  plum: "bg-plum text-ink",
 };
 
 interface BadgeProps {
@@ -65,7 +65,7 @@ export function Badge({ children, className = "", tone = "default" }: BadgeProps
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[0.72rem] font-semibold",
+        "inline-flex items-center gap-1 rounded-[0.5rem] px-2.5 py-1 text-[0.85rem] font-semibold odd:-rotate-1 even:rotate-1",
         BADGE_TONES[tone],
         className,
       )}
@@ -103,7 +103,7 @@ export function Verified({
         : { role: "img", "aria-label": "Campus verified" })}
     >
       <path fill="currentColor" d={SEAL_PATH} />
-      <path fill="white" d={CHECK_PATH} />
+      <path fill="hsl(var(--ink))" d={CHECK_PATH} />
     </svg>
   );
 }

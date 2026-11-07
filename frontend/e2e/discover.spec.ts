@@ -66,7 +66,10 @@ test("Discover shows real students, and every decision is the server's", async (
 
   // Pass → Cara; Undo → Bob again. The undo happened on the server: a reload agrees.
   await page.getByRole("button", { name: "Pass", exact: true }).click();
-  await expect(topCard(page)).toHaveAccessibleName(/^Cara Mehta, .*Why you're seeing them: Same year\./);
+  // They share only a year, which orders the deck but is never shown.
+  await expect(topCard(page)).toHaveAccessibleName(
+    /^Cara Mehta, .*Why you're seeing them: Someone from another corner of campus/,
+  );
   await page.getByRole("button", { name: "Undo last pass" }).click();
   await expect(topCard(page)).toHaveAccessibleName(/^Bob Kapoor, /);
   await page.reload();

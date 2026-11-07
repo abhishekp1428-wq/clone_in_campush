@@ -71,7 +71,7 @@ export function BottomSheet({
           {/* A plain dim (no backdrop blur, which re-renders under the moving sheet);
               touch-none stops drags on it from scrolling the page behind. */}
           <div
-            className="absolute inset-0 touch-none bg-foreground/45"
+            className="absolute inset-0 touch-none bg-ink/75"
             onClick={onClose}
             aria-hidden
           />
@@ -88,7 +88,7 @@ export function BottomSheet({
             transition={reduce ? { duration: 0.15 } : SPRING.sheet}
             style={{ willChange: "transform" }}
             className={cn(
-              "relative z-10 flex max-h-app-92 w-full max-w-md flex-col rounded-t-[1.75rem] bg-background shadow-2xl outline-none",
+              "on-paper relative z-10 flex max-h-app-92 w-full max-w-md flex-col rounded-t-[1.5rem] bg-background outline-none",
               className,
             )}
           >
@@ -99,7 +99,7 @@ export function BottomSheet({
             {(title || !hideClose) && (
               <div className="flex shrink-0 items-start justify-between gap-3 px-5 pt-3">
                 {title ? (
-                  <h2 id={titleId} className="pt-1 font-display text-xl leading-tight">
+                  <h2 id={titleId} className="pt-1 font-title text-xl leading-tight">
                     {title}
                   </h2>
                 ) : (

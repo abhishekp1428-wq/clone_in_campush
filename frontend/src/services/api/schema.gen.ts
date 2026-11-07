@@ -276,23 +276,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/auth/demo-login": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 1-click demo login for fast local testing (local/test/development only) */
-        post: operations["demo_login_v1_auth_demo_login_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/auth/email/resend": {
         parameters: {
             query?: never;
@@ -2391,24 +2374,6 @@ export interface components {
             /** Uptoseq */
             upToSeq: number;
         };
-        /** DemoLoginRequest */
-        DemoLoginRequest: {
-            /**
-             * Email
-             * @default demo.student@mitsgwalior.in
-             */
-            email: string;
-            /**
-             * Markonboarded
-             * @default true
-             */
-            markOnboarded: boolean;
-            /**
-             * Markverified
-             * @default true
-             */
-            markVerified: boolean;
-        };
         /** DiscoveryCard */
         DiscoveryCard: {
             profile: components["schemas"]["PublicProfileResponse"];
@@ -3915,8 +3880,6 @@ export interface components {
             name: string;
             /** Photos */
             photos: components["schemas"]["PhotoOut"][];
-            /** Program */
-            program: string;
             /** Prompts */
             prompts: components["schemas"]["PromptOut"][];
             /** Username */
@@ -3925,8 +3888,6 @@ export interface components {
             verified: boolean;
             /** Vibes */
             vibes: string[];
-            /** Year */
-            year: string;
         };
         /** QueueAdd */
         QueueAdd: {
@@ -4251,7 +4212,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "hangout" | "interests" | "intention" | "rhythm" | "program" | "year" | "vibe";
+            kind: "hangout" | "interests" | "intention" | "rhythm" | "vibe";
             /** Values */
             values: string[];
         };
@@ -6107,110 +6068,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description The request is not valid. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Sign in to continue. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description You can't do that. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Conflict. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Some fields are not valid. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Too many requests. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Service temporarily unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    demo_login_v1_auth_demo_login_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DemoLoginRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthResult"];
-                };
             };
             /** @description The request is not valid. */
             400: {

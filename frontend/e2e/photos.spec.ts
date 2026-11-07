@@ -47,6 +47,7 @@ test("photos upload to storage, keep their order across a reload, and change lat
   page,
   request,
 }) => {
+  test.setTimeout(120_000);
   await joinWithEmail(page);
   await passHumanCheck(page);
   await answerFirstThree(page, uniqueHandle());
@@ -93,7 +94,7 @@ test("photos upload to storage, keep their order across a reload, and change lat
   await expectGridPhotos(page, 2);
   await finishFromPhotos(page);
   await chooseFreePlan(page);
-  await expect(page).toHaveURL(/\/discover$/);
+  await expect(page).toHaveURL(/\/campus$/);
 
   // The profile's main photo is the one moved first.
   await page.goto("/profile");

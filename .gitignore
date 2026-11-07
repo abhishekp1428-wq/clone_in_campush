@@ -14,3 +14,6 @@ deploy/backups/
 # The signed APK published on the server. Built and copied there, never committed.
 deploy/downloads/*
 !deploy/downloads/.gitkeep
+
+# Editor tooling.
+.serena/

@@ -14,7 +14,6 @@ from pydantic import Field
 
 from app.core.schemas import ApiModel
 from app.db.enums import GenderPreference
-from app.modules.discovery.shared_context import SignalKind
 from app.modules.profiles.schemas import IntentValue, PublicProfileResponse
 
 _Values = list[str]
@@ -40,11 +39,15 @@ class DiscoveryPreferences(ApiModel):
     filters: DiscoveryFilters = Field(default_factory=DiscoveryFilters)
 
 
+# What may be shown. Branch and year help order the deck but are never sent.
+PublicSignalKind = Literal["hangout", "interests", "intention", "rhythm", "vibe"]
+
+
 class SharedSignalOut(ApiModel):
     """One reason two students might get along, e.g. interests ["Music", "Chess"].
     Signals come most useful first; how much each counts is never sent."""
 
-    kind: SignalKind
+    kind: PublicSignalKind
     values: list[str]
 
 

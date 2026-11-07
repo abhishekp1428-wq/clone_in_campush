@@ -1,6 +1,6 @@
 # Campus Crush
 
-A mobile-only dating app for college students: a verified college email (or
+A mobile-only social and dating app for college students: a verified college email (or
 Google for campuses that use it), a live human check, a guided onboarding, then
 **Discover → Match → Duo**, plus **Campus**, a feed of today's photos from
 everyone at the college, and a **Confessions** wall where people post by
@@ -30,13 +30,15 @@ npm run dev
 Open the URL Vite prints (usually <http://localhost:5173>). The dev server
 proxies `/v1` to `http://localhost:8000` (`DEV_API_TARGET` changes it).
 
-Signed-out visitors at `/` get the public landing page: a one-page website
-(phones first, but it works at any width) that explains Campus Crush and sends
-people to sign up or log in. Once you've finished onboarding, `/` opens
-straight into Discover instead.
+In a browser, `/` is the public website: a one-page site (phones first, but it
+works at any width) that explains Campus Crush and gets people to install it. There
+is no sign-in on the website. **The app only runs installed on a phone**: the Android
+app, or the web app added to a home screen.
 
-On a desktop browser the app itself renders as a 375×667 phone screen centred
-on the page; it is designed for phones (360–430 px wide).
+`npm run dev` is the exception, for developers: it shows the app as a phone screen
+on the page, at `/welcome`, `/signup` and so on. That door doesn't exist in a
+production build. To see what a real visitor gets, run `npm run build` then
+`npx vite preview`.
 
 ### Trying the flows
 
@@ -49,14 +51,13 @@ on the page; it is designed for phones (360–430 px wide).
 - **Your profile:** 16 questions, saved on the server as you go (a refresh or
   another device resumes where you stopped). Photos upload to object storage
   and are processed there; you need two.
-- **Discover:** people from your campus, ordered by what you share. Locally,
-  Discover is empty until others exist: `python -m app.cli seed dev` in
-  `backend/` adds demo classmates with photos (local and development only).
-- **Likes:** the Free plan has 7 likes a week; passing and browsing are free.
+- **Discover:** people from your campus, ordered by what you share. It's empty
+  until others have joined, so sign up a second account to try it locally.
+- **Likes:** the Free plan has 5 swaps (likes) a week, 1 message and one go at the rooms; passing and browsing are free.
   The count is the server's. Paid plans can't be bought yet ("payments open
   soon"); an operator can grant one (`python -m app.cli plans grant`).
-- **Get a match:** sign in as a demo student in another browser (its code is in
-  Mailpit too), like each other, and the Match Moment opens → **Start your Duo**.
+- **Get a match:** like each other from two accounts; the Match Moment opens →
+  **Start your Duo**.
 - **Log out and back in:** Profile → Settings → **Log out**. **Log in** takes
   your college email and a code; your profile, likes and matches come back on
   any device. What happened inside a Duo stays on the device it happened on.

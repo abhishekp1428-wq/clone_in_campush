@@ -79,7 +79,7 @@ export function LocalDevCheck({ onFinished }: LocalDevCheckProps) {
             </div>
             <div className="pointer-events-none absolute inset-x-0 bottom-0 p-5 text-center">
               <p className="text-base font-semibold text-white">Local development check</p>
-              <p className="mt-1 text-[0.7rem] leading-relaxed text-white/70">
+              <p className="mt-1 text-[0.77rem] leading-relaxed text-white/70">
                 The real liveness check runs in staging and production.
               </p>
             </div>

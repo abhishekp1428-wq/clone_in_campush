@@ -1373,29 +1373,6 @@
         "title": "DeliveredUpTo",
         "type": "object"
       },
-      "DemoLoginRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "email": {
-            "default": "demo.student@mitsgwalior.in",
-            "maxLength": 320,
-            "title": "Email",
-            "type": "string"
-          },
-          "markOnboarded": {
-            "default": true,
-            "title": "Markonboarded",
-            "type": "boolean"
-          },
-          "markVerified": {
-            "default": true,
-            "title": "Markverified",
-            "type": "boolean"
-          }
-        },
-        "title": "DemoLoginRequest",
-        "type": "object"
-      },
       "DiscoveryCard": {
         "additionalProperties": false,
         "properties": {
@@ -5177,10 +5154,6 @@
             "title": "Photos",
             "type": "array"
           },
-          "program": {
-            "title": "Program",
-            "type": "string"
-          },
           "prompts": {
             "items": {
               "$ref": "#/components/schemas/PromptOut"
@@ -5202,10 +5175,6 @@
             },
             "title": "Vibes",
             "type": "array"
-          },
-          "year": {
-            "title": "Year",
-            "type": "string"
           }
         },
         "required": [
@@ -5214,8 +5183,6 @@
           "name",
           "age",
           "college",
-          "program",
-          "year",
           "city",
           "campusLocation",
           "intention",
@@ -6084,8 +6051,6 @@
               "interests",
               "intention",
               "rhythm",
-              "program",
-              "year",
               "vibe"
             ],
             "title": "Kind",
@@ -9286,125 +9251,6 @@
         "summary": "Suspend, ban, or restore student account",
         "tags": [
           "admin"
-        ]
-      }
-    },
-    "/v1/auth/demo-login": {
-      "post": {
-        "operationId": "demo_login_v1_auth_demo_login_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DemoLoginRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AuthResult"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "The request is not valid."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Sign in to continue."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "You can't do that."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Not found."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Conflict."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Some fields are not valid."
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Too many requests."
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Service temporarily unavailable."
-          }
-        },
-        "summary": "1-click demo login for fast local testing (local/test/development only)",
-        "tags": [
-          "auth"
         ]
       }
     },

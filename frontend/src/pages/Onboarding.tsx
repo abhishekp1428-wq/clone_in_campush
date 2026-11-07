@@ -125,7 +125,7 @@ export default function Onboarding() {
   useEffect(() => {
     if (onboardingComplete && planStepDone && !redirected.current) {
       redirected.current = true;
-      navigate(ROUTES.discover, { replace: true });
+      navigate(ROUTES.campus, { replace: true });
     }
   }, [onboardingComplete, planStepDone, navigate]);
 
@@ -341,7 +341,7 @@ export default function Onboarding() {
     // A paid plan they can buy goes straight to paying for it; anything else
     // starts them on Free in Discover.
     const buying = plan.id !== "free" && plan.purchasable !== false;
-    navigate(buying ? `${ROUTES.plan}?plan=${plan.id}` : ROUTES.discover, { replace: true });
+    navigate(buying ? `${ROUTES.plan}?plan=${plan.id}` : ROUTES.campus, { replace: true });
   };
 
   const editSection = (key: OnboardingStepKey) => {
@@ -373,7 +373,7 @@ export default function Onboarding() {
             <button
               type="button"
               onClick={() => setLoadAttempt((n) => n + 1)}
-              className="min-h-12 rounded-full bg-foreground px-8 text-sm font-semibold text-background tap"
+              className="min-h-12 rounded-full bg-primary px-8 text-sm font-semibold text-ink tap"
             >
               Try again
             </button>

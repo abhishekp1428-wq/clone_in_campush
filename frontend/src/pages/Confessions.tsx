@@ -59,7 +59,7 @@ export default function Confessions() {
     <div className="px-4 pt-[max(1.5rem,env(safe-area-inset-top))]">
       <h1 className="font-display text-[1.75rem] leading-none">Confessions</h1>
       <p className="mt-1.5 text-xs text-muted-foreground">
-        {COLLEGE_NAME} · usernames only, never names.
+        {COLLEGE_NAME}. Anonymous to everyone here.
       </p>
 
       {/* The way in: who you'll be posting as, before you write a word. */}
@@ -67,24 +67,19 @@ export default function Confessions() {
         type="button"
         onClick={() => (username ? setComposing(true) : navigate(ROUTES.editProfile))}
         whileTap={{ scale: 0.98 }}
-        className="duo-card-surface mt-5 flex w-full items-center gap-3 rounded-[1.4rem] p-4 text-left ring-1 ring-primary/10 transition-[box-shadow] hover:ring-primary/25"
+        className="on-paper mt-5 flex w-full items-center gap-3 rounded-[0.6rem] bg-background p-4 text-left card-shadow transition-[box-shadow] hover:ring-primary/25"
       >
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
           <Feather className="h-5 w-5" aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block font-display text-[1.1rem] leading-tight">
+          <span className="block font-title text-[1.1rem] leading-tight">
             {username ? "Something you've never said out loud?" : "Pick a username to post"}
           </span>
           <span className="mt-0.5 block text-xs text-muted-foreground">
-            {username ? (
-              <>
-                As <span className="font-semibold text-foreground/80">@{username}</span>. Your name
-                stays hidden.
-              </>
-            ) : (
-              "Confessions show your username, never your name."
-            )}
+            {username
+              ? "No name, no username. Only moderators can trace a report."
+              : "Confessions are anonymous, but posting needs a username first."}
           </span>
         </span>
         <PenLine className="h-4 w-4 shrink-0 text-primary-ink" aria-hidden />
@@ -100,10 +95,10 @@ export default function Confessions() {
               aria-pressed={active}
               onClick={() => setSort(option.value)}
               className={cn(
-                "min-h-11 rounded-full px-3.5 text-[0.82rem] font-medium transition-colors duration-200",
+                "min-h-11 rounded-full px-4 text-[0.95rem] font-medium transition-colors duration-200",
                 active
-                  ? "bg-foreground text-background"
-                  : "text-foreground/70 ring-1 ring-border hover:text-foreground",
+                  ? "bg-primary text-ink"
+                  : "text-foreground/80 ring-1 ring-border hover:text-foreground",
               )}
             >
               {option.label}
@@ -129,13 +124,13 @@ export default function Confessions() {
             title={sort === "mine" ? "Nothing from you yet." : "It's quiet in here."}
             body={
               sort === "mine"
-                ? "When you post, it shows here — under your username, not your name."
+                ? "When you post, it shows here. Only you can tell it's yours."
                 : "Be the first to say something."
             }
           />
         </div>
       ) : (
-        <ul className="mt-4 space-y-3">
+        <ul className="mt-5 space-y-4 pb-2">
           {/* The wall cascades in; a new post drops in at the top; a deleted or
               reported one folds away. */}
           <AnimatePresence>

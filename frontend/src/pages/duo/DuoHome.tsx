@@ -83,15 +83,18 @@ export default function DuoHome() {
   const fresh = duo.runs.length === 0 && duo.moments.length === 0 && duo.messages.length === 0;
 
   // The very first Duo introduces itself once; no tutorial, no tooltips.
-  const [welcomeWanted] = useState(() => fresh && !flags.firstDuoWelcomeSeen);
+  const [welcomeWanted, setWelcomeWanted] = useState(() => fresh && !flags.firstDuoWelcomeSeen);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
+  // It waits for a sheet opened first, rather than landing underneath it.
+  const sheetOpen = settingsOpen || sheet !== null;
   useEffect(() => {
-    if (!welcomeWanted) return;
+    if (!welcomeWanted || sheetOpen) return;
     const timer = window.setTimeout(() => setWelcomeOpen(true), reduce ? 0 : WELCOME_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [welcomeWanted, reduce]);
+  }, [welcomeWanted, sheetOpen, reduce]);
   const closeWelcome = () => {
     setWelcomeOpen(false);
+    setWelcomeWanted(false);
     setFlag("firstDuoWelcomeSeen");
   };
 
@@ -286,7 +289,7 @@ export default function DuoHome() {
               >
                 <Compass className="h-4 w-4" aria-hidden /> Back to Discover
               </button>
-              <p className="mt-2 text-[0.7rem] text-muted-foreground">
+              <p className="mt-2 text-[0.77rem] text-muted-foreground">
                 Matched {formatShortDate(duo.createdAt)} · Only you two can see this Duo
               </p>
             </footer>,
@@ -374,10 +377,10 @@ function SavedPlan({ run, partnerName }: { run: FirstHangoutRun; partnerName: st
         <CalendarHeart className="h-[1.1rem] w-[1.1rem]" aria-hidden />
       </span>
       <span className="min-w-0">
-        <span className="block text-[0.64rem] font-semibold uppercase tracking-wider text-muted-foreground">
+        <span className="block text-[0.75rem] font-semibold uppercase tracking-wider text-muted-foreground">
           Your plan with {partnerName}
         </span>
-        <span className="block truncate font-display text-[1.05rem]">{highlights.join(" · ")}</span>
+        <span className="block truncate font-title text-[1.05rem]">{highlights.join(" · ")}</span>
       </span>
     </section>
   );
