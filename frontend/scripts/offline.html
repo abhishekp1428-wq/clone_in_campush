@@ -43,6 +43,18 @@
       document.getElementById("retry").addEventListener("click", retry);
       // Coming back online is the usual reason this page can go away.
       window.addEventListener("online", retry);
+      // Android's WebView doesn't always say so (on Android 16 it stayed silent
+      // after airplane mode), so ask the server itself every few seconds, more
+      // slowly the longer it's away. Any answer at all means it's reachable.
+      var wait = 3000;
+      function look() {
+        fetch(new URL("/health/live", site).href, { mode: "no-cors", cache: "no-store" })
+          .then(retry, function () {
+            wait = Math.min(wait * 1.5, 20000);
+            setTimeout(look, wait);
+          });
+      }
+      setTimeout(look, wait);
     </script>
   </body>
 </html>
