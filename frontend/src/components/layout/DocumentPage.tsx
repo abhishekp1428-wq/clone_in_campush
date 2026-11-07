@@ -1,9 +1,9 @@
 import { ArrowLeft, ChevronDown } from "lucide-react";
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { canRunApp } from "@/lib/platform";
-import { useApp } from "@/state/useApp";
+import { AppContext } from "@/state/app-context";
 
 interface DocumentPageProps {
   title: string;
@@ -19,7 +19,10 @@ interface DocumentPageProps {
 export function DocumentPage({ title, intro, children }: DocumentPageProps) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { onboardingComplete } = useApp();
+  // On the website there is no app state at all (App.tsx loads AppProvider only
+  // where the app runs), so this reads it without requiring it. Asking with
+  // useApp() threw there and left Help, Privacy and the guidelines blank.
+  const onboardingComplete = useContext(AppContext)?.onboardingComplete ?? false;
 
   const leave = () => {
     if (location.key !== "default") navigate(-1);

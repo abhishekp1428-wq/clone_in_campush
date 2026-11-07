@@ -47,13 +47,19 @@ export function LandingNav({ sectionsReady }: { sectionsReady: boolean }) {
         (scrolled || menuOpen) && "shadow-[0_1px_0_hsl(var(--border))]",
       )}
     >
-      <nav aria-label="Main" className={cn(CONTAINER, "flex h-16 items-center justify-between gap-3 sm:gap-6")}>
+      <nav aria-label="Main" className={cn(CONTAINER, "flex h-16 items-center justify-between gap-2 sm:gap-6")}>
         <a
           href="#top"
           aria-label="Campus Crush, back to top"
           className="rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
-          <Logo markClass="h-8 w-8" className="whitespace-nowrap [&>span:last-child]:max-[350px]:hidden" />
+          {/* On the narrowest phones (360 px is the common Android width) the mark
+              and wordmark step down a size so Get app and the menu fit beside them;
+              below 359 px only the mark is left. */}
+          <Logo
+            markClass="h-7 w-7 min-[420px]:h-8 min-[420px]:w-8"
+            className="gap-2 whitespace-nowrap min-[420px]:gap-2.5 [&>span:last-child]:text-[1.15rem] min-[420px]:[&>span:last-child]:text-[1.4rem] [&>span:last-child]:max-[359px]:hidden"
+          />
         </a>
 
         <ul className="hidden items-center gap-8 md:flex">
@@ -80,8 +86,8 @@ export function LandingNav({ sectionsReady }: { sectionsReady: boolean }) {
           ))}
         </ul>
 
-        <div className="flex items-center gap-2 sm:gap-3">
-          <GetAppButton tone="paper" className="shrink-0 whitespace-nowrap px-4 [&>svg]:hidden sm:[&>svg]:block">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+          <GetAppButton tone="paper" className="shrink-0 whitespace-nowrap px-3.5 min-[420px]:px-4 [&>svg]:hidden sm:[&>svg]:block">
             Get app
           </GetAppButton>
           <button

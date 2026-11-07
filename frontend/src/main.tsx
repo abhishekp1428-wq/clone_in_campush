@@ -6,4 +6,7 @@ import "@/index.css";
 const container = document.getElementById("root");
 if (!container) throw new Error("index.html is missing the #root element.");
 
-createRoot(container).render(<App />);
+// index.html found this browser older than the build supports, and is already
+// saying so. Mounting anyway would half-work at best.
+const tooOld = (window as { __campusCrushTooOld?: boolean }).__campusCrushTooOld === true;
+if (!tooOld) createRoot(container).render(<App />);

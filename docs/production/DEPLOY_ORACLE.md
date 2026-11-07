@@ -804,6 +804,9 @@ cd /opt/campus-crush/deploy
 # Deploy a new version
 git pull && docker compose -f docker-compose.prod.yml up -d --build
 
+# ...and if the Caddyfile changed, restart Caddy (see below)
+docker compose -f docker-compose.prod.yml restart caddy
+
 # Logs
 docker compose -f docker-compose.prod.yml logs -f api
 docker compose -f docker-compose.prod.yml logs --since 1h api | grep '"level": "error"'
@@ -820,6 +823,12 @@ docker compose -f docker-compose.prod.yml restart api
 # Disk, which is the thing most likely to fill
 df -h && docker system df
 ```
+
+**A changed Caddyfile needs `restart caddy`, not `caddy reload`.** The file is
+bind-mounted on its own, and `git pull` replaces it with a new file, so the running
+container keeps reading the old one: a reload re-reads stale config and reports
+success (found 2026-11-08, when an HTTP/3 change seemed to deploy and hadn't).
+A restart mounts the new file. The site is down for about a second.
 
 That one `up -d --build` rebuilds both halves: the API image and the web app,
 which the `web` service republishes into the volume Caddy serves. Migrations

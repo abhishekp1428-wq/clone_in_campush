@@ -39,6 +39,23 @@
     </main>
     <script>
       var site = __SITE_URL__;
+      // Capacitor also opens this page when the phone's WebView is older than the
+      // app needs (minWebViewVersion in capacitor.config.ts). Retrying can't fix
+      // that, so it says what will.
+      // Not "chrome": Chromium defines window.chrome, and a page-level var of that
+      // name keeps the built-in object instead of this value.
+      var engine = navigator.userAgent.match(/Chrome\/(\d+)/);
+      if (engine && Number(engine[1]) < 111) {
+        document.querySelector("h1").textContent = "Update Android System WebView";
+        document.querySelector("p").textContent =
+          "Campus Crush needs a newer version of it. Update it, and Chrome, from the Play Store, then open Campus Crush again.";
+        var button = document.getElementById("retry");
+        button.textContent = "Open the Play Store";
+        button.addEventListener("click", function () {
+          location.href = "https://play.google.com/store/apps/details?id=com.google.android.webview";
+        });
+        throw new Error("WebView " + engine[1] + " is older than 111");
+      }
       function retry() { location.replace(site); }
       document.getElementById("retry").addEventListener("click", retry);
       // Coming back online is the usual reason this page can go away.

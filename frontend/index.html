@@ -46,6 +46,37 @@
     <link rel="preload" href="/fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin fetchpriority="low" />
     <link rel="preload" href="/fonts/shrikhand-latin.woff2" as="font" type="font/woff2" crossorigin fetchpriority="low" />
     <title>Campus Crush: the social and dating app for your campus</title>
+    <!-- The build runs on browsers from 2023 on (Vite's default target: Chrome and
+         Edge 111, Firefox 114, Safari 16.4). An older one can't run it and would
+         show a blank page, which looks like the app is broken. These two checks
+         date a browser to that line: color-mix() arrived in Chrome 111 and Firefox
+         113, and RegExp lookbehind in Safari 16.4. Plain script, so it runs on
+         browsers that can't read the app's own code. -->
+    <script>
+      (function () {
+        var modern = !!(window.CSS && CSS.supports && CSS.supports("color", "color-mix(in srgb, red, blue)"));
+        try { new RegExp("(?<=a)b"); } catch (e) { modern = false; }
+        if (modern) return;
+        window.__campusCrushTooOld = true;
+        document.addEventListener("DOMContentLoaded", function () {
+          var android = /Android/i.test(navigator.userAgent);
+          var root = document.getElementById("root");
+          if (!root) return;
+          root.innerHTML =
+            '<main style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 24px;text-align:center;background:#21071c;color:#ffefed;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif">' +
+            '<h1 style="font-size:24px;margin:0 0 12px">This browser is too old for Campus Crush</h1>' +
+            '<p style="max-width:22rem;margin:0 0 24px;color:#d5c0d0">' +
+            (android
+              ? "Update Chrome and Android System WebView from the Play Store, then open Campus Crush again."
+              : "Update your browser (on iPhone, update to iOS 16.4 or later), then open Campus Crush again.") +
+            "</p>" +
+            (android
+              ? '<a href="https://play.google.com/store/apps/details?id=com.google.android.webview" style="display:inline-block;min-height:48px;line-height:48px;padding:0 28px;border-radius:999px;background:#ffefed;color:#21071c;font-weight:600;text-decoration:none">Update Android System WebView</a>'
+              : "") +
+            "</main>";
+        });
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -60,14 +60,22 @@ function Page() {
   // The hero paints on its own; the rest of the page is built right after.
   const rest = useAfterFirstPaint();
 
-  // A link to a section (/#plans) can only land once that section exists.
+  // A link to a section (/#plans) can only land once that section exists. The
+  // address can also change while the page is open (a shared /#get link, Back
+  // and Forward), so it's followed then too.
   useEffect(() => {
-    if (!rest || !window.location.hash) return;
-    if (window.location.hash === "#get") {
-      openGetApp();
-      return;
-    }
-    document.getElementById(decodeURIComponent(window.location.hash.slice(1)))?.scrollIntoView({ behavior: "instant" });
+    if (!rest) return undefined;
+    const follow = () => {
+      if (!window.location.hash) return;
+      if (window.location.hash === "#get") {
+        openGetApp();
+        return;
+      }
+      document.getElementById(decodeURIComponent(window.location.hash.slice(1)))?.scrollIntoView({ behavior: "instant" });
+    };
+    follow();
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
   }, [openGetApp, rest]);
 
   return (

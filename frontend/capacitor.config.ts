@@ -42,6 +42,12 @@ const config: CapacitorConfig = {
     // payment comes back to /v1/payments/callback.
     allowNavigation: ["*.razorpay.com"],
   },
+  android: {
+    // The site needs Chrome 111 or newer (Vite's default build target). Below
+    // that the app would load to a blank page, so Capacitor shows the shell's
+    // page instead, which tells the student to update Android System WebView.
+    minWebViewVersion: 111,
+  },
   plugins: {
     SystemBars: {
       // The app pads itself with env(safe-area-inset-*). `native` makes the
