@@ -13,3 +13,7 @@ htmlcov/
 .env
 .env.*
 !.env.example
+
+# Emails the local API "sent": the outbox transport (EMAIL_TRANSPORT=outbox).
+.mail/
+.e2e-mail/

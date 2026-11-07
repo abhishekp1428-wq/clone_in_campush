@@ -1,7 +1,7 @@
 # Campus Crush - start everything for local development.
 # Usage: .\run.ps1
 #
-# Brings up PostgreSQL, Valkey, Mailpit and the S3 store in Docker, applies the
+# Brings up PostgreSQL, Valkey and the S3 store in Docker, applies the
 # migrations, creates the photo bucket, opens the web app in a second window and
 # runs the API in this one.
 #
@@ -84,7 +84,7 @@ if ($LASTEXITCODE -ne 0) {
     }
 }
 
-Step "Starting PostgreSQL, Valkey, Mailpit and the S3 store"
+Step "Starting PostgreSQL, Valkey and the S3 store"
 docker compose -f $Compose up -d
 if ($LASTEXITCODE -ne 0) { Fail "docker compose could not start the services." }
 

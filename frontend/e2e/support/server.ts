@@ -7,6 +7,7 @@
  * with — the CLI would happily grant a plan in the development database and
  * the test would then fail for no visible reason.
  */
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const API_PORT = 8010;
@@ -18,6 +19,8 @@ export const WEB_ORIGIN = `http://localhost:${WEB_PORT}`;
 export const BACKEND_DIR = fileURLToPath(new URL("../../../backend", import.meta.url));
 /** Its virtualenv's interpreter, relative to BACKEND_DIR. */
 export const PYTHON = process.platform === "win32" ? ".venv\\Scripts\\python" : ".venv/bin/python";
+/** Where the API writes the emails it "sends" (the outbox transport); emptied at each start. */
+export const E2E_MAIL_DIR = join(BACKEND_DIR, ".e2e-mail");
 
 /**
  * The API's environment: its own database, Redis logical database and photo
@@ -33,9 +36,8 @@ export const apiEnv = {
   CORS_ALLOWED_ORIGINS: WEB_ORIGIN,
   AUTH_SECRET: "e2e-local-only-auth-secret-0000000000000000",
   FIELD_ENCRYPTION_KEYS: "e2e:e2e-local-only-field-encryption-key-000000000000",
-  EMAIL_TRANSPORT: "smtp",
-  SMTP_HOST: "localhost",
-  SMTP_PORT: "1025",
+  EMAIL_TRANSPORT: "outbox",
+  EMAIL_OUTBOX_DIR: E2E_MAIL_DIR,
   // Every spec signs in from the same IP; the per-IP caps are tested in pytest.
   AUTH_OTP_IP_LIMIT: "1000",
   AUTH_VERIFY_IP_LIMIT: "1000",

@@ -153,14 +153,11 @@ class Settings(BaseSettings):
     session_cookie_domain: str | None = None
 
     # --- email (Phase 4) ----------------------------------------------------------------
-    email_transport: Literal["smtp", "ses"] = "smtp"
+    # "outbox" writes each email to EMAIL_OUTBOX_DIR and logs its subject (local
+    # development and tests); "ses" sends it. Deployed environments require "ses".
+    email_transport: Literal["outbox", "ses"] = "outbox"
     email_from: str = "Campus Crush <no-reply@campuscrush.local>"
-    smtp_host: str = "localhost"
-    smtp_port: int = Field(default=1025, ge=1, le=65535)
-    smtp_username: str | None = None
-    smtp_password: SecretStr | None = None
-    smtp_starttls: bool = False
-    smtp_use_tls: bool = False
+    email_outbox_dir: str = ".mail"
     ses_region: str | None = None
     ses_configuration_set: str | None = None
 

@@ -36,17 +36,6 @@ services:
       timeout: 3s
       retries: 20
 
-  # SMTP server that captures every email locally (web UI on :8025).
-  # Used in local/test environments only: the API sends real SMTP to it.
-  mailpit:
-    image: axllent/mailpit:v1.31.2
-    ports:
-      - "1025:1025"
-      - "8025:8025"
-    environment:
-      MP_SMTP_AUTH_ACCEPT_ANY: "1"
-      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
-
   # S3-compatible object storage for local development (RustFS, Apache-2.0;
   # console on :9001). Buckets are created by `python -m app.cli storage init-local`.
   # (MinIO images are no longer published on Docker Hub.)

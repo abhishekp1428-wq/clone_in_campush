@@ -1,7 +1,8 @@
 """Runs the API for the browser end-to-end tests (started by Playwright).
 
-Uses its own database (``campus_crush_e2e``), Redis logical database 14 and
-photo bucket (``campus-crush-media-e2e`` in the docker compose store), so
+Uses its own database (``campus_crush_e2e``), Redis logical database 14,
+photo bucket (``campus-crush-media-e2e`` in the docker compose store) and
+email outbox folder (``backend/.e2e-mail``, emptied at each start), so
 browser tests never touch development data. Before serving it migrates the
 database to head, removes every account left from earlier runs (each run starts
 with nobody signed up), clears the rate-limit counters in its Redis database,
@@ -17,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -37,6 +39,7 @@ from app.modules.colleges import admin  # noqa: E402
 E2E_DATABASE = "campus_crush_e2e"
 E2E_REDIS_DB = "/14"
 E2E_BUCKET = "campus-crush-media-e2e"
+E2E_OUTBOX = ".e2e-mail"
 SPEC_CAMPUSES = (
     ("e2e-discover", "E2E Discover College", "e2e-discover.ac.in"),
     ("e2e-likes", "E2E Likes College", "e2e-likes.ac.in"),
@@ -82,6 +85,9 @@ def main() -> None:
         sys.exit(f"refusing to run: REDIS_URL must use Redis database {E2E_REDIS_DB[1:]}")
     if settings.media_bucket != E2E_BUCKET or not settings.media_s3_endpoint_url:
         sys.exit(f"refusing to run: MEDIA_BUCKET must be {E2E_BUCKET} in the local store")
+    outbox = Path(settings.email_outbox_dir)
+    if settings.email_transport != "outbox" or outbox.name != E2E_OUTBOX:
+        sys.exit(f"refusing to run: email must go to the outbox, in a folder named {E2E_OUTBOX}")
 
     subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=ROOT, check=True)
     client = redis.Redis.from_url(redis_url)
@@ -91,6 +97,8 @@ def main() -> None:
         client.close()
     asyncio.run(ObjectStorage(settings).configure_local_bucket(settings.cors_allowed_origins))
     asyncio.run(reset_accounts(settings))
+    # Each run starts with an empty outbox, as it starts with nobody signed up.
+    shutil.rmtree(outbox, ignore_errors=True)
 
     uvicorn.run(
         "app.main:create_app",

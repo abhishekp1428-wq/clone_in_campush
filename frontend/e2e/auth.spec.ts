@@ -1,5 +1,5 @@
 // Phase 4–5 milestones: sign-in and college verification end to end against the
-// real API, database, Redis and email (Mailpit). No part of the path is stubbed.
+// real API, database, Redis and email (the API's outbox). No part of the path is stubbed.
 import { expect, test } from "./support/test";
 import {
   createProfile,

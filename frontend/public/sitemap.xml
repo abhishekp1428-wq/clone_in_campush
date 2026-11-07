@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The pages a browser can open on the website (App.tsx: the landing page and
+     the reading pages). Everything else only runs in the installed app. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://campuscrush.cc/</loc></url>
+  <url><loc>https://campuscrush.cc/help</loc></url>
+  <url><loc>https://campuscrush.cc/privacy</loc></url>
+  <url><loc>https://campuscrush.cc/guidelines</loc></url>
+</urlset>

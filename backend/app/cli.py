@@ -330,17 +330,19 @@ async def _email_test(args: argparse.Namespace, settings: Settings) -> str:
     message = OutgoingEmail(
         to=args.to,
         subject=args.subject,
-        text="This is a test email sent from Campus Crush CLI to verify SMTP / SES configuration.",
+        text="This is a test email sent from the Campus Crush CLI to check the email setup.",
         html=(
-            "<p>This is a test email sent from <strong>Campus Crush</strong> "
-            "to verify SMTP configuration.</p>"
+            "<p>This is a test email sent from the <strong>Campus Crush</strong> CLI "
+            "to check the email setup.</p>"
         ),
     )
     await sender.send(message)
-    return (
-        f"Test email sent successfully to {args.to} via {settings.email_transport} "
-        f"({settings.smtp_host}:{settings.smtp_port})"
+    where = (
+        f"SES in {settings.ses_region}"
+        if settings.email_transport == "ses"
+        else f"the outbox ({settings.email_outbox_dir})"
     )
+    return f"Test email to {args.to} handed to {where}"
 
 
 async def main(argv: Sequence[str] | None = None) -> int:

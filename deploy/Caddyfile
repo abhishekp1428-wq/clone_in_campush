@@ -89,3 +89,11 @@
 		format json
 	}
 }
+
+# www.campuscrush.cc, and every link someone types with "www.", lands on the
+# one address the site, the app and the API live on, path and all. Caddy gets a
+# certificate for this name too, so www needs its own DNS record pointing here
+# (a CNAME to the apex: DEPLOY_ORACLE.md step 5).
+www.{$SITE_DOMAIN} {
+	redir https://{$SITE_DOMAIN}{uri} permanent
+}

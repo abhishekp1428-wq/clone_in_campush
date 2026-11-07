@@ -43,8 +43,8 @@ production build. To see what a real visitor gets, run `npm run build` then
 ### Trying the flows
 
 - **Sign up:** any address ending in `@mitsgwl.ac.in` (the launch campus). The
-  server emails a one-time code; locally it arrives in Mailpit at
-  <http://localhost:8025>.
+  server emails a one-time code; locally it's printed in the API's terminal
+  (the `email_written` line) and kept in `backend/.mail/`.
 - **Human check:** locally the API uses its development stand-in, so the check
   shows "Local development check" and passes when you finish it. Deployed, it's
   Amazon Rekognition Face Liveness.

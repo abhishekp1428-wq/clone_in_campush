@@ -1,71 +1,70 @@
-"""Email transports: real SMTP into Mailpit, and SES v2 through botocore's Stubber.
+"""Email transports: the local outbox, and SES v2 through botocore's Stubber.
 
 The last test is the full local sign-in path with no test doubles: the API
-sends the code over SMTP to Mailpit, the test reads it from Mailpit's API (as a
-developer would read it in the Mailpit UI), and signs in with it.
+writes the code to the outbox, the test reads it from there (as a developer
+reads it in the API's terminal), and signs in with it.
 """
 
 from __future__ import annotations
 
-import asyncio
 import re
 import uuid
+from pathlib import Path
 from typing import Any
 
 import boto3
-import httpx
 import pytest
 from botocore.stub import Stubber
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from app.infra.email import (
     EmailDeliveryError,
+    OutboxEmailSender,
     OutgoingEmail,
     SesEmailSender,
-    SmtpEmailSender,
     build_email_sender,
+    read_outbox,
 )
 from tests.auth.conftest import flush_test_redis
-from tests.conftest import TEST_MAILPIT_API, TEST_ORIGIN, make_settings, running_app
+from tests.conftest import TEST_ORIGIN, deployed_overrides, make_settings, running_app
 from tests.db.factories import make_college
 
 pytestmark = pytest.mark.integration
 
 
-def _message(to: str) -> OutgoingEmail:
-    return OutgoingEmail(
-        to=to, subject="Hello from tests", text="plain body", html="<p>html body</p>"
-    )
+def _message(to: str, subject: str = "Hello from tests") -> OutgoingEmail:
+    return OutgoingEmail(to=to, subject=subject, text="plain body", html="<p>html body</p>")
 
 
-async def mailpit_messages(to: str, attempts: int = 20) -> list[dict[str, Any]]:
-    """Messages Mailpit received for ``to`` (newest first), waiting briefly for delivery."""
-    async with httpx.AsyncClient(base_url=TEST_MAILPIT_API, timeout=5) as client:
-        for _ in range(attempts):
-            response = await client.get("/search", params={"query": f'to:"{to}"'})
-            response.raise_for_status()
-            messages: list[dict[str, Any]] = response.json()["messages"]
-            if messages:
-                return messages
-            await asyncio.sleep(0.1)
-    return []
+async def test_the_outbox_keeps_each_email_as_a_file(tmp_path: Path) -> None:
+    sender = OutboxEmailSender(make_settings(email_outbox_dir=str(tmp_path)))
+
+    await sender.send(_message("student@example.edu"))
+
+    [kept] = read_outbox(tmp_path, "student@example.edu")
+    assert kept["to"] == "student@example.edu"
+    assert kept["from"] == "Campus Crush <no-reply@campuscrush.local>"
+    assert kept["subject"] == "Hello from tests"
+    assert kept["text"] == "plain body"
+    assert kept["html"] == "<p>html body</p>"
 
 
-async def test_smtp_delivers_to_mailpit() -> None:
-    to = f"smtp-{uuid.uuid4().hex[:8]}@example.edu"
-    await SmtpEmailSender(make_settings()).send(_message(to))
+async def test_the_outbox_reads_back_newest_first_for_one_address(tmp_path: Path) -> None:
+    """The browser tests wait for "the newest code to this address"."""
+    sender = OutboxEmailSender(make_settings(email_outbox_dir=str(tmp_path)))
+    await sender.send(_message("a@example.edu", "first"))
+    await sender.send(_message("b@example.edu", "someone else's"))
+    await sender.send(_message("a@example.edu", "second"))
 
-    [summary] = await mailpit_messages(to)
-    assert summary["Subject"] == "Hello from tests"
-    assert summary["From"]["Address"] == "no-reply@campuscrush.local"
-    async with httpx.AsyncClient(base_url=TEST_MAILPIT_API, timeout=5) as client:
-        full = (await client.get(f"/message/{summary['ID']}")).json()
-    assert "plain body" in full["Text"]
-    assert "html body" in full["HTML"]
+    assert [m["subject"] for m in read_outbox(tmp_path, "a@example.edu")] == ["second", "first"]
+    assert read_outbox(tmp_path / "missing", "a@example.edu") == []
 
 
-async def test_smtp_failure_raises_delivery_error() -> None:
-    sender = SmtpEmailSender(make_settings(smtp_port=1))  # nothing listens there
+async def test_an_outbox_that_cant_be_written_raises_delivery_error(tmp_path: Path) -> None:
+    blocked = tmp_path / "not-a-folder"
+    blocked.write_text("a file where the folder should be")
+    sender = OutboxEmailSender(make_settings(email_outbox_dir=str(blocked)))
+
     with pytest.raises(EmailDeliveryError):
         await sender.send(_message("nobody@example.edu"))
 
@@ -117,22 +116,29 @@ async def test_ses_errors_raise_delivery_error() -> None:
 
 
 def test_transport_is_chosen_by_configuration() -> None:
-    assert isinstance(build_email_sender(make_settings()), SmtpEmailSender)
+    assert isinstance(build_email_sender(make_settings()), OutboxEmailSender)
     ses = build_email_sender(make_settings(email_transport="ses", ses_region="ap-south-1"))
     assert isinstance(ses, SesEmailSender)
 
 
-async def test_full_sign_in_through_mailpit(db_engine: AsyncEngine) -> None:
+@pytest.mark.parametrize("environment", ["staging", "production"])
+def test_a_deployed_environment_refuses_the_outbox(environment: str) -> None:
+    """Codes written to a file on the server would reach nobody."""
+    with pytest.raises(ValueError, match="EMAIL_TRANSPORT=ses"):
+        make_settings(**{**deployed_overrides(environment), "email_transport": "outbox"})
+
+
+async def test_full_sign_in_through_the_outbox(db_engine: AsyncEngine, tmp_path: Path) -> None:
     await flush_test_redis()
     async with async_sessionmaker(db_engine)() as db:
         await make_college(db, "example.edu")
     email = f"e2e-{uuid.uuid4().hex[:8]}@example.edu"
-    async with running_app(make_settings()) as (_app, client):
+    async with running_app(make_settings(email_outbox_dir=str(tmp_path))) as (_app, client):
         client.headers["Origin"] = TEST_ORIGIN
         challenge = (await client.post("/v1/auth/email/start", json={"email": email})).json()
 
-        [summary] = await mailpit_messages(email)
-        match = re.fullmatch(r"(\d{6}) is your Campus Crush code", summary["Subject"])
+        [sent] = read_outbox(tmp_path, email)
+        match = re.fullmatch(r"(\d{6}) is your Campus Crush code", sent["subject"])
         assert match
 
         verified = await client.post(

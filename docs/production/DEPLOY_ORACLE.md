@@ -70,25 +70,29 @@ have individually verified. Every student's sign-in code would be rejected and
 the app would look broken for no visible reason. Request production access for
 the `ap-south-1` region; approval can take 24 hours.
 
-SES also needs DNS records on the domain you send from, and **DuckDNS can't
-provide them**. Decide how you'll send before you start: step 7c has the options.
+SES also needs DNS records on the domain you send from: three DKIM records
+and a DMARC record on `campuscrush.cc`, added at GoDaddy (step 7c).
 
-### 3. A hostname that resolves to the instance
+### 3. The domain, pointed at the instance
 
-Caddy gets its TLS certificate from Let's Encrypt, which requires DNS to point
+The site is **`campuscrush.cc`**, registered at GoDaddy. One name serves the
+landing page, the web app and the API, and `www.campuscrush.cc` redirects to
+it. Because the app and the API share that name, the session cookie is
+first-party and works in every browser.
+
+Caddy gets its TLS certificates from Let's Encrypt, which requires DNS to point
 at the instance **before** the first start. Let's Encrypt rate-limits failed
 attempts, so get this in place early.
 
-**You do not need to buy a domain to serve the site** (email is separate; see
-step 7c). A free dynamic-DNS hostname
-(DuckDNS and similar) pointed at the instance's IP is enough: Caddy will get a
-certificate for it over HTTP-01, and because the web app and the API share that
-one name, the session cookie is first-party and works in every browser.
+Turn on two-step verification for the GoDaddy account and keep the domain
+locked. The Android app opens whatever this name points at, so whoever controls
+the GoDaddy account controls the app.
 
-Buy a real domain when you want one — Cloudflare Registrar sells at cost,
-around $10–11 a year for a `.com`, renewals at the same price. Changing over is
-`SITE_DOMAIN` in `deploy/.env`, the CORS origin beside it, and the bucket's CORS
-rule from step 8. Nothing in the code refers to the name.
+Moving to another name later is `SITE_DOMAIN` in `deploy/.env`, the CORS
+origin beside it, the bucket's CORS rule from step 8, the Razorpay webhook URL
+(step 9), the link-preview tags in `frontend/index.html` with
+`frontend/public/robots.txt` and `sitemap.xml`, and a new APK (step 13), which
+everyone has to install.
 
 ---
 
@@ -183,12 +187,13 @@ about either firewall.
 
 ## 5. DNS **(console)**
 
-One record, because one name serves everything.
+Two records at GoDaddy: one name serves everything, and `www` only redirects
+to it.
 
 **First, make the instance's IP permanent.** Oracle gives a new instance an
 *ephemeral* public IP. It survives a stop and start, but it's deleted if the
-instance is ever terminated or rebuilt, and DuckDNS would then point at someone
-else's machine. A *reserved* IP stays yours until you delete it.
+instance is ever terminated or rebuilt, and the domain would then point at
+someone else's machine. A *reserved* IP stays yours until you delete it.
 
 Oracle can't convert one into the other, so the address changes: do this before
 you set up DNS. On the instance, go to **Networking** → **Attached VNICs** → the
@@ -202,28 +207,33 @@ VNIC → **IP administration** → **⋯** → **Edit**:
 Don't use **Reserve IPv4 address** in that menu: it reserves the private address.
 A reserved IP attached to a running instance is free.
 
-**Then the hostname:**
+**Then the records.** At GoDaddy: **My Products** → `campuscrush.cc` → **DNS**.
 
-- **DuckDNS (free, no purchase).** Sign in at <https://www.duckdns.org> with
-  GitHub or Google, choose a subdomain — `campuscrush`, say — and set its
-  **current ip** to the reserved IP. Your hostname is
-  `campuscrush.duckdns.org`. No updater daemon is needed, because the IP is now
-  reserved and will not change.
-- **Your own domain**, if you have one: an **A record** at your registrar
-  pointing `campuscrush.yourdomain.com` at the same IP.
+| Type | Name | Value | TTL |
+|---|---|---|---|
+| A | `@` | the reserved IP (`92.4.82.112`) | 1 Hour |
+| CNAME | `www` | `@` | 1 Hour |
 
-That exact hostname is `SITE_DOMAIN` in `deploy/.env`, and `https://` plus it is
-`CORS_ALLOWED_ORIGINS`. Confirm it resolves before step 11 — a failed
-certificate attempt counts against Let's Encrypt's rate limit:
+A new GoDaddy domain comes with a parking record, `A @ Parked`, which sends the
+name to GoDaddy's own servers. **Edit** that record to the IP rather than adding
+a second one: with two A records, half the visitors and Let's Encrypt reach the
+parking page. If **Forwarding** is switched on for the domain, delete it; it
+overrides the A record.
+
+`campuscrush.cc` is `SITE_DOMAIN` in `deploy/.env`, and `https://campuscrush.cc`
+is `CORS_ALLOWED_ORIGINS`. Confirm both names resolve to the IP alone before
+step 11, because a failed certificate attempt counts against Let's Encrypt's
+rate limit:
 
 ```bash
-dig +short campuscrush.duckdns.org
+dig +short campuscrush.cc       # only 92.4.82.112
+dig +short www.campuscrush.cc   # campuscrush.cc. then 92.4.82.112
 ```
 
 ## 6. Install Docker on the instance **(shell)**
 
 ```bash
-ssh ubuntu@campuscrush.duckdns.org   # your SITE_DOMAIN, or the instance's IP
+ssh ubuntu@campuscrush.cc   # or the instance's IP
 
 sudo apt-get update && sudo apt-get upgrade -y
 sudo apt-get install -y ca-certificates curl git
@@ -354,22 +364,26 @@ default.
 
 Its ARN goes in `LIVENESS_CLIENT_ROLE_ARN`.
 
-**c. SES.** In `ap-south-1`: verify your sending domain (add the DKIM records
-at your registrar), then request production access as described above. Set
-`EMAIL_FROM` to an address on the verified domain.
+**c. SES.** Sign-in codes come from `no-reply@campuscrush.cc`, signed for the
+domain so they don't land in spam. In `ap-south-1`:
 
-DuckDNS can't be that domain. SES verifies a domain through DKIM CNAME records
-(`<token>._domainkey.<domain>`), and DuckDNS's API only manages address and TXT
-records. You have two ways to send:
-
-- **A domain you own (recommended).** About $10–11 a year, used only for email.
-  The site can stay on DuckDNS; nothing else has to move.
-- **One verified email address.** SES confirms it with a link, and needs no DNS.
-  Mail isn't signed for a domain you control, so more sign-in codes may land in
-  spam. Test with real inboxes, including your college's, before relying on it.
-  The console's **Request production access** button stays disabled without a
-  verified domain, so this route sends the request with
-  `aws sesv2 put-account-details` from CloudShell, and AWS may still refuse it.
+1. **Identities** → **Create identity** → **Domain**: `campuscrush.cc`. Keep
+   **Easy DKIM** with **RSA_2048_BIT**, and leave **Publish DNS records to Route
+   53** unticked: the DNS is at GoDaddy.
+2. SES shows three **CNAME** records. Add each at GoDaddy (**DNS** → **Add New
+   Record** → **CNAME**). GoDaddy appends the domain to the name itself, so the
+   **Name** is only the part before it, `abcd1234._domainkey`, and the **Value**
+   is the whole `abcd1234.dkim.amazonses.com`.
+3. Add a DMARC record: **TXT**, name `_dmarc`, value
+   `v=DMARC1; p=none; rua=mailto:<an inbox you read>`. Mail providers increasingly
+   reject a domain that has none.
+4. Within about an hour the identity shows **Verified**. Only then set
+   `EMAIL_FROM=Campus Crush <no-reply@campuscrush.cc>` in `deploy/.env` and
+   recreate the API (`docker compose -f docker-compose.prod.yml up -d api`).
+   Before that, SES refuses the address, so a single verified address has to
+   stay in `EMAIL_FROM`.
+5. Request production access as described above. With a verified domain the
+   console's **Request production access** button works.
 
 ## 8. The S3 media bucket — CORS and lifecycle **(console)**
 
@@ -388,7 +402,7 @@ accept the app's origin. Use exactly the origins in `CORS_ALLOWED_ORIGINS`:
 ```json
 [
   {
-    "AllowedOrigins": ["https://campuscrush.duckdns.org"],
+    "AllowedOrigins": ["https://campuscrush.cc"],
     "AllowedMethods": ["POST", "GET"],
     "AllowedHeaders": ["*"],
     "MaxAgeSeconds": 600
@@ -439,7 +453,7 @@ phone has paid on the deployed site.
 
 **b. Webhook.** In the dashboard's Webhooks settings, add one:
 
-- **URL:** `https://campuscrush.duckdns.org/v1/payments/webhook` (your `SITE_DOMAIN`)
+- **URL:** `https://campuscrush.cc/v1/payments/webhook` (your `SITE_DOMAIN`)
 - **Secret:** `openssl rand -hex 32`; the same value goes in `RAZORPAY_WEBHOOK_SECRET`
 - **Active events:** `payment.captured`
 
@@ -562,7 +576,7 @@ Run these from your laptop, not the instance — that is the only way to test
 both firewalls.
 
 ```bash
-SITE=campuscrush.duckdns.org   # your SITE_DOMAIN
+SITE=campuscrush.cc   # your SITE_DOMAIN
 
 # The web app itself: index.html over TLS
 curl -sI "https://$SITE/" | head -1
@@ -646,7 +660,7 @@ gunzip -c backups/<newest>.sql.gz \
   | docker compose -f docker-compose.prod.yml exec -T postgres \
       psql -U campus_crush -d campus_crush
 docker compose -f docker-compose.prod.yml start api
-curl -s https://campuscrush.duckdns.org/health/ready   # your SITE_DOMAIN
+curl -s https://campuscrush.cc/health/ready   # your SITE_DOMAIN
 ```
 
 A backup you have never restored is a guess. Put a reminder in your calendar to
@@ -745,11 +759,11 @@ Studio → Settings → Android SDK shows the path). Then, in `frontend/`:
 
 ```bash
 npm ci
-CAP_SERVER_URL=https://campuscrush.duckdns.org npm run android:build -- release
+CAP_SERVER_URL=https://campuscrush.cc npm run android:build -- release
 ```
 
 In PowerShell, set the variable first:
-`$env:CAP_SERVER_URL="https://campuscrush.duckdns.org"; npm run android:build -- release`.
+`$env:CAP_SERVER_URL="https://campuscrush.cc"; npm run android:build -- release`.
 
 The script refuses a release build over plain http or without
 `keystore.properties`. The APK lands in
@@ -760,13 +774,13 @@ The script refuses a release build over plain http or without
 
 ```bash
 scp frontend/android/app/build/outputs/apk/release/app-release.apk \
-    ubuntu@campuscrush.duckdns.org:/opt/campus-crush/deploy/downloads/campus-crush.apk
+    ubuntu@campuscrush.cc:/opt/campus-crush/deploy/downloads/campus-crush.apk
 ```
 
 Nothing needs restarting. Check it from your computer:
 
 ```bash
-curl -sI https://campuscrush.duckdns.org/downloads/campus-crush.apk | grep -i content-type
+curl -sI https://campuscrush.cc/downloads/campus-crush.apk | grep -i content-type
 # content-type: application/vnd.android.package-archive
 ```
 

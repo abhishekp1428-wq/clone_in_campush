@@ -1,6 +1,6 @@
 // Builds the Android app.
 //
-//   CAP_SERVER_URL=https://campuscrush.duckdns.org node scripts/android.mjs build release
+//   CAP_SERVER_URL=https://campuscrush.cc node scripts/android.mjs build release
 //   CAP_SERVER_URL=http://localhost:4173           node scripts/android.mjs build debug
 //     (an emulator or a phone on USB, after `adb reverse tcp:4173 tcp:4173`)
 //
@@ -24,7 +24,7 @@ function fail(message) {
 }
 
 const serverUrl = process.env.CAP_SERVER_URL;
-if (!serverUrl) fail("Set CAP_SERVER_URL to the site the app opens, e.g. https://campuscrush.duckdns.org");
+if (!serverUrl) fail("Set CAP_SERVER_URL to the site the app opens, e.g. https://campuscrush.cc");
 let site;
 try {
   site = new URL(serverUrl);

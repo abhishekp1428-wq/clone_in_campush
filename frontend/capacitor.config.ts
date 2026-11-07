@@ -14,12 +14,12 @@ import type { CapacitorConfig } from "@capacitor/cli";
  * can't be reached (no signal, server down). `scripts/android.mjs` writes it with
  * the same URL, so its "Try again" knows where to go.
  *
- *   CAP_SERVER_URL=https://campuscrush.duckdns.org node scripts/android.mjs build release
+ *   CAP_SERVER_URL=https://campuscrush.cc node scripts/android.mjs build release
  */
 const serverUrl = process.env.CAP_SERVER_URL;
 if (!serverUrl) {
   throw new Error(
-    "Set CAP_SERVER_URL to the site the app opens, e.g. https://campuscrush.duckdns.org " +
+    "Set CAP_SERVER_URL to the site the app opens, e.g. https://campuscrush.cc " +
       "(see docs/production/DEPLOY_ORACLE.md, 'The Android app').",
   );
 }

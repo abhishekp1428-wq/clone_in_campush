@@ -1,26 +1,35 @@
-// Helpers for the sign-in specs: unique addresses and reading codes from Mailpit.
+// Helpers for the sign-in specs: unique addresses, and reading codes from the
+// API's outbox (EMAIL_TRANSPORT=outbox writes each email to a file).
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { giveProfilePhotos, photoFile } from "./photos";
+import { E2E_MAIL_DIR } from "./server";
 
-const MAILPIT_API = process.env.E2E_MAILPIT_API ?? "http://localhost:8025/api/v1";
-
-interface MailpitSummary {
-  Subject: string;
+interface SentEmail {
+  to: string;
+  subject: string;
 }
 
-/** A fresh address on the campus domain (Mailpit accepts any recipient). */
+/** A fresh address on the campus domain (the outbox accepts any recipient). */
 export function newStudentEmail(): string {
   const unique = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
   return `e2e-${unique}@mitsgwl.ac.in`;
 }
 
-/** Everything Mailpit received for `to`, newest first. */
-export async function mailFor(to: string): Promise<MailpitSummary[]> {
-  const url = `${MAILPIT_API}/search?query=${encodeURIComponent(`to:"${to}"`)}`;
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Mailpit search failed: ${response.status}`);
-  const body = (await response.json()) as { messages: MailpitSummary[] };
-  return body.messages;
+/** Everything the API wrote to the outbox for `to`, newest first (file names sort by time). */
+export async function mailFor(to: string): Promise<SentEmail[]> {
+  let names: string[];
+  try {
+    names = readdirSync(E2E_MAIL_DIR).filter((name) => name.endsWith(".json"));
+  } catch {
+    return []; // nothing sent yet
+  }
+  return names
+    .sort()
+    .reverse()
+    .map((name) => JSON.parse(readFileSync(join(E2E_MAIL_DIR, name), "utf8")) as SentEmail)
+    .filter((email) => email.to.toLowerCase() === to.toLowerCase());
 }
 
 /**
@@ -34,7 +43,7 @@ export async function latestCode(to: string, alreadySeen = 0): Promise<string> {
       async () => {
         const messages = await mailFor(to);
         if (messages.length <= alreadySeen) return false;
-        const match = messages[0]?.Subject.match(/^(\d{6}) is your Campus Crush code$/);
+        const match = messages[0]?.subject.match(/^(\d{6}) is your Campus Crush code$/);
         found.code = match?.[1] ?? "";
         return found.code !== "";
       },

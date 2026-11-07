@@ -12,7 +12,7 @@ Prerequisites: [uv](https://docs.astral.sh/uv/) and Docker Desktop.
 cd backend
 uv python install 3.11.9          # once
 uv sync                           # creates backend/.venv and installs dependencies
-docker compose up -d              # PostgreSQL, Valkey, Mailpit, RustFS (S3)
+docker compose up -d              # PostgreSQL, Valkey, RustFS (S3)
 copy .env.example .env            # then adjust values if needed (never commit .env)
 .venv\Scripts\alembic upgrade head
 .venv\Scripts\python -m app.cli media setup-local-bucket   # the photo bucket in RustFS
@@ -20,17 +20,17 @@ copy .env.example .env            # then adjust values if needed (never commit .
 ```
 
 The frontend dev server (`npm run dev` in `frontend/`) proxies `/v1` to
-`http://localhost:8000`. Sign-in codes arrive in Mailpit (below). Sign up with
+`http://localhost:8000`. Sign-in codes are printed in the API's terminal (the
+`email_written` line) and kept in `backend/.mail/`. Sign up with
 any address at `@mitsgwl.ac.in`; the live check uses the local stand-in.
 
 Discover and Campus are empty until other students exist. To try two-sided features,
-sign up a second account: the code arrives in Mailpit.
+sign up a second account: its code is printed the same way.
 
 | URL | What |
 |---|---|
 | http://localhost:8000/docs | Swagger UI (disabled in production) |
 | http://localhost:8000/health/ready | Readiness (database + Redis) |
-| http://localhost:8025 | Mailpit: every email the API sends locally |
 | http://localhost:9001 | RustFS console (local object storage) |
 
 ## Checks

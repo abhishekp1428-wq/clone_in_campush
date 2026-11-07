@@ -1,23 +1,30 @@
 """Transactional email.
 
-Two real transports, chosen by ``EMAIL_TRANSPORT``:
+Two transports, chosen by ``EMAIL_TRANSPORT``:
 
-* ``ses``: Amazon SES v2 (staging and production; required there by config).
-* ``smtp``: any SMTP server. Locally this is Mailpit (docker compose), which
-  accepts and displays every message without delivering it.
+* ``ses``: Amazon SES v2. Staging and production require it; config refuses
+  anything else there.
+* ``outbox``: local development and tests. Each email is written as a JSON file
+  to ``EMAIL_OUTBOX_DIR`` and its subject is logged, so a developer reads a
+  sign-in code in the API's terminal and the browser tests read it from the
+  file. Nothing leaves the machine and nothing else has to run.
 
-There is no "log the email instead" fallback: if delivery fails, the caller
-gets ``EmailDeliveryError`` and the user sees a retryable error.
+The outbox is a transport of its own, never a fallback for SES: if delivery
+fails, the caller gets ``EmailDeliveryError`` and the user sees a retryable
+error.
 """
 
 from __future__ import annotations
 
 import asyncio
+import json
+import time
+import uuid
 from dataclasses import dataclass
-from email.message import EmailMessage as MimeMessage
-from typing import TYPE_CHECKING, Protocol
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Protocol
 
-import aiosmtplib
 import boto3
 
 from app.core.config import Settings
@@ -45,51 +52,58 @@ class EmailSender(Protocol):
     async def send(self, message: OutgoingEmail) -> None: ...
 
 
-class SmtpEmailSender:
+class OutboxEmailSender:
+    """Writes each email to a folder instead of sending it (local and tests only).
+
+    One JSON file per email, named so that sorting by name is sending order. The
+    file is written under a temporary name and renamed, so a reader never sees
+    half of one.
+    """
+
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
+        self.directory = Path(settings.email_outbox_dir)
 
     async def send(self, message: OutgoingEmail) -> None:
-        mime = MimeMessage()
-        mime["From"] = self.settings.email_from
-        mime["To"] = message.to
-        mime["Subject"] = message.subject
-        mime.set_content(message.text)
-        mime.add_alternative(message.html, subtype="html")
-        password = self.settings.smtp_password
-        use_tls = self.settings.smtp_use_tls or self.settings.smtp_port == 465
-        start_tls = self.settings.smtp_starttls if not use_tls else False
+        record = {
+            "to": message.to,
+            "from": self.settings.email_from,
+            "subject": message.subject,
+            "text": message.text,
+            "html": message.html,
+            "sentAt": datetime.now(UTC).isoformat(),
+        }
+        name = f"{time.time_ns():020d}-{uuid.uuid4().hex[:8]}.json"
+
+        def _write() -> Path:
+            self.directory.mkdir(parents=True, exist_ok=True)
+            final = self.directory / name
+            partial = self.directory / f"{name}.partial"
+            partial.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+            partial.replace(final)
+            return final
+
         try:
-            log.info(
-                "email_sending",
-                to=message.to,
-                host=self.settings.smtp_host,
-                port=self.settings.smtp_port,
-                use_tls=use_tls,
-                start_tls=start_tls,
-            )
-            await aiosmtplib.send(
-                mime,
-                hostname=self.settings.smtp_host,
-                port=self.settings.smtp_port,
-                username=self.settings.smtp_username,
-                password=password.get_secret_value() if password else None,
-                use_tls=use_tls,
-                start_tls=start_tls,
-                timeout=10,
-            )
-            log.info("email_sent_successfully", to=message.to, subject=message.subject)
-        except (aiosmtplib.SMTPException, OSError) as exc:
-            log.error(
-                "email_send_failed",
-                to=message.to,
-                transport="smtp",
-                host=self.settings.smtp_host,
-                port=self.settings.smtp_port,
-                error_type=type(exc).__name__,
-                detail=str(exc),
-            )
+            written = await asyncio.to_thread(_write)
+        except OSError as exc:
+            log.error("email_send_failed", transport="outbox", error_type=type(exc).__name__)
             raise EmailDeliveryError from exc
+        # The subject carries the sign-in code, which is the point locally. This
+        # transport can't run deployed (config refuses it), so it never logs one there.
+        log.info("email_written", to=message.to, subject=message.subject, file=str(written))
+
+
+def read_outbox(directory: Path | str, to: str) -> list[dict[str, Any]]:
+    """Everything the outbox holds for ``to``, newest first."""
+    folder = Path(directory)
+    if not folder.is_dir():
+        return []
+    found: list[dict[str, Any]] = []
+    for path in sorted(folder.glob("*.json"), reverse=True):
+        record: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+        if str(record.get("to", "")).lower() == to.lower():
+            found.append(record)
+    return found
 
 
 class SesEmailSender:
@@ -127,4 +141,4 @@ class SesEmailSender:
 def build_email_sender(settings: Settings) -> EmailSender:
     if settings.email_transport == "ses":
         return SesEmailSender(settings)
-    return SmtpEmailSender(settings)
+    return OutboxEmailSender(settings)

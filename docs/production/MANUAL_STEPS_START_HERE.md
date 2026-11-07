@@ -22,7 +22,7 @@ server, which is gitignored, and nowhere else.
 ## 0. Nothing is needed to run it locally
 
 Local development and CI need **no** cloud account. Docker Compose provides
-PostgreSQL, Valkey, Mailpit (email) and RustFS (S3), the liveness and
+PostgreSQL, Valkey and RustFS (S3), email goes to a local outbox folder, the liveness and
 photo-moderation stand-ins are refused by configuration anywhere else, and
 payments are simulated when `APP_ENV=local`.
 
@@ -34,15 +34,15 @@ See [phase-11-20/HOW_TO_VERIFY_LOCALLY.md](phase-11-20/HOW_TO_VERIFY_LOCALLY.md)
 |---|---|
 | **Razorpay account activation** (KYC) for live keys | Takes working days. Until then the site runs on `APP_ENV=staging` with test keys, where nothing is charged. Production refuses anything but a live key |
 | **Amazon SES production access** in `ap-south-1` | A new SES account only sends to addresses you verified by hand, so students would never get their sign-in codes |
-| **A way to send email** | SES needs DKIM records on the sending domain, and DuckDNS can't provide them. Buy a small domain for email, or verify one address and test for spam (runbook step 7c) |
-| **A hostname** (DuckDNS: minutes) | Caddy's certificate, the CORS origin, the S3 bucket's CORS rule and the Android app all name it |
+| **Email from the domain** | SES needs three DKIM records and a DMARC record on `campuscrush.cc`, added at GoDaddy, before it signs mail from it (runbook step 7c) |
+| **The domain's DNS** (`campuscrush.cc` at GoDaddy) | Caddy's certificates, the CORS origin, the S3 bucket's CORS rule and the Android app all name it (runbook step 5) |
 
 ## 2. The deployment, in order
 
 Each step is a section of [DEPLOY_ORACLE.md](DEPLOY_ORACLE.md).
 
 1. **Steps 1–6:** Oracle account, Pay As You Go, the instance, ports 80/443,
-   a reserved IP with its DuckDNS name, Docker.
+   a reserved IP with `campuscrush.cc` pointed at it, Docker.
 2. **Step 7:** the AWS IAM user, the liveness role, and SES.
 3. **Step 8:** the S3 photo bucket, with its CORS rule and lifecycle.
 4. **Step 9:** Razorpay in Test mode, keys and webhook.

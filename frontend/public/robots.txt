@@ -1,0 +1,8 @@
+# The landing page and the public reading pages are for everyone. The app's
+# screens only run installed, and the API and the admin portal aren't pages.
+User-agent: *
+Disallow: /v1/
+Disallow: /admin
+Disallow: /downloads/
+
+Sitemap: https://campuscrush.cc/sitemap.xml

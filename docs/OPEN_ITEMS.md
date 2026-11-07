@@ -91,7 +91,7 @@ production build on `:4173` behind a proxy produced exactly that, two
 **Status:** environment, not code. Raised 2026-10-29.
 
 Docker Desktop has stopped on its own several times mid-session, which takes
-PostgreSQL, Valkey, Mailpit and the object store with it — so the API starts
+PostgreSQL, Valkey and the object store with it — so the API starts
 failing with `connection refused` and `git`-unrelated test runs die partway.
 Set Docker Desktop to start at login and stay running, otherwise every session
 begins by restarting it.
@@ -177,22 +177,17 @@ known: a lost event in a test is the same bug as a lost message on a phone.
 
 ---
 
-## 6. The Android app trusts a free subdomain
+## 6. ~~The Android app trusts a free subdomain~~ — fixed
 
-**Status:** open, should be fixed before real students install. Raised 2026-11-07.
+**Status:** fixed 2026-11-07. The site, the API and the app moved from
+`campuscrush.duckdns.org` to **`campuscrush.cc`**, a domain the company owns (GoDaddy),
+and the APK from 1.3 opens it.
 
-**What's wrong.** The APK is a window onto `https://campuscrush.duckdns.org`, built in
-through `CAP_SERVER_URL`. Whoever controls that name controls the app: anyone who took
-over the DuckDNS account could point it at their own server, get a valid certificate,
-and every installed app would open their site. A free dynamic-DNS name also looks
-wrong to a cautious student being asked to install a file, and such names can inherit
-a poor reputation with browser and antivirus blocklists.
-
-**Fix.** Use a domain the company owns, with two-factor login and a registrar lock on
-the account (for example a subdomain of sixsevnsocials.com). Do this before installs
-grow, because the address is inside the APK: moving later needs a new APK and everyone
-reinstalling or updating. Set `SITE_DOMAIN` on the server, then rebuild with the new
-`CAP_SERVER_URL`.
+**What's left.** Whoever controls the GoDaddy account controls the app, so keep
+two-step verification on it and the domain locked. Old APKs (1.0 to 1.2) still name
+the DuckDNS address: once every phone that had one has installed 1.3, delete the
+`campuscrush` subdomain at duckdns.org. Not before, or someone could claim the name
+and those apps would open their site.
 
 **Also before launch.**
 

@@ -9,8 +9,10 @@ services are down, those tests fail loudly; they are never skipped silently.
 from __future__ import annotations
 
 import os
+import tempfile
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -33,10 +35,8 @@ TEST_DATABASE_URL = os.environ.get(
 TEST_REDIS_URL = os.environ.get("TEST_REDIS_URL", "redis://localhost:6379/15")
 TEST_ORIGIN = "http://localhost:5173"
 TEST_AUTH_SECRET = "test-only-auth-secret-0123456789abcdef"
-# Mailpit (docker compose) receives the test emails; its API is used to read them.
-TEST_SMTP_HOST = os.environ.get("TEST_SMTP_HOST", "localhost")
-TEST_SMTP_PORT = int(os.environ.get("TEST_SMTP_PORT", "1025"))
-TEST_MAILPIT_API = os.environ.get("TEST_MAILPIT_API", "http://localhost:8025/api/v1")
+# Where the outbox transport writes test emails (most tests capture them in memory).
+TEST_EMAIL_OUTBOX = str(Path(tempfile.gettempdir()) / "campus-crush-test-mail")
 TEST_LIVENESS_ROLE_ARN = "arn:aws:iam::123456789012:role/campus-crush-liveness-client"
 TEST_FIELD_KEYS = "t1:test-only-field-encryption-key-0123456789abcdef"
 # The docker compose object store (RustFS); tests use their own bucket.
@@ -56,6 +56,7 @@ for _name in list(os.environ):
         "FIELD_ENCRYPTION_KEYS",
         "GOOGLE_CLIENT_ID",
         "EMAIL_TRANSPORT",
+        "EMAIL_OUTBOX_DIR",
     } or _name.upper().startswith("MEDIA_"):
         del os.environ[_name]
 
@@ -102,8 +103,7 @@ def make_settings(**overrides: Any) -> Settings:
         "cors_allowed_origins": TEST_ORIGIN,
         "auth_secret": TEST_AUTH_SECRET,
         "field_encryption_keys": TEST_FIELD_KEYS,
-        "smtp_host": TEST_SMTP_HOST,
-        "smtp_port": TEST_SMTP_PORT,
+        "email_outbox_dir": TEST_EMAIL_OUTBOX,
         "media_bucket": TEST_MEDIA_BUCKET,
         "media_region": "us-east-1",
         "media_s3_endpoint_url": TEST_S3_ENDPOINT,

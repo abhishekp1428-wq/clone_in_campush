@@ -1,6 +1,7 @@
 # Continuous integration: every push and pull request runs the same checks that
-# gate each phase locally. No secrets are needed; the database, Valkey, Mailpit
-# and the S3-compatible object store run as service containers.
+# gate each phase locally. No secrets are needed; the database, Valkey and the
+# S3-compatible object store run as service containers. Email goes to the API's
+# outbox folder (EMAIL_TRANSPORT=outbox), so nothing else has to run.
 name: ci
 
 on:
@@ -38,10 +39,6 @@ jobs:
         options: >-
           --health-cmd "valkey-cli ping"
           --health-interval 5s --health-timeout 3s --health-retries 20
-      # Real SMTP delivery for the email transport tests.
-      mailpit:
-        image: axllent/mailpit:v1.31.2
-        ports: ["1025:1025", "8025:8025"]
       # The S3-compatible store from docker-compose.yml (photos, Phase 8).
       object-storage:
         image: rustfs/rustfs:latest
@@ -103,7 +100,7 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  # Browser tests against the real API, database, Valkey, email (Mailpit) and photos (RustFS).
+  # Browser tests against the real API, database, Valkey, email (the outbox) and photos (RustFS).
   e2e:
     runs-on: ubuntu-24.04
     needs: [backend, frontend]
@@ -124,9 +121,6 @@ jobs:
         options: >-
           --health-cmd "valkey-cli ping"
           --health-interval 5s --health-timeout 3s --health-retries 20
-      mailpit:
-        image: axllent/mailpit:v1.31.2
-        ports: ["1025:1025", "8025:8025"]
       # The S3-compatible store from docker-compose.yml (photos, Phase 8).
       object-storage:
         image: rustfs/rustfs:latest

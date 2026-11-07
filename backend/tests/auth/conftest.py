@@ -1,7 +1,7 @@
 """Fixtures for authentication tests.
 
-Most tests capture outgoing email in memory (fast, deterministic). The Mailpit
-tests in ``test_email_transport.py`` exercise the real SMTP path end to end.
+Most tests capture outgoing email in memory (fast, deterministic). The outbox
+tests in ``test_email_transport.py`` exercise the real local path end to end.
 """
 
 from __future__ import annotations
