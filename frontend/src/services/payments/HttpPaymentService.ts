@@ -36,6 +36,7 @@ export class HttpPaymentService implements PaymentService {
     const dto = await api.post<Schemas["CheckoutOut"]>("/v1/payments/checkout", body);
     return {
       keyId: dto.keyId,
+      simulated: dto.simulated,
       orderId: dto.orderId ?? null,
       subscriptionId: dto.subscriptionId ?? null,
       amount: dto.amount,

@@ -2212,6 +2212,11 @@ export interface components {
             orderId?: string | null;
             /** Planid */
             planId: string;
+            /**
+             * Simulated
+             * @default false
+             */
+            simulated: boolean;
             /** Subscriptionid */
             subscriptionId?: string | null;
         };
