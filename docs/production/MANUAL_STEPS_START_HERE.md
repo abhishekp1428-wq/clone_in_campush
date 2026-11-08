@@ -67,7 +67,7 @@ Each step is a section of [DEPLOY_ORACLE.md](DEPLOY_ORACLE.md).
 | ID | Task |
 |---|---|
 | **MW-046** | Create an account per person and enrol their authenticator app. The CLI prints the secret **once** |
-| **MW-047** | Restrict `/admin` to your network or a separate host, and rate-limit its sign-in at the proxy |
+| **MW-047** | Optional: restrict `/admin` to your network or a separate host. Its sign-in is already limited in the API (5 wrong codes per address per 15 minutes, 20 per network per hour) |
 | **MW-035** | Name who may act, and write down what earns a warning, a suspension or a ban |
 
 Until MW-046 is done nobody can work the report queue, so this blocks taking

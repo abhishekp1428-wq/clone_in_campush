@@ -21,7 +21,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import record_audit
 from app.core.crypto import FieldCipher
-from app.core.errors import not_found, unauthorized
+from app.core.errors import AppError, not_found, too_many_requests, unauthorized
+from app.core.rate_limit import Limit, RateLimiter
+from app.core.security import keyed_hash
 from app.db.enums import (
     CaseStatus,
     EntitlementSource,
@@ -62,16 +64,53 @@ from app.modules.idcheck import service as idcheck
 from app.modules.idcheck.schemas import IdCheckReviewOut
 from app.modules.media.service import MediaUrls
 
+# A code is one of a million, and three are accepted at any moment (one step either
+# side of now), so with nothing in the way a guesser who knows an operator's address
+# needs a few hundred thousand tries: hours at the speed one server answers. Five
+# wrong ones per address every 15 minutes puts that years away, and an operator who
+# mistypes waits out the rest of the 15 minutes. The flip side: someone who knows the
+# address can keep that operator out of the console, never in, and the CLI still works.
+WRONG_SIGN_INS_PER_ADDRESS = Limit("admin_sign_in_address", 5, 15 * 60)
+# One network working through a list of addresses.
+WRONG_SIGN_INS_PER_NETWORK = Limit("admin_sign_in_network", 20, 60 * 60)
+
+
+def _refused() -> AppError:
+    # The same answer for an unknown address, a revoked one and a wrong code: a
+    # different one for the code would tell a guesser which addresses are operators.
+    return unauthorized("invalid_admin_credentials", "That address and code don't match.")
+
 
 async def login_admin(
     db: AsyncSession,
     body: AdminLoginIn,
+    limiter: RateLimiter,
+    secret: str,
+    ip_hash: str | None,
 ) -> AdminLoginOut:
     """Authenticates an admin and issues a short-lived session."""
     email = body.email.strip().lower()
+    # Only refusals count, and the check comes first: once an address has used its
+    # wrong sign-ins, even the right code waits, or the limit would only slow a
+    # guesser down until the window turned over.
+    limits = [(WRONG_SIGN_INS_PER_ADDRESS, keyed_hash(secret, "admin_email", email))]
+    if ip_hash:
+        limits.append((WRONG_SIGN_INS_PER_NETWORK, ip_hash))
+    for limit, identifier in limits:
+        retry_after = await limiter.retry_after_if_full(limit, identifier)
+        if retry_after is not None:
+            raise too_many_requests(
+                retry_after, "admin_sign_in_locked", "Too many wrong codes. Try again later."
+            )
+
+    async def refuse() -> AppError:
+        for limit, identifier in limits:
+            await limiter.record(limit, identifier)
+        return _refused()
+
     admin = await db.scalar(select(AdminUser).where(AdminUser.email == email))
     if admin is None or not admin.is_active:
-        raise unauthorized("invalid_admin_credentials", "Invalid admin credentials.")
+        raise await refuse()
 
     # The second factor is checked against the account's enrolled TOTP secret.
     # Accepting any six digits made every admin address its own way in, which
@@ -92,7 +131,7 @@ async def login_admin(
             details={"actor_label": admin.email, "reason": "invalid_code"},
         )
         await db.commit()
-        raise unauthorized("invalid_admin_code", "That code is not valid.")
+        raise await refuse()
     # Spending the step stops an observed code being replayed inside its window.
     admin.totp_last_step = step
 

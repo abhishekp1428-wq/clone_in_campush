@@ -36,10 +36,19 @@ async def _enrolled(db: AsyncSession, role: AdminRole = AdminRole.MODERATOR) -> 
     return secret
 
 
-async def _login(harness: AuthHarness, code: str) -> Any:
-    return await harness.client.post(
-        "/v1/admin/auth/login", json={"email": ADMIN_EMAIL, "code": code}
-    )
+async def _login(harness: AuthHarness, code: str, email: str = ADMIN_EMAIL) -> Any:
+    return await harness.client.post("/v1/admin/auth/login", json={"email": email, "code": code})
+
+
+def _live(secret: str) -> str:
+    return totp.code_at(secret, totp.current_step(time.time()))
+
+
+def _wrong(secret: str) -> str:
+    """Six digits that are not any code the server accepts right now."""
+    now = totp.current_step(time.time())
+    valid = {totp.code_at(secret, step) for step in range(now - 1, now + 2)}
+    return next(code for code in ("000000", "111111", "222222", "333333") if code not in valid)
 
 
 # --- the second factor -------------------------------------------------------------------------
@@ -76,7 +85,7 @@ async def test_a_guessed_six_digit_code_is_refused(auth: AuthHarness, code: str)
 
     response = await _login(auth, code)
     assert response.status_code == 401
-    assert response.json()["code"] == "invalid_admin_code"
+    assert response.json()["code"] == "invalid_admin_credentials"
 
 
 async def test_a_code_from_another_secret_is_refused(auth: AuthHarness) -> None:  # noqa: F811
@@ -102,7 +111,7 @@ async def test_a_code_cannot_be_used_twice(auth: AuthHarness) -> None:  # noqa: 
     assert (await _login(auth, code)).status_code == 200
     replayed = await _login(auth, code)
     assert replayed.status_code == 401
-    assert replayed.json()["code"] == "invalid_admin_code"
+    assert replayed.json()["code"] == "invalid_admin_credentials"
 
 
 async def test_an_unknown_or_revoked_account_cannot_sign_in(auth: AuthHarness) -> None:  # noqa: F811
@@ -168,3 +177,66 @@ async def test_support_cannot_act_on_a_moderation_case(auth: AuthHarness) -> Non
     )
     assert acted.status_code == 403
     assert acted.json()["code"] == "insufficient_permissions"
+
+
+# --- guessing ----------------------------------------------------------------------------------
+
+
+async def test_a_wrong_code_and_an_unknown_address_get_the_same_answer(
+    auth: AuthHarness,  # noqa: F811
+) -> None:
+    """A different answer for a wrong code would tell a guesser who the operators are."""
+    secret = await _enrolled(auth.db)
+    wrong_code = await _login(auth, _wrong(secret))
+    unknown = await _login(auth, "123456", email="nobody@campuscrush.test")
+
+    assert wrong_code.status_code == unknown.status_code == 401
+    assert wrong_code.json()["code"] == unknown.json()["code"] == "invalid_admin_credentials"
+    assert wrong_code.json()["title"] == unknown.json()["title"]
+
+
+async def test_five_wrong_codes_lock_the_address_even_against_the_right_one(
+    auth: AuthHarness,  # noqa: F811
+) -> None:
+    """Without a limit, a guesser who knows the address gets in within hours."""
+    secret = await _enrolled(auth.db)
+    for _ in range(5):
+        assert (await _login(auth, _wrong(secret))).status_code == 401
+
+    locked = await _login(auth, _live(secret))
+    assert locked.status_code == 429
+    assert locked.json()["code"] == "admin_sign_in_locked"
+    assert 0 < int(locked.headers["retry-after"]) <= 15 * 60
+
+
+async def test_a_mistake_or_two_does_not_lock_anyone_out(auth: AuthHarness) -> None:  # noqa: F811
+    secret = await _enrolled(auth.db)
+    for _ in range(4):
+        assert (await _login(auth, _wrong(secret))).status_code == 401
+
+    assert (await _login(auth, _live(secret))).status_code == 200
+
+
+async def test_an_unknown_address_locks_like_a_real_one(auth: AuthHarness) -> None:  # noqa: F811
+    """Otherwise the lock itself would show which addresses are operators."""
+    for _ in range(5):
+        response = await _login(auth, "123456", email="nobody@campuscrush.test")
+        assert response.status_code == 401
+
+    response = await _login(auth, "123456", email="nobody@campuscrush.test")
+    assert response.status_code == 429
+    assert response.json()["code"] == "admin_sign_in_locked"
+
+
+async def test_one_network_cannot_work_through_a_list_of_addresses(
+    auth: AuthHarness,  # noqa: F811
+) -> None:
+    secret = await _enrolled(auth.db)
+    for n in range(20):
+        response = await _login(auth, "123456", email=f"guess{n}@campuscrush.test")
+        assert response.status_code == 401
+
+    # A fresh address, and the right code for it: the network has used its tries.
+    locked = await _login(auth, _live(secret))
+    assert locked.status_code == 429
+    assert locked.json()["code"] == "admin_sign_in_locked"

@@ -22,6 +22,11 @@ The second factor:
 | `test_an_expired_code_is_refused` | A code from ten steps ago is outside the window |
 | `test_a_code_cannot_be_used_twice` | Replay protection: a spent step is refused |
 | `test_an_unknown_or_revoked_account_cannot_sign_in` | Both answer `invalid_admin_credentials`, so the error does not reveal which addresses are operators |
+| `test_a_wrong_code_and_an_unknown_address_get_the_same_answer` | Same status, code and title, so a wrong code doesn't confirm the address is an operator |
+| `test_five_wrong_codes_lock_the_address_even_against_the_right_one` | The guessing limit: the sixth try gets 429 with `Retry-After`, even with the live code |
+| `test_a_mistake_or_two_does_not_lock_anyone_out` | Four wrong codes, then the right one still signs in |
+| `test_an_unknown_address_locks_like_a_real_one` | The lock doesn't reveal operators either |
+| `test_one_network_cannot_work_through_a_list_of_addresses` | Twenty refusals from one network lock it, whatever the address |
 
 The boundary with students:
 

@@ -28,16 +28,42 @@ class RateLimiter:
     def __init__(self, client: Redis) -> None:
         self.client = client
 
-    async def hit(self, limit: Limit, identifier: str) -> None:
-        """Counts one hit; raises 429 (with Retry-After) once the window is full."""
+    @staticmethod
+    def _window(limit: Limit, identifier: str) -> tuple[str, int]:
+        """This window's key, and the seconds until the next window opens."""
         now = int(time.time())
         window_start = now - (now % limit.window_seconds)
-        key = f"rl:{limit.bucket}:{identifier}:{window_start}"
+        retry_after = max(1, window_start + limit.window_seconds - now)
+        return f"rl:{limit.bucket}:{identifier}:{window_start}", retry_after
+
+    async def _count(self, key: str, limit: Limit) -> int:
         async with self.client.pipeline(transaction=True) as pipe:
             pipe.incr(key)
             pipe.expire(key, limit.window_seconds + 1)
             count, _ = await pipe.execute()
-        if int(count) > limit.max_hits:
-            retry_after = max(1, window_start + limit.window_seconds - now)
+        return int(count)
+
+    async def hit(self, limit: Limit, identifier: str) -> None:
+        """Counts one hit; raises 429 (with Retry-After) once the window is full."""
+        key, retry_after = self._window(limit, identifier)
+        if await self._count(key, limit) > limit.max_hits:
             log.warning("rate_limited", bucket=limit.bucket)
             raise too_many_requests(retry_after)
+
+    async def record(self, limit: Limit, identifier: str) -> None:
+        """Counts one hit and refuses nothing.
+
+        For limits on failures, where only a refused attempt counts:
+        `retry_after_if_full` checks before the attempt, this counts after it.
+        """
+        key, _ = self._window(limit, identifier)
+        await self._count(key, limit)
+
+    async def retry_after_if_full(self, limit: Limit, identifier: str) -> int | None:
+        """Seconds until this window ends if it's already full, else None. Counts nothing."""
+        key, retry_after = self._window(limit, identifier)
+        count = await self.client.get(key)
+        if count is not None and int(count) >= limit.max_hits:
+            log.warning("rate_limited", bucket=limit.bucket)
+            return retry_after
+        return None

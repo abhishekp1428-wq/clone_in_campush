@@ -36,6 +36,7 @@ from app.modules.admin.schemas import (
     UserActionIn,
     UserSummaryOut,
 )
+from app.modules.auth.deps import IpHashDep, RateLimiterDep
 from app.modules.idcheck import service as idcheck
 from app.modules.idcheck.schemas import IdCheckDecision, IdCheckReviewOut
 from app.modules.media.deps import MediaUrlsDep, StorageDep
@@ -57,8 +58,12 @@ async def admin_login(
     db: SessionDep,
     response: Response,
     settings: SettingsDep,
+    limiter: RateLimiterDep,
+    ip_hash: IpHashDep,
 ) -> AdminLoginOut:
-    out = await service.login_admin(db, body)
+    out = await service.login_admin(
+        db, body, limiter, settings.auth_secret.get_secret_value(), ip_hash
+    )
     # This cookie opens the console, so it follows the same rules as a
     # student's session: Secure wherever the site is served over TLS, and an
     # expiry that matches the idle timeout rather than lasting the browser's

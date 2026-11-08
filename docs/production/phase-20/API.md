@@ -35,11 +35,14 @@ Response `200`: `{ "token", "email", "role", "expiresAt" }` — and the
 
 | Status | Code | When |
 |---|---|---|
-| 401 | `invalid_admin_credentials` | Unknown or deactivated account |
-| 401 | `invalid_admin_code` | Wrong, expired or already-used code |
+| 401 | `invalid_admin_credentials` | Unknown or deactivated account, or a wrong, expired or already-used code |
+| 429 | `admin_sign_in_locked` | Five refusals for this address in the current 15 minutes, or twenty from this network in the current hour (`Retry-After` says how long) |
 
-Both refusals are deliberately indistinguishable in kind, so the endpoint does
-not reveal which addresses are operators. Every refusal is audited as
+An unknown address and a wrong code get the same answer, so the endpoint does
+not reveal which addresses are operators; an unknown address locks the same
+way, for the same reason. Only refusals count toward the lock, and once an
+address is locked even the right code waits: otherwise a guesser would only be
+slowed until the window turned over. A refused code is audited as
 `admin.login_refused`.
 
 ## Every write takes a reason

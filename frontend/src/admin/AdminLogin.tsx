@@ -1,9 +1,9 @@
 /** Signing in to the operator console: an allow-listed address and its code. */
 import { ShieldCheck } from "lucide-react";
 import { useState } from "react";
-import { describeError } from "@/services/api";
 import type { AdminAccount } from "./adminClient";
 import { adminService } from "./adminClient";
+import { refusal } from "./refusal";
 import { Button, Field, inputClass } from "./components/Primitives";
 import { InlineError } from "@/components/ui/Feedback";
 
@@ -20,9 +20,7 @@ export function AdminLogin({ onSignedIn }: { onSignedIn: (account: AdminAccount)
     try {
       onSignedIn(await adminService.signIn(email.trim(), code.trim()));
     } catch (error) {
-      // The server does not say which of the two was wrong, and neither does
-      // this: it would tell a guesser which addresses are operators.
-      setProblem(describeError(error));
+      setProblem(refusal(error));
     } finally {
       setBusy(false);
     }
