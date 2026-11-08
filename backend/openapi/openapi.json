@@ -872,6 +872,35 @@
         "title": "ChallengeResponse",
         "type": "object"
       },
+      "CheckInOut": {
+        "additionalProperties": false,
+        "properties": {
+          "daysToReward": {
+            "title": "Daystoreward",
+            "type": "integer"
+          },
+          "rewarded": {
+            "title": "Rewarded",
+            "type": "boolean"
+          },
+          "rewardsLeftThisMonth": {
+            "title": "Rewardsleftthismonth",
+            "type": "integer"
+          },
+          "streakDays": {
+            "title": "Streakdays",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "streakDays",
+          "rewarded",
+          "daysToReward",
+          "rewardsLeftThisMonth"
+        ],
+        "title": "CheckInOut",
+        "type": "object"
+      },
       "CheckoutIn": {
         "additionalProperties": false,
         "properties": {
@@ -1377,6 +1406,20 @@
           "gameId"
         ],
         "title": "CurrentGameOut",
+        "type": "object"
+      },
+      "DeleteAccountIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "title": "Confirm",
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirm"
+        ],
+        "title": "DeleteAccountIn",
         "type": "object"
       },
       "DeliveredUpTo": {
@@ -2816,6 +2859,64 @@
         "title": "InvitationResponse",
         "type": "object"
       },
+      "InviteOut": {
+        "additionalProperties": false,
+        "description": "The student's own code, what it has earned them, and the rules in numbers\n(so the app never states an amount the server doesn't pay).",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "crushBonus": {
+            "title": "Crushbonus",
+            "type": "integer"
+          },
+          "crushPlusBonus": {
+            "title": "Crushplusbonus",
+            "type": "integer"
+          },
+          "friendsJoined": {
+            "title": "Friendsjoined",
+            "type": "integer"
+          },
+          "joinBonus": {
+            "title": "Joinbonus",
+            "type": "integer"
+          },
+          "monthlyLimit": {
+            "title": "Monthlylimit",
+            "type": "integer"
+          },
+          "redeemUntil": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Redeemuntil"
+          },
+          "swapsEarned": {
+            "title": "Swapsearned",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "friendsJoined",
+          "swapsEarned",
+          "redeemUntil",
+          "joinBonus",
+          "crushBonus",
+          "crushPlusBonus",
+          "monthlyLimit"
+        ],
+        "title": "InviteOut",
+        "type": "object"
+      },
       "LastMessage": {
         "additionalProperties": false,
         "properties": {
@@ -2965,6 +3066,11 @@
       "LikesReceived": {
         "additionalProperties": false,
         "properties": {
+          "hidden": {
+            "default": 0,
+            "title": "Hidden",
+            "type": "integer"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/DiscoveryCard"
@@ -3954,7 +4060,9 @@
           "like",
           "message",
           "invitation",
-          "moment"
+          "moment",
+          "campus",
+          "bonus"
         ],
         "title": "NotificationKind",
         "type": "string"
@@ -5392,6 +5500,36 @@
         "title": "ReadyResponse",
         "type": "object"
       },
+      "RedeemIn": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "RedeemIn",
+        "type": "object"
+      },
+      "RedeemOut": {
+        "additionalProperties": false,
+        "properties": {
+          "bonus": {
+            "title": "Bonus",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bonus"
+        ],
+        "title": "RedeemOut",
+        "type": "object"
+      },
       "ReportCreate": {
         "additionalProperties": false,
         "description": "A report about a person (``profile``: their profile id), about a Duo the\nstudent is in (``duo``: the Duo's id; it's about the other person there), or\nabout a message the other person sent in one of their Duos (``message``: its\nid; it disappears for the reporter), or about a post in the Campus feed\n(``post``: its id; its author disappears from the reporter's feed). What\nthey write goes to moderators only.",
@@ -5867,6 +6005,10 @@
             "title": "Notifynewmatches",
             "type": "boolean"
           },
+          "notifyNewPeople": {
+            "title": "Notifynewpeople",
+            "type": "boolean"
+          },
           "readReceipts": {
             "title": "Readreceipts",
             "type": "boolean"
@@ -5885,6 +6027,7 @@
           "notifyMessages",
           "notifyInvitations",
           "notifyMoments",
+          "notifyNewPeople",
           "version"
         ],
         "title": "SettingsOut",
@@ -5969,6 +6112,17 @@
               }
             ],
             "title": "Notifynewmatches"
+          },
+          "notifyNewPeople": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notifynewpeople"
           },
           "readReceipts": {
             "anyOf": [
@@ -18496,6 +18650,115 @@
         ]
       }
     },
+    "/v1/me/check-in": {
+      "post": {
+        "operationId": "post_check_in_v1_me_check_in_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "The app was opened today: keeps the streak and when the student was last active",
+        "tags": [
+          "engagement"
+        ]
+      }
+    },
     "/v1/me/college": {
       "get": {
         "operationId": "my_college_v1_me_college_get",
@@ -18602,6 +18865,118 @@
         "summary": "The signed-in student's verified college",
         "tags": [
           "colleges"
+        ]
+      }
+    },
+    "/v1/me/delete": {
+      "post": {
+        "operationId": "delete_me_v1_me_delete_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccountIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Delete the account and everything in it (payment records stay, unnamed)",
+        "tags": [
+          "me"
         ]
       }
     },
@@ -18828,6 +19203,234 @@
         "summary": "Save \"Show me\" and the filters (D2)",
         "tags": [
           "discovery"
+        ]
+      }
+    },
+    "/v1/me/invite": {
+      "get": {
+        "operationId": "get_invite_v1_me_invite_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "The student's invite code and rewards",
+        "tags": [
+          "engagement"
+        ]
+      }
+    },
+    "/v1/me/invite/redeem": {
+      "post": {
+        "operationId": "redeem_invite_v1_me_invite_redeem_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedeemIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedeemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Join with a friend's code: swaps for both (new accounts only)",
+        "tags": [
+          "engagement"
         ]
       }
     },

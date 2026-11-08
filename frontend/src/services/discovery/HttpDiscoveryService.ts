@@ -121,8 +121,9 @@ export class HttpDiscoveryService implements DiscoveryService {
     );
   }
 
-  async likesReceived(): Promise<DiscoveryCard[]> {
-    return (await api.get<Schemas["LikesReceived"]>("/v1/likes/received")).items.map(toCard);
+  async likesReceived(): Promise<{ cards: DiscoveryCard[]; hidden: number }> {
+    const dto = await api.get<Schemas["LikesReceived"]>("/v1/likes/received");
+    return { cards: dto.items.map(toCard), hidden: dto.hidden ?? 0 };
   }
 
   async block(id: ProfileId): Promise<void> {

@@ -1,6 +1,7 @@
 import {
   Bell,
   ChevronRight,
+  Gift,
   Heart,
   Pencil,
   Settings,
@@ -139,6 +140,24 @@ export default function Profile() {
               : likeQuota.refills
                 ? `Refreshes ${formatResetDay(likeQuota.periodEnd)}`
                 : "Free swaps don't refill"}
+          </span>
+        </span>
+        <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />
+      </button>
+
+      {/* Invites */}
+      <button
+        type="button"
+        onClick={() => navigate(ROUTES.invite)}
+        className="mt-3 flex w-full items-center gap-3 rounded-2xl bg-card p-4 text-left ring-1 ring-border transition hover:ring-foreground/20"
+      >
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary-ink">
+          <Gift className="h-4 w-4" aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold">Invite friends</span>
+          <span className="block text-xs text-muted-foreground">
+            You both get bonus swaps when they join
           </span>
         </span>
         <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />

@@ -158,7 +158,7 @@ class SwapBonus(Base):
 
     __tablename__ = "swap_bonuses"
     __table_args__ = (
-        UniqueConstraint("user_id", "reason", "source_user_id", postgresql_nulls_not_distinct=True),
+        UniqueConstraint("user_id", "reason", "ref"),
         CheckConstraint("amount > 0", name="amount_positive"),
     )
 
@@ -173,5 +173,8 @@ class SwapBonus(Base):
     source_user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
     )
+    # What makes this grant distinct within its reason: the other student's id
+    # for an invite, the day for a streak, empty for a once-ever bonus.
+    ref: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
     amount: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = created_at_column()

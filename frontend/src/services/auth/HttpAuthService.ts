@@ -21,4 +21,10 @@ export class HttpAuthService implements AuthService {
   async logOut(): Promise<void> {
     await api.post<undefined>("/v1/auth/logout");
   }
+
+  async deleteAccount(confirm: string): Promise<void> {
+    // Never retried: a second attempt after a dropped response would be refused
+    // as signed out, which is true but unhelpful to read.
+    await api.post<undefined>("/v1/me/delete", { confirm });
+  }
 }

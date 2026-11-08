@@ -87,7 +87,7 @@ class GoogleTokenVerifier:
 
 
 async def sign_in_with_google(
-    db: AsyncSession, identity: GoogleIdentity, ip_hash: str | None
+    db: AsyncSession, identity: GoogleIdentity, ip_hash: str | None, *, secret: str
 ) -> tuple[User, bool, College]:
     """Finds or creates the user for a verified Google identity and records their
     college membership (caller commits)."""
@@ -120,7 +120,7 @@ async def sign_in_with_google(
         ensure_active(user)
         created = False
     else:
-        user, created = await find_or_create_user(db, email)
+        user, created = await find_or_create_user(db, email, secret=secret)
         other_google = (
             await db.execute(
                 select(AuthIdentity.id).where(

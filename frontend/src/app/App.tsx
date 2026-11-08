@@ -21,7 +21,14 @@ if (canRunApp()) {
 }
 
 /** The reading pages that stay public on the website. */
-const READING_PATHS: readonly string[] = [ROUTES.help, ROUTES.privacy, ROUTES.guidelines];
+const READING_PATHS: readonly string[] = [
+  ROUTES.help,
+  ROUTES.privacy,
+  ROUTES.guidelines,
+  ROUTES.terms,
+  ROUTES.refunds,
+  ROUTES.contact,
+];
 
 /**
  * Three surfaces share one router:

@@ -84,6 +84,8 @@ class ProfileView(ApiModel):
 
 class LikesReceived(ApiModel):
     items: list[DiscoveryCard]
+    # More people who like the student, not shown on their plan (Free sees one).
+    hidden: int = 0
 
 
 class BlockedProfile(ApiModel):

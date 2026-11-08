@@ -617,3 +617,29 @@ async def test_the_redirect_after_the_webhook_is_still_a_success(auth: AuthHarne
 
     assert response.headers["location"] == "/plan?payment=success"
     assert await _active_entitlements(auth) == 1
+
+
+async def test_an_invited_students_first_purchase_pays_their_friend(auth: AuthHarness) -> None:
+    """Through the real payment path: the verified purchase is what pays out."""
+    from sqlalchemy import update
+
+    from app.db.models import User
+
+    inviter = await verified_student(auth)
+    auth.client.cookies.clear()
+    buyer = await verified_student(auth)
+    await auth.db.execute(
+        update(User)
+        .where(User.id == uuid.UUID(buyer["user"]["id"]))
+        .values(invited_by_id=uuid.UUID(inviter["user"]["id"]))
+    )
+    await auth.db.commit()
+
+    await _pay(auth, "crush_plus_monthly", "pay_RzpInvite001")
+    assert (await auth.client.get("/v1/me/like-quota")).json()["bonus"] == 5
+    balance = await auth.db.scalar(
+        select(User.bonus_swaps)
+        .where(User.id == uuid.UUID(inviter["user"]["id"]))
+        .execution_options(populate_existing=True)
+    )
+    assert balance == 10

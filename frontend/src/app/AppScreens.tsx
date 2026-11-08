@@ -19,6 +19,7 @@ import DuoRoom from "@/pages/duo/DuoRoom";
 import EditProfile from "@/pages/EditProfile";
 import Guidelines from "@/pages/Guidelines";
 import Help from "@/pages/Help";
+import Invite from "@/pages/Invite";
 import Matches from "@/pages/Matches";
 import NotFound from "@/pages/NotFound";
 import Notifications from "@/pages/Notifications";
@@ -26,6 +27,9 @@ import Onboarding from "@/pages/Onboarding";
 import PlanPage from "@/pages/Plan";
 import Preferences from "@/pages/Preferences";
 import Privacy from "@/pages/Privacy";
+import Refunds from "@/pages/Refunds";
+import Terms from "@/pages/Terms";
+import Contact from "@/pages/Contact";
 import Profile from "@/pages/Profile";
 import Settings from "@/pages/Settings";
 import Splash from "@/pages/Splash";
@@ -62,6 +66,9 @@ function AppRoutes() {
       <Route path={ROUTES.help} element={<Help />} />
       <Route path={ROUTES.privacy} element={<Privacy />} />
       <Route path={ROUTES.guidelines} element={<Guidelines />} />
+      <Route path={ROUTES.terms} element={<Terms />} />
+      <Route path={ROUTES.refunds} element={<Refunds />} />
+      <Route path={ROUTES.contact} element={<Contact />} />
       {/* Everything below needs a server session. */}
       <Route element={<RequireSession />}>
         {/* ...and a passed human check (sign-up resumes at it otherwise). */}
@@ -81,6 +88,7 @@ function AppRoutes() {
                 <Route path={ROUTES.settings} element={<Settings />} />
                 <Route path={ROUTES.preferences} element={<Preferences />} />
                 <Route path={ROUTES.plan} element={<PlanPage />} />
+                <Route path={ROUTES.invite} element={<Invite />} />
                 <Route path={ROUTES.notifications} element={<Notifications />} />
               </Route>
               {/* A Duo is entered from a match; it has no tab of its own. */}

@@ -252,6 +252,10 @@ class NotificationKind(StrEnum):
     MESSAGE = "message"
     INVITATION = "invitation"
     MOMENT = "moment"
+    # Someone new on the student's campus (counted per day, never named).
+    CAMPUS = "campus"
+    # Swaps the student earned: an invite, a friend's purchase, a streak.
+    BONUS = "bonus"
 
 
 class PaymentProvider(StrEnum):
@@ -302,3 +306,8 @@ class SwapBonusReason(StrEnum):
     # The inviter's side and the new student's side of one invite.
     INVITED_A_FRIEND = "invited_a_friend"
     JOINED_BY_INVITE = "joined_by_invite"
+    # The same two sides of the invited student's first purchase.
+    FRIEND_FIRST_PURCHASE = "friend_first_purchase"
+    FIRST_PURCHASE_BY_INVITE = "first_purchase_by_invite"
+    # Opening the app three days in a row.
+    STREAK = "streak"

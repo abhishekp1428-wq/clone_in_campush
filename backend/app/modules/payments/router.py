@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Annotated, Any
 from urllib.parse import parse_qs, urlencode
 
@@ -14,7 +15,8 @@ from app.core.deps import SessionDep, get_settings
 from app.core.errors import PROBLEM_RESPONSES, AppError
 from app.core.logging import get_logger
 from app.core.origin import require_trusted_origin
-from app.modules.auth.deps import CurrentUserDep
+from app.core.rate_limit import Limit
+from app.modules.auth.deps import CurrentUserDep, RateLimiterDep
 from app.modules.payments import service
 from app.modules.payments.razorpay import RazorpayGateway
 from app.modules.payments.schemas import (
@@ -36,6 +38,28 @@ PaymentGatewayDep = Annotated[RazorpayGateway, Depends(get_payment_gateway)]
 
 log = get_logger(__name__)
 
+# Each checkout creates an order at Razorpay, and each confirmation asks Razorpay
+# about a payment: generous for a student retrying, a wall for a script.
+CHECKOUT_LIMIT = Limit("payment_checkout", max_hits=20, window_seconds=3600)
+VERIFY_LIMIT = Limit("payment_verify", max_hits=40, window_seconds=3600)
+# Razorpay's events are a few kilobytes; nothing larger is read before the
+# signature is checked.
+MAX_WEBHOOK_BYTES = 64 * 1024
+# Razorpay's own refusal reasons are plain sentences. Anything else arriving in
+# the redirect (a link, a phone number) didn't come from Razorpay, and isn't
+# shown inside the app as if it had.
+_PLAIN_REASON = re.compile(r"[A-Za-z][A-Za-z ,.'()/-]{0,159}")
+_GENERIC_REASON = "The payment didn't go through."
+
+
+def plain_reason(text: str | None) -> str:
+    reason = (text or "").strip()
+    lowered = reason.lower()
+    if not _PLAIN_REASON.fullmatch(reason) or "www" in lowered or "http" in lowered:
+        return _GENERIC_REASON
+    return reason
+
+
 router = APIRouter(
     prefix="/payments",
     tags=["payments"],
@@ -54,8 +78,10 @@ async def create_checkout(
     current: CurrentUserDep,
     db: SessionDep,
     gateway: PaymentGatewayDep,
+    limiter: RateLimiterDep,
     settings: Settings = Depends(get_settings),
 ) -> CheckoutOut:
+    await limiter.hit(CHECKOUT_LIMIT, str(current.id))
     # No short cut for a well-known id: an order the service never recorded
     # cannot be verified afterwards, and the price would come from here instead
     # of from the plan row the entitlement is granted against.
@@ -65,6 +91,7 @@ async def create_checkout(
         body=body,
         settings=settings,
         gateway=gateway,
+        email=current.email,
     )
 
 
@@ -79,8 +106,10 @@ async def verify_payment(
     current: CurrentUserDep,
     db: SessionDep,
     gateway: PaymentGatewayDep,
+    limiter: RateLimiterDep,
     settings: Settings = Depends(get_settings),
 ) -> VerifyPaymentOut:
+    await limiter.hit(VERIFY_LIMIT, str(current.id))
     return await service.verify_payment(
         db=db,
         user_id=current.id,
@@ -115,7 +144,7 @@ async def checkout_callback(
     form = {key: values[0] for key, values in parse_qs((await request.body()).decode()).items()}
 
     def back(outcome: str, reason: str | None = None) -> RedirectResponse:
-        query = {"payment": outcome} | ({"reason": reason[:160]} if reason else {})
+        query = {"payment": outcome} | ({"reason": plain_reason(reason)} if reason else {})
         return RedirectResponse(f"/plan?{urlencode(query)}", status_code=303)
 
     payment_id = form.get("razorpay_payment_id")
@@ -148,7 +177,12 @@ async def razorpay_webhook(
     x_razorpay_event_id: str | None = Header(default=None),
     settings: Settings = Depends(get_settings),
 ) -> dict[str, str]:
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > MAX_WEBHOOK_BYTES:
+        raise AppError(413, "payload_too_large", "That event is too large.")
     raw_body = await request.body()
+    if len(raw_body) > MAX_WEBHOOK_BYTES:
+        raise AppError(413, "payload_too_large", "That event is too large.")
     payload: dict[str, Any]
     try:
         decoded = json.loads(raw_body.decode())

@@ -23,6 +23,7 @@ from app.db.enums import SelectionCategory, UserStatus
 from app.db.models import (
     Block,
     College,
+    CollegeMembership,
     MediaAsset,
     Profile,
     ProfilePrompt,
@@ -31,6 +32,7 @@ from app.db.models import (
 )
 from app.modules.colleges.service import membership_of
 from app.modules.media.service import PHOTO_LIMITS, profile_photo_assets, profile_photos_for
+from app.modules.notifications import service as notifications
 from app.modules.profiles import onboarding_service, private_service
 from app.modules.profiles.catalog import (
     CAMPUS_LOCATION_OPTIONS,
@@ -326,6 +328,13 @@ async def complete_onboarding(
     if bundle is None:  # just written in this transaction
         raise profile_not_found()
     existing.completeness = completeness(bundle)
+    # Everyone on the campus who might see them in Discover hears someone new
+    # joined (counted, never named), in the same commit as the profile.
+    college_id = await db.scalar(
+        select(CollegeMembership.college_id).where(CollegeMembership.user_id == user_id)
+    )
+    if college_id is not None:
+        await notifications.new_on_campus(db, user_id, college_id, body.identity, now)
     record_audit(
         db,
         "profile.created",

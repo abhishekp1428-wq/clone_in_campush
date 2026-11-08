@@ -17,6 +17,7 @@ import {
   discoveryService,
   duoService,
   duoSync,
+  engagementService,
   likesService,
   mediaService,
   profileCache,
@@ -30,6 +31,8 @@ import {
   type ProfileChanges,
 } from "@/services";
 import { describeError, isApiError, onUnauthorized } from "@/services/api";
+import { toast } from "@/components/ui/use-toast";
+import { indiaDay, readStored, writeStored } from "@/lib/checkIn";
 import { chatLock } from "@/state/chatLock";
 import { toRun } from "@/services/activities/HttpActivityService";
 import {
@@ -420,13 +423,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     settingsRef.current = settings;
   }, [settings]);
 
-  /** Read receipts are the server's (they decide what the other person is told); the rest stay here until Phase 18. */
+  /** Read receipts and notifications are the server's: they decide what it tells
+   *  this student and others. Appearance and the rest stay on the device. */
   const updateSettings = useCallback((patch: Partial<AppSettings>) => {
     const before = settingsRef.current;
     setSettings((current) => ({ ...current, ...patch }));
     if (patch.readReceipts !== undefined && patch.readReceipts !== before.readReceipts) {
       settingsService.update({ readReceipts: patch.readReceipts }).catch(() => {
         setSettings((current) => ({ ...current, readReceipts: before.readReceipts }));
+      });
+    }
+    if (patch.notifications !== undefined && patch.notifications !== before.notifications) {
+      settingsService.update({ notifications: patch.notifications }).catch(() => {
+        setSettings((current) => ({ ...current, notifications: before.notifications }));
       });
     }
   }, []);
@@ -443,6 +452,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     enterSession(null, null);
   }, [enterSession]);
 
+  /** Deletes the account; then this device forgets the student entirely. */
+  const deleteAccount = useCallback(
+    async (confirm: string) => {
+      await authService.deleteAccount(confirm);
+      forgetGoogleSelection();
+      pendingSave.current = null;
+      removeAllStudentData();
+      enterSession(null, null);
+    },
+    [enterSession],
+  );
+
   const clearDeviceDuos = useCallback(() => {
     commit(resetSocialState(socialRef.current));
   }, [commit]);
@@ -455,7 +476,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     settingsService.get().then(
       (saved) => {
-        if (!cancelled) setSettings((current) => ({ ...current, readReceipts: saved.readReceipts }));
+        if (!cancelled) {
+          setSettings((current) => ({
+            ...current,
+            readReceipts: saved.readReceipts,
+            notifications: saved.notifications,
+          }));
+        }
       },
       () => undefined, // the switch shows what this device last knew
     );
@@ -513,6 +540,41 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [profileLoaded, owner, quotaAttempt]);
   /** Re-reads the quota from the server (after a plan was bought or cancelled). */
   const refreshQuota = useCallback(() => setQuotaAttempt((n) => n + 1), []);
+
+  // The daily check-in: keeps the streak, and tells Discover the student is
+  // around. Once per India day per device is plenty; the server counts the days.
+  useEffect(() => {
+    if (!profileLoaded || !owner) return;
+    let cancelled = false;
+    const key = `cc:check-in:${owner}`;
+    const checkIn = () => {
+      const day = indiaDay(Date.now());
+      if (readStored(key) === day) return;
+      engagementService.checkIn().then(
+        (result) => {
+          if (cancelled) return;
+          writeStored(key, day);
+          if (result.rewarded) {
+            toast({
+              title: "+1 bonus swap",
+              description: `${result.streakDays} days in a row. Bonus swaps never expire.`,
+            });
+            setQuotaAttempt((n) => n + 1);
+          }
+        },
+        () => undefined, // tried again when the app next comes back
+      );
+    };
+    checkIn();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") checkIn();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [profileLoaded, owner]);
 
   const periodEnd = likeQuota?.periodEnd ?? null;
   useEffect(() => {
@@ -1523,6 +1585,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updateSettings,
       logOut,
       clearThisDevice,
+      deleteAccount,
       clearDeviceDuos,
       preferences,
       updatePreferences,
@@ -1593,6 +1656,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updateSettings,
       logOut,
       clearThisDevice,
+      deleteAccount,
       clearDeviceDuos,
       social,
       preferences,

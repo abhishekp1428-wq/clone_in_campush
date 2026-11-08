@@ -1,20 +1,33 @@
 import { Link, useLocation } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { Logo } from "@/components/brand/Logo";
+import Contact from "@/pages/Contact";
 import Guidelines from "@/pages/Guidelines";
 import Help from "@/pages/Help";
 import Privacy from "@/pages/Privacy";
+import Refunds from "@/pages/Refunds";
+import Terms from "@/pages/Terms";
 import { GetAppButton, GetAppProvider } from "./components/GetApp";
 
+const PAGES: Readonly<Record<string, () => JSX.Element>> = {
+  [ROUTES.help]: Help,
+  [ROUTES.privacy]: Privacy,
+  [ROUTES.guidelines]: Guidelines,
+  [ROUTES.terms]: Terms,
+  [ROUTES.refunds]: Refunds,
+  [ROUTES.contact]: Contact,
+};
+
 /**
- * Help, Privacy and the Community guidelines on the website. They have to stay
- * public, for people deciding whether to join and because a privacy notice must
- * be readable before anyone installs anything. So they're ordinary web pages
- * here, and never the app's phone frame.
+ * Help, the legal pages and the Community guidelines on the website. They have
+ * to stay public, for people deciding whether to join, because a privacy notice
+ * must be readable before anyone installs anything, and because the payment
+ * provider checks the terms, refund policy and contact details are published.
+ * So they're ordinary web pages here, and never the app's phone frame.
  */
 export default function WebReading() {
   const { pathname } = useLocation();
-  const Page = pathname === ROUTES.help ? Help : pathname === ROUTES.privacy ? Privacy : Guidelines;
+  const Page = PAGES[pathname] ?? Guidelines;
 
   return (
     <GetAppProvider>

@@ -51,8 +51,11 @@ export interface DiscoveryService {
   undoPass(): Promise<DiscoveryCard | null>;
   getPreferences(): Promise<DiscoveryPreferences>;
   savePreferences(preferences: DiscoveryPreferences): Promise<DiscoveryPreferences>;
-  /** People who like the student and are waiting for an answer, newest first. */
-  likesReceived(): Promise<DiscoveryCard[]>;
+  /**
+   * People who like the student and are waiting for an answer, newest first.
+   * On Free only the newest comes back; `hidden` counts the rest.
+   */
+  likesReceived(): Promise<{ cards: DiscoveryCard[]; hidden: number }>;
   block(id: ProfileId): Promise<void>;
   unblock(id: ProfileId): Promise<void>;
   blocked(): Promise<BlockedProfile[]>;

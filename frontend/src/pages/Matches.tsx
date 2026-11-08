@@ -120,7 +120,12 @@ export default function Matches() {
       <p className="mt-1.5 text-xs text-muted-foreground">People you've connected with.</p>
 
       {!loading && (
-        <LikesYouRail profiles={likesYou} onOpen={(profile) => openView(profile.id)} />
+        <LikesYouRail
+          profiles={likesYou}
+          hidden={likes.hidden}
+          onOpen={(profile) => openView(profile.id)}
+          onSeeAll={() => navigate(ROUTES.plan)}
+        />
       )}
       {likes.status === "error" && (
         <p className="mt-6 text-xs text-muted-foreground" role="alert">

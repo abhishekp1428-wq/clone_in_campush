@@ -50,7 +50,10 @@ export function LandingFooter() {
             {[
               { to: ROUTES.help, label: "Help" },
               { to: ROUTES.privacy, label: "Privacy" },
+              { to: ROUTES.terms, label: "Terms of use" },
+              { to: ROUTES.refunds, label: "Cancellation and refunds" },
               { to: ROUTES.guidelines, label: "Community guidelines" },
+              { to: ROUTES.contact, label: "Contact us" },
             ].map((link) => (
               <li key={link.to}>
                 <Link to={link.to} className={linkClass}>

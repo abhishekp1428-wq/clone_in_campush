@@ -13,6 +13,7 @@ sign-up) can use it without pulling in the likes service.
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 
 from sqlalchemy import update
 from sqlalchemy.dialects.postgresql import insert
@@ -34,22 +35,31 @@ async def grant(
     amount: int,
     *,
     source_user_id: uuid.UUID | None = None,
+    ref: str = "",
+    at: datetime | None = None,
 ) -> bool:
-    """Adds `amount` bonus swaps for `reason`, unless that was given already.
+    """Adds `amount` bonus swaps for `reason` and `ref`, unless given already.
 
-    True when this call gave them. The caller commits, so the bonus lands with
-    the decision that earned it or not at all.
+    `ref` is what makes a grant distinct within its reason: the other student
+    for an invite, the day for a streak, nothing for a once-ever bonus. True
+    when this call gave them. The caller commits, so the bonus lands with the
+    decision that earned it or not at all. `at` is when it was earned, for a
+    caller counting on its own clock (the streak's monthly limit).
     """
+    values: dict[str, object] = {
+        "user_id": user_id,
+        "reason": reason,
+        "source_user_id": source_user_id,
+        "ref": ref,
+        "amount": amount,
+    }
+    if at is not None:
+        values["created_at"] = at
     recorded = (
         await db.execute(
             insert(SwapBonus)
-            .values(
-                user_id=user_id,
-                reason=reason,
-                source_user_id=source_user_id,
-                amount=amount,
-            )
-            .on_conflict_do_nothing(constraint="uq_swap_bonuses_user_id_reason_source_user_id")
+            .values(**values)
+            .on_conflict_do_nothing(constraint="uq_swap_bonuses_user_id_reason_ref")
             .returning(SwapBonus.id)
         )
     ).first()

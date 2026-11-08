@@ -214,11 +214,22 @@ class Settings(BaseSettings):
     razorpay_key_secret: SecretStr = SecretStr("test_razorpay_secret_key_123456789")
     razorpay_webhook_secret: SecretStr = SecretStr("test_razorpay_webhook_secret_123456789")
     razorpay_simulate_local: bool = True
+    # While a deployed server runs on Razorpay *test* keys (staging), only these
+    # accounts may check out. Anyone else could "pay" with Razorpay's public test
+    # cards and be given a plan for nothing. Comma-separated emails; live keys
+    # (production) open checkout to everyone and ignore this.
+    payment_testers: Annotated[list[str], NoDecode] = Field(default_factory=list)
     # Approve a submitted ID card without an operator. Off by default, so a
     # deployment never answers its own checks by accident; local development
     # turns it on, where nobody is sitting in the console and a queue nobody
     # works would block every sign-up. Refused outside local and test.
     id_check_auto_approve: bool = False
+
+    @field_validator("payment_testers", mode="before")
+    @classmethod
+    def _parse_testers(cls, value: object) -> object:
+        split = _split_csv(value)
+        return [str(email).lower() for email in split] if isinstance(split, list) else split
 
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod
@@ -460,6 +471,15 @@ class Settings(BaseSettings):
     @property
     def field_keyring(self) -> list[tuple[str, bytes]]:
         return parse_keyring(self.field_encryption_keys.get_secret_value())
+
+    def checkout_open_to(self, email: str) -> bool:
+        """Whether `email` may start a payment: everyone on live keys or locally,
+        only ``payment_testers`` on a deployed server's test keys."""
+        if self.app_env in (AppEnv.LOCAL, AppEnv.TEST) or self.razorpay_key_id.startswith(
+            "rzp_live_"
+        ):
+            return True
+        return email.strip().lower() in self.payment_testers
 
     @property
     def effective_session_cookie_secure(self) -> bool:

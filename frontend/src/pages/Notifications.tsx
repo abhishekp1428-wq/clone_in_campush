@@ -1,5 +1,14 @@
 import { motion } from "framer-motion";
-import { ArrowLeft, Bell, CalendarHeart, Heart, MessageCircle, Sparkles } from "lucide-react";
+import {
+  ArrowLeft,
+  Bell,
+  CalendarHeart,
+  Gift,
+  Heart,
+  MessageCircle,
+  Sparkles,
+  Users,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { duoPath, ROUTES } from "@/app/routes";
@@ -17,6 +26,8 @@ const ICONS: Readonly<Record<NotificationKind, LucideIcon>> = {
   message: MessageCircle,
   invitation: CalendarHeart,
   moment: Heart,
+  campus: Users,
+  bonus: Gift,
 };
 
 /** Where tapping a notification goes, when it points somewhere. */
@@ -31,6 +42,10 @@ function destinationOf(kind: NotificationKind, sourceId: string): string | null 
     case "like":
       // Who liked you is deliberately not named here: it's behind Likes You.
       return ROUTES.matches;
+    case "campus":
+      return ROUTES.discover;
+    case "bonus":
+      return ROUTES.plan;
   }
 }
 
@@ -90,7 +105,7 @@ export default function Notifications() {
             <EmptyState
               icon={Bell}
               title="Nothing new."
-              body="Matches, messages and Duo invitations show up here."
+              body="Likes, matches, new people on your campus and the swaps you earn show up here."
             />
           </div>
         ) : (
@@ -121,7 +136,7 @@ export default function Notifications() {
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2">
-                        <span className="truncate text-sm font-semibold">{item.title}</span>
+                        <span className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]">{item.title}</span>
                         {!item.read && (
                           <span
                             aria-label="Unread"
@@ -131,7 +146,6 @@ export default function Notifications() {
                       </span>
                       <span className="mt-0.5 block text-[0.8rem] text-muted-foreground">
                         {item.body}
-                        {item.collapsedCount > 1 && ` · ${item.collapsedCount} in all`}
                       </span>
                       <span className="mt-1 block text-[0.77rem] text-muted-foreground">
                         {formatTimeAgo(item.createdAt, Date.now())}

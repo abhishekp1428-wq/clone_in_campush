@@ -153,7 +153,9 @@ async def google_sign_in(
             ip_hash,
         )
     identity = await verifier.verify(body.credential)
-    user, created, college = await sign_in_with_google(db, identity, ip_hash)
+    user, created, college = await sign_in_with_google(
+        db, identity, ip_hash, secret=settings.auth_secret.get_secret_value()
+    )
     token = create_session(
         db, user.id, settings, user_agent=request.headers.get("user-agent"), ip_hash=ip_hash
     )

@@ -2,6 +2,8 @@ import {
   ArrowLeft,
   Bell,
   BookOpen,
+  FileText,
+  Receipt,
   ChevronRight,
   Compass,
   HelpCircle,
@@ -18,6 +20,7 @@ import {
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
+import { DeleteAccountSheet } from "@/components/settings/DeleteAccountSheet";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { SafeImage } from "@/components/ui/SafeImage";
 import { useToast } from "@/components/ui/use-toast";
@@ -108,7 +111,7 @@ const NOTIFICATION_ROWS: readonly {
   { key: "matches", label: "New matches" },
   { key: "messages", label: "Messages in your Duos" },
   { key: "likes", label: "Likes" },
-  { key: "suggestions", label: "Suggestions" },
+  { key: "suggestions", label: "New people on your campus" },
 ];
 
 /** Everyone the student has blocked (from the server), each with a way back. */
@@ -231,10 +234,12 @@ export default function Settings() {
     logOut,
     clearThisDevice,
     clearDeviceDuos,
+    deleteAccount,
   } = useApp();
   const blockedList = useBlockedList();
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [blockedOpen, setBlockedOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
   /** Logging out (or erasing) ends the session on the server first; offline, nothing changes. */
@@ -398,6 +403,9 @@ export default function Settings() {
             onClick={() => navigate(ROUTES.guidelines)}
           />
           <Row icon={Lock} label="Privacy" sub="What happens to your information" onClick={() => navigate(ROUTES.privacy)} />
+          <Row icon={FileText} label="Terms of use" sub="The agreement for using Campus Crush" onClick={() => navigate(ROUTES.terms)} />
+          <Row icon={Receipt} label="Cancellation and refunds" sub="How payments for plans work" onClick={() => navigate(ROUTES.refunds)} />
+          <Row icon={Mail} label="Contact us" sub="Questions, complaints and the Grievance Officer" onClick={() => navigate(ROUTES.contact)} />
           <Row
             icon={Info}
             label="About Campus Crush"
@@ -423,6 +431,18 @@ export default function Settings() {
         <p className="mt-2 text-center text-xs leading-relaxed text-muted-foreground">
           Your profile, matches and Duos stay with your account. Log back in with your college email.
         </p>
+        <button
+          type="button"
+          onClick={() => setDeleting(true)}
+          className="mx-auto mt-4 block min-h-11 px-3 text-xs font-semibold text-destructive underline underline-offset-2 tap"
+        >
+          Delete account
+        </button>
+        <DeleteAccountSheet
+          open={deleting}
+          onClose={() => setDeleting(false)}
+          onDelete={deleteAccount}
+        />
 
         <p className="mt-8 text-center text-[0.77rem] text-muted-foreground">
           Campus Crush · Made with care ✦

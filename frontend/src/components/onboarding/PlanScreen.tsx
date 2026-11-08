@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { Rise } from "@/components/motion/Rise";
+import { InviteCodeField } from "@/components/onboarding/InviteCodeField";
 import { PlanCard } from "@/components/plan/PlanCard";
 import { PLANS } from "@/config/plans";
 import type { Plan, PlanId } from "@/types";
@@ -34,6 +35,10 @@ export function PlanScreen({ onChoose }: { onChoose: (plan: Plan) => void }) {
               />
             </Rise>
           ))}
+        </div>
+
+        <div className="mt-5">
+          <InviteCodeField />
         </div>
 
         <div className="mt-auto pt-6">

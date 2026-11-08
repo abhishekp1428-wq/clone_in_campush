@@ -1,7 +1,11 @@
-/** The settings the server keeps (Phase 13: read receipts; the rest follow in Phase 18). */
+import type { NotificationSettings } from "@/types";
+
+/** The settings the server keeps: they decide what it tells this student, and others. */
 export interface ServerSettings {
   /** Reciprocal: off means neither sending nor seeing read receipts. */
   readReceipts: boolean;
+  /** Which notifications the server writes for this student. */
+  notifications: NotificationSettings;
 }
 
 export interface SettingsService {

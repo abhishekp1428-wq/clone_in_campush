@@ -21,6 +21,7 @@ export const PLANS: readonly Plan[] = [
     tagline: "Enough to see whether your campus is here.",
     features: [
       "5 swaps to start (they don't refill)",
+      "See who liked you most recently",
       "Liking back is always free",
       "1 message a week, then chat locks",
       "One go a week at the rooms and games",
@@ -39,6 +40,7 @@ export const PLANS: readonly Plan[] = [
     tagline: "A week of room to actually talk to people.",
     features: [
       "15 swaps for the week",
+      "See everyone who likes you",
       "10 messages",
       "10 goes at the rooms and games",
       "One payment, no auto-renew",
@@ -56,6 +58,7 @@ export const PLANS: readonly Plan[] = [
     tagline: "A month of talking without counting.",
     features: [
       "40 swaps for 30 days",
+      "See everyone who likes you",
       "Unlimited chat",
       "Every room and game, unlimited",
       "See who's active now",

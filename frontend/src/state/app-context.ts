@@ -48,13 +48,14 @@ export interface AppContextValue {
    * didn't load: the session then shows the retry screen).
    */
   completeSignIn(result: SignInResult): Promise<{ onboardingComplete: boolean } | null>;
-  /** 1-click demo login for fast manual and automated testing without OTP. */
   /** The server just decided the liveness check passed: reflect it in the session. */
   completeHumanVerification(): void;
   /** Ends the session on the server (rejects with ApiError if that fails). */
   logOut(): Promise<void>;
   /** Logs out and erases everything this app saved on this device (the account stays on the server). */
   clearThisDevice(): Promise<void>;
+  /** Deletes the account on the server, then everything this device saved. */
+  deleteAccount(confirm: string): Promise<void>;
 
   // Account and profile
   onboardingComplete: boolean;

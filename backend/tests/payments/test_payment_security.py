@@ -1,0 +1,253 @@
+"""What can't be bought around, and the one confirmation email per payment.
+
+- On a deployed server's test keys only the listed testers can check out
+  (Razorpay's test cards are public: anyone else would get a plan for nothing).
+- Checkout and confirmation are rate limited per student.
+- An idempotency key can't be replayed for a different plan.
+- A lower plan can't cut a better one short.
+- The webhook reads nothing large before checking the signature.
+- The redirect back from Razorpay can't put made-up words into the app.
+- A confirmed payment sends one receipt, however often the event is delivered.
+"""
+
+from __future__ import annotations
+
+import uuid
+from typing import Any
+
+import pytest
+from sqlalchemy import func, select
+
+from app.core.config import AppEnv, Settings
+from app.db.models import OutboxEvent
+from app.db.models.payments import PaymentOrder
+from app.modules.payments import receipts
+from app.modules.payments.router import plain_reason
+from tests.auth.conftest import AuthHarness, CapturingSender
+from tests.payments.test_verify_payment import (  # noqa: F401 (the fixture)
+    _checkout,
+    _pay,
+    auth,
+    gateway,
+)
+from tests.profiles.conftest import verified_student
+
+
+def _settings(**values: Any) -> Settings:
+    return Settings.model_construct(**values)
+
+
+# --- who can pay --------------------------------------------------------------------------------
+
+
+def test_test_keys_open_checkout_only_to_testers() -> None:
+    staging = _settings(
+        app_env=AppEnv.STAGING,
+        razorpay_key_id="rzp_test_abc",
+        payment_testers=["tester@college.edu"],
+    )
+    assert staging.checkout_open_to("Tester@College.edu ")
+    assert not staging.checkout_open_to("student@college.edu")
+
+
+def test_live_keys_and_local_development_are_open_to_everyone() -> None:
+    live = _settings(app_env=AppEnv.PRODUCTION, razorpay_key_id="rzp_live_abc", payment_testers=[])
+    local = _settings(app_env=AppEnv.LOCAL, razorpay_key_id="rzp_test_abc", payment_testers=[])
+    assert live.checkout_open_to("anyone@college.edu")
+    assert local.checkout_open_to("anyone@college.edu")
+
+
+def test_the_testers_list_is_read_from_the_environment() -> None:
+    parsed = Settings._parse_testers(" A@x.edu, b@Y.edu ,,")
+    assert parsed == ["a@x.edu", "b@y.edu"]
+
+
+async def test_a_student_not_on_the_list_is_told_payments_arent_open(
+    auth: AuthHarness,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(Settings, "checkout_open_to", lambda self, email: False)
+    await verified_student(auth)
+    refused = await auth.client.post("/v1/payments/checkout", json={"planId": "crush_weekly"})
+    assert refused.status_code == 409
+    assert refused.json()["code"] == "payments_not_open"
+    assert gateway(auth).created == []  # nothing was opened at Razorpay
+
+
+# --- abuse --------------------------------------------------------------------------------------
+
+
+async def test_checkout_is_rate_limited(auth: AuthHarness) -> None:  # noqa: F811
+    await verified_student(auth)
+    for _ in range(20):
+        response = await auth.client.post("/v1/payments/checkout", json={"planId": "crush_weekly"})
+        assert response.status_code == 200, response.text
+    limited = await auth.client.post("/v1/payments/checkout", json={"planId": "crush_weekly"})
+    assert limited.status_code == 429
+
+
+async def test_confirmation_is_rate_limited(auth: AuthHarness) -> None:  # noqa: F811
+    await verified_student(auth)
+    checkout = await _checkout(auth)
+    for _ in range(40):
+        response = await auth.client.post(
+            "/v1/payments/verify",
+            json={"paymentId": "pay_x", "signature": "0" * 64, "orderId": checkout["orderId"]},
+        )
+        assert response.status_code == 400
+    limited = await auth.client.post(
+        "/v1/payments/verify",
+        json={"paymentId": "pay_x", "signature": "0" * 64, "orderId": checkout["orderId"]},
+    )
+    assert limited.status_code == 429
+
+
+async def test_a_checkout_key_cant_be_replayed_for_another_plan(
+    auth: AuthHarness,  # noqa: F811
+) -> None:
+    await verified_student(auth)
+    key = uuid.uuid4().hex
+    first = await auth.client.post(
+        "/v1/payments/checkout", json={"planId": "crush_weekly", "idempotencyKey": key}
+    )
+    assert first.status_code == 200, first.text
+    again = await auth.client.post(
+        "/v1/payments/checkout", json={"planId": "crush_weekly", "idempotencyKey": key}
+    )
+    assert again.json()["orderId"] == first.json()["orderId"]
+    other = await auth.client.post(
+        "/v1/payments/checkout", json={"planId": "crush_plus_monthly", "idempotencyKey": key}
+    )
+    assert other.status_code == 422
+    assert other.json()["code"] == "idempotency_key_reused"
+
+
+async def test_a_lower_plan_cant_cut_a_better_one_short(auth: AuthHarness) -> None:  # noqa: F811
+    await verified_student(auth)
+    await _pay(auth, "crush_plus_monthly", "pay_RzpBetter01")
+    refused = await auth.client.post("/v1/payments/checkout", json={"planId": "crush_weekly"})
+    assert refused.status_code == 409
+    assert refused.json()["code"] == "plan_already_better"
+    assert "Crush+" in refused.json()["title"]
+    # The same plan again (out of swaps) is fine.
+    again = await auth.client.post("/v1/payments/checkout", json={"planId": "crush_plus_monthly"})
+    assert again.status_code == 200, again.text
+
+
+async def test_an_upgrade_is_fine(auth: AuthHarness) -> None:  # noqa: F811
+    await verified_student(auth)
+    await _pay(auth, "crush_weekly", "pay_RzpUpgrade1")
+    upgrade = await auth.client.post("/v1/payments/checkout", json={"planId": "crush_plus_monthly"})
+    assert upgrade.status_code == 200, upgrade.text
+
+
+async def test_the_webhook_refuses_a_huge_body_unread(auth: AuthHarness) -> None:  # noqa: F811
+    response = await auth.client.post(
+        "/v1/payments/webhook",
+        content=b"{" + b" " * (70 * 1024) + b"}",
+        headers={"X-Razorpay-Signature": "0" * 64, "Content-Type": "application/json"},
+    )
+    assert response.status_code == 413
+
+
+@pytest.mark.parametrize(
+    ("given", "shown"),
+    [
+        (
+            "Payment failed because the bank declined it.",
+            "Payment failed because the bank declined it.",
+        ),
+        ("Your payment was cancelled.", "Your payment was cancelled."),
+        ("Call +91 98765 43210 for a refund", "The payment didn't go through."),
+        ("Visit www.example.com to claim a refund", "The payment didn't go through."),
+        ("See https://example.com", "The payment didn't go through."),
+        ("<script>alert(1)</script>", "The payment didn't go through."),
+        ("", "The payment didn't go through."),
+    ],
+)
+def test_the_redirect_shows_only_plain_reasons(given: str, shown: str) -> None:
+    assert plain_reason(given) == shown
+
+
+async def test_a_forged_refusal_cant_put_words_in_the_app(auth: AuthHarness) -> None:  # noqa: F811
+    response = await auth.client.post(
+        "/v1/payments/callback",
+        content="error%5Bdescription%5D=Call+9876543210+for+a+refund",
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+    assert response.status_code == 303
+    assert "9876543210" not in response.headers["location"]
+
+
+# --- the confirmation email ---------------------------------------------------------------------
+
+
+async def _order(auth: AuthHarness, razorpay_order_id: str) -> PaymentOrder:  # noqa: F811
+    order = await auth.db.scalar(
+        select(PaymentOrder)
+        .where(PaymentOrder.razorpay_order_id == razorpay_order_id)
+        .execution_options(populate_existing=True)
+    )
+    assert order is not None
+    return order
+
+
+async def test_a_payment_sends_one_receipt(auth: AuthHarness) -> None:  # noqa: F811
+    student = await verified_student(auth)
+    checkout = await _checkout(auth, "crush_plus_monthly")
+    from tests.payments.test_verify_payment import _signature
+
+    paid = await auth.client.post(
+        "/v1/payments/verify",
+        json={
+            "paymentId": "pay_RzpReceipt1",
+            "signature": _signature(checkout["orderId"], "pay_RzpReceipt1"),
+            "orderId": checkout["orderId"],
+        },
+    )
+    assert paid.status_code == 200, paid.text
+    order = await _order(auth, checkout["orderId"])
+    # The email is queued with the grant, in the same commit.
+    queued = await auth.db.scalar(
+        select(func.count()).select_from(OutboxEvent).where(OutboxEvent.topic == receipts.TOPIC)
+    )
+    assert queued == 1
+
+    sender = CapturingSender()
+    database = auth.app.state.db
+    assert await receipts.send_receipt(database, sender, order.id)
+    # Delivered twice (the outbox is at least once): still one email.
+    assert not await receipts.send_receipt(database, sender, order.id)
+    [email] = sender.sent
+    assert email.to == student["user"]["email"]
+    assert email.subject == "Your Crush+ is active · ₹99 paid"
+    for expected in ("₹99", "Crush+ (30 days)", "40 swaps for the 30 days", "pay_RzpReceipt1"):
+        assert expected in email.text
+    assert "IST" in email.text
+    assert "invoice" not in email.text.lower()
+    assert (await _order(auth, checkout["orderId"])).receipt_sent_at is not None
+
+
+async def test_a_failed_send_is_tried_again_not_lost(auth: AuthHarness) -> None:  # noqa: F811
+    await verified_student(auth)
+    await _pay(auth, "crush_weekly", "pay_RzpRetry001")
+    order = await auth.db.scalar(select(PaymentOrder).order_by(PaymentOrder.created_at.desc()))
+    assert order is not None
+
+    from app.infra.email import EmailDeliveryError
+
+    down = CapturingSender(fail=True)
+    with pytest.raises(EmailDeliveryError):
+        await receipts.send_receipt(auth.app.state.db, down, order.id)
+    back_up = CapturingSender()
+    assert await receipts.send_receipt(auth.app.state.db, back_up, order.id)
+    assert len(back_up.sent) == 1
+
+
+async def test_an_unpaid_order_sends_nothing(auth: AuthHarness) -> None:  # noqa: F811
+    await verified_student(auth)
+    checkout = await _checkout(auth)
+    order = await _order(auth, checkout["orderId"])
+    sender = CapturingSender()
+    assert not await receipts.send_receipt(auth.app.state.db, sender, order.id)
+    assert sender.sent == []

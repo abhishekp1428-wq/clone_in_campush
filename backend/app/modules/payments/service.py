@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 from sqlalchemy import func, select, update
@@ -21,12 +21,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import record_audit
 from app.core.config import Settings
-from app.core.errors import bad_request, not_found, service_unavailable, unprocessable
+from app.core.errors import bad_request, conflict, not_found, service_unavailable, unprocessable
 from app.core.logging import get_logger
 from app.db.enums import EntitlementSource, PaymentProvider, PaymentStatus, PlanPeriod
 from app.db.models.billing import Entitlement, Plan
 from app.db.models.likes import QuotaPeriod
 from app.db.models.payments import PaymentOrder, PaymentWebhookEvent
+from app.infra.outbox import emit
+from app.modules.engagement import invites
 from app.modules.payments.razorpay import (
     RazorpayError,
     RazorpayGateway,
@@ -47,6 +49,7 @@ log = get_logger(__name__)
 
 # The column's width: `payment_webhook_events.event_id`.
 _MAX_EVENT_ID = 100
+_INDIA = timezone(timedelta(hours=5, minutes=30), "IST")
 
 
 def _period_duration(period: PlanPeriod) -> timedelta:
@@ -110,6 +113,11 @@ async def _grant(
     recognise the same payment — so both record its id here, and both replace
     whatever plan the student held rather than stacking a second one on it.
     """
+    if order.user_id is None:
+        # The account was deleted after ordering: there's nobody to give it to.
+        # The payment record stays, and an operator refunds it from Razorpay.
+        log.error("payment_for_deleted_account", order_id=str(order.id))
+        raise unprocessable("account_deleted", "This account no longer exists.")
     valid_until = now + _period_duration(plan.period)
     order.razorpay_payment_id = payment_id
     order.status = PaymentStatus.ACTIVE
@@ -146,7 +154,33 @@ async def _grant(
             note=note,
         )
     )
+    # A student who joined with a friend's code: their first purchase pays both.
+    await invites.reward_first_purchase(db, order.user_id, plan.id)
+    # The confirmation email goes out after this commits, never inside it.
+    emit(db, "payment.confirmed", {"orderId": str(order.id)})
     return valid_until
+
+
+async def _better_plan_running(
+    db: AsyncSession, user_id: uuid.UUID, wanted: Plan, now: datetime
+) -> tuple[Plan, datetime] | None:
+    """A paid plan above `wanted` that the student still has, with its end."""
+    row = (
+        await db.execute(
+            select(Plan, Entitlement.valid_until)
+            .join(Entitlement, Entitlement.plan_id == Plan.id)
+            .where(
+                Entitlement.user_id == user_id,
+                Entitlement.valid_from <= now,
+                Entitlement.valid_until > now,
+                Entitlement.revoked_at.is_(None),
+                Plan.sort_order > wanted.sort_order,
+            )
+            .order_by(Entitlement.valid_until.desc())
+            .limit(1)
+        )
+    ).first()
+    return (row[0], row[1]) if row else None
 
 
 async def create_checkout(
@@ -155,8 +189,13 @@ async def create_checkout(
     body: CheckoutIn,
     settings: Settings,
     gateway: RazorpayGateway,
+    email: str = "",
 ) -> CheckoutOut:
-    """Creates a Razorpay checkout session (order or subscription)."""
+    """Creates a Razorpay order for Checkout."""
+    # On a deployed server's test keys, a payment proves nothing: Razorpay's
+    # test cards are public. Only the listed testers may go through.
+    if not settings.checkout_open_to(email):
+        raise conflict("payments_not_open", "Payments open soon. Free stays yours in the meantime.")
     # The plan row carries the price the student is about to be charged. A
     # hardcoded catalogue standing in for it would quote a price the database
     # never agreed to, and the verified payment would then be reconciled
@@ -175,6 +214,10 @@ async def create_checkout(
             )
         )
         if existing is not None:
+            if existing.plan_id != plan.id:
+                raise unprocessable(
+                    "idempotency_key_reused", "That checkout was started for another plan."
+                )
             return CheckoutOut(
                 key_id=settings.razorpay_key_id,
                 order_id=existing.razorpay_order_id,
@@ -184,6 +227,17 @@ async def create_checkout(
                 plan_id=plan.id,
                 name=plan.name,
             )
+
+    # Buying a lower plan replaces the better one at once: the rest of what was
+    # paid for would simply be lost. Same plan again, or a better one, is fine.
+    running = await _better_plan_running(db, user_id, plan, datetime.now(UTC))
+    if running is not None:
+        better, until = running
+        raise conflict(
+            "plan_already_better",
+            f"You have {better.name} until {until.astimezone(_INDIA):%d %b}. "
+            f"Getting {plan.name} now would end it early.",
+        )
 
     # Every plan is one payment for one period: 7 days of Crush, 30 of Crush+.
     # Nothing renews by itself, so there is nothing to cancel; a student who
@@ -442,6 +496,10 @@ async def handle_webhook(
                 # The same refusal the student's confirmation makes. Answered with
                 # a 200 all the same: a retry can't change what was paid.
                 log.error("payment_webhook_amount_mismatch", event_id=event_id)
+            elif plan and order.user_id is None:
+                # Deleted after ordering: kept, logged, refunded by hand. A 200,
+                # since no retry can bring the account back.
+                log.error("payment_for_deleted_account", order_id=str(order.id))
             elif plan:
                 await _grant(
                     db,

@@ -71,6 +71,7 @@ from app.db.models import (
     Match,
     Pass,
     Plan,
+    Profile,
     QuotaPeriod,
     User,
 )
@@ -88,6 +89,7 @@ from app.modules.duos import lifecycle
 from app.modules.duos.schemas import DuoMemberState
 from app.modules.likes.schemas import LikeQuotaOut, LikeResult, MatchesOut, MatchOut, PlanOut
 from app.modules.media.service import MediaUrls
+from app.modules.notifications import service as notifications
 
 PERIOD_LENGTH = {PlanPeriod.WEEK: timedelta(days=7), PlanPeriod.MONTH: timedelta(days=30)}
 IDEMPOTENCY_SCOPE = "likes"
@@ -463,9 +465,14 @@ async def like(
     match: Match | None = None
     if liked_back and spent:
         match = await _make_match(db, viewer.user_id, other_id)
+        # They liked first and weren't here to see it happen: tell them.
+        name = await db.scalar(select(Profile.name).where(Profile.user_id == viewer.user_id))
+        await notifications.matched(db, other_id, match.id, name or "someone")
     elif liked_back:  # a repeat like: report the pair's match if it's current
         existing = await _match_between(db, viewer.user_id, other_id)
         match = existing if existing and existing.status is MatchStatus.ACTIVE else None
+    elif spent:
+        await notifications.like_received(db, other_id, now)
     await db.flush()
     result = LikeResult(
         outcome="matched" if match is not None else "liked",

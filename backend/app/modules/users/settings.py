@@ -28,6 +28,7 @@ class SettingsOut(ApiModel):
     notify_messages: bool
     notify_invitations: bool
     notify_moments: bool
+    notify_new_people: bool
     version: int
 
 
@@ -40,6 +41,7 @@ class SettingsPatch(ApiModel):
     notify_messages: bool | None = None
     notify_invitations: bool | None = None
     notify_moments: bool | None = None
+    notify_new_people: bool | None = None
 
 
 async def read_settings(db: AsyncSession, user_id: uuid.UUID) -> SettingsOut:
@@ -54,6 +56,7 @@ async def read_settings(db: AsyncSession, user_id: uuid.UUID) -> SettingsOut:
             notify_messages=stored.notify_messages,
             notify_invitations=stored.notify_invitations,
             notify_moments=stored.notify_moments,
+            notify_new_people=stored.notify_new_people,
             version=stored.version,
         )
     # No row yet: these are the defaults a student starts with. A *failed* read
@@ -69,6 +72,7 @@ async def read_settings(db: AsyncSession, user_id: uuid.UUID) -> SettingsOut:
         notify_messages=True,
         notify_invitations=True,
         notify_moments=True,
+        notify_new_people=True,
         version=1,
     )
 

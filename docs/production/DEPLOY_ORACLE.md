@@ -828,6 +828,23 @@ docker compose -f docker-compose.prod.yml restart api
 df -h && docker system df
 ```
 
+### Payments on test keys
+
+On Razorpay **test** keys (`APP_ENV=staging`) only the accounts in
+`PAYMENT_TESTERS` can check out; everyone else is told payments open soon.
+Razorpay's test cards are public, so without this anyone could "buy" a plan
+for nothing. Add or change testers with one line in `deploy/.env`, then restart
+the API:
+
+```bash
+PAYMENT_TESTERS=you@yourcollege.edu,friend@yourcollege.edu
+docker compose -f docker-compose.prod.yml up -d api
+```
+
+Going live (`APP_ENV=production` with `rzp_live_…` keys) opens checkout to
+everyone and ignores the list. Each confirmed payment sends the student a
+confirmation email (`app/modules/payments/emails.py`).
+
 ### The operator console
 
 `https://campuscrush.cc/admin` sits behind two locks. The browser asks for a

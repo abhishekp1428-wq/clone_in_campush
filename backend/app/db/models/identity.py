@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -43,10 +44,34 @@ class User(Base):
     # never expire and are spent only once the plan's own swaps have run out.
     # Every addition is in ``swap_bonuses``; this is the balance.
     bonus_swaps: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    # The student's own code for inviting friends, made the first time it's asked
+    # for; and, for a student who joined with someone's code, whose and when.
+    invite_code: Mapped[str | None] = mapped_column(String(12), unique=True)
+    invited_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    invited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The app's last check-in (Discover puts recently active students first), and
+    # the streak of India days in a row ending on `streak_day`.
+    last_active_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    streak_days: Mapped[int] = mapped_column(
+        SmallInteger, nullable=False, default=0, server_default="0"
+    )
+    streak_day: Mapped[date | None] = mapped_column(Date)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at_column()
     updated_at: Mapped[datetime] = updated_at_column()
+
+
+class DeletedAccount(Base):
+    """A deleted account's email, as a keyed one-way scramble, and when: the same
+    address waits 30 days to re-join (``app/modules/users/deletion.py``)."""
+
+    __tablename__ = "deleted_accounts"
+
+    email_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    deleted_at: Mapped[datetime] = created_at_column()
 
 
 class AuthIdentity(Base):

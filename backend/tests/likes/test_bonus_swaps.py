@@ -89,9 +89,9 @@ async def test_an_invite_pays_once_per_friend(auth: AuthHarness) -> None:
     me = await make_student(auth)
     first, second = await likeable(auth), await likeable(auth)
     reason = SwapBonusReason.INVITED_A_FRIEND
-    assert await bonuses.grant(auth.db, me.user_id, reason, 3, source_user_id=first.user_id)
-    assert not await bonuses.grant(auth.db, me.user_id, reason, 3, source_user_id=first.user_id)
-    assert await bonuses.grant(auth.db, me.user_id, reason, 3, source_user_id=second.user_id)
+    assert await bonuses.grant(auth.db, me.user_id, reason, 3, ref=str(first.user_id))
+    assert not await bonuses.grant(auth.db, me.user_id, reason, 3, ref=str(first.user_id))
+    assert await bonuses.grant(auth.db, me.user_id, reason, 3, ref=str(second.user_id))
     await auth.db.commit()
     assert (await quota(auth))["bonus"] == 6
     rows = await auth.db.scalar(

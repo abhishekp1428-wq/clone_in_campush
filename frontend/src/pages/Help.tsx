@@ -70,6 +70,24 @@ export default function Help() {
             have already liked you wait at the top of your Matches.
           </p>
         </Faq>
+        <Faq q="Can I get more swaps without paying?">
+          <ul className="list-disc space-y-1 pl-5">
+            <li>Liking back someone who already likes you never costs a swap.</li>
+            <li>Get your college ID approved: 2 bonus swaps.</li>
+            <li>Open the app 3 days in a row: 1 bonus swap, up to 4 a month.</li>
+            <li>
+              Invite friends (Profile → Invite friends): when one joins with your code, you both
+              get 3. If they then buy Crush you get 5 more, or 10 for Crush+.
+            </li>
+          </ul>
+          <p>Bonus swaps never expire, and they're used after your plan's own.</p>
+        </Faq>
+        <Faq q="Who can see who likes me?">
+          <p>
+            On Free you see the person who liked you most recently, and how many others there are.
+            Crush and Crush+ show everyone. Either way, liking someone back is free.
+          </p>
+        </Faq>
         <Faq q="How many likes do I get?">
           <ul className="list-disc space-y-1 pl-5">
             {PLANS.map((plan) => (
@@ -148,6 +166,30 @@ export default function Help() {
             in{" "}
             <Link to={ROUTES.privacy} className={linkClass}>
               Privacy
+            </Link>
+            .
+          </p>
+        </Faq>
+        <Faq q="How do I delete my account?">
+          <p>
+            Settings → Delete account, then type DELETE. Your profile, photos, likes, matches and
+            messages go at once. A paid plan ends with it and isn't refunded, and you can join again
+            with the same email after 30 days.
+          </p>
+        </Faq>
+        <Faq q="How do I get in touch?">
+          <p>
+            Write to us from the{" "}
+            <Link to={ROUTES.contact} className={linkClass}>
+              Contact page
+            </Link>
+            . Payments are explained in{" "}
+            <Link to={ROUTES.refunds} className={linkClass}>
+              Cancellation and refunds
+            </Link>
+            , and the rules for everyone in the{" "}
+            <Link to={ROUTES.terms} className={linkClass}>
+              Terms of use
             </Link>
             .
           </p>

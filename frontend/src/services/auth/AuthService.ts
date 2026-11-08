@@ -48,4 +48,6 @@ export interface AuthService {
   signInWithGoogle(credential: string): Promise<SignInResult>;
   /** Ends this browser's session on the server. */
   logOut(): Promise<void>;
+  /** Deletes the account and everything in it; `confirm` is the word the student typed. */
+  deleteAccount(confirm: string): Promise<void>;
 }

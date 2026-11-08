@@ -35,8 +35,19 @@ def ensure_active(user: User) -> None:
         raise forbidden("account_deleted", "This account was deleted.")
 
 
-async def find_or_create_user(session: AsyncSession, email: str) -> tuple[User, bool]:
-    """Returns the user for a *proven* email, creating it if needed (race-safe)."""
+async def find_or_create_user(
+    session: AsyncSession, email: str, *, secret: str
+) -> tuple[User, bool]:
+    """Returns the user for a *proven* email, creating it if needed (race-safe).
+
+    An address whose account was deleted in the last 30 days can't make a new
+    one yet (``users.deletion``): an existing account is simply found.
+    """
+    existing = await session.scalar(select(User.id).where(User.email == email))
+    if existing is None:
+        from app.modules.users.deletion import check_can_join
+
+        await check_can_join(session, secret, email)
     inserted = await session.execute(
         insert(User)
         .values(email=email, status=UserStatus.ACTIVE)

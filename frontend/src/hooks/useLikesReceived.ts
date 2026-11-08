@@ -5,6 +5,8 @@ import type { ProfileId } from "@/types";
 export interface LikesReceived {
   status: "loading" | "ready" | "error";
   cards: readonly DiscoveryCard[];
+  /** More people who like the student, not shown on their plan (Free sees one). */
+  hidden: number;
   /** Takes someone out once answered (liked back, passed, reported, blocked). */
   remove(id: ProfileId): void;
   retry(): void;
@@ -14,6 +16,7 @@ export interface LikesReceived {
 export function useLikesReceived(): LikesReceived {
   const [status, setStatus] = useState<LikesReceived["status"]>("loading");
   const [cards, setCards] = useState<DiscoveryCard[]>([]);
+  const [hidden, setHidden] = useState(0);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -22,7 +25,8 @@ export function useLikesReceived(): LikesReceived {
     discoveryService.likesReceived().then(
       (received) => {
         if (cancelled) return;
-        setCards(received);
+        setCards(received.cards);
+        setHidden(received.hidden);
         setStatus("ready");
       },
       () => {
@@ -39,5 +43,5 @@ export function useLikesReceived(): LikesReceived {
     [],
   );
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  return { status, cards, remove, retry };
+  return { status, cards, hidden, remove, retry };
 }

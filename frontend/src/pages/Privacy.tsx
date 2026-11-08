@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { DocSection, DocumentPage } from "@/components/layout/DocumentPage";
+import { CONTACT_EMAIL, LEGAL_UPDATED, OPERATOR } from "@/config/legal";
 
 const linkClass = "font-semibold text-primary-ink underline underline-offset-2";
 
@@ -103,11 +104,54 @@ export default function Privacy() {
           Removing a photo deletes it. Photos you upload but never put on your profile are deleted
           after a day.
         </p>
+      </DocSection>
+      <DocSection title="Payments and email">
         <p>
-          The illustrations on the landing and welcome screens (sample students, not real ones)
-          load from public photo services (pravatar.cc and picsum.photos), which see an ordinary
-          request from your browser, like any website would.
+          Payments go through Razorpay. We receive the payment's id, amount, plan and status, never
+          your card, UPI or bank details. Payment records are kept for as long as Indian accounting
+          and tax law requires (up to 8 years), and without your name once your account is deleted.
         </p>
+        <p>
+          We email you only your one-time sign-in codes and a confirmation when you buy a plan,
+          from no-reply@campuscrush.cc through Amazon Web Services.
+        </p>
+      </DocSection>
+      <DocSection title="Activity, invites and notifications">
+        <p>
+          When you open the app we note the time and keep count of the days in a row you've opened
+          it. Discover uses when people last opened the app to show active students first; your
+          streak is only ever shown to you.
+        </p>
+        <p>
+          If you join with a friend's code, we keep who invited you so you both get your bonus
+          swaps. Neither of you is shown to anyone else because of it.
+        </p>
+        <p>
+          Notifications stay inside the app and never name who liked you or who joined. Turn each
+          kind off in Settings → Notifications.
+        </p>
+      </DocSection>
+      <DocSection title="Who else handles your information">
+        <p>A few companies help run Campus Crush, each only for its part:</p>
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li>Amazon Web Services, in Mumbai: photos, the live check, photo checks and email.</li>
+          <li>Oracle Cloud, in Mumbai: the server and its database.</li>
+          <li>Razorpay: payments.</li>
+          <li>Google: only if you choose "Continue with Google".</li>
+        </ul>
+        <p>We don't sell your information, and we don't use it for advertising.</p>
+      </DocSection>
+      <DocSection title="How long we keep it">
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li>Your account and everything in it: until you delete it.</li>
+          <li>A photo you upload but never use: one day. An ID card photo: until it's checked.</li>
+          <li>Payment records: up to 8 years, without your name once your account is deleted.</li>
+          <li>Nightly backups of the database: 14 days, then they're deleted.</li>
+          <li>
+            After you delete your account: a one-way scramble of your email, for 30 days, so the
+            same address can't re-join straight away. It can't be turned back into the address.
+          </li>
+        </ul>
       </DocSection>
 
       <DocSection title="Your controls">
@@ -123,6 +167,10 @@ export default function Privacy() {
             Log out and erase what this device saved with Settings → This device → Log out and
             clear this device.
           </li>
+          <li>
+            Delete your account in Settings → Delete account. Everything on this page goes with
+            it, except the payment records the law makes us keep, without your name.
+          </li>
         </ul>
         <p>
           How everyone is expected to behave is in the{" "}
@@ -130,6 +178,34 @@ export default function Privacy() {
             Community guidelines
           </Link>
           .
+        </p>
+      </DocSection>
+      <DocSection title="Your rights">
+        <p>
+          Under India's Digital Personal Data Protection Act you can see and correct your
+          information (Profile → Edit profile, or ask us for a copy), have it erased by deleting
+          your account, withdraw your consent the same way, name someone to act for you, and
+          complain to our Grievance Officer and then the Data Protection Board of India.
+        </p>
+      </DocSection>
+      <DocSection title="Age">
+        <p>
+          Campus Crush is only for people 18 and older. If we learn that someone under 18 has
+          joined, we delete their account.
+        </p>
+      </DocSection>
+      <DocSection title="Changes and contact">
+        <p>
+          If this policy changes in a way that matters, we'll say so in the app first. Last
+          updated {LEGAL_UPDATED}. {OPERATOR} runs Campus Crush: write to{" "}
+          <a href={`mailto:${CONTACT_EMAIL}`} className={linkClass}>
+            {CONTACT_EMAIL}
+          </a>
+          , or see the{" "}
+          <Link to={ROUTES.contact} className={linkClass}>
+            Contact page
+          </Link>{" "}
+          for complaints.
         </p>
       </DocSection>
     </DocumentPage>

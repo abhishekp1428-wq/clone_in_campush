@@ -13,7 +13,7 @@ from app.db.models.colleges import College, CollegeDomain, CollegeMembership, Co
 from app.db.models.confessions import Confession, ConfessionLove
 from app.db.models.discovery import Block, DiscoveryPreference, Pass, Report
 from app.db.models.idcheck import IdCardCheck
-from app.db.models.identity import AuthIdentity, OtpChallenge, User, UserSession
+from app.db.models.identity import AuthIdentity, DeletedAccount, OtpChallenge, User, UserSession
 from app.db.models.likes import DuoMember, Like, Match, QuotaPeriod, SwapBonus
 from app.db.models.media import MediaAsset, MediaProcessingJob, ProfilePhoto
 from app.db.models.moderation import ModerationAction, ModerationCase
@@ -48,6 +48,7 @@ __all__ = [
     "CollegeVerification",
     "Confession",
     "ConfessionLove",
+    "DeletedAccount",
     "DiscoveryPreference",
     "DuoInvitation",
     "DuoMediaState",

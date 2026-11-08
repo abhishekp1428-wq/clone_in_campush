@@ -15,10 +15,18 @@ them (BR-28), and that they fit the viewer's "Show me" and filters (BR-36).
 Intent and distance are never filters. Nobody's own answers hide them from
 anyone (BR-40).
 
-**Order** is the hidden sum of shared-signal weights, then a per-viewer stable
-shuffle (BR-37). The order and the scores never leave the server. Pages use an
-encrypted keyset cursor, so decisions made between pages simply drop out and
-nothing is served twice.
+**Order** is the hidden sum of shared-signal weights, plus three boosts, then a
+per-viewer stable shuffle (BR-37). The boosts put the people most likely to
+lead somewhere first: someone who already liked the viewer (liking back is a
+match, and free), someone who opened the app lately, and someone new (their
+first likes are what make them stay). The order and the scores never leave the
+server, and nothing marks a card as boosted. Pages use an encrypted keyset
+cursor, so decisions made between pages simply drop out and nothing is served
+twice.
+
+**Likes you** shows a student on Free the newest person who likes them, and
+only how many others there are: who they are is what Crush is for. The server
+leaves the others out of the response, not just the screen.
 """
 
 from __future__ import annotations
@@ -29,6 +37,7 @@ import json
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
 from redis.asyncio import Redis
@@ -94,6 +103,13 @@ from app.modules.profiles.service import load_bundles
 from app.modules.profiles.views import public_response
 
 MAX_CANDIDATES = 5000  # one campus; the ranking is computed per request
+# The boosts, in the same doubled units as the score (shared-signal weights run
+# 2.5 to 6.5 each). Large enough to lift someone past a signal or two, not to
+# bury someone the viewer has a lot in common with.
+LIKED_YOU_BOOST = 6
+ACTIVE_BOOST = ((timedelta(days=3), 3), (timedelta(days=7), 1))
+NEW_BOOST = 4
+NEW_FOR = timedelta(hours=48)
 MAX_LIKES_RECEIVED = 50
 CURSOR_PURPOSE = "discovery-cursor"
 UNDO_SECONDS = 86_400  # how long the last pass stays undoable
@@ -266,6 +282,8 @@ _CANDIDATE_COLUMNS = (
     Profile.program,
     Profile.year,
     Profile.intent_id,
+    User.last_active_at,
+    Profile.onboarding_completed_at,
 )
 
 
@@ -367,16 +385,32 @@ def decode_cursor(
         raise invalid from exc
 
 
+def _boost(row: Any, liked_you: bool, now: datetime) -> int:
+    boost = LIKED_YOU_BOOST if liked_you else 0
+    if row.last_active_at is not None:
+        for within, points in ACTIVE_BOOST:
+            if now - row.last_active_at <= within:
+                boost += points
+                break
+    if row.onboarding_completed_at is not None and now - row.onboarding_completed_at <= NEW_FOR:
+        boost += NEW_BOOST
+    return boost
+
+
 async def _ranked(
     db: AsyncSession, viewer: Viewer, conditions: Sequence[ColumnElement[bool]]
 ) -> list[Ranked]:
     rows = (await db.execute(_candidates(*conditions).limit(MAX_CANDIDATES))).all()
     traits = await traits_of(db, rows)
+    liked_you = set(
+        (await db.scalars(select(Like.from_user_id).where(Like.to_user_id == viewer.user_id))).all()
+    )
+    now = datetime.now(UTC)
     ranked: list[Ranked] = []
     for row in rows:
         signals = shared_signals(viewer.traits, traits[row.user_id])
         # Weights are multiples of 0.5: doubled, the score is an exact integer.
-        score = round(relevance(signals) * 2)
+        score = round(relevance(signals) * 2) + _boost(row, row.user_id in liked_you, now)
         key = (-score, _tiebreak(viewer.user_id, row.public_id), str(row.public_id))
         ranked.append(Ranked(row.user_id, row.public_id, signals, key))
     ranked.sort(key=lambda item: item.key)
@@ -645,9 +679,19 @@ async def undo_last_pass(
 # --- people who like you -----------------------------------------------------------------------
 
 
-async def likes_received(db: AsyncSession, urls: MediaUrls, viewer: Viewer) -> list[DiscoveryCard]:
+@dataclass(frozen=True)
+class LikesYou:
+    items: list[DiscoveryCard]
+    # Likers left out of `items` because the student's plan doesn't show them.
+    hidden: int
+
+
+async def likes_received(
+    db: AsyncSession, urls: MediaUrls, viewer: Viewer, *, show_all: bool
+) -> LikesYou:
     """Pending likers, newest first: not answered (liked back or passed), not
-    matched. "Show me" applies; filters don't (BR-35)."""
+    matched. "Show me" applies; filters don't (BR-35). Without `show_all` (Free),
+    only the newest is shown and the rest are counted, never sent."""
     preferences = await get_preferences(db, viewer.user_id)
     conditions = (
         _visible(viewer.user_id, viewer.college.id)
@@ -669,9 +713,12 @@ async def likes_received(db: AsyncSession, urls: MediaUrls, viewer: Viewer) -> l
             .limit(MAX_LIKES_RECEIVED)
         )
     ).all()
-    traits = await traits_of(db, rows)
-    items = [(row.user_id, shared_signals(viewer.traits, traits[row.user_id])) for row in rows]
-    return await cards(db, urls, viewer.college, items)
+    shown = rows if show_all else rows[:1]
+    traits = await traits_of(db, shown)
+    items = [(row.user_id, shared_signals(viewer.traits, traits[row.user_id])) for row in shown]
+    return LikesYou(
+        items=await cards(db, urls, viewer.college, items), hidden=len(rows) - len(shown)
+    )
 
 
 # --- blocks and reports ------------------------------------------------------------------------

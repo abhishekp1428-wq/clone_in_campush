@@ -5,17 +5,20 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy import select
 
-from app.core.deps import SessionDep
-from app.core.errors import PROBLEM_RESPONSES, unauthorized
+from app.core.deps import SessionDep, SettingsDep
+from app.core.errors import PROBLEM_RESPONSES, unauthorized, unprocessable
 from app.core.origin import require_trusted_origin
 from app.core.schemas import ApiModel
 from app.db.models import Profile, User
 from app.modules.auth.deps import CurrentUserDep
+from app.modules.auth.sessions import clear_session_cookie
 from app.modules.colleges.schemas import CollegeSummary
 from app.modules.colleges.service import membership_of
+from app.modules.media.deps import StorageDep
+from app.modules.users import deletion
 from app.modules.users.settings import SettingsOut, SettingsPatch, read_settings, update_settings
 
 router = APIRouter(tags=["me"], responses=PROBLEM_RESPONSES)
@@ -64,3 +67,30 @@ async def patch_settings(
     body: SettingsPatch, current: CurrentUserDep, db: SessionDep
 ) -> SettingsOut:
     return await update_settings(db, current.id, body)
+
+
+class DeleteAccountIn(ApiModel):
+    # The word the student typed to confirm: deleting can't be undone.
+    confirm: str
+
+
+@router.post(
+    "/me/delete",
+    status_code=204,
+    summary="Delete the account and everything in it (payment records stay, unnamed)",
+    dependencies=[Depends(require_trusted_origin)],
+)
+async def delete_me(
+    body: DeleteAccountIn,
+    current: CurrentUserDep,
+    db: SessionDep,
+    storage: StorageDep,
+    settings: SettingsDep,
+    response: Response,
+) -> None:
+    if body.confirm.strip().upper() != deletion.CONFIRMATION:
+        raise unprocessable(
+            "confirmation_required", f"Type {deletion.CONFIRMATION} to delete your account."
+        )
+    await deletion.delete_account(db, storage, settings.auth_secret.get_secret_value(), current.id)
+    clear_session_cookie(response, settings)

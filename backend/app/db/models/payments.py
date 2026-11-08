@@ -31,8 +31,10 @@ class PaymentOrder(Base):
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    # Empty once the account is deleted: the record stays (accounting law
+    # requires it), the person doesn't.
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
     plan_id: Mapped[str] = mapped_column(
         String(32), ForeignKey("plans.id", ondelete="RESTRICT"), nullable=False
@@ -53,6 +55,9 @@ class PaymentOrder(Base):
     idempotency_key: Mapped[str | None] = mapped_column(String(64))
     current_period_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     current_period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When the confirmation email went out: the outbox can deliver an event twice,
+    # and a student should get one receipt per payment.
+    receipt_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancel_at_period_end: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )

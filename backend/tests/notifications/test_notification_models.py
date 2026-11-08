@@ -20,6 +20,7 @@ def test_settings_out_defaults() -> None:
         notify_messages=True,
         notify_invitations=True,
         notify_moments=True,
+        notify_new_people=True,
         version=1,
     )
     assert settings.appearance == "system"

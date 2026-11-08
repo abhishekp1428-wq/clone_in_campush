@@ -43,6 +43,7 @@ from app.modules.health.router import router as health_router
 from app.modules.media.moderation import build_moderation_provider
 from app.modules.media.service import MediaUrls
 from app.modules.media.worker import MediaProcessor
+from app.modules.payments import receipts
 from app.modules.payments.razorpay import RazorpayGateway
 from app.modules.realtime import publisher as realtime_publisher
 from app.modules.realtime.hub import RealtimeHub
@@ -93,6 +94,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         realtime_publisher.register(
             app.state.outbox, app.state.redis.client, app.state.db, app.state.field_cipher
         )
+        # The purchase confirmation email, sent once a payment's grant commits.
+        receipts.register(app.state.outbox, app.state.db, app.state.email_sender)
         app.state.realtime = RealtimeHub(settings)
         await app.state.realtime.start()
         app.state.housekeeper = build_housekeeper(app.state.db)

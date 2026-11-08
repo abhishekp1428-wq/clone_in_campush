@@ -15,6 +15,8 @@ import { HttpDiscoveryService } from "./discovery/HttpDiscoveryService";
 import { HttpConfessionService } from "./confessions/HttpConfessionService";
 import type { DuoSync } from "./duo/DuoSync";
 import type { DuoService } from "./duos/DuoService";
+import type { EngagementService } from "./engagement/EngagementService";
+import { HttpEngagementService } from "./engagement/HttpEngagementService";
 import { HttpDuoService } from "./duos/HttpDuoService";
 import { SocketDuoSync } from "./duo/SocketDuoSync";
 import { HttpLikesService } from "./likes/HttpLikesService";
@@ -54,6 +56,8 @@ export const idCheckService: IdCheckService = new HttpIdCheckService();
 export const discoveryService: DiscoveryService = new HttpDiscoveryService();
 /** Likes, the quota and matches (server). */
 export const likesService: LikesService = new HttpLikesService();
+/** Invites and the daily check-in with its streak (server). */
+export const engagementService: EngagementService = new HttpEngagementService();
 /** The Duo each match opens: membership, seen, mute and reports (server). */
 export const duoService: DuoService = new HttpDuoService();
 /** The conversation inside a Duo (server). */

@@ -215,7 +215,7 @@ class OtpService:
         # The domain may have been deactivated since the code was sent.
         match = await require_college(db, challenge.email)
         challenge.consumed_at = now
-        user, created = await find_or_create_user(db, challenge.email)
+        user, created = await find_or_create_user(db, challenge.email, secret=self.secret)
         await link_identity(db, user, AuthProvider.EMAIL_OTP, challenge.email, challenge.email)
         await record_membership(
             db,

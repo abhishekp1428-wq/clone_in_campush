@@ -48,8 +48,9 @@ async def test_schema_round_trip(migrated_database: str, db_engine: AsyncEngine)
     # Phases 17-20: confessions, confession_loves, notifications, payment_orders,
     # payment_webhook_events, admin_users, admin_sessions.
     # The Campus feed: campus_posts, campus_post_likes.
-    # Then message_hides ("delete for me") and id_card_checks; then swap_bonuses.
-    assert public_tables == 53
+    # Then message_hides ("delete for me") and id_card_checks; then swap_bonuses and
+    # deleted_accounts.
+    assert public_tables == 54
     assert private_tables == 2
 
 

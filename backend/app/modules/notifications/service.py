@@ -1,22 +1,34 @@
-"""In-app notifications service (Phase 18).
+"""In-app notifications: what is written, and what the student reads.
 
-Delivers notifications according to student preferences, with deduplication
-and collapsing.
+Each is written by the event it's about (a like, a match, someone new joining,
+swaps earned), in that event's own transaction, and only if the student's
+settings allow that kind. One row per (student, kind, source): a second event
+with the same source collapses into it ("3 people like you this week") and
+brings it back to the top as unread, rather than adding another.
+
+Nothing here names who liked the student: that stays behind Likes You.
 """
 
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 
-from sqlalchemy import func, select, update
+from sqlalchemy import ColumnElement, and_, func, literal, or_, select, update
+from sqlalchemy.dialects.postgresql import Insert, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import not_found
-from app.db.enums import NotificationKind
+from app.db.enums import GenderPreference, NotificationKind, UserStatus
+from app.db.models import CollegeMembership, DiscoveryPreference, Profile, User
 from app.db.models.notifications import Notification
 from app.db.models.settings import UserSettings
 from app.modules.notifications.schemas import NotificationOut, NotificationsListOut
+
+# India keeps one offset all year (no daylight saving), so a fixed one is exact
+# and needs no time-zone database, which slim containers and Windows lack.
+INDIA = timezone(timedelta(hours=5, minutes=30), "IST")
+_UNIQUE = "uq_notifications_user_id_kind_source_id"
 
 
 async def _should_notify(db: AsyncSession, user_id: uuid.UUID, kind: NotificationKind) -> bool:
@@ -36,6 +48,154 @@ async def _should_notify(db: AsyncSession, user_id: uuid.UUID, kind: Notificatio
             return settings.notify_invitations
         case NotificationKind.MOMENT:
             return settings.notify_moments
+        case NotificationKind.CAMPUS:
+            return settings.notify_new_people
+        case NotificationKind.BONUS:
+            return True  # swaps they earned: never something to switch off
+
+
+def _collapsing(values: dict[str, object], title_from_count: ColumnElement[str]) -> Insert:
+    """An insert that, for a source already notified, counts one more instead."""
+    count = Notification.collapsed_count + 1
+    return (
+        insert(Notification)
+        .values(**values)
+        .on_conflict_do_update(
+            constraint=_UNIQUE,
+            set_={
+                "collapsed_count": count,
+                "title": title_from_count,
+                "read_at": None,
+                "created_at": func.now(),
+                "updated_at": func.now(),
+            },
+        )
+    )
+
+
+def _week(now: datetime) -> str:
+    year, week, _ = now.astimezone(INDIA).isocalendar()
+    return f"{year}-W{week:02d}"
+
+
+async def like_received(db: AsyncSession, user_id: uuid.UUID, now: datetime | None = None) -> None:
+    """Someone liked the student: one notification a week, counting them. Unnamed."""
+    if not await _should_notify(db, user_id, NotificationKind.LIKE):
+        return
+    now = now or datetime.now(UTC)
+    count = Notification.collapsed_count + 1
+    await db.execute(
+        _collapsing(
+            {
+                "user_id": user_id,
+                "kind": NotificationKind.LIKE,
+                "source_id": _week(now),
+                "title": "Someone likes you",
+                "body": "They're waiting in Matches.",
+            },
+            func.concat(count, " people like you this week"),
+        )
+    )
+
+
+async def matched(db: AsyncSession, user_id: uuid.UUID, match_id: uuid.UUID, name: str) -> None:
+    """The student's like was answered: a match. The other one saw it happen."""
+    if not await _should_notify(db, user_id, NotificationKind.MATCH):
+        return
+    await db.execute(
+        insert(Notification)
+        .values(
+            user_id=user_id,
+            kind=NotificationKind.MATCH,
+            source_id=str(match_id),
+            title="It's a match",
+            body=f"You and {name} like each other. Say hi in your Duo.",
+        )
+        .on_conflict_do_nothing(constraint=_UNIQUE)
+    )
+
+
+async def bonus(db: AsyncSession, user_id: uuid.UUID, amount: int, why: str, *, ref: str) -> None:
+    """Swaps the student earned, once per `ref`."""
+    await db.execute(
+        insert(Notification)
+        .values(
+            user_id=user_id,
+            kind=NotificationKind.BONUS,
+            source_id=ref,
+            title=f"+{amount} bonus {'swap' if amount == 1 else 'swaps'}",
+            body=f"{why} Bonus swaps never expire.",
+        )
+        .on_conflict_do_nothing(constraint=_UNIQUE)
+    )
+
+
+async def new_on_campus(
+    db: AsyncSession,
+    newcomer_id: uuid.UUID,
+    college_id: uuid.UUID,
+    identity: str | None,
+    now: datetime | None = None,
+) -> None:
+    """Someone finished joining: everyone on the campus who might see them in
+    Discover hears so, once a day, counted ("3 new people joined today").
+
+    Unnamed, and with nothing about them: branch and year are never shown to
+    anyone, and "someone from your branch" would show it.
+    """
+    now = now or datetime.now(UTC)
+    day = now.astimezone(INDIA).date().isoformat()
+    # Only people whose "Show me" includes the newcomer: the rest would never
+    # find them in Discover, so the notification would be a false promise.
+    shows_them = or_(
+        DiscoveryPreference.gender_pref.is_(None),
+        DiscoveryPreference.gender_pref == GenderPreference.EVERYONE,
+        and_(
+            DiscoveryPreference.gender_pref == GenderPreference.WOMEN, literal(identity == "woman")
+        ),
+        and_(DiscoveryPreference.gender_pref == GenderPreference.MEN, literal(identity == "man")),
+    )
+    recipients = (
+        select(
+            func.gen_random_uuid(),
+            CollegeMembership.user_id,
+            literal(NotificationKind.CAMPUS.value),
+            literal(day),
+            literal("Someone new on campus"),
+            literal("They might be in Discover now."),
+        )
+        .select_from(CollegeMembership)
+        .join(User, User.id == CollegeMembership.user_id)
+        .join(Profile, Profile.user_id == CollegeMembership.user_id)
+        .outerjoin(UserSettings, UserSettings.user_id == CollegeMembership.user_id)
+        .outerjoin(DiscoveryPreference, DiscoveryPreference.user_id == CollegeMembership.user_id)
+        .where(
+            CollegeMembership.college_id == college_id,
+            CollegeMembership.user_id != newcomer_id,
+            User.status == UserStatus.ACTIVE,
+            User.deleted_at.is_(None),
+            User.human_verified_at.is_not(None),
+            Profile.onboarding_completed_at.is_not(None),
+            func.coalesce(UserSettings.notify_new_people, True),
+            shows_them,
+        )
+    )
+    count = Notification.collapsed_count + 1
+    await db.execute(
+        insert(Notification)
+        .from_select(["id", "user_id", "kind", "source_id", "title", "body"], recipients)
+        .on_conflict_do_update(
+            constraint=_UNIQUE,
+            set_={
+                "collapsed_count": count,
+                "title": func.concat(count, " new people on campus today"),
+                "body": "They might be in Discover now.",
+                "read_at": None,
+                "created_at": func.now(),
+                "updated_at": func.now(),
+            },
+        )
+    )
 
 
 async def list_notifications(

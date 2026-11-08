@@ -18,10 +18,14 @@ export const ROUTES = {
   settings: "/settings",
   preferences: "/preferences",
   plan: "/plan",
+  invite: "/invite",
   notifications: "/notifications",
   help: "/help",
   privacy: "/privacy",
   guidelines: "/guidelines",
+  terms: "/terms",
+  refunds: "/refunds",
+  contact: "/contact",
   admin: "/admin",
 } as const;
 

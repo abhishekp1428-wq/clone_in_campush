@@ -8,6 +8,7 @@ public id, never an account id.
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, status
@@ -170,7 +171,11 @@ async def put_preferences(
 async def get_likes_received(
     viewer: ViewerDep, db: SessionDep, urls: MediaUrlsDep
 ) -> LikesReceived:
-    return LikesReceived(items=await service.likes_received(db, urls, viewer))
+    from app.modules.likes.service import effective_plan
+
+    plan = await effective_plan(db, viewer.user_id, datetime.now(UTC))
+    found = await service.likes_received(db, urls, viewer, show_all=not plan.is_default)
+    return LikesReceived(items=found.items, hidden=found.hidden)
 
 
 # --- safety ------------------------------------------------------------------------------------
