@@ -3037,6 +3037,8 @@ export interface components {
         LikeQuotaOut: {
             /** Allowance */
             allowance: number | null;
+            /** Bonus */
+            bonus: number;
             /**
              * Periodend
              * Format: date-time
@@ -3049,6 +3051,8 @@ export interface components {
             periodStart: string;
             /** Planid */
             planId: string;
+            /** Refills */
+            refills: boolean;
             /** Remaining */
             remaining: number | null;
             /** Used */

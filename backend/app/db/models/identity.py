@@ -10,6 +10,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     SmallInteger,
     String,
     UniqueConstraint,
@@ -26,7 +27,10 @@ class User(Base):
     a verified Google identity). College membership lives in ``college_memberships``."""
 
     __tablename__ = "users"
-    __table_args__ = (CheckConstraint("email = lower(email)", name="email_lowercase"),)
+    __table_args__ = (
+        CheckConstraint("email = lower(email)", name="email_lowercase"),
+        CheckConstraint("bonus_swaps >= 0", name="bonus_swaps_non_negative"),
+    )
 
     id: Mapped[uuid.UUID] = uuid_pk()
     email: Mapped[str] = mapped_column(String(320), unique=True, nullable=False)
@@ -35,6 +39,10 @@ class User(Base):
     )
     # Set only by the server after an authoritative liveness result (Phase 6).
     human_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Extra swaps earned (an approved ID check, an invited friend joining). They
+    # never expire and are spent only once the plan's own swaps have run out.
+    # Every addition is in ``swap_bonuses``; this is the balance.
+    bonus_swaps: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at_column()

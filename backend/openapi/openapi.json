@@ -2860,6 +2860,10 @@
             ],
             "title": "Allowance"
           },
+          "bonus": {
+            "title": "Bonus",
+            "type": "integer"
+          },
           "periodEnd": {
             "format": "date-time",
             "title": "Periodend",
@@ -2873,6 +2877,10 @@
           "planId": {
             "title": "Planid",
             "type": "string"
+          },
+          "refills": {
+            "title": "Refills",
+            "type": "boolean"
           },
           "remaining": {
             "anyOf": [
@@ -2895,6 +2903,8 @@
           "allowance",
           "used",
           "remaining",
+          "bonus",
+          "refills",
           "periodStart",
           "periodEnd"
         ],

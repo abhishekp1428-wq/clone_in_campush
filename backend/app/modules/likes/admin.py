@@ -87,7 +87,10 @@ async def show(db: AsyncSession, *, email: str) -> str:
     current = await quota(db, user.id, now)
     if current.allowance is None:  # an unlimited plan has nothing to count down
         return f"{email}: {plan.name}, unlimited swaps"
-    return (
-        f"{email}: {plan.name}, {current.remaining} of {current.allowance} swaps left, "
+    bonus = f" (including {current.bonus} bonus)" if current.bonus else ""
+    refill = (
         f"refills {current.period_end:%Y-%m-%d %H:%M} UTC"
+        if current.refills
+        else "Free swaps don't refill"
     )
+    return f"{email}: {plan.name}, {current.remaining} swaps left{bonus}, {refill}"

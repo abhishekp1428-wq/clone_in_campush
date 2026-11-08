@@ -12,6 +12,8 @@ function quota(remaining: number) {
     allowance: 7,
     used: 7 - remaining,
     remaining,
+    bonus: 0,
+    refills: true,
     periodStart: "2026-09-21T10:00:00Z",
     periodEnd: "2026-09-28T10:00:00Z",
   };
@@ -43,6 +45,8 @@ describe("HttpLikesService", () => {
         allowance: 7,
         used: 1,
         remaining: 6,
+        bonus: 0,
+        refills: true,
         periodStart: Date.parse("2026-09-21T10:00:00Z"),
         periodEnd: Date.parse("2026-09-28T10:00:00Z"),
       },

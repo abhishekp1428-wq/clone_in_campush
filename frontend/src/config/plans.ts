@@ -7,18 +7,23 @@ import type { Plan, PlanId, PlanPeriod } from "@/types";
 // by the server after it verifies the payment (see src/hooks/usePlanPurchase.ts).
 //
 // Campus and Confessions are open to everyone on every tier and are never
-// counted — they are what makes the app worth opening without paying.
+// counted — they are what makes the app worth opening without paying. Neither is
+// liking back someone who already liked you: that's a match, on every plan.
+//
+// Every paid plan is one payment for one period (7 days, or 30): nothing renews,
+// so there is nothing to cancel. Free's swaps are five per student, once.
 export const PLANS: readonly Plan[] = [
   {
     id: "free",
     name: "Free",
     price: "₹0",
-    quota: "5 swaps / week",
+    quota: "5 swaps to start",
     tagline: "Enough to see whether your campus is here.",
     features: [
-      "5 swaps a week",
-      "1 message, then chat locks",
-      "One go at the rooms and games",
+      "5 swaps to start (they don't refill)",
+      "Liking back is always free",
+      "1 message a week, then chat locks",
+      "One go a week at the rooms and games",
       "Campus and Confessions, always",
     ],
     likes: 5,
@@ -33,10 +38,10 @@ export const PLANS: readonly Plan[] = [
     quota: "15 swaps / week",
     tagline: "A week of room to actually talk to people.",
     features: [
-      "15 swaps a week",
-      "10 messages a week",
+      "15 swaps for the week",
+      "10 messages",
       "10 goes at the rooms and games",
-      "Campus and Confessions, always",
+      "One payment, no auto-renew",
     ],
     likes: 15,
     messages: 10,
@@ -47,25 +52,21 @@ export const PLANS: readonly Plan[] = [
     id: "crush_plus_monthly",
     name: "Crush+",
     price: "₹99 / month",
-    quota: "Unlimited",
-    tagline: "Everything, with nothing counting down.",
+    quota: "40 swaps / month",
+    tagline: "A month of talking without counting.",
     features: [
-      "Unlimited swaps",
+      "40 swaps for 30 days",
       "Unlimited chat",
       "Every room and game, unlimited",
       "See who's active now",
       "Customise your profile",
       "Audio call — coming soon",
     ],
-    likes: null,
+    likes: 40,
     messages: null,
     featureUses: null,
     period: "month",
-    badge: "Everything, unlimited",
-    // A recurring plan needs a Razorpay subscription created against a plan in
-    // their dashboard (MW-044), which is not wired up yet. The server refuses
-    // this plan rather than charge for a subscription nobody can cancel.
-    purchasable: false,
+    badge: "Unlimited chat",
   },
 ];
 
@@ -75,7 +76,7 @@ const FREE_PLAN: Plan = PLANS[0] ?? {
   id: "free",
   name: "Free",
   price: "₹0",
-  quota: "5 swaps / week",
+  quota: "5 swaps to start",
   tagline: "",
   features: [],
   likes: 5,

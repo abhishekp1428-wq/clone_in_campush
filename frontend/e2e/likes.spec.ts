@@ -1,6 +1,6 @@
-// Phase 10 milestone: likes belong to the server. A Free student has 5 swaps a
-// week; the server refuses the 6th and saves nothing, whatever the browser's
-// storage says; a like back is a match for both students.
+// Phase 10 milestone: likes belong to the server. A Free student has 5 swaps,
+// once; the server refuses the 6th and saves nothing, whatever the browser's
+// storage says; a like back is a match for both students, and costs nothing.
 import type { Page } from "@playwright/test";
 import { createProfile } from "./support/auth";
 import { uniqueHandle } from "./support/onboarding";
@@ -72,7 +72,7 @@ function likeAroundTheApp(page: Page): Promise<LikeAnswer> {
   });
 }
 
-test("Free has 5 swaps a week, the server refuses the 6th, and a like back is a match", async ({
+test("Free has 5 swaps, the server refuses the 6th, and a like back is a free match", async ({
   page,
   browser,
 }) => {
@@ -98,10 +98,11 @@ test("Free has 5 swaps a week, the server refuses the 6th, and a like back is a 
   await page.getByRole("button", { name: "Like", exact: true }).click();
   await expect(page.getByRole("heading", { name: "You matched." })).toBeVisible();
   await page.getByRole("button", { name: "Keep discovering" }).click();
-  await expect(likesLeft(page, leftLabel(4))).toBeVisible();
+  // Bob had already said yes, so answering him spent nothing.
+  await expect(likesLeft(page, leftLabel(5))).toBeVisible();
 
-  // Four more swaps use up her week, one at a time as the server counts them.
-  for (let left = 3; left >= 0; left--) {
+  // Her five swaps go one at a time, as the server counts them.
+  for (let left = 4; left >= 0; left--) {
     await expect(topCard(page)).toHaveAccessibleName(new RegExp(`^(${OTHER_NAMES.join("|")}), `));
     await page.getByRole("button", { name: "Like", exact: true }).click();
     await expect(likesLeft(page, leftLabel(left))).toBeVisible();

@@ -15,7 +15,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,12 +25,12 @@ from app.core.errors import bad_request, not_found, service_unavailable, unproce
 from app.core.logging import get_logger
 from app.db.enums import EntitlementSource, PaymentProvider, PaymentStatus, PlanPeriod
 from app.db.models.billing import Entitlement, Plan
+from app.db.models.likes import QuotaPeriod
 from app.db.models.payments import PaymentOrder, PaymentWebhookEvent
 from app.modules.payments.razorpay import (
     RazorpayError,
     RazorpayGateway,
     create_gateway_order_id,
-    create_gateway_subscription_id,
     verify_order_signature,
     verify_webhook_signature,
 )
@@ -115,6 +115,18 @@ async def _grant(
     order.status = PaymentStatus.ACTIVE
     order.current_period_start = now
     order.current_period_end = valid_until
+    # What was paid for starts now, full. A period only closes by itself when the
+    # plan changes, so without this, buying the same plan again while its period
+    # ran would add days and no swaps until that period ended.
+    await db.execute(
+        update(QuotaPeriod)
+        .where(
+            QuotaPeriod.user_id == order.user_id,
+            QuotaPeriod.period_start <= now,
+            QuotaPeriod.period_end > now,
+        )
+        .values(period_end=func.greatest(now, QuotaPeriod.period_start + timedelta(microseconds=1)))
+    )
     await db.execute(
         update(Entitlement)
         .where(
@@ -173,26 +185,17 @@ async def create_checkout(
                 name=plan.name,
             )
 
-    # Weekly uses 7-day order or subscription per D10; monthly uses subscription
-    is_subscription = plan.period == PlanPeriod.MONTH
-
+    # Every plan is one payment for one period: 7 days of Crush, 30 of Crush+.
+    # Nothing renews by itself, so there is nothing to cancel; a student who
+    # wants another period buys it again, and it starts fresh from then.
+    # (Recurring billing would be a Razorpay subscription, with renewals, failed
+    # charges and cancellation to handle: docs/OPEN_ITEMS.md, item 1.)
+    subscription_id = None
     if settings.razorpay_simulate_local:
-        # Local development has no Razorpay account. The ids are generated here
+        # Local development has no Razorpay account. The id is generated here
         # and `verify_payment` skips the signature in this environment only;
         # everywhere else the order is created at Razorpay first.
-        order_id = None if is_subscription else create_gateway_order_id()
-        subscription_id = create_gateway_subscription_id() if is_subscription else None
-    elif is_subscription:
-        # A recurring plan is a Razorpay *subscription*, created against a plan
-        # that has to exist in their dashboard first (MW-044). That call is not
-        # written yet, and a locally invented subscription id would open
-        # Checkout against something Razorpay has never heard of: the student
-        # would be charged for a subscription nobody can bill or cancel.
-        # Refusing is the only honest answer until MW-044 is done.
-        raise unprocessable(
-            "plan_not_purchasable",
-            "This plan can't be bought yet. Crush is available now.",
-        )
+        order_id = create_gateway_order_id()
     else:
         # The order must exist at Razorpay before Checkout opens: a payment with
         # an id Razorpay never issued cannot be captured, and is refunded.
@@ -208,7 +211,6 @@ async def create_checkout(
                 "payment_provider_unavailable", "Payments are unavailable right now."
             ) from exc
         order_id = created.id
-        subscription_id = None
 
     # The order row is what the signature is later verified against: handing the
     # client a checkout we never recorded makes the payment unverifiable.

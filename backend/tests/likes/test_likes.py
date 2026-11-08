@@ -136,10 +136,12 @@ async def test_a_mutual_like_is_a_match(auth: AuthHarness) -> None:
     match_id = second["matchId"]
     assert (await auth.client.get("/v1/likes/received")).json()["items"] == []
     assert await auth.db.scalar(select(func.count()).select_from(Match)) == 1
-    # A repeat like reports the same match and costs nothing.
+    # Liking back cost Alice nothing (Bob had already said yes), and a repeat
+    # like reports the same match and costs nothing either.
+    assert second["quota"]["used"] == 0
     again = await liked(auth, bob.public_id)
     assert (again["outcome"], again["matchId"]) == ("matched", match_id)
-    assert again["quota"]["used"] == 1
+    assert again["quota"]["used"] == 0
 
     for student, other in ((alice, bob), (bob, alice)):
         act_as(auth, student)

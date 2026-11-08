@@ -6,9 +6,16 @@ cold.
 
 ---
 
-## 1. Crush+ (₹99/month) cannot be bought
+## 1. ~~Crush+ (₹99/month) cannot be bought~~ — fixed
 
-**Status:** blocked on unfinished payment work. Raised 2026-10-29.
+**Status:** fixed 2026-11-08 by option 2 below. Crush+ is one payment for 30 days
+with 40 swaps (and unlimited chat and rooms), bought through a Razorpay order
+exactly like Crush. Nothing renews, so there is nothing to cancel; a student buys
+again when it ends, and every purchase starts a fresh allowance at once.
+Auto-renewing billing (option 1) is still possible later; the history below
+explains what it would take.
+
+**Status before:** blocked on unfinished payment work. Raised 2026-10-29.
 
 **What happens.** Crush+ appears on the Plan screen, reads correctly, and an
 operator can grant it (`python -m app.cli plans grant`). A student cannot buy
@@ -218,4 +225,8 @@ This is a policy choice, not a bug fix, so nothing was changed:
 2. **Refund lets the plan run out.** Today's behaviour; write it in the refund
    policy so support answers it the same way every time.
 
-Either way, an operator can already end one by hand: `python -m app.cli plans revoke --email …`.
+**Decided 2026-11-08: there are no refunds** (option 2). A paid plan runs to the
+end of the period it was bought for. If a payment is ever refunded by hand from
+the Razorpay dashboard, an operator ends the plan with
+`python -m app.cli plans revoke --email …`. Write "no refunds" into the terms when
+the legal pages are done.

@@ -46,7 +46,13 @@ class LikeQuotaOut(ApiModel):
     # null when the plan has no ceiling; ``used`` still counts for the record.
     allowance: int | None
     used: int
+    # Everything the student can still spend: the period's swaps plus ``bonus``.
     remaining: int | None
+    # Earned swaps (an approved ID check, an invite), spent after the period's.
+    bonus: int
+    # False on Free, whose swaps are once per student: ``period_end`` is then not
+    # a refill, and the app shouldn't promise one.
+    refills: bool
     period_start: datetime
     period_end: datetime
 

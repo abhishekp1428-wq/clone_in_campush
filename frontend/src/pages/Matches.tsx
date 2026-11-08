@@ -63,7 +63,6 @@ export default function Matches() {
   const [viewId, openView, closeView] = useOverlayParam("view");
   const [match, setMatch] = useState<DiscoveryCard | null>(null);
   const [likesSheet, setLikesSheet] = useState<LikesSheetMode | null>(null);
-  const outOfLikes = likeQuota?.remaining != null && likeQuota.remaining <= 0;
   // Someone may have liked the student back elsewhere: the server's matches are the truth.
   useEffect(() => {
     refreshMatches().catch(() => undefined);
@@ -92,12 +91,9 @@ export default function Matches() {
   const open = (duo: Duo) => navigate(duoPath(duo.id));
   const total = duos.length;
 
-  // Liking someone back from here is a match straight away: they already said yes.
+  // Liking someone back from here is a match straight away: they already said
+  // yes. It never costs a swap, so it works with none left.
   const likeBack = (profile: DiscoveryProfile) => {
-    if (outOfLikes) {
-      setLikesSheet("blocked");
-      return;
-    }
     closeView();
     const card = likesYouCards.find((c) => c.profile.id === profile.id) ?? viewedCard.card;
     likes.remove(profile.id);
@@ -275,7 +271,8 @@ export default function Matches() {
         profile={viewed}
         signals={viewedCard.card?.signals ?? []}
         actions={!viewedDecided}
-        outOfLikes={outOfLikes}
+        // Everyone shown here already likes the student: answering is free.
+        outOfLikes={false}
         onClose={closeView}
         onPass={() => {
           if (!viewed) return;

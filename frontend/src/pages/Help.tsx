@@ -80,11 +80,16 @@ export default function Help() {
             ))}
           </ul>
           <p>
-            Browsing, passing and viewing profiles are always free, and so are Campus and
-            Confessions. Your plan also sets how many messages you can send and how many goes you
-            get at the rooms and games. Everything refills when your week (or month) is up; Profile →
-            Likes &amp; plan shows when, and is also where you can change plan. Payment goes through Razorpay, and your new likes
-            appear once the payment is confirmed.
+            Free's 5 swaps are once per person: they don't refill. A paid plan's swaps last for
+            the week (or 30 days) you bought, and then you're back on Free. Liking back someone who
+            already likes you never costs a swap, and bonus swaps (2 for getting your college ID
+            approved) never expire. Browsing, passing and viewing profiles are always free, and so
+            are Campus and Confessions. Your plan also sets how many messages you can send and how
+            many goes you get at the rooms and games: those refill every week on Free and Crush,
+            and have no limit on Crush+.
+            Profile → Likes &amp; plan shows what you have left and is where you buy a plan.
+            Payment goes through Razorpay, nothing renews by itself, and your new swaps appear
+            once the payment is confirmed.
           </p>
         </Faq>
         <Faq q="I passed on someone by mistake.">

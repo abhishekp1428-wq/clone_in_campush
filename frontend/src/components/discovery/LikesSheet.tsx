@@ -50,7 +50,7 @@ export function LikesSheet({ mode, quota, onClose }: LikesSheetProps) {
               onClick={viewPlans}
               className="min-h-12 rounded-full bg-primary text-sm font-semibold text-ink tap"
             >
-              View Crush+
+              See plans
             </button>
           ) : null}
           <button
@@ -69,8 +69,11 @@ export function LikesSheet({ mode, quota, onClose }: LikesSheetProps) {
         </p>
       ) : out ? (
         <p className="text-sm text-muted-foreground">
-          You can keep discovering while your likes reset. Viewing profiles, passing
-          and your Duos are always free.
+          {quota.refills
+            ? "You can keep discovering while your swaps refill. "
+            : "Free swaps don't refill, but you can keep discovering. "}
+          Liking back someone who already likes you is always free, and so are viewing profiles,
+          passing and your Duos.
         </p>
       ) : (
         <div className="flex items-center gap-4 rounded-2xl bg-card p-4 ring-1 ring-border">
@@ -82,7 +85,7 @@ export function LikesSheet({ mode, quota, onClose }: LikesSheetProps) {
               {quota.remaining}
               <span className="font-body text-sm text-muted-foreground">
                 {" "}
-                of {quota.allowance} left {periodLabel(plan.period)}
+                {quota.refills ? `left ${periodLabel(plan.period)}` : "left"}
               </span>
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
@@ -93,7 +96,11 @@ export function LikesSheet({ mode, quota, onClose }: LikesSheetProps) {
       )}
       {quota !== null && (
         <p className="mt-4 text-xs text-muted-foreground">
-          {plan.name} · Your {quota.allowance} likes refresh on {formatResetDay(quota.periodEnd)}.
+          {plan.name} ·{" "}
+          {quota.refills
+            ? `Your swaps refresh on ${formatResetDay(quota.periodEnd)}.`
+            : "Free swaps don't refill."}
+          {quota.bonus > 0 && ` ${quota.bonus} bonus ${quota.bonus === 1 ? "swap" : "swaps"} never expire.`}
         </p>
       )}
     </BottomSheet>

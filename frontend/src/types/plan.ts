@@ -36,7 +36,12 @@ export interface LikeQuota {
   /** Null on a plan with no ceiling: there is nothing counting down. */
   allowance: number | null;
   used: number;
+  /** Everything left to spend: the period's swaps plus `bonus`. */
   remaining: number | null;
+  /** Earned swaps (an approved ID check, an invite). They never expire, and go after the plan's. */
+  bonus: number;
+  /** False on Free, whose swaps are once per student: `periodEnd` is then not a refill. */
+  refills: boolean;
   /** Epoch ms when the current period started (or starts, before the first like). */
   periodStart: number;
   /** Epoch ms when likes refill. */

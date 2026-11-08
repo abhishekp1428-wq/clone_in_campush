@@ -20,7 +20,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, created_at_column, str_enum, updated_at_column, uuid_pk
-from app.db.enums import MatchEndReason, MatchStatus
+from app.db.enums import MatchEndReason, MatchStatus, SwapBonusReason
 
 
 class Like(Base):
@@ -149,3 +149,29 @@ class QuotaPeriod(Base):
     )
     created_at: Mapped[datetime] = created_at_column()
     updated_at: Mapped[datetime] = updated_at_column()
+
+
+class SwapBonus(Base):
+    """One grant of extra swaps, and why. The ledger behind ``users.bonus_swaps``:
+    the unique key is what makes each reason pay out once per student (and an
+    invite once per friend), however often the event that triggers it repeats."""
+
+    __tablename__ = "swap_bonuses"
+    __table_args__ = (
+        UniqueConstraint("user_id", "reason", "source_user_id", postgresql_nulls_not_distinct=True),
+        CheckConstraint("amount > 0", name="amount_positive"),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    reason: Mapped[SwapBonusReason] = mapped_column(
+        str_enum(SwapBonusReason, "swap_bonus_reason"), nullable=False
+    )
+    # The other student in an invite; empty for a bonus that is the student's own.
+    source_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    amount: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = created_at_column()

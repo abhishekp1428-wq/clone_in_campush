@@ -18,10 +18,11 @@ from app.core.audit import record_audit
 from app.core.config import Settings
 from app.core.errors import conflict, not_found, unprocessable
 from app.core.ids import uuid7
-from app.db.enums import IdCardKind, IdCheckStatus, MediaPurpose, MediaStatus
+from app.db.enums import IdCardKind, IdCheckStatus, MediaPurpose, MediaStatus, SwapBonusReason
 from app.db.models import IdCardCheck, MediaAsset
 from app.infra.storage import ObjectStorage
 from app.modules.idcheck.schemas import IdCheckOut
+from app.modules.likes import bonuses
 from app.modules.media import service as media
 
 # How many times a student may send a card before an operator has to look.
@@ -130,6 +131,12 @@ async def decide(
     check.reason = None if approve else reason.strip()
     check.decided_by_admin_id = admin_id
     check.decided_at = datetime.now(UTC)
+    if approve:
+        # A thank-you for proving who they are, once per student, in the same
+        # commit as the decision.
+        await bonuses.grant(
+            db, check.user_id, SwapBonusReason.ID_VERIFIED, bonuses.ID_VERIFIED_BONUS
+        )
 
     asset_id = check.media_asset_id
     check.media_asset_id = None

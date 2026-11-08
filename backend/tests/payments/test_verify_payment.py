@@ -44,6 +44,7 @@ class FakeGateway:
         self.created: list[dict[str, Any]] = []
         self.fail = False
         self.last_order_id: str | None = None
+        self.last_amount = 4900
 
     async def create_order(
         self, *, amount_paise: int, currency: str, receipt: str, notes: dict[str, str]
@@ -56,6 +57,7 @@ class FakeGateway:
             {"amount": amount_paise, "currency": currency, "receipt": receipt, "notes": notes}
         )
         self.last_order_id = f"order_{uuid.uuid4().hex[:14]}"
+        self.last_amount = amount_paise
         return GatewayOrder(id=self.last_order_id, amount_paise=amount_paise, currency=currency)
 
     async def fetch_payment(self, payment_id: str) -> GatewayPayment:
@@ -66,7 +68,7 @@ class FakeGateway:
         return GatewayPayment(
             id=payment_id,
             order_id=self.last_order_id,
-            amount_paise=4900,
+            amount_paise=self.last_amount,
             currency="INR",
             status="captured",
         )
@@ -209,20 +211,76 @@ async def test_checkout_fails_loudly_when_razorpay_refuses(auth: AuthHarness) ->
     assert response.json()["code"] == "payment_provider_unavailable"
 
 
-async def test_the_monthly_plan_is_refused_until_it_can_be_billed(
-    auth: AuthHarness,
-) -> None:
-    """A recurring plan needs a Razorpay subscription created against a plan in
-    their dashboard (MW-044). Until that exists, taking the money would leave a
-    subscription nobody can bill or cancel, so checkout refuses it."""
-    await verified_student(auth)
+async def _pay(auth: AuthHarness, plan_id: str, payment_id: str) -> dict[str, Any]:
+    checkout = await _checkout(auth, plan_id)
     response = await auth.client.post(
-        "/v1/payments/checkout", json={"planId": "crush_plus_monthly"}
+        "/v1/payments/verify",
+        json={
+            "paymentId": payment_id,
+            "signature": _signature(checkout["orderId"], payment_id),
+            "orderId": checkout["orderId"],
+        },
     )
-    assert response.status_code == 422
-    assert response.json()["code"] == "plan_not_purchasable"
-    # And nothing was created at Razorpay for it.
-    assert gateway(auth).created == []
+    assert response.status_code == 200, response.text
+    body: dict[str, Any] = response.json()
+    return body
+
+
+async def test_crush_plus_is_one_payment_for_30_days(auth: AuthHarness) -> None:
+    """A Razorpay order like Crush's, not a subscription: nothing renews, so
+    nothing needs cancelling. 40 swaps for the 30 days."""
+    from datetime import UTC, datetime, timedelta
+
+    await verified_student(auth)
+    checkout = await _checkout(auth, "crush_plus_monthly")
+    assert checkout["subscriptionId"] is None
+    [call] = gateway(auth).created
+    assert (call["amount"], call["notes"]) == (9900, {"plan_id": "crush_plus_monthly"})
+
+    payment_id = "pay_RzpPlus0001"
+    response = await auth.client.post(
+        "/v1/payments/verify",
+        json={
+            "paymentId": payment_id,
+            "signature": _signature(checkout["orderId"], payment_id),
+            "orderId": checkout["orderId"],
+        },
+    )
+    assert response.status_code == 200, response.text
+    paid = response.json()
+    assert paid["planId"] == "crush_plus_monthly"
+    lasts = datetime.fromisoformat(paid["validUntil"]) - datetime.now(UTC)
+    assert timedelta(days=29, hours=23) < lasts <= timedelta(days=30)
+
+    quota = (await auth.client.get("/v1/me/like-quota")).json()
+    assert (quota["planId"], quota["allowance"], quota["remaining"]) == (
+        "crush_plus_monthly",
+        40,
+        40,
+    )
+
+
+async def test_buying_again_starts_a_fresh_allowance(auth: AuthHarness) -> None:
+    """Out of swaps mid-week, a student buys Crush again: the new purchase's 15
+    are there at once, not when the old week would have ended."""
+    from datetime import UTC, datetime
+
+    from sqlalchemy import update
+
+    from app.db.models import QuotaPeriod
+    from app.modules.likes.service import _period_for_like
+
+    signed = await verified_student(auth)
+    await _pay(auth, "crush_weekly", "pay_RzpAgain0001")
+    # The week's swaps, all spent (as the like path records them).
+    period = await _period_for_like(auth.db, uuid.UUID(signed["user"]["id"]), datetime.now(UTC))
+    await auth.db.execute(update(QuotaPeriod).where(QuotaPeriod.id == period.id).values(used=15))
+    await auth.db.commit()
+    assert (await auth.client.get("/v1/me/like-quota")).json()["remaining"] == 0
+
+    await _pay(auth, "crush_weekly", "pay_RzpAgain0002")
+    quota = (await auth.client.get("/v1/me/like-quota")).json()
+    assert (quota["planId"], quota["remaining"]) == ("crush_weekly", 15)
 
 
 # --- the webhook and the browser race each other -----------------------------------------------

@@ -62,7 +62,10 @@ export default function PlanPage() {
 
   const chosen = planFor(selectedId);
   const changed = selectedId !== current.id;
-  const buyable = changed && chosen.id !== "free" && chosen.purchasable !== false;
+  // Out of swaps on a paid plan, the same plan can be bought again: it starts a
+  // fresh period, full, straight away.
+  const again = !changed && current.id !== "free" && likeQuota?.remaining === 0;
+  const buyable = (changed || again) && chosen.id !== "free" && chosen.purchasable !== false;
 
   const purchase = async () => {
     const bought = await buy(selectedId, {
@@ -108,13 +111,18 @@ export default function PlanPage() {
                   {" "}
                   {likeQuota.allowance === null
                     ? "swaps"
-                    : `of ${likeQuota.allowance} swaps ${periodLabel(current.period)}`}
+                    : likeQuota.refills
+                      ? `swaps left ${periodLabel(current.period)}`
+                      : "swaps left"}
                 </span>
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
                 {current.name}
                 {likeQuota.allowance !== null &&
-                  ` · refreshes ${formatResetDay(likeQuota.periodEnd)}`}
+                  (likeQuota.refills
+                    ? ` · refreshes ${formatResetDay(likeQuota.periodEnd)}`
+                    : " · these don't refill")}
+                {likeQuota.bonus > 0 && ` · ${likeQuota.bonus} of them bonus`}
               </p>
             </div>
           )}
@@ -130,7 +138,8 @@ export default function PlanPage() {
         )}
         <p className="mt-3 text-xs text-muted-foreground">
           Your plan sets your swaps, your messages and your goes at the rooms and games. Browsing,
-          passing, Campus and Confessions are always free.
+          passing, Campus and Confessions are always free, and so is liking back someone who
+          already likes you.
         </p>
 
         {subscription?.active && subscription.validUntil !== null && (
@@ -178,13 +187,18 @@ export default function PlanPage() {
               className="flex w-full items-center justify-center gap-2 rounded-2xl bg-foreground px-4 py-3.5 text-sm font-semibold text-background transition disabled:opacity-60 tap"
             >
               {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-              {busy ? (STAGE_LABEL[stage] ?? "Working…") : `Get ${chosen.name} · ${chosen.price}`}
+              {busy
+                ? (STAGE_LABEL[stage] ?? "Working…")
+                : `${again ? "Get another" : "Get"} ${chosen.name} · ${chosen.price}`}
             </button>
             <p className="mt-2.5 flex items-start gap-2 text-[0.77rem] text-muted-foreground">
               <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary-ink" aria-hidden />
               <span>
-                Payment is handled by Razorpay. Your new likes appear once the payment is
-                confirmed.
+                {again
+                  ? `Starts fresh now: ${chosen.likes} new swaps for ${chosen.period === "week" ? "7" : "30"} days. `
+                  : ""}
+                Payment is handled by Razorpay, and nothing renews by itself. Your new swaps appear
+                once the payment is confirmed.
               </span>
             </p>
           </div>

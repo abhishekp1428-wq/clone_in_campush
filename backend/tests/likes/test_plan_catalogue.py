@@ -53,11 +53,12 @@ async def test_the_apps_plans_match_the_servers(db_session: AsyncSession) -> Non
         assert _count(entry["messages"]) == plan.message_allowance
         assert _count(entry["feature_uses"]) == plan.feature_use_allowance
         assert entry["period"] == plan.period.value
-        expected_quota = (
-            "Unlimited"
-            if plan.likes_per_period is None
-            else f"{plan.likes_per_period} swaps / {plan.period.value}"
-        )
+        if plan.likes_per_period is None:
+            expected_quota = "Unlimited"
+        elif plan.likes_refill:
+            expected_quota = f"{plan.likes_per_period} swaps / {plan.period.value}"
+        else:  # Free: once per student, so no "per week"
+            expected_quota = f"{plan.likes_per_period} swaps to start"
         assert entry["quota"] == expected_quota
         expected_price = "₹0" if rupees == 0 else f"₹{rupees} / {plan.period.value}"
         assert entry["price"] == expected_price

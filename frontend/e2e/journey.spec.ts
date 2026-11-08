@@ -106,7 +106,8 @@ test("landing → sign-up → verification → onboarding → photos → Discove
   const reopened = await browser.newContext({ storageState: saved });
   const again = await reopened.newPage();
   await again.goto("/profile");
-  await expect(again.getByText("Free · 4 of 5 swaps this week")).toBeVisible();
+  await expect(again.getByText("Free · 4 swaps left")).toBeVisible();
+  await expect(again.getByText("Free swaps don't refill")).toBeVisible();
   await reopened.close();
 
   await Promise.all(others.map((student) => student.context().close()));

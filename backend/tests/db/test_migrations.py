@@ -48,8 +48,8 @@ async def test_schema_round_trip(migrated_database: str, db_engine: AsyncEngine)
     # Phases 17-20: confessions, confession_loves, notifications, payment_orders,
     # payment_webhook_events, admin_users, admin_sessions.
     # The Campus feed: campus_posts, campus_post_likes.
-    # Then message_hides ("delete for me") and id_card_checks.
-    assert public_tables == 52
+    # Then message_hides ("delete for me") and id_card_checks; then swap_bonuses.
+    assert public_tables == 53
     assert private_tables == 2
 
 
@@ -96,5 +96,5 @@ async def test_plan_reference_data(db_engine: AsyncEngine) -> None:
         ("free", 0, "INR", "week", 5, 1, 1, True),
         ("crush_weekly", 4900, "INR", "week", 15, 10, 10, True),
         ("crush_plus_weekly", 2900, "INR", "week", 25, None, None, False),
-        ("crush_plus_monthly", 9900, "INR", "month", None, None, None, True),
+        ("crush_plus_monthly", 9900, "INR", "month", 40, None, None, True),
     ]

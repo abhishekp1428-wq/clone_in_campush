@@ -13,7 +13,7 @@ import { useUnreadNotifications } from "@/hooks/useNotifications";
 import { ROUTES, type AppPath } from "@/app/routes";
 import { Badge } from "@/components/ui/Bits";
 import { SafeImage } from "@/components/ui/SafeImage";
-import { periodLabel, planFor } from "@/config/plans";
+import { planFor } from "@/config/plans";
 import { formatResetDay } from "@/lib/likeQuota";
 import { placeLine } from "@/lib/place";
 import { useApp } from "@/state/useApp";
@@ -131,12 +131,14 @@ export default function Profile() {
               ? "Likes & plan"
               : likeQuota.allowance === null
                 ? `${currentPlan.name} · unlimited swaps`
-                : `${currentPlan.name} · ${likeQuota.remaining} of ${likeQuota.allowance} swaps ${periodLabel(currentPlan.period)}`}
+                : `${currentPlan.name} · ${likeQuota.remaining} ${likeQuota.remaining === 1 ? "swap" : "swaps"} left`}
           </span>
           <span className="block text-xs text-muted-foreground">
             {likeQuota === null
               ? "Checking your likes…"
-              : `Refreshes ${formatResetDay(likeQuota.periodEnd)}`}
+              : likeQuota.refills
+                ? `Refreshes ${formatResetDay(likeQuota.periodEnd)}`
+                : "Free swaps don't refill"}
           </span>
         </span>
         <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden />

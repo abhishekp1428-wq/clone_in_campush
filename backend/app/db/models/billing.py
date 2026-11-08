@@ -50,6 +50,12 @@ class Plan(Base):
     # NULL means unlimited on all three: Crush+ has no ceiling, and a sentinel
     # number would be one the UI had to keep pretending wasn't there.
     likes_per_period: Mapped[int | None] = mapped_column(Integer)
+    # False on Free: its swaps are a one-off allowance per student, used once and
+    # never refilled, however many periods pass or plans come and go. Paid plans
+    # refill with every period. Messages and the rooms refill on every plan.
+    likes_refill: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default="true"
+    )
     # Messages a student may send across all their Duos in a period.
     message_allowance: Mapped[int | None] = mapped_column(Integer)
     # Uses of everything else that isn't free to all: Duo rooms and activities.

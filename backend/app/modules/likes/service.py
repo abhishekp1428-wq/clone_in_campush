@@ -1,9 +1,13 @@
 """Likes, the like quota, plans and matches. The server is the only authority.
 
-**Plans** (Phase 0 BR-21) are reference data in ``plans``: Free 7 likes a
-week, Crush+ ₹29 for 25 a week, Crush+ Monthly ₹99 for 100 a month. A
-student's plan is their active entitlement's (granted by an operator today,
-by payments later), otherwise the default plan (Free).
+**Plans** are reference data in ``plans``: Free 5 swaps, once per student;
+Crush ₹49 for 15 a week; Crush+ ₹99 for 40 over 30 days. A student's plan is
+their active entitlement's (bought, or granted by an operator), otherwise the
+default plan (Free). Free's swaps never refill (``likes_refill``): a new Free
+period starts with whatever the student's earlier Free periods left.
+
+**Bonus swaps** (``users.bonus_swaps``) are earned, never expire, and are spent
+only once the plan's own swaps for the period are gone.
 
 **Periods** are measured on server time (UTC), never the device's:
 
@@ -26,9 +30,12 @@ people liking each other at once can't deadlock.
    lock on the pair serialises the two people's likes, so liking each other at
    the same moment still makes the match. A person already passed on is
    refused.
-3. Liking someone already liked spends nothing (BR-24).
+3. Liking someone already liked spends nothing (BR-24), and neither does
+   liking back someone who already liked the student: that is answering a
+   yes, and it makes a match, so a student with no swaps can still do it.
 4. The like is spent with ``UPDATE … SET used = used + 1 WHERE used <
-   allowance``. The table's CHECK (``used <= allowance``) backs it up. At zero
+   allowance``. The table's CHECK (``used <= allowance``) backs it up. When
+   the period's swaps are gone, a bonus swap is spent instead; with neither,
    the outcome is ``no_likes`` and nothing is saved (BR-23).
 5. The like is saved. If they already like the student, the match (and the
    Duo it opens) is created in the same transaction (one per pair, BR-25/26),
@@ -155,25 +162,55 @@ async def _open_period(db: AsyncSession, user_id: uuid.UUID, now: datetime) -> Q
     return period
 
 
-def _quota_out(period: QuotaPeriod) -> LikeQuotaOut:
+async def swap_allowance(db: AsyncSession, user_id: uuid.UUID, plan: Plan) -> int | None:
+    """The swaps a new period on `plan` starts with; None when it has no ceiling.
+
+    A plan that refills starts every period full. Free doesn't refill: its swaps
+    are a one-off allowance per student, so a new Free period gets only what the
+    student's earlier Free periods left, however long ago they were and whatever
+    plans came between.
+    """
+    if plan.likes_per_period is None:
+        return None
+    if plan.likes_refill:
+        return plan.likes_per_period
+    spent_before = await db.scalar(
+        select(func.coalesce(func.sum(QuotaPeriod.used), 0)).where(
+            QuotaPeriod.user_id == user_id, QuotaPeriod.plan_id == plan.id
+        )
+    )
+    return max(0, plan.likes_per_period - int(spent_before or 0))
+
+
+async def bonus_swaps(db: AsyncSession, user_id: uuid.UUID) -> int:
+    balance = await db.scalar(select(User.bonus_swaps).where(User.id == user_id))
+    return int(balance or 0)
+
+
+def _quota_out(period: QuotaPeriod, plan: Plan, bonus: int) -> LikeQuotaOut:
     return LikeQuotaOut(
         plan_id=period.plan_id,
         allowance=period.allowance,
         used=period.used,
-        remaining=max(0, period.allowance - period.used),
+        remaining=max(0, period.allowance - period.used) + bonus,
+        bonus=bonus,
+        refills=plan.likes_refill,
         period_start=period.period_start,
         period_end=period.period_end,
     )
 
 
-def _untouched(plan: Plan, now: datetime) -> LikeQuotaOut:
-    """No period yet (or a new plan): the full allowance, from now. A plan with
-    no ceiling never opens a period at all, so this is all it ever reports."""
+def _untouched(plan: Plan, now: datetime, allowance: int | None, bonus: int) -> LikeQuotaOut:
+    """No period yet (or a new plan): the allowance a period would start with,
+    from now. A plan with no ceiling never opens a period at all, so this is all
+    it ever reports."""
     return LikeQuotaOut(
         plan_id=plan.id,
-        allowance=plan.likes_per_period,
+        allowance=allowance,
         used=0,
-        remaining=plan.likes_per_period,
+        remaining=None if allowance is None else allowance + bonus,
+        bonus=bonus,
+        refills=plan.likes_refill,
         period_start=now,
         period_end=now + PERIOD_LENGTH[plan.period],
     )
@@ -183,12 +220,13 @@ async def quota(db: AsyncSession, user_id: uuid.UUID, now: datetime | None = Non
     """The student's quota right now (L3). Reading never starts a period."""
     now = now or datetime.now(UTC)
     plan = await effective_plan(db, user_id, now)
+    bonus = await bonus_swaps(db, user_id)
     if plan.likes_per_period is None:  # unlimited: nothing is ever spent
-        return _untouched(plan, now)
+        return _untouched(plan, now, None, bonus)
     period = await _open_period(db, user_id, now)
     if period is None or period.plan_id != plan.id:
-        return _untouched(plan, now)
-    return _quota_out(period)
+        return _untouched(plan, now, await swap_allowance(db, user_id, plan), bonus)
+    return _quota_out(period, plan, bonus)
 
 
 async def _period_for_like(db: AsyncSession, user_id: uuid.UUID, now: datetime) -> QuotaPeriod:
@@ -205,12 +243,26 @@ async def _period_for_like(db: AsyncSession, user_id: uuid.UUID, now: datetime) 
         plan_id=plan.id,
         period_start=now,
         period_end=now + PERIOD_LENGTH[plan.period],
-        allowance=plan.likes_per_period,
+        allowance=await swap_allowance(db, user_id, plan) or 0,
         used=0,
     )
     db.add(fresh)
     await db.flush()
     return fresh
+
+
+async def _spend_bonus(db: AsyncSession, user_id: uuid.UUID) -> bool:
+    """Takes one bonus swap, atomically. False when there are none. The caller
+    already holds the student's row lock, which this update needs anyway."""
+    spent = (
+        await db.execute(
+            update(User)
+            .where(User.id == user_id, User.bonus_swaps > 0)
+            .values(bonus_swaps=User.bonus_swaps - 1)
+            .returning(User.bonus_swaps)
+        )
+    ).first()
+    return spent is not None
 
 
 async def _spend(db: AsyncSession, period: QuotaPeriod) -> bool:
@@ -385,15 +437,22 @@ async def like(
     already = await db.scalar(
         select(exists().where(Like.from_user_id == viewer.user_id, Like.to_user_id == other_id))
     )
+    # They said yes first: answering is free, on every plan, and makes the match.
+    # The pair lock above means this can't change before the like is saved.
+    liked_back = await db.scalar(
+        select(exists().where(Like.from_user_id == other_id, Like.to_user_id == viewer.user_id))
+    )
     spent = False
     plan = await effective_plan(db, viewer.user_id, now)
     if not already:
         # A plan with no ceiling spends nothing, but the like is still new, and
         # `spent` is what decides whether this call makes the match.
-        if plan.likes_per_period is not None:
+        if plan.likes_per_period is not None and not liked_back:
             period = await _period_for_like(db, viewer.user_id, now)
-            if not await _spend(db, period):
-                result = LikeResult(outcome="no_likes", quota=_quota_out(period), match_id=None)
+            if not await _spend(db, period) and not await _spend_bonus(db, viewer.user_id):
+                result = LikeResult(
+                    outcome="no_likes", quota=await quota(db, viewer.user_id, now), match_id=None
+                )
                 await _remember(db, viewer.user_id, idempotency_key, request_hash, result, now)
                 await db.commit()
                 return LikeDone(result=result, spent=False)
@@ -401,9 +460,6 @@ async def like(
         await db.flush()
         spent = True
 
-    liked_back = await db.scalar(
-        select(exists().where(Like.from_user_id == other_id, Like.to_user_id == viewer.user_id))
-    )
     match: Match | None = None
     if liked_back and spent:
         match = await _make_match(db, viewer.user_id, other_id)

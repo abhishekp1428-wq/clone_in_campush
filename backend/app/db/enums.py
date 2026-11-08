@@ -292,3 +292,13 @@ class IdCheckStatus(StrEnum):
     PENDING = "pending"
     APPROVED = "approved"
     REJECTED = "rejected"
+
+
+class SwapBonusReason(StrEnum):
+    """Why a student was given extra swaps. Each is given once per reason (and,
+    for invites, once per friend), which the ledger's unique key enforces."""
+
+    ID_VERIFIED = "id_verified"
+    # The inviter's side and the new student's side of one invite.
+    INVITED_A_FRIEND = "invited_a_friend"
+    JOINED_BY_INVITE = "joined_by_invite"

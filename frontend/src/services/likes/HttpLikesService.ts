@@ -19,6 +19,8 @@ export function toQuota(dto: QuotaDto): LikeQuota {
     allowance: dto.allowance,
     used: dto.used,
     remaining: dto.remaining,
+    bonus: dto.bonus,
+    refills: dto.refills,
     periodStart: Date.parse(dto.periodStart),
     periodEnd: Date.parse(dto.periodEnd),
   };

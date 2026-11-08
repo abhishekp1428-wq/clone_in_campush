@@ -14,7 +14,7 @@ from app.db.models.confessions import Confession, ConfessionLove
 from app.db.models.discovery import Block, DiscoveryPreference, Pass, Report
 from app.db.models.idcheck import IdCardCheck
 from app.db.models.identity import AuthIdentity, OtpChallenge, User, UserSession
-from app.db.models.likes import DuoMember, Like, Match, QuotaPeriod
+from app.db.models.likes import DuoMember, Like, Match, QuotaPeriod, SwapBonus
 from app.db.models.media import MediaAsset, MediaProcessingJob, ProfilePhoto
 from app.db.models.moderation import ModerationAction, ModerationCase
 from app.db.models.notifications import Notification
@@ -84,6 +84,7 @@ __all__ = [
     "ProfileSelection",
     "QuotaPeriod",
     "Report",
+    "SwapBonus",
     "User",
     "UserSession",
     "UserSettings",
