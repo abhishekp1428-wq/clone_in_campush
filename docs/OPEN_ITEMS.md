@@ -52,9 +52,12 @@ monthly price; at a week it is a different product.
 
 ---
 
-## 2. `ruff format` wants to reformat three payments files
+## 2. ~~`ruff format` wants to reformat three payments files~~ — fixed
 
-**Status:** left alone deliberately. Raised 2026-10-24.
+**Status:** fixed. `ruff format --check` passes on the whole backend (292 files,
+checked 2026-11-08). The history below is kept for context.
+
+**Status before:** left alone deliberately. Raised 2026-10-24.
 
 `app/core/origin.py` was fixed, but `app/modules/payments/razorpay.py`,
 `service.py` and `tests/payments/test_verify_payment.py` are still unformatted
