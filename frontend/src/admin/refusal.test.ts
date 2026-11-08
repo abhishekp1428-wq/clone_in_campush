@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/services/api";
-import { refusal } from "./refusal";
+import { isGateRefusal, refusal } from "./refusal";
 
 const http = (status: number, code: string, retryAfter?: number) =>
   new ApiError({ kind: "http", status, code, title: "refused", retryAfter });
@@ -32,5 +32,18 @@ describe("what the console says when it refuses a sign-in", () => {
         }),
       ),
     ).toMatch(/offline/);
+  });
+});
+
+describe("the password prompt in front of the console", () => {
+  it("is told apart from the API's own refusals by the missing problem body", () => {
+    expect(isGateRefusal(http(401, "http_error"))).toBe(true);
+    expect(isGateRefusal(http(401, "invalid_admin_credentials"))).toBe(false);
+    expect(isGateRefusal(http(401, "admin_authentication_required"))).toBe(false);
+    expect(isGateRefusal(http(429, "admin_sign_in_locked"))).toBe(false);
+  });
+
+  it("isn't reported as a wrong code", () => {
+    expect(refusal(http(401, "http_error"))).toBe("This page is private.");
   });
 });

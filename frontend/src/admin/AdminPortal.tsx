@@ -14,6 +14,7 @@ import { describeError } from "@/services/api";
 import type { AdminAccount } from "./adminClient";
 import { adminService, ROLE_ABILITIES } from "./adminClient";
 import { AdminLogin } from "./AdminLogin";
+import { isGateRefusal } from "./refusal";
 import { Button } from "./components/Primitives";
 import { Accounts } from "./sections/Accounts";
 import { AuditTrail } from "./sections/AuditTrail";
@@ -30,7 +31,7 @@ const ROLE_LABEL: Record<string, string> = {
 
 export default function AdminPortal() {
   const [account, setAccount] = useState<AdminAccount | null>(null);
-  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
+  const [state, setState] = useState<"loading" | "ready" | "failed" | "private">("loading");
   const [problem, setProblem] = useState<string | null>(null);
   const [section, setSection] = useState<Section>("queue");
 
@@ -42,6 +43,12 @@ export default function AdminPortal() {
       setState("ready");
     } catch (error) {
       if (signal?.aborted) return;
+      // Whoever cancelled the browser's password prompt gets nothing of the
+      // console: no sign-in form, nothing to retry.
+      if (isGateRefusal(error)) {
+        setState("private");
+        return;
+      }
       setProblem(describeError(error));
       setState("failed");
     }
@@ -60,6 +67,14 @@ export default function AdminPortal() {
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
           Checking your console session…
         </p>
+      </main>
+    );
+  }
+
+  if (state === "private") {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-background px-4">
+        <p className="text-center text-sm text-muted-foreground">This page is private.</p>
       </main>
     );
   }

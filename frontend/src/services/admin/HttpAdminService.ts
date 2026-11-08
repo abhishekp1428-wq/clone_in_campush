@@ -51,8 +51,12 @@ export class HttpAdminService implements AdminService {
       return await api.get<Schemas["AdminMeOut"]>("/v1/admin/me", { signal });
     } catch (error) {
       // No session, or it has idled out: the console shows its sign-in screen.
-      // Anything else is a real failure and belongs on screen.
-      if (error instanceof ApiError && error.status === 401) return null;
+      // A 401 without the API's problem body is the password prompt in front of
+      // the console, refused (deploy/Caddyfile): not "signed out", so it isn't
+      // answered with a sign-in form. Anything else belongs on screen too.
+      if (error instanceof ApiError && error.status === 401 && error.code !== "http_error") {
+        return null;
+      }
       throw error;
     }
   }
