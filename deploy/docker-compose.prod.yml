@@ -158,6 +158,10 @@ services:
       - "443:443"
     environment:
       SITE_DOMAIN: ${SITE_DOMAIN:?set SITE_DOMAIN in deploy/.env}
+      # The hash of the password in front of /admin, set by deploy/admin-gate.sh.
+      # The default is the hash of a random password nobody kept, so a missing or
+      # empty value shuts the console rather than opening it (or stopping Caddy).
+      ADMIN_GATE_HASH: ${ADMIN_GATE_HASH:-JDJhJDEwJGZnTksuSlMvQXVyck56Smp6SnJWQmVPaW9QN2ZLeGhCd0FwT1JHUFQ2QTZNLlNocjQyNDFL}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - web:/srv/web:ro

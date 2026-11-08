@@ -39,6 +39,23 @@
 	# only as honest as that header, so it is worth not having to reason about.
 	request_header -X-Forwarded-For
 
+	# The operator console and its API sit behind a second lock: the browser asks
+	# for a password before the sign-in form, or the API behind it, can be reached
+	# at all. The console's own sign-in is an address and a 6-digit code, and five
+	# wrong codes lock that address for 15 minutes (app/modules/admin/service.py),
+	# so without this anyone who found /admin could keep the operator out. With
+	# it, a stranger gets a password box and nothing else. The password is set on
+	# the server with deploy/admin-gate.sh; until then the hash belongs to a
+	# password nobody kept (docker-compose.prod.yml), so the console is shut, not
+	# open. Only the API and the /admin page are gated: the console's script ships
+	# in the public bundle like every other screen, and holds no secret.
+	@console path /admin /admin/* /v1/admin/*
+	basic_auth @console bcrypt "Campus Crush operators" {
+		operator {$ADMIN_GATE_HASH}
+	}
+	# Its job done, the gate's password goes no further than Caddy.
+	request_header @console -Authorization
+
 	# The API. /v1/realtime is a WebSocket and needs no configuration: Caddy
 	# passes the upgrade through, and sets no read or write timeout on a
 	# proxied connection, so a socket that sits idle between events is not cut.

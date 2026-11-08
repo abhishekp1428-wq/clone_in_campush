@@ -828,6 +828,29 @@ docker compose -f docker-compose.prod.yml restart api
 df -h && docker system df
 ```
 
+### The operator console
+
+`https://campuscrush.cc/admin` sits behind two locks. The browser asks for a
+password first (user `operator`), and only then does the console ask for your
+operator address and the 6-digit code from your authenticator app. Without the
+first lock, anyone who found `/admin` could enter five wrong codes and keep you
+out for 15 minutes at a time; with it, a stranger never reaches the code form.
+
+```bash
+# Once, and again whenever you want a new password (it is shown once; only the
+# hash is kept). Until you run it, the console is shut.
+/opt/campus-crush/deploy/admin-gate.sh
+
+# One operator account per person (the second lock). The secret is shown once:
+# add it to Google Authenticator straight away.
+docker compose -f docker-compose.prod.yml exec api python -m app.cli admin create --email you@yourmail.com --role admin
+docker compose -f docker-compose.prod.yml exec api python -m app.cli admin list
+docker compose -f docker-compose.prod.yml exec api python -m app.cli admin revoke --email old@yourmail.com
+```
+
+Every server command above keeps working whatever happens at the website, so a
+locked console never locks you out of running the service.
+
 **A changed Caddyfile needs `restart caddy`, not `caddy reload`.** The file is
 bind-mounted on its own, and `git pull` replaces it with a new file, so the running
 container keeps reading the old one: a reload re-reads stale config and reports
