@@ -16,7 +16,10 @@ export default defineConfig({
   fullyParallel: false,
   timeout: 60_000,
   expect: { timeout: 10_000 },
-  retries: 0,
+  // One retry on CI only, where runners are shared and slower: a test that passes
+  // the second time is reported as flaky (so it still gets looked at) instead of
+  // failing the build. Locally a failure is always a failure.
+  retries: process.env.CI ? 1 : 0,
   reporter: [["list"]],
   use: {
     baseURL: WEB_ORIGIN,

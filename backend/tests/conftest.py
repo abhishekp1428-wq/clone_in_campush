@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -144,6 +145,22 @@ def settings() -> Settings:
 async def client(settings: Settings) -> AsyncIterator[httpx.AsyncClient]:
     async with running_app(settings) as (_app, http):
         yield http
+
+
+@pytest.fixture(autouse=True)
+def steady_rate_limit_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rate limits count in fixed windows (a minute, 15 minutes, an hour). A test
+    that makes its tenth attempt a moment after a window turns over would see
+    the count start again and fail at random, maybe once in a few hundred runs.
+    So the limiter's clock stands still during each test, at half past the
+    hour, which is inside one window of every size the app uses."""
+    from types import SimpleNamespace
+
+    from app.core import rate_limit
+
+    now = time.time()
+    steady = now - now % 3600 + 1800
+    monkeypatch.setattr(rate_limit, "time", SimpleNamespace(time=lambda: steady))
 
 
 @pytest.fixture(scope="session")

@@ -40,7 +40,7 @@ services:
   # console on :9001). Buckets are created by `python -m app.cli storage init-local`.
   # (MinIO images are no longer published on Docker Hub.)
   object-storage:
-    image: rustfs/rustfs:latest
+    image: rustfs/rustfs:1.0.2
     environment:
       RUSTFS_ACCESS_KEY: campus-crush-local
       RUSTFS_SECRET_KEY: campus-crush-local-only

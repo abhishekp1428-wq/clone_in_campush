@@ -2,6 +2,15 @@
 # gate each phase locally. No secrets are needed; the database, Valkey and the
 # S3-compatible object store run as service containers. Email goes to the API's
 # outbox folder (EMAIL_TRANSPORT=outbox), so nothing else has to run.
+#
+# Every download this needs (uv, Python, packages, Edge) comes from a service
+# that occasionally answers 504 for a few minutes. Each one is retried, uv falls
+# back to PyPI when GitHub's release files are down, and uv's cache and the
+# Python build are kept between runs, so most runs download neither. A red run
+# should mean a red test, not a busy server.
+#
+# e2e runs after backend and frontend pass: browser tests cost the most, and a
+# failure there means little while the unit tests are failing.
 name: ci
 
 on:
@@ -41,7 +50,7 @@ jobs:
           --health-interval 5s --health-timeout 3s --health-retries 20
       # The S3-compatible store from docker-compose.yml (photos, Phase 8).
       object-storage:
-        image: rustfs/rustfs:latest
+        image: rustfs/rustfs:1.0.2
         env:
           RUSTFS_ACCESS_KEY: campus-crush-local
           RUSTFS_SECRET_KEY: campus-crush-local-only
@@ -51,13 +60,39 @@ jobs:
       TEST_DATABASE_URL: postgresql+asyncpg://campus_crush:campus_crush_local_only@localhost:5432/campus_crush_test
       TEST_REDIS_URL: redis://localhost:6379/15
       TEST_S3_ENDPOINT: http://127.0.0.1:9000
+      UV_HTTP_RETRIES: "8"
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      # uv itself: from GitHub's release files, and from PyPI if those fail.
+      - id: uv
+        uses: astral-sh/setup-uv@v6
+        continue-on-error: true
         with:
           version: "0.11.6"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: uv from PyPI (only when GitHub's download failed)
+        if: steps.uv.outcome == 'failure'
+        working-directory: .
+        run: |
+          for attempt in 1 2 3 4 5; do
+            python3 -m pip install --user --break-system-packages "uv==0.11.6" && break
+            [ "$attempt" = 5 ] && exit 1
+            sleep $((attempt * 15))
+          done
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      # The Python build uv installs comes from GitHub too: kept between runs.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.local/share/uv/python
+          key: uv-python-3.11.9-${{ runner.os }}-${{ runner.arch }}
       - name: Install Python 3.11.9 and dependencies
-        run: uv sync --frozen --python 3.11.9
+        run: |
+          for attempt in 1 2 3 4 5; do
+            uv sync --frozen --python 3.11.9 && exit 0
+            sleep $((attempt * 15))
+          done
+          exit 1
       - name: Wait for the object store
         run: |
           for i in $(seq 1 30); do
@@ -90,7 +125,13 @@ jobs:
           node-version: "24"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
+      - name: Install
+        run: |
+          for attempt in 1 2 3; do
+            npm ci && exit 0
+            sleep $((attempt * 20))
+          done
+          exit 1
       - name: API types match the OpenAPI contract
         run: |
           npm run api:types
@@ -104,6 +145,8 @@ jobs:
   e2e:
     runs-on: ubuntu-24.04
     needs: [backend, frontend]
+    env:
+      UV_HTTP_RETRIES: "8"
     services:
       postgres:
         image: postgres:17-alpine
@@ -123,7 +166,7 @@ jobs:
           --health-interval 5s --health-timeout 3s --health-retries 20
       # The S3-compatible store from docker-compose.yml (photos, Phase 8).
       object-storage:
-        image: rustfs/rustfs:latest
+        image: rustfs/rustfs:1.0.2
         env:
           RUSTFS_ACCESS_KEY: campus-crush-local
           RUSTFS_SECRET_KEY: campus-crush-local-only
@@ -131,12 +174,37 @@ jobs:
         ports: ["9000:9000"]
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      # uv itself: from GitHub's release files, and from PyPI if those fail.
+      - id: uv
+        uses: astral-sh/setup-uv@v6
+        continue-on-error: true
         with:
           version: "0.11.6"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: uv from PyPI (only when GitHub's download failed)
+        if: steps.uv.outcome == 'failure'
+        working-directory: .
+        run: |
+          for attempt in 1 2 3 4 5; do
+            python3 -m pip install --user --break-system-packages "uv==0.11.6" && break
+            [ "$attempt" = 5 ] && exit 1
+            sleep $((attempt * 15))
+          done
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      # The Python build uv installs comes from GitHub too: kept between runs.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.local/share/uv/python
+          key: uv-python-3.11.9-${{ runner.os }}-${{ runner.arch }}
       - name: Install the API (Python 3.11.9)
         working-directory: backend
-        run: uv sync --frozen --python 3.11.9
+        run: |
+          for attempt in 1 2 3 4 5; do
+            uv sync --frozen --python 3.11.9 && exit 0
+            sleep $((attempt * 15))
+          done
+          exit 1
       - name: Wait for the object store
         run: |
           for i in $(seq 1 30); do
@@ -152,8 +220,16 @@ jobs:
       - name: Install the web app and Microsoft Edge
         working-directory: frontend
         run: |
-          npm ci
-          npx playwright install --with-deps msedge
+          for attempt in 1 2 3; do
+            npm ci && break
+            [ "$attempt" = 3 ] && exit 1
+            sleep $((attempt * 20))
+          done
+          for attempt in 1 2 3; do
+            npx playwright install --with-deps msedge && exit 0
+            sleep $((attempt * 20))
+          done
+          exit 1
       - name: End-to-end tests
         working-directory: frontend
         run: npm run test:e2e
