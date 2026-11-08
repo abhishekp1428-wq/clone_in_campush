@@ -377,8 +377,10 @@ domain so they don't land in spam. In `ap-south-1`:
 3. DMARC: GoDaddy already created a **TXT** record named `_dmarc` with the domain
    (`v=DMARC1; p=quarantine; …; rua=mailto:dmarc_rua@onsecureserver.net`). **Edit it;
    never add a second one**, because two DMARC records count as none. `p=quarantine`
-   is right once SES signs the mail. Change `rua=mailto:` to an inbox you read, or the
-   reports go to GoDaddy.
+   is right once SES signs the mail. Leave `rua=` as it is: reports go only to an
+   address on another domain if that domain publishes permission for it (RFC 7489,
+   7.1), which Gmail and most mailboxes don't, so a Gmail address there gets nothing.
+   Point it at a DMARC report service if you want the reports.
 4. Within about an hour the identity shows **Verified**. Only then set
    `EMAIL_FROM=Campus Crush <no-reply@campuscrush.cc>` in `deploy/.env` and
    recreate the API (`docker compose -f docker-compose.prod.yml up -d api`).
@@ -469,8 +471,10 @@ Razorpay retries for 24 hours and then **turns the webhook off** and emails the
 alert address. Before 2026-11-07 the API looked for the id in the body and
 answered 400 to every real delivery, so if the webhook was saved before then,
 check it in **Settings → Webhooks** and enable it again if it shows as disabled.
-To test it, the dashboard can send a test `payment.captured`: an unknown order
-is answered 200 and grants nothing.
+The first test-mode payment exercises it, and the API logs every delivery (`docker
+compose -f docker-compose.prod.yml logs api | grep payments/webhook`): each should
+show status 200. An event for an order this server doesn't know is answered 200 and
+grants nothing.
 
 Getting back from Checkout needs no dashboard setting. In a browser, Checkout
 stays in a pop-up over the page. Inside the Android app it runs in redirect
