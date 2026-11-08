@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CheckoutDismissed, CheckoutFailed, openCheckout } from "./razorpayCheckout";
 import type { Checkout } from "./PaymentService";
 
 const CHECKOUT: Checkout = {
   keyId: "rzp_test_key",
+  simulated: false,
   orderId: "order_1",
   subscriptionId: null,
   amount: 4900,
@@ -68,5 +69,21 @@ describe("Razorpay Checkout", () => {
     const { result, razorpay } = await opened(fakeRazorpay());
     razorpay.close();
     await expect(result).rejects.toBeInstanceOf(CheckoutDismissed);
+  });
+
+  it("uses the local simulator without loading Razorpay", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const result = await openCheckout({ ...CHECKOUT, simulated: true });
+    expect(result).toMatchObject({ orderId: "order_1", signature: "local-simulation" });
+    expect(result.paymentId).toMatch(/^pay_local_/);
+    expect(window.Razorpay).toBeUndefined();
+    expect(confirm).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the plan unchanged when local simulation is cancelled", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    await expect(openCheckout({ ...CHECKOUT, simulated: true })).rejects.toBeInstanceOf(
+      CheckoutDismissed,
+    );
   });
 });

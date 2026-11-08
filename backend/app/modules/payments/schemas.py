@@ -16,6 +16,7 @@ class CheckoutIn(ApiModel):
 
 class CheckoutOut(ApiModel):
     key_id: str
+    simulated: bool = False
     order_id: str | None = None
     subscription_id: str | None = None
     amount: int

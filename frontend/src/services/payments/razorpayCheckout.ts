@@ -114,6 +114,19 @@ export async function openCheckout(
   identity: CheckoutIdentity = {},
   { returnTo }: CheckoutOptions = {},
 ): Promise<CheckoutResult> {
+  if (checkout.simulated) {
+    const paid = window.confirm(
+      `Local payment simulation for ${checkout.name} (${checkout.currency} ${(checkout.amount / 100).toFixed(2)}). Choose OK to simulate a successful payment, or Cancel to leave without changing your plan. No Razorpay request or charge will be made.`,
+    );
+    if (!paid) throw new CheckoutDismissed();
+    return {
+      paymentId: `pay_local_${crypto.randomUUID()}`,
+      signature: "local-simulation",
+      ...(checkout.orderId ? { orderId: checkout.orderId } : {}),
+      ...(checkout.subscriptionId ? { subscriptionId: checkout.subscriptionId } : {}),
+    };
+  }
+
   const Razorpay = await loadScript();
 
   return new Promise<CheckoutResult>((resolve, reject) => {

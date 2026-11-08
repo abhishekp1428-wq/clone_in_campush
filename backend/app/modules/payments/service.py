@@ -220,6 +220,7 @@ async def create_checkout(
                 )
             return CheckoutOut(
                 key_id=settings.razorpay_key_id,
+                simulated=settings.razorpay_simulate_local,
                 order_id=existing.razorpay_order_id,
                 subscription_id=existing.razorpay_subscription_id,
                 amount=existing.amount_paise,
@@ -285,6 +286,7 @@ async def create_checkout(
 
     return CheckoutOut(
         key_id=settings.razorpay_key_id,
+        simulated=settings.razorpay_simulate_local,
         order_id=order_id,
         subscription_id=subscription_id,
         amount=plan.price_paise,

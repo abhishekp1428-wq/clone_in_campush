@@ -4,6 +4,8 @@ import type { PlanId } from "@/types";
 export interface Checkout {
   /** Razorpay's publishable key id. Never the secret. */
   keyId: string;
+  /** Local development only: use the explicit simulator instead of Razorpay. */
+  simulated: boolean;
   /** The order Razorpay created, for a one-off period. */
   orderId: string | null;
   /** The Razorpay subscription, for a recurring plan. */
