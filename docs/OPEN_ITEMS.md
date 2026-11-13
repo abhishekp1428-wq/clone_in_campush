@@ -195,8 +195,9 @@ and the APK from 1.3 opens it.
 
 **What's left.** Whoever controls the GoDaddy account controls the app, so keep
 two-step verification on it and the domain locked. Old APKs (1.0 to 1.2) still name
-the DuckDNS address: once every phone that had one has installed 1.3, delete the
-`campuscrush` subdomain at duckdns.org. Not before, or someone could claim the name
+the DuckDNS address. The `campuscrush` subdomain was deleted at duckdns.org on
+2026-11-14, once no phone held an old build (verified: the name no longer
+resolves). It could not be released earlier, or someone could have claimed it
 and those apps would open their site.
 
 **Also before launch.**

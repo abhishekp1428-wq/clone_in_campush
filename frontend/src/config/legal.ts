@@ -4,7 +4,12 @@
 /** Who makes and runs Campus Crush. */
 export const OPERATOR = "SixSevnSocials";
 export const OPERATOR_SITE = "https://sixsevnsocials.com";
-/** Where students write to us, including complaints to the Grievance Officer. */
-export const CONTACT_EMAIL = "officialsixsevnsocials@gmail.com";
+/**
+ * Where students write to us, including complaints to the Grievance Officer.
+ * The parent company's own address, which already receives mail, rather than a
+ * new one on campuscrush.cc: that domain sends (Amazon SES signs for it) but has
+ * no mailbox, so anything written to it would bounce.
+ */
+export const CONTACT_EMAIL = "contact@sixsevnsocials.com";
 /** Shown on every legal page. */
 export const LEGAL_UPDATED = "8 November 2026";

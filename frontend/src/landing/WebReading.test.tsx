@@ -33,9 +33,9 @@ describe("what the legal pages state", () => {
       </MemoryRouter>,
     );
     expect(screen.getAllByText(/SixSevnSocials/).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole("link", { name: "officialsixsevnsocials@gmail.com" })[0]).toHaveAttribute(
+    expect(screen.getAllByRole("link", { name: "contact@sixsevnsocials.com" })[0]).toHaveAttribute(
       "href",
-      "mailto:officialsixsevnsocials@gmail.com",
+      "mailto:contact@sixsevnsocials.com",
     );
     expect(screen.getByText(/Grievance Officer/, { selector: "h2" })).toBeInTheDocument();
   });
