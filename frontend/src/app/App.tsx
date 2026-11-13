@@ -1,6 +1,7 @@
 import { MotionConfig } from "framer-motion";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Navigate, useLocation } from "react-router-dom";
+import { applyPageMeta } from "@/lib/pageMeta";
 import { canRunApp } from "@/lib/platform";
 import { ROUTES } from "./routes";
 
@@ -40,6 +41,11 @@ const READING_PATHS: readonly string[] = [
  */
 function Surface() {
   const { pathname } = useLocation();
+
+  // The build wrote the right title into each public page's own file
+  // (scripts/prerender.mjs); moving between them never reloads, so they are
+  // kept right here too.
+  useEffect(() => applyPageMeta(pathname), [pathname]);
 
   if (pathname.startsWith("/admin")) {
     return (

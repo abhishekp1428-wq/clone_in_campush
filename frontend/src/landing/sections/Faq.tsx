@@ -28,7 +28,7 @@ const FAQS = [
   },
   {
     q: "Can I use it in a browser?",
-    a: "No, it only runs as an app on your phone, and that's where you join and log in. On Android you can download it or install the web app. On iPhone, add it to your home screen from Safari.",
+    a: "Not in a browser tab. Campus Crush runs as an app on your phone, and that's where you join and log in. On Android, download it, or add this site to your home screen and your phone installs it as an app. On iPhone, add it to your home screen from Safari the same way.",
   },
 ] as const;
 

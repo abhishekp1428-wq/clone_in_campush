@@ -33,7 +33,7 @@ See [phase-11-20/HOW_TO_VERIFY_LOCALLY.md](phase-11-20/HOW_TO_VERIFY_LOCALLY.md)
 | Do now | Why it cannot wait |
 |---|---|
 | **Razorpay account activation** (KYC) for live keys | Takes working days. Until then the site runs on `APP_ENV=staging` with test keys, where nothing is charged. Production refuses anything but a live key |
-| **Amazon SES production access** in `ap-south-1` | A new SES account only sends to addresses you verified by hand, so students would never get their sign-in codes |
+| ~~**Amazon SES production access** in `ap-south-1`~~ **done 13 Nov 2026** | A new SES account only sends to addresses you verified by hand, so students would never get their sign-in codes |
 | **Email from the domain** | SES needs three DKIM records and a DMARC record on `campuscrush.cc`, added at GoDaddy, before it signs mail from it (runbook step 7c) |
 | **The domain's DNS** (`campuscrush.cc` at GoDaddy) | Caddy's certificates, the CORS origin, the S3 bucket's CORS rule and the Android app all name it (runbook step 5) |
 

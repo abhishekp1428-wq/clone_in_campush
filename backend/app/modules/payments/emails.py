@@ -15,6 +15,16 @@ from datetime import datetime, timedelta, timezone
 from html import escape
 
 from app.infra.email import OutgoingEmail
+from app.infra.email_layout import (
+    FONT,
+    LINE,
+    MUTED,
+    TEXT,
+    document,
+    heading,
+    paragraph,
+    plain,
+)
 
 INDIA = timezone(timedelta(hours=5, minutes=30), "IST")
 
@@ -86,7 +96,7 @@ def receipt_email(receipt: Receipt) -> OutgoingEmail:
         "wrong, open Campus Crush and go to Profile, then Help."
     )
 
-    text = "\n".join(
+    text = plain(
         [
             greeting,
             "",
@@ -100,34 +110,37 @@ def receipt_email(receipt: Receipt) -> OutgoingEmail:
             renewal,
             "",
             help_line,
-            "",
-            "Campus Crush, by SixSevnSocials",
-            "This is an automatic message; replies aren't read.",
         ]
     )
 
     rows = "".join(
-        f'<tr><td style="padding:6px 12px 6px 0;color:#6b5b69">{escape(label)}</td>'
-        f'<td style="padding:6px 0;font-weight:600">{escape(value)}</td></tr>'
+        f'<tr><td style="padding:7px 14px 7px 0;font-family:{FONT};font-size:14px;'
+        f'line-height:1.4;color:{MUTED};white-space:nowrap">{escape(label)}</td>'
+        f'<td style="padding:7px 0;font-family:{FONT};font-size:14px;line-height:1.4;'
+        f'font-weight:600;color:{TEXT};word-break:break-all">{escape(value)}</td></tr>'
         for label, value in details
     )
-    items = "".join(f'<li style="margin:4px 0">{escape(line)}</li>' for line in included)
-    html = (
-        '<!doctype html><html><body style="margin:0;padding:24px;background:#faf6f8;'
-        'font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#2b1d2a">'
-        '<div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:16px;'
-        'padding:28px">'
-        f'<p style="margin:0 0 16px">{escape(greeting)}</p>'
-        f'<p style="margin:0 0 20px;font-size:18px;font-weight:700">'
-        f"Thanks for getting {escape(receipt.plan_name)}. It's active now.</p>"
-        f'<table style="border-collapse:collapse;font-size:14px;margin:0 0 20px">{rows}</table>'
-        '<p style="margin:0 0 6px;font-weight:600">What\'s included</p>'
-        f'<ul style="margin:0 0 20px;padding-left:20px;font-size:14px">{items}</ul>'
-        f'<p style="margin:0 0 12px;font-size:14px;color:#4a3a48">{escape(renewal)}</p>'
-        f'<p style="margin:0 0 24px;font-size:14px;color:#4a3a48">{escape(help_line)}</p>'
-        '<p style="margin:0;font-size:12px;color:#6b5b69">Campus Crush, by SixSevnSocials<br>'
-        "This is an automatic message; replies aren't read.</p>"
-        "</div></body></html>"
+    items = "".join(
+        f'<li style="margin:0 0 6px;font-family:{FONT};font-size:14px;line-height:1.5;'
+        f'color:{TEXT}">{escape(line)}</li>'
+        for line in included
+    )
+    body = (
+        paragraph(greeting)
+        + heading(f"Thanks for getting {receipt.plan_name}. It's active now.")
+        + f'<table role="presentation" cellpadding="0" cellspacing="0" border="0" '
+        f'style="width:100%;border-collapse:collapse;margin:0 0 20px;border-top:1px solid {LINE};'
+        f'border-bottom:1px solid {LINE}">{rows}</table>'
+        + f'<p style="margin:0 0 8px;font-family:{FONT};font-size:14px;font-weight:700;'
+        f'color:{TEXT}">What&#39;s included</p>'
+        + f'<ul style="margin:0 0 20px;padding-left:20px">{items}</ul>'
+        + paragraph(renewal, muted=True, size=13)
+        + paragraph(help_line, muted=True, size=13)
+    )
+    html = document(
+        title=f"Your {receipt.plan_name} is active",
+        preheader=f"{amount} paid. Active until {_when(receipt.valid_until)}.",
+        body=body,
     )
     return OutgoingEmail(
         to=receipt.to,

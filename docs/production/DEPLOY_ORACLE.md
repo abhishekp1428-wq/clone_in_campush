@@ -68,7 +68,12 @@ not a deployment problem, and the Plan screen already says so.
 A new SES account is in the sandbox, where it can only send to addresses you
 have individually verified. Every student's sign-in code would be rejected and
 the app would look broken for no visible reason. Request production access for
-the `ap-south-1` region; approval can take 24 hours.
+the `ap-south-1` region; approval can take 24 hours. **Granted for this account
+on 13 Nov 2026** (case 179395882900491), so this is only for a fresh account.
+
+To check an account either way, try sending to an address that is *not* verified
+in SES: the sandbox refuses it with `MessageRejected - Email address is not
+verified`, and a live account accepts it.
 
 SES also needs DNS records on the domain you send from: three DKIM records
 and a DMARC record on `campuscrush.cc`, added at GoDaddy (step 7c).
@@ -783,11 +788,27 @@ scp frontend/android/app/build/outputs/apk/release/app-release.apk \
     ubuntu@campuscrush.cc:/opt/campus-crush/deploy/downloads/campus-crush.apk
 ```
 
+Then publish its checksum beside it, so anyone can check the file they
+downloaded is the file you built:
+
+```bash
+ssh ubuntu@campuscrush.cc   'cd /opt/campus-crush/deploy/downloads && sha256sum campus-crush.apk > campus-crush.apk.sha256'
+```
+
 Nothing needs restarting. Check it from your computer:
 
 ```bash
 curl -sI https://campuscrush.cc/downloads/campus-crush.apk | grep -i content-type
 # content-type: application/vnd.android.package-archive
+```
+
+The signing certificate's own fingerprint never changes between releases, which
+is what actually proves an app is yours (Android refuses an update signed with
+any other key). Help states it, from `frontend/src/config/app.ts`. Read it from
+a built APK with:
+
+```bash
+apksigner verify --print-certs app-release.apk | grep "SHA-256 digest"
 ```
 
 Once it answers, Android phones see **Get the Android app** on the landing page;
@@ -799,6 +820,29 @@ for an app from outside the Play Store, and the page says so under the link.
 `frontend/android/app/build.gradle`, build, and copy it over the same file.
 Android installs it over the old app because the key matches and the version
 is higher.
+
+### Turning the content security policy on
+
+`deploy/Caddyfile` sends the policy as **Content-Security-Policy-Report-Only**.
+It names every outside service the app uses, and blocking one by mistake breaks
+that feature with nothing in the logs to say why. Two of them cannot be tried
+from a browser on a laptop: the live check (Amazon Rekognition over a WebSocket,
+plus a face model from a CDN) needs a camera on a real phone, and Razorpay
+Checkout needs live keys.
+
+So prove it first, then enforce it:
+
+1. On a phone with the app installed, sign up as a new student (the live check
+   and a photo upload), and buy a plan once live keys are in.
+2. With the phone connected by USB, open `chrome://inspect` on a computer and
+   read that WebView's console. Every line beginning *"[Report Only] Refused
+   to…"* names something the policy would have blocked.
+3. Add whatever it names to the matching directive, or decide it isn't needed.
+4. When a full sign-up and a payment produce no such line, rename the header to
+   `Content-Security-Policy` and restart Caddy.
+
+Leave it in Report-Only rather than enforcing it untested: an unproven policy is
+worse than none, because it fails in the one place nobody is watching.
 
 ## 16. Routine operations **(shell)**
 

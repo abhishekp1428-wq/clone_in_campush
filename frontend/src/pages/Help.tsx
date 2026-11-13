@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { DocSection, DocumentPage, Faq } from "@/components/layout/DocumentPage";
+import { APK_CERTIFICATE_SHA256 } from "@/config/app";
 import { COLLEGE_EMAIL_DOMAIN, COLLEGE_NAME } from "@/config/campus";
 import { PLANS } from "@/config/plans";
 
@@ -23,9 +24,10 @@ export default function Help() {
         </Faq>
         <Faq q="Can I use Campus Crush in a browser?">
           <p>
-            No. It only runs as an app on your phone, and that's where you join and log in. On Android,
-            download it or install the web app. On iPhone, open the site in Safari and add it to your
-            home screen.
+            Not in a browser tab. Campus Crush runs as an app on your phone, and that's where you
+            join and log in. On Android, download it, or add this site to your home screen and your
+            phone installs it as an app. On iPhone, open the site in Safari and add it to your home
+            screen the same way.
           </p>
         </Faq>
         <Faq q="Is the Android app safe to install?">
@@ -38,6 +40,12 @@ export default function Help() {
             The only permission it asks for is your camera, for the live check and your photos. It
             can't see your contacts, location, messages or files, and nothing about you is included in
             a phone backup.
+          </p>
+          <p>
+            Every genuine Campus Crush app is signed with the same key, and Android checks that
+            signature on every update: an app signed with any other key cannot install over it. Its
+            fingerprint, if you ever want to check a file yourself, is{" "}
+            <code className="break-all text-[0.95em] font-semibold">{APK_CERTIFICATE_SHA256}</code>.
           </p>
         </Faq>
         <Faq q="Why is there no password?">

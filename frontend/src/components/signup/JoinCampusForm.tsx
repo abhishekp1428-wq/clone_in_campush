@@ -108,10 +108,14 @@ export function JoinCampusForm({
         </button>
         <p className="mt-2 text-center text-[0.77rem] leading-relaxed text-muted-foreground">
           By continuing, you agree to our{" "}
-          <Link to={ROUTES.guidelines} className="underline underline-offset-2 hover:text-foreground">
-            Community guidelines
+          <Link to={ROUTES.terms} className="underline underline-offset-2 hover:text-foreground">
+            Terms of use
           </Link>{" "}
           and{" "}
+          <Link to={ROUTES.guidelines} className="underline underline-offset-2 hover:text-foreground">
+            Community guidelines
+          </Link>
+          , and to our{" "}
           <Link to={ROUTES.privacy} className="underline underline-offset-2 hover:text-foreground">
             Privacy notice
           </Link>

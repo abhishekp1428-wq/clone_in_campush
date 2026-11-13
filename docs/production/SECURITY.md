@@ -55,6 +55,7 @@ Tests: `backend/tests/payments/` (53 tests).
 | Notifications | Never name who liked you or who joined |
 | Confessions | Anonymous |
 | Logs | No emails, message text, card details or secrets |
+| Honest wording | The privacy notice no longer says only two people can read a Duo: it states plainly that Campus Crush holds the keys, that a moderator can open a reported message, and that every such look is logged *(corrected 13 Nov 2026)* |
 | Deleting an account | Settings → Delete account (type DELETE). Photos leave storage first (if that fails, nothing is deleted); then the account and everything in it, and every session on every device. Payment records stay without the person (accounting law). The email can't re-join for 30 days (only a keyed one-way scramble is kept), so delete-and-rejoin can't farm Free swaps or invite bonuses *(new today)* |
 | Legal pages | Privacy, Terms of use, Cancellation and refunds, Contact (with the Grievance Officer), public on the website and in the app *(new today)* |
 
@@ -65,6 +66,10 @@ Tests: `backend/tests/payments/` (53 tests).
 | Only the web is open | The firewall admits SSH, HTTP and HTTPS only; the database and cache aren't reachable from outside |
 | SSH | Key only; passwords switched off |
 | HTTPS | Automatic Let's Encrypt certificates, HSTS on every page |
+| Browser hardening | `Permissions-Policy` (camera only, in our own page; no microphone or location), `Cross-Origin-Opener-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, and no `Server` header naming the software *(added 13 Nov 2026)* |
+| Content Security Policy | Sent as **Report-Only** until a real sign-up and a real payment prove it: the page carries no inline script (the browser check is its own file), so the enforcing version needs no `unsafe-inline` for script. Turning it on is one renamed header: DEPLOY_ORACLE.md, "Turning the content security policy on" |
+| A missing file is a 404 | `/.env`, `/.git/config` and the like answered 200 with the app's own page, which every scanner reports and search engines index. Anything with a file extension, or under a dotted folder, is now served or refused as a file *(fixed 13 Nov 2026)* |
+| Stale pages after a deploy | HTML is `no-cache`, so a browser never reuses a page that asks for asset names a deploy has removed. Hashed assets stay immutable; fonts and icons are cached a day *(fixed 13 Nov 2026)* |
 | Secrets | Only in `deploy/.env` (mode 600) on the server, never in git |
 | Updates | Ubuntu installs security updates automatically |
 | Dependencies | 0 known vulnerabilities in the app's packages; the server's were patched today (Pillow, pyasn1, certifi, dnspython) |
@@ -75,6 +80,6 @@ Tests: `backend/tests/payments/` (53 tests).
 1. **Backups are on the server's own disk only.** If that disk fails, they go with it. Set `BACKUP_BUCKET` (an S3 bucket) or an Oracle boot-volume backup policy.
 2. **Live payments.** Until Razorpay KYC and live keys, only `PAYMENT_TESTERS` can buy. Then set the live keys, `APP_ENV=production`, and the Live-mode webhook.
 3. **Legal pages: details from your team.** The pages are live with what we have (`frontend/src/config/legal.ts` holds the facts in one place). Still to add: the Grievance Officer's **name** (the IT Rules require it), the business's **registered address** (Razorpay's live activation checks the Contact page for it), the legal form of SixSevnSocials, and the city whose courts handle disputes.
-4. **SES production access** (AWS case 179395882900491): until approved, sign-in codes and receipts reach only verified addresses.
+4. ~~**SES production access**~~ — granted 13 Nov 2026 (AWS case 179395882900491). Sign-in codes and receipts now reach any address. Watch the SES **Reputation metrics** page: AWS pauses an account whose bounce rate passes 5% or complaints pass 0.1%, and account-level suppression is on to keep bounces from repeating.
 5. **Phone push notifications** need a Firebase project and a new APK; notifications are in-app until then.
 6. **AWS root account:** keep MFA on, and use it only for account settings.

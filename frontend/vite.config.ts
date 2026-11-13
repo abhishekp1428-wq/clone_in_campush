@@ -1,6 +1,89 @@
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { fileURLToPath, URL } from "node:url";
 import react from "@vitejs/plugin-react";
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
+import PAGES from "./src/config/pages.json" with { type: "json" };
+
+const SITE = "https://campuscrush.cc";
+
+const escapeHtml = (value: string) =>
+  value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+
+/**
+ * After the build, writes one real HTML file per public page.
+ *
+ * The app draws every page in the browser, so the single file Vite emits
+ * carries the landing page's title whatever address was asked for, and no text
+ * at all until JavaScript runs. That is fine for a student, who has a browser,
+ * and wrong for everything else that reads a page: a search engine that doesn't
+ * run scripts, a link preview in a chat app, and the people at Razorpay
+ * checking that the refund policy and contact details are published.
+ *
+ * Each page in src/config/pages.json gets its own file, with its own title,
+ * description, canonical address and preview tags, plus a `noscript` summary.
+ * The app itself is untouched: the same scripts load, React draws over the
+ * summary, and src/lib/pageMeta.ts keeps the tags right as pages change without
+ * a reload.
+ *
+ * This lives in the config rather than a script of its own because the server
+ * deploys from a sparse clone that leaves `frontend/scripts/` out: a build step
+ * there would have gone missing at the next deploy.
+ */
+function prerenderPublicPages(): Plugin {
+  return {
+    name: "campus-crush-prerender",
+    apply: "build",
+    async closeBundle() {
+      const dist = fileURLToPath(new URL("./dist", import.meta.url));
+      const template = await readFile(join(dist, "index.html"), "utf8");
+      const root = '<div id="root"></div>';
+      if (!template.includes(root)) {
+        throw new Error("index.html has no empty #root to write the summary into");
+      }
+
+      const setMeta = (html: string, attribute: string, name: string, value: string) => {
+        const pattern = new RegExp(`(<meta\\s+${attribute}="${name}"\\s+content=")[^"]*(")`, "i");
+        if (!pattern.test(html)) {
+          throw new Error(`index.html has no ${attribute}="${name}" meta tag to replace`);
+        }
+        return html.replace(pattern, `$1${escapeHtml(value)}$2`);
+      };
+
+      for (const page of PAGES) {
+        const url = `${SITE}${page.path}`;
+        let html = template.replace(
+          /<title>[^<]*<\/title>/i,
+          `<title>${escapeHtml(page.title)}</title>`,
+        );
+        html = setMeta(html, "name", "description", page.description);
+        html = setMeta(html, "property", "og:title", page.title);
+        html = setMeta(html, "property", "og:description", page.description);
+        html = setMeta(html, "property", "og:url", url);
+        // Each of these is a page in its own right, so each points at itself.
+        html = html.replace("</head>", `  <link rel="canonical" href="${url}" />\n  </head>`);
+        // Read by anything that doesn't run the app, replaced the moment it does.
+        html = html.replace(
+          root,
+          `<div id="root"><noscript><h1>${escapeHtml(page.title)}</h1>` +
+            `<p>${escapeHtml(page.summary)}</p>` +
+            "<p>Campus Crush needs JavaScript. Turn it on, or open " +
+            `<a href="${SITE}">campuscrush.cc</a> in another browser.</p></noscript></div>`,
+        );
+
+        const file =
+          page.path === "/" ? join(dist, "index.html") : join(dist, page.path, "index.html");
+        await mkdir(dirname(file), { recursive: true });
+        await writeFile(file, html, "utf8");
+      }
+      this.info(`prerendered ${PAGES.length} public pages`);
+    },
+  };
+}
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
@@ -16,7 +99,7 @@ export default defineConfig(({ mode }) => {
   };
 
   return {
-    plugins: [react()],
+    plugins: [react(), prerenderPublicPages()],
     resolve: {
       alias: {
         "@": fileURLToPath(new URL("./src", import.meta.url)),

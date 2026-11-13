@@ -82,32 +82,102 @@
 		file_server
 	}
 
+	# Where to report a security problem (RFC 9116). Answered here rather than
+	# shipped as a file: Vite does not copy a dotted folder out of public/, so a
+	# file would have gone missing at the next build without anyone noticing.
+	handle /.well-known/security.txt {
+		header Content-Type "text/plain; charset=utf-8"
+		respond `Contact: mailto:officialsixsevnsocials@gmail.com
+Expires: 2027-11-13T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://campuscrush.cc/.well-known/security.txt
+Policy: https://campuscrush.cc/terms
+
+# Tell us before you tell anyone else, and give us a reasonable time to fix it.
+# We will not pursue anyone who reports a problem in good faith and does not
+# access, change or keep other people's data.
+`
+	}
+
 	# Everything else is the web app's own files, built by the `web` service in
 	# docker-compose.prod.yml. The app routes in the browser, so a path that is
-	# not a file is still index.html — without try_files, every deep link and
+	# not a file is still index.html — without that fallback, every deep link and
 	# every reload away from "/" would be a 404.
 	handle {
 		root * /srv/web
 
 		# The API sets these on its own responses (app/core/middleware.py).
 		# These cover the HTML and assets Caddy serves, which it never sees.
-		# Deliberately no Content-Security-Policy: a correct one has to allow
-		# the liveness camera component, Google Identity, the photo bucket and
-		# framer-motion's inline styles, and a wrong one breaks sign-up in a
-		# way that only shows on a real phone.
 		header {
 			X-Content-Type-Options nosniff
 			X-Frame-Options DENY
 			Referrer-Policy strict-origin-when-cross-origin
 			Strict-Transport-Security "max-age=31536000; includeSubDomains"
+			# The camera is the live check, in our own page. Nothing here needs a
+			# microphone or a location, and saying so stops an embedded page
+			# asking for one in Campus Crush's name.
+			Permissions-Policy "camera=(self), microphone=(), geolocation=(), browsing-topics=()"
+			# Google sign-in opens a popup and talks back to it, so popups keep
+			# their opener; everything else is cut off from this page.
+			Cross-Origin-Opener-Policy same-origin-allow-popups
+			# Which server software this is helps nobody but someone looking for
+			# a version to attack.
+			-Server
 		}
-		# Vite fingerprints these filenames, so they are safe to keep forever.
-		# index.html is not listed: one cached past a deploy would ask for
-		# asset names that no longer exist.
-		header /assets/* Cache-Control "public, max-age=31536000, immutable"
 
-		try_files {path} /index.html
-		file_server
+		# **Report-Only on purpose.** This policy names every outside service the
+		# app uses, and getting one wrong blocks it. Two of them are the live
+		# check (Amazon Rekognition over a WebSocket, plus a face model fetched
+		# from a CDN) and Razorpay Checkout, neither of which can be exercised
+		# from a browser on a laptop: the first needs a camera on a real phone,
+		# the second needs live keys. Report-Only never blocks anything and logs
+		# each violation to the browser console, so the policy can be proved
+		# against a real sign-up and a real payment first. Turn it on by renaming
+		# this one header to Content-Security-Policy, and nothing else.
+		#
+		# script-src carries no 'unsafe-inline': the page has no inline script
+		# (the browser check is /legacy-check.js), which is what makes the
+		# policy worth having. 'wasm-unsafe-eval' is the live check's face model.
+		# There is no upgrade-insecure-requests: it is ignored in Report-Only, and
+		# the site is HTTPS with HSTS, which already forbids the plain-text kind.
+		# style-src keeps 'unsafe-inline' because framer-motion animates by
+		# writing styles onto elements, which is far less dangerous than script.
+		header Content-Security-Policy-Report-Only "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'wasm-unsafe-eval' https://checkout.razorpay.com https://accounts.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.amazonaws.com; media-src 'self' blob:; font-src 'self'; worker-src 'self' blob:; connect-src 'self' https://*.amazonaws.com wss://*.amazonaws.com https://*.razorpay.com https://storage.googleapis.com https://cdn.jsdelivr.net; frame-src https://checkout.razorpay.com https://api.razorpay.com https://accounts.google.com"
+
+		# Vite fingerprints these filenames, so they are safe to keep forever.
+		@immutable path /assets/*
+		header @immutable Cache-Control "public, max-age=31536000, immutable"
+
+		# Everything else with a file extension (the fonts, the icons, the link
+		# preview) keeps its name across deploys, so it is cached for a day
+		# rather than forever.
+		@static {
+			not path /assets/*
+			path_regexp \.[A-Za-z0-9]{1,8}$
+		}
+		header @static Cache-Control "public, max-age=86400"
+
+		# A page, on the other hand, must be checked every time. One cached past
+		# a deploy asks for asset names that no longer exist, and the app opens
+		# to a blank screen that nothing on the server can explain.
+		@page not path_regexp \.[A-Za-z0-9]{1,8}$
+		header @page Cache-Control "no-cache"
+
+		# A missing file is a missing file. Without this, /.env and /.git/config
+		# answered 200 with the app's own page: nothing was exposed, but every
+		# security scanner reports it, and a search engine will index the lot.
+		@file path_regexp \.[A-Za-z0-9]{1,8}$|/\.
+		handle @file {
+			file_server
+		}
+		handle {
+			# The public pages are written as real files by the build
+			# (frontend/scripts/prerender.mjs), each with its own title and text;
+			# {path}/index.html finds them. Anything else is an app screen, drawn
+			# in the browser from index.html.
+			try_files {path} {path}/index.html /index.html
+			file_server
+		}
 	}
 
 	log {

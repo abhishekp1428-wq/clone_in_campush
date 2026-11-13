@@ -29,9 +29,11 @@ export default function Privacy() {
           isn't told. When a moderator decides on a report, that decision and its reason are kept.
         </p>
         <p>
-          Your Duo conversations are kept on the server too, encrypted, and only the two of you
-          can read them. A moderator sees a message only if one of you reports it. Once a Duo ends,
-          neither of you can open it again.
+          Your Duo conversations are kept on the server too, stored encrypted, and in the app only
+          you and the other person can read them. To be straight with you, that is not end-to-end
+          encryption: Campus Crush holds the keys. In practice that means a moderator can open a
+          message, and only when one of you reports it. Every time one does, it is recorded against
+          their name in a log we keep. Once a Duo ends, neither of you can open it again.
         </p>
         <p>
           Your activity answers are kept on the server, encrypted. The other person sees an answer
