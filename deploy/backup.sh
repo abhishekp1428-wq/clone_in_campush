@@ -29,6 +29,12 @@ DEPLOY_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 ENV_FILE="$DEPLOY_DIR/.env"
 COMPOSE_FILE="$DEPLOY_DIR/docker-compose.prod.yml"
 BACKUP_DIR="${BACKUP_DIR:-$DEPLOY_DIR/backups}"
+# The AWS CLI, as a container, so nothing has to be installed on the host.
+# From AWS's own registry rather than Docker Hub, whose anonymous pull limit
+# would make a nightly job fail at random, and pinned, because the one job
+# that must not surprise anyone is the backup. Bump it deliberately:
+#   docker run --rm public.ecr.aws/aws-cli/aws-cli:latest --version
+AWS_CLI_IMAGE="${AWS_CLI_IMAGE:-public.ecr.aws/aws-cli/aws-cli:2.40.2}"
 KEEP_DAYS="${KEEP_DAYS:-14}"
 
 if [ ! -f "$ENV_FILE" ]; then
@@ -91,7 +97,9 @@ echo "[*] Wrote $final ($size bytes)"
 BACKUP_BUCKET="$(env_value BACKUP_BUCKET)"
 if [ -n "$BACKUP_BUCKET" ]; then
   # The bucket's own keys if the store is a separate S3-compatible one; otherwise
-  # the AWS credentials the API already uses.
+  # the AWS credentials the API already uses. Those keys may write a backup and
+  # nothing else: the IAM policy grants PutObject and no delete, so a break-in
+  # on this server cannot erase what is already offsite.
   endpoint="$(env_value MEDIA_S3_ENDPOINT_URL)"
   key_id="$(env_value MEDIA_ACCESS_KEY_ID)"
   secret="$(env_value MEDIA_SECRET_ACCESS_KEY)"
@@ -100,7 +108,7 @@ if [ -n "$BACKUP_BUCKET" ]; then
   region="$(env_value MEDIA_REGION)"
   echo "[*] Uploading to s3://$BACKUP_BUCKET/postgres/"
   # Through the environment, so neither key appears in the process list.
-  AWS_ACCESS_KEY_ID="$key_id" AWS_SECRET_ACCESS_KEY="$secret" AWS_DEFAULT_REGION="${region:-auto}"     docker run --rm     -v "$BACKUP_DIR:/backup:ro"     -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION     amazon/aws-cli:2     s3 cp "/backup/$(basename "$final")"     "s3://$BACKUP_BUCKET/postgres/$(basename "$final")"     ${endpoint:+--endpoint-url "$endpoint"}
+  AWS_ACCESS_KEY_ID="$key_id" AWS_SECRET_ACCESS_KEY="$secret" AWS_DEFAULT_REGION="${region:-auto}"     docker run --rm     -v "$BACKUP_DIR:/backup:ro"     -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION     "$AWS_CLI_IMAGE"     s3 cp "/backup/$(basename "$final")"     "s3://$BACKUP_BUCKET/postgres/$(basename "$final")"     ${endpoint:+--endpoint-url "$endpoint"}
 else
   echo "[-] BACKUP_BUCKET not set: this backup exists only on this disk."
 fi
