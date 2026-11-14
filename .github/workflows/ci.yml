@@ -140,6 +140,15 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # The tests above run in jsdom against source, and the browser tests run
+      # against the dev server, which doesn't bundle — so neither has ever
+      # loaded what the bundler emits. A chunking rule once left two chunks
+      # importing each other and broke sign-up for everyone while CI stayed
+      # green.
+      - name: Lazy chunks load in a browser
+        run: |
+          npx playwright install chromium --with-deps
+          npm run check:bundle
 
   # Browser tests against the real API, database, Valkey, email (the outbox) and photos (RustFS).
   e2e:

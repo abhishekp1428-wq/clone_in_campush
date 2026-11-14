@@ -111,18 +111,23 @@ export default defineConfig(({ mode }) => {
       rolldownOptions: {
         output: {
           // Long-lived vendor chunks stay cached across app releases.
+          //
+          // There is deliberately NO group for AWS's Face Liveness component and
+          // its face-detection runtime (@aws-amplify, @aws-sdk, @smithy,
+          // @tensorflow…). One existed, and it broke the sign-up camera check
+          // for everyone: the group moved those packages into a `liveness`
+          // chunk, but their own CommonJS dependencies — `long`, which
+          // TensorFlow calls at module scope — did not match its test and
+          // stayed behind in the lazy chunk that imports it. The two chunks
+          // then imported each other, so `long`'s wrapper was still
+          // uninitialized while the liveness chunk was evaluating, and the
+          // import died with "u is not a function" before the camera ever
+          // opened. The group bought nothing anyway: with it gone the first
+          // page load is the same four chunks and the same 191,774 bytes,
+          // because the lazy `import()` in CameraStep already keeps all of it
+          // off the landing page. Measure before adding it back.
           codeSplitting: {
             groups: [
-              {
-                // AWS's Face Liveness component and its face-detection runtime:
-                // only the sign-up camera step loads them (see CameraStep).
-                name: "liveness",
-                test: /node_modules[\\/](@aws-amplify|aws-amplify|@aws-sdk|@aws-crypto|@smithy|@tensorflow|@mediapipe)[\\/]/,
-                priority: 30,
-                // Don't pull helpers they share with the app (tslib, uuid…) in here:
-                // that would make every page depend on this chunk.
-                includeDependenciesRecursively: false,
-              },
               {
                 name: "react",
                 test: /node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom|@remix-run)[\\/]/,
