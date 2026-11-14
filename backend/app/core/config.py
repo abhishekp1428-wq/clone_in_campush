@@ -216,8 +216,9 @@ class Settings(BaseSettings):
     razorpay_simulate_local: bool = True
     # While a deployed server runs on Razorpay *test* keys (staging), only these
     # accounts may check out. Anyone else could "pay" with Razorpay's public test
-    # cards and be given a plan for nothing. Comma-separated emails; live keys
-    # (production) open checkout to everyone and ignore this.
+    # cards and be given a plan for nothing. Comma-separated addresses, or whole
+    # domains written as "@mitsgwl.ac.in"; live keys (production) open checkout
+    # to everyone and ignore this.
     payment_testers: Annotated[list[str], NoDecode] = Field(default_factory=list)
     # Approve a submitted ID card without an operator. Off by default, so a
     # deployment never answers its own checks by accident; local development
@@ -474,12 +475,23 @@ class Settings(BaseSettings):
 
     def checkout_open_to(self, email: str) -> bool:
         """Whether `email` may start a payment: everyone on live keys or locally,
-        only ``payment_testers`` on a deployed server's test keys."""
+        only ``payment_testers`` on a deployed server's test keys.
+
+        An entry beginning with ``@`` is a whole domain — ``@mitsgwl.ac.in``
+        means every student who can sign in at all, which during a closed pilot
+        is the pilot. It saves typing sixty addresses and re-editing the file
+        each time somebody joins, and it costs nothing once the keys are live,
+        because the list stops being read at all.
+        """
         if self.app_env in (AppEnv.LOCAL, AppEnv.TEST) or self.razorpay_key_id.startswith(
             "rzp_live_"
         ):
             return True
-        return email.strip().lower() in self.payment_testers
+        address = email.strip().lower()
+        if address in self.payment_testers:
+            return True
+        _, at, domain = address.rpartition("@")
+        return bool(at) and f"@{domain}" in self.payment_testers
 
     @property
     def effective_session_cookie_secure(self) -> bool:

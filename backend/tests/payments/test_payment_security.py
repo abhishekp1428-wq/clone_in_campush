@@ -50,6 +50,34 @@ def test_test_keys_open_checkout_only_to_testers() -> None:
     assert not staging.checkout_open_to("student@college.edu")
 
 
+def test_a_whole_campus_can_be_listed_at_once() -> None:
+    """Typing sixty addresses by hand, and editing the file again whenever
+    somebody joins, is how a pilot ends up with the list switched off instead.
+    A domain says what is meant: everyone who can sign in at all."""
+    staging = _settings(
+        app_env=AppEnv.STAGING,
+        razorpay_key_id="rzp_test_abc",
+        payment_testers=["@mitsgwl.ac.in"],
+    )
+    assert staging.checkout_open_to("Rahul@MitsGwl.ac.in ")
+    assert not staging.checkout_open_to("someone@gmail.com")
+    # A near miss is a different domain, not a prefix of this one.
+    assert not staging.checkout_open_to("someone@evil-mitsgwl.ac.in")
+    assert not staging.checkout_open_to("someone@sub.mitsgwl.ac.in")
+    assert not staging.checkout_open_to("mitsgwl.ac.in")
+
+
+def test_a_domain_and_single_addresses_live_side_by_side() -> None:
+    staging = _settings(
+        app_env=AppEnv.STAGING,
+        razorpay_key_id="rzp_test_abc",
+        payment_testers=["@mitsgwl.ac.in", "reviewer@sixsevnsocials.com"],
+    )
+    assert staging.checkout_open_to("rahul@mitsgwl.ac.in")
+    assert staging.checkout_open_to("reviewer@sixsevnsocials.com")
+    assert not staging.checkout_open_to("other@sixsevnsocials.com")
+
+
 def test_live_keys_and_local_development_are_open_to_everyone() -> None:
     live = _settings(app_env=AppEnv.PRODUCTION, razorpay_key_id="rzp_live_abc", payment_testers=[])
     local = _settings(app_env=AppEnv.LOCAL, razorpay_key_id="rzp_test_abc", payment_testers=[])
