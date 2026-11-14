@@ -202,13 +202,26 @@ export default function DuoChat() {
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <Photo src={partner.photo} alt="" frameClassName="h-10 w-10 shrink-0 rounded-full" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[0.95rem] font-semibold">{partner.name}</p>
-          <p className="truncate text-xs text-muted-foreground" aria-live="polite">
-            {typing ? <span className="font-medium text-success">typing…</span> : presenceLine(presence, partner.name)}
-          </p>
-        </div>
+        {/* Who you are talking to, and one tap to see who that is — the thing
+            everyone reaches for mid-conversation, and until now the only way
+            back to it was leaving the chat and hunting for it. */}
+        <button
+          type="button"
+          onClick={() => navigate(`${duoPath(duo.id)}?view=profile`, { state: CAN_GO_BACK })}
+          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-full py-0.5 pr-2 text-left transition hover:bg-card"
+        >
+          <Photo src={partner.photo} alt="" frameClassName="h-10 w-10 shrink-0 rounded-full" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[0.95rem] font-semibold">{partner.name}</span>
+            <span className="block truncate text-xs text-muted-foreground" aria-live="polite">
+              {typing ? (
+                <span className="font-medium text-success">typing…</span>
+              ) : (
+                presenceLine(presence, partner.name)
+              )}
+            </span>
+          </span>
+        </button>
         {player.playing && (
           <button
             type="button"
