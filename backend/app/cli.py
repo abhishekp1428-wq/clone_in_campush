@@ -44,6 +44,7 @@ from app.db.enums import CaseStatus, ModerationActionKind
 from app.infra import outbox
 from app.infra.email import EmailDeliveryError
 from app.infra.storage import ObjectStorage, ObjectStorageError
+from app.modules.auth import reviewer
 from app.modules.colleges import admin
 from app.modules.likes import admin as plan_admin
 from app.modules.moderation import actions as moderation
@@ -150,6 +151,29 @@ def _parser() -> argparse.ArgumentParser:
     admin_cmds.add_parser("list", help="list admin accounts")
     admin_revoke = admin_cmds.add_parser("revoke", help="disable an admin account")
     admin_revoke.add_argument("--email", required=True)
+
+    reviewer_grp = groups.add_parser(
+        "reviewer",
+        help="a standing sign-in code for one account, for a payment gateway's reviewer",
+    )
+    reviewer_cmds = reviewer_grp.add_subparsers(dest="command", required=True)
+    reviewer_grant = reviewer_cmds.add_parser(
+        "grant", help="provision the account and print its code once"
+    )
+    reviewer_grant.add_argument("--email", required=True, help="the address the code works for")
+    reviewer_grant.add_argument(
+        "--college", required=True, help="college slug the account belongs to (`colleges list`)"
+    )
+    reviewer_grant.add_argument(
+        "--operator", required=True, help="who is granting it (kept in the audit log)"
+    )
+    reviewer_grant.add_argument(
+        "--days", type=int, default=reviewer.DEFAULT_DAYS, help=f"1-{reviewer.MAX_DAYS}"
+    )
+    reviewer_grant.add_argument("--note", help="why, e.g. 'Razorpay activation review'")
+    reviewer_cmds.add_parser("list", help="every grant and its state")
+    reviewer_revoke = reviewer_cmds.add_parser("revoke", help="end access now")
+    reviewer_revoke.add_argument("--email", required=True)
     return parser
 
 
@@ -323,6 +347,53 @@ async def _admin(args: argparse.Namespace, db: AsyncSession) -> str:
     return "unknown command"
 
 
+async def _reviewer(args: argparse.Namespace, db: AsyncSession, settings: Settings) -> str:
+    secret = settings.auth_secret.get_secret_value()
+    if args.command == "grant":
+        granted = await reviewer.grant(
+            db,
+            email=args.email,
+            college_slug=args.college,
+            operator=args.operator,
+            secret=secret,
+            days=args.days,
+            note=args.note,
+        )
+        await db.commit()
+        expires = granted.access.expires_at.strftime("%d %B %Y, %H:%M UTC")
+        return "\n".join(
+            [
+                f"Reviewer access for {granted.access.email}",
+                f"  college: {granted.college.name}",
+                f"  expires: {expires}",
+                "",
+                "Give the reviewer these two things. The code is shown once and is not",
+                "stored anywhere it can be read back:",
+                f"  email: {granted.access.email}",
+                f"  code:  {granted.code}",
+                "",
+                "They enter the address on the sign-in screen and type this code when",
+                "asked. No email is sent. `reviewer revoke` ends it the moment the",
+                "review is over.",
+            ]
+        )
+    if args.command == "list":
+        grants = await reviewer.listing(db)
+        if not grants:
+            return "no reviewer access granted"
+        return "\n".join(
+            f"{g.email}  [{g.state}]  until {g.expires_at:%Y-%m-%d}  "
+            f"by {g.granted_by}  uses {g.uses}  wrong {g.failed_attempts}"
+            + (f"  — {g.note}" if g.note else "")
+            for g in grants
+        )
+    if args.command == "revoke":
+        ended = await reviewer.revoke(db, args.email)
+        await db.commit()
+        return f"revoked {args.email}" if ended else f"no active reviewer access for {args.email}"
+    return "unknown command"
+
+
 async def _email_test(args: argparse.Namespace, settings: Settings) -> str:
     from app.infra.email import OutgoingEmail, build_email_sender
 
@@ -359,6 +430,8 @@ async def main(argv: Sequence[str] | None = None) -> int:
         async with database.session() as db:
             if args.group == "admin":
                 print(await _admin(args, db))
+            elif args.group == "reviewer":
+                print(await _reviewer(args, db, settings))
             elif args.group == "plans":
                 print(await _plans(args, db))
             elif args.group == "moderation":
@@ -371,6 +444,7 @@ async def main(argv: Sequence[str] | None = None) -> int:
         admin.CollegeAdminError,
         plan_admin.PlanAdminError,
         moderation.ModerationError,
+        reviewer.ReviewerError,
         ObjectStorageError,
         EmailDeliveryError,
     ) as exc:

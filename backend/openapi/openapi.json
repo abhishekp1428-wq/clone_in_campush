@@ -838,6 +838,11 @@
             "title": "Challengeid",
             "type": "string"
           },
+          "codeSupplied": {
+            "default": false,
+            "title": "Codesupplied",
+            "type": "boolean"
+          },
           "email": {
             "title": "Email",
             "type": "string"

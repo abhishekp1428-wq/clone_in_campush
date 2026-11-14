@@ -228,9 +228,13 @@ export function OtpStep({ challenge: initialChallenge, onVerified, onChangeEmail
 
   return (
     <div className="flex flex-1 flex-col">
-      <h1 className="font-display text-3xl leading-tight">Check your inbox.</h1>
+      <h1 className="font-display text-3xl leading-tight">
+        {challenge.codeSupplied ? "Enter your code." : "Check your inbox."}
+      </h1>
       <p className="mt-2 text-sm text-muted-foreground">
-        We sent a {OTP_CODE_LENGTH}-digit code to
+        {challenge.codeSupplied
+          ? `Type the ${OTP_CODE_LENGTH}-digit code you were given for`
+          : `We sent a ${OTP_CODE_LENGTH}-digit code to`}
       </p>
       <div className="mt-0.5 flex flex-wrap items-center gap-x-2">
         <p className="break-all text-sm font-semibold text-foreground">{email}</p>
@@ -343,23 +347,32 @@ export function OtpStep({ challenge: initialChallenge, onVerified, onChangeEmail
               transition={{ duration: 0.15 }}
               className="flex flex-wrap items-center gap-x-1.5 gap-y-1"
             >
-              <span className="text-muted-foreground">Didn't get a code?</span>
-              {cooldown > 0 ? (
-                <span className="tabular-nums text-muted-foreground">
-                  Resend in {formatCountdown(cooldown)}
+              {/* Nothing was emailed for a supplied code, so there is nothing
+                  to resend and no inbox to blame. Saying so stops a reviewer
+                  pressing a button that cannot help them. */}
+              {challenge.codeSupplied ? (
+                <span className="text-muted-foreground">
+                  No email is sent for this account.
                 </span>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => void resend()}
-                  disabled={resending}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded font-semibold text-primary-ink transition hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-70"
-                >
-                  {resending && (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                <>
+                  <span className="text-muted-foreground">Didn't get a code?</span>
+                  {cooldown > 0 ? (
+                    <span className="tabular-nums text-muted-foreground">
+                      Resend in {formatCountdown(cooldown)}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => void resend()}
+                      disabled={resending}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded font-semibold text-primary-ink transition hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-70"
+                    >
+                      {resending && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
+                      {resending ? "Sending…" : "Resend code"}
+                    </button>
                   )}
-                  {resending ? "Sending…" : "Resend code"}
-                </button>
+                </>
               )}
             </motion.p>
           )}

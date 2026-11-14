@@ -9,6 +9,13 @@ export interface OtpChallenge {
   expiresAt: number;
   /** Epoch ms (device clock) from which "Resend code" works. */
   resendAvailableAt: number;
+  /**
+   * The code was given to this person directly rather than emailed, which the
+   * server does for one provisioned account: a payment gateway's reviewer, who
+   * has no college inbox to receive anything at. The screen has to say so, or
+   * they wait for mail that will never arrive and decide the app is broken.
+   */
+  codeSupplied: boolean;
 }
 
 /**

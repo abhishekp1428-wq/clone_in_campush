@@ -36,6 +36,8 @@ from app.db.enums import AuthProvider, MembershipMethod
 from app.db.models import College, OtpChallenge, User
 from app.infra.email import EmailDeliveryError, EmailSender
 from app.modules.auth.emails import sign_in_code_email
+from app.modules.auth.reviewer import active_reviewer, record_failure, reviewer_sign_in
+from app.modules.auth.reviewer import code_hash as reviewer_code_hash
 from app.modules.auth.users import find_or_create_user, link_identity, normalize_email
 from app.modules.colleges.service import record_membership, require_college
 
@@ -95,7 +97,14 @@ class OtpService:
     # --- public ------------------------------------------------------------------
     async def start(self, db: AsyncSession, raw_email: str, ip_hash: str | None) -> IssuedChallenge:
         email = normalize_email(raw_email)
-        await require_college(db, email)
+        # A provisioned reviewer account (auth.reviewer) holds a code that was
+        # handed over rather than emailed, because a payment gateway's reviewer
+        # has no college address to receive one at. Everything below is the same
+        # for them: the same limits, the same single-use challenge, the same cap
+        # on wrong guesses. Only where the code comes from differs.
+        reviewer = await active_reviewer(db, email)
+        if reviewer is None:
+            await require_college(db, email)
         await self.limiter.hit(
             self._limit("otp_start_email", self.settings.auth_otp_email_limit),
             keyed_hash(self.secret, "email", email),
@@ -120,19 +129,25 @@ class OtpService:
         challenge = OtpChallenge(
             id=challenge_id,
             email=email,
-            code_hash=self._code_hash(challenge_id, code),
+            # The reviewer's code is the standing one on their grant, so the
+            # challenge carries that hash instead of a freshly minted one.
+            code_hash=(
+                reviewer.code_hash if reviewer is not None else self._code_hash(challenge_id, code)
+            ),
             expires_at=now + timedelta(seconds=self.settings.auth_otp_ttl_seconds),
             attempts=0,
             max_attempts=self.settings.auth_otp_max_attempts,
             sends=1,
             last_sent_at=now,
             ip_hash=ip_hash,
+            reviewer_access_id=reviewer.id if reviewer is not None else None,
         )
         db.add(challenge)
         await db.flush()
-        await self._deliver(email, code)  # on failure the transaction rolls back
+        if reviewer is None:
+            await self._deliver(email, code)  # on failure the transaction rolls back
         await db.commit()
-        log.info("otp_sent", challenge_id=str(challenge_id))
+        log.info("otp_sent", challenge_id=str(challenge_id), reviewer=reviewer is not None)
         return IssuedChallenge(challenge, now + self._cooldown())
 
     async def resend(
@@ -169,12 +184,17 @@ class OtpService:
                 "Too many codes sent. Start again in a while.",
             )
         code = new_otp()
-        challenge.code_hash = self._code_hash(challenge.id, code)
+        # A reviewer's code is the standing one on their grant: there is nothing
+        # to mint and nowhere to send it. Asking again simply buys more time to
+        # type it, which is what someone who sees no email will do.
+        if challenge.reviewer_access_id is None:
+            challenge.code_hash = self._code_hash(challenge.id, code)
         challenge.sends += 1
         challenge.last_sent_at = now
         challenge.expires_at = now + timedelta(seconds=self.settings.auth_otp_ttl_seconds)
         await db.flush()
-        await self._deliver(challenge.email, code)
+        if challenge.reviewer_access_id is None:
+            await self._deliver(challenge.email, code)
         await db.commit()
         log.info("otp_resent", challenge_id=str(challenge.id))
         return IssuedChallenge(challenge, now + self._cooldown())
@@ -199,9 +219,18 @@ class OtpService:
         if challenge.attempts >= challenge.max_attempts:
             raise attempts_exhausted(self.settings.auth_otp_resend_cooldown_seconds)
 
-        if not constant_time_equals(self._code_hash(challenge.id, code), challenge.code_hash):
+        offered = (
+            reviewer_code_hash(self.secret, challenge.reviewer_access_id, code)
+            if challenge.reviewer_access_id is not None
+            else self._code_hash(challenge.id, code)
+        )
+        if not constant_time_equals(offered, challenge.code_hash):
             challenge.attempts += 1
             left = challenge.max_attempts - challenge.attempts
+            if challenge.reviewer_access_id is not None:
+                # A granted code outlives its challenge, so wrong guesses are
+                # counted against the grant as well, and enough of them end it.
+                await record_failure(db, challenge.reviewer_access_id)
             await db.commit()
             log.info("otp_wrong_code", challenge_id=str(challenge.id), attempts_left=left)
             if left <= 0:
@@ -211,6 +240,9 @@ class OtpService:
                 "That code isn't right.",
                 detail=f"{left} attempt{'s' if left != 1 else ''} left.",
             )
+
+        if challenge.reviewer_access_id is not None:
+            return await self._reviewer_signed_in(db, challenge, now, ip_hash)
 
         # The domain may have been deactivated since the code was sent.
         match = await require_college(db, challenge.email)
@@ -237,3 +269,40 @@ class OtpService:
         return VerifiedSignIn(
             user=user, is_new_user=created, challenge=challenge, college=match.college
         )
+
+    async def _reviewer_signed_in(
+        self,
+        db: AsyncSession,
+        challenge: OtpChallenge,
+        now: datetime,
+        ip_hash: str | None,
+    ) -> VerifiedSignIn:
+        """The code was right and belongs to a reviewer grant.
+
+        The grant is read again here rather than trusted from when the code was
+        issued, so revoking one takes effect immediately — even against a code
+        already on a reviewer's screen. There is no college check and no
+        membership to record: the account was given both when it was
+        provisioned, by an operator who is named in the audit log.
+        """
+        assert challenge.reviewer_access_id is not None
+        found = await reviewer_sign_in(db, challenge.reviewer_access_id)
+        if found is None:
+            raise code_expired()
+        access, user, college = found
+        challenge.consumed_at = now
+        access.last_used_at = now
+        access.uses += 1
+        access.failed_attempts = 0  # the right code clears the guessing count
+        user.last_login_at = now
+        record_audit(
+            db,
+            "auth.signed_in",
+            actor_user_id=user.id,
+            target_type="user",
+            target_id=user.id,
+            ip_hash=ip_hash,
+            details={"method": "reviewer_code", "new_user": False, "granted_by": access.granted_by},
+        )
+        log.info("reviewer_signed_in", access_id=str(access.id))
+        return VerifiedSignIn(user=user, is_new_user=False, challenge=challenge, college=college)

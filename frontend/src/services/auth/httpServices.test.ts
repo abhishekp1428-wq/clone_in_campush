@@ -41,7 +41,23 @@ describe("HttpOtpService", () => {
       email: "a@mitsgwl.ac.in",
       expiresAt: 1_000_000 + 600_000,
       resendAvailableAt: 1_000_000 + 30_000,
+      // Absent from the response for every ordinary sign-in, which is all of them.
+      codeSupplied: false,
     });
+  });
+
+  it("carries the server's word that a code was given rather than emailed", async () => {
+    // True only for a provisioned reviewer account; the screen then stops
+    // telling them to check an inbox they have no way to read.
+    vi.useFakeTimers({ now: 1_000_000, toFake: ["Date"] });
+    stubApi({
+      "POST /v1/auth/email/start": () =>
+        jsonResponse(200, { ...challengeDto, codeSupplied: true }),
+    });
+
+    const challenge = await new HttpOtpService().start("review@example.com");
+
+    expect(challenge.codeSupplied).toBe(true);
   });
 
   it("resends and verifies against the right endpoints", async () => {

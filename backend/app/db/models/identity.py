@@ -116,7 +116,63 @@ class OtpChallenge(Base):
     consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     invalidated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ip_hash: Mapped[str | None] = mapped_column(String(64))
+    # Set only for the standing code of a provisioned reviewer account, which is
+    # given out rather than emailed. It marks the challenge so verification
+    # knows not to look the address up as a college one, and so a sign-in with
+    # it is recorded as what it was.
+    reviewer_access_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("reviewer_access.id", ondelete="SET NULL")
+    )
     created_at: Mapped[datetime] = created_at_column()
+
+
+class ReviewerAccess(Base):
+    """A standing sign-in code for one provisioned account, for a payment
+    gateway's reviewer.
+
+    Razorpay has to see the checkout flow before it will enable live payments,
+    and sign-in here is a code emailed to a college address — which a reviewer
+    has no way to receive. This gives exactly one named account a code that is
+    handed over instead of sent, and nothing else: it is not a second way in for
+    anybody else, and no code works for any other address.
+
+    What makes it safe to exist at all is that every row is deliberate. One has
+    to be created by an operator at the server's command line, it names the one
+    account it belongs to, it stops working on a date decided when it is made,
+    it can be revoked in a second, and the code itself is kept only as an HMAC —
+    the plain code is shown once, at the moment it is created, and is then
+    unrecoverable from the database or from this server.
+    """
+
+    __tablename__ = "reviewer_access"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        unique=True,
+        nullable=False,
+    )
+    # The address the code is accepted for. Held here as well as on the user so
+    # that a sign-in attempt is one indexed lookup, before anything else runs.
+    email: Mapped[str] = mapped_column(String(320), unique=True, nullable=False, index=True)
+    code_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Which operator granted it, kept so the audit trail names a person.
+    granted_by: Mapped[str] = mapped_column(String(320), nullable=False)
+    note: Mapped[str | None] = mapped_column(String(200))
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    uses: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0, server_default="0")
+    # Wrong guesses against this grant, for its whole life rather than per
+    # challenge. The per-challenge cap alone leaves a code that stands still for
+    # a fortnight open to roughly 34,000 attempts at a six-digit number; this
+    # ends it after a couple of dozen, and an operator grants a fresh one.
+    failed_attempts: Mapped[int] = mapped_column(
+        SmallInteger, nullable=False, default=0, server_default="0"
+    )
+    created_at: Mapped[datetime] = created_at_column()
+    updated_at: Mapped[datetime] = updated_at_column()
 
 
 class UserSession(Base):

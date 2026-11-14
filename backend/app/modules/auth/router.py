@@ -74,6 +74,7 @@ def _challenge_response(issued: IssuedChallenge) -> ChallengeResponse:
         resend_available_at=issued.resend_available_at,
         expires_in_seconds=max(0, math.ceil((issued.challenge.expires_at - now).total_seconds())),
         resend_after_seconds=max(0, math.ceil((issued.resend_available_at - now).total_seconds())),
+        code_supplied=issued.challenge.reviewer_access_id is not None,
     )
 
 

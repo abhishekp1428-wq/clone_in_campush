@@ -2242,6 +2242,11 @@ export interface components {
              * Format: uuid
              */
             challengeId: string;
+            /**
+             * Codesupplied
+             * @default false
+             */
+            codeSupplied: boolean;
             /** Email */
             email: string;
             /**

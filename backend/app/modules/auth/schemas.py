@@ -25,6 +25,12 @@ class ChallengeResponse(ApiModel):
     # the device clock being right.
     expires_in_seconds: int
     resend_after_seconds: int
+    # True only for a provisioned reviewer account (auth.reviewer), whose code
+    # is handed over rather than emailed. The screen otherwise tells them to
+    # check an inbox that will never receive anything, which is how a payment
+    # gateway's reviewer concludes the app is broken. It says nothing secret:
+    # only that no email was sent to an address the caller already typed.
+    code_supplied: bool = False
 
 
 class ResendRequest(ApiModel):

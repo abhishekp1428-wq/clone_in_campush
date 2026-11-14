@@ -10,6 +10,7 @@ function toChallenge(dto: ChallengeResponseDto, receivedAt: number): OtpChalleng
     email: dto.email,
     expiresAt: receivedAt + dto.expiresInSeconds * 1000,
     resendAvailableAt: receivedAt + dto.resendAfterSeconds * 1000,
+    codeSupplied: dto.codeSupplied ?? false,
   };
 }
 

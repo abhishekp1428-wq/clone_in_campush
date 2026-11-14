@@ -56,7 +56,11 @@ async def test_start_emails_a_six_digit_code(auth: AuthHarness) -> None:
         "resendAvailableAt",
         "expiresInSeconds",
         "resendAfterSeconds",
+        # False here and for every student: true only for the one provisioned
+        # account whose code is handed over instead of emailed.
+        "codeSupplied",
     }
+    assert body["codeSupplied"] is False
     expires = datetime.fromisoformat(body["expiresAt"])
     assert timedelta(minutes=9) < expires - datetime.now(UTC) <= timedelta(minutes=10)
     assert 595 <= body["expiresInSeconds"] <= 600

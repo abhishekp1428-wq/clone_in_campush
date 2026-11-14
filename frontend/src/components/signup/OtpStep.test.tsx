@@ -20,6 +20,7 @@ function challenge(overrides: Partial<OtpChallenge> = {}): OtpChallenge {
     email: "a@mitsgwl.ac.in",
     expiresAt: Date.now() + 600_000,
     resendAvailableAt: Date.now(),
+    codeSupplied: false,
     ...overrides,
   };
 }
@@ -125,5 +126,18 @@ describe("OtpStep", () => {
     renderStep({ challenge: challenge({ resendAvailableAt: Date.now() + 30_000 }) });
     expect(screen.getByText("Resend in 0:30")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Resend code" })).not.toBeInTheDocument();
+  });
+
+  it("tells a reviewer to type the code they were given, with no inbox to check", () => {
+    // The one account whose code is handed over rather than emailed. Told to
+    // check an inbox they don't have, a payment gateway's reviewer waits, hits
+    // Resend, and marks the app as broken.
+    render(<OtpStep challenge={challenge({ codeSupplied: true })} onVerified={vi.fn()} onChangeEmail={vi.fn()} />);
+
+    expect(screen.getByText("Enter your code.")).toBeInTheDocument();
+    expect(screen.getByText(/code you were given/)).toBeInTheDocument();
+    expect(screen.getByText("No email is sent for this account.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Resend/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("Check your inbox.")).not.toBeInTheDocument();
   });
 });
