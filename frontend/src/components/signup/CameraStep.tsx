@@ -2,6 +2,7 @@ import type { ErrorState } from "@aws-amplify/ui-react-liveness";
 import { AlertCircle, Clock, Loader2, MonitorSmartphone } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { crashDetail, ErrorBoundary } from "@/components/ui/ErrorBoundary";
+import { cn } from "@/lib/utils";
 import { livenessService } from "@/services";
 import { describeError, isApiError } from "@/services/api";
 import type { LivenessSession } from "@/services/liveness/LivenessService";
@@ -86,23 +87,64 @@ function startErrorPhase(error: unknown): Phase {
   return { kind: "error", message: describeError(error), session: null, canRetry: true };
 }
 
-/** The dark camera frame, with a centred message for every state that isn't the live check. */
+/**
+ * The camera frame: a viewfinder, so it stays dark whatever is around it.
+ *
+ * It used to be `bg-foreground`, which is the aubergine of words on paper — but
+ * in the app's own dark theme that token *is* the near-white cream, so the panel
+ * came out pale with white text on it and the message all but disappeared.
+ * `ink` and `paper` never swap, which is exactly what a camera surface needs.
+ */
 function Frame({ children }: { children: ReactNode }) {
   return (
-    <div className="relative mt-6 aspect-[3/4] w-full max-w-sm overflow-hidden rounded-[1.7rem] bg-foreground ring-1 ring-black/5 soft-shadow">
+    <div className="relative mt-6 aspect-[3/4] w-full max-w-sm overflow-hidden rounded-[1.7rem] bg-ink ring-1 ring-paper/10 soft-shadow">
+      {/* Viewfinder corners. The frame keeps the camera's shape in every state
+          so nothing jumps when the check starts, which leaves a large empty
+          panel in the states that have no picture; these say what it is. */}
+      <span aria-hidden className="pointer-events-none absolute inset-5">
+        {["left-0 top-0 border-l-2 border-t-2 rounded-tl-lg",
+          "right-0 top-0 border-r-2 border-t-2 rounded-tr-lg",
+          "left-0 bottom-0 border-l-2 border-b-2 rounded-bl-lg",
+          "right-0 bottom-0 border-r-2 border-b-2 rounded-br-lg",
+        ].map((corner) => (
+          <span key={corner} className={cn("absolute h-7 w-7 border-paper/15", corner)} />
+        ))}
+      </span>
       {children}
     </div>
   );
 }
 
-function FrameMessage({ icon, title, body }: { icon: ReactNode; title: string; body?: string }) {
+function FrameMessage({
+  icon,
+  title,
+  body,
+  tone = "neutral",
+}: {
+  icon: ReactNode;
+  title: string;
+  body?: string;
+  /** "trouble" marks the icon, so a problem reads as one at a glance. */
+  tone?: "neutral" | "trouble";
+}) {
   return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center text-white/80">
-      {icon}
-      <p className="text-base font-semibold text-white" aria-live="polite">
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-7 text-center">
+      <span
+        className={cn(
+          "flex h-12 w-12 items-center justify-center rounded-full",
+          tone === "trouble" ? "bg-primary/15 text-primary" : "bg-paper/10 text-paper/80",
+        )}
+      >
+        {icon}
+      </span>
+      <p className="text-balance text-base font-semibold text-paper" aria-live="polite">
         {title}
       </p>
-      {body && <p className="max-w-[30ch] text-xs leading-relaxed text-white/70">{body}</p>}
+      {body && (
+        <p className="max-w-[32ch] text-pretty text-[0.8rem] leading-relaxed text-paper/70">
+          {body}
+        </p>
+      )}
     </div>
   );
 }
@@ -240,7 +282,7 @@ export function CameraStep({ onDone }: { onDone: () => void }) {
             <div className="mt-6 w-full max-w-sm overflow-hidden rounded-[1.7rem] ring-1 ring-black/5 soft-shadow">
               <Suspense
                 fallback={
-                  <div className="flex aspect-[3/4] flex-col items-center justify-center gap-3 bg-foreground text-white/80">
+                  <div className="flex aspect-[3/4] flex-col items-center justify-center gap-3 bg-ink text-paper/80">
                     <Loader2 className="h-6 w-6 animate-spin" />
                     <p className="text-sm font-medium">Getting your check ready…</p>
                   </div>
@@ -279,6 +321,7 @@ export function CameraStep({ onDone }: { onDone: () => void }) {
           <Frame>
             <FrameMessage
               icon={<MonitorSmartphone className="h-6 w-6" />}
+              tone="trouble"
               title="This device can't do the check."
               body={phase.message}
             />
@@ -288,7 +331,12 @@ export function CameraStep({ onDone }: { onDone: () => void }) {
         return (
           <>
             <Frame>
-              <FrameMessage icon={<AlertCircle className="h-6 w-6" />} title="We didn't catch that." body={phase.hint} />
+              <FrameMessage
+                icon={<AlertCircle className="h-6 w-6" />}
+                title="We didn't catch that."
+                body={phase.hint}
+                tone="trouble"
+              />
             </Frame>
             {retryButton()}
           </>
@@ -299,6 +347,7 @@ export function CameraStep({ onDone }: { onDone: () => void }) {
             <Frame>
               <FrameMessage
                 icon={<Clock className="h-6 w-6" />}
+                tone="trouble"
                 title="That check timed out."
                 body="Each check has to start within a few minutes. Start a new one."
               />
@@ -310,7 +359,12 @@ export function CameraStep({ onDone }: { onDone: () => void }) {
         return (
           <>
             <Frame>
-              <FrameMessage icon={<AlertCircle className="h-6 w-6" />} title="Something went wrong." body={phase.message} />
+              <FrameMessage
+                icon={<AlertCircle className="h-6 w-6" />}
+                title="Something went wrong."
+                body={phase.message}
+                tone="trouble"
+              />
             </Frame>
             {phase.canRetry && retryButton()}
           </>

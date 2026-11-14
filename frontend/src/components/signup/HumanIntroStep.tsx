@@ -1,16 +1,14 @@
 import { motion } from "framer-motion";
-import {
-  ArrowRight,
-  Camera,
-  Clock,
-  EyeOff,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowRight, Clock, EyeOff, Sparkles, type LucideIcon } from "lucide-react";
 
 const POINTS: readonly { icon: LucideIcon; text: string }[] = [
-  { icon: Clock, text: "Only takes a few seconds" },
-  { icon: Camera, text: "Uses your camera for this check" },
-  { icon: EyeOff, text: "Not part of your public profile" },
+  { icon: Clock, text: "About ten seconds" },
+  // Said plainly, and before it happens. The colours are not decoration: the
+  // check works by reading how they fall on a real face, which is what stops
+  // someone holding up a photo. Unannounced, it reads as a game — and for
+  // anyone sensitive to flashing light, as an ambush.
+  { icon: Sparkles, text: "The screen flashes colours — that's the check working" },
+  { icon: EyeOff, text: "Nobody sees this. It never goes on your profile." },
 ];
 
 export function HumanIntroStep({ onContinue }: { onContinue: () => void }) {
@@ -18,7 +16,8 @@ export function HumanIntroStep({ onContinue }: { onContinue: () => void }) {
     <div className="flex flex-1 flex-col">
       <h1 className="font-display text-3xl leading-tight">One quick check.</h1>
       <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-        Let's make sure there's a real person behind this account.
+        So everyone here is a real student, and nobody is talking to a stranger
+        behind someone else's photos.
       </p>
 
       <ul className="mt-7 space-y-3">
