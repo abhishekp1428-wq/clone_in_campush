@@ -19,7 +19,7 @@ from sqlalchemy import select
 from app.core.logging import get_logger
 from app.db.database import Database
 from app.db.enums import PaymentStatus
-from app.db.models import Plan, Profile, User
+from app.db.models import Plan, Profile, SwapPack, User
 from app.db.models.payments import PaymentOrder
 from app.infra.email import EmailSender
 from app.infra.outbox import OutboxDispatcher, OutboxMessage
@@ -39,10 +39,11 @@ async def send_receipt(db_database: Database, sender: EmailSender, order_id: uui
         if order.receipt_sent_at is not None:
             return False
         user = await db.get(User, order.user_id)
-        plan = await db.get(Plan, order.plan_id)
+        plan = await db.get(Plan, order.plan_id) if order.plan_id else None
+        pack = await db.get(SwapPack, order.pack_id) if order.pack_id else None
         if (
             user is None
-            or plan is None
+            or (plan is None and pack is None)
             or order.current_period_start is None
             or order.current_period_end is None
         ):
@@ -57,12 +58,13 @@ async def send_receipt(db_database: Database, sender: EmailSender, order_id: uui
             Receipt(
                 to=user.email,
                 first_name=first_name,
-                plan_name=plan.name,
+                plan_name=plan.name if plan else (pack.name if pack else ""),
                 days=days,
-                swaps=plan.likes_per_period,
-                swap_window_days=plan.quota_period_days,
-                messages=plan.message_allowance,
-                feature_uses=plan.feature_use_allowance,
+                swaps=plan.likes_per_period if plan else None,
+                pack_swaps=pack.swaps if pack else None,
+                swap_window_days=plan.quota_period_days if plan else None,
+                messages=plan.message_allowance if plan else None,
+                feature_uses=plan.feature_use_allowance if plan else None,
                 amount_paise=order.amount_paise,
                 currency=order.currency,
                 paid_at=order.current_period_start,

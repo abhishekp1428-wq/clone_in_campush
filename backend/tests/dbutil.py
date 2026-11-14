@@ -16,7 +16,7 @@ from app.db.base import Base
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 
 # Reference data written by migrations; never truncated between tests.
-REFERENCE_TABLES = {"plans"}
+REFERENCE_TABLES = {"plans", "swap_packs"}
 
 
 def alembic_config(database_url: str) -> Config:

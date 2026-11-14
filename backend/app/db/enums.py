@@ -312,3 +312,6 @@ class SwapBonusReason(StrEnum):
     FIRST_PURCHASE_BY_INVITE = "first_purchase_by_invite"
     # Opening the app three days in a row.
     STREAK = "streak"
+    # A pack of swaps the student bought. Unlike the others this one repeats, so
+    # the ledger's `ref` is the payment order: once per payment, never twice.
+    PURCHASED = "purchased"

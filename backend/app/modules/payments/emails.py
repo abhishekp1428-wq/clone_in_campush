@@ -48,6 +48,9 @@ class Receipt:
     valid_until: datetime
     payment_id: str
     order_id: str
+    #: Set instead of the plan fields when the payment bought a pack of add-on
+    #: swaps: they are kept, not rented, so there is no period and nothing ends.
+    pack_swaps: int | None = None
 
 
 def _when(moment: datetime) -> str:
@@ -64,6 +67,12 @@ def _amount(paise: int, currency: str) -> str:
 
 
 def _included(receipt: Receipt) -> list[str]:
+    if receipt.pack_swaps is not None:
+        return [
+            f"{receipt.pack_swaps} swaps, added to your account",
+            "They never expire",
+            "They are spent after whatever your plan gives you",
+        ]
     if receipt.swaps is None:
         swaps = "Unlimited swaps"
     elif receipt.swap_window_days and receipt.swap_window_days < receipt.days:
@@ -85,19 +94,28 @@ def _included(receipt: Receipt) -> list[str]:
 def receipt_email(receipt: Receipt) -> OutgoingEmail:
     amount = _amount(receipt.amount_paise, receipt.currency)
     greeting = f"Hi {receipt.first_name}," if receipt.first_name else "Hi,"
+    bought = (
+        receipt.plan_name
+        if receipt.pack_swaps is not None
+        else f"{receipt.plan_name} ({receipt.days} days)"
+    )
     details = [
-        ("Plan", f"{receipt.plan_name} ({receipt.days} days)"),
+        ("Bought", bought),
         ("Amount paid", amount),
         ("Paid on", _when(receipt.paid_at)),
-        ("Active until", _when(receipt.valid_until)),
+        *([] if receipt.pack_swaps is not None else [("Active until", _when(receipt.valid_until))]),
         ("Payment ID", receipt.payment_id),
         ("Order ID", receipt.order_id),
     ]
     included = _included(receipt)
     renewal = (
-        "This was a one-time payment. Nothing renews by itself, so there's nothing "
-        "to cancel: when it ends you're back on Free, and you can get it again "
-        "whenever you like."
+        "This was a one-time payment. The swaps are yours to keep and don't expire."
+        if receipt.pack_swaps is not None
+        else (
+            "This was a one-time payment. Nothing renews by itself, so there's nothing "
+            "to cancel: when it ends you're back on Free, and you can get it again "
+            "whenever you like."
+        )
     )
     help_line = (
         "The payment was processed securely by Razorpay. If anything about it looks "
@@ -108,7 +126,11 @@ def receipt_email(receipt: Receipt) -> OutgoingEmail:
         [
             greeting,
             "",
-            f"Thanks for getting {receipt.plan_name}. It's active now.",
+            (
+                f"Thanks for getting {receipt.plan_name}. They're on your account now."
+                if receipt.pack_swaps is not None
+                else f"Thanks for getting {receipt.plan_name}. It's active now."
+            ),
             "",
             *(f"{label}: {value}" for label, value in details),
             "",
@@ -147,12 +169,20 @@ def receipt_email(receipt: Receipt) -> OutgoingEmail:
     )
     html = document(
         title=f"Your {receipt.plan_name} is active",
-        preheader=f"{amount} paid. Active until {_when(receipt.valid_until)}.",
+        preheader=(
+            f"{amount} paid. {receipt.pack_swaps} swaps added."
+            if receipt.pack_swaps is not None
+            else f"{amount} paid. Active until {_when(receipt.valid_until)}."
+        ),
         body=body,
     )
     return OutgoingEmail(
         to=receipt.to,
-        subject=f"Your {receipt.plan_name} is active · {amount} paid",
+        subject=(
+            f"{receipt.pack_swaps} swaps added · {amount} paid"
+            if receipt.pack_swaps is not None
+            else f"Your {receipt.plan_name} is active · {amount} paid"
+        ),
         text=text,
         html=html,
     )

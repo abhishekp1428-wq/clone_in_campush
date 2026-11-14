@@ -10,7 +10,16 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    SmallInteger,
+    String,
+)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -22,6 +31,9 @@ class PaymentOrder(Base):
     __tablename__ = "payment_orders"
     __table_args__ = (
         Index("ix_payment_orders_user_id_status", "user_id", "status"),
+        # An order is for a plan or for a pack of swaps, never both and never
+        # neither: the two are paid for the same way and granted differently.
+        CheckConstraint("(plan_id IS NOT NULL) <> (pack_id IS NOT NULL)", name="plan_or_pack"),
         Index(
             "uq_payment_orders_user_id_idempotency_key",
             "user_id",
@@ -36,8 +48,12 @@ class PaymentOrder(Base):
     user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
-    plan_id: Mapped[str] = mapped_column(
-        String(32), ForeignKey("plans.id", ondelete="RESTRICT"), nullable=False
+    plan_id: Mapped[str | None] = mapped_column(
+        String(32), ForeignKey("plans.id", ondelete="RESTRICT")
+    )
+    #: Set instead of `plan_id` when the payment is for add-on swaps.
+    pack_id: Mapped[str | None] = mapped_column(
+        String(32), ForeignKey("swap_packs.id", ondelete="RESTRICT")
     )
     provider: Mapped[PaymentProvider] = mapped_column(
         str_enum(PaymentProvider, "payment_provider"),
@@ -74,3 +90,32 @@ class PaymentWebhookEvent(Base):
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at_column()
+
+
+class SwapPack(Base):
+    """A one-off purchase of extra swaps.
+
+    Running out mid-week used to mean buying a whole plan again, which charges
+    a week's price for a handful of swaps. These are deliberately dearer per
+    swap than any plan: an add-on is the convenient option, never the cheap
+    one, or nobody would ever subscribe.
+
+    What they buy lands in the same ledger as the swaps a student earns from
+    invites and their ID card, and like those it never expires.
+    """
+
+    __tablename__ = "swap_packs"
+    __table_args__ = (
+        CheckConstraint("swaps > 0", name="swaps_positive"),
+        CheckConstraint("price_paise > 0", name="price_positive"),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    name: Mapped[str] = mapped_column(String(40), nullable=False)
+    swaps: Mapped[int] = mapped_column(Integer, nullable=False)
+    price_paise: Mapped[int] = mapped_column(Integer, nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, server_default="INR")
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    sort_order: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    created_at: Mapped[datetime] = created_at_column()
+    updated_at: Mapped[datetime] = updated_at_column()

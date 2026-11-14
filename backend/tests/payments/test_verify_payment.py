@@ -98,8 +98,11 @@ def _signature(order_id: str, payment_id: str) -> str:
     ).hexdigest()
 
 
-async def _checkout(auth: AuthHarness, plan_id: str = "crush_weekly") -> dict[str, Any]:
-    response = await auth.client.post("/v1/payments/checkout", json={"planId": plan_id})
+async def _checkout(
+    auth: AuthHarness, plan_id: str | None = "crush_weekly", pack_id: str | None = None
+) -> dict[str, Any]:
+    wanted = {"packId": pack_id} if pack_id else {"planId": plan_id}
+    response = await auth.client.post("/v1/payments/checkout", json=wanted)
     assert response.status_code == 200, response.text
     body: dict[str, Any] = response.json()
     return body
@@ -211,8 +214,10 @@ async def test_checkout_fails_loudly_when_razorpay_refuses(auth: AuthHarness) ->
     assert response.json()["code"] == "payment_provider_unavailable"
 
 
-async def _pay(auth: AuthHarness, plan_id: str, payment_id: str) -> dict[str, Any]:
-    checkout = await _checkout(auth, plan_id)
+async def _pay(
+    auth: AuthHarness, plan_id: str | None, payment_id: str, pack_id: str | None = None
+) -> dict[str, Any]:
+    checkout = await _checkout(auth, plan_id, pack_id)
     response = await auth.client.post(
         "/v1/payments/verify",
         json={
@@ -262,9 +267,11 @@ async def test_crush_plus_is_one_payment_for_30_days(auth: AuthHarness) -> None:
     )
 
 
-async def test_buying_again_starts_a_fresh_allowance(auth: AuthHarness) -> None:
-    """Out of swaps mid-week, a student buys Crush again: the new purchase's 15
-    are there at once, not when the old week would have ended."""
+async def test_running_out_mid_plan_is_answered_by_a_pack_of_swaps(auth: AuthHarness) -> None:
+    """Out of swaps mid-week, a student used to buy the whole plan again, which
+    charges a week's price for a handful of swaps and quietly restarts the week.
+    Now the plan is refused and a pack is the answer — and what it adds survives
+    the plan it was bought during."""
     from datetime import UTC, datetime
 
     from sqlalchemy import update
@@ -274,15 +281,21 @@ async def test_buying_again_starts_a_fresh_allowance(auth: AuthHarness) -> None:
 
     signed = await verified_student(auth)
     await _pay(auth, "crush_weekly", "pay_RzpAgain0001")
-    # The week's swaps, all spent (as the like path records them).
     period = await _period_for_like(auth.db, uuid.UUID(signed["user"]["id"]), datetime.now(UTC))
     await auth.db.execute(update(QuotaPeriod).where(QuotaPeriod.id == period.id).values(used=15))
     await auth.db.commit()
     assert (await auth.client.get("/v1/me/like-quota")).json()["remaining"] == 0
 
-    await _pay(auth, "crush_weekly", "pay_RzpAgain0002")
+    refused = await auth.client.post("/v1/payments/checkout", json={"planId": "crush_weekly"})
+    assert refused.status_code == 409
+    assert refused.json()["code"] == "plan_already_active"
+
+    paid = await _pay(auth, None, "pay_RzpPack00001", pack_id="swaps_10")
+    assert paid["packId"] == "swaps_10"
+    assert paid["swapsAdded"] == 10
+
     quota = (await auth.client.get("/v1/me/like-quota")).json()
-    assert (quota["planId"], quota["remaining"]) == ("crush_weekly", 15)
+    assert (quota["planId"], quota["remaining"], quota["bonus"]) == ("crush_weekly", 10, 10)
 
 
 # --- the webhook and the browser race each other -----------------------------------------------

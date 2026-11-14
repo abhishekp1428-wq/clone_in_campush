@@ -10,7 +10,9 @@ from app.core.schemas import ApiModel
 
 
 class CheckoutIn(ApiModel):
-    plan_id: str
+    #: Exactly one of the two: a plan, or a pack of add-on swaps.
+    plan_id: str | None = Field(default=None, max_length=32)
+    pack_id: str | None = Field(default=None, max_length=32)
     idempotency_key: str | None = Field(default=None, max_length=64)
 
 
@@ -21,8 +23,17 @@ class CheckoutOut(ApiModel):
     subscription_id: str | None = None
     amount: int
     currency: str
-    plan_id: str
+    plan_id: str | None = None
+    pack_id: str | None = None
     name: str
+
+
+class SwapPackOut(ApiModel):
+    id: str
+    name: str
+    swaps: int
+    price_paise: int
+    currency: str
 
 
 class VerifyPaymentIn(ApiModel):
@@ -34,7 +45,11 @@ class VerifyPaymentIn(ApiModel):
 
 class VerifyPaymentOut(ApiModel):
     success: bool
-    plan_id: str
+    #: One of the two is set, matching the order: a plan, or a pack of swaps.
+    plan_id: str | None = None
+    pack_id: str | None = None
+    #: How many swaps a pack added, so the app can say so without another call.
+    swaps_added: int | None = None
     status: str
     valid_until: datetime
 

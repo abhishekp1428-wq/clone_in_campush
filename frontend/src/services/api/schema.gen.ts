@@ -1593,6 +1593,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/payments/swap-packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Add-on swaps a student can buy on top of any plan */
+        get: operations["list_swap_packs_v1_payments_swap_packs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/payments/verify": {
         parameters: {
             query?: never;
@@ -2195,8 +2212,10 @@ export interface components {
         CheckoutIn: {
             /** Idempotencykey */
             idempotencyKey?: string | null;
+            /** Packid */
+            packId?: string | null;
             /** Planid */
-            planId: string;
+            planId?: string | null;
         };
         /** CheckoutOut */
         CheckoutOut: {
@@ -2210,8 +2229,10 @@ export interface components {
             name: string;
             /** Orderid */
             orderId?: string | null;
+            /** Packid */
+            packId?: string | null;
             /** Planid */
-            planId: string;
+            planId?: string | null;
             /**
              * Simulated
              * @default false
@@ -4358,6 +4379,19 @@ export interface components {
             /** Colleges */
             colleges: components["schemas"]["SupportedCollege"][];
         };
+        /** SwapPackOut */
+        SwapPackOut: {
+            /** Currency */
+            currency: string;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Pricepaise */
+            pricePaise: number;
+            /** Swaps */
+            swaps: number;
+        };
         /**
          * TextAnswer
          * @description Our Questions, Campus Memories.
@@ -4583,12 +4617,16 @@ export interface components {
         };
         /** VerifyPaymentOut */
         VerifyPaymentOut: {
+            /** Packid */
+            packId?: string | null;
             /** Planid */
-            planId: string;
+            planId?: string | null;
             /** Status */
             status: string;
             /** Success */
             success: boolean;
+            /** Swapsadded */
+            swapsAdded?: number | null;
             /**
              * Validuntil
              * Format: date-time
@@ -15127,6 +15165,106 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CancelSubscriptionOut"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    list_swap_packs_v1_payments_swap_packs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwapPackOut"][];
                 };
             };
             /** @description The request is not valid. */

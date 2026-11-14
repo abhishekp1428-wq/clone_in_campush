@@ -9,6 +9,7 @@ const CHECKOUT: Checkout = {
   subscriptionId: null,
   amount: 4900,
   currency: "INR",
+  packId: null,
   planId: "crush_weekly",
   name: "Crush",
 };

@@ -25,7 +25,7 @@ from app.db.models.media import MediaAsset, MediaProcessingJob, ProfilePhoto
 from app.db.models.moderation import ModerationAction, ModerationCase
 from app.db.models.notifications import Notification
 from app.db.models.outbox import OutboxEvent
-from app.db.models.payments import PaymentOrder, PaymentWebhookEvent
+from app.db.models.payments import PaymentOrder, PaymentWebhookEvent, SwapPack
 from app.db.models.private import OnboardingDraft, PrivateRedFlag
 from app.db.models.profiles import Profile, ProfilePrompt, ProfileSelection
 from app.db.models.rooms import (
@@ -91,6 +91,7 @@ __all__ = [
     "Report",
     "ReviewerAccess",
     "SwapBonus",
+    "SwapPack",
     "User",
     "UserSession",
     "UserSettings",

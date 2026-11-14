@@ -13,8 +13,19 @@ export interface Checkout {
   /** In paise, as the plan row has it. */
   amount: number;
   currency: string;
-  planId: string;
+  /** One of the two, matching what was asked for. */
+  planId: string | null;
+  packId: string | null;
   name: string;
+}
+
+/** Extra swaps, bought on top of whatever plan a student is on. */
+export interface SwapPack {
+  id: string;
+  name: string;
+  swaps: number;
+  pricePaise: number;
+  currency: string;
 }
 
 /** What Checkout hands back, for the server to verify. */
@@ -46,7 +57,11 @@ export interface Subscription {
 export interface PaymentService {
   /** Asks the server to create the order or subscription Checkout opens against. */
   startCheckout(planId: PlanId, idempotencyKey?: string): Promise<Checkout>;
+  /** The same, for a pack of add-on swaps rather than a plan. */
+  startPackCheckout(packId: string, idempotencyKey?: string): Promise<Checkout>;
   /** Hands Checkout's answer to the server; resolves with the plan now held. */
   confirm(result: CheckoutResult): Promise<Subscription>;
   current(signal?: AbortSignal): Promise<Subscription>;
+  /** The packs on offer. */
+  swapPacks(signal?: AbortSignal): Promise<SwapPack[]>;
 }

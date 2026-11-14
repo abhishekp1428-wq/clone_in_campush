@@ -921,14 +921,31 @@
             ],
             "title": "Idempotencykey"
           },
+          "packId": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Packid"
+          },
           "planId": {
-            "title": "Planid",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planid"
           }
         },
-        "required": [
-          "planId"
-        ],
         "title": "CheckoutIn",
         "type": "object"
       },
@@ -962,9 +979,27 @@
             ],
             "title": "Orderid"
           },
+          "packId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Packid"
+          },
           "planId": {
-            "title": "Planid",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planid"
           },
           "simulated": {
             "default": false,
@@ -987,7 +1022,6 @@
           "keyId",
           "amount",
           "currency",
-          "planId",
           "name"
         ],
         "title": "CheckoutOut",
@@ -6453,6 +6487,40 @@
         "title": "SupportedCollegesResponse",
         "type": "object"
       },
+      "SwapPackOut": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pricePaise": {
+            "title": "Pricepaise",
+            "type": "integer"
+          },
+          "swaps": {
+            "title": "Swaps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "swaps",
+          "pricePaise",
+          "currency"
+        ],
+        "title": "SwapPackOut",
+        "type": "object"
+      },
       "TextAnswer": {
         "additionalProperties": false,
         "description": "Our Questions, Campus Memories.",
@@ -7021,9 +7089,27 @@
       "VerifyPaymentOut": {
         "additionalProperties": false,
         "properties": {
+          "packId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Packid"
+          },
           "planId": {
-            "title": "Planid",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planid"
           },
           "status": {
             "title": "Status",
@@ -7033,6 +7119,17 @@
             "title": "Success",
             "type": "boolean"
           },
+          "swapsAdded": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Swapsadded"
+          },
           "validUntil": {
             "format": "date-time",
             "title": "Validuntil",
@@ -7041,7 +7138,6 @@
         },
         "required": [
           "success",
-          "planId",
           "status",
           "validUntil"
         ],
@@ -20463,6 +20559,119 @@
           }
         },
         "summary": "Cancel subscription at period end (PY6)",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/v1/payments/swap-packs": {
+      "get": {
+        "operationId": "list_swap_packs_v1_payments_swap_packs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SwapPackOut"
+                  },
+                  "title": "Response List Swap Packs V1 Payments Swap Packs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Add-on swaps a student can buy on top of any plan",
         "tags": [
           "payments"
         ]

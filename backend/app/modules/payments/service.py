@@ -23,13 +23,20 @@ from app.core.audit import record_audit
 from app.core.config import Settings
 from app.core.errors import bad_request, conflict, not_found, service_unavailable, unprocessable
 from app.core.logging import get_logger
-from app.db.enums import EntitlementSource, PaymentProvider, PaymentStatus, PlanPeriod
+from app.db.enums import (
+    EntitlementSource,
+    PaymentProvider,
+    PaymentStatus,
+    PlanPeriod,
+    SwapBonusReason,
+)
 from app.db.models.billing import Entitlement, Plan
 from app.db.models.likes import QuotaPeriod
-from app.db.models.payments import PaymentOrder, PaymentWebhookEvent
+from app.db.models.payments import PaymentOrder, PaymentWebhookEvent, SwapPack
 from app.infra.outbox import emit
 from app.modules.auth.reviewer import active_reviewer
 from app.modules.engagement import invites
+from app.modules.likes import bonuses
 from app.modules.payments.razorpay import (
     RazorpayError,
     RazorpayGateway,
@@ -42,6 +49,7 @@ from app.modules.payments.schemas import (
     CheckoutIn,
     CheckoutOut,
     SubscriptionOut,
+    SwapPackOut,
     VerifyPaymentIn,
     VerifyPaymentOut,
 )
@@ -162,10 +170,80 @@ async def _grant(
     return valid_until
 
 
-async def _better_plan_running(
-    db: AsyncSession, user_id: uuid.UUID, wanted: Plan, now: datetime
+async def swap_packs(db: AsyncSession) -> list[SwapPackOut]:
+    """The add-on packs on offer, cheapest first."""
+    rows = await db.scalars(
+        select(SwapPack).where(SwapPack.is_active.is_(True)).order_by(SwapPack.sort_order)
+    )
+    return [
+        SwapPackOut(
+            id=pack.id,
+            name=pack.name,
+            swaps=pack.swaps,
+            price_paise=pack.price_paise,
+            currency=pack.currency,
+        )
+        for pack in rows
+    ]
+
+
+async def _grant_pack(
+    db: AsyncSession, order: PaymentOrder, pack: SwapPack, payment_id: str, now: datetime
+) -> datetime:
+    """Marks `order` paid and gives its student the swaps they bought.
+
+    They land in the same ledger as the swaps earned from invites and an
+    approved ID card, and like those they never expire. The ledger's key is
+    (student, reason, ref) and ref is this order, so the browser's confirmation
+    and Razorpay's webhook — which race each other — pay out once between them.
+    """
+    if order.user_id is None:
+        log.error("payment_for_deleted_account", order_id=str(order.id))
+        raise unprocessable("account_deleted", "This account no longer exists.")
+    order.razorpay_payment_id = payment_id
+    order.status = PaymentStatus.ACTIVE
+    # Swaps have no period. Both ends are the moment they were bought, which is
+    # what makes a repeated report of the same payment recognisable.
+    order.current_period_start = now
+    order.current_period_end = now
+    await bonuses.grant(
+        db,
+        order.user_id,
+        SwapBonusReason.PURCHASED,
+        pack.swaps,
+        ref=str(order.id),
+        at=now,
+    )
+    record_audit(
+        db,
+        "payment.swaps_bought",
+        actor_user_id=order.user_id,
+        target_type="payment_order",
+        target_id=order.id,
+        details={"pack": pack.id, "swaps": pack.swaps, "payment_id": payment_id},
+    )
+    return now
+
+
+async def _fulfil(
+    db: AsyncSession, order: PaymentOrder, payment_id: str, now: datetime, note: str
+) -> datetime:
+    """Turns a paid order into what it bought: a plan, or a pack of swaps."""
+    if order.pack_id is not None:
+        pack = await db.get(SwapPack, order.pack_id)
+        if pack is None or not pack.is_active:
+            raise unprocessable("invalid_pack", "Those swaps are no longer available.")
+        return await _grant_pack(db, order, pack, payment_id, now)
+    plan = await db.get(Plan, order.plan_id)
+    if plan is None or not plan.is_active:
+        raise unprocessable("invalid_plan", "The purchased plan is no longer available.")
+    return await _grant(db, order, plan, payment_id, now, note=note)
+
+
+async def _plan_running(
+    db: AsyncSession, user_id: uuid.UUID, now: datetime
 ) -> tuple[Plan, datetime] | None:
-    """A paid plan above `wanted` that the student still has, with its end."""
+    """Any paid plan the student still holds, with when it ends."""
     row = (
         await db.execute(
             select(Plan, Entitlement.valid_until)
@@ -175,7 +253,6 @@ async def _better_plan_running(
                 Entitlement.valid_from <= now,
                 Entitlement.valid_until > now,
                 Entitlement.revoked_at.is_(None),
-                Plan.sort_order > wanted.sort_order,
             )
             .order_by(Entitlement.valid_until.desc())
             .limit(1)
@@ -201,13 +278,27 @@ async def create_checkout(
     # (auth/reviewer), so it stands in for the list rather than widening it.
     if not settings.checkout_open_to(email) and await active_reviewer(db, email) is None:
         raise conflict("payments_not_open", "Payments open soon. Free stays yours in the meantime.")
-    # The plan row carries the price the student is about to be charged. A
-    # hardcoded catalogue standing in for it would quote a price the database
-    # never agreed to, and the verified payment would then be reconciled
-    # against a different amount.
-    plan = await db.get(Plan, body.plan_id)
-    if plan is None or not plan.is_active or plan.price_paise <= 0:
-        raise unprocessable("invalid_plan", "That plan is not available for purchase.")
+    # The row carries the price the student is about to be charged. A hardcoded
+    # catalogue standing in for it would quote a price the database never agreed
+    # to, and the verified payment would then be reconciled against a different
+    # amount.
+    if (body.plan_id is None) == (body.pack_id is None):
+        raise unprocessable("invalid_purchase", "Choose a plan or a pack of swaps.")
+
+    plan: Plan | None = None
+    pack: SwapPack | None = None
+    if body.pack_id is not None:
+        pack = await db.get(SwapPack, body.pack_id)
+        if pack is None or not pack.is_active or pack.price_paise <= 0:
+            raise unprocessable("invalid_pack", "Those swaps are not available.")
+        product_id, product_name = pack.id, pack.name
+        price_paise, currency = pack.price_paise, pack.currency
+    else:
+        plan = await db.get(Plan, body.plan_id)
+        if plan is None or not plan.is_active or plan.price_paise <= 0:
+            raise unprocessable("invalid_plan", "That plan is not available for purchase.")
+        product_id, product_name = plan.id, plan.name
+        price_paise, currency = plan.price_paise, plan.currency
 
     # Idempotent retry: the same key must return the same order, never a second
     # one, so a failure to look it up cannot be shrugged off.
@@ -219,9 +310,9 @@ async def create_checkout(
             )
         )
         if existing is not None:
-            if existing.plan_id != plan.id:
+            if (existing.plan_id or existing.pack_id) != product_id:
                 raise unprocessable(
-                    "idempotency_key_reused", "That checkout was started for another plan."
+                    "idempotency_key_reused", "That checkout was started for something else."
                 )
             return CheckoutOut(
                 key_id=settings.razorpay_key_id,
@@ -230,19 +321,22 @@ async def create_checkout(
                 subscription_id=existing.razorpay_subscription_id,
                 amount=existing.amount_paise,
                 currency=existing.currency,
-                plan_id=plan.id,
-                name=plan.name,
+                plan_id=existing.plan_id,
+                pack_id=existing.pack_id,
+                name=product_name,
             )
 
-    # Buying a lower plan replaces the better one at once: the rest of what was
-    # paid for would simply be lost. Same plan again, or a better one, is fine.
-    running = await _better_plan_running(db, user_id, plan, datetime.now(UTC))
+    # One plan at a time. A second purchase replaces the first rather than
+    # extending it, so buying anything while a plan runs throws away the days
+    # already paid for — and a student who simply wants more swaps now has a
+    # better answer than paying for another week (add-on packs, below).
+    running = await _plan_running(db, user_id, datetime.now(UTC)) if plan is not None else None
     if running is not None:
-        better, until = running
+        held, until = running
         raise conflict(
-            "plan_already_better",
-            f"You have {better.name} until {until.astimezone(_INDIA):%d %b}. "
-            f"Getting {plan.name} now would end it early.",
+            "plan_already_active",
+            f"{held.name} is active until {until.astimezone(_INDIA):%d %b}.",
+            "Out of swaps? Add a few to the plan you already have.",
         )
 
     # Every plan is one payment for one period: 7 days of Crush, 30 of Crush+.
@@ -261,10 +355,10 @@ async def create_checkout(
         # an id Razorpay never issued cannot be captured, and is refunded.
         try:
             created = await gateway.create_order(
-                amount_paise=plan.price_paise,
-                currency=plan.currency,
+                amount_paise=price_paise,
+                currency=currency,
                 receipt=f"cc-{uuid.uuid4().hex[:18]}",
-                notes={"plan_id": plan.id},
+                notes={"plan_id": plan.id} if plan else {"pack_id": product_id},
             )
         except RazorpayError as exc:
             raise service_unavailable(
@@ -276,11 +370,12 @@ async def create_checkout(
     # client a checkout we never recorded makes the payment unverifiable.
     order = PaymentOrder(
         user_id=user_id,
-        plan_id=plan.id,
+        plan_id=plan.id if plan else None,
+        pack_id=pack.id if pack else None,
         provider=PaymentProvider.RAZORPAY,
         status=PaymentStatus.CREATED,
-        amount_paise=plan.price_paise,
-        currency=plan.currency,
+        amount_paise=price_paise,
+        currency=currency,
         razorpay_order_id=order_id,
         razorpay_subscription_id=subscription_id,
         idempotency_key=body.idempotency_key,
@@ -294,10 +389,11 @@ async def create_checkout(
         simulated=settings.razorpay_simulate_local,
         order_id=order_id,
         subscription_id=subscription_id,
-        amount=plan.price_paise,
-        currency=plan.currency,
-        plan_id=plan.id,
-        name=plan.name,
+        amount=price_paise,
+        currency=currency,
+        plan_id=plan.id if plan else None,
+        pack_id=pack.id if pack else None,
+        name=product_name,
     )
 
 
@@ -335,9 +431,14 @@ async def verify_payment(
     valid_until = await confirm_payment(
         db, order, body.payment_id, body.signature, settings, gateway
     )
+    # What a pack added, so the app can say "20 swaps added" without asking again.
+    pack = await db.get(SwapPack, order.pack_id) if order.pack_id else None
+    pack_swaps = pack.swaps if pack else None
     return VerifyPaymentOut(
         success=True,
         plan_id=order.plan_id,
+        pack_id=order.pack_id,
+        swaps_added=pack_swaps,
         status="active",
         valid_until=valid_until,
     )
@@ -371,11 +472,16 @@ async def confirm_payment(
     calling /verify in a browser, and Razorpay's redirect to /callback inside
     the app. Returns when the plan now runs until.
     """
-    # Whether a plan can be paid for is the plan's own business (a paid, active
-    # row), not a list here that a new tier has to be remembered into.
-    ordered_plan = await db.get(Plan, order.plan_id)
-    if ordered_plan is None or ordered_plan.price_paise <= 0:
-        raise unprocessable("invalid_plan", "The payment order has an unsupported plan.")
+    # Whether something can be paid for is its own row's business (priced and
+    # active), not a list here that every new product has to be remembered into.
+    if order.pack_id is not None:
+        ordered_pack = await db.get(SwapPack, order.pack_id)
+        if ordered_pack is None or ordered_pack.price_paise <= 0:
+            raise unprocessable("invalid_pack", "The payment order has unsupported swaps.")
+    else:
+        ordered_plan = await db.get(Plan, order.plan_id)
+        if ordered_plan is None or ordered_plan.price_paise <= 0:
+            raise unprocessable("invalid_plan", "The payment order has an unsupported plan.")
 
     granted_until = _already_granted(order, payment_id)
     if granted_until is not None:
@@ -420,13 +526,9 @@ async def confirm_payment(
         return granted_until
 
     now = datetime.now(UTC)
-    plan = await db.get(Plan, order.plan_id)
-    if plan is None or not plan.is_active:
-        raise unprocessable("invalid_plan", "The purchased plan is no longer available.")
-
     try:
-        valid_until = await _grant(
-            db, order, plan, payment_id, now, note=f"Razorpay payment {payment_id}"
+        valid_until = await _fulfil(
+            db, order, payment_id, now, note=f"Razorpay payment {payment_id}"
         )
         await db.commit()
     except Exception as exc:

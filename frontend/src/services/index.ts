@@ -112,6 +112,6 @@ export type { DuoMemberState, DuoSnapshot } from "./duos/DuoService";
 export type { MovieEmoji, RealtimeStatus, ServerEvent } from "./realtime/RealtimeClient";
 export type { OnboardingProgress, OwnProfile, ProfileChanges } from "./profiles/ProfileService";
 export type { AppNotification, NotificationKind } from "./notifications/NotificationService";
-export type { Checkout, Subscription } from "./payments/PaymentService";
+export type { Checkout, Subscription, SwapPack } from "./payments/PaymentService";
 export type { OtpChallenge } from "./otp/OtpService";
 export type { LivenessOutcome, LivenessSession } from "./liveness/LivenessService";

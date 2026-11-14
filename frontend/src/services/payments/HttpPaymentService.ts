@@ -6,6 +6,7 @@ import type {
   CheckoutResult,
   PaymentService,
   Subscription,
+  SwapPack,
 } from "./PaymentService";
 
 type Schemas = components["schemas"];
@@ -26,8 +27,30 @@ function toSubscription(dto: Schemas["SubscriptionOut"]): Subscription {
 
 export class HttpPaymentService implements PaymentService {
   async startCheckout(planId: PlanId, idempotencyKey?: string): Promise<Checkout> {
+    return this.#open({ planId }, idempotencyKey);
+  }
+
+  async startPackCheckout(packId: string, idempotencyKey?: string): Promise<Checkout> {
+    return this.#open({ packId }, idempotencyKey);
+  }
+
+  async swapPacks(signal?: AbortSignal): Promise<SwapPack[]> {
+    const dto = await api.get<Schemas["SwapPackOut"][]>("/v1/payments/swap-packs", { signal });
+    return dto.map((pack) => ({
+      id: pack.id,
+      name: pack.name,
+      swaps: pack.swaps,
+      pricePaise: pack.pricePaise,
+      currency: pack.currency,
+    }));
+  }
+
+  async #open(
+    wanted: { planId?: PlanId; packId?: string },
+    idempotencyKey?: string,
+  ): Promise<Checkout> {
     const body: Schemas["CheckoutIn"] = {
-      planId,
+      ...wanted,
       // The server returns the same order for a repeated key, so a student who
       // taps twice, or retries after a dropped connection, is not charged for
       // two periods.
@@ -41,7 +64,8 @@ export class HttpPaymentService implements PaymentService {
       subscriptionId: dto.subscriptionId ?? null,
       amount: dto.amount,
       currency: dto.currency,
-      planId: dto.planId,
+      planId: dto.planId ?? null,
+      packId: dto.packId ?? null,
       name: dto.name,
     };
   }
@@ -59,7 +83,7 @@ export class HttpPaymentService implements PaymentService {
     const dto = await api.post<Schemas["VerifyPaymentOut"]>("/v1/payments/verify", body);
     return {
       active: dto.success,
-      planId: dto.planId,
+      planId: dto.planId ?? null,
       planName: null,
       status: dto.status,
       validUntil: Date.parse(dto.validUntil),

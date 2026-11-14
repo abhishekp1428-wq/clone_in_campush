@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { describeError } from "@/services/api";
 import { paymentService } from "@/services";
-import type { Subscription } from "@/services/payments/PaymentService";
+import type { Checkout, Subscription } from "@/services/payments/PaymentService";
 import { CheckoutDismissed, openCheckout } from "@/services/payments/razorpayCheckout";
 import { inWebView } from "@/lib/platform";
 import type { PlanId } from "@/types";
@@ -37,15 +37,20 @@ export function usePlanPurchase(onChanged?: (plan: Subscription) => void) {
     };
   }, []);
 
-  const buy = useCallback(
-    async (planId: PlanId, identity: { name?: string; email?: string } = {}) => {
-      setProblem(null);
+  // The shared half of buying anything: open a checkout, show Razorpay's
+  // sheet, hand the answer back for the server to verify. Only what is being
+  // bought differs, so only that is passed in.
+  const purchase = useCallback(
+    async (
+      open: (idempotencyKey: string) => Promise<Checkout>,
+      identity: { name?: string; email?: string } = {},
+    ) => {
       // One key per attempt: a retry after a dropped connection reuses the
       // order the server already made instead of creating a second one.
       const key = crypto.randomUUID();
       try {
         setStage("starting");
-        const checkout = await paymentService.startCheckout(planId, key);
+        const checkout = await open(key);
 
         setStage("paying");
         // In a WebView the payment finishes on another page: the server takes
@@ -73,5 +78,19 @@ export function usePlanPurchase(onChanged?: (plan: Subscription) => void) {
     [onChanged],
   );
 
-  return { subscription, stage, busy: stage !== "idle", problem, buy };
+  const buy = useCallback(
+    (planId: PlanId, identity: { name?: string; email?: string } = {}) =>
+      purchase((key) => paymentService.startCheckout(planId, key), identity),
+    [purchase],
+  );
+
+  /** Add-on swaps. True once the server has confirmed and granted them. */
+  const buySwaps = useCallback(
+    async (packId: string, identity: { name?: string; email?: string } = {}) =>
+      (await purchase((key) => paymentService.startPackCheckout(packId, key), identity)) !==
+      undefined,
+    [purchase],
+  );
+
+  return { subscription, stage, busy: stage !== "idle", problem, buy, buySwaps };
 }

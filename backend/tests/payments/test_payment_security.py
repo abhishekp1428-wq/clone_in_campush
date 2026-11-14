@@ -181,23 +181,40 @@ async def test_a_checkout_key_cant_be_replayed_for_another_plan(
     assert other.json()["code"] == "idempotency_key_reused"
 
 
-async def test_a_lower_plan_cant_cut_a_better_one_short(auth: AuthHarness) -> None:  # noqa: F811
+async def test_no_plan_can_be_bought_while_one_is_running(auth: AuthHarness) -> None:  # noqa: F811
+    """One plan at a time. A second purchase replaces the first rather than
+    extending it, so every one of these would throw away days already paid
+    for — including buying the very same plan again."""
     await verified_student(auth)
     await _pay(auth, "crush_plus_monthly", "pay_RzpBetter01")
-    refused = await auth.client.post("/v1/payments/checkout", json={"planId": "crush_weekly"})
-    assert refused.status_code == 409
-    assert refused.json()["code"] == "plan_already_better"
-    assert "Crush+" in refused.json()["title"]
-    # The same plan again (out of swaps) is fine.
-    again = await auth.client.post("/v1/payments/checkout", json={"planId": "crush_plus_monthly"})
-    assert again.status_code == 200, again.text
+
+    for wanted in ("crush_weekly", "crush_plus_monthly"):
+        refused = await auth.client.post("/v1/payments/checkout", json={"planId": wanted})
+        assert refused.status_code == 409, wanted
+        assert refused.json()["code"] == "plan_already_active"
+        assert "Crush+" in refused.json()["title"]
 
 
-async def test_an_upgrade_is_fine(auth: AuthHarness) -> None:  # noqa: F811
+async def test_swaps_can_still_be_bought_while_a_plan_runs(auth: AuthHarness) -> None:  # noqa: F811
+    """The answer to running out mid-plan, now that buying the plan again is
+    refused: a pack of swaps, which is what that student actually wanted."""
     await verified_student(auth)
-    await _pay(auth, "crush_weekly", "pay_RzpUpgrade1")
-    upgrade = await auth.client.post("/v1/payments/checkout", json={"planId": "crush_plus_monthly"})
-    assert upgrade.status_code == 200, upgrade.text
+    await _pay(auth, "crush_weekly", "pay_RzpPackOk01")
+
+    opened = await auth.client.post("/v1/payments/checkout", json={"packId": "swaps_10"})
+    assert opened.status_code == 200, opened.text
+    assert opened.json()["packId"] == "swaps_10"
+    assert opened.json()["amount"] == 3500
+
+
+async def test_a_checkout_is_for_a_plan_or_a_pack_never_both(auth: AuthHarness) -> None:  # noqa: F811
+    await verified_student(auth)
+    for body in (
+        {},
+        {"planId": "crush_weekly", "packId": "swaps_5"},
+    ):
+        refused = await auth.client.post("/v1/payments/checkout", json=body)
+        assert refused.status_code == 422, body
 
 
 async def test_the_webhook_refuses_a_huge_body_unread(auth: AuthHarness) -> None:  # noqa: F811

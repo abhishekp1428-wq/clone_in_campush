@@ -6,6 +6,7 @@ import { PlanCard } from "@/components/plan/PlanCard";
 import { useToast } from "@/components/ui/use-toast";
 import { periodLabel, PLAN_IDS, planFor, PLANS } from "@/config/plans";
 import { useBackNavigation } from "@/hooks/useBackNavigation";
+import { SwapPacks } from "@/components/plan/SwapPacks";
 import { usePlanPurchase } from "@/hooks/usePlanPurchase";
 import { formatResetDay } from "@/lib/likeQuota";
 import { useApp } from "@/state/useApp";
@@ -39,7 +40,7 @@ export default function PlanPage() {
     PLAN_IDS.find((id) => id === asked) ?? current.id,
   );
 
-  const { subscription, stage, busy, problem, buy } = usePlanPurchase(() => {
+  const { subscription, stage, busy, problem, buy, buySwaps } = usePlanPurchase(() => {
     // The quota comes with the plan, so both are re-read from the server.
     refreshQuota();
   });
@@ -62,10 +63,13 @@ export default function PlanPage() {
 
   const chosen = planFor(selectedId);
   const changed = selectedId !== current.id;
-  // Out of swaps on a paid plan, the same plan can be bought again: it starts a
-  // fresh period, full, straight away.
-  const again = !changed && current.id !== "free" && likeQuota?.remaining === 0;
-  const buyable = (changed || again) && chosen.id !== "free" && chosen.purchasable !== false;
+  // One plan at a time: a second purchase replaces the first rather than
+  // extending it, so buying anything while one runs throws away days already
+  // paid for. Someone who has run out wants add-on swaps, below, not another
+  // week of the same plan.
+  const planRunning = subscription?.active === true && subscription.validUntil !== null;
+  const buyable =
+    changed && !planRunning && chosen.id !== "free" && chosen.purchasable !== false;
 
   const purchase = async () => {
     const bought = await buy(selectedId, {
@@ -156,7 +160,8 @@ export default function PlanPage() {
                 {formatResetDay(subscription.validUntil)}.
               </span>{" "}
               <span className="text-muted-foreground">
-                It doesn't renew on its own. Get it again whenever you like.
+                It doesn't renew on its own, and nothing else can be bought until it ends.
+                  Need more swaps before then? Add some below.
               </span>
             </p>
           </div>
@@ -178,6 +183,21 @@ export default function PlanPage() {
           <InlineError title="That didn't go through." detail={problem} className="mt-4" />
         )}
 
+        {/* The answer to running out mid-plan, now that buying a plan again is
+            refused while one is running. */}
+        <SwapPacks
+          busy={busy}
+          busyLabel={STAGE_LABEL[stage] ?? "Working…"}
+          onBuy={async (packId) => {
+            const bought = await buySwaps(packId, {
+              name: currentUser?.name,
+              email: currentUser?.email,
+            });
+            if (bought) await refreshQuota();
+            return bought;
+          }}
+        />
+
         {buyable && (
           <div className="mt-5">
             <button
@@ -187,16 +207,11 @@ export default function PlanPage() {
               className="flex w-full items-center justify-center gap-2 rounded-2xl bg-foreground px-4 py-3.5 text-sm font-semibold text-background transition disabled:opacity-60 tap"
             >
               {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-              {busy
-                ? (STAGE_LABEL[stage] ?? "Working…")
-                : `${again ? "Get another" : "Get"} ${chosen.name} · ${chosen.price}`}
+              {busy ? (STAGE_LABEL[stage] ?? "Working…") : `Get ${chosen.name} · ${chosen.price}`}
             </button>
             <p className="mt-2.5 flex items-start gap-2 text-[0.77rem] text-muted-foreground">
               <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary-ink" aria-hidden />
               <span>
-                {again
-                  ? `Starts fresh now: ${chosen.likes} new swaps for ${chosen.period === "week" ? "7" : "30"} days. `
-                  : ""}
                 Payment is handled by Razorpay, and nothing renews by itself. Your new swaps appear
                 once the payment is confirmed.
               </span>

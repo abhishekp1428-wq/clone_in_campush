@@ -24,6 +24,7 @@ from app.modules.payments.schemas import (
     CheckoutIn,
     CheckoutOut,
     SubscriptionOut,
+    SwapPackOut,
     VerifyPaymentIn,
     VerifyPaymentOut,
 )
@@ -197,6 +198,15 @@ async def razorpay_webhook(
         payload=payload,
         settings=settings,
     )
+
+
+@router.get(
+    "/swap-packs",
+    response_model=list[SwapPackOut],
+    summary="Add-on swaps a student can buy on top of any plan",
+)
+async def list_swap_packs(db: SessionDep) -> list[SwapPackOut]:
+    return await service.swap_packs(db)
 
 
 @router.get(
