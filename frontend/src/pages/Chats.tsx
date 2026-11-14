@@ -1,5 +1,5 @@
 import { MessageCircleHeart } from "lucide-react";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { duoChatPath, ROUTES } from "@/app/routes";
 import { Verified } from "@/components/ui/Bits";
@@ -34,8 +34,20 @@ export default function Chats() {
   const navigate = useNavigate();
   const { duos, refreshMatches } = useApp();
 
+  // Having no conversations is an answer, not a wait. Treating an empty list
+  // as "still loading" left anyone without chats watching four grey bars
+  // forever, which is what this screen looked like for every new student.
+  const [asked, setAsked] = useState(false);
   useEffect(() => {
-    refreshMatches().catch(() => undefined);
+    let alive = true;
+    refreshMatches()
+      .catch(() => undefined)
+      .finally(() => {
+        if (alive) setAsked(true);
+      });
+    return () => {
+      alive = false;
+    };
   }, [refreshMatches]);
 
   const conversations = useMemo<Conversation[]>(() => {
@@ -59,7 +71,7 @@ export default function Chats() {
       .sort((a, b) => (b.last?.time ?? 0) - (a.last?.time ?? 0));
   }, [duos]);
 
-  const waiting = duos.length === 0;
+  const waiting = !asked && duos.length === 0;
 
   return (
     <div className="px-5 pt-[max(1.25rem,env(safe-area-inset-top))]">
