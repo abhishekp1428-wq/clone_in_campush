@@ -11,23 +11,28 @@ import type { Plan, PlanId, PlanPeriod } from "@/types";
 // liking back someone who already liked you: that's a match, on every plan.
 //
 // Every paid plan is one payment for one period (7 days, or 30): nothing renews,
-// so there is nothing to cancel. Free's swaps are five per student, once.
+// so there is nothing to cancel. Free's swaps are seven per student, once.
+//
+// `likes` is the allowance of one window, which is usually the plan's period.
+// Crush+ is the exception: bought for thirty days, it refills fifteen swaps
+// every week, so a month cannot be spent on the first evening. Sixty is what
+// that comes to across the month, and the features say so.
 export const PLANS: readonly Plan[] = [
   {
     id: "free",
     name: "Free",
     price: "₹0",
-    quota: "5 swaps to start",
+    quota: "7 swaps to start",
     tagline: "Enough to see whether your campus is here.",
     features: [
-      "5 swaps to start (they don't refill)",
+      "7 swaps to start (they don't refill)",
       "See who liked you most recently",
       "Liking back is always free",
       "1 message a week, then chat locks",
       "One go a week at the rooms and games",
       "Campus, always",
     ],
-    likes: 5,
+    likes: 7,
     messages: 1,
     featureUses: 1,
     period: "week",
@@ -41,12 +46,13 @@ export const PLANS: readonly Plan[] = [
     features: [
       "15 swaps for the week",
       "See everyone who likes you",
-      "10 messages",
+      "Unlimited messages",
       "10 goes at the rooms and games",
+      "Audio call — coming soon",
       "One payment, no auto-renew",
     ],
     likes: 15,
-    messages: 10,
+    messages: null,
     featureUses: 10,
     period: "week",
   },
@@ -54,22 +60,22 @@ export const PLANS: readonly Plan[] = [
     id: "crush_plus_monthly",
     name: "Crush+",
     price: "₹99 / month",
-    quota: "40 swaps / month",
+    quota: "15 swaps / week",
     tagline: "A month of talking without counting.",
     features: [
-      "40 swaps for 30 days",
+      "60 swaps across 30 days — 15 a week",
       "See everyone who likes you",
-      "Unlimited chat",
+      "Unlimited messages",
       "Every room and game, unlimited",
       "See who's active now",
       "Customise your profile",
-      "Audio call — coming soon",
+      "Audio and video call — coming soon",
     ],
-    likes: 40,
+    likes: 15,
     messages: null,
     featureUses: null,
     period: "month",
-    badge: "Unlimited chat",
+    badge: "Rooms and games, unlimited",
   },
 ];
 
@@ -79,10 +85,10 @@ const FREE_PLAN: Plan = PLANS[0] ?? {
   id: "free",
   name: "Free",
   price: "₹0",
-  quota: "5 swaps to start",
+  quota: "7 swaps to start",
   tagline: "",
   features: [],
-  likes: 5,
+  likes: 7,
   messages: 1,
   featureUses: 1,
   period: "week",

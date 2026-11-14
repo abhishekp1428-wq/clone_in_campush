@@ -1,7 +1,8 @@
 """Likes, the like quota, plans and matches. The server is the only authority.
 
-**Plans** are reference data in ``plans``: Free 5 swaps, once per student;
-Crush ₹49 for 15 a week; Crush+ ₹99 for 40 over 30 days. A student's plan is
+**Plans** are reference data in ``plans``: Free 7 swaps, once per student;
+Crush ₹49 for 15 a week; Crush+ ₹99 for 30 days, refilling 15 a week (60 across
+the month). A student's plan is
 their active entitlement's (bought, or granted by an operator), otherwise the
 default plan (Free). Free's swaps never refill (``likes_refill``): a new Free
 period starts with whatever the student's earlier Free periods left.
@@ -92,6 +93,22 @@ from app.modules.media.service import MediaUrls
 from app.modules.notifications import service as notifications
 
 PERIOD_LENGTH = {PlanPeriod.WEEK: timedelta(days=7), PlanPeriod.MONTH: timedelta(days=30)}
+
+
+def quota_window(plan: Plan) -> timedelta:
+    """How long one set of allowances lasts.
+
+    Usually the plan's own period, but a plan may hand its allowances out in
+    smaller instalments: Crush+ is bought for thirty days and gives fifteen
+    swaps a week, so a month cannot be spent in an afternoon leaving four empty
+    weeks behind it. The entitlement still runs for the thirty days that were
+    paid for; only the window that refills is shorter.
+    """
+    if plan.quota_period_days is not None:
+        return timedelta(days=plan.quota_period_days)
+    return PERIOD_LENGTH[plan.period]
+
+
 IDEMPOTENCY_SCOPE = "likes"
 IDEMPOTENCY_TTL = timedelta(hours=24)
 IDEMPOTENCY_KEY = re.compile(r"^[A-Za-z0-9_-]{8,128}$")
@@ -214,7 +231,7 @@ def _untouched(plan: Plan, now: datetime, allowance: int | None, bonus: int) -> 
         bonus=bonus,
         refills=plan.likes_refill,
         period_start=now,
-        period_end=now + PERIOD_LENGTH[plan.period],
+        period_end=now + quota_window(plan),
     )
 
 
@@ -244,7 +261,7 @@ async def _period_for_like(db: AsyncSession, user_id: uuid.UUID, now: datetime) 
         user_id=user_id,
         plan_id=plan.id,
         period_start=now,
-        period_end=now + PERIOD_LENGTH[plan.period],
+        period_end=now + quota_window(plan),
         allowance=await swap_allowance(db, user_id, plan) or 0,
         used=0,
     )

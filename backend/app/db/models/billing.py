@@ -47,6 +47,12 @@ class Plan(Base):
     price_paise: Mapped[int] = mapped_column(Integer, nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
     period: Mapped[PlanPeriod] = mapped_column(str_enum(PlanPeriod, "plan_period"), nullable=False)
+    # How often the allowances below start again, when that is not simply how
+    # long the plan lasts. Crush+ is bought for thirty days but hands its swaps
+    # out fifteen at a time, a week at a time, so a month's worth cannot be spent
+    # in an afternoon and leave four empty weeks behind it. NULL means the plan's
+    # own period, which is the case for everything else.
+    quota_period_days: Mapped[int | None] = mapped_column(Integer)
     # NULL means unlimited on all three: Crush+ has no ceiling, and a sentinel
     # number would be one the UI had to keep pretending wasn't there.
     likes_per_period: Mapped[int | None] = mapped_column(Integer)

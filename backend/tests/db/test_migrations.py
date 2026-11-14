@@ -87,16 +87,18 @@ async def test_plan_reference_data(db_engine: AsyncEngine) -> None:
             await connection.execute(
                 text(
                     "SELECT id, price_paise, currency, period, likes_per_period, "
-                    "message_allowance, feature_use_allowance, is_active "
-                    "FROM plans ORDER BY sort_order"
+                    "message_allowance, feature_use_allowance, is_active, quota_period_days "
+                    "FROM plans"
                 )
             )
         ).all()
     # Three tiers, and the retired weekly Crush+ that undercut them. NULL is
     # unlimited.
-    assert [tuple(row) for row in rows] == [
-        ("free", 0, "INR", "week", 5, 1, 1, True),
-        ("crush_weekly", 4900, "INR", "week", 15, 10, 10, True),
-        ("crush_plus_weekly", 2900, "INR", "week", 25, None, None, False),
-        ("crush_plus_monthly", 9900, "INR", "month", 40, None, None, True),
-    ]
+    # Crush+ is bought for thirty days but refills 15 swaps a week, so its
+    # likes_per_period is a week's worth, not the month's sixty.
+    assert {row[0]: tuple(row)[1:] for row in rows} == {
+        "free": (0, "INR", "week", 7, 1, 1, True, None),
+        "crush_weekly": (4900, "INR", "week", 15, None, 10, True, None),
+        "crush_plus_weekly": (2900, "INR", "week", 25, None, None, False, None),
+        "crush_plus_monthly": (9900, "INR", "month", 15, None, None, True, 7),
+    }

@@ -19,7 +19,7 @@ from tests.likes.conftest import Target, likeable, liked, quota
 
 
 async def _spend_all_free(auth: AuthHarness) -> None:
-    for _ in range(5):
+    for _ in range(7):
         assert (await liked(auth, await likeable(auth)))["outcome"] == "liked"
     assert (await quota(auth))["remaining"] == 0
 
@@ -47,13 +47,13 @@ async def test_liking_back_doesnt_cost_a_swap(auth: AuthHarness) -> None:
     me = await make_student(auth)
     them = await _likes_me(auth, me)
     assert (await liked(auth, them))["outcome"] == "matched"
-    assert (await quota(auth))["remaining"] == 5
+    assert (await quota(auth))["remaining"] == 7
 
 
 async def test_liking_someone_new_still_costs_one(auth: AuthHarness) -> None:
     await make_student(auth)
     assert (await liked(auth, await likeable(auth)))["outcome"] == "liked"
-    assert (await quota(auth))["remaining"] == 4
+    assert (await quota(auth))["remaining"] == 6
 
 
 async def test_bonus_swaps_are_spent_after_the_plans_own(auth: AuthHarness) -> None:
@@ -61,9 +61,9 @@ async def test_bonus_swaps_are_spent_after_the_plans_own(auth: AuthHarness) -> N
     assert await bonuses.grant(auth.db, me.user_id, SwapBonusReason.ID_VERIFIED, 2)
     await auth.db.commit()
     shown = await quota(auth)
-    assert (shown["remaining"], shown["bonus"]) == (7, 2)
+    assert (shown["remaining"], shown["bonus"]) == (9, 2)
 
-    for _ in range(5):
+    for _ in range(7):
         await liked(auth, await likeable(auth))
     # The plan's five went first; the bonus is untouched.
     shown = await quota(auth)
@@ -109,4 +109,4 @@ async def test_an_approved_id_card_earns_two_swaps(auth: AuthHarness) -> None:
     )
     assert sent.json()["status"] == "approved", sent.text
     shown = await quota(auth)
-    assert (shown["remaining"], shown["bonus"]) == (7, 2)
+    assert (shown["remaining"], shown["bonus"]) == (9, 2)

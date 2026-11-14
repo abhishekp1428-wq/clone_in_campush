@@ -56,7 +56,9 @@ async def test_the_apps_plans_match_the_servers(db_session: AsyncSession) -> Non
         if plan.likes_per_period is None:
             expected_quota = "Unlimited"
         elif plan.likes_refill:
-            expected_quota = f"{plan.likes_per_period} swaps / {plan.period.value}"
+            # Crush+ bills monthly but refills weekly, and the card says so.
+            window = "week" if plan.quota_period_days == 7 else plan.period.value
+            expected_quota = f"{plan.likes_per_period} swaps / {window}"
         else:  # Free: once per student, so no "per week"
             expected_quota = f"{plan.likes_per_period} swaps to start"
         assert entry["quota"] == expected_quota

@@ -106,12 +106,12 @@ export default function Help() {
             ))}
           </ul>
           <p>
-            Free's 5 swaps are once per person: they don't refill. A paid plan's swaps last for
-            the week (or 30 days) you bought, and then you're back on Free. Liking back someone who
+            Free's 7 swaps are once per person: they don't refill. Crush gives you 15 for the week;
+            Crush+ runs 30 days and refills 15 every week, 60 in all. When a plan ends you're back on Free. Liking back someone who
             already likes you never costs a swap, and bonus swaps (2 for getting your college ID
             approved) never expire. Browsing, passing and viewing profiles are always free, and so
-            is Campus. Your plan also sets how many messages you can send and how
-            many goes you get at the rooms and games: those refill every week on Free and Crush,
+            is Campus. Messages are unlimited on both paid plans; Free gets one a week. How
+            many goes you get at the rooms and games refills every week on Free and Crush,
             and have no limit on Crush+.
             Profile → Likes &amp; plan shows what you have left and is where you buy a plan.
             Payment goes through Razorpay, nothing renews by itself, and your new swaps appear

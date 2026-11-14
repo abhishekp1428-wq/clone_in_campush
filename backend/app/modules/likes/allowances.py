@@ -31,7 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
 from app.db.models import Plan, QuotaPeriod
-from app.modules.likes.service import PERIOD_LENGTH, _open_period, effective_plan, swap_allowance
+from app.modules.likes.service import _open_period, effective_plan, quota_window, swap_allowance
 
 Allowance = Literal["message", "feature_use"]
 
@@ -83,7 +83,7 @@ async def _period_for_spend(
         user_id=user_id,
         plan_id=plan.id,
         period_start=now,
-        period_end=now + PERIOD_LENGTH[plan.period],
+        period_end=now + quota_window(plan),
         # The swap ceiling is frozen here as usual, by the same rule as a like's
         # period: on Free, whatever its one-off allowance has left.
         allowance=await swap_allowance(db, user_id, plan) or 0,

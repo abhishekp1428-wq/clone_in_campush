@@ -73,18 +73,20 @@ async def test_a_retry_of_the_same_message_does_not_spend_twice(auth: AuthHarnes
     assert period.messages_used == 1
 
 
-async def test_crush_gets_ten_messages(auth: AuthHarness) -> None:
+async def test_crush_messages_are_not_counted(auth: AuthHarness) -> None:
+    """Counting a paid student's messages made them ration the thing they paid
+    to do. Both paid plans stopped counting."""
     pair = await matched_pair(auth, plan=None)
     as_member(auth, pair.a)
     email = (await auth.client.get("/v1/me")).json()["email"]
     await _grant(auth, email, "crush_weekly")
 
-    for n in range(10):
+    for n in range(12):
         sent = await _say(auth, pair.duo_id, f"Message {n}")
         assert sent.status_code == 201, sent.text
-    refused = await _say(auth, pair.duo_id, "One too many")
-    assert refused.status_code == 402
-    assert refused.json()["code"] == "message_limit_reached"
+    # Well past the ten it used to allow, and nothing was counted against them.
+    period = await _period_of(auth, pair)
+    assert period is None or period.messages_used == 0
 
 
 async def test_crush_plus_is_never_counted(auth: AuthHarness) -> None:
@@ -138,9 +140,12 @@ async def test_campus_never_spends_an_allowance(auth: AuthHarness) -> None:
     assert (await _say(auth, pair.duo_id, "Still here")).status_code == 201
 
 
-@pytest.mark.parametrize(("plan", "expected"), [("free", 1), ("crush_weekly", 10)])
+@pytest.mark.parametrize(
+    ("plan", "expected"),
+    [("free", 1), ("crush_weekly", None), ("crush_plus_monthly", None)],
+)
 async def test_the_message_allowance_follows_the_plan(
-    auth: AuthHarness, plan: str, expected: int
+    auth: AuthHarness, plan: str, expected: int | None
 ) -> None:
     from app.modules.likes import allowances
 

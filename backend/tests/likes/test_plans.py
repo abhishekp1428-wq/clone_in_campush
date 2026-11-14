@@ -30,7 +30,7 @@ async def test_grants_expire_and_can_be_revoked(auth: AuthHarness) -> None:
     assert "Crush+" in message
     assert (await quota(auth))["planId"] == "crush_plus_monthly"
     shown = await admin.show(auth.db, email=email)
-    assert "Crush+, 40 swaps left, refills" in shown
+    assert "Crush+, 15 swaps left, refills" in shown
 
     # Expired: back to Free on its own.
     await auth.db.execute(
