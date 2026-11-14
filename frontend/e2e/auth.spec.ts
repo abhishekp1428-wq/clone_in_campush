@@ -41,7 +41,7 @@ test("a wrong code says how many tries are left; the right one still works", asy
   browserErrors.allowStatus(422); // the wrong code, on purpose
   const email = newStudentEmail();
   await page.goto("/signup");
-  await page.getByLabel("College email").fill(email);
+  await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: "Verify" }).click();
   const code = await latestCode(email);
 
@@ -54,28 +54,22 @@ test("a wrong code says how many tries are left; the right one still works", asy
   await expect(page.getByRole("heading", { name: "Your campus account is verified." })).toBeVisible();
 });
 
-test("an address outside the campus domains joins, but proves no college", async ({
+test("an address outside the campus domains is turned away at the door", async ({
   page,
   browserErrors,
 }) => {
-  // A student whose college hasn't issued them an address is no longer turned
-  // away at the door: they get a code like anyone else, and which campus they
-  // are at is settled afterwards, by a photo of their college ID.
-  browserErrors.allowStatus(403); // the college lookup, on purpose
+  // Campus Crush is open to one campus, and the screen has to say which:
+  // a student refused with "you can't do that" has no idea what to type next.
+  browserErrors.allowStatus(403);
   const outsider = `e2e-${Date.now()}@gmail.com`;
   await page.goto("/signup");
-  await page.getByLabel("College email").fill(outsider);
+  await page.getByLabel("Email").fill(outsider);
   const started = page.waitForResponse("**/v1/auth/email/start");
   await page.getByRole("button", { name: "Verify" }).click();
 
-  expect((await started).status()).toBe(200);
-  await enterCode(page, await latestCode(outsider));
-
-  const membership = await page.evaluate(async () => {
-    const response = await fetch("/v1/me/college", { credentials: "include" });
-    return response.status;
-  });
-  expect(membership).toBe(403); // signed in, and waiting to be placed
+  expect((await started).status()).toBe(403);
+  await expect(page.getByText(/Use your @.+ address\./)).toBeVisible();
+  await expect(page.getByLabel("Digit 1 of 6")).toHaveCount(0);
 });
 
 test("joining records the college the email proved", async ({ page }) => {
@@ -97,7 +91,7 @@ test("joining records the college the email proved", async ({ page }) => {
 
 test("Google sign-in is hidden when the server hasn't enabled it", async ({ page }) => {
   await page.goto("/signup");
-  await expect(page.getByLabel("College email")).toBeVisible();
+  await expect(page.getByLabel("Email")).toBeVisible();
   await expect(page.getByText("Continue with Google")).toHaveCount(0);
 });
 
@@ -111,7 +105,7 @@ test("signed-out visitors can't open app screens", async ({ page }) => {
 test("logging in with an address that has no account carries on into joining", async ({ page }) => {
   const email = newStudentEmail();
   await page.goto("/login");
-  await page.getByLabel("College email").fill(email);
+  await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: "Send code" }).click();
   await enterCode(page, await latestCode(email));
 
@@ -143,7 +137,7 @@ test("a returning student logs in and gets their profile back; logging out ends 
   // Log back in with a fresh code: straight to Discover, not onboarding.
   await context.clearCookies();
   await page.goto("/login");
-  await page.getByLabel("College email").fill(email);
+  await page.getByLabel("Email").fill(email);
   const alreadySeen = (await mailFor(email)).length;
   await page.getByRole("button", { name: "Send code" }).click();
   await enterCode(page, await latestCode(email, alreadySeen));

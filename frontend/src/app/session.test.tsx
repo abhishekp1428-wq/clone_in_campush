@@ -6,7 +6,6 @@ import { api } from "@/services/api";
 import { AppProvider } from "@/state/AppProvider";
 import { MITS, ownProfile } from "@/test/fixtures";
 import { jsonResponse, problemResponse, stubApi } from "@/test/http";
-import { RequireCollege } from "./RequireCollege";
 import { RequireHumanVerified } from "./RequireHumanVerified";
 import { RequireOnboarding } from "./RequireOnboarding";
 import { RequireSession } from "./RequireSession";
@@ -40,13 +39,10 @@ function renderAt(path: string) {
           <Route path="/welcome" element={<p>welcome</p>} />
           <Route path="/signup" element={<p>signup</p>} />
           <Route element={<RequireSession />}>
-            <Route path="/checking" element={<p>checking</p>} />
             <Route element={<RequireHumanVerified />}>
-              <Route element={<RequireCollege />}>
-                <Route path="/onboarding" element={<p>onboarding</p>} />
-                <Route element={<RequireOnboarding />}>
-                  <Route path="/discover" element={<Discover />} />
-                </Route>
+              <Route path="/onboarding" element={<p>onboarding</p>} />
+              <Route element={<RequireOnboarding />}>
+                <Route path="/discover" element={<Discover />} />
               </Route>
             </Route>
           </Route>
@@ -129,11 +125,11 @@ describe("session routing", () => {
     expect(await screen.findByText("signup")).toBeInTheDocument();
   });
 
-  it("holds an account with no college yet, instead of ending it", async () => {
-    // A student whose college hasn't issued them an address signs up with any
-    // email and proves the college with a photo of their ID. Signing them out
-    // would throw away the account they just made.
-    const fetchMock = stubApi({
+  it("ends a session the server reports no campus for", async () => {
+    // Every address that can sign in belongs to a campus, so this is a session
+    // from before campus verification, or one whose campus has closed. There is
+    // nothing such a session can do, and signing in again settles it.
+    stubApi({
       "GET /v1/auth/session": () =>
         jsonResponse(200, {
           authenticated: true,
@@ -142,10 +138,7 @@ describe("session routing", () => {
       "POST /v1/auth/logout": () => new Response(null, { status: 204 }),
     });
     renderAt("/onboarding");
-    expect(await screen.findByText("checking")).toBeInTheDocument();
-    expect(
-      fetchMock.mock.calls.some(([, init]) => init?.method === "POST"),
-    ).toBe(false);
+    expect(await screen.findByText("welcome")).toBeInTheDocument();
   });
 
   it("offers a retry when the API can't be reached, instead of guessing", async () => {

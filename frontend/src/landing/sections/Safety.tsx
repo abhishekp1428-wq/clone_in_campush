@@ -5,7 +5,7 @@ import { ANCHOR, CONTAINER, FIELD, SECTION_Y, TYPE } from "../tokens";
 const PROMISES = [
   {
     title: "Everyone's checked.",
-    line: "A college email, a live human check and a college ID or library card. Three different locks.",
+    line: "A campus email, a live human check and a college ID or library card. Three different locks.",
   },
   {
     title: "Your red flags stay yours.",

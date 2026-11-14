@@ -195,7 +195,7 @@ async def grant(
     existing = await db.scalar(select(ReviewerAccess).where(ReviewerAccess.email == address))
     await _refuse_if_a_real_account(db, address, already_a_reviewer=existing is not None)
 
-    user, _ = await find_or_create_user(db, address, secret=secret)
+    user, _ = await find_or_create_user(db, address)
     # The live check proves a human is present. This account is vouched for by
     # the operator granting it instead, which is why the grant is logged.
     if user.human_verified_at is None:

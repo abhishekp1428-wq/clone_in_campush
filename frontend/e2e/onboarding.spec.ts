@@ -63,7 +63,7 @@ test("onboarding resumes where the student stopped, even on another device", asy
   const other = await browser.newContext();
   const phone = await other.newPage();
   await phone.goto("/login");
-  await phone.getByLabel("College email").fill(email);
+  await phone.getByLabel("Email").fill(email);
   const alreadySeen = (await mailFor(email)).length;
   await phone.getByRole("button", { name: "Send code" }).click();
   await enterCode(phone, await latestCode(email, alreadySeen));

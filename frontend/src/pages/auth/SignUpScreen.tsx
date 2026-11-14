@@ -15,7 +15,7 @@ import { VerifiedStep } from "@/components/signup/VerifiedStep";
 import { useToast } from "@/components/ui/use-toast";
 import { useClientConfig } from "@/hooks/useClientConfig";
 import { useTimeouts } from "@/hooks/useTimeouts";
-import { isNotACollegeGoogleAccount, signInProblem, type AuthProblem } from "@/lib/authErrors";
+import { isNotACampusGoogleAccount, signInProblem, type AuthProblem } from "@/lib/authErrors";
 import { EASE_OUT_QUINT, STEP_SLIDE_VARIANTS } from "@/lib/motion";
 import { isInstalledApp } from "@/lib/platform";
 import { authService, otpService, type OtpChallenge, type SignInResult } from "@/services";
@@ -54,9 +54,6 @@ export default function SignUpScreen() {
   // in has proven their email: pick up after that step. Someone who has also
   // passed the human check has nothing left to do here.
   const [entryRedirect] = useState(() => {
-    // Someone waiting on their college ID is signed in too, and sending them
-    // back to the first screen would ask them to join all over again.
-    if (session.status === "awaitingCollege") return ROUTES.checking;
     if (session.status !== "signedIn" || !session.user.humanVerified) return null;
     return onboardingComplete ? ROUTES.campus : ROUTES.onboarding;
   });
@@ -65,8 +62,6 @@ export default function SignUpScreen() {
   );
   const [dir, setDir] = useState(1);
   const [email, setEmail] = useState("");
-  // Optional, offered beside the address; sent once, when the account is made.
-  const [phone, setPhone] = useState("");
   const [problem, setProblem] = useState<AuthProblem | null>(null);
   const [sending, setSending] = useState(false);
   const [challenge, setChallenge] = useState<OtpChallenge | null>(null);
@@ -117,7 +112,7 @@ export default function SignUpScreen() {
     [completeSignIn, go, navigate, toast],
   );
 
-  // — College email path: the server decides whether the address is a college one. —
+  // — Email path: the server decides whether the address belongs to an open campus. —
   const sendCode = async () => {
     if (sending) return;
     const clean = email.trim().toLowerCase();
@@ -148,7 +143,7 @@ export default function SignUpScreen() {
       later(() => void signedIn(result), GOOGLE_VERIFIED_HOLD_MS);
     } catch (error) {
       if (!mounted.current) return;
-      if (isNotACollegeGoogleAccount(error)) {
+      if (isNotACampusGoogleAccount(error)) {
         setGoogle({ status: "wrong", message: null, email: accountEmail });
         return;
       }
@@ -186,8 +181,6 @@ export default function SignUpScreen() {
         return (
           <JoinCampusForm
             email={email}
-            phone={phone}
-            onPhoneChange={setPhone}
             onEmailChange={(value) => {
               setEmail(value);
               if (problem) setProblem(null);
@@ -210,7 +203,6 @@ export default function SignUpScreen() {
         return challenge ? (
           <OtpStep
             challenge={challenge}
-            phone={phone.trim() || undefined}
             onVerified={(result) => void signedIn(result)}
             onChangeEmail={() => go("join", -1)}
           />

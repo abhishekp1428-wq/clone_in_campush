@@ -107,6 +107,28 @@ export function errorFromResponse(status: number, body: unknown, requestId?: str
   });
 }
 
+/**
+ * The codes the server sends when it has nothing particular to say — the bare
+ * status, from `_STATUS_CODES` in app/core/errors.py. Everything else is a
+ * refusal the server wrote words for.
+ */
+const UNEXPLAINED = new Set([
+  "bad_request",
+  "unauthenticated",
+  "forbidden",
+  "not_found",
+  "method_not_allowed",
+  "not_acceptable",
+  "conflict",
+  "gone",
+  "payload_too_large",
+  "unsupported_media_type",
+  "rate_limited",
+  "service_unavailable",
+  "http_error",
+  "internal_error",
+]);
+
 export function describeError(error: unknown): string {
   if (!isApiError(error)) return "Something went wrong. Try again.";
   switch (error.kind) {
@@ -119,15 +141,20 @@ export function describeError(error: unknown): string {
     case "http":
       break;
   }
+  if (error.code === "api_unreachable") {
+    return "Campus Crush can't be reached right now. Try again in a moment.";
+  }
+  // When the server named what happened, say what the server said. Covering it
+  // with a line of our own is how a student who was told exactly why their
+  // sign-in was refused read "You can't do that." instead — and then had no
+  // way to find out.
+  if (!UNEXPLAINED.has(error.code) && error.status < 500) {
+    return error.detail ? `${error.message} ${error.detail}` : error.message;
+  }
   if (error.status === 401) return "Your session has ended. Log in again.";
   if (error.status === 403) return "You can't do that.";
   if (error.status === 404) return "We couldn't find that.";
   if (error.status === 429) return "Slow down a little and try again in a moment.";
-  // 402 is the plan refusing, not a failure: the server sends what to say.
-  if (error.status === 402) return error.detail || error.message;
-  if (error.code === "api_unreachable") {
-    return "Campus Crush can't be reached right now. Try again in a moment.";
-  }
   if (error.status >= 500) return "Something went wrong on our side. Try again.";
   return error.message || "Something went wrong. Try again.";
 }

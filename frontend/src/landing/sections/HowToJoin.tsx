@@ -9,7 +9,7 @@ const STEPS = [
   },
   {
     title: "Show you're you",
-    line: "Your college email and a six-digit code, a short camera check, then your college ID or library card.",
+    line: "Your campus email and a six-digit code, a short camera check, then your college ID or library card.",
   },
   {
     title: "Your profile",

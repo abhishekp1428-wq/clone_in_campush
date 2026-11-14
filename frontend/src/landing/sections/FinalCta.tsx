@@ -12,7 +12,7 @@ export function FinalCta() {
           Say hi already.
         </h2>
         <p className="mt-5 max-w-[26em] text-[1.25rem] font-medium leading-snug sm:text-[1.5rem]">
-          Your campus just got interesting. Get the app, join with your college email, and see
+          Your campus just got interesting. Get the app, join with your campus email, and see
           who's been there all along.
         </p>
         <GetAppButton tone="ink" size="lg" className="mt-8 w-full sm:w-auto" />

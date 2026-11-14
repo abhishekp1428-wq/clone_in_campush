@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import timedelta
 from typing import Any
 
@@ -201,6 +202,22 @@ def _birth(years: int, days: int = 0) -> str:
     return (born + timedelta(days=days)).isoformat()
 
 
+def _on_the_day(years: int, days: int = 0) -> Callable[[], str]:
+    """A birth date worked out when the test runs, not when it is collected.
+
+    The ages that matter here are the ones a day either side of eighteen, and
+    pytest builds its parameter list at import. A suite long enough to cross
+    midnight — this one takes twenty minutes — then checks "turns 18
+    tomorrow" against a server for which it is already today, and the server is
+    right to let them in.
+    """
+    return lambda: _birth(years, days)
+
+
+def _resolved(overrides: dict[str, Any]) -> dict[str, Any]:
+    return {key: value() if callable(value) else value for key, value in overrides.items()}
+
+
 @pytest.mark.parametrize(
     ("overrides", "field"),
     [
@@ -212,9 +229,9 @@ def _birth(years: int, days: int = 0) -> str:
         ({"username": "a..b"}, "username"),
         ({"username": "ends_"}, "username"),
         ({"username": "admin"}, "username"),
-        ({"birthDate": _birth(18, days=1)}, "birthDate"),  # 18 tomorrow
-        ({"birthDate": _birth(101)}, "birthDate"),
-        ({"birthDate": (today_on_campus() + timedelta(days=1)).isoformat()}, "birthDate"),
+        ({"birthDate": _on_the_day(18, days=1)}, "birthDate"),  # 18 tomorrow
+        ({"birthDate": _on_the_day(101)}, "birthDate"),
+        ({"birthDate": lambda: (today_on_campus() + timedelta(days=1)).isoformat()}, "birthDate"),
         ({"identity": "self-describe", "selfDescription": ""}, "selfDescription"),
         ({"identity": "self-describe", "selfDescription": "x" * 41}, "selfDescription"),
         ({"program": ""}, "program"),
@@ -290,7 +307,7 @@ async def test_every_rule_is_enforced_by_the_server(
     auth: AuthHarness, overrides: dict[str, Any], field: str
 ) -> None:
     await verified_student(auth)
-    status, body = await complete(auth, **overrides)
+    status, body = await complete(auth, **_resolved(overrides))
     assert status == 422, body
     assert body["code"] in {"profile_invalid", "validation_failed"}
     if body["code"] == "profile_invalid":
@@ -301,8 +318,8 @@ async def test_every_rule_is_enforced_by_the_server(
 @pytest.mark.parametrize(
     "overrides",
     [
-        {"birthDate": _birth(18)},  # 18 today
-        {"birthDate": _birth(100)},
+        {"birthDate": _on_the_day(18)},  # 18 today
+        {"birthDate": _on_the_day(100)},
         {"name": "Al"},
         {"username": "abc"},
         {"username": "a" * 20},
@@ -325,7 +342,7 @@ async def test_every_rule_is_enforced_by_the_server(
 )
 async def test_boundary_values_are_accepted(auth: AuthHarness, overrides: dict[str, Any]) -> None:
     await verified_student(auth)
-    status, body = await complete(auth, **overrides)
+    status, body = await complete(auth, **_resolved(overrides))
     assert status == 201, body
 
 

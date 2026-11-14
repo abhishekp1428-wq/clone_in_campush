@@ -12,7 +12,7 @@ export interface OtpChallenge {
   /**
    * The code was given to this person directly rather than emailed, which the
    * server does for one provisioned account: a payment gateway's reviewer, who
-   * has no college inbox to receive anything at. The screen has to say so, or
+   * has no campus inbox to receive anything at. The screen has to say so, or
    * they wait for mail that will never arrive and decide the app is broken.
    */
   codeSupplied: boolean;
@@ -28,10 +28,5 @@ export interface OtpChallenge {
 export interface OtpService {
   start(email: string): Promise<OtpChallenge>;
   resend(challengeId: string): Promise<OtpChallenge>;
-  /**
-   * `phone` is the optional number offered on the join screen, kept only when
-   * this creates the account. It is contact information and never a way in:
-   * there is no signing in by phone.
-   */
-  verify(challengeId: string, code: string, phone?: string): Promise<SignInResult>;
+  verify(challengeId: string, code: string): Promise<SignInResult>;
 }

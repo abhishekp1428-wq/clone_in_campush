@@ -31,19 +31,40 @@ class CollegeMatch:
     domain: CollegeDomain
 
 
-def college_email_required() -> AppError:
+async def campus_email_required(db: AsyncSession) -> AppError:
+    """403: the address isn't one a campus we're open to issues.
+
+    The message names the campus and the exact domain, because "use your
+    college email" is no help to someone who doesn't know whether theirs
+    counts — and the list is data, so opening a second campus changes what
+    students are told without anybody editing a sentence.
+    """
+    campuses = await active_colleges(db)
+    domains = sorted(
+        {domain.domain for _, domains in campuses for domain in domains if domain.is_active}
+    )
+    if not domains:
+        return forbidden(
+            "college_email_required",
+            "Campus Crush isn't open to any campus right now.",
+            "Try again soon.",
+        )
+    names = ", ".join(college.name for college, _ in campuses)
+    listed = " or ".join(f"@{domain}" for domain in domains)
     return forbidden(
         "college_email_required",
-        "Use your college email.",
-        "Campus Crush is currently limited to students with a verified college email.",
+        f"Use your {listed} address.",
+        f"Campus Crush is open to {names} right now.",
     )
 
 
-def google_account_not_college() -> AppError:
+async def google_account_not_campus(db: AsyncSession) -> AppError:
+    campuses = await active_colleges(db)
+    names = ", ".join(college.name for college, _ in campuses) or "the campus"
     return forbidden(
         "google_account_not_college",
-        "This isn't a college account.",
-        "This Google account isn't managed by your college. Use your college email instead.",
+        "This isn't your campus account.",
+        f"This Google account isn't managed by {names}. Use the email code instead.",
     )
 
 
@@ -73,7 +94,7 @@ async def match_college(db: AsyncSession, email: str) -> CollegeMatch | None:
 async def require_college(db: AsyncSession, email: str) -> CollegeMatch:
     match = await match_college(db, email)
     if match is None:
-        raise college_email_required()
+        raise await campus_email_required(db)
     return match
 
 
@@ -87,20 +108,8 @@ async def require_google_college(
     if not match.domain.allow_google_sign_in or (hosted_domain or "").lower() != (
         match.domain.domain
     ):
-        raise google_account_not_college()
+        raise await google_account_not_campus(db)
     return match
-
-
-async def require_membership(db: AsyncSession, user_id: uuid.UUID) -> None:
-    """Refuses anyone whose college is still unknown, with the same answer the
-    member-only endpoints give."""
-    found = await membership_of(db, user_id)
-    if found is None or not found[1].is_active:
-        raise forbidden(
-            "college_verification_required",
-            "We're still checking which college you're at.",
-            "Use your college email, or send a photo of your college ID and we'll confirm it.",
-        )
 
 
 async def record_membership(

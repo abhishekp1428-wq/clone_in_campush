@@ -100,8 +100,8 @@ export function GoogleResultStep({
       return (
         <CenterState
           icon={<XCircle className="h-6 w-6 text-destructive" />}
-          title="This isn't a college account."
-          sub="Campus Crush is currently available to students with a verified college email."
+          title="This isn't your campus account."
+          sub="Use the Google account your campus manages, or sign in with an emailed code instead."
         >
           {email && (
             <p className="mt-4 rounded-xl bg-muted px-3.5 py-2 text-xs text-muted-foreground">
@@ -121,7 +121,7 @@ export function GoogleResultStep({
             onClick={onUseEmail}
             className="mt-3 text-sm font-medium text-muted-foreground underline underline-offset-2 transition hover:text-foreground"
           >
-            Use college email instead
+            Use an emailed code instead
           </button>
         </CenterState>
       );
@@ -131,7 +131,7 @@ export function GoogleResultStep({
         <CenterState
           icon={<CloudOff className="h-6 w-6 text-muted-foreground" />}
           title="Couldn't sign in with Google."
-          sub={message ?? "Something interrupted the sign-in. You can try again or use your college email instead."}
+          sub={message ?? "Something interrupted the sign-in. You can try again, or sign in with an emailed code."}
         >
           <button
             type="button"
@@ -145,7 +145,7 @@ export function GoogleResultStep({
             onClick={onUseEmail}
             className="mt-3 text-sm font-medium text-muted-foreground underline underline-offset-2 transition hover:text-foreground"
           >
-            Use college email
+            Use an emailed code
           </button>
         </CenterState>
       );

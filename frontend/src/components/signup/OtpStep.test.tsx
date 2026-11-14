@@ -48,6 +48,32 @@ const typeCode = (code: string) =>
 describe("OtpStep", () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  it("says why the account was refused, and stops asking for the code", async () => {
+    // The code was right; the account still can't be used. "We couldn't check
+    // that code" sent students back to an inbox that was never the problem,
+    // and the server's own reason never reached the screen at all.
+    stubApi({
+      "POST /v1/auth/email/verify": () =>
+        problemResponse(403, "account_suspended", {
+          title: "This account is suspended.",
+          detail: "Contact support if you think this is a mistake.",
+        }),
+    });
+    renderStep();
+
+    typeCode("123456");
+
+    expect(await screen.findByText("We can't sign you in.")).toBeInTheDocument();
+    expect(screen.getByText(/This account is suspended\./)).toBeInTheDocument();
+    expect(screen.queryByText("You can't do that.")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Digit 1 of 6")).toBeDisabled();
+    // And no offer to send another: another code would be refused the same way.
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Resend code" })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText("Another code won't change this.")).toBeInTheDocument();
+  });
+
   it("signs in with the right code", async () => {
     const fetchMock = stubApi({
       "POST /v1/auth/email/verify": () => jsonResponse(200, { user: USER, isNewUser: true }),

@@ -8,7 +8,7 @@ import { CONTAINER, FIELD, TYPE } from "../tokens";
 const FAQS = [
   {
     q: "Who can join?",
-    a: `Students aged 18 and over with a college email. We're starting with one campus (addresses ending in @${COLLEGE_EMAIL_DOMAIN}), and more will follow.`,
+    a: `Students aged 18 and over, using the email address their campus gave them. We're starting with one campus — addresses ending in @${COLLEGE_EMAIL_DOMAIN} — and more will follow.`,
   },
   {
     q: "Is it only for dating?",

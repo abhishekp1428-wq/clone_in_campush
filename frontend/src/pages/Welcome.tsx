@@ -74,7 +74,7 @@ export default function Welcome() {
           Already have an account? <span className="font-bold underline underline-offset-4">Log in</span>
         </button>
         <p className="mt-2 text-center text-[0.85rem] leading-snug">
-          College email required. 18+. By continuing, you agree to our{" "}
+          Your campus email and 18+. By continuing, you agree to our{" "}
           <Link to={ROUTES.guidelines} className="underline underline-offset-2">
             Community guidelines
           </Link>{" "}

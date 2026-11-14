@@ -12,7 +12,6 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
-    LargeBinary,
     SmallInteger,
     String,
     UniqueConstraint,
@@ -36,12 +35,6 @@ class User(Base):
 
     id: Mapped[uuid.UUID] = uuid_pk()
     email: Mapped[str] = mapped_column(String(320), unique=True, nullable=False)
-    # Optional, and never a way in: there is no sign-in by phone, so knowing
-    # someone's number gets nobody anywhere. It is here so a student can be
-    # reached about their ID check or a payment, and it is encrypted
-    # (``FieldCipher``, purpose "user-phone", bound to the user) so a database
-    # dump does not hand over students' phone numbers.
-    phone: Mapped[bytes | None] = mapped_column(LargeBinary)
     status: Mapped[UserStatus] = mapped_column(
         str_enum(UserStatus, "user_status"), nullable=False, default=UserStatus.ACTIVE
     )

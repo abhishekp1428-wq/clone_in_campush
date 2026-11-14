@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends
 
-from app.core.deps import SessionDep
+from app.core.deps import SessionDep, SettingsDep
 from app.core.errors import PROBLEM_RESPONSES
 from app.core.origin import require_trusted_origin
 from app.modules.auth.deps import RateLimiterDep
@@ -30,9 +30,15 @@ async def get_invite(student: CurrentStudentDep, db: SessionDep) -> InviteOut:
     summary="Join with a friend's code: swaps for both (new accounts only)",
 )
 async def redeem_invite(
-    body: RedeemIn, student: CurrentStudentDep, db: SessionDep, limiter: RateLimiterDep
+    body: RedeemIn,
+    student: CurrentStudentDep,
+    db: SessionDep,
+    limiter: RateLimiterDep,
+    settings: SettingsDep,
 ) -> RedeemOut:
-    return await invites.redeem(db, limiter, student.user.id, body.code)
+    return await invites.redeem(
+        db, limiter, student.user.id, body.code, secret=settings.auth_secret.get_secret_value()
+    )
 
 
 @router.post(

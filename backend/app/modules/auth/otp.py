@@ -39,7 +39,7 @@ from app.modules.auth.emails import sign_in_code_email
 from app.modules.auth.reviewer import active_reviewer, record_failure, reviewer_sign_in
 from app.modules.auth.reviewer import code_hash as reviewer_code_hash
 from app.modules.auth.users import find_or_create_user, link_identity, normalize_email
-from app.modules.colleges.service import match_college, record_membership
+from app.modules.colleges.service import record_membership, require_college
 
 log = get_logger(__name__)
 
@@ -103,6 +103,11 @@ class OtpService:
         # for them: the same limits, the same single-use challenge, the same cap
         # on wrong guesses. Only where the code comes from differs.
         reviewer = await active_reviewer(db, email)
+        # Campus Crush is open to one campus at a time, so an address no campus
+        # issues is refused here, on the first screen, rather than after the
+        # student has waited for an email and typed six digits.
+        if reviewer is None:
+            await require_college(db, email)
         await self.limiter.hit(
             self._limit("otp_start_email", self.settings.auth_otp_email_limit),
             keyed_hash(self.secret, "email", email),
@@ -242,23 +247,20 @@ class OtpService:
         if challenge.reviewer_access_id is not None:
             return await self._reviewer_signed_in(db, challenge, now, ip_hash)
 
-        # A college address proves the college on the spot. Any other address
-        # proves only itself: the account exists, and stays outside the app
-        # until someone approves the student's ID card (modules/idcheck). The
-        # domain may also have been deactivated since the code was sent.
-        match = await match_college(db, challenge.email)
+        # Asked again here, not trusted from when the code was sent: a campus
+        # can be closed, or its domain deactivated, while a code is in flight.
+        match = await require_college(db, challenge.email)
         challenge.consumed_at = now
-        user, created = await find_or_create_user(db, challenge.email, secret=self.secret)
+        user, created = await find_or_create_user(db, challenge.email)
         await link_identity(db, user, AuthProvider.EMAIL_OTP, challenge.email, challenge.email)
-        if match is not None:
-            await record_membership(
-                db,
-                user,
-                match,
-                MembershipMethod.EMAIL_OTP,
-                otp_challenge_id=challenge.id,
-                ip_hash=ip_hash,
-            )
+        await record_membership(
+            db,
+            user,
+            match,
+            MembershipMethod.EMAIL_OTP,
+            otp_challenge_id=challenge.id,
+            ip_hash=ip_hash,
+        )
         record_audit(
             db,
             "auth.signed_in",
@@ -266,17 +268,10 @@ class OtpService:
             target_type="user",
             target_id=user.id,
             ip_hash=ip_hash,
-            details={
-                "method": "email_otp",
-                "new_user": created,
-                "college": match.college.slug if match else None,
-            },
+            details={"method": "email_otp", "new_user": created, "college": match.college.slug},
         )
         return VerifiedSignIn(
-            user=user,
-            is_new_user=created,
-            challenge=challenge,
-            college=match.college if match else None,
+            user=user, is_new_user=created, challenge=challenge, college=match.college
         )
 
     async def _reviewer_signed_in(

@@ -55,7 +55,3 @@ class IdCheckDecision(ApiModel):
     approve: bool
     # Shown to the student when refused, so it has to say what to fix.
     reason: str = Field(default="", max_length=200)
-    # Which college the card is from. Required only for a student who has none —
-    # one who joined with an address their college doesn't issue — because for
-    # them this approval is what grants it. Ignored when the address already did.
-    college_slug: str | None = Field(default=None, max_length=64)

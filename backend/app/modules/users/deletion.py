@@ -15,10 +15,12 @@ What stays, and why:
   the plan and the amount; no name, email or card.
 - **Moderation decisions** about reports, with the person removed: a ban
   must not be undone by deleting and re-joining.
-- **A one-way, keyed scramble of the email for 30 days** (``deleted_accounts``),
-  so the same address can't delete and re-join at once to get the Free swaps
-  and invite bonuses again. It can't be turned back into the address, and it
-  is removed after 30 days.
+- **A one-way, keyed scramble of the email for 30 days** (``deleted_accounts``).
+  It can't be turned back into the address, and it is removed after 30 days.
+  The address itself is never shut out — someone who leaves and wants back the
+  next day signs up again like anyone else. The scramble guards one thing: the
+  invite bonus, which pays both sides in swaps and was the only part of a new
+  account worth deleting an old one for (``engagement.invites``).
 
 Photos are deleted from storage *first*: if that fails, nothing is deleted and
 the student is asked to try again, rather than leaving photos behind that no
@@ -35,7 +37,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import record_audit
-from app.core.errors import forbidden, service_unavailable
+from app.core.errors import service_unavailable
 from app.core.security import keyed_hash
 from app.db.models import DeletedAccount, MediaAsset, User
 from app.infra.outbox import emit
@@ -43,7 +45,9 @@ from app.infra.storage import ObjectStorage, ObjectStorageError
 from app.modules.media.service import stored_keys
 from app.modules.moderation.actions import ACCOUNT_RESTRICTED
 
-REJOIN_AFTER = timedelta(days=30)
+#: How long after a deletion the invite bonus stays out of reach on that
+#: address. The account itself can be remade the same minute.
+BONUS_HELD_FOR = timedelta(days=30)
 CONFIRMATION = "DELETE"
 _INDIA = timezone(timedelta(hours=5, minutes=30), "IST")
 
@@ -52,23 +56,30 @@ def email_hash(secret: str, email: str) -> str:
     return keyed_hash(secret, "deleted-account", email.strip().lower())
 
 
-async def check_can_join(
+async def started_over_recently(
     db: AsyncSession, secret: str, email: str, now: datetime | None = None
-) -> None:
-    """Refuses a new account for an address whose account was deleted lately."""
+) -> datetime | None:
+    """When this address deleted an account inside the waiting period, if it did.
+
+    Nothing is refused on the strength of this — the account is already made by
+    the time anyone asks. It answers one question: whether this student is on
+    their second go round with the same address, which is what decides if the
+    invite bonus pays out. Returns the date they can claim one again.
+    """
     now = now or datetime.now(UTC)
     deleted_at = await db.scalar(
         select(DeletedAccount.deleted_at).where(
             DeletedAccount.email_hash == email_hash(secret, email)
         )
     )
-    if deleted_at is not None and now < deleted_at + REJOIN_AFTER:
-        rejoin = deleted_at + REJOIN_AFTER
-        raise forbidden(
-            "recently_deleted",
-            f"This email's account was deleted recently. You can join again from "
-            f"{rejoin.astimezone(_INDIA):%d %b %Y}.",
-        )
+    if deleted_at is None or now >= deleted_at + BONUS_HELD_FOR:
+        return None
+    return deleted_at + BONUS_HELD_FOR
+
+
+def in_india(moment: datetime) -> str:
+    """A date a student in Gwalior would recognise as theirs."""
+    return f"{moment.astimezone(_INDIA):%d %b %Y}"
 
 
 async def delete_account(
@@ -105,7 +116,7 @@ async def delete_account(
         .on_conflict_do_update(index_elements=[DeletedAccount.email_hash], set_={"deleted_at": now})
     )
     # Scrambles older than the waiting period have done their job.
-    await db.execute(delete(DeletedAccount).where(DeletedAccount.deleted_at < now - REJOIN_AFTER))
+    await db.execute(delete(DeletedAccount).where(DeletedAccount.deleted_at < now - BONUS_HELD_FOR))
     # Only the account's id, which leads nowhere once it's gone, and when.
     record_audit(db, "account.deleted", target_type="user", target_id=user_id)
     await db.delete(user)

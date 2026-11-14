@@ -17,9 +17,10 @@ export default function Help() {
       <DocSection title="Getting in">
         <Faq q="Who can join?">
           <p>
-            Students of {COLLEGE_NAME} aged 18 and over, with a college email ending in @
-            {COLLEGE_EMAIL_DOMAIN}. You confirm the email with a one-time code, then a quick live
-            check shows you're a real person.
+            Students of {COLLEGE_NAME} aged 18 and over. You join with the email address the
+            campus gave you — the one ending in @{COLLEGE_EMAIL_DOMAIN} — and confirm it with a
+            one-time code. A quick live check then shows you're a real person, and a photo of your
+            college ID or library card shows you're you.
           </p>
         </Faq>
         <Faq q="Can I use Campus Crush in a browser?">
@@ -50,13 +51,13 @@ export default function Help() {
         </Faq>
         <Faq q="Why is there no password?">
           <p>
-            Your college email is your key. Every time you log in, a fresh code goes to it, so
+            Your email address is your key. Every time you log in, a fresh code goes to it, so
             there's nothing to remember and nothing to leak.
           </p>
         </Faq>
         <Faq q="I logged out. How do I get back in?">
           <p>
-            Tap Log in and enter your college email. After the code, everything comes back on any
+            Tap Log in and enter the address you joined with. After the code, everything comes back on any
             device: your profile, likes, plan, matches, and what happened inside each Duo —
             its conversation, the activities you finished and your shared moments.
           </p>

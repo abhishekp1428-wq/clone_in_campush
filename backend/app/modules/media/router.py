@@ -20,7 +20,6 @@ from app.core.errors import PROBLEM_RESPONSES
 from app.core.origin import require_trusted_origin
 from app.db.enums import MediaPurpose
 from app.modules.auth.deps import IpHashDep, RateLimiterDep
-from app.modules.colleges.service import require_membership
 from app.modules.media import service
 from app.modules.media.deps import MediaProcessorDep, MediaUrlsDep, StorageDep
 from app.modules.media.schemas import (
@@ -33,7 +32,7 @@ from app.modules.media.schemas import (
 )
 from app.modules.media.service import MediaUrls
 from app.modules.profiles.service import profile_is_complete, refresh_completeness
-from app.modules.verification.deps import CurrentStudentDep, VerifiedHumanDep
+from app.modules.verification.deps import CurrentStudentDep
 
 router = APIRouter(
     tags=["media"],
@@ -50,25 +49,20 @@ router = APIRouter(
 )
 async def create_upload(
     body: UploadRequest,
-    human: VerifiedHumanDep,
+    student: CurrentStudentDep,
     db: SessionDep,
     storage: StorageDep,
     urls: MediaUrlsDep,
     limiter: RateLimiterDep,
     settings: SettingsDep,
 ) -> UploadAuthorization:
-    # A college ID is the one photograph that may be sent before a college is
-    # known — it is what proves one. Everything else is part of being in the
-    # app, so it waits until the student is.
     purpose = MediaPurpose(body.purpose)
-    if purpose is not MediaPurpose.ID_CARD:
-        await require_membership(db, human.id)
     asset, post = await service.create_upload(
         db,
         storage,
         limiter,
         settings,
-        human.id,
+        student.user.id,
         body.content_type,
         body.bytes,
         purpose,
@@ -86,7 +80,7 @@ async def create_upload(
 )
 async def complete_upload(
     asset_id: uuid.UUID,
-    human: VerifiedHumanDep,
+    student: CurrentStudentDep,
     db: SessionDep,
     storage: StorageDep,
     urls: MediaUrlsDep,
@@ -94,16 +88,16 @@ async def complete_upload(
 ) -> MediaAssetOut:
     # Finishing an upload only ever touches the student's own asset, and what
     # they were allowed to start is already settled above.
-    asset = await service.complete_upload(db, storage, human.id, asset_id)
+    asset = await service.complete_upload(db, storage, student.user.id, asset_id)
     processor.notify()
     return await urls.asset(asset)
 
 
 @router.get("/media/{asset_id}", response_model=MediaAssetOut, summary="A photo's processing state")
 async def get_asset(
-    asset_id: uuid.UUID, human: VerifiedHumanDep, db: SessionDep, urls: MediaUrlsDep
+    asset_id: uuid.UUID, student: CurrentStudentDep, db: SessionDep, urls: MediaUrlsDep
 ) -> MediaAssetOut:
-    return await urls.asset(await service.owned_asset(db, human.id, asset_id))
+    return await urls.asset(await service.owned_asset(db, student.user.id, asset_id))
 
 
 @router.post(

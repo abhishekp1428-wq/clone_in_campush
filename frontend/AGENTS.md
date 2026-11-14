@@ -6,8 +6,8 @@ Campus Crush is a phone-only social and dating app (always both, never "just a
 dating app"): React + TypeScript, backed by the FastAPI
 backend in `../backend`. The server owns sign-in, college and human
 verification, the profile and onboarding, photos, Discover, likes, the like
-quota, plans, matches, the Duo's conversation, activities and rooms, the
-confessions wall and the Campus feed; the app shows what the server says. Duo
+quota, plans, matches, the Duo's conversation, activities and rooms and the
+Campus feed; the app shows what the server says. Duo
 music and films are a fictional demo catalogue made on the device.
 Nothing may act or answer for the other person in a Duo. Read [ARCHITECTURE.md](./ARCHITECTURE.md)
 before making structural changes, `../docs/production/` for the backend,
@@ -72,10 +72,11 @@ before making structural changes, `../docs/production/` for the backend,
 - Use `ROUTES`, `duoPath()`, `duoChatPath()`, `duoRoomPath()`,
   `duoActivityPath()`, `duoMomentsPath()`, `campusGamePath()` from
   `src/app/routes.ts` for navigation.
-- The bottom nav is Campus · Discover · Matches · Confessions · Profile only,
+- The bottom nav is Campus · Discover · Matches · Chats · Profile only,
   and the app opens on Campus. Don't add tabs or people directories; Discover is the only way to find
   people, Duo is entered from a match, and people who like you live at the top
-  of Matches. Campus is a feed of today's posts, not a directory: nothing there
+  of Matches. Chats lists every conversation and opens straight into one;
+  Matches keeps the people who haven't spoken yet. Campus is a feed of today's posts, not a directory: nothing there
   becomes a like, a match or a Duo.
 - Campus photos all show at `POST_RATIO` (`lib/crop.ts`), in the feed and the
   composer's preview, so the cropper's frame is what gets seen. Keep double tap
@@ -87,10 +88,6 @@ before making structural changes, `../docs/production/` for the backend,
   scores, history or anything that outlives the game.
 - Discover never scrolls: the card takes whatever height is left, and short
   screens drop secondary lines (`.card-extra`) instead.
-- Confessions are anonymous to every student (decision D7, confirmed 2026-11-07):
-  no name and no username, and the server keeps the author only for ownership and
-  moderation. Say "anonymous", and say what the server keeps. Keep the composer's
-  guard against @handles and contact details.
 - Branch and year are never shown to another student and never sent to their
   browser: the server uses them to order Discover and for filters, and stops there.
   Don't add them to `PublicProfileResponse`, to signals, or to a Duo.
@@ -133,9 +130,15 @@ before making structural changes, `../docs/production/` for the backend,
   Use solid paper rather than tints, gradients or glows.
 - Never disable zoom in the viewport; keep text fields at 16px or more, and tap
   targets at 44px where the layout allows (24px minimum).
-- Logins are passwordless (college email + a one-time code the server emails,
-  or Google for Workspace campuses) through `authService`; the session is the
-  server's HttpOnly cookie. Don't add passwords.
+- Logins are passwordless: an email address and a one-time code the server
+  emails, or Google where the campus manages the account, through `authService`;
+  the session is the server's HttpOnly cookie. Don't add passwords.
+- **Campus Crush is open to one campus at a time, and the server decides which.**
+  Only an address on a registered campus domain can ask for a code, and the
+  refusal names the domain to use. Never write the phrase "college email" on a
+  screen, never hard-code a domain into copy (`COLLEGE_EMAIL_DOMAIN` in
+  `config/campus.ts`), and never word a refusal the server already worded —
+  show what it said.
 - Don't leave dead ends: a row with a chevron must open something, and a link
   must go somewhere real. Reading pages use `DocumentPage` and describe only
   what the app does; change them when what the server keeps changes.
@@ -143,7 +146,7 @@ before making structural changes, `../docs/production/` for the backend,
   `transition` or CSS entrance animation on framer-transformed elements (wrap
   them in `Rise`), no `backdrop-filter` or big `blur()` over moving content, no
   framer `drag`/`layout` on re-rendering elements.
-- Reuse the motion vocabulary (`useSwing`, `TearStub`, `SelectionFill`, `Rise`,
+- Reuse the motion vocabulary (`TearStub`, `SelectionFill`, `Rise`,
   `RevealText`, `Aurora`, `animate-stamp`) rather than inventing one-off animations,
   and spend delight only on rare moments (DESIGN.md, "Motion").
 - Never commit secrets; `.env*` files are gitignored.

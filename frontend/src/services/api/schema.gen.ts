@@ -2897,8 +2897,6 @@ export interface components {
         IdCheckDecision: {
             /** Approve */
             approve: boolean;
-            /** Collegeslug */
-            collegeSlug?: string | null;
             /**
              * Reason
              * @default
@@ -3297,7 +3295,7 @@ export interface components {
          * MembershipMethod
          * @enum {string}
          */
-        MembershipMethod: "email_otp" | "google_hd" | "id_card";
+        MembershipMethod: "email_otp" | "google_hd";
         /** MembershipResponse */
         MembershipResponse: {
             college: components["schemas"]["CollegeSummary"];
@@ -4601,8 +4599,6 @@ export interface components {
             challengeId: string;
             /** Code */
             code: string;
-            /** Phone */
-            phone?: string | null;
         };
         /** VerifyPaymentIn */
         VerifyPaymentIn: {

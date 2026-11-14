@@ -17,8 +17,8 @@ Try the swipe, why campus-only changes things, what you share, it's mutual, what
 Duo gives you, the rest of the app, how to join, safety, price. The hero's proof is
 the gesture itself on sample cards, because nothing explains a swipe like swiping.
 
-The wording is always **social and dating**, never just dating: Campus and
-Confessions have no matching in them at all.
+The wording is always **social and dating**, never just dating: Campus has no
+matching in it at all.
 
 ## The first scroll
 

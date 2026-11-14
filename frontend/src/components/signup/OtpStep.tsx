@@ -21,8 +21,18 @@ import { InlineError } from "@/components/ui/Feedback";
  * `wrong`: that code isn't it (more tries left). `expired`: ask for a new code.
  * `locked`: too many wrong codes, a fresh code is needed. `failed`: the check
  * itself didn't happen (offline, rate limited…); the same code can be retried.
+ * `refused`: the code was right and the account still can't be signed in to —
+ * suspended, closed. Retyping it will never help, so the screen stops asking.
  */
-type OtpStatus = "idle" | "verifying" | "success" | "wrong" | "expired" | "locked" | "failed";
+type OtpStatus =
+  | "idle"
+  | "verifying"
+  | "success"
+  | "wrong"
+  | "expired"
+  | "locked"
+  | "failed"
+  | "refused";
 
 const LAST_INDEX = OTP_CODE_LENGTH - 1;
 const FIRST_FOCUS_DELAY_MS = 500;
@@ -35,19 +45,12 @@ const secondsUntil = (at: number) => Math.max(0, Math.ceil((at - Date.now()) / 1
 interface OtpStepProps {
   /** The code the server just emailed. */
   challenge: OtpChallenge;
-  /** The optional number they typed on the join screen, if any. */
-  phone?: string;
   /** The code was right: the server has signed the student in. */
   onVerified: (result: SignInResult) => void;
   onChangeEmail: () => void;
 }
 
-export function OtpStep({
-  challenge: initialChallenge,
-  phone,
-  onVerified,
-  onChangeEmail,
-}: OtpStepProps) {
+export function OtpStep({ challenge: initialChallenge, onVerified, onChangeEmail }: OtpStepProps) {
   const reduce = useReducedMotion();
   const { toast } = useToast();
   const later = useTimeouts();
@@ -86,6 +89,7 @@ export function OtpStep({
   // Code expiry (the server enforces it too; this keeps the screen honest).
   useEffect(() => {
     if (status === "success" || status === "expired" || status === "locked") return;
+    if (status === "refused") return;
     const id = window.setInterval(() => {
       if (Date.now() >= challenge.expiresAt) {
         setStatus("expired");
@@ -96,7 +100,11 @@ export function OtpStep({
   }, [challenge.expiresAt, status]);
 
   const locked =
-    status === "verifying" || status === "expired" || status === "locked" || status === "success";
+    status === "verifying" ||
+    status === "expired" ||
+    status === "locked" ||
+    status === "success" ||
+    status === "refused";
 
   const clearForRetry = () => {
     setDigits(emptyDigits());
@@ -106,7 +114,7 @@ export function OtpStep({
   const submit = async (code: string) => {
     setStatus("verifying");
     try {
-      const result = await otpService.verify(challenge.challengeId, code, phone);
+      const result = await otpService.verify(challenge.challengeId, code);
       if (!mounted.current) return;
       setStatus("success");
       later(() => onVerified(result), SUCCESS_HOLD_MS);
@@ -124,6 +132,13 @@ export function OtpStep({
         setStatus("locked");
         setDigits(emptyDigits());
         setCooldown(0);
+      } else if (isApiError(error) && error.status === 403) {
+        // The code was accepted and the account was still refused. Saying "we
+        // couldn't check that code" here sends a student back to their inbox
+        // for a code that was never the problem.
+        setStatus("refused");
+        setNote(describeError(error));
+        setDigits(emptyDigits());
       } else {
         setStatus("failed");
         setNote(describeError(error));
@@ -219,7 +234,9 @@ export function OtpStep({
   };
 
   const problem =
-    status === "wrong"
+    status === "refused"
+      ? { title: "We can't sign you in.", sub: note, tone: "error" as const }
+      : status === "wrong"
       ? { title: "That code doesn't look right.", sub: note, tone: "error" as const }
       : status === "failed"
         ? { title: "We couldn't check that code.", sub: note, tone: "error" as const }
@@ -344,6 +361,18 @@ export function OtpStep({
               className="flex origin-left items-center gap-2 font-semibold text-success"
             >
               <CheckCircle2 className="h-4 w-4" aria-hidden /> Verified
+            </motion.p>
+          ) : status === "refused" ? (
+            // Nothing to resend: another code would be refused the same way.
+            <motion.p
+              key="refused"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
+              className="text-muted-foreground"
+            >
+              Another code won't change this.
             </motion.p>
           ) : (
             <motion.p

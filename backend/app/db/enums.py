@@ -28,9 +28,6 @@ class AuthProvider(StrEnum):
 class MembershipMethod(StrEnum):
     EMAIL_OTP = "email_otp"
     GOOGLE_HOSTED_DOMAIN = "google_hd"
-    # An operator approved a photograph of the student's college ID. The way in
-    # for anyone whose college hasn't given them an address yet.
-    ID_CARD = "id_card"
 
 
 class LivenessProvider(StrEnum):

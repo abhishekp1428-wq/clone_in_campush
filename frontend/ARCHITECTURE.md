@@ -7,7 +7,7 @@ photos, Discover, likes, the like quota, plans, matches, and the Duo's
 conversation, activities and rooms (invitations, the music queue, reactions,
 the film and shared play/pause/seek): the app shows what it says and never
 decides those on the device. Still on the device: the list of a Duo's moments
-(until Phase 16) and Confessions (see "What is still local"). Nothing on the
+(until Phase 16) — see "What is still local". Nothing on the
 device acts for the other person in a Duo. The one exception to mobile-only is the public
 landing page (`src/landing/`), a responsive website shown to signed-out
 visitors at `/`.
@@ -100,9 +100,8 @@ After onboarding the app has five tabs, and nothing else in the bottom nav:
   disappears 24 hours after it's shared; the game is played live and never
   saved. It's the one place with no matching in it: nothing you do there
   becomes a like, a match or a Duo.
-- **Confessions** — the campus wall. Everyone posts under their **username,
-  never their name**; posts can be loved, reported, or deleted by their author.
-  A handle doesn't link to a profile, so it's as far as it goes.
+- **Chats** — every conversation in one place, opening straight into the
+  messages. Matches keeps the people who have matched but not spoken yet.
 - **Profile** — you: profile, edit, preferences, likes & plan, settings.
 
 A **Duo** is the private space two matched students share, entered from a match
@@ -128,7 +127,7 @@ hard-code path strings.
 | `/matches`                    | Matches (`?view=<id>` opens a profile) | finished onboarding |
 | `/campus`                     | Campus feed                   | finished onboarding |
 | `/campus/game/:gameId`        | A live Campus game (full screen) | finished onboarding |
-| `/confessions`                | Confessions                   | finished onboarding |
+| `/chats`                      | Every conversation            | finished onboarding |
 | `/duo/:duoId`                 | Duo home                      | finished onboarding |
 | `/duo/:duoId/chat`            | Conversation in the Duo       | finished onboarding |
 | `/duo/:duoId/room/:room`      | A Duo room                    | finished onboarding |
@@ -159,7 +158,7 @@ src/
     motion/     Motion building blocks: RevealText (word-by-word rise), Rise (entrance
                 cascade), Aurora (drifting colour backdrop)
     auth/       Auth screen shell, text field
-    signup/     Sign-up steps (college email, OTP, Google, human check)
+    signup/     Sign-up steps (email, OTP, Google, human check, college ID)
     onboarding/ Question steps, profile preview, plan screen, transitions
     discovery/  Card stack (SwipeCard + ProfileCardFace variants), action bar, likes-you
                 rail (shown on Matches), profile view + gallery, filters, likes sheet,
@@ -173,7 +172,7 @@ src/
     safety/     Report and block flows
     plan/       Plan card (onboarding + Plan page)
   services/     Service interfaces, their HTTP implementations (api/ is the typed client) and
-                the local ones still in use for Duos, Duo media and confessions (see below)
+                the local ones still in use for Duos and Duo media (see below)
   state/        AppProvider/useApp, social.ts and duo/ (pure Duo transitions), persistence
   types/        Domain types (single source of truth)
   data/         Bundled students (landing and welcome illustrations only), Duo activity
@@ -185,7 +184,7 @@ src/
   lib/          Pure helpers: shared-context wording, card layouts, Duo views and room
                 recommendations, activity rules, media lookups, custom answers, username
                 rules, intents (ids ↔ words, old answers migrated), the place line
-                ("MITS Gwalior · Hostel"), confession rules, like-quota wording, dates, parsers,
+                ("MITS Gwalior · Hostel"), like-quota wording, dates, parsers,
                 motion presets, idle scheduling; image.ts prepares uploaded photos
   landing/      The public landing page (see "The landing page"): sections/ one file per
                 beat of the page, components/ its own primitives (Headline, CtaLink…),
@@ -269,11 +268,14 @@ Persistence (`state/persistence.ts`):
 
 ### Accounts, sessions, logging in and out
 
-There are no passwords: owning the college email is the credential, proven
-with a one-time code the server emails (`otpService`), or a Google ID token for
+There are no passwords: owning the inbox is the credential, proven with a
+one-time code the server emails (`otpService`), or a Google ID token for
 campuses on Google Workspace (the button shows only when the server enables it).
+Campus Crush is open to one campus at a time, so only an address on a registered
+campus domain can ask for a code; the server refuses the rest on the first
+screen and its message names the domain to use.
 
-- **Sign-up:** email → code → the server records the college the address
+- **Sign-up:** email → code → the server records the campus the address
   proves → the live check (`livenessService`: Amazon Rekognition Face Liveness
   when deployed, the server's local stand-in in development) → onboarding.
   Route guards follow the session's flags (`RequireHumanVerified`,
@@ -342,7 +344,7 @@ categories.
   detects a mutual like and makes the match. The app shows the count it gets
   back and never decides whether a like is allowed. At zero, Like explains when
   likes refill, and browsing continues. Passing, viewing and Duos never spend a
-  like. Paid plans can't be bought yet.
+  like. Plans are bought through Razorpay (`paymentService`).
 - Each card has a fixed layout (`cardVariantFor` in `lib/discovery.ts`: photo-,
   prompt-, shared-context- or gallery-led).
 - The card stack fills the height between the header and the action bar;
@@ -636,16 +638,13 @@ These rules keep it that way:
   the other person says or does comes from the server, and so do the rooms
   (Phases 12 to 15). Moments are the server's (one per source) but the list on
   the Duo home is kept here until Phase 16 brings the timeline.
-- **The confessions wall is on this device.** The campus posts are bundled;
-  what you post, love or report is kept in this browser
-  (`campus_crush_confessions_v1`), and "log out and clear this device" clears it.
-  A report hides a post for you only. Posts that tag an @handle or carry an
-  email address or phone number are held back.
 - **Media is demo media.** Tracks are synthesised with Web Audio and a
   "screening" is a canvas animation with a quiet synth score — there is no
   streaming, no external account and nothing licensed. The room says so.
-- **Paid plans can't be bought yet.** Everyone is on Free unless an operator
-  grants a plan; the plan screens say payments open soon.
+- **Checkout is gated while the gateway is in test mode.** On a deployed
+  server with Razorpay test keys, only the addresses in `PAYMENT_TESTERS` can
+  start a payment; everyone else is told payments open soon. Live keys open it
+  to everyone (`checkout_open_to` in the backend's config).
 - **Splash never shows.** Before onboarding, `/` is the landing page. After
   it, the `index` (Campus) route outranks the `/` Splash route, so `/` shows
   Campus directly. To show the splash, delete the `index` route in

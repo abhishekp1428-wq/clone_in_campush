@@ -11,7 +11,6 @@ from fastapi import Depends
 from app.core.deps import SessionDep
 from app.core.errors import forbidden
 from app.db.models import User
-from app.modules.auth.deps import CurrentUser, CurrentUserDep
 from app.modules.colleges.deps import CurrentMember, CurrentMemberDep
 
 
@@ -28,21 +27,3 @@ async def get_current_student(member: CurrentMemberDep, db: SessionDep) -> Curre
 
 
 CurrentStudentDep = Annotated[CurrentMember, Depends(get_current_student)]
-
-
-async def get_verified_human(user: CurrentUserDep, db: SessionDep) -> CurrentUser:
-    """A session and a passed live check, with no college asked for.
-
-    Only the few steps that come *before* a college exists may use this: sending
-    a photograph of a college ID, and the upload that carries it. A student
-    whose college has not issued them an address proves the college with that
-    card, so requiring one to send it would shut the door on the people the
-    door was widened for.
-    """
-    found = await db.get(User, user.id)
-    if found is None or found.human_verified_at is None:
-        raise forbidden("human_verification_required", "Finish the quick live check first.")
-    return user
-
-
-VerifiedHumanDep = Annotated[CurrentUser, Depends(get_verified_human)]

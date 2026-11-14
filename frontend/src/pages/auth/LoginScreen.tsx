@@ -6,6 +6,7 @@ import { ROUTES } from "@/app/routes";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { TextField } from "@/components/auth/TextField";
 import { OtpStep } from "@/components/signup/OtpStep";
+import { COLLEGE_EMAIL_DOMAIN } from "@/config/campus";
 import { signInProblem, type AuthProblem } from "@/lib/authErrors";
 import { EASE_OUT_QUINT, STEP_SLIDE_VARIANTS } from "@/lib/motion";
 import { otpService, type OtpChallenge, type SignInResult } from "@/services";
@@ -15,7 +16,7 @@ import { InlineError } from "@/components/ui/Feedback";
 type LoginStep = "email" | "code" | "noAccount";
 
 /**
- * Log in the way you joined: your college email and a one-time code, no
+ * Log in the way you joined: your campus email and a one-time code, no
  * password. The code proves the email is yours and the server signs you in;
  * your profile then comes back. An email that had no account yet has one now,
  * so it goes straight on to joining.
@@ -68,7 +69,7 @@ export default function LoginScreen() {
       setChallenge(issued);
       go("code");
     } catch (error) {
-      if (mounted.current) setProblem(signInProblem(error, "login"));
+      if (mounted.current) setProblem(signInProblem(error));
     } finally {
       if (mounted.current) setSending(false);
     }
@@ -113,13 +114,13 @@ export default function LoginScreen() {
           <form noValidate onSubmit={(event) => void sendCode(event)} className="flex flex-1 flex-col">
             <h1 className="font-display text-3xl leading-tight">Welcome back.</h1>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Log in with your college email. We'll send you a code, so there's no password to
-              remember.
+              Enter the address you joined with. We'll send you a code, so there's no
+              password to remember.
             </p>
 
             <div className="mt-7">
               <TextField
-                label="College email"
+                label="Email"
                 icon={Mail}
                 type="email"
                 inputMode="email"
@@ -129,7 +130,7 @@ export default function LoginScreen() {
                   setEmail(e.target.value.toLowerCase());
                   if (problem) setProblem(null);
                 }}
-                placeholder="you@college.edu"
+                placeholder={`you@${COLLEGE_EMAIL_DOMAIN}`}
                 aria-invalid={problem !== null}
               />
               <div className="mt-2.5 min-h-[2.6rem]">
@@ -137,7 +138,7 @@ export default function LoginScreen() {
                   <InlineError title={problem.title} detail={problem.detail} />
                 ) : (
                   <p className="text-xs leading-relaxed text-muted-foreground">
-                    The college email you joined with.
+                    The address you joined Campus Crush with.
                   </p>
                 )}
               </div>

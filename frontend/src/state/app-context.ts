@@ -1,5 +1,5 @@
 import { createContext } from "react";
-import type { MemberUser, SessionUser, SignInResult } from "@/services/auth/AuthService";
+import type { MemberUser, SignInResult } from "@/services/auth/AuthService";
 import type { OwnProfile, ProfileChanges } from "@/services/profiles/ProfileService";
 import type {
   ActivityAnswer,
@@ -33,15 +33,8 @@ export type SessionState =
   /** The API couldn't be reached to check; `message` says why in plain words. */
   | { status: "unavailable"; message: string }
   | { status: "signedOut" }
-  /** Signed in, and the server knows which college: the app proper. */
-  | { status: "signedIn"; user: MemberUser }
-  /**
-   * Signed in, but no college yet. A student whose college hasn't issued them
-   * an address joins with any email and proves the college with a photograph of
-   * their ID, which a person has to look at. Until that happens they are a real
-   * account with a real session that the app itself stays shut to.
-   */
-  | { status: "awaitingCollege"; user: SessionUser };
+  /** Signed in, and the server knows which campus: the app proper. */
+  | { status: "signedIn"; user: MemberUser };
 
 export interface AppContextValue {
   // Session

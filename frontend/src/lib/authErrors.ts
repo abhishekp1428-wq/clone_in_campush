@@ -6,8 +6,8 @@ export interface AuthProblem {
   detail: string;
 }
 
-/** The server refused a Google account: not a college address, or not managed by the college. */
-export function isNotACollegeGoogleAccount(error: unknown): boolean {
+/** The server refused a Google account: not a campus address, or not managed by the campus. */
+export function isNotACampusGoogleAccount(error: unknown): boolean {
   return (
     isApiError(error) &&
     (error.code === "google_account_not_college" || error.code === "college_email_required")
@@ -15,21 +15,16 @@ export function isNotACollegeGoogleAccount(error: unknown): boolean {
 }
 
 /**
- * Why "send me a code" (or Google sign-in) didn't work. `screen` picks the
- * wording for a non-college address: joining explains the rule, logging in
- * reminds them which address they joined with.
+ * Why "send me a code" (or Google sign-in) didn't work.
+ *
+ * Only the failures the server has no words of its own for are worded here.
+ * A refused address is not one of them: the server knows which campuses are
+ * open and names the domain to use, and writing a second version of that here
+ * is how a screen ends up telling students something that stopped being true.
  */
-export function signInProblem(error: unknown, screen: "join" | "login" = "join"): AuthProblem {
+export function signInProblem(error: unknown): AuthProblem {
   const code = isApiError(error) ? error.code : "";
   switch (code) {
-    case "college_email_required":
-      return {
-        title: "Use your college email.",
-        detail:
-          screen === "login"
-            ? "It's the one you joined Campus Crush with."
-            : "Campus Crush is currently limited to students with a verified college email.",
-      };
     case "invalid_email":
     case "validation_failed":
       return { title: "Enter a valid email address.", detail: "Check it for typos and try again." };
@@ -53,14 +48,19 @@ export function signInProblem(error: unknown, screen: "join" | "login" = "join")
         title: "This account was closed.",
         detail: "It broke the community guidelines. Contact support if you think this is a mistake.",
       };
-    case "account_deleted":
-      return { title: "This account was deleted.", detail: "It can't be used to sign in." };
     case "account_identity_mismatch":
       return {
         title: "That Google account doesn't match.",
         detail: "Sign in with the email code instead.",
       };
-    default:
+    default: {
+      // The server's own sentence, headline and explanation kept apart so the
+      // screen can weight them: "Use your @mitsgwl.ac.in address." above
+      // "Campus Crush is open to MITS Gwalior right now."
+      if (isApiError(error) && error.kind === "http" && error.detail) {
+        return { title: error.message, detail: error.detail };
+      }
       return { title: "That didn't work.", detail: describeError(error) };
+    }
   }
 }

@@ -262,5 +262,4 @@ async def decide_id_check(
         approve=body.approve,
         reason=body.reason,
         admin_id=admin.id,
-        college_slug=body.college_slug,
     )

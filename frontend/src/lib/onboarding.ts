@@ -33,7 +33,7 @@ export function createEmptyOnboardingData(): OnboardingData {
     dobYear: "",
     gender: "",
     selfDescription: "",
-    // Their college email already proved this one; they can still change it.
+    // The address they joined with already proved this one; they can still change it.
     college: COLLEGE_NAME,
     program: "",
     year: "",

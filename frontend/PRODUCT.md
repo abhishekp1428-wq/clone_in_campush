@@ -23,7 +23,7 @@ Campus Crush is a social app and a dating app, for one college at a time. It hel
 
 The social and dating app for your college, and nobody else's (always both: never "just a dating app"). Three things set it apart, in this order:
 
-1. **Only your campus.** Verified college email, a live human check, and an ID card check. Everyone you see studies where you study.
+1. **Only your campus.** The email address the campus issued you, a live human check, and an ID card check. Everyone you see studies where you study.
 2. **You see why before you decide.** Discover shows what you share as plain reasons, never a score.
 3. **A match opens a room.** A Duo is a private space with things to do together, so there's always something better than "hey".
 
@@ -38,15 +38,15 @@ Campus Crush is a product of **SixSevnSocials** (the company's own spelling; its
 
 The flow, verified from the code:
 
-- **Join:** college email and a six-digit code, or Google where the campus uses it. Passwordless. Then a live human check, then a photo of a college ID or library card reviewed by an operator.
+- **Join:** your campus email address and a six-digit code, or Google where the campus uses it. Passwordless. Campus Crush is open to one campus at a time, and an address outside it is refused on the first screen, with the domain to use. Then a live human check, then a photo of a college ID or library card reviewed by an operator — the address says which campus, the card says which student.
 - **Profile:** a guided onboarding, saved on the server as you go.
 - **Campus:** today's photos from everyone at the college, by name, in a 4:5 frame, with stories. Posts are gone after 24 hours. Only the author sees the like count. You can invite someone to a live round of This or That from a post; it's never saved. Nothing here becomes a like, a match or a Duo.
 - **Discover:** one card at a time, ordered by what you share, with Pass, Undo, Like and View. It never scrolls.
 - **Matches:** people who like you at the top, then matches, active Duos, conversations and past matches.
 - **Duo:** the private space two matched students share. Rooms: Music, Movie, Games (This or That, Two Truths, Guess Me, Would You Rather), Questions, First Hangout, Campus, Moments. The ritual is choose, lock in, 3·2·1, reveal. Music and films are a fictional demo catalogue made on the device; the UI says so.
-- **Confessions:** the campus wall, under a username, never a name. It is not anonymous and must not be called that. A handle doesn't link to a profile.
-- **Safety:** report and block, private red flags that are never shown to anyone, a composer guard against handles and contact details on Confessions.
-- **Plans** (`config/plans.ts`, mirroring the server): Free ₹0 (5 swaps a week, 1 message then chat locks, one go at the rooms and games), Crush ₹49/week (15 swaps, 10 messages, 10 goes), Crush+ ₹99/month (unlimited, not purchasable yet). Campus and Confessions are open on every plan and never counted.
+- **Chats:** every conversation in one place, opening straight into the messages. Matches keeps the people who matched but haven't spoken yet.
+- **Safety:** report and block, and private red flags that are never shown to anyone.
+- **Plans** (`config/plans.ts`, mirroring the server): Free ₹0 (7 swaps to start, which don't refill), Crush ₹49/week (15 swaps a week), Crush+ ₹99/month (60 swaps across 30 days, 15 a week). One plan at a time: a second can't be bought until the current one ends, and running out is answered by an add-on pack of swaps. Campus is open on every plan and never counted.
 - 18+. The app itself is phone-only and is shown as a phone screen on wide windows. Only the landing page is responsive.
 
 The product rules in `AGENTS.md` bind every surface: no compatibility scores, streaks, levels or rankings; never nag; a Duo's contents never leave the Duo; branch and year are never shown to another student.

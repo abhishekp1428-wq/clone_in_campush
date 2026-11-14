@@ -17,8 +17,8 @@ export default function Privacy() {
     >
       <DocSection title="Where your information lives">
         <p>
-          Your account and profile are kept on the Campus Crush server: your college email, which
-          college it proved, whether you passed the live check, your profile answers and photos,
+          Your account and profile are kept on the Campus Crush server: your email address, which
+          campus it proved, whether you passed the live check, your profile answers and photos,
           and the sign-in sessions of your devices. Your red flags are stored encrypted and only
           ever shown to you.
         </p>
@@ -59,9 +59,9 @@ export default function Privacy() {
 
       <DocSection title="Verification">
         <p>
-          Your college email is how Campus Crush knows you're a student: we email a one-time code to
-          it each time you join or log in. Signing in with Google works only for accounts your
-          college manages.
+          Your email address is how Campus Crush knows you're a student: it has to be one your
+          campus issues, and we email a one-time code to it each time you join or log in. Signing
+          in with Google works only for accounts your campus manages.
         </p>
         <p>
           The live check uses your camera only while it's on screen. The video goes straight to
@@ -148,8 +148,9 @@ export default function Privacy() {
           <li>Payment records: up to 8 years, without your name once your account is deleted.</li>
           <li>Nightly backups of the database: 14 days, then they're deleted.</li>
           <li>
-            After you delete your account: a one-way scramble of your email, for 30 days, so the
-            same address can't re-join straight away. It can't be turned back into the address.
+            After you delete your account: a one-way scramble of your email, for 30 days. You can
+            join again at any time; it only stops the same address claiming a friend's invite
+            bonus twice. It can't be turned back into the address.
           </li>
         </ul>
       </DocSection>
@@ -160,7 +161,7 @@ export default function Privacy() {
           <li>Report or block anyone from their profile; unblock in Settings → Blocked profiles.</li>
           <li>End a Duo with Unmatch in its settings.</li>
           <li>
-            Log out in Settings: your account keeps everything, and your college email brings it
+            Log out in Settings: your account keeps everything, and the same email brings it
             back.
           </li>
           <li>

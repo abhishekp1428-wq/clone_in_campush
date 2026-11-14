@@ -80,7 +80,7 @@ export function GoogleSignInButton({ clientId, onCredential }: GoogleSignInButto
         >
           Google sign-in didn't load.
           <span className="mt-0.5 block font-normal text-muted-foreground">
-            Use your college email, or reload the page to try again.
+            Sign in with an emailed code, or reload the page to try again.
           </span>
         </p>
       )}

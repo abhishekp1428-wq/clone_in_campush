@@ -314,7 +314,7 @@ export default function EditProfile() {
                 {form.college}
               </Pill>
               <span className="inline-flex items-center gap-1 text-xs text-success">
-                <BadgeCheck className="h-3.5 w-3.5" aria-hidden /> From your college email
+                <BadgeCheck className="h-3.5 w-3.5" aria-hidden /> From the address you joined with
               </span>
             </div>
           </div>

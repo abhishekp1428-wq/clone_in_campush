@@ -36,8 +36,8 @@ async def get_current_member(
     if found is None or not found[1].is_active:
         raise forbidden(
             "college_verification_required",
-            "We're still checking which college you're at.",
-            "Use your college email, or send a photo of your college ID and we'll confirm it.",
+            "Your campus isn't open on Campus Crush right now.",
+            "Sign in again with the address your campus gave you.",
         )
     membership, college = found
     return CurrentMember(user=user, college_id=college.id, membership=membership, college=college)

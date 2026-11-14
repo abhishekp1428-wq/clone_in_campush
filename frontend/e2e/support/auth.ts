@@ -60,7 +60,7 @@ export async function enterCode(page: Page, code: string): Promise<void> {
 /** Joins with a new address through the sign-up screen; ends on "verified". */
 export async function joinWithEmail(page: Page, email = newStudentEmail()): Promise<string> {
   await page.goto("/signup");
-  await page.getByLabel("College email").fill(email);
+  await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: "Verify" }).click();
   await expect(page.getByRole("heading", { name: "Check your inbox." })).toBeVisible();
   await enterCode(page, await latestCode(email));

@@ -41,9 +41,9 @@ export default function Terms() {
 
       <DocSection title="Your account">
         <p>
-          Keep your college email and your phone secure: anyone who can read that inbox can sign in
-          as you. Tell us at once if you think someone else has used your account. You're
-          responsible for what happens on it.
+          Keep your email account secure: anyone who can read that inbox can sign in as you.
+          Tell us at once if you think someone else has used your account. You're responsible for
+          what happens on it.
         </p>
       </DocSection>
 

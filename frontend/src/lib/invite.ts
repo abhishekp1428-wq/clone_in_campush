@@ -14,13 +14,15 @@ export function whatsAppLink(text: string): string {
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
-/** What a refused code is told: the server's own words for the reasons it gives. */
+/**
+ * What a refused code is told. The server words every reason it gives — the
+ * window has closed, sign-up isn't finished, the bonus is on hold — and
+ * `describeError` passes those words through. Only the guess-rate cut-off is
+ * worded here, because "too many requests" doesn't say what to do next.
+ */
 export function redeemProblem(error: unknown): string {
   if (isApiError(error) && error.status === 429) {
     return "That's a lot of tries. Wait an hour and check the code with your friend.";
-  }
-  if (isApiError(error) && error.kind === "http" && error.status < 500 && error.message) {
-    return error.message;
   }
   return describeError(error);
 }

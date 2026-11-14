@@ -95,7 +95,7 @@ export function Hero({ next }: { next: ReactNode }) {
             See how it's different
           </CtaLink>
         </div>
-        <p className={cn(TYPE.meta, FIELD.board.muted, "mt-4")}>Free to join with your college email. 18+.</p>
+        <p className={cn(TYPE.meta, FIELD.board.muted, "mt-4")}>Free to join with your campus email. 18+.</p>
       </section>
 
       <Poster />

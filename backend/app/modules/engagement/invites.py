@@ -30,6 +30,7 @@ from app.db.models import Profile, SwapBonus, User
 from app.modules.engagement.schemas import InviteOut, RedeemOut
 from app.modules.likes import bonuses
 from app.modules.notifications import service as notifications
+from app.modules.users.deletion import in_india, started_over_recently
 
 # Letters and digits that can't be misread for each other (no 0/O, 1/I/L).
 ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -125,6 +126,8 @@ async def redeem(
     limiter: RateLimiter,
     user_id: uuid.UUID,
     raw_code: str,
+    *,
+    secret: str,
     now: datetime | None = None,
 ) -> RedeemOut:
     """The new student enters a friend's code. Rewards land in the same commit."""
@@ -145,6 +148,20 @@ async def redeem(
     )
     if user.human_verified_at is None or finished is None:
         raise unprocessable("finish_signup_first", "Finish setting up your profile first.")
+    # This pays both sides in swaps, so it is the one thing worth deleting an
+    # account for: delete, sign up again on the same address, redeem a friend's
+    # code, repeat. Coming back is free; collecting the bonus twice inside a
+    # month is not.
+    again_from = await started_over_recently(db, secret, user.email, now)
+    if again_from is not None:
+        raise unprocessable(
+            "invite_bonus_held",
+            "A friend's code can't be used on this account yet.",
+            detail=(
+                "The earlier account on this email was deleted. Codes count "
+                f"again from {in_india(again_from)}."
+            ),
+        )
 
     code = normalise(raw_code)
     if len(code) != CODE_LENGTH or any(char not in ALPHABET for char in code):

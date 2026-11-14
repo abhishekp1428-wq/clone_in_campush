@@ -45,7 +45,6 @@ Motion comes from how paper behaves, and is budgeted by how often it's seen.
 
 | Verb | Where | How |
 |---|---|---|
-| **Pin** | Confession notes | `useSwing`: a velocity kick on a lightly damped spring, so a second tap adds to the swing rather than restarting it |
 | **Tear** | A match | `TearStub`: two clipped copies along a toothed edge; ADMIT flies to one person, TWO to the other |
 | **Stamp** | 3·2·1 reveals | Arrives at 2.2×, slams past flat, sits crooked |
 | **Slap** | Landing stickers | Overshoot on contact; peelable with a mouse |

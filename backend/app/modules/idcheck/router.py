@@ -15,7 +15,7 @@ from app.modules.auth.deps import IpHashDep
 from app.modules.idcheck import service
 from app.modules.idcheck.schemas import IdCardSubmit, IdCheckOut
 from app.modules.media.deps import StorageDep
-from app.modules.verification.deps import VerifiedHumanDep
+from app.modules.verification.deps import CurrentStudentDep
 
 router = APIRouter(
     prefix="/verification/id-card",
@@ -26,8 +26,8 @@ router = APIRouter(
 
 
 @router.get("", response_model=IdCheckOut, summary="Where the student's ID check stands")
-async def get_id_check(human: VerifiedHumanDep, db: SessionDep) -> IdCheckOut:
-    return service.view(await service.latest(db, human.id))
+async def get_id_check(student: CurrentStudentDep, db: SessionDep) -> IdCheckOut:
+    return service.view(await service.latest(db, student.user.id))
 
 
 @router.post(
@@ -37,12 +37,12 @@ async def get_id_check(human: VerifiedHumanDep, db: SessionDep) -> IdCheckOut:
 )
 async def post_id_check(
     body: IdCardSubmit,
-    human: VerifiedHumanDep,
+    student: CurrentStudentDep,
     db: SessionDep,
     storage: StorageDep,
     settings: SettingsDep,
     ip_hash: IpHashDep,
 ) -> IdCheckOut:
     return await service.submit(
-        db, storage, settings, human.id, body.kind, body.media_asset_id, ip_hash
+        db, storage, settings, student.user.id, body.kind, body.media_asset_id, ip_hash
     )

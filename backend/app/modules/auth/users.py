@@ -9,13 +9,9 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.crypto import FieldCipher
 from app.core.errors import forbidden, unprocessable
 from app.db.enums import AuthProvider, UserStatus
 from app.db.models import AuthIdentity, User
-
-#: Binds a stored number to the account it belongs to.
-PHONE_PURPOSE = "user-phone"
 
 
 def normalize_email(raw: str) -> str:
@@ -39,19 +35,14 @@ def ensure_active(user: User) -> None:
         raise forbidden("account_deleted", "This account was deleted.")
 
 
-async def find_or_create_user(
-    session: AsyncSession, email: str, *, secret: str
-) -> tuple[User, bool]:
+async def find_or_create_user(session: AsyncSession, email: str) -> tuple[User, bool]:
     """Returns the user for a *proven* email, creating it if needed (race-safe).
 
-    An address whose account was deleted in the last 30 days can't make a new
-    one yet (``users.deletion``): an existing account is simply found.
+    Deleting an account never shuts its address out: someone who leaves and
+    comes back the next day gets a new, empty account, like anyone else. What
+    they don't get a second time is the one-time invite bonus — that is held
+    for 30 days by ``users.deletion``, which is where the swaps were farmable.
     """
-    existing = await session.scalar(select(User.id).where(User.email == email))
-    if existing is None:
-        from app.modules.users.deletion import check_can_join
-
-        await check_can_join(session, secret, email)
     inserted = await session.execute(
         insert(User)
         .values(email=email, status=UserStatus.ACTIVE)
@@ -63,18 +54,6 @@ async def find_or_create_user(
     ensure_active(user)
     user.last_login_at = datetime.now(UTC)
     return user, created
-
-
-async def set_phone_if_absent(user: User, phone: str, cipher: FieldCipher) -> None:
-    """Keeps the number a student offered when they joined.
-
-    Only ever written on an account that has none, so a second sign-in cannot
-    quietly replace it, and signing in with someone else's address could never
-    overwrite theirs.
-    """
-    if user.phone is not None:
-        return
-    user.phone = cipher.encrypt(phone, purpose=PHONE_PURPOSE, owner=str(user.id))
 
 
 async def link_identity(

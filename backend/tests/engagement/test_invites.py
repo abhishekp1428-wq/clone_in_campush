@@ -13,13 +13,13 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import func, select, update
 
 from app.db.enums import NotificationKind, SwapBonusReason, UserStatus
-from app.db.models import Notification, User
+from app.db.models import DeletedAccount, Notification, User
 from app.modules.engagement import invites
 from app.modules.likes import bonuses
 from tests.auth.conftest import AuthHarness
 from tests.discovery.conftest import Student, act_as, make_student
 from tests.engagement.conftest import bonus_of, my_invite, redeem
-from tests.profiles.conftest import verified_student
+from tests.profiles.conftest import new_email, verified_student
 
 
 async def _pair(auth: AuthHarness) -> tuple[Student, str, Student]:
@@ -140,6 +140,43 @@ async def test_a_code_waits_for_a_finished_sign_up(auth: AuthHarness) -> None:
     refused = await redeem(auth, code)
     assert refused.status_code == 422
     assert refused.json()["code"] == "finish_signup_first"
+
+
+async def test_leaving_and_coming_back_does_not_pay_the_bonus_twice(auth: AuthHarness) -> None:
+    """Deleting an account and signing up again on the same address is allowed
+    and free. What it must not do is mint swaps: a friend's code pays both
+    sides, so a pair could otherwise loop it for as long as they liked."""
+    abhishek = await make_student(auth)
+    code = (await my_invite(auth))["code"]
+
+    gaurav_email = new_email()
+    await make_student(auth, email=gaurav_email)
+    assert (await auth.client.post("/v1/me/delete", json={"confirm": "DELETE"})).status_code == 204
+
+    await make_student(auth, email=gaurav_email)
+    refused = await redeem(auth, code)
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["code"] == "invite_bonus_held"
+    assert await bonus_of(auth) == 0
+    act_as(auth, abhishek)
+    assert (await my_invite(auth))["friendsJoined"] == 0
+
+
+async def test_the_hold_lifts_after_thirty_days(auth: AuthHarness) -> None:
+    await make_student(auth)
+    code = (await my_invite(auth))["code"]
+
+    gaurav_email = new_email()
+    await make_student(auth, email=gaurav_email)
+    await auth.client.post("/v1/me/delete", json={"confirm": "DELETE"})
+    await auth.db.execute(
+        update(DeletedAccount).values(deleted_at=datetime.now(UTC) - timedelta(days=31))
+    )
+    await auth.db.commit()
+
+    await make_student(auth, email=gaurav_email)
+    assert (await redeem(auth, code)).status_code == 200
+    assert await bonus_of(auth) == 3
 
 
 async def test_a_suspended_students_code_stops_working(auth: AuthHarness) -> None:

@@ -25,11 +25,7 @@ export class HttpOtpService implements OtpService {
     return toChallenge(dto, Date.now());
   }
 
-  async verify(challengeId: string, code: string, phone?: string): Promise<SignInResult> {
-    return api.post<AuthResultDto>("/v1/auth/email/verify", {
-      challengeId,
-      code,
-      ...(phone ? { phone } : {}),
-    });
+  async verify(challengeId: string, code: string): Promise<SignInResult> {
+    return api.post<AuthResultDto>("/v1/auth/email/verify", { challengeId, code });
   }
 }

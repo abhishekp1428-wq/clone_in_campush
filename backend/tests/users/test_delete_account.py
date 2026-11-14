@@ -4,11 +4,10 @@ unnamed, and the same email waits 30 days to join again."""
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 
 from app.db.enums import PaymentProvider, PaymentStatus
 from app.db.models import (
@@ -107,7 +106,10 @@ async def test_payment_records_stay_without_the_person(auth: AuthHarness) -> Non
     assert kept.amount_paise == 4900
 
 
-async def test_the_email_waits_30_days_to_join_again(auth: AuthHarness) -> None:
+async def test_the_same_email_can_join_again_at_once(auth: AuthHarness) -> None:
+    """Leaving is not a punishment. Coming back the next day makes a new,
+    empty account on the same address — what is held for 30 days is the invite
+    bonus, which is the only part of a new account worth farming."""
     student = await make_student(auth)
     email = (await auth.client.get("/v1/me")).json()["email"]
     assert (await _delete(auth)).status_code == 204
@@ -116,19 +118,6 @@ async def test_the_email_waits_30_days_to_join_again(auth: AuthHarness) -> None:
     assert email not in kept.email_hash
     assert len(kept.email_hash) == 64
 
-    challenge = await auth.start(email)
-    refused = await auth.client.post(
-        "/v1/auth/email/verify",
-        json={"challengeId": challenge["challengeId"], "code": auth.mail.last_code(email)},
-    )
-    assert refused.status_code == 403
-    assert refused.json()["code"] == "recently_deleted"
-
-    # After 30 days they're welcome back, as someone new.
-    await auth.db.execute(
-        update(DeletedAccount).values(deleted_at=datetime.now(UTC) - timedelta(days=31))
-    )
-    await auth.db.commit()
     welcome = await auth.sign_in(email)
     assert welcome["isNewUser"] is True
     assert uuid.UUID(welcome["user"]["id"]) != student.user_id

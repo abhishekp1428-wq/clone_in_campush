@@ -4,7 +4,6 @@ import {
   BookOpen,
   FileText,
   Receipt,
-  ChevronRight,
   Compass,
   HelpCircle,
   Info,
@@ -15,12 +14,13 @@ import {
   Palette,
   Shield,
   ShieldOff,
-  type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { DeleteAccountSheet } from "@/components/settings/DeleteAccountSheet";
+import { IdCheckRow } from "@/components/settings/IdCheckRow";
+import { Row } from "@/components/settings/Row";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { SafeImage } from "@/components/ui/SafeImage";
 import { useToast } from "@/components/ui/use-toast";
@@ -56,39 +56,6 @@ function Toggle({ on, onChange, label }: ToggleProps) {
         )}
       />
     </button>
-  );
-}
-
-const ROW_CLASS =
-  "flex min-h-14 w-full items-center gap-3 border-t border-border py-3 text-left";
-
-interface RowProps {
-  icon: LucideIcon;
-  label: string;
-  sub?: string;
-  /** Trailing control or value; a row that opens something gets a chevron. */
-  right?: ReactNode;
-  onClick?: () => void;
-}
-
-/** A settings row: a button (with a chevron) when it opens something, a plain row when it holds a control. */
-function Row({ icon: Icon, label, sub, right, onClick }: RowProps) {
-  const content = (
-    <>
-      <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium">{label}</span>
-        {sub && <span className="block text-xs text-muted-foreground">{sub}</span>}
-      </span>
-      {right ?? (onClick && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />)}
-    </>
-  );
-  return onClick ? (
-    <button type="button" onClick={onClick} className={cn(ROW_CLASS, "transition-colors hover:bg-muted/50")}>
-      {content}
-    </button>
-  ) : (
-    <div className={ROW_CLASS}>{content}</div>
   );
 }
 
@@ -301,7 +268,7 @@ export default function Settings() {
         <Card title="Account">
           <Row
             icon={Mail}
-            label="College email"
+            label="Email"
             sub={accountEmail ? "Verified · you log in with it" : "Not linked to this profile"}
             right={
               accountEmail ? (
@@ -311,6 +278,7 @@ export default function Settings() {
               ) : undefined
             }
           />
+          <IdCheckRow />
         </Card>
 
         <Card title="Discovery">
@@ -429,7 +397,7 @@ export default function Settings() {
           Log out
         </button>
         <p className="mt-2 text-center text-xs leading-relaxed text-muted-foreground">
-          Your profile, matches and Duos stay with your account. Log back in with your college email.
+          Your profile, matches and Duos stay with your account. Log back in with the same email.
         </p>
         <button
           type="button"

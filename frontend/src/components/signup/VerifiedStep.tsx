@@ -1,7 +1,7 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Check } from "lucide-react";
 
-/** Shown once the college email or Google account is verified. */
+/** Shown once the email address or Google account is verified. */
 export function VerifiedStep({ onContinue }: { onContinue: () => void }) {
   const reduce = useReducedMotion();
   return (

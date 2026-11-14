@@ -77,7 +77,7 @@ export function StudyStep({ data, onPatch }: StudyStepProps) {
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[0.95rem] font-semibold">{college.name}</span>
-            <span className="block text-xs text-muted-foreground">From your college email</span>
+            <span className="block text-xs text-muted-foreground">From the address you joined with</span>
           </span>
         </div>
       </Section>

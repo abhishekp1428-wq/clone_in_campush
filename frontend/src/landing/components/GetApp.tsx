@@ -218,7 +218,7 @@ function SheetBody({ onClose }: { onClose: () => void }) {
         {device === "computer" ? "It lives on your phone." : "Get Campus Crush"}
       </h2>
       <p className="mt-2 text-[1.075rem] font-medium leading-snug text-ink/85">
-        Campus Crush doesn't run in a browser. Install it, then join with your college email inside
+        Campus Crush doesn't run in a browser. Install it, then join with your campus email inside
         the app.
       </p>
       {foreign ? (

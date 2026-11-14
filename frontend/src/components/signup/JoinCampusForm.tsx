@@ -1,10 +1,11 @@
 import { motion } from "framer-motion";
-import { ArrowRight, Loader2, Mail, Phone } from "lucide-react";
+import { ArrowRight, Loader2, Mail } from "lucide-react";
 import type { FormEvent, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { TextField } from "@/components/auth/TextField";
 import { InlineError } from "@/components/ui/Feedback";
+import { COLLEGE_EMAIL_DOMAIN } from "@/config/campus";
 
 /** A problem shown under the email field. */
 export interface FormProblem {
@@ -15,12 +16,9 @@ export interface FormProblem {
 interface JoinCampusFormProps {
   email: string;
   onEmailChange: (email: string) => void;
-  /** Optional, and only ever used to reach them about their college ID. */
-  phone: string;
-  onPhoneChange: (phone: string) => void;
   onVerify: () => void;
   sending: boolean;
-  /** Shown under the field, e.g. "Use your college email." or a sending failure. */
+  /** Shown under the field: a refused address, or a sending failure. */
   problem: FormProblem | null;
   /** The "Continue with Google" control, or null when Google sign-in is off. */
   google: ReactNode;
@@ -30,8 +28,6 @@ interface JoinCampusFormProps {
 export function JoinCampusForm({
   email,
   onEmailChange,
-  phone,
-  onPhoneChange,
   onVerify,
   sending,
   problem,
@@ -53,52 +49,34 @@ export function JoinCampusForm({
 
       <div className="mt-7">
         <TextField
-          label="College email"
+          label="Email"
           icon={Mail}
           type="email"
           inputMode="email"
           autoComplete="email"
           value={email}
           onChange={(e) => onEmailChange(e.target.value.toLowerCase())}
-          placeholder="you@college.edu"
+          placeholder={`you@${COLLEGE_EMAIL_DOMAIN}`}
           aria-invalid={problem !== null}
         />
-        <div className="mt-2.5 min-h-[2.6rem]">
+        <div className="mt-2.5 min-h-[3.4rem]">
           {problem ? (
             <InlineError title={problem.title} detail={problem.detail} />
           ) : (
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Your college email gets you in straight away.
+              Use the address your campus gave you — the one ending in{" "}
+              <span className="font-semibold text-foreground">@{COLLEGE_EMAIL_DOMAIN}</span>. We'll
+              send a 6-digit code to it.
             </p>
           )}
         </div>
-      </div>
-
-      {/* Nobody is shut out for not having their college address yet: they can
-          join with any email and prove the college with a photo of their ID
-          instead. The number is so we can tell them when it's confirmed. */}
-      <div className="mt-1">
-        <TextField
-          label="Phone number (optional)"
-          icon={Phone}
-          type="tel"
-          inputMode="tel"
-          autoComplete="tel"
-          value={phone}
-          onChange={(e) => onPhoneChange(e.target.value)}
-          placeholder="+91 98765 43210"
-        />
-        <p className="mt-2.5 text-xs leading-relaxed text-muted-foreground">
-          No college email yet? Use any email and add your number — we'll ask for
-          a photo of your college ID and tell you when you're in.
-        </p>
       </div>
 
       <motion.button
         type="submit"
         whileTap={{ scale: 0.98 }}
         disabled={sending}
-        className="mt-7 flex w-full items-center justify-center gap-2 rounded-full bg-primary py-4 text-sm font-semibold text-ink transition-[filter,opacity] hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-70"
+        className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-primary py-4 text-sm font-semibold text-ink transition-[filter,opacity] hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-70"
       >
         {sending ? (
           <>

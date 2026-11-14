@@ -13,6 +13,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 from sqlalchemy import select
@@ -50,12 +51,12 @@ async def _grant(auth: AuthHarness, *, email: str = REVIEWER_EMAIL, days: int = 
     return granted.code
 
 
-async def _start(auth: AuthHarness, email: str) -> tuple[int, dict[str, object]]:
+async def _start(auth: AuthHarness, email: str) -> tuple[int, dict[str, Any]]:
     response = await auth.client.post("/v1/auth/email/start", json={"email": email})
     return response.status_code, response.json()
 
 
-async def _verify(auth: AuthHarness, challenge_id: str, code: str) -> tuple[int, dict[str, object]]:
+async def _verify(auth: AuthHarness, challenge_id: str, code: str) -> tuple[int, dict[str, Any]]:
     response = await auth.client.post(
         "/v1/auth/email/verify", json={"challengeId": challenge_id, "code": code}
     )
@@ -65,15 +66,16 @@ async def _verify(auth: AuthHarness, challenge_id: str, code: str) -> tuple[int,
 # --- with no grant, nothing about sign-in changes ---------------------------------
 
 
-async def test_without_a_grant_the_address_gets_an_ordinary_emailed_code(
+async def test_without_a_grant_the_address_is_refused_like_any_other(
     auth: AuthHarness,
 ) -> None:
-    """Any address may now join; the college is proven separately. So an
-    ungranted address is not refused — it is simply treated like everyone
-    else's, and nothing is handed over."""
-    status, _ = await _start(auth, REVIEWER_EMAIL)
-    assert status == 200
-    assert [message.to for message in auth.mail.sent] == [REVIEWER_EMAIL]
+    """The grant is the whole of the exception. Without one this address is
+    off every campus domain, so it is turned away on the first screen exactly
+    as a student's gmail would be, and nothing is emailed or handed over."""
+    status, body = await _start(auth, REVIEWER_EMAIL)
+    assert status == 403
+    assert body["code"] == "college_email_required"
+    assert auth.mail.sent == []
 
 
 # --- the reviewer signs in with the code they were given --------------------------
@@ -183,13 +185,14 @@ async def test_an_expired_grant_is_just_an_unknown_address_again(auth: AuthHarne
     access.expires_at = datetime.now(UTC) - timedelta(minutes=1)
     await auth.db.commit()
 
-    # Back to an ordinary address: a code is emailed, and the one they were
-    # given is worthless.
+    # Back to an address off every campus domain: refused at the door, and the
+    # code they were given has nothing left to open.
     auth.mail.sent.clear()
-    status, challenge = await _start(auth, REVIEWER_EMAIL)
-    assert status == 200
-    assert [message.to for message in auth.mail.sent] == [REVIEWER_EMAIL]
-    assert (await _verify(auth, str(challenge["challengeId"]), code))[0] in (422, 429)
+    status, body = await _start(auth, REVIEWER_EMAIL)
+    assert status == 403
+    assert body["code"] == "college_email_required"
+    assert auth.mail.sent == []
+    assert code
 
 
 async def test_a_second_grant_replaces_the_first_code(auth: AuthHarness) -> None:

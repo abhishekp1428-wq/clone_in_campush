@@ -1,18 +1,18 @@
 # Campus Crush
 
-A mobile-only social and dating app for college students: a verified college email (or
-Google for campuses that use it), a live human check, a guided onboarding, then
-**Discover → Match → Duo**, plus **Campus**, a feed of today's photos from
-everyone at the college, and a **Confessions** wall where people post by
-username. A Duo is the private space two matched students share: rooms to
+A mobile-only social and dating app for college students: the email address
+their campus issued them (or Google for campuses that use it), a live human
+check, a guided onboarding, then **Discover → Match → Duo**, plus **Campus**,
+a feed of today's photos from everyone at the college, and **Chats**, every
+conversation in one place. A Duo is the private space two matched students share: rooms to
 spend time in together (music, a film, games, questions, planning a first
 hangout, campus things), a conversation, and the moments they collect along the
 way.
 
 This is the React + TypeScript app. The FastAPI backend in [`../backend`](../backend)
 owns accounts, verification, profiles, photos, Discover, likes, the like quota,
-plans, matches, the Duo's conversation, activities and rooms, the confessions
-wall and the Campus feed. Duo music and films are a fictional demo catalogue
+plans, matches, the Duo's conversation, activities and rooms and the Campus
+feed. Duo music and films are a fictional demo catalogue
 made in the browser (nothing streamed or licensed), shared through the server.
 Production documentation is in [`../docs/production/`](../docs/production/).
 
@@ -59,7 +59,7 @@ production build. To see what a real visitor gets, run `npm run build` then
 - **Get a match:** like each other from two accounts; the Match Moment opens →
   **Start your Duo**.
 - **Log out and back in:** Profile → Settings → **Log out**. **Log in** takes
-  your college email and a code; your profile, likes and matches come back on
+  the address you joined with and a code; your profile, likes and matches come back on
   any device. What happened inside a Duo stays on the device it happened on.
 - **Help, Privacy and Community guidelines** are in Settings, on the landing
   page's footer, and linked from the sign-up screens.

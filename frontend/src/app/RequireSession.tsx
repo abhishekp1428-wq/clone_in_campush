@@ -42,9 +42,5 @@ export function RequireSession() {
       return <Navigate to={ROUTES.welcome} replace />;
     case "signedIn":
       return <Outlet />;
-    // Signed in without a college: RequireCollege sends them on to the waiting
-    // screen, which lives inside this gate because it needs the session.
-    case "awaitingCollege":
-      return <Outlet />;
   }
 }

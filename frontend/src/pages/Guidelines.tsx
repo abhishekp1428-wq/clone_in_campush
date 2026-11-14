@@ -14,7 +14,7 @@ export default function Guidelines() {
       <DocSection title="Be real">
         <p>
           Use your own name and your own photos, and keep one account. Campus Crush is for
-          students aged 18 and over with a verified college email.
+          students aged 18 and over with a verified campus email address.
         </p>
       </DocSection>
 
