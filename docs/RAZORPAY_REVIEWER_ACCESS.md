@@ -186,7 +186,10 @@ that deliberately has none. Tell them:
   must *not* allow: another address, a revoked grant, an expired grant,
   unlimited guesses, taking over a student's account, or any operator power.
 
-Payments were not touched. On live keys any signed-in account can open
-Checkout, so the reviewer needs nothing special; if you are still on test keys
-when they review, add their address to `PAYMENT_TESTERS` in `deploy/.env`, which
-is the existing gate that keeps test-card payments to known testers.
+* `app/modules/payments/service.py` — one condition: a live reviewer grant
+  passes the test-key checkout gate. On a deployed server's test keys only
+  `PAYMENT_TESTERS` may pay, and a reviewer told "payments open soon" would
+  report the integration as broken. The grant is already deliberate, named and
+  time-boxed, so it stands in for that list rather than widening it — and
+  revoking the grant closes this too. On live keys the gate is open to everyone
+  and none of it applies.

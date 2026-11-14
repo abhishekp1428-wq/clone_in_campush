@@ -28,6 +28,7 @@ from app.db.models.billing import Entitlement, Plan
 from app.db.models.likes import QuotaPeriod
 from app.db.models.payments import PaymentOrder, PaymentWebhookEvent
 from app.infra.outbox import emit
+from app.modules.auth.reviewer import active_reviewer
 from app.modules.engagement import invites
 from app.modules.payments.razorpay import (
     RazorpayError,
@@ -193,8 +194,12 @@ async def create_checkout(
 ) -> CheckoutOut:
     """Creates a Razorpay order for Checkout."""
     # On a deployed server's test keys, a payment proves nothing: Razorpay's
-    # test cards are public. Only the listed testers may go through.
-    if not settings.checkout_open_to(email):
+    # test cards are public. Only the listed testers may go through — and a
+    # payment gateway's reviewer, who is here precisely to watch a payment
+    # happen and would otherwise be told payments aren't open, which reads as a
+    # broken integration. That grant is deliberate, named and time-boxed
+    # (auth/reviewer), so it stands in for the list rather than widening it.
+    if not settings.checkout_open_to(email) and await active_reviewer(db, email) is None:
         raise conflict("payments_not_open", "Payments open soon. Free stays yours in the meantime.")
     # The plan row carries the price the student is about to be charged. A
     # hardcoded catalogue standing in for it would quote a price the database

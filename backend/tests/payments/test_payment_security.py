@@ -62,6 +62,65 @@ def test_the_testers_list_is_read_from_the_environment() -> None:
     assert parsed == ["a@x.edu", "b@y.edu"]
 
 
+async def test_a_reviewer_may_pay_on_test_keys_without_being_listed(
+    auth: AuthHarness,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A payment gateway's reviewer is here to watch a payment happen. Told
+    "payments open soon", they would report the integration as broken."""
+    from app.modules.auth import reviewer
+    from tests.conftest import TEST_AUTH_SECRET
+
+    monkeypatch.setattr(Settings, "checkout_open_to", lambda self, email: False)
+    await verified_student(auth)
+    email = (await auth.client.get("/v1/me")).json()["email"]
+
+    # Without a grant, the gate holds.
+    refused = await auth.client.post("/v1/payments/checkout", json={"planId": "crush_weekly"})
+    assert refused.status_code == 409
+
+    await reviewer.grant(
+        auth.db,
+        email=email,
+        college_slug="test-college",
+        operator="ops@example.edu",
+        secret=TEST_AUTH_SECRET,
+        days=7,
+        note="Razorpay activation review",
+    )
+    await auth.db.commit()
+
+    opened = await auth.client.post("/v1/payments/checkout", json={"planId": "crush_weekly"})
+    assert opened.status_code == 200, opened.text
+    assert opened.json()["orderId"]  # a real Razorpay order was opened for them
+
+
+async def test_a_revoked_reviewer_cannot_pay_either(
+    auth: AuthHarness,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.modules.auth import reviewer
+    from tests.conftest import TEST_AUTH_SECRET
+
+    monkeypatch.setattr(Settings, "checkout_open_to", lambda self, email: False)
+    await verified_student(auth)
+    email = (await auth.client.get("/v1/me")).json()["email"]
+    await reviewer.grant(
+        auth.db,
+        email=email,
+        college_slug="test-college",
+        operator="ops@example.edu",
+        secret=TEST_AUTH_SECRET,
+        days=7,
+    )
+    await reviewer.revoke(auth.db, email)
+    await auth.db.commit()
+
+    refused = await auth.client.post("/v1/payments/checkout", json={"planId": "crush_weekly"})
+    assert refused.status_code == 409
+    assert refused.json()["code"] == "payments_not_open"
+
+
 async def test_a_student_not_on_the_list_is_told_payments_arent_open(
     auth: AuthHarness,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
