@@ -17,3 +17,6 @@ deploy/downloads/*
 
 # Editor tooling.
 .serena/
+
+qa/
+backend/.qa-mail/
