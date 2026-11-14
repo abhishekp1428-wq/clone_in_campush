@@ -146,7 +146,13 @@ async def test_correct_code_signs_in_and_creates_the_account(auth: AuthHarness) 
     assert identity.provider is AuthProvider.EMAIL_OTP
     audit = await auth.db.scalar(select(AuditLog).where(AuditLog.action == "auth.signed_in"))
     assert audit is not None
-    assert audit.details == {"method": "email_otp", "new_user": True}
+    # The college the address proved, or null when it proved none and the
+    # student will send a photo of their ID instead.
+    assert audit.details == {
+        "method": "email_otp",
+        "new_user": True,
+        "college": "test-college",
+    }
     assert (await _challenge(auth, challenge["challengeId"])).consumed_at is not None
 
 
@@ -425,3 +431,76 @@ async def test_codes_and_tokens_never_reach_the_logs(
             assert not re.search(rf"(?<![\d.]){value}(?!\d)", output)
         assert token not in output
         assert email not in output
+
+
+# --- the optional number offered when joining -------------------------------------
+
+
+async def test_a_number_offered_when_joining_is_kept_encrypted(auth: AuthHarness) -> None:
+    """Offered on the join screen so a student can be reached about their ID
+    check. It is never a way in, and never readable from a database dump."""
+    email = _email()
+    challenge = await auth.start(email)
+    response = await auth.client.post(
+        "/v1/auth/email/verify",
+        json={
+            "challengeId": challenge["challengeId"],
+            "code": auth.mail.last_code(email),
+            "phone": "+919876543210",
+        },
+    )
+    assert response.status_code == 200, response.text
+
+    auth.db.expire_all()
+    user = await auth.db.scalar(select(User).where(User.email == email))
+    assert user is not None
+    assert user.phone is not None
+    assert b"9876543210" not in user.phone  # sealed, not stored as typed
+    cipher = auth.app.state.field_cipher
+    assert cipher.decrypt(user.phone, purpose="user-phone", owner=str(user.id)) == "+919876543210"
+    # And it is not handed back out with the session.
+    assert "phone" not in response.json()["user"]
+
+
+async def test_a_number_that_is_not_one_is_refused(auth: AuthHarness) -> None:
+    email = _email()
+    challenge = await auth.start(email)
+    response = await auth.client.post(
+        "/v1/auth/email/verify",
+        json={
+            "challengeId": challenge["challengeId"],
+            "code": auth.mail.last_code(email),
+            "phone": "not a phone",
+        },
+    )
+    assert response.status_code == 422
+
+
+async def test_signing_in_again_never_replaces_the_number(auth: AuthHarness) -> None:
+    """A second sign-in must not quietly overwrite what a student gave once."""
+    email = _email()
+    challenge = await auth.start(email)
+    await auth.client.post(
+        "/v1/auth/email/verify",
+        json={
+            "challengeId": challenge["challengeId"],
+            "code": auth.mail.last_code(email),
+            "phone": "+919876543210",
+        },
+    )
+    second = await auth.start(email)
+    await auth.client.post(
+        "/v1/auth/email/verify",
+        json={
+            "challengeId": second["challengeId"],
+            "code": auth.mail.last_code(email),
+            "phone": "+910000000000",
+        },
+    )
+
+    auth.db.expire_all()
+    user = await auth.db.scalar(select(User).where(User.email == email))
+    assert user is not None
+    assert user.phone is not None
+    cipher = auth.app.state.field_cipher
+    assert cipher.decrypt(user.phone, purpose="user-phone", owner=str(user.id)) == "+919876543210"

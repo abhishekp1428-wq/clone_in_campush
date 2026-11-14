@@ -28,5 +28,10 @@ export interface OtpChallenge {
 export interface OtpService {
   start(email: string): Promise<OtpChallenge>;
   resend(challengeId: string): Promise<OtpChallenge>;
-  verify(challengeId: string, code: string): Promise<SignInResult>;
+  /**
+   * `phone` is the optional number offered on the join screen, kept only when
+   * this creates the account. It is contact information and never a way in:
+   * there is no signing in by phone.
+   */
+  verify(challengeId: string, code: string, phone?: string): Promise<SignInResult>;
 }

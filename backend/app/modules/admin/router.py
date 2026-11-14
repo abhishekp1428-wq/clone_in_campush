@@ -256,5 +256,11 @@ async def decide_id_check(
     storage: StorageDep,
 ) -> None:
     await idcheck.decide(
-        db, storage, check_id, approve=body.approve, reason=body.reason, admin_id=admin.id
+        db,
+        storage,
+        check_id,
+        approve=body.approve,
+        reason=body.reason,
+        admin_id=admin.id,
+        college_slug=body.college_slug,
     )

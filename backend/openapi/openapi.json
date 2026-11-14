@@ -2494,6 +2494,18 @@
             "title": "Approve",
             "type": "boolean"
           },
+          "collegeSlug": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collegeslug"
+          },
           "reason": {
             "default": "",
             "maxLength": 200,
@@ -3489,7 +3501,8 @@
       "MembershipMethod": {
         "enum": [
           "email_otp",
-          "google_hd"
+          "google_hd",
+          "id_card"
         ],
         "title": "MembershipMethod",
         "type": "string"
@@ -6943,6 +6956,18 @@
             "pattern": "^\\d{6}$",
             "title": "Code",
             "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "pattern": "^\\+?\\d{7,15}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
           }
         },
         "required": [

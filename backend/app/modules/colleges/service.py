@@ -91,6 +91,18 @@ async def require_google_college(
     return match
 
 
+async def require_membership(db: AsyncSession, user_id: uuid.UUID) -> None:
+    """Refuses anyone whose college is still unknown, with the same answer the
+    member-only endpoints give."""
+    found = await membership_of(db, user_id)
+    if found is None or not found[1].is_active:
+        raise forbidden(
+            "college_verification_required",
+            "We're still checking which college you're at.",
+            "Use your college email, or send a photo of your college ID and we'll confirm it.",
+        )
+
+
 async def record_membership(
     db: AsyncSession,
     user: User,

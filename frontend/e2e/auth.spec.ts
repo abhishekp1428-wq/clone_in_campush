@@ -54,23 +54,28 @@ test("a wrong code says how many tries are left; the right one still works", asy
   await expect(page.getByRole("heading", { name: "Your campus account is verified." })).toBeVisible();
 });
 
-test("the server refuses an address outside the campus domains; no email is sent", async ({
+test("an address outside the campus domains joins, but proves no college", async ({
   page,
   browserErrors,
 }) => {
-  browserErrors.allowStatus(403); // the refusal, on purpose
+  // A student whose college hasn't issued them an address is no longer turned
+  // away at the door: they get a code like anyone else, and which campus they
+  // are at is settled afterwards, by a photo of their college ID.
+  browserErrors.allowStatus(403); // the college lookup, on purpose
   const outsider = `e2e-${Date.now()}@gmail.com`;
   await page.goto("/signup");
   await page.getByLabel("College email").fill(outsider);
-  const refusal = page.waitForResponse("**/v1/auth/email/start");
+  const started = page.waitForResponse("**/v1/auth/email/start");
   await page.getByRole("button", { name: "Verify" }).click();
 
-  // The decision is the server's (there is no domain list in the app any more).
-  const response = await refusal;
-  expect(response.status()).toBe(403);
-  expect(await response.json()).toMatchObject({ code: "college_email_required" });
-  await expect(page.getByText("Use your college email.")).toBeVisible();
-  expect(await mailFor(outsider)).toHaveLength(0);
+  expect((await started).status()).toBe(200);
+  await enterCode(page, await latestCode(outsider));
+
+  const membership = await page.evaluate(async () => {
+    const response = await fetch("/v1/me/college", { credentials: "include" });
+    return response.status;
+  });
+  expect(membership).toBe(403); // signed in, and waiting to be placed
 });
 
 test("joining records the college the email proved", async ({ page }) => {

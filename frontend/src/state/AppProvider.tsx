@@ -46,7 +46,6 @@ import { wholeMs, type MediaCommand } from "@/services/rooms/RoomsService";
 import { toMessage } from "@/services/chat/HttpChatService";
 import {
   isMember,
-  type MemberUser,
   type SessionUser,
   type SignInResult,
 } from "@/services/auth/AuthService";
@@ -264,7 +263,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
    * changes are written first.
    */
   const enterSession = useCallback(
-    (user: MemberUser | null, profile: OwnProfile | null): PersistedAppState => {
+    (user: SessionUser | null, profile: OwnProfile | null): PersistedAppState => {
       flushSave();
       const state = user ? loadAppState(user.id) : initialAppState();
       setOwnProfile(profile);
@@ -275,28 +274,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
       for (const timer of seenTimers.current.values()) window.clearTimeout(timer);
       seenTimers.current.clear();
       replaceSocial(state.social);
-      setSession(user ? { status: "signedIn", user } : { status: "signedOut" });
+      setSession(
+        !user
+          ? { status: "signedOut" }
+          : isMember(user)
+            ? { status: "signedIn", user }
+            : { status: "awaitingCollege", user },
+      );
       return state;
     },
     [flushSave, replaceSocial],
   );
 
   /**
-   * Who may use the app, and with which profile. Only verified college members
-   * get a session: an account from before college verification existed is
-   * signed out (signing in again verifies its college). A student who has
-   * passed the live check has their profile fetched (null before onboarding).
-   * Rejects if the profile can't be fetched.
+   * Who may use the app, and with which profile.
+   *
+   * A student with no college keeps their session rather than being signed
+   * out: they are waiting for someone to look at their college ID, and ending
+   * the session would lose the account they just made. The app's own screens
+   * stay shut to them (RequireCollege), and the server refuses them too.
+   *
+   * A student who has passed the live check has their profile fetched (null
+   * before onboarding). Rejects if the profile can't be fetched.
    */
   const admit = useCallback(
     async (user: SessionUser | null, signal?: AbortSignal): Promise<boolean | null> => {
-      if (user && !isMember(user)) {
-        authService.logOut().catch(() => undefined);
-        enterSession(null, null);
-        return null;
-      }
       const profile =
-        user?.humanVerified && user.profileComplete ? await profileService.getOwnProfile() : null;
+        user && isMember(user) && user.humanVerified && user.profileComplete
+          ? await profileService.getOwnProfile()
+          : null;
       if (signal?.aborted) return null;
       enterSession(user, profile);
       return profile !== null;

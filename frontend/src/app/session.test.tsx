@@ -6,6 +6,7 @@ import { api } from "@/services/api";
 import { AppProvider } from "@/state/AppProvider";
 import { MITS, ownProfile } from "@/test/fixtures";
 import { jsonResponse, problemResponse, stubApi } from "@/test/http";
+import { RequireCollege } from "./RequireCollege";
 import { RequireHumanVerified } from "./RequireHumanVerified";
 import { RequireOnboarding } from "./RequireOnboarding";
 import { RequireSession } from "./RequireSession";
@@ -39,10 +40,13 @@ function renderAt(path: string) {
           <Route path="/welcome" element={<p>welcome</p>} />
           <Route path="/signup" element={<p>signup</p>} />
           <Route element={<RequireSession />}>
+            <Route path="/checking" element={<p>checking</p>} />
             <Route element={<RequireHumanVerified />}>
-              <Route path="/onboarding" element={<p>onboarding</p>} />
-              <Route element={<RequireOnboarding />}>
-                <Route path="/discover" element={<Discover />} />
+              <Route element={<RequireCollege />}>
+                <Route path="/onboarding" element={<p>onboarding</p>} />
+                <Route element={<RequireOnboarding />}>
+                  <Route path="/discover" element={<Discover />} />
+                </Route>
               </Route>
             </Route>
           </Route>
@@ -65,12 +69,17 @@ describe("session routing", () => {
   it("sends a signed-in student without a profile to onboarding", async () => {
     const fetchMock = stubApi({
       "GET /v1/auth/session": () =>
-        jsonResponse(200, { authenticated: true, user: { ...ALICE, profileComplete: false } }),
+        jsonResponse(200, {
+          authenticated: true,
+          user: { ...ALICE, profileComplete: false },
+        }),
     });
     renderAt("/discover");
     expect(await screen.findByText("onboarding")).toBeInTheDocument();
     // No profile to fetch, so the app doesn't ask for one.
-    expect(fetchMock.mock.calls.map(([url]) => String(url))).not.toContain("/v1/profile/me");
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).not.toContain(
+      "/v1/profile/me",
+    );
   });
 
   it("lets a student in when the server has their finished profile", async () => {
@@ -89,7 +98,13 @@ describe("session routing", () => {
       "GET /v1/profile/me": () => problemResponse(503, "service_unavailable"),
     });
     renderAt("/discover");
-    expect(await screen.findByText("Can't reach Campus Crush.", {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "Can't reach Campus Crush.",
+        {},
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument();
   });
 
   it("signs the student out when the server says the session ended", async () => {
@@ -114,15 +129,23 @@ describe("session routing", () => {
     expect(await screen.findByText("signup")).toBeInTheDocument();
   });
 
-  it("ends a session whose account never verified a college", async () => {
+  it("holds an account with no college yet, instead of ending it", async () => {
+    // A student whose college hasn't issued them an address signs up with any
+    // email and proves the college with a photo of their ID. Signing them out
+    // would throw away the account they just made.
     const fetchMock = stubApi({
       "GET /v1/auth/session": () =>
-        jsonResponse(200, { authenticated: true, user: { ...ALICE, college: null } }),
+        jsonResponse(200, {
+          authenticated: true,
+          user: { ...ALICE, college: null },
+        }),
       "POST /v1/auth/logout": () => new Response(null, { status: 204 }),
     });
     renderAt("/onboarding");
-    expect(await screen.findByText("welcome")).toBeInTheDocument();
-    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(true);
+    expect(await screen.findByText("checking")).toBeInTheDocument();
+    expect(
+      fetchMock.mock.calls.some(([, init]) => init?.method === "POST"),
+    ).toBe(false);
   });
 
   it("offers a retry when the API can't be reached, instead of guessing", async () => {
@@ -136,7 +159,13 @@ describe("session routing", () => {
     });
     renderAt("/onboarding");
 
-    expect(await screen.findByText("Can't reach Campus Crush.", {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "Can't reach Campus Crush.",
+        {},
+        { timeout: 3000 },
+      ),
+    ).toBeInTheDocument();
     reachable = true;
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("onboarding")).toBeInTheDocument();

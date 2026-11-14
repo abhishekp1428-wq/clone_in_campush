@@ -9,9 +9,13 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.crypto import FieldCipher
 from app.core.errors import forbidden, unprocessable
 from app.db.enums import AuthProvider, UserStatus
 from app.db.models import AuthIdentity, User
+
+#: Binds a stored number to the account it belongs to.
+PHONE_PURPOSE = "user-phone"
 
 
 def normalize_email(raw: str) -> str:
@@ -59,6 +63,18 @@ async def find_or_create_user(
     ensure_active(user)
     user.last_login_at = datetime.now(UTC)
     return user, created
+
+
+async def set_phone_if_absent(user: User, phone: str, cipher: FieldCipher) -> None:
+    """Keeps the number a student offered when they joined.
+
+    Only ever written on an account that has none, so a second sign-in cannot
+    quietly replace it, and signing in with someone else's address could never
+    overwrite theirs.
+    """
+    if user.phone is not None:
+        return
+    user.phone = cipher.encrypt(phone, purpose=PHONE_PURPOSE, owner=str(user.id))
 
 
 async def link_identity(

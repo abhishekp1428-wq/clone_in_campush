@@ -40,6 +40,11 @@ class ResendRequest(ApiModel):
 class VerifyEmailRequest(ApiModel):
     challenge_id: uuid.UUID
     code: str = Field(pattern=r"^\d{6}$")
+    # Optional, offered on the join screen for a student whose college hasn't
+    # given them an address yet, so someone can reach them about their ID check.
+    # Kept only on a brand-new account, never a way to sign in. E.164-ish:
+    # an optional +, then 7 to 15 digits.
+    phone: str | None = Field(default=None, pattern=r"^\+?\d{7,15}$")
 
 
 class GoogleSignInRequest(ApiModel):

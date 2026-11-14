@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { ArrowRight, Loader2, Mail } from "lucide-react";
+import { ArrowRight, Loader2, Mail, Phone } from "lucide-react";
 import type { FormEvent, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
@@ -15,6 +15,9 @@ export interface FormProblem {
 interface JoinCampusFormProps {
   email: string;
   onEmailChange: (email: string) => void;
+  /** Optional, and only ever used to reach them about their college ID. */
+  phone: string;
+  onPhoneChange: (phone: string) => void;
   onVerify: () => void;
   sending: boolean;
   /** Shown under the field, e.g. "Use your college email." or a sending failure. */
@@ -27,6 +30,8 @@ interface JoinCampusFormProps {
 export function JoinCampusForm({
   email,
   onEmailChange,
+  phone,
+  onPhoneChange,
   onVerify,
   sending,
   problem,
@@ -43,7 +48,7 @@ export function JoinCampusForm({
     <form noValidate onSubmit={handleSubmit} className="flex flex-1 flex-col">
       <h1 className="font-display text-3xl leading-tight">Join your campus.</h1>
       <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-        Campus Crush is currently for students with a verified college email.
+        Campus Crush is for students, one college at a time.
       </p>
 
       <div className="mt-7">
@@ -63,10 +68,30 @@ export function JoinCampusForm({
             <InlineError title={problem.title} detail={problem.detail} />
           ) : (
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Use your college email to verify your campus membership.
+              Your college email gets you in straight away.
             </p>
           )}
         </div>
+      </div>
+
+      {/* Nobody is shut out for not having their college address yet: they can
+          join with any email and prove the college with a photo of their ID
+          instead. The number is so we can tell them when it's confirmed. */}
+      <div className="mt-1">
+        <TextField
+          label="Phone number (optional)"
+          icon={Phone}
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          value={phone}
+          onChange={(e) => onPhoneChange(e.target.value)}
+          placeholder="+91 98765 43210"
+        />
+        <p className="mt-2.5 text-xs leading-relaxed text-muted-foreground">
+          No college email yet? Use any email and add your number — we'll ask for
+          a photo of your college ID and tell you when you're in.
+        </p>
       </div>
 
       <motion.button

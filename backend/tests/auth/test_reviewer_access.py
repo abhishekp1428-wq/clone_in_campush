@@ -65,11 +65,15 @@ async def _verify(auth: AuthHarness, challenge_id: str, code: str) -> tuple[int,
 # --- with no grant, nothing about sign-in changes ---------------------------------
 
 
-async def test_an_address_off_a_college_domain_is_still_refused(auth: AuthHarness) -> None:
-    status, body = await _start(auth, REVIEWER_EMAIL)
-    assert status == 403
-    assert body["code"] == "college_email_required"
-    assert auth.mail.sent == []
+async def test_without_a_grant_the_address_gets_an_ordinary_emailed_code(
+    auth: AuthHarness,
+) -> None:
+    """Any address may now join; the college is proven separately. So an
+    ungranted address is not refused — it is simply treated like everyone
+    else's, and nothing is handed over."""
+    status, _ = await _start(auth, REVIEWER_EMAIL)
+    assert status == 200
+    assert [message.to for message in auth.mail.sent] == [REVIEWER_EMAIL]
 
 
 # --- the reviewer signs in with the code they were given --------------------------
@@ -170,7 +174,7 @@ async def test_revoking_kills_a_code_already_in_the_reviewer_s_hands(
 
 
 async def test_an_expired_grant_is_just_an_unknown_address_again(auth: AuthHarness) -> None:
-    await _grant(auth)
+    code = await _grant(auth)
     auth.db.expire_all()
     access = await auth.db.scalar(
         select(ReviewerAccess).where(ReviewerAccess.email == REVIEWER_EMAIL)
@@ -179,9 +183,13 @@ async def test_an_expired_grant_is_just_an_unknown_address_again(auth: AuthHarne
     access.expires_at = datetime.now(UTC) - timedelta(minutes=1)
     await auth.db.commit()
 
-    status, body = await _start(auth, REVIEWER_EMAIL)
-    assert status == 403
-    assert body["code"] == "college_email_required"
+    # Back to an ordinary address: a code is emailed, and the one they were
+    # given is worthless.
+    auth.mail.sent.clear()
+    status, challenge = await _start(auth, REVIEWER_EMAIL)
+    assert status == 200
+    assert [message.to for message in auth.mail.sent] == [REVIEWER_EMAIL]
+    assert (await _verify(auth, str(challenge["challengeId"]), code))[0] in (422, 429)
 
 
 async def test_a_second_grant_replaces_the_first_code(auth: AuthHarness) -> None:

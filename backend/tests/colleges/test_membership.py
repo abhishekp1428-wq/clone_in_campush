@@ -17,7 +17,6 @@ from app.db.models import (
     CollegeDomain,
     CollegeMembership,
     CollegeVerification,
-    OtpChallenge,
 )
 from app.modules.auth.google import GoogleTokenVerifier
 from tests.auth.conftest import AuthHarness, open_harness
@@ -48,26 +47,38 @@ async def _start(auth: AuthHarness, email: str) -> tuple[int, dict[str, Any]]:
         "student@notexample.edu",
     ],
 )
-async def test_only_college_addresses_get_a_code(auth: AuthHarness, email: str) -> None:
-    status, body = await _start(auth, email)
-    assert status == 403
-    assert body["code"] == "college_email_required"
-    assert auth.mail.sent == []
-    assert await auth.db.scalar(select(func.count()).select_from(OtpChallenge)) == 0
+async def test_any_address_may_join_but_proves_no_college(auth: AuthHarness, email: str) -> None:
+    """A student whose college hasn't issued them an address yet can still make
+    an account. What they cannot do is walk in: with no membership the app is
+    shut to them until an operator approves their college ID."""
+    status, _ = await _start(auth, email)
+    assert status == 200
+    assert [message.to for message in auth.mail.sent] == [email]
+
+    await auth.sign_in(email)
+    membership = await auth.client.get("/v1/me/college")
+    assert membership.status_code == 403
+    assert membership.json()["code"] == "college_verification_required"
 
 
-async def test_a_deactivated_domain_stops_new_codes(auth: AuthHarness) -> None:
+async def test_a_deactivated_domain_stops_proving_the_college(auth: AuthHarness) -> None:
+    """The address still works to sign in — it is an address like any other now
+    — but it no longer says which college anyone is at."""
     await auth.db.execute(update(CollegeDomain).values(is_active=False))
     await auth.db.commit()
-    status, body = await _start(auth, _email())
-    assert (status, body["code"]) == (403, "college_email_required")
+    email = _email()
+    assert (await _start(auth, email))[0] == 200
+    await auth.sign_in(email)
+    assert (await auth.client.get("/v1/me/college")).status_code == 403
 
 
-async def test_a_deactivated_college_stops_new_codes(auth: AuthHarness) -> None:
+async def test_a_deactivated_college_stops_proving_the_college(auth: AuthHarness) -> None:
     await auth.db.execute(update(College).values(is_active=False))
     await auth.db.commit()
-    status, _ = await _start(auth, _email())
-    assert status == 403
+    email = _email()
+    assert (await _start(auth, email))[0] == 200
+    await auth.sign_in(email)
+    assert (await auth.client.get("/v1/me/college")).status_code == 403
 
 
 async def test_a_domain_deactivated_after_the_code_was_sent_blocks_sign_in(
@@ -81,9 +92,11 @@ async def test_a_domain_deactivated_after_the_code_was_sent_blocks_sign_in(
         "/v1/auth/email/verify",
         json={"challengeId": challenge["challengeId"], "code": auth.mail.last_code(email)},
     )
-    assert response.status_code == 403
-    assert response.json()["code"] == "college_email_required"
-    assert "cc_session" not in auth.client.cookies
+    # They are signed in — the code was theirs — but the domain no longer
+    # proves a college, so no membership is recorded and the app stays shut.
+    assert response.status_code == 200, response.text
+    assert response.json()["user"]["college"] is None
+    assert (await auth.client.get("/v1/me/college")).status_code == 403
 
 
 # --- what a sign-in records ------------------------------------------------------------

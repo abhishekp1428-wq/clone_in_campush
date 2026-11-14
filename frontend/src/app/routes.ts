@@ -10,6 +10,7 @@ export const ROUTES = {
   discover: "/discover",
   matches: "/matches",
   chats: "/chats",
+  checking: "/checking",
   campus: "/campus",
   campusGame: "/campus/game/:gameId",
   duo: "/duo/:duoId",

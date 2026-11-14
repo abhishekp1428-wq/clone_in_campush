@@ -18,9 +18,17 @@ from app.core.audit import record_audit
 from app.core.config import Settings
 from app.core.errors import conflict, not_found, unprocessable
 from app.core.ids import uuid7
-from app.db.enums import IdCardKind, IdCheckStatus, MediaPurpose, MediaStatus, SwapBonusReason
-from app.db.models import IdCardCheck, MediaAsset
+from app.db.enums import (
+    IdCardKind,
+    IdCheckStatus,
+    MediaPurpose,
+    MediaStatus,
+    MembershipMethod,
+    SwapBonusReason,
+)
+from app.db.models import College, CollegeDomain, IdCardCheck, MediaAsset, User
 from app.infra.storage import ObjectStorage
+from app.modules.colleges.service import CollegeMatch, membership_of, record_membership
 from app.modules.idcheck.schemas import IdCheckOut
 from app.modules.likes import bonuses
 from app.modules.media import service as media
@@ -117,8 +125,16 @@ async def decide(
     approve: bool,
     reason: str,
     admin_id: uuid.UUID | None,
+    college_slug: str | None = None,
 ) -> IdCardCheck:
-    """An operator's answer. The photograph goes with it, either way."""
+    """An operator's answer. The photograph goes with it, either way.
+
+    For a student who joined with an address their college doesn't issue, this
+    decision is the only thing standing between them and the app: the card is
+    what proves the college, so approving it is what grants the membership.
+    `college_slug` says which — required when they have none, ignored when the
+    address already proved one.
+    """
     check = await db.get(IdCardCheck, check_id, with_for_update=True)
     if check is None:
         raise not_found("id_check_not_found", "That check isn't available.")
@@ -131,7 +147,9 @@ async def decide(
     check.reason = None if approve else reason.strip()
     check.decided_by_admin_id = admin_id
     check.decided_at = datetime.now(UTC)
+    granted: College | None = None
     if approve:
+        granted = await _grant_college(db, check.user_id, college_slug)
         # A thank-you for proving who they are, once per student, in the same
         # commit as the decision.
         await bonuses.grant(
@@ -147,7 +165,7 @@ async def decide(
         actor_admin_id=admin_id,
         target_type="id_check",
         target_id=check.id,
-        details={"approved": approve},
+        details={"approved": approve, "college": granted.slug if granted else None},
     )
     await db.commit()
 
@@ -160,6 +178,40 @@ async def decide(
             await db.commit()
             await media.purge(db, storage, [asset])
     return check
+
+
+async def _grant_college(
+    db: AsyncSession, user_id: uuid.UUID, college_slug: str | None
+) -> College | None:
+    """Membership from the card, for a student whose address never proved one.
+
+    Someone who signed up with a college address already has it, and nothing
+    here should move them to a different college by accident.
+    """
+    if await membership_of(db, user_id) is not None:
+        return None
+    if college_slug is None:
+        raise unprocessable(
+            "college_required",
+            "Say which college this card is from.",
+            detail="This student has no college yet, so approving the card is what gives them one.",
+        )
+    college = await db.scalar(select(College).where(College.slug == college_slug))
+    if college is None or not college.is_active:
+        raise unprocessable("unknown_college", f"No active college with slug {college_slug!r}.")
+    domain = await db.scalar(
+        select(CollegeDomain)
+        .where(CollegeDomain.college_id == college.id)
+        .order_by(CollegeDomain.is_active.desc(), CollegeDomain.created_at)
+        .limit(1)
+    )
+    if domain is None:
+        raise unprocessable("college_has_no_domain", f"{college.slug} has no email domain.")
+    user = await db.get(User, user_id)
+    if user is None:
+        raise not_found("user_not_found", "That student no longer exists.")
+    await record_membership(db, user, CollegeMatch(college, domain), MembershipMethod.ID_CARD)
+    return college
 
 
 async def pending(db: AsyncSession, limit: int = 50) -> list[IdCardCheck]:

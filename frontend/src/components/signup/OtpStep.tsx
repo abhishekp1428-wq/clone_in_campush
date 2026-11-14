@@ -35,12 +35,19 @@ const secondsUntil = (at: number) => Math.max(0, Math.ceil((at - Date.now()) / 1
 interface OtpStepProps {
   /** The code the server just emailed. */
   challenge: OtpChallenge;
+  /** The optional number they typed on the join screen, if any. */
+  phone?: string;
   /** The code was right: the server has signed the student in. */
   onVerified: (result: SignInResult) => void;
   onChangeEmail: () => void;
 }
 
-export function OtpStep({ challenge: initialChallenge, onVerified, onChangeEmail }: OtpStepProps) {
+export function OtpStep({
+  challenge: initialChallenge,
+  phone,
+  onVerified,
+  onChangeEmail,
+}: OtpStepProps) {
   const reduce = useReducedMotion();
   const { toast } = useToast();
   const later = useTimeouts();
@@ -99,7 +106,7 @@ export function OtpStep({ challenge: initialChallenge, onVerified, onChangeEmail
   const submit = async (code: string) => {
     setStatus("verifying");
     try {
-      const result = await otpService.verify(challenge.challengeId, code);
+      const result = await otpService.verify(challenge.challengeId, code, phone);
       if (!mounted.current) return;
       setStatus("success");
       later(() => onVerified(result), SUCCESS_HOLD_MS);

@@ -1,5 +1,5 @@
 import { Navigate, Outlet } from "react-router-dom";
-import { useSignedInUser } from "@/state/useApp";
+import { useAccount } from "@/state/useApp";
 import { ROUTES } from "./routes";
 
 /**
@@ -7,7 +7,10 @@ import { ROUTES } from "./routes";
  * The flag comes from the server; without it, sign-up resumes at the check.
  */
 export function RequireHumanVerified() {
-  const user = useSignedInUser();
-  if (!user.humanVerified) return <Navigate to={ROUTES.signup} replace />;
+  // Not `useSignedInUser`: a student waiting for their college ID to be
+  // approved is signed in without a college, and still has to have passed
+  // this check.
+  const user = useAccount();
+  if (!user?.humanVerified) return <Navigate to={ROUTES.signup} replace />;
   return <Outlet />;
 }

@@ -6,6 +6,8 @@ here is that it exists only until a decision is made.
 
 from __future__ import annotations
 
+import uuid
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -13,7 +15,7 @@ from sqlalchemy import select
 
 from app.core.config import AppEnv
 from app.db.enums import IdCheckStatus, MediaStatus
-from app.db.models import IdCardCheck, MediaAsset
+from app.db.models import IdCardCheck, MediaAsset, User
 from tests.auth.conftest import AuthHarness
 from tests.campus.conftest import campus_photo
 from tests.conftest import make_settings
@@ -103,6 +105,77 @@ async def test_a_refusal_says_what_to_fix_and_lets_them_try_again(auth: AuthHarn
         # Refused is not final: they can send another.
         again = await _card(harness)
         assert again.status_code == 200, again.text
+
+
+async def test_approving_a_card_is_what_gives_a_college_to_a_student_without_one(
+    auth: AuthHarness,
+) -> None:
+    """The point of the whole path: someone whose college hasn't issued them an
+    address yet gets in because a person looked at their card and said yes."""
+    async for harness in _manual_review(auth):
+        from app.modules.idcheck import service as idcheck
+
+        email = f"first-year-{uuid.uuid4().hex[:8]}@gmail.com"
+        await harness.sign_in(email)
+        user = await harness.db.scalar(select(User).where(User.email == email))
+        assert user is not None
+        # Signed in, and shut out: no address proved a college.
+        assert (await harness.client.get("/v1/me/college")).status_code == 403
+
+        # The live check is a separate gate; this path is about the college.
+        user.human_verified_at = datetime.now(UTC)
+        await harness.db.commit()
+        await _card(harness)
+        check = await harness.db.scalar(
+            select(IdCardCheck).execution_options(populate_existing=True)
+        )
+        assert check is not None
+
+        await idcheck.decide(
+            harness.db,
+            harness.app.state.media_storage,
+            check.id,
+            approve=True,
+            reason="",
+            admin_id=None,
+            college_slug="test-college",
+        )
+
+        mine = await harness.client.get("/v1/me/college")
+        assert mine.status_code == 200, mine.text
+        assert mine.json()["college"]["slug"] == "test-college"
+
+
+async def test_approving_without_naming_a_college_is_refused(auth: AuthHarness) -> None:
+    """An operator must say which college, or the approval would grant nothing
+    and the student would stay shut out with no sign of why."""
+    async for harness in _manual_review(auth):
+        from app.core.errors import AppError
+        from app.modules.idcheck import service as idcheck
+
+        email = f"first-year-{uuid.uuid4().hex[:8]}@gmail.com"
+        await harness.sign_in(email)
+        user = await harness.db.scalar(select(User).where(User.email == email))
+        assert user is not None
+        # The live check is a separate gate; this path is about the college.
+        user.human_verified_at = datetime.now(UTC)
+        await harness.db.commit()
+        await _card(harness)
+        check = await harness.db.scalar(
+            select(IdCardCheck).execution_options(populate_existing=True)
+        )
+        assert check is not None
+
+        with pytest.raises(AppError) as refused:
+            await idcheck.decide(
+                harness.db,
+                harness.app.state.media_storage,
+                check.id,
+                approve=True,
+                reason="",
+                admin_id=None,
+            )
+        assert refused.value.code == "college_required"
 
 
 async def test_a_refusal_needs_a_reason(auth: AuthHarness) -> None:

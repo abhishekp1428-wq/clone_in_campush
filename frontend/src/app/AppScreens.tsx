@@ -9,6 +9,7 @@ import SignUpScreen from "@/pages/auth/SignUpScreen";
 import Campus from "@/pages/Campus";
 import CampusGame from "@/pages/CampusGame";
 import Chats from "@/pages/Chats";
+import CheckingCollege from "@/pages/CheckingCollege";
 import Discover from "@/pages/Discover";
 import DuoActivity from "@/pages/duo/DuoActivity";
 import DuoChat from "@/pages/duo/DuoChat";
@@ -35,6 +36,7 @@ import Settings from "@/pages/Settings";
 import Splash from "@/pages/Splash";
 import Welcome from "@/pages/Welcome";
 import { useApp } from "@/state/useApp";
+import { RequireCollege } from "./RequireCollege";
 import { RequireHumanVerified } from "./RequireHumanVerified";
 import { RequireOnboarding } from "./RequireOnboarding";
 import { RequireSession } from "./RequireSession";
@@ -71,36 +73,44 @@ function AppRoutes() {
       <Route path={ROUTES.contact} element={<Contact />} />
       {/* Everything below needs a server session. */}
       <Route element={<RequireSession />}>
+        {/* Waiting for a person to confirm which college they're at: the one
+            screen a student without one can reach. */}
+        <Route path={ROUTES.checking} element={<CheckingCollege />} />
         {/* ...and a passed human check (sign-up resumes at it otherwise). */}
         <Route element={<RequireHumanVerified />}>
-          <Route path={ROUTES.onboarding} element={<Onboarding />} />
-          <Route element={<RequireOnboarding />}>
-            <Route element={<WithInvites />}>
-              {/* The five tabs (and Profile's sub-pages) share the bottom navigation. */}
-              <Route element={<AppShell />}>
-                <Route index element={<Campus />} />
-                <Route path={ROUTES.discover} element={<Discover />} />
-                <Route path={ROUTES.matches} element={<Matches />} />
-                <Route path={ROUTES.campus} element={<Campus />} />
-                <Route path={ROUTES.chats} element={<Chats />} />
-                <Route path={ROUTES.profile} element={<Profile />} />
-                <Route path={ROUTES.editProfile} element={<EditProfile />} />
-                <Route path={ROUTES.settings} element={<Settings />} />
-                <Route path={ROUTES.preferences} element={<Preferences />} />
-                <Route path={ROUTES.plan} element={<PlanPage />} />
-                <Route path={ROUTES.invite} element={<Invite />} />
-                <Route path={ROUTES.notifications} element={<Notifications />} />
+          <Route element={<RequireCollege />}>
+            <Route path={ROUTES.onboarding} element={<Onboarding />} />
+            <Route element={<RequireOnboarding />}>
+              <Route element={<WithInvites />}>
+                {/* The five tabs (and Profile's sub-pages) share the bottom navigation. */}
+                <Route element={<AppShell />}>
+                  <Route index element={<Campus />} />
+                  <Route path={ROUTES.discover} element={<Discover />} />
+                  <Route path={ROUTES.matches} element={<Matches />} />
+                  <Route path={ROUTES.campus} element={<Campus />} />
+                  <Route path={ROUTES.chats} element={<Chats />} />
+                  <Route path={ROUTES.profile} element={<Profile />} />
+                  <Route path={ROUTES.editProfile} element={<EditProfile />} />
+                  <Route path={ROUTES.settings} element={<Settings />} />
+                  <Route path={ROUTES.preferences} element={<Preferences />} />
+                  <Route path={ROUTES.plan} element={<PlanPage />} />
+                  <Route path={ROUTES.invite} element={<Invite />} />
+                  <Route
+                    path={ROUTES.notifications}
+                    element={<Notifications />}
+                  />
+                </Route>
+                {/* A Duo is entered from a match; it has no tab of its own. */}
+                <Route path={ROUTES.duo} element={<DuoLayout />}>
+                  <Route index element={<DuoHome />} />
+                  <Route path="chat" element={<DuoChat />} />
+                  <Route path="moments" element={<DuoMoments />} />
+                  <Route path="room/:room" element={<DuoRoom />} />
+                  <Route path="play/:activity" element={<DuoActivity />} />
+                </Route>
+                {/* A Campus game is full screen, like a Duo activity. */}
+                <Route path={ROUTES.campusGame} element={<CampusGame />} />
               </Route>
-              {/* A Duo is entered from a match; it has no tab of its own. */}
-              <Route path={ROUTES.duo} element={<DuoLayout />}>
-                <Route index element={<DuoHome />} />
-                <Route path="chat" element={<DuoChat />} />
-                <Route path="moments" element={<DuoMoments />} />
-                <Route path="room/:room" element={<DuoRoom />} />
-                <Route path="play/:activity" element={<DuoActivity />} />
-              </Route>
-              {/* A Campus game is full screen, like a Duo activity. */}
-              <Route path={ROUTES.campusGame} element={<CampusGame />} />
             </Route>
           </Route>
         </Route>

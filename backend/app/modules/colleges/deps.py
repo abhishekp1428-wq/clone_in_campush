@@ -34,7 +34,11 @@ async def get_current_member(
     # reported "not a member" where the truth was "the database is down".
     found = await membership_of(db, user.id)
     if found is None or not found[1].is_active:
-        raise forbidden("college_verification_required", "Verify your college email to continue.")
+        raise forbidden(
+            "college_verification_required",
+            "We're still checking which college you're at.",
+            "Use your college email, or send a photo of your college ID and we'll confirm it.",
+        )
     membership, college = found
     return CurrentMember(user=user, college_id=college.id, membership=membership, college=college)
 

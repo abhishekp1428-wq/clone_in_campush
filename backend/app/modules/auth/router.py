@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import record_audit
-from app.core.deps import SessionDep, SettingsDep
+from app.core.deps import FieldCipherDep, SessionDep, SettingsDep
 from app.core.errors import PROBLEM_RESPONSES, not_found
 from app.core.logging import get_logger
 from app.core.origin import require_trusted_origin
@@ -38,6 +38,7 @@ from app.modules.auth.sessions import (
     revoke_session,
     set_session_cookie,
 )
+from app.modules.auth.users import set_phone_if_absent
 from app.modules.colleges.schemas import CollegeSummary
 from app.modules.colleges.service import membership_of
 
@@ -123,8 +124,11 @@ async def verify_email(
     settings: SettingsDep,
     otp: OtpServiceDep,
     ip_hash: IpHashDep,
+    cipher: FieldCipherDep,
 ) -> AuthResult:
     result = await otp.verify(db, body.challenge_id, body.code, ip_hash)
+    if body.phone and result.is_new_user:
+        await set_phone_if_absent(result.user, body.phone, cipher)
     token = create_session(
         db, result.user.id, settings, user_agent=request.headers.get("user-agent"), ip_hash=ip_hash
     )
