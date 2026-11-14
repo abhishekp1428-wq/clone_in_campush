@@ -2,7 +2,7 @@ import { Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { InviteBanner } from "@/components/campus/InviteBanner";
 import { AppShell } from "@/components/layout/AppShell";
 import { ScrollToTop } from "@/components/layout/ScrollToTop";
-import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
+import { crashDetail, ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { Toaster } from "@/components/ui/toaster";
 import LoginScreen from "@/pages/auth/LoginScreen";
 import SignUpScreen from "@/pages/auth/SignUpScreen";
@@ -110,14 +110,32 @@ function AppRoutes() {
   );
 }
 
-/** If a screen crashes (e.g. unexpected stored data), recover without losing the app. */
-function ScreenErrorFallback({ reset }: { reset: () => void }) {
+/**
+ * If a screen crashes (e.g. unexpected stored data), recover without losing the
+ * app.
+ *
+ * Clearing the stored Duos is a repair for one kind of crash, so it is offered
+ * inside a Duo and nowhere else: on sign-up it was both useless and alarming,
+ * since it implies the student broke something they have never even seen.
+ */
+function ScreenErrorFallback({
+  reset,
+  error,
+  inDuo,
+}: {
+  reset: () => void;
+  error: Error | null;
+  inDuo: boolean;
+}) {
   const { clearDeviceDuos } = useApp();
+  const detail = crashDetail(error);
   return (
     <div className="flex min-h-app flex-col items-center justify-center px-8 text-center">
       <p className="font-display text-2xl">Something didn't load right.</p>
       <p className="mt-2 max-w-xs text-sm text-muted-foreground">
-        Try again. If it keeps happening, clearing the Duos saved on this device usually fixes it.
+        {inDuo
+          ? "Try again. If it keeps happening, clearing the Duos saved on this device usually fixes it."
+          : "Try again. If it keeps happening, close Campus Crush and open it once more."}
       </p>
       <div className="mt-6 flex w-full max-w-xs flex-col gap-2">
         <button
@@ -127,17 +145,24 @@ function ScreenErrorFallback({ reset }: { reset: () => void }) {
         >
           Try again
         </button>
-        <button
-          type="button"
-          onClick={() => {
-            clearDeviceDuos();
-            reset();
-          }}
-          className="min-h-12 rounded-full text-sm font-semibold ring-1 ring-border"
-        >
-          Clear this device's Duos
-        </button>
+        {inDuo && (
+          <button
+            type="button"
+            onClick={() => {
+              clearDeviceDuos();
+              reset();
+            }}
+            className="min-h-12 rounded-full text-sm font-semibold ring-1 ring-border"
+          >
+            Clear this device's Duos
+          </button>
+        )}
       </div>
+      {detail && (
+        <p className="mt-7 max-w-xs break-words text-[0.7rem] leading-relaxed text-muted-foreground">
+          If it keeps happening, send us this: {detail}
+        </p>
+      )}
     </div>
   );
 }
@@ -153,7 +178,13 @@ export default function AppScreens() {
       <ScrollToTop />
       <ErrorBoundary
         resetKey={location.pathname}
-        fallback={(reset) => <ScreenErrorFallback reset={reset} />}
+        fallback={(reset, error) => (
+          <ScreenErrorFallback
+            reset={reset}
+            error={error}
+            inDuo={location.pathname.startsWith("/duo/")}
+          />
+        )}
       >
         <AppRoutes />
       </ErrorBoundary>

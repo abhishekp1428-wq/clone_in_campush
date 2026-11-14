@@ -5,21 +5,28 @@ import { jsonResponse, problemResponse, stubApi } from "@/test/http";
 import { CameraStep } from "./CameraStep";
 
 // The AWS component can't run in jsdom: a stand-in exposes its callbacks.
+// `aws.crash` makes it fail the way the real one can — by throwing while it
+// renders, which `onError` never sees.
+const aws = vi.hoisted(() => ({ crash: null as string | null }));
+
 vi.mock("./liveness/RekognitionCheck", () => ({
-  default: (props: { onFinished: () => void; onError: (state: string) => void }) => (
-    <div>
-      <p>rekognition component</p>
-      <button type="button" onClick={props.onFinished}>
-        finish rekognition
-      </button>
-      <button type="button" onClick={() => props.onError("CAMERA_ACCESS_ERROR")}>
-        deny camera
-      </button>
-      <button type="button" onClick={() => props.onError("MULTIPLE_FACES_ERROR")}>
-        two faces
-      </button>
-    </div>
-  ),
+  default: (props: { onFinished: () => void; onError: (state: string) => void }) => {
+    if (aws.crash !== null) throw new Error(aws.crash);
+    return (
+      <div>
+        <p>rekognition component</p>
+        <button type="button" onClick={props.onFinished}>
+          finish rekognition
+        </button>
+        <button type="button" onClick={() => props.onError("CAMERA_ACCESS_ERROR")}>
+          deny camera
+        </button>
+        <button type="button" onClick={() => props.onError("MULTIPLE_FACES_ERROR")}>
+          two faces
+        </button>
+      </div>
+    );
+  },
 }));
 
 const SESSION = {
@@ -84,7 +91,10 @@ function renderStep() {
 }
 
 describe("CameraStep", () => {
-  beforeEach(() => withCamera());
+  beforeEach(() => {
+    aws.crash = null;
+    withCamera();
+  });
   afterEach(() => {
     vi.unstubAllGlobals();
     Object.defineProperty(navigator, "mediaDevices", { value: undefined, configurable: true });
@@ -209,5 +219,23 @@ describe("CameraStep", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     fireEvent.click(await screen.findByRole("button", { name: "finish rekognition" }));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
+  });
+
+  it("keeps a crash inside AWS's component on this step", async () => {
+    // What a student sees when the provider's own bundle fails to load, or it
+    // throws on a device it doesn't like: before, that replaced the whole app.
+    aws.crash = "Failed to fetch dynamically imported module: /assets/liveness-D15fPkzl.js";
+    stubApi({ ...SIGNED_IN, [START]: rekognitionSession });
+    renderStep();
+
+    expect(await screen.findByText("The check couldn't start.")).toBeInTheDocument();
+    expect(screen.getByText(/Part of the check didn't download/)).toBeInTheDocument();
+    expect(screen.getByText(/Failed to fetch dynamically imported module/)).toBeInTheDocument();
+    expect(screen.queryByText("Something didn't load right.")).not.toBeInTheDocument();
+
+    // ...and the retry starts a fresh provider session instead of leaving them stuck.
+    aws.crash = null;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("rekognition component")).toBeInTheDocument();
   });
 });

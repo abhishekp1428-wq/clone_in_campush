@@ -1,6 +1,7 @@
 import type { ErrorState } from "@aws-amplify/ui-react-liveness";
 import { AlertCircle, Clock, Loader2, MonitorSmartphone } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { crashDetail, ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { livenessService } from "@/services";
 import { describeError, isApiError } from "@/services/api";
 import type { LivenessSession } from "@/services/liveness/LivenessService";
@@ -59,6 +60,18 @@ function phaseForProviderError(state: ErrorState): Phase {
         canRetry: true,
       };
   }
+}
+
+/**
+ * Why AWS's own component never got going, in words a student can act on. The
+ * exact message is shown underneath for us; this line is for them.
+ */
+function checkFailureHint(error: Error | null): string {
+  const message = error?.message ?? "";
+  if (/import|module|chunk|fetch|network|load/i.test(message)) {
+    return "Part of the check didn't download. Check your connection, then try again.";
+  }
+  return "It couldn't start on this device. Try again, or finish signing up on another phone.";
 }
 
 function startErrorPhase(error: unknown): Phase {
@@ -178,26 +191,70 @@ export function CameraStep({ onDone }: { onDone: () => void }) {
   const body = (): ReactNode => {
     switch (phase.kind) {
       case "running":
-        return phase.session.provider === "aws_rekognition" ? (
-          <div className="mt-6 w-full max-w-sm overflow-hidden rounded-[1.7rem] ring-1 ring-black/5 soft-shadow">
-            <Suspense
-              fallback={
-                <div className="flex aspect-[3/4] flex-col items-center justify-center gap-3 bg-foreground text-white/80">
-                  <Loader2 className="h-6 w-6 animate-spin" />
-                  <p className="text-sm font-medium">Getting your check ready…</p>
-                </div>
-              }
-            >
-              <RekognitionCheck
-                session={phase.session}
-                onFinished={() => void decide(phase.session)}
-                onError={(state) => setPhase(phaseForProviderError(state))}
-                onCancel={() => setAttempt((n) => n + 1)}
-              />
-            </Suspense>
-          </div>
-        ) : (
-          <LocalDevCheck onFinished={() => void decide(phase.session)} />
+        if (phase.session.provider !== "aws_rekognition") {
+          return <LocalDevCheck onFinished={() => void decide(phase.session)} />;
+        }
+        return (
+          // AWS's component arrives with a megabyte of face-detection runtime and
+          // downloads its model from Amazon's CDN when this step opens. Anything
+          // in there that fails to load, or throws on a device it doesn't like,
+          // used to escape to the app-wide boundary — so a camera problem during
+          // sign-up replaced the entire app with "Something didn't load right."
+          // and an offer to clear Duos the student has never had. It belongs
+          // here, on the step that owns it, with the retry that starts a fresh
+          // provider session.
+          <ErrorBoundary
+            resetKey={`check-${attempt}`}
+            fallback={(reset, error) => {
+              const detail = crashDetail(error);
+              return (
+                <>
+                  <Frame>
+                    <FrameMessage
+                      icon={<AlertCircle className="h-6 w-6" />}
+                      title="The check couldn't start."
+                      body={checkFailureHint(error)}
+                    />
+                  </Frame>
+                  <div className="mt-4 text-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        reset();
+                        setAttempt((n) => n + 1);
+                      }}
+                      className="rounded-full bg-foreground px-6 py-2.5 text-sm font-semibold text-background transition hover:brightness-110 tap"
+                    >
+                      Try again
+                    </button>
+                  </div>
+                  {detail && (
+                    <p className="mt-4 break-words text-center text-[0.7rem] leading-relaxed text-muted-foreground">
+                      If it keeps happening, send us this: {detail}
+                    </p>
+                  )}
+                </>
+              );
+            }}
+          >
+            <div className="mt-6 w-full max-w-sm overflow-hidden rounded-[1.7rem] ring-1 ring-black/5 soft-shadow">
+              <Suspense
+                fallback={
+                  <div className="flex aspect-[3/4] flex-col items-center justify-center gap-3 bg-foreground text-white/80">
+                    <Loader2 className="h-6 w-6 animate-spin" />
+                    <p className="text-sm font-medium">Getting your check ready…</p>
+                  </div>
+                }
+              >
+                <RekognitionCheck
+                  session={phase.session}
+                  onFinished={() => void decide(phase.session)}
+                  onError={(state) => setPhase(phaseForProviderError(state))}
+                  onCancel={() => setAttempt((n) => n + 1)}
+                />
+              </Suspense>
+            </div>
+          </ErrorBoundary>
         );
       case "preparing":
         return (
