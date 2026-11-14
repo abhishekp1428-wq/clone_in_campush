@@ -10,3 +10,29 @@
  */
 export const APK_CERTIFICATE_SHA256 =
   "b7973da77d09c373d3ec76186800dba57fd9e0b071e0c9ebb9d75dbbb14ae5b1";
+
+/** Where a new APK is published, on this site. */
+export const APK_PATH = "/downloads/campus-crush.apk";
+
+/**
+ * The newest Android app published at `APK_PATH`, as `versionCode` in
+ * android/app/build.gradle, and the name students see for it.
+ *
+ * This is what decides whether the app offers an update, so raise it ONLY once
+ * the new APK is actually on the server. Raised early, every student is sent to
+ * download the version they already have. `scripts/android.mjs` refuses to
+ * build a release whose versionCode is below this, to stop the pair drifting.
+ *
+ * The web build can't read build.gradle — the server's clone of the repo has no
+ * `android/` directory at all — so the number lives here as well.
+ */
+export const LATEST_APK_VERSION_CODE = 5;
+export const LATEST_APK_VERSION_NAME = "1.4";
+
+/**
+ * Up to and including this version, the app didn't say which version it was:
+ * the `CampusCrush/<versionCode>` marker on the user agent starts with the next
+ * one (capacitor.config.ts). So an installed app with no marker is this version
+ * at the newest, and that is what it's taken to be.
+ */
+export const LAST_UNMARKED_APK_VERSION_CODE = 5;

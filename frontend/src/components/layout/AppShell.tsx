@@ -6,6 +6,7 @@ import { matchesBadgeCount } from "@/lib/duo";
 import { EASE_OUT_QUINT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useApp } from "@/state/useApp";
+import { UpdateBar } from "./UpdateBar";
 
 interface NavItemConfig {
   to: string;
@@ -146,6 +147,8 @@ export function AppShell() {
           </motion.div>
         </div>
       </main>
+
+      <UpdateBar />
 
       <nav aria-label="Main" className="fixed inset-x-3 bottom-3 z-30">
         <div className="relative mx-auto flex max-w-md items-stretch rounded-[1.4rem] bg-popover px-1 pb-[env(safe-area-inset-bottom)] ring-1 ring-border card-shadow">

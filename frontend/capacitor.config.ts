@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { CapacitorConfig } from "@capacitor/cli";
 
 /**
@@ -25,10 +28,31 @@ if (!serverUrl) {
 }
 const site = new URL(serverUrl);
 
+/**
+ * Which app this is, read from the one place Android already keeps it so the
+ * two can never disagree.
+ *
+ * The site adds nothing to an APK, so an old shell is invisible from the
+ * inside: without a Play Store listing, nothing tells a student that the window
+ * they're looking through has been left behind. Putting the version on the user
+ * agent lets the site see it the way it sees any other browser detail — no
+ * plugin, no native code, nothing to keep in sync at runtime
+ * (src/lib/appVersion.ts).
+ */
+function versionCode(): number {
+  const gradle = join(dirname(fileURLToPath(import.meta.url)), "android", "app", "build.gradle");
+  const found = /versionCode\s+(\d+)/.exec(readFileSync(gradle, "utf8"));
+  if (!found) throw new Error(`No versionCode in ${gradle}`);
+  return Number(found[1]);
+}
+
 const config: CapacitorConfig = {
   appId: "com.campuscrush.app",
   appName: "Campus Crush",
   webDir: "native-shell",
+  // Appended, not replaced: the WebView's own user agent still identifies the
+  // browser, which the site needs for everything else it decides.
+  appendUserAgent: `CampusCrush/${versionCode()}`,
   server: {
     url: site.origin,
     // Plain http only for a debug build against this computer, reached through

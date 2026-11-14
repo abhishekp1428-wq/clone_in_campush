@@ -821,6 +821,24 @@ for an app from outside the Play Store, and the page says so under the link.
 Android installs it over the old app because the key matches and the version
 is higher.
 
+Then tell the site, so students are offered the new app instead of waiting to
+hear about it from you. In `frontend/src/config/app.ts`, set
+`LATEST_APK_VERSION_CODE` and `LATEST_APK_VERSION_NAME` to what you just built,
+and deploy. Anyone whose app is older sees a bar above the tabs offering it;
+tapping Update hands the download to their browser, and the install keeps them
+signed in.
+
+**Order matters: copy the APK to the server first, deploy second.** The site
+sends everyone to `/downloads/campus-crush.apk`, so if it announces a version
+that isn't there yet, students download the one they already have. The release
+build refuses to run if `build.gradle` and `app.ts` disagree, which catches the
+pair drifting, but nothing can check that the file reached the server — do that
+yourself with `curl -I https://campuscrush.cc/downloads/campus-crush.apk`.
+
+The app says which version it is by adding `CampusCrush/<versionCode>` to its
+user agent, which `frontend/capacitor.config.ts` reads straight out of
+`build.gradle`. Versions up to 5 said nothing, and are taken to be 5.
+
 ### Turning the content security policy on
 
 `deploy/Caddyfile` sends the policy as **Content-Security-Policy-Report-Only**.

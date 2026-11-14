@@ -50,6 +50,31 @@ if (variant === "release" && !existsSync(join(ANDROID, "keystore.properties"))) 
   fail("android/keystore.properties is missing, so the release can't be signed. See 'The Android app' in DEPLOY_ORACLE.md.");
 }
 
+// The version lives in two places that have to agree: build.gradle, which
+// stamps the APK, and src/config/app.ts, which is how the site decides whether
+// to offer students an update. The site can't read build.gradle — the server's
+// clone of the repo has no android/ directory — so this is where the pair is
+// checked. Behind, and nobody is ever told the new app exists; ahead, and
+// everyone is sent to download a file that isn't on the server yet.
+function number(pattern, file, what) {
+  const found = pattern.exec(readFileSync(file, "utf8"));
+  if (!found) fail(`No ${what} in ${file}`);
+  return Number(found[1]);
+}
+if (variant === "release") {
+  const gradle = join(ANDROID, "app", "build.gradle");
+  const config = join(FRONTEND, "src", "config", "app.ts");
+  const building = number(/versionCode\s+(\d+)/, gradle, "versionCode");
+  const announced = number(/LATEST_APK_VERSION_CODE\s*=\s*(\d+)/, config, "LATEST_APK_VERSION_CODE");
+  if (building !== announced) {
+    fail(
+      `versionCode ${building} in android/app/build.gradle, but src/config/app.ts announces ` +
+        `${announced}. Set both to the version you are publishing, and raise ` +
+        "LATEST_APK_VERSION_NAME with it — then deploy the site once the APK is on the server.",
+    );
+  }
+}
+
 // The page shown when the site can't be reached. The URL is written in, because
 // Capacitor shows it in place of the page that failed and "Try again" has to
 // know where that was.

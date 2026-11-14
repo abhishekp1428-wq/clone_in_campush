@@ -10,6 +10,12 @@ export const STORAGE_KEYS = {
   confessions: "campus_crush_confessions_v1",
   /** Campus stories this student has watched here: post id → when it expires. */
   seenStories: "campus_crush_seen_stories_v1",
+  /**
+   * When this phone last waved away the offer of a newer app: the time it may
+   * be offered again. Per device, not per student — it's the phone that holds
+   * the old app, whoever is signed in on it.
+   */
+  updateOfferedAgainAt: "campus_crush_update_offered_again_at_v1",
 } as const;
 
 /**
