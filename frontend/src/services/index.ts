@@ -9,10 +9,8 @@ import type { CampusService } from "./campus/CampusService";
 import { HttpCampusService } from "./campus/HttpCampusService";
 import type { ChatService } from "./chat/ChatService";
 import { HttpChatService } from "./chat/HttpChatService";
-import type { ConfessionService } from "./confessions/ConfessionService";
 import type { DiscoveryService } from "./discovery/DiscoveryService";
 import { HttpDiscoveryService } from "./discovery/HttpDiscoveryService";
-import { HttpConfessionService } from "./confessions/HttpConfessionService";
 import type { DuoSync } from "./duo/DuoSync";
 import type { DuoService } from "./duos/DuoService";
 import type { EngagementService } from "./engagement/EngagementService";
@@ -86,12 +84,9 @@ export const movieService: MovieService = new DemoMovieService();
 /** Photo uploads and the profile's photos (server and object storage). */
 export const mediaService: MediaService = new HttpMediaService();
 
-/** The campus confessions wall the whole college shares (server). */
-export const confessionService: ConfessionService = new HttpConfessionService();
 /** The Campus feed (day-long photo posts) and the quick games played from it (server). */
 export const campusService: CampusService = new HttpCampusService();
 
-export type { ConfessionReportReason, ConfessionSort } from "./confessions/ConfessionService";
 export type {
   CampusFeedPage,
   CampusGame,

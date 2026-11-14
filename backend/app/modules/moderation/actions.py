@@ -8,7 +8,7 @@ and why, plus an audit entry, in the same transaction as its effect:
   ``moderation.warned`` event; notifications arrive in Phase 18).
 - **remove content**: ``photo:<asset id>`` takes one photo off the reported
   student's profile and deletes it; ``message:<message id>`` takes one of their
-  messages out of the Duo for both (confessions join in Phase 17).
+  messages out of the Duo for both.
 - **suspend**: the student is signed out everywhere and disappears for
   everyone (Discover, matches, Duos) until restored.
 - **ban**: as suspend, and permanently: their Duos end for both.

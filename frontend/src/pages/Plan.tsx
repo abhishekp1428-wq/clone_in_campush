@@ -138,7 +138,7 @@ export default function PlanPage() {
         )}
         <p className="mt-3 text-xs text-muted-foreground">
           Your plan sets your swaps, your messages and your goes at the rooms and games. Browsing,
-          passing, Campus and Confessions are always free, and so is liking back someone who
+          passing and Campus are always free, and so is liking back someone who
           already likes you.
         </p>
 

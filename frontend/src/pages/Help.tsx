@@ -110,7 +110,7 @@ export default function Help() {
             the week (or 30 days) you bought, and then you're back on Free. Liking back someone who
             already likes you never costs a swap, and bonus swaps (2 for getting your college ID
             approved) never expire. Browsing, passing and viewing profiles are always free, and so
-            are Campus and Confessions. Your plan also sets how many messages you can send and how
+            is Campus. Your plan also sets how many messages you can send and how
             many goes you get at the rooms and games: those refill every week on Free and Crush,
             and have no limit on Crush+.
             Profile → Likes &amp; plan shows what you have left and is where you buy a plan.
@@ -138,22 +138,6 @@ export default function Help() {
           <p>
             Open the Duo, tap ••• for Duo settings, then Unmatch. The conversation, rooms and
             moments are gone for both of you. You can also mute a Duo there instead.
-          </p>
-        </Faq>
-      </DocSection>
-
-      <DocSection title="Confessions">
-        <Faq q="Are confessions anonymous?">
-          <p>
-            Yes, to everyone on campus: a confession shows no name and no username, and nothing
-            links it to your profile. The server keeps who wrote it, so you can delete your own and
-            moderators can act on a report. Posts that tag an @handle or include an email address or
-            phone number are held back.
-            See the{" "}
-            <Link to={ROUTES.guidelines} className={linkClass}>
-              Community guidelines
-            </Link>{" "}
-            for what belongs on the wall.
           </p>
         </Faq>
       </DocSection>

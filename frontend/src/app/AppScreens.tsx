@@ -8,7 +8,7 @@ import LoginScreen from "@/pages/auth/LoginScreen";
 import SignUpScreen from "@/pages/auth/SignUpScreen";
 import Campus from "@/pages/Campus";
 import CampusGame from "@/pages/CampusGame";
-import Confessions from "@/pages/Confessions";
+import Chats from "@/pages/Chats";
 import Discover from "@/pages/Discover";
 import DuoActivity from "@/pages/duo/DuoActivity";
 import DuoChat from "@/pages/duo/DuoChat";
@@ -82,7 +82,7 @@ function AppRoutes() {
                 <Route path={ROUTES.discover} element={<Discover />} />
                 <Route path={ROUTES.matches} element={<Matches />} />
                 <Route path={ROUTES.campus} element={<Campus />} />
-                <Route path={ROUTES.confessions} element={<Confessions />} />
+                <Route path={ROUTES.chats} element={<Chats />} />
                 <Route path={ROUTES.profile} element={<Profile />} />
                 <Route path={ROUTES.editProfile} element={<EditProfile />} />
                 <Route path={ROUTES.settings} element={<Settings />} />

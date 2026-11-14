@@ -158,7 +158,7 @@ async def test_reporting(auth: AuthHarness) -> None:
     for bad in (
         {"reason": "i_dont_like_them"},
         {"detail": "x" * 301},
-        {"subjectType": "confession"},
+        {"subjectType": "confession"},  # removed with the feature: no longer a subject
     ):
         body = {"subjectType": "profile", "subjectId": reported.public_id, "reason": "other", **bad}
         assert (await auth.client.post("/v1/reports", json=body)).status_code == 422

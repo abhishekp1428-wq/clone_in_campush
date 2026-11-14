@@ -8,7 +8,7 @@ carry a frozen ceiling on the period row. These two are simpler.
 - **Feature uses** — one per go at the things that aren't free to everyone:
   starting a Duo activity, or inviting someone into a room.
 
-Campus and Confessions are open to everyone on every tier and are never counted
+Campus is open to everyone on every tier and is never counted
 here: they are what makes the app worth opening without paying.
 
 Both are counted on the same period row as swaps, because they refill on the
@@ -53,8 +53,7 @@ _REFUSAL = {
     "feature_use": (
         "feature_limit_reached",
         "You've used your go at this for now.",
-        "Crush gives you 10 a week, and Crush+ has no limit. Campus and "
-        "Confessions stay open either way.",
+        "Crush gives you 10 a week, and Crush+ has no limit. Campus stays open either way.",
     ),
 }
 

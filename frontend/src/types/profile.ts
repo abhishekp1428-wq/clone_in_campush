@@ -29,7 +29,7 @@ export interface DiscoveryProfile {
   /** Their profile's public id (not an account id). */
   id: ProfileId;
   name: string;
-  /** Their handle, without the "@". Confessions show this instead of the name. */
+  /** Their handle, without the "@". */
   username: string;
   age: number;
   college: string;

@@ -5,7 +5,7 @@ What goes, in one transaction, once the photos are out of storage:
 - the account, its sign-in methods and every session (so every device is
   signed out, and live connections are closed through the outbox);
 - the profile, photos, likes, passes, matches and their Duos, messages,
-  activity answers, confessions, Campus posts, notifications, settings,
+  activity answers, Campus posts, notifications, settings,
   bonus swaps and plan grants (all of it hangs off the account and cascades).
 
 What stays, and why:

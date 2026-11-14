@@ -106,11 +106,11 @@ def test_admin_case_action_in_validation() -> None:
 def test_admin_content_remove_in_validation() -> None:
     target_id = uuid.uuid4()
     req = ContentRemoveIn(
-        subject_type="confession",
+        subject_type="message",
         subject_id=target_id,
-        reason="Doxxing attempt in confession",
+        reason="Doxxing attempt in a message",
     )
-    assert req.subject_type == "confession"
+    assert req.subject_type == "message"
     assert req.subject_id == target_id
 
     # Invalid subject_type

@@ -418,7 +418,7 @@ async def reported_post_author(
 
 
 async def count_report(db: AsyncSession, post_id: uuid.UUID) -> None:
-    """One more report on a post; the third hides it (as with Confessions, D8)."""
+    """One more report on a post; the third hides it (D8)."""
     post = await db.get(CampusPost, post_id, with_for_update=True)
     if post is None:
         return

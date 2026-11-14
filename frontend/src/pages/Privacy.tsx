@@ -47,8 +47,7 @@ export default function Privacy() {
         </p>
         <p>
           Your shared moments are kept on the server as well, for the two of you, so opening a Duo
-          on another phone shows the same history. The confessions wall is the college's and lives
-          on the server too; nothing on it records who wrote a post.
+          on another phone shows the same history.
         </p>
         <p>
           What stays only in this browser is small and about this device alone: your choice of
@@ -80,8 +79,7 @@ export default function Privacy() {
           for. Your birthday only ever shows as your age.
         </p>
         <p>
-          On Confessions, other students see neither your name nor your username. We keep who wrote each confession so you can delete your own and so moderators can act on a report. Inside a
-          Duo, everything stays between the two of you.
+          Inside a Duo, everything stays between the two of you.
         </p>
       </DocSection>
 

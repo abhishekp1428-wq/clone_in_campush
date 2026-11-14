@@ -46,7 +46,7 @@ export interface AdminService {
     decision: { action: ModerationAction; reason: string; contentRef?: string },
   ): Promise<void>;
   removeContent(input: {
-    subjectType: "photo" | "confession" | "message";
+    subjectType: "photo" | "message";
     subjectId: string;
     reason: string;
   }): Promise<void>;

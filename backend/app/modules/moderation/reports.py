@@ -3,8 +3,8 @@
 A student can report someone on their campus (``profile``), the other person in
 one of their Duos (``duo``; the case can then reach that Duo's content, decision
 D6), or one message the other person sent them (``message``: it disappears for
-the reporter). Confessions became subjects in Phase 17, and Campus posts
-(``post``) after it: three reports hide a post, as with a confession.
+the reporter). Campus posts (``post``) are subjects too: three reports hide
+one.
 
 - One report per reporter per subject: reporting again changes nothing.
 - The reported person disappears from the reporter's Discover (BR-29). A report
@@ -18,7 +18,6 @@ the reporter). Confessions became subjects in Phase 17, and Campus posts
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
 
 from sqlalchemy import or_, select, text
 from sqlalchemy.dialects.postgresql import insert
@@ -111,15 +110,6 @@ async def file_report(
         subject_id = body.subject_id
         subject_user_id = await _message_sender(db, reporter_id, body.subject_id)
         target_type = "message"
-    elif subject is ReportSubject.CONFESSION:
-        from app.db.models.confessions import Confession
-
-        subject_id = body.subject_id
-        confession = await db.get(Confession, body.subject_id)
-        if confession is None:
-            raise not_found("confession_not_found", "Confession not found.")
-        subject_user_id = confession.author_id
-        target_type = "confession"
     elif subject is ReportSubject.POST:
         subject_id = body.subject_id
         subject_user_id = await campus.reported_post_author(db, college_id, body.subject_id)
@@ -150,13 +140,7 @@ async def file_report(
         report = await db.get(Report, report_id)
         if report is not None:
             report.case_id = case_id
-        if subject is ReportSubject.CONFESSION:
-            confession = await db.get(Confession, subject_id)
-            if confession is not None:
-                confession.report_count += 1
-                if confession.report_count >= 3 and confession.hidden_at is None:
-                    confession.hidden_at = datetime.now(UTC)
-        elif subject is ReportSubject.POST:
+        if subject is ReportSubject.POST:
             await campus.count_report(db, subject_id)
         # The reason only: what they wrote goes to moderators, not the audit log.
         record_audit(

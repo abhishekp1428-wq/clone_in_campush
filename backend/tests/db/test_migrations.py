@@ -45,12 +45,13 @@ async def test_schema_round_trip(migrated_database: str, db_engine: AsyncEngine)
     # Phase 13 duo_messages, message_reactions, user_settings.
     # Phase 14: activity_runs, activity_answers, duo_moments. Phase 15: duo_invitations,
     # duo_queue_items, duo_track_reactions, duo_scene_reactions, duo_media_states.
-    # Phases 17-20: confessions, confession_loves, notifications, payment_orders,
+    # Phases 17-20: notifications, payment_orders,
     # payment_webhook_events, admin_users, admin_sessions.
     # The Campus feed: campus_posts, campus_post_likes.
     # Then message_hides ("delete for me") and id_card_checks; then swap_bonuses and
     # deleted_accounts; then reviewer_access (a payment gateway's reviewer).
-    assert public_tables == 55
+    # Less confessions and confession_loves, removed with the feature.
+    assert public_tables == 53
     assert private_tables == 2
 
 

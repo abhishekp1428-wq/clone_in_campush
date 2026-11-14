@@ -37,7 +37,6 @@ from app.db.models.billing import Entitlement, Plan
 from app.db.models.campus import CampusPost
 from app.db.models.chat import DuoMessage
 from app.db.models.colleges import College, CollegeMembership
-from app.db.models.confessions import Confession
 from app.db.models.discovery import Report
 from app.db.models.identity import User, UserSession
 from app.db.models.likes import Match
@@ -221,17 +220,7 @@ async def get_case_detail(
     reports = list(reports_result.all())
 
     held_content: dict[str, Any] = {}
-    if case.subject_type == ReportSubject.CONFESSION:
-        confession = await db.get(Confession, case.subject_id)
-        if confession:
-            held_content = {
-                "confession_id": str(confession.id),
-                "text": confession.text,
-                "loves_count": confession.loves_count,
-                "report_count": confession.report_count,
-                "created_at": confession.created_at.isoformat(),
-            }
-    elif case.subject_type == ReportSubject.MESSAGE:
+    if case.subject_type == ReportSubject.MESSAGE:
         message = await db.get(DuoMessage, case.subject_id)
         if message:
             text = "[encrypted]"
@@ -377,13 +366,6 @@ async def act_on_case(
 
     if (
         body.action == ModerationActionKind.REMOVE_CONTENT
-        and case.subject_type == ReportSubject.CONFESSION
-    ):
-        confession = await db.get(Confession, case.subject_id)
-        if confession is not None:
-            confession.hidden_at = now
-    if (
-        body.action == ModerationActionKind.REMOVE_CONTENT
         and case.subject_type == ReportSubject.POST
     ):
         post = await db.get(CampusPost, case.subject_id)
@@ -413,12 +395,7 @@ async def remove_content(
 ) -> None:
     """Direct content removal by a moderator or admin."""
     now = datetime.now(UTC)
-    if body.subject_type == "confession":
-        confession = await db.get(Confession, body.subject_id)
-        if confession is None:
-            raise not_found("content_not_found", "Confession not found.")
-        confession.hidden_at = now
-    elif body.subject_type == "message":
+    if body.subject_type == "message":
         message = await db.get(DuoMessage, body.subject_id)
         if message is None:
             raise not_found("content_not_found", "Message not found.")

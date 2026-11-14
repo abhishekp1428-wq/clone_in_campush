@@ -96,7 +96,7 @@ export class HttpAdminService implements AdminService {
   }
 
   async removeContent(input: {
-    subjectType: "photo" | "confession" | "message";
+    subjectType: "photo" | "message";
     subjectId: string;
     reason: string;
   }): Promise<void> {

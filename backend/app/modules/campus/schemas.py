@@ -1,7 +1,7 @@
 """Campus DTOs.
 
 A post names its author (name and main photo): the feed is everyone on campus,
-not anonymous like Confessions. Branch and year are deliberately absent — on
+not anonymous: a post carries its author. Branch and year are absent — on
 one campus they narrow someone to a handful of people, so they are not sent at
 all rather than merely hidden in the app.
 How many people liked a post is in the response only for its author.

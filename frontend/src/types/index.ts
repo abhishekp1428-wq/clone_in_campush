@@ -53,7 +53,6 @@ export type {
 export type { DuoEvent } from "./duoEvents";
 export type { Movie, MovieScene, SubtitleLine } from "./movie";
 export type { MusicTrack, ScaleName, TrackArt, TrackSynth } from "./music";
-export type { Confession } from "./confession";
 export type {
   IdentityValue,
   IntentId,

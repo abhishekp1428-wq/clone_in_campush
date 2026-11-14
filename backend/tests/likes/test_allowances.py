@@ -1,7 +1,7 @@
 """Messages and feature uses are the plan's, and the server decides.
 
 Free opens a conversation and then asks for a plan; Crush gets ten of each;
-Crush+ is never counted. Campus and Confessions are free on every tier and must
+Crush+ is never counted. Campus is free on every tier and must
 never spend a thing.
 """
 
@@ -116,20 +116,16 @@ async def test_free_gets_one_go_at_an_activity(auth: AuthHarness) -> None:
     )
     assert second.status_code == 402, second.text
     assert second.json()["code"] == "feature_limit_reached"
-    assert "Campus and Confessions stay open" in second.json()["detail"]
+    assert "Campus stays" in second.json()["detail"]
 
 
-async def test_campus_and_confessions_never_spend_an_allowance(auth: AuthHarness) -> None:
-    """They are open to everyone on every tier, so nothing may be counted."""
+async def test_campus_never_spends_an_allowance(auth: AuthHarness) -> None:
+    """It is open to everyone on every tier, so nothing may be counted."""
     pair = await matched_pair(auth, plan=None)
     as_member(auth, pair.a)
 
     post = await post_photo(auth)
     assert post["id"]
-    confession = await auth.client.post(
-        "/v1/confessions", json={"text": "The library roof has the best view on campus."}
-    )
-    assert confession.status_code == 201, confession.text
     feed = await auth.client.get("/v1/campus/feed")
     assert feed.status_code == 200
 

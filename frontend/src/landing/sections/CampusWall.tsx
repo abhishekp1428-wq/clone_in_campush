@@ -1,60 +1,11 @@
-import { motion, useInView } from "framer-motion";
 import { Clock, Heart } from "lucide-react";
-import { useEffect, useRef } from "react";
-import { useSwing } from "@/components/motion/useSwing";
 import { cn } from "@/lib/utils";
 import { ChaiScene, RoofScene } from "../art/Scenes";
 import { PaperPortrait, type SampleId } from "../art/PaperPortrait";
-import { Pin, SampleTag } from "../components/Paper";
-import { CONTAINER, FIELD, IN_VIEW, SECTION_Y, TYPE } from "../tokens";
+import { SampleTag } from "../components/Paper";
+import { CONTAINER, FIELD, SECTION_Y, TYPE } from "../tokens";
 
 const STORIES: readonly SampleId[] = ["zoya", "arjun", "kavya", "harman"];
-
-const NOTES = [
-  {
-    text: "To the person who holds the library door every morning: I noticed.",
-    sheet: "bg-marigold text-ink",
-    tilt: -1.6,
-    pin: "rani",
-  },
-  {
-    text: "I've eaten the same canteen sandwich for eleven days because of who sits there.",
-    sheet: "bg-primary text-ink sm:ml-10",
-    tilt: 1.2,
-    pin: "marigold",
-  },
-  {
-    text: "Whoever left the note in my lab manual, please tell me which lab.",
-    sheet: "bg-paper text-ink",
-    tilt: -0.6,
-    pin: "rani",
-  },
-] as const;
-
-/** A note on its pin: it swings as it comes into view, and again when a pointer brushes it. */
-function PinnedNote({ note }: { note: (typeof NOTES)[number] }) {
-  const ref = useRef<HTMLLIElement>(null);
-  const seen = useInView(ref, IN_VIEW);
-  const { rotate, kick } = useSwing(note.tilt);
-
-  useEffect(() => {
-    if (seen) kick(note.tilt < 0 ? -44 : 44);
-  }, [kick, note.tilt, seen]);
-
-  return (
-    <motion.li
-      ref={ref}
-      style={{ rotate, transformOrigin: "50% 1rem" }}
-      onPointerEnter={(event) => {
-        if (event.pointerType === "mouse") kick(event.movementX >= 0 ? 34 : -34);
-      }}
-      className={cn("relative rounded-[0.5rem] p-5 pt-6 card-shadow", note.sheet)}
-    >
-      <Pin tone={note.pin} className="left-1/2 top-2 -translate-x-1/2" />
-      <p className="text-[1.15rem] font-semibold leading-snug">{note.text}</p>
-    </motion.li>
-  );
-}
 
 function SamplePost() {
   return (
@@ -84,12 +35,12 @@ function SamplePost() {
   );
 }
 
-/** The two parts of the app that aren't about matching at all. */
+/** The part of the app that isn't about matching at all. */
 export function CampusWall() {
   const f = FIELD.board;
   return (
     <section aria-labelledby="campus-title" className={cn(f.bg, SECTION_Y, "overflow-hidden border-t border-border")}>
-      <div className={cn(CONTAINER, "grid grid-cols-1 gap-20 lg:gap-28")}>
+      <div className={CONTAINER}>
         <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-20">
           <div>
             <h2 id="campus-title" className={TYPE.h2}>
@@ -108,25 +59,6 @@ export function CampusWall() {
             <div className="relative">
               <SamplePost />
             </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-20">
-          <ul className="order-2 mx-auto flex w-full max-w-[28rem] flex-col gap-4 lg:order-1">
-            {NOTES.map((note) => (
-              <PinnedNote key={note.text} note={note} />
-            ))}
-            <li className="text-center">
-              <SampleTag className="bg-card" />
-            </li>
-          </ul>
-          <div className="order-1 lg:order-2">
-            <h2 className={TYPE.h2}>Say it on the wall.</h2>
-            <p className={cn(TYPE.lead, f.muted, "mt-5 max-w-[30em]")}>
-              Confessions are anonymous to everyone on campus. Your name and username stay off the
-              post, and the app only keeps who wrote it so it can act on reports. Tag someone or
-              leave a number, and it's held back.
-            </p>
           </div>
         </div>
       </div>

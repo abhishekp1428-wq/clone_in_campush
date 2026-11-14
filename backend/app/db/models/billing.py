@@ -59,7 +59,7 @@ class Plan(Base):
     # Messages a student may send across all their Duos in a period.
     message_allowance: Mapped[int | None] = mapped_column(Integer)
     # Uses of everything else that isn't free to all: Duo rooms and activities.
-    # Campus and Confessions are open to everyone and never counted.
+    # Campus is open to everyone and never counted.
     feature_use_allowance: Mapped[int | None] = mapped_column(Integer)
     badge: Mapped[str | None] = mapped_column(String(40))
     is_default: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

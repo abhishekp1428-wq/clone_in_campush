@@ -9,7 +9,7 @@ export default function Guidelines() {
   return (
     <DocumentPage
       title="Community guidelines"
-      intro="Campus Crush works because everyone here is a real student, treating other students well. These apply everywhere: profiles, Duos, conversations and Confessions."
+      intro="Campus Crush works because everyone here is a real student, treating other students well. These apply everywhere: profiles, Duos, chats and Campus."
     >
       <DocSection title="Be real">
         <p>
@@ -30,14 +30,6 @@ export default function Guidelines() {
           What happens in a Duo stays in the Duo. Don't share screenshots of someone's profile or
           your conversations, and never post someone else's contact details or personal
           information.
-        </p>
-      </DocSection>
-
-      <DocSection title="Confessions">
-        <p>
-          Keep confessions about your own life. Don't name, tag or hint at who someone is — posts
-          that tag an @handle or include an email address or phone number are held back
-          automatically. Report anything that singles someone out.
         </p>
       </DocSection>
 

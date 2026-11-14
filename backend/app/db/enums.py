@@ -95,8 +95,6 @@ class ReportSubject(StrEnum):
     DUO = "duo"
     # One message in a Duo (Phase 13).
     MESSAGE = "message"
-    # A post on the campus confessions wall (Phase 17).
-    CONFESSION = "confession"
     # A photo post in the Campus feed.
     POST = "post"
 

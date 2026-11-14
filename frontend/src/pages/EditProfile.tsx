@@ -293,7 +293,7 @@ export default function EditProfile() {
           <div>
             <span className="text-sm font-medium">Username</span>
             {/* Chosen when they joined, and not changed here: it's the name
-                Confessions posts under, so it has to stay recognisable. */}
+                people know you by, so it has to stay recognisable. */}
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <Pill size="sm" active>
                 @{form.username}

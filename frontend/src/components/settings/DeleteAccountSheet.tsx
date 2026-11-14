@@ -72,7 +72,7 @@ export function DeleteAccountSheet({ open, onClose, onDelete }: DeleteAccountShe
       <div className="space-y-3 text-sm">
         <p>
           This deletes your profile and photos, your likes, matches and Duos with their messages,
-          your confessions and Campus posts, and your bonus swaps. It can't be undone.
+          your Campus posts, and your bonus swaps. It can't be undone.
         </p>
         <p className="text-muted-foreground">
           A plan you paid for ends with your account and isn't refunded. We keep the payment

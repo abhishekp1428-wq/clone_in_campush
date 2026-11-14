@@ -22,7 +22,7 @@ export function Plans() {
             Free to start. Pay only for more room.
           </h2>
           <p className={cn(TYPE.lead, f.muted, "mt-5")}>
-            A swap is a like. Browsing and passing never cost anything, and Campus and Confessions
+            A swap is a like. Browsing and passing never cost anything, and Campus
             are free on every plan.
           </p>
         </div>

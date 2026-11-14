@@ -49,7 +49,7 @@ class CampusPost(Base):
     report_count: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
-    # Set at three reports (the same threshold as Confessions) or by a moderator.
+    # Set at three reports, or by a moderator.
     hidden_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_at: Mapped[datetime] = created_at_column()

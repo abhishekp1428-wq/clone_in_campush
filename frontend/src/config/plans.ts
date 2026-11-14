@@ -6,7 +6,7 @@ import type { Plan, PlanId, PlanPeriod } from "@/types";
 // step. Buying one goes through Razorpay Checkout; the entitlement is granted
 // by the server after it verifies the payment (see src/hooks/usePlanPurchase.ts).
 //
-// Campus and Confessions are open to everyone on every tier and are never
+// Campus is open to everyone on every tier and is never
 // counted — they are what makes the app worth opening without paying. Neither is
 // liking back someone who already liked you: that's a match, on every plan.
 //
@@ -25,7 +25,7 @@ export const PLANS: readonly Plan[] = [
       "Liking back is always free",
       "1 message a week, then chat locks",
       "One go a week at the rooms and games",
-      "Campus and Confessions, always",
+      "Campus, always",
     ],
     likes: 5,
     messages: 1,

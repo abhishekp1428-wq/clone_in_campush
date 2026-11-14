@@ -447,8 +447,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     forgetGoogleSelection();
     pendingSave.current = null;
     removeAllStudentData();
-    // The confessions wall is the college's, on the server: there is nothing
-    // about it left on this device to erase.
     enterSession(null, null);
   }, [enterSession]);
 

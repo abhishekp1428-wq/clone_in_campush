@@ -12,7 +12,7 @@ const FAQS = [
   },
   {
     q: "Is it only for dating?",
-    a: "No, it's a social app and a dating app. Campus and Confessions have no matching in them at all. In Discover you say what you're here for: something real, a slow burn, friends first, a study buddy, or just exploring.",
+    a: "No, it's a social app and a dating app. Campus has no matching in it at all. In Discover you say what you're here for: something real, a slow burn, friends first, a study buddy, or just exploring.",
   },
   {
     q: "Will people I know see me?",
@@ -21,10 +21,6 @@ const FAQS = [
   {
     q: "What does someone see when I like them?",
     a: "You appear at the top of their Matches, among the people who like them. If they like you back, it's a match. If you pass on someone, they're never told.",
-  },
-  {
-    q: "Are Confessions really anonymous?",
-    a: "To other students, yes: no name and no username. The app keeps who wrote each one so it can deal with reports, and posts that tag someone or include contact details are held back.",
   },
   {
     q: "Can I use it in a browser?",

@@ -10,7 +10,6 @@ from app.db.models.billing import Entitlement, Plan
 from app.db.models.campus import CampusPost, CampusPostLike
 from app.db.models.chat import DuoMessage, MessageHide, MessageReaction
 from app.db.models.colleges import College, CollegeDomain, CollegeMembership, CollegeVerification
-from app.db.models.confessions import Confession, ConfessionLove
 from app.db.models.discovery import Block, DiscoveryPreference, Pass, Report
 from app.db.models.idcheck import IdCardCheck
 from app.db.models.identity import (
@@ -53,8 +52,6 @@ __all__ = [
     "CollegeDomain",
     "CollegeMembership",
     "CollegeVerification",
-    "Confession",
-    "ConfessionLove",
     "DeletedAccount",
     "DiscoveryPreference",
     "DuoInvitation",

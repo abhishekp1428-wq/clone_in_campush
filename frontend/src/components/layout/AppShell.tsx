@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from "framer-motion";
-import { Compass, Feather, Heart, Images, User, type LucideIcon } from "lucide-react";
+import { Compass, Heart, Images, MessageCircle, User, type LucideIcon } from "lucide-react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { matchesBadgeCount } from "@/lib/duo";
@@ -19,13 +19,14 @@ interface NavItemConfig {
 /**
  * Campus = everyone's photos from today, to like or play a game over (where
  * the app opens); Discover = people you haven't met yet; Matches = people you
- * have (and who like you); Confessions = the anonymous wall; Profile = you.
+ * have (and who like you); Chats = every conversation, one tap from
+ * anywhere; Profile = you.
  */
 const NAV_ITEMS: readonly NavItemConfig[] = [
   { to: ROUTES.campus, label: "Campus", icon: Images },
   { to: ROUTES.discover, label: "Discover", icon: Compass },
   { to: ROUTES.matches, label: "Matches", icon: Heart },
-  { to: ROUTES.confessions, label: "Confessions", icon: Feather },
+  { to: ROUTES.chats, label: "Chats", icon: MessageCircle },
   {
     to: ROUTES.profile,
     label: "Profile",

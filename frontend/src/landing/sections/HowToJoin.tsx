@@ -17,7 +17,7 @@ const STEPS = [
   },
   {
     title: "Your campus",
-    line: "Campus, Discover, Matches and Confessions. That's the app. Go say hi.",
+    line: "Campus, Discover, Matches and Chats. That's the app. Go say hi.",
   },
 ] as const;
 
