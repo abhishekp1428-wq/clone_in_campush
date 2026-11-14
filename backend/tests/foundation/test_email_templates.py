@@ -27,7 +27,8 @@ def a_receipt(**changes: object) -> Receipt:
         "first_name": "Gaurav",
         "plan_name": "Crush+",
         "days": 30,
-        "swaps": 40,
+        "swaps": 15,
+        "swap_window_days": 7,
         "messages": None,
         "feature_uses": None,
         "amount_paise": 9900,
@@ -92,7 +93,9 @@ def test_the_receipt_states_exactly_what_was_paid_for() -> None:
     for part in (email.text, email.html):
         assert "₹99" in part
         assert "Crush+ (30 days)" in part
-        assert "40 swaps for the 30 days" in part
+        # Crush+ is paid for by the month and handed out by the week; the
+        # receipt has to say both, or it reads as a worse deal than it is.
+        assert "60 swaps across the 30 days — 15 a week" in part
         assert "pay_RzpSample0001" in part
         assert "IST" in part  # the time is the student's, not UTC
 
@@ -106,7 +109,9 @@ def test_the_receipt_promises_no_renewal_and_claims_to_be_no_invoice() -> None:
 
 
 def test_an_unlimited_allowance_is_worded_not_printed_as_null() -> None:
-    email = receipt_email(a_receipt(swaps=None, messages=None, feature_uses=None))
+    email = receipt_email(
+        a_receipt(swaps=None, swap_window_days=None, messages=None, feature_uses=None)
+    )
     assert "Unlimited swaps" in email.text
     assert "None" not in email.text
 

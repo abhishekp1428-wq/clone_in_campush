@@ -221,7 +221,12 @@ async def test_a_payment_sends_one_receipt(auth: AuthHarness) -> None:  # noqa: 
     [email] = sender.sent
     assert email.to == student["user"]["email"]
     assert email.subject == "Your Crush+ is active · ₹99 paid"
-    for expected in ("₹99", "Crush+ (30 days)", "40 swaps for the 30 days", "pay_RzpReceipt1"):
+    for expected in (
+        "₹99",
+        "Crush+ (30 days)",
+        "60 swaps across the 30 days — 15 a week",
+        "pay_RzpReceipt1",
+    ):
         assert expected in email.text
     assert "IST" in email.text
     assert "invoice" not in email.text.lower()

@@ -60,6 +60,7 @@ async def send_receipt(db_database: Database, sender: EmailSender, order_id: uui
                 plan_name=plan.name,
                 days=days,
                 swaps=plan.likes_per_period,
+                swap_window_days=plan.quota_period_days,
                 messages=plan.message_allowance,
                 feature_uses=plan.feature_use_allowance,
                 amount_paise=order.amount_paise,

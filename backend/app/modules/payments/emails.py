@@ -36,6 +36,10 @@ class Receipt:
     plan_name: str
     days: int
     swaps: int | None
+    #: How often those swaps refill, when that isn't the whole plan. Crush+ is
+    #: bought for thirty days and refills fifteen a week, so a receipt saying
+    #: "15 swaps for the 30 days" would read as a worse deal than it is.
+    swap_window_days: int | None
     messages: int | None
     feature_uses: int | None
     amount_paise: int
@@ -60,11 +64,15 @@ def _amount(paise: int, currency: str) -> str:
 
 
 def _included(receipt: Receipt) -> list[str]:
-    swaps = (
-        "Unlimited swaps"
-        if receipt.swaps is None
-        else f"{receipt.swaps} swaps for the {receipt.days} days"
-    )
+    if receipt.swaps is None:
+        swaps = "Unlimited swaps"
+    elif receipt.swap_window_days and receipt.swap_window_days < receipt.days:
+        every = receipt.days // receipt.swap_window_days
+        swaps = (
+            f"{receipt.swaps * every} swaps across the {receipt.days} days — {receipt.swaps} a week"
+        )
+    else:
+        swaps = f"{receipt.swaps} swaps for the {receipt.days} days"
     chat = "Unlimited chat" if receipt.messages is None else f"{receipt.messages} messages"
     rooms = (
         "Every room and game, unlimited"

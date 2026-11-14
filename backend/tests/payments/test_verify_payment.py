@@ -228,7 +228,7 @@ async def _pay(auth: AuthHarness, plan_id: str, payment_id: str) -> dict[str, An
 
 async def test_crush_plus_is_one_payment_for_30_days(auth: AuthHarness) -> None:
     """A Razorpay order like Crush's, not a subscription: nothing renews, so
-    nothing needs cancelling. 40 swaps for the 30 days."""
+    nothing needs cancelling. 60 swaps across the 30 days, 15 a week."""
     from datetime import UTC, datetime, timedelta
 
     await verified_student(auth)
@@ -252,11 +252,13 @@ async def test_crush_plus_is_one_payment_for_30_days(auth: AuthHarness) -> None:
     lasts = datetime.fromisoformat(paid["validUntil"]) - datetime.now(UTC)
     assert timedelta(days=29, hours=23) < lasts <= timedelta(days=30)
 
+    # The payment buys thirty days; the swaps inside it arrive fifteen a week,
+    # so what a student holds right now is a week's worth.
     quota = (await auth.client.get("/v1/me/like-quota")).json()
     assert (quota["planId"], quota["allowance"], quota["remaining"]) == (
         "crush_plus_monthly",
-        40,
-        40,
+        15,
+        15,
     )
 
 
