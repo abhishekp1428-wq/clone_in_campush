@@ -188,9 +188,7 @@ async def usernames_availability(
 ) -> UsernameCheckResponse:
     await limiter.hit(Limit("username_check", 120, 60), str(student.user.id))
     return UsernameCheckResponse(
-        available=await available_usernames(
-            db, body.usernames, student.user.id, student.college_id
-        )
+        available=await available_usernames(db, body.usernames, student.user.id, student.college_id)
     )
 
 
