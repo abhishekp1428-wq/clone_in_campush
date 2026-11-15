@@ -11,6 +11,7 @@ from sqlalchemy import update
 from app.db.enums import UserStatus
 from app.db.models import Block, User
 from tests.auth.conftest import AuthHarness
+from tests.discovery.conftest import act_as, make_student, other_campus_student
 from tests.profiles.conftest import complete, new_email, verified_student
 
 pytestmark = pytest.mark.integration
@@ -78,6 +79,29 @@ async def test_blocked_students_cant_see_each_other(auth: AuthHarness) -> None:
     auth.db.add(Block(blocker_id=shown["id"], blocked_id=viewer["id"]))
     await auth.db.commit()
     assert (await auth.client.get("/v1/profiles/blocker")).status_code == 404
+
+
+async def test_another_campus_is_not_found_by_handle(auth: AuthHarness) -> None:
+    """Campus Crush is one college at a time, and a handle is short enough to
+    guess. Everywhere else a student is *shown* people, scoped to their campus;
+    this is the one place they can name somebody, so it has to be scoped too.
+
+    And it reads as not found, not as a refusal: a refusal would confirm the
+    handle exists, which is how a campus you cannot see gets enumerated.
+    """
+    elsewhere = await other_campus_student(auth, username="faraway")
+    mine = await make_student(auth, username="athome")
+
+    assert (await auth.client.get("/v1/profiles/faraway")).status_code == 404
+
+    # Both directions, and nothing about the campus itself is special: the
+    # same student is perfectly visible to their own.
+    act_as(auth, elsewhere)
+    assert (await auth.client.get("/v1/profiles/athome")).status_code == 404
+    assert (await auth.client.get("/v1/profiles/faraway")).status_code == 200
+
+    act_as(auth, mine)
+    assert (await auth.client.get("/v1/profiles/athome")).status_code == 200
 
 
 async def test_suspended_and_unknown_profiles_are_not_found(auth: AuthHarness) -> None:

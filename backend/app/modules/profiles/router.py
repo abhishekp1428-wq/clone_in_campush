@@ -201,6 +201,6 @@ async def usernames_availability(
 async def get_public_profile(
     username: str, student: CurrentStudentDep, db: SessionDep, urls: MediaUrlsDep
 ) -> PublicProfileResponse:
-    view = await public_profile(db, student.user.id, username)
+    view = await public_profile(db, student.user.id, student.college_id, username)
     photos = await urls.photos(view.bundle.photos)
     return public_response(view.bundle, view.college, view.verified, photos)

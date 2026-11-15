@@ -467,9 +467,20 @@ class PublicView:
     verified: bool
 
 
-async def public_profile(db: AsyncSession, viewer_id: uuid.UUID, username: str) -> PublicView:
-    """Another student's public profile. Blocked pairs (either way) and
-    unfinished or suspended profiles read as not found."""
+async def public_profile(
+    db: AsyncSession, viewer_id: uuid.UUID, viewer_college_id: uuid.UUID, username: str
+) -> PublicView:
+    """Another student's public profile, from the viewer's own campus.
+
+    Campus Crush is one college at a time, and this is the one place a student
+    can name somebody rather than be shown them. A handle is short enough to
+    guess, so without the campus check a student at one college could read
+    whole profiles at another — name, photos, prompts — by typing usernames.
+
+    Somebody on another campus reads as not found, exactly as a blocked pair
+    does: a refusal worded any other way would confirm the handle exists and
+    turn this into a way to enumerate a campus the student cannot see.
+    """
     owner_id = await db.scalar(
         select(Profile.user_id)
         .join(User, User.id == Profile.user_id)
@@ -494,6 +505,8 @@ async def public_profile(db: AsyncSession, viewer_id: uuid.UUID, username: str) 
     membership = await membership_of(db, owner_id)
     bundle = await load_bundle(db, owner_id)
     if blocked or membership is None or bundle is None:
+        raise profile_not_found()
+    if membership[0].college_id != viewer_college_id:
         raise profile_not_found()
     owner = await db.get(User, owner_id)
     verified = bool(owner and owner.human_verified_at) and membership[1].is_active
