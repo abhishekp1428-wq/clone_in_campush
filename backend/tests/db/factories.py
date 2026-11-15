@@ -5,11 +5,19 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, date, datetime, timedelta
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.ids import uuid7
 from app.db.enums import Identity, MediaPurpose, MediaStatus
-from app.db.models import College, CollegeDomain, MediaAsset, Profile, User
+from app.db.models import (
+    College,
+    CollegeDomain,
+    CollegeMembership,
+    MediaAsset,
+    Profile,
+    User,
+)
 
 
 async def make_college(
@@ -48,9 +56,26 @@ async def make_user(session: AsyncSession, email: str | None = None) -> User:
     return user
 
 
-async def make_profile(session: AsyncSession, user: User, username: str | None = None) -> Profile:
+async def make_profile(
+    session: AsyncSession,
+    user: User,
+    username: str | None = None,
+    college_id: uuid.UUID | None = None,
+) -> Profile:
+    # A handle is unique per campus, so a profile needs one. Their own if the
+    # membership is there (the app's own path), otherwise any campus that
+    # exists, so the low-level tests that build a bare user still work.
+    if college_id is None:
+        college_id = await session.scalar(
+            select(CollegeMembership.college_id).where(CollegeMembership.user_id == user.id)
+        )
+    if college_id is None:
+        college_id = await session.scalar(select(College.id).limit(1))
+    if college_id is None:
+        college_id = (await make_college(session, f"c{uuid.uuid4().hex[:8]}.edu"))[0].id
     profile = Profile(
         user_id=user.id,
+        college_id=college_id,
         username=username or f"u{uuid.uuid4().hex[:12]}",
         name="Test Student",
         birth_date=date(2004, 5, 17),

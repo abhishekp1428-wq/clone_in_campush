@@ -98,7 +98,9 @@ async def finish_onboarding(
     ip_hash: IpHashDep,
     urls: MediaUrlsDep,
 ) -> OwnProfileResponse:
-    bundle = await complete_onboarding(db, cipher, student.user.id, body, ip_hash)
+    bundle = await complete_onboarding(
+        db, cipher, student.user.id, student.college_id, body, ip_hash
+    )
     return own_response(bundle, student.college, await urls.photos(bundle.photos))
 
 
@@ -186,7 +188,9 @@ async def usernames_availability(
 ) -> UsernameCheckResponse:
     await limiter.hit(Limit("username_check", 120, 60), str(student.user.id))
     return UsernameCheckResponse(
-        available=await available_usernames(db, body.usernames, student.user.id)
+        available=await available_usernames(
+            db, body.usernames, student.user.id, student.college_id
+        )
     )
 
 

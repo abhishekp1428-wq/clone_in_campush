@@ -19,7 +19,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from app.db.models import AuditLog, Profile, ReviewerAccess, User
+from app.db.models import AuditLog, CollegeMembership, Profile, ReviewerAccess, User
 from app.modules.auth import reviewer
 from tests.auth.conftest import AuthHarness, open_harness
 from tests.conftest import TEST_AUTH_SECRET
@@ -292,9 +292,14 @@ async def test_a_student_s_address_cannot_be_turned_into_a_reviewer_account(
     auth.db.expire_all()
     user = await auth.db.scalar(select(User).where(User.email == student))
     assert user is not None
+    college_id = await auth.db.scalar(
+        select(CollegeMembership.college_id).where(CollegeMembership.user_id == user.id)
+    )
+    assert college_id is not None  # signing in is what gave them one
     auth.db.add(
         Profile(
             user_id=user.id,
+            college_id=college_id,
             username=f"u{uuid.uuid4().hex[:8]}",
             name="A Real Student",
             birth_date=datetime(2004, 5, 1).date(),

@@ -15,14 +15,21 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import record_audit
 from app.core.errors import AppError, forbidden
 from app.db.enums import MembershipMethod
-from app.db.models import College, CollegeDomain, CollegeMembership, CollegeVerification, User
+from app.db.models import (
+    College,
+    CollegeDomain,
+    CollegeMembership,
+    CollegeVerification,
+    Profile,
+    User,
+)
 
 
 @dataclass(frozen=True)
@@ -143,6 +150,15 @@ async def record_membership(
                 "updated_at": now,
             },
         )
+    )
+    # The profile carries the campus too, because a handle is unique within one
+    # and a unique index cannot span two tables. Moving a membership without
+    # moving the profile would leave a student holding a handle on a campus
+    # they have left, so the two move together or not at all.
+    await db.execute(
+        update(Profile)
+        .where(Profile.user_id == user.id, Profile.college_id != match.college.id)
+        .values(college_id=match.college.id)
     )
     db.add(
         CollegeVerification(

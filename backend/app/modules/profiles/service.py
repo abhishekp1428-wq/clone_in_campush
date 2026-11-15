@@ -23,7 +23,6 @@ from app.db.enums import SelectionCategory, UserStatus
 from app.db.models import (
     Block,
     College,
-    CollegeMembership,
     MediaAsset,
     Profile,
     ProfilePrompt,
@@ -222,20 +221,34 @@ def _prompt_pairs(prompts: list[PromptIn]) -> list[tuple[str, str]]:
     return [(prompt.question, prompt.answer) for prompt in prompts]
 
 
-async def username_free(db: AsyncSession, username: str, user_id: uuid.UUID) -> bool:
-    owner = await db.scalar(select(Profile.user_id).where(Profile.username == username))
+async def username_free(
+    db: AsyncSession, username: str, user_id: uuid.UUID, college_id: uuid.UUID
+) -> bool:
+    """Whether this student may take this handle *on their own campus*.
+
+    Handles belong to a campus. Asking about the whole product would refuse a
+    name because somebody at another college has it — somebody this student
+    will never meet, and whose existence is not theirs to learn about.
+    """
+    owner = await db.scalar(
+        select(Profile.user_id).where(
+            Profile.username == username, Profile.college_id == college_id
+        )
+    )
     return owner is None or owner == user_id
 
 
 async def available_usernames(
-    db: AsyncSession, candidates: list[str], user_id: uuid.UUID
+    db: AsyncSession, candidates: list[str], user_id: uuid.UUID, college_id: uuid.UUID
 ) -> list[str]:
     wanted = [c.strip().lower() for c in candidates]
     wellformed = [c for c in dict.fromkeys(wanted) if username_problem(c) is None]
     if not wellformed:
         return []
     rows = await db.execute(
-        select(Profile.username, Profile.user_id).where(Profile.username.in_(wellformed))
+        select(Profile.username, Profile.user_id).where(
+            Profile.username.in_(wellformed), Profile.college_id == college_id
+        )
     )
     owners = dict(rows.tuples().all())
     return [c for c in wellformed if owners.get(c) in (None, user_id)]
@@ -248,6 +261,7 @@ async def complete_onboarding(
     db: AsyncSession,
     cipher: FieldCipher,
     user_id: uuid.UUID,
+    college_id: uuid.UUID,
     body: ProfileAnswers,
     ip_hash: str | None,
 ) -> ProfileBundle:
@@ -284,7 +298,9 @@ async def complete_onboarding(
     red_flags = check_red_flags(body.red_flags, body.custom_red_flag, problems)
     prompts = check_prompts(_prompt_pairs(body.prompts), problems, minimum=1)
     bio = check_bio(body.bio, problems)
-    if "username" not in problems.fields and not await username_free(db, username, user_id):
+    if "username" not in problems.fields and not await username_free(
+        db, username, user_id, college_id
+    ):
         problems.add("username", "That username is taken.")
     # Photos are uploaded and ordered beforehand (PUT /v1/profile/me/photos).
     if len(await profile_photo_assets(db, user_id)) < PHOTO_LIMITS[0]:
@@ -293,11 +309,12 @@ async def complete_onboarding(
 
     now = datetime.now(UTC)
     if existing is None:
-        existing = Profile(user_id=user_id)
+        existing = Profile(user_id=user_id, college_id=college_id)
         db.add(existing)
     else:  # a half-written row can't exist today, but be safe: start clean
         await db.execute(delete(ProfileSelection).where(ProfileSelection.user_id == user_id))
         await db.execute(delete(ProfilePrompt).where(ProfilePrompt.user_id == user_id))
+    existing.college_id = college_id
     existing.username = username
     existing.name = name
     existing.birth_date = birth_date
@@ -330,11 +347,7 @@ async def complete_onboarding(
     existing.completeness = completeness(bundle)
     # Everyone on the campus who might see them in Discover hears someone new
     # joined (counted, never named), in the same commit as the profile.
-    college_id = await db.scalar(
-        select(CollegeMembership.college_id).where(CollegeMembership.user_id == user_id)
-    )
-    if college_id is not None:
-        await notifications.new_on_campus(db, user_id, college_id, body.identity, now)
+    await notifications.new_on_campus(db, user_id, college_id, body.identity, now)
     record_audit(
         db,
         "profile.created",
@@ -373,7 +386,9 @@ async def edit_profile(
         changed.append("name")
     if body.username is not None:
         username = check_username(body.username, problems)
-        if "username" not in problems.fields and not await username_free(db, username, user_id):
+        if "username" not in problems.fields and not await username_free(
+            db, username, user_id, profile.college_id
+        ):
             problems.add("username", "That username is taken.")
         profile.username = username
         changed.append("username")
@@ -486,6 +501,11 @@ async def public_profile(
         .join(User, User.id == Profile.user_id)
         .where(
             Profile.username == username.strip().lower(),
+            # Scoped in the lookup, not checked afterwards: handles are unique
+            # per campus, so the same one can exist on two, and "find it
+            # anywhere, then compare" would hand back the wrong student's row
+            # and refuse a profile the viewer is entitled to see.
+            Profile.college_id == viewer_college_id,
             Profile.onboarding_completed_at.is_not(None),
             User.status == UserStatus.ACTIVE,
         )
@@ -506,6 +526,9 @@ async def public_profile(
     bundle = await load_bundle(db, owner_id)
     if blocked or membership is None or bundle is None:
         raise profile_not_found()
+    # The lookup above already scoped by the profile's campus; this says the
+    # membership agrees with it. Two tables now carry the same fact, so the
+    # cheap check that they have not drifted is worth keeping.
     if membership[0].college_id != viewer_college_id:
         raise profile_not_found()
     owner = await db.get(User, owner_id)

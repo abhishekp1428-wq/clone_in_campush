@@ -27,6 +27,7 @@ import pytest
 from tests.auth.conftest import AuthHarness
 from tests.campus.conftest import campus_photo
 from tests.discovery.conftest import Student, act_as, make_student, other_campus_student
+from tests.profiles.conftest import verified_student
 
 pytestmark = pytest.mark.integration
 
@@ -131,3 +132,34 @@ async def test_the_same_routes_work_on_the_student_s_own_campus(
             headers={"Idempotency-Key": uuid.uuid4().hex},
         )
     ).status_code == 200
+
+
+async def test_the_same_handle_can_exist_on_two_campuses(auth: AuthHarness) -> None:
+    """A handle belongs to a campus, not to the whole product.
+
+    Globally unique handles meant the first student anywhere to take @rahul
+    took it from everybody — and the one who arrived second was refused a name
+    for a reason they could not be shown, the refusal being the only way they
+    could learn that somebody, somewhere, existed.
+    """
+    await other_campus_student(auth, username="rahul")
+    near = await make_student(auth, username="rahul")
+    assert near.username == "rahul"
+
+    # Each sees their own, and neither sees the other's.
+    mine = await auth.client.get("/v1/profiles/rahul")
+    assert mine.status_code == 200, mine.text
+    assert mine.json()["id"] == str(near.public_id)
+
+
+async def test_a_handle_is_still_taken_once_on_a_campus(auth: AuthHarness) -> None:
+    """Per campus, not free-for-all: the rule still holds where it matters."""
+    await make_student(auth, username="taken")
+    auth.client.cookies.clear()
+    await verified_student(auth)
+
+    asked = await auth.client.post(
+        "/v1/profile/usernames/availability", json={"usernames": ["taken", "untaken"]}
+    )
+    assert asked.status_code == 200, asked.text
+    assert asked.json()["available"] == ["untaken"]

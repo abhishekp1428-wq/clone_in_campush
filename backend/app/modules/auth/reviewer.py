@@ -304,7 +304,8 @@ async def _ensure_profile(db: AsyncSession, user: User, college: College) -> Non
     db.add(
         Profile(
             user_id=user.id,
-            username=await _free_username(db),
+            college_id=college.id,
+            username=await _free_username(db, college.id),
             name="Payments Reviewer",
             birth_date=datetime(2000, 1, 1).date(),
             identity=Identity.PRIVATE,
@@ -320,9 +321,15 @@ async def _ensure_profile(db: AsyncSession, user: User, college: College) -> Non
     )
 
 
-async def _free_username(db: AsyncSession) -> str:
+async def _free_username(db: AsyncSession, college_id: uuid.UUID) -> str:
+    """Handles are unique per campus, so only this campus's are in the way."""
     for attempt in range(1, 50):
         candidate = "reviewer" if attempt == 1 else f"reviewer{attempt}"
-        if await db.scalar(select(Profile.user_id).where(Profile.username == candidate)) is None:
+        taken = await db.scalar(
+            select(Profile.user_id).where(
+                Profile.username == candidate, Profile.college_id == college_id
+            )
+        )
+        if taken is None:
             return candidate
     raise ReviewerError("Could not find a free username for the reviewer profile.")

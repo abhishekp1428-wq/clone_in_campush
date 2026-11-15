@@ -37,6 +37,11 @@ class Profile(Base):
     __table_args__ = (
         CheckConstraint("username = lower(username)", name="username_lowercase"),
         CheckConstraint("completeness BETWEEN 0 AND 100", name="completeness_range"),
+        # A handle belongs to a campus, not to the whole product: @rahul at one
+        # college and @rahul at another are two students, and neither has to
+        # give the name up because the other got there first. Campus Crush is
+        # one college at a time, so the two never meet.
+        UniqueConstraint("college_id", "username"),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
@@ -50,7 +55,14 @@ class Profile(Base):
         default=uuid.uuid4,
         server_default=func.gen_random_uuid(),
     )
-    username: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
+    # The campus this profile belongs to, carried here as well as in
+    # ``college_memberships`` because a unique index cannot span two tables and
+    # the handle has to be unique *within* a campus. ``record_membership``
+    # keeps the two the same.
+    college_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("colleges.id", ondelete="RESTRICT"), nullable=False
+    )
+    username: Mapped[str] = mapped_column(String(20), nullable=False)
     name: Mapped[str] = mapped_column(String(60), nullable=False)
     birth_date: Mapped[date] = mapped_column(Date, nullable=False)
     identity: Mapped[Identity] = mapped_column(str_enum(Identity, "identity"), nullable=False)
