@@ -60,6 +60,7 @@ ViewerDep = Annotated[service.Viewer, Depends(viewer)]
 async def get_feed(
     viewer: ViewerDep,
     db: SessionDep,
+    redis: RedisDep,
     cipher: FieldCipherDep,
     urls: MediaUrlsDep,
     cursor: Annotated[str | None, Query(max_length=512)] = None,
@@ -68,7 +69,7 @@ async def get_feed(
     # An error is not an empty deck: reporting "exhausted" tells a student they
     # have seen everyone on campus when in truth the query failed, and it hides
     # a refused cursor (400) that the client needs in order to start over.
-    page = await service.feed(db, cipher, urls, viewer, cursor=cursor, limit=limit)
+    page = await service.feed(db, redis, cipher, urls, viewer, cursor=cursor, limit=limit)
     return DiscoveryFeed(
         items=page.items, next_cursor=page.next_cursor, empty_reason=page.empty_reason
     )
@@ -138,6 +139,17 @@ async def undo_pass(
     viewer: ViewerDep, db: SessionDep, redis: RedisDep, urls: MediaUrlsDep
 ) -> DiscoveryCard:
     return await service.undo_last_pass(db, redis, urls, viewer)
+
+
+@router.post(
+    "/discovery/see-again",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Put someone back in the deck, at the front (from a Campus post)",
+)
+async def post_see_again(
+    body: ProfileTarget, viewer: ViewerDep, db: SessionDep, redis: RedisDep
+) -> None:
+    await service.ask_to_see_again(db, redis, viewer, body.profile_id)
 
 
 @router.get(

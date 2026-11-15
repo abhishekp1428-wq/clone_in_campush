@@ -18,7 +18,13 @@ const post: CampusPost = {
 };
 
 function card(overrides: Partial<CampusPost> = {}) {
-  const handlers = { onLike: vi.fn(), onPlay: vi.fn(), onMore: vi.fn(), onView: vi.fn() };
+  const handlers = {
+    onLike: vi.fn(),
+    onPlay: vi.fn(),
+    onSeeAgain: vi.fn(),
+    onMore: vi.fn(),
+    onView: vi.fn(),
+  };
   render(<PostCard post={{ ...post, ...overrides }} now={1000} {...handlers} />);
   return handlers;
 }
@@ -156,4 +162,12 @@ describe("cropping", () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onDone).not.toHaveBeenCalled();
   });
+});
+
+it("offers the way back to a face the student passed on", () => {
+  // Discover is the only way to reach anyone, there is no search, and a pass
+  // is final. Recognising someone here is the one chance to take one back.
+  const handlers = card();
+  fireEvent.click(screen.getByRole("button", { name: "See Ana in Discover" }));
+  expect(handlers.onSeeAgain).toHaveBeenCalled();
 });

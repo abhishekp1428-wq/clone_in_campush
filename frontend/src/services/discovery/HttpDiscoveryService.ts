@@ -102,6 +102,15 @@ export class HttpDiscoveryService implements DiscoveryService {
     });
   }
 
+  async seeAgain(id: ProfileId): Promise<void> {
+    // Asking twice is harmless on the server, so a lost response can be retried.
+    await api.post<undefined>(
+      "/v1/discovery/see-again",
+      { profileId: id },
+      { idempotencyKey: crypto.randomUUID(), retries: 2 },
+    );
+  }
+
   async undoPass(): Promise<DiscoveryCard | null> {
     try {
       return toCard(await api.delete<CardDto>("/v1/discovery/passes/last"));

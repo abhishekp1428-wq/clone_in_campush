@@ -49,6 +49,13 @@ export interface DiscoveryService {
   pass(id: ProfileId): Promise<void>;
   /** Takes back the last pass; null when there's nothing to undo. */
   undoPass(): Promise<DiscoveryCard | null>;
+  /**
+   * Puts someone back in the deck, at the front of it — the way back from a
+   * Campus post for a person the student passed on and thought better of.
+   * Rejects with `already_liked`, `already_matched` or `match_ended` when
+   * there is nothing the deck can do for them.
+   */
+  seeAgain(id: ProfileId): Promise<void>;
   getPreferences(): Promise<DiscoveryPreferences>;
   savePreferences(preferences: DiscoveryPreferences): Promise<DiscoveryPreferences>;
   /**

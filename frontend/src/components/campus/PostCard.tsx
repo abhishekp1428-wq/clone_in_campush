@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Clock, Gamepad2, Heart, Maximize2, MoreHorizontal } from "lucide-react";
+import { Clock, Gamepad2, Heart, Maximize2, MoreHorizontal, Sparkles } from "lucide-react";
 import { memo, useEffect, useRef, useState, type PointerEvent } from "react";
 import { SafeImage } from "@/components/ui/SafeImage";
 import { firstName, timeLeft } from "@/lib/campus";
@@ -19,6 +19,8 @@ interface PostCardProps {
   now: number;
   onLike: (post: CampusPost, liked: boolean) => void;
   onPlay: (post: CampusPost) => void;
+  /** Put this post's author back at the front of the student's deck. */
+  onSeeAgain: (post: CampusPost) => void;
   onMore: (post: CampusPost) => void;
   /** Show the whole photo: the feed shows every post at one shape. */
   onView: (post: CampusPost) => void;
@@ -37,6 +39,7 @@ export const PostCard = memo(function PostCard({
   now,
   onLike,
   onPlay,
+  onSeeAgain,
   onMore,
   onView,
   inviting = false,
@@ -190,11 +193,22 @@ export const PostCard = memo(function PostCard({
                 />
               </motion.span>
             </motion.button>
+            {/* Discover is the only way to reach anyone and a pass is final,
+                so this is the way back for a face the student recognises
+                here and wishes they had not passed on. */}
+            <button
+              type="button"
+              onClick={() => onSeeAgain(post)}
+              aria-label={`See ${firstName(author.name)} in Discover`}
+              className="ml-auto flex h-10 w-10 items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted"
+            >
+              <Sparkles className="h-[1.2rem] w-[1.2rem]" aria-hidden />
+            </button>
             <button
               type="button"
               onClick={() => onPlay(post)}
               disabled={inviting}
-              className="ml-auto flex min-h-9 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-[0.85rem] font-semibold text-background transition-opacity disabled:opacity-50 tap"
+              className="flex min-h-9 items-center gap-1.5 rounded-full bg-foreground px-3.5 text-[0.85rem] font-semibold text-background transition-opacity disabled:opacity-50 tap"
             >
               <Gamepad2 className="h-4 w-4" aria-hidden />
               {inviting ? "Asking…" : `Play with ${firstName(author.name)}`}

@@ -55,6 +55,10 @@ class LikeQuotaOut(ApiModel):
     refills: bool
     period_start: datetime
     period_end: datetime
+    # How long one message may be on this plan; null is the app's own maximum.
+    # The composer needs it to show the limit rather than let a student write
+    # past it and be refused, and it is the server's number, not the app's.
+    message_char_limit: int | None = None
 
 
 class LikeRequest(ProfileTarget):

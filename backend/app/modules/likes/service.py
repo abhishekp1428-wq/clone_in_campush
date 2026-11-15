@@ -216,6 +216,7 @@ def _quota_out(period: QuotaPeriod, plan: Plan, bonus: int) -> LikeQuotaOut:
         refills=plan.likes_refill,
         period_start=period.period_start,
         period_end=period.period_end,
+        message_char_limit=plan.message_char_limit,
     )
 
 
@@ -232,6 +233,7 @@ def _untouched(plan: Plan, now: datetime, allowance: int | None, bonus: int) -> 
         refills=plan.likes_refill,
         period_start=now,
         period_end=now + quota_window(plan),
+        message_char_limit=plan.message_char_limit,
     )
 
 

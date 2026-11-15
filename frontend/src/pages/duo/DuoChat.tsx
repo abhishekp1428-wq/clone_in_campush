@@ -43,6 +43,8 @@ const EMOJIS = [
 const REACTIONS: readonly MessageReactionEmoji[] = ["❤️", "😂", "✨", "👍"];
 
 /** Longest message, in characters. */
+/** The app's own ceiling. A plan may be shorter (Free is), and the server is
+ *  where that number comes from — never a copy kept here. */
 const MESSAGE_LIMIT = 500;
 /** No key for this long and the student has paused: the dots go, as on WhatsApp. */
 const TYPING_IDLE_MS = 2_500;
@@ -78,6 +80,7 @@ export default function DuoChat() {
     editMessage,
     deleteMessage,
     hideMessage,
+    likeQuota,
   } = useApp();
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -85,6 +88,9 @@ export default function DuoChat() {
   const reduce = useReducedMotion();
   const back = useBackNavigation(duoPath(duo.id));
   const player = useMusicPlayer();
+  // The plan's ceiling when it has one (Free's is short on purpose), otherwise
+  // the app's. The number is the server's; nothing here decides it.
+  const charLimit = Math.min(likeQuota?.messageCharLimit ?? MESSAGE_LIMIT, MESSAGE_LIMIT);
   const [draft, setDraft] = useState("");
   const [showEmoji, setShowEmoji] = useState(false);
   const [picker, setPicker] = useState<string | null>(null);
@@ -346,7 +352,7 @@ export default function DuoChat() {
                 <button
                   key={emoji}
                   type="button"
-                  onClick={() => setDraft((text) => (text + emoji).slice(0, MESSAGE_LIMIT))}
+                  onClick={() => setDraft((text) => (text + emoji).slice(0, charLimit))}
                   aria-label={`Add ${emoji}`}
                   className="flex h-11 items-center justify-center rounded-xl text-2xl transition hover:bg-muted"
                 >
@@ -397,6 +403,13 @@ export default function DuoChat() {
         </div>
       )}
 
+      {charLimit < MESSAGE_LIMIT && (
+        /* Silently cutting someone off mid-word reads as a broken keyboard.
+           Shown only where the limit is short enough to reach by accident. */
+        <p className="shrink-0 px-5 pt-1.5 text-right text-[0.7rem] tabular-nums text-muted-foreground">
+          {draft.length}/{charLimit}
+        </p>
+      )}
       <div className="flex shrink-0 items-center gap-2 border-t border-border bg-background px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <button
           type="button"
@@ -411,12 +424,13 @@ export default function DuoChat() {
           ref={inputRef}
           value={draft}
           onChange={(event) => {
-            setDraft(event.target.value.slice(0, MESSAGE_LIMIT));
+            setDraft(event.target.value.slice(0, charLimit));
             typed(event.target.value);
           }}
           onKeyDown={handleKey}
           placeholder={editing ? "Edit your message…" : "Message…"}
           aria-label={`Message ${partner.name}`}
+          maxLength={charLimit}
           enterKeyHint="send"
           className="field-paper min-h-11 min-w-0 flex-1 rounded-full px-4 text-base font-medium outline-none ring-0 ring-border transition focus:ring-foreground/30"
         />

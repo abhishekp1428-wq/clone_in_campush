@@ -23,6 +23,7 @@ export function toQuota(dto: QuotaDto): LikeQuota {
     refills: dto.refills,
     periodStart: Date.parse(dto.periodStart),
     periodEnd: Date.parse(dto.periodEnd),
+    messageCharLimit: dto.messageCharLimit ?? null,
   };
 }
 

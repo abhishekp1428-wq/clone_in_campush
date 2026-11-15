@@ -33,6 +33,7 @@ from app.core.errors import AppError, forbidden, gone, not_found, unprocessable
 from app.core.rate_limit import Limit
 from app.db.models import DuoMember, DuoMessage, Match, MessageHide, MessageReaction
 from app.infra.outbox import emit
+from app.modules.chat.contact import REFUSALS, contact_details_in
 from app.modules.chat.schemas import (
     EMOJI,
     KIND,
@@ -46,6 +47,7 @@ from app.modules.chat.schemas import (
 from app.modules.chat.summary import decrypt_text, encrypt_text, receipts_on, visible_to
 from app.modules.duos.service import member_duo
 from app.modules.likes import allowances
+from app.modules.likes.service import effective_plan
 
 MESSAGE_SENT = "message.sent"
 MESSAGE_REACTION = "message.reaction"
@@ -128,6 +130,34 @@ def message_out(
 # --- sending ---------------------------------------------------------------------------------
 
 
+async def _within_plan(db: AsyncSession, viewer_id: uuid.UUID, text: str) -> None:
+    """Refuses what the sender's plan does not allow them to write.
+
+    Only plans that set ``message_char_limit`` are held to any of this, which
+    today means Free. Somebody who has paid for the conversation is not read:
+    they bought it, and deciding whether they may write "insta" to their own
+    match is both hostile and beside the point.
+    """
+    plan = await effective_plan(db, viewer_id, datetime.now(UTC))
+    if plan.message_char_limit is None:
+        return
+    if len(text) > plan.message_char_limit:
+        raise unprocessable(
+            "message_too_long_for_plan",
+            f"Free messages are up to {plan.message_char_limit} characters.",
+            fields={"text": "too_long"},
+            detail="Crush gives you the whole conversation.",
+        )
+    found = contact_details_in(text)
+    if found is not None:
+        raise unprocessable(
+            "contact_details_refused",
+            REFUSALS[found],
+            fields={"text": "contact_details"},
+            detail="Say hello here — you can swap details once you're talking.",
+        )
+
+
 async def send(
     db: AsyncSession,
     cipher: FieldCipher,
@@ -154,6 +184,10 @@ async def send(
         reactions = await _reactions(db, viewer_id, [existing.id])
         await db.commit()
         return message_out(cipher, viewer_id, existing, reactions[existing.id]), False
+    # What the plan allows this message to be, before it is spent. Free's one
+    # message is short, and carries no contact details, or it is not an opener
+    # but a single free delivery of a phone number.
+    await _within_plan(db, viewer_id, text)
     await allowances.spend(db, viewer_id, "message")
     match.message_seq += 1
     message = DuoMessage(

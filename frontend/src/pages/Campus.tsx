@@ -17,7 +17,10 @@ import { useSeenStories } from "@/hooks/useSeenStories";
 import { firstName, storyGroups, type StoryGroup } from "@/lib/campus";
 import { cn } from "@/lib/utils";
 import { SPRING } from "@/lib/motion";
-import { campusService, type CampusPost } from "@/services";
+import { ROUTES } from "@/app/routes";
+import { ToastAction } from "@/components/ui/toast";
+import { campusService, discoveryService, type CampusPost } from "@/services";
+import type { ProfileId } from "@/types";
 import { describeError } from "@/services/api";
 import { outgoingInvite, useOutgoingInvite } from "@/state/campusInvites";
 import { useSignedInUser } from "@/state/useApp";
@@ -81,6 +84,30 @@ export default function Campus() {
     observer.observe(node);
     return () => observer.disconnect();
   }, [hasMore, loadMore, posts]);
+
+  // Discover is the only way to reach anyone, there is no search, and a pass
+  // is final. Recognising a face here is the one chance a student gets to take
+  // one back, so this says plainly what happened and offers the way there.
+  const seeAgain = useCallback(
+    async (post: CampusPost) => {
+      const who = firstName(post.author.name);
+      try {
+        await discoveryService.seeAgain(post.author.publicId as ProfileId);
+        toast({
+          title: `${who} is next in Discover`,
+          description: "Their card is waiting at the front of your deck.",
+          action: (
+            <ToastAction altText="Open Discover" onClick={() => navigate(ROUTES.discover)}>
+              Open
+            </ToastAction>
+          ),
+        });
+      } catch (error) {
+        toast({ title: `Couldn't do that`, description: describeError(error) });
+      }
+    },
+    [navigate, toast],
+  );
 
   const play = useCallback(
     async (post: CampusPost) => {
@@ -240,6 +267,7 @@ export default function Campus() {
                   now={now}
                   onLike={setLiked}
                   onPlay={(target) => void play(target)}
+                  onSeeAgain={(target) => void seeAgain(target)}
                   onMore={setActing}
                   onView={view}
                   inviting={inviting === post.id || waiting?.to.publicId === post.author.publicId}

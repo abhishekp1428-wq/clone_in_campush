@@ -40,6 +40,10 @@ class Plan(Base):
             "feature_use_allowance IS NULL OR feature_use_allowance >= 0",
             name="feature_use_allowance_non_negative",
         ),
+        CheckConstraint(
+            "message_char_limit IS NULL OR message_char_limit > 0",
+            name="message_char_limit_positive",
+        ),
     )
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
@@ -64,6 +68,15 @@ class Plan(Base):
     )
     # Messages a student may send across all their Duos in a period.
     message_allowance: Mapped[int | None] = mapped_column(Integer)
+    # How long one of those messages may be. NULL is the app's own maximum.
+    #
+    # Free's single message is short on purpose. Left at the full length it is
+    # not a conversation opener, it is one free delivery of a phone number: the
+    # student writes their Instagram handle, the pair leave for WhatsApp, and
+    # the app has given away the only thing it had to sell. A short message is
+    # enough to say something and not enough to hand over an address book.
+    # Where this is set, contact details are refused as well (``chat.service``).
+    message_char_limit: Mapped[int | None] = mapped_column(Integer)
     # Uses of everything else that isn't free to all: Duo rooms and activities.
     # Campus is open to everyone and never counted.
     feature_use_allowance: Mapped[int | None] = mapped_column(Integer)

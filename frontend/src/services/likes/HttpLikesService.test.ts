@@ -49,6 +49,7 @@ describe("HttpLikesService", () => {
         refills: true,
         periodStart: Date.parse("2026-09-21T10:00:00Z"),
         periodEnd: Date.parse("2026-09-28T10:00:00Z"),
+        messageCharLimit: null,
       },
     });
     const [first, second] = fetchMock.mock.calls.map((call) => call[1]);

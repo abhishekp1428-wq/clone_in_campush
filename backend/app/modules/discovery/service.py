@@ -62,6 +62,7 @@ from app.core.logging import get_logger
 from app.db.enums import (
     GenderPreference,
     MatchEndReason,
+    MatchStatus,
     MediaStatus,
     SelectionCategory,
 )
@@ -113,6 +114,15 @@ NEW_FOR = timedelta(hours=48)
 MAX_LIKES_RECEIVED = 50
 CURSOR_PURPOSE = "discovery-cursor"
 UNDO_SECONDS = 86_400  # how long the last pass stays undoable
+# Asking for someone again puts them at the front of the next deck. Bigger than
+# every other boost added together, because this is the one piece of ranking the
+# student asked for by name: anything that outranked it would read as the app
+# ignoring them.
+ASKED_FOR_BOOST = 100
+# How long they stay at the front if the student never opens Discover. Long
+# enough to survive a few days of not looking, short enough that a deck is not
+# still honouring a tap from last month.
+ASKED_FOR_SECONDS = 7 * 86_400
 
 log = get_logger(__name__)
 
@@ -385,8 +395,9 @@ def decode_cursor(
         raise invalid from exc
 
 
-def _boost(row: Any, liked_you: bool, now: datetime) -> int:
-    boost = LIKED_YOU_BOOST if liked_you else 0
+def _boost(row: Any, liked_you: bool, now: datetime, asked_for: uuid.UUID | None = None) -> int:
+    boost = ASKED_FOR_BOOST if asked_for is not None and row.user_id == asked_for else 0
+    boost += LIKED_YOU_BOOST if liked_you else 0
     if row.last_active_at is not None:
         for within, points in ACTIVE_BOOST:
             if now - row.last_active_at <= within:
@@ -398,7 +409,10 @@ def _boost(row: Any, liked_you: bool, now: datetime) -> int:
 
 
 async def _ranked(
-    db: AsyncSession, viewer: Viewer, conditions: Sequence[ColumnElement[bool]]
+    db: AsyncSession,
+    viewer: Viewer,
+    conditions: Sequence[ColumnElement[bool]],
+    asked_for: uuid.UUID | None = None,
 ) -> list[Ranked]:
     rows = (await db.execute(_candidates(*conditions).limit(MAX_CANDIDATES))).all()
     traits = await traits_of(db, rows)
@@ -410,7 +424,9 @@ async def _ranked(
     for row in rows:
         signals = shared_signals(viewer.traits, traits[row.user_id])
         # Weights are multiples of 0.5: doubled, the score is an exact integer.
-        score = round(relevance(signals) * 2) + _boost(row, row.user_id in liked_you, now)
+        score = round(relevance(signals) * 2) + _boost(
+            row, row.user_id in liked_you, now, asked_for
+        )
         key = (-score, _tiebreak(viewer.user_id, row.public_id), str(row.public_id))
         ranked.append(Ranked(row.user_id, row.public_id, signals, key))
     ranked.sort(key=lambda item: item.key)
@@ -467,6 +483,7 @@ class FeedPage:
 
 async def feed(
     db: AsyncSession,
+    redis: Redis,
     cipher: FieldCipher,
     urls: MediaUrls,
     viewer: Viewer,
@@ -479,7 +496,10 @@ async def feed(
     after = decode_cursor(cipher, viewer, cursor, fingerprint) if cursor else None
     base = _visible(viewer.user_id, viewer.college.id) + _undecided(viewer.user_id)
     conditions = base + _show_me(preferences.gender_pref) + _filters(preferences.filters)
-    ranked = await _ranked(db, viewer, conditions)
+    # Someone the student asked to see again is ranked first, not spliced in
+    # afterwards: the cursor is the sort key, so a card inserted out of order
+    # would come round a second time on the next page.
+    ranked = await _ranked(db, viewer, conditions, await asked_for(redis, viewer.user_id))
     remaining = [item for item in ranked if after is None or item.key > after]
     page = remaining[:limit]
     next_cursor = (
@@ -596,6 +616,35 @@ def _undo_key(viewer_id: uuid.UUID) -> str:
     return f"discovery:undo:{viewer_id}"
 
 
+def _asked_for_key(viewer_id: uuid.UUID) -> str:
+    return f"discovery:asked-for:{viewer_id}"
+
+
+async def asked_for(redis: Redis, viewer_id: uuid.UUID) -> uuid.UUID | None:
+    """Whoever the student asked to see again, if the deck hasn't reached them."""
+    try:
+        stored = await redis.get(_asked_for_key(viewer_id))
+    except RedisError:
+        log.warning("discovery_asked_for_unavailable")  # the deck is merely ordered as usual
+        return None
+    if stored is None:
+        return None
+    try:
+        return uuid.UUID(_text(stored))
+    except ValueError:
+        return None
+
+
+async def forget_asked_for(redis: Redis, viewer_id: uuid.UUID, other_id: uuid.UUID) -> None:
+    """They have been decided on, so the deck has no more work to do for them."""
+    try:
+        current = await redis.get(_asked_for_key(viewer_id))
+        if current is not None and _text(current) == str(other_id):
+            await redis.delete(_asked_for_key(viewer_id))
+    except RedisError:
+        log.warning("discovery_asked_for_unavailable")
+
+
 async def forget_undo(
     redis: Redis, viewer_id: uuid.UUID, other_id: uuid.UUID | None = None
 ) -> None:
@@ -637,6 +686,73 @@ async def pass_profile(
         await redis.set(_undo_key(viewer.user_id), str(other_id), ex=UNDO_SECONDS)
     except RedisError:
         log.warning("discovery_undo_unavailable")  # the pass stands; it just can't be undone
+    # Passing again answers the question the student asked by bringing them
+    # back, so the deck stops holding a place for them.
+    await forget_asked_for(redis, viewer.user_id, other_id)
+
+
+async def forget_asked_for_profile(
+    db: AsyncSession, redis: Redis, viewer: Viewer, public_id: uuid.UUID
+) -> None:
+    """Clears the place held for a profile the student has now liked.
+
+    A liked profile leaves the deck anyway, so this is tidiness rather than
+    correctness — but a marker that outlives what it was for is a thing the
+    next person has to reason about.
+    """
+    pinned = await asked_for(redis, viewer.user_id)
+    if pinned is None:
+        return
+    theirs = await db.scalar(select(Profile.public_id).where(Profile.user_id == pinned))
+    if theirs == public_id:
+        await forget_asked_for(redis, viewer.user_id, pinned)
+
+
+async def ask_to_see_again(
+    db: AsyncSession, redis: Redis, viewer: Viewer, public_id: uuid.UUID
+) -> None:
+    """Put someone back in the deck, at the front of it.
+
+    Discover is the only way to reach a person, and passing is final: a student
+    who passed on somebody on Tuesday and thought better of it on Thursday had
+    no way back, because Undo covers the last decision only and there is no
+    search. Campus is where they see that face again, so this is the way back
+    from there.
+
+    One-sided and silent, like every other decision in Discover: nothing
+    reaches the other student, who is never told they were passed on in the
+    first place.
+    """
+    other_id = await visible_account(db, viewer.user_id, viewer.college.id, public_id)
+    pair = await db.scalar(
+        select(Match.status).where(
+            or_(
+                and_(Match.user_low_id == viewer.user_id, Match.user_high_id == other_id),
+                and_(Match.user_low_id == other_id, Match.user_high_id == viewer.user_id),
+            )
+        )
+    )
+    if pair is MatchStatus.ACTIVE:
+        raise conflict("already_matched", "You're already matched. Open the chat instead.")
+    if pair is not None:
+        # An ended match keeps them out of the deck whatever happens here, so
+        # say that rather than appear to work and change nothing.
+        raise conflict("match_ended", "You two unmatched, so they don't come back to Discover.")
+    if await db.scalar(
+        select(exists().where(Like.from_user_id == viewer.user_id, Like.to_user_id == other_id))
+    ):
+        raise conflict("already_liked", "You've already liked them. Wait for them to answer.")
+
+    await db.execute(
+        delete(Pass).where(Pass.from_user_id == viewer.user_id, Pass.to_user_id == other_id)
+    )
+    await db.commit()
+    try:
+        await redis.set(_asked_for_key(viewer.user_id), str(other_id), ex=ASKED_FOR_SECONDS)
+    except RedisError:
+        # The pass is already gone, which is the half that matters: they are
+        # back in the deck, just not at the front of it.
+        log.warning("discovery_asked_for_unavailable")
 
 
 async def undo_last_pass(

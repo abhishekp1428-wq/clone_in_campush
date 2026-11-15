@@ -46,4 +46,10 @@ export interface LikeQuota {
   periodStart: number;
   /** Epoch ms when likes refill. */
   periodEnd: number;
+  /**
+   * How long one message may be on this plan; null is the app's own maximum.
+   * Free's is short on purpose: at full length its single message is not an
+   * opener but one free delivery of a phone number.
+   */
+  messageCharLimit: number | null;
 }

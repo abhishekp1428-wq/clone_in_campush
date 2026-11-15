@@ -1,0 +1,90 @@
+"""Refusing contact details in a Free student's one message.
+
+Free gives one message. At the app's full length that is not a conversation
+opener, it is one free delivery of a phone number: the student writes their
+Instagram handle, the pair leave for WhatsApp, and the app has given away the
+only thing it had to sell before anybody paid for it.
+
+A length limit alone does not stop this — ``9876543210`` is ten characters —
+so the length limit and this go together, and both apply only where the plan
+says so. Someone who has paid for the conversation is not policed: they bought
+it, and reading their words to decide whether they may say "insta" is both
+hostile and beside the point.
+
+What this is *not*: moderation. It makes no judgement about anybody, nothing
+is recorded, and the student is told plainly what happened and what to do
+instead. It is a paywall holding its shape, not a filter on what students may
+say to each other.
+"""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+
+#: Digits in a row, once the things people put between them are taken out.
+#: Seven is below every Indian mobile number (ten) and above a room number, a
+#: time, a year or a bus route, which is the kind of number a first message
+#: actually contains.
+DIGIT_RUN = 7
+
+#: Where a conversation goes to stop being ours. Matched as whole words, so
+#: "snapped", "instant" and "telegraph" are left alone.
+PLATFORMS = (
+    "insta",
+    "instagram",
+    "snap",
+    "snapchat",
+    "whatsapp",
+    "whatsap",
+    "wtsp",
+    "telegram",
+    "discord",
+)
+
+_PLATFORM = re.compile(rf"\b({'|'.join(PLATFORMS)})\b", re.IGNORECASE)
+#: A handle somebody can be found by. Three characters is the shortest handle
+#: worth having; "@" alone, or "@ 5pm", is not one.
+_HANDLE = re.compile(r"@[a-z0-9._]{3,}", re.IGNORECASE)
+_LINK = re.compile(r"(https?://|www\.|\b[a-z0-9-]+\.(com|in|me|net|org|link|gg)\b)", re.IGNORECASE)
+#: What people put between the digits of a number they are dictating. Slashes
+#: and colons are deliberately absent: dates and times use them far more often
+#: than phone numbers do, and "16/11/2026" is not an address book.
+_BETWEEN_DIGITS = re.compile(r"[\s.\-()+_]+")
+_DIGIT_RUNS = re.compile(r"\d+")
+
+
+def _as_ascii_digits(text: str) -> str:
+    """Devanagari, Arabic-Indic and full-width digits as the numbers they are."""
+    return "".join(str(unicodedata.digit(c)) if c.isdigit() else c for c in text)
+
+
+def contact_details_in(text: str) -> str | None:
+    """What kind of contact detail this message carries, or None.
+
+    The answer names the kind rather than the characters, so a refusal can say
+    something useful without quoting back what the student wrote.
+    """
+    plain = _as_ascii_digits(text)
+    # Join up digits that were spaced or dashed apart before counting them, so
+    # "98765 43210" and "9876-543-210" are the one number they obviously are.
+    joined = _BETWEEN_DIGITS.sub("", plain)
+    if max((len(run) for run in _DIGIT_RUNS.findall(joined)), default=0) >= DIGIT_RUN:
+        return "number"
+    if _HANDLE.search(plain):
+        return "handle"
+    if _PLATFORM.search(plain):
+        return "platform"
+    if _LINK.search(plain):
+        return "link"
+    return None
+
+
+#: What the student is told. Each says what to do instead, because the point is
+#: to keep the conversation here, not to tell somebody off.
+REFUSALS = {
+    "number": "Phone numbers can't go in a free message.",
+    "handle": "Usernames can't go in a free message.",
+    "platform": "Other apps can't go in a free message.",
+    "link": "Links can't go in a free message.",
+}
