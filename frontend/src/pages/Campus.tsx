@@ -9,6 +9,7 @@ import { PostCard } from "@/components/campus/PostCard";
 import { PhotoViewer } from "@/components/campus/PhotoViewer";
 import { PostComposer } from "@/components/campus/PostComposer";
 import { StoryViewer } from "@/components/campus/StoryViewer";
+import { WhoWatched } from "@/components/campus/WhoWatched";
 import { EmptyState, PageError, Skeleton } from "@/components/ui/Feedback";
 import { useToast } from "@/components/ui/use-toast";
 import { COLLEGE_NAME } from "@/config/campus";
@@ -56,6 +57,12 @@ export default function Campus() {
   const navigate = useNavigate();
   const location = useLocation();
   const storyOrigin = useRef<DOMRect | null>(null);
+  const [watchers, setWatchers] = useState<string | null>(null);
+  // Posts already counted on the server. A story fires onSeen again every
+  // time it comes back on screen, and scrubbing through ten of them twice
+  // should not be twenty requests. Dropped again on failure, so a lost one
+  // is retried the next time the story is watched.
+  const counted = useRef(new Set<string>());
   // An open story or full photo is a history entry, so the phone's Back button
   // closes it instead of leaving Campus.
   const overlay = location.state as { story?: string; photo?: string } | null;
@@ -339,9 +346,19 @@ export default function Campus() {
             paused={acting !== null}
             inviting={inviting !== null}
             onClose={stopWatching}
-            onSeen={markSeen}
+            onSeen={(post) => {
+              markSeen(post);
+              // The author is the only person ever told; the viewer is not.
+              // A failure here costs a count, never the story.
+              if (post.mine || counted.current.has(post.id)) return;
+              counted.current.add(post.id);
+              void campusService
+                .markWatched(post.id)
+                .catch(() => counted.current.delete(post.id));
+            }}
             onLike={setLiked}
             onSeeAgain={(post) => void seeAgain(post)}
+            onWhoWatched={(post) => setWatchers(post.id)}
             onPlay={(post) => {
               stopWatching();
               void play(post);
@@ -362,6 +379,8 @@ export default function Campus() {
           toast({ title: "Posted", description: "Everyone on campus can see it for 24 hours." });
         }}
       />
+      <WhoWatched postId={watchers} onClose={() => setWatchers(null)} />
+
       <PostActionsSheet
         post={acting}
         onClose={() => setActing(null)}

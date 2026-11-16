@@ -4,17 +4,23 @@ deletion mid-job, the sweep and the run loop."""
 from __future__ import annotations
 
 import asyncio
+import subprocess
+import tempfile
 import uuid
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
 from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.db.enums import JobStatus, MediaStatus
 from app.db.models import MediaAsset, MediaProcessingJob
 from app.infra.storage import ObjectStorage, ObjectStorageError
+from app.modules.media import video
 from app.modules.media.moderation import (
     ModerationLabel,
     ModerationUnavailableError,
@@ -22,10 +28,11 @@ from app.modules.media.moderation import (
 )
 from app.modules.media.service import original_key, variant_key
 from app.modules.media.worker import MAX_ATTEMPTS, STALE_AFTER, UNUSED_AFTER, MediaProcessor
-from tests.auth.conftest import AuthHarness
+from tests.auth.conftest import AuthHarness, open_harness
 from tests.media.helpers import (
     asset_state,
     photo_bytes,
+    post_to_store,
     processor,
     ready_photo,
     set_photos,
@@ -393,3 +400,106 @@ async def test_the_run_loop_picks_up_new_work_and_stops(auth: AuthHarness) -> No
     finally:
         loop_worker.stop()
         await asyncio.wait_for(running, 10)
+
+
+needs_ffmpeg = pytest.mark.skipif(
+    not video.available(), reason="ffmpeg and ffprobe are not on this machine"
+)
+
+
+@pytest.fixture
+async def video_auth(db_engine: AsyncEngine, media_bucket: str) -> AsyncIterator[AuthHarness]:
+    async for harness in open_harness(db_engine, media_video_enabled=True):
+        yield harness
+
+
+def _clip(seconds: int = 2) -> bytes:
+    """A real H.264 file, because the worker runs real ffprobe over it."""
+    with tempfile.TemporaryDirectory() as folder:
+        out = Path(folder) / "clip.mp4"
+        args = [
+            "ffmpeg", "-nostdin", "-v", "error", "-y",
+            "-f", "lavfi", "-i", f"testsrc=size=640x480:rate=15:duration={seconds}",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", str(out),
+        ]  # fmt: skip
+        subprocess.run(args, check=True, capture_output=True)  # noqa: S603
+        return out.read_bytes()
+
+
+async def _upload_clip(harness: AuthHarness, data: bytes) -> dict[str, Any]:
+    authorised = await harness.client.post(
+        "/v1/media/uploads",
+        json={"contentType": "video/mp4", "bytes": len(data), "purpose": "campus_post"},
+    )
+    assert authorised.status_code == 201, authorised.text
+    body: dict[str, Any] = authorised.json()
+    stored = await post_to_store(body["upload"], data, "video/mp4")
+    assert stored.status_code == 204, stored.text
+    completed = await harness.client.post(f"/v1/media/{body['asset']['id']}/complete")
+    assert completed.status_code == 200, completed.text
+    asset: dict[str, Any] = completed.json()
+    return asset
+
+
+@needs_ffmpeg
+async def test_a_video_is_re_encoded_and_kept_with_its_poster(video_auth: AuthHarness) -> None:
+    """What the phone sent is never what is served: the original is thrown away
+    and a capped re-encode and a poster frame are kept in its place."""
+    student = await verified_student(video_auth)
+    asset = await _upload_clip(video_auth, _clip())
+    await worker(video_auth).drain()
+
+    stored = await row(video_auth, asset["id"])
+    assert stored.status is MediaStatus.READY
+    assert set(stored.variants) == {"video", "poster"}
+    assert stored.duration_ms is not None
+    assert 1500 <= stored.duration_ms <= 2500
+    owner, asset_id = uuid.UUID(student["user"]["id"]), uuid.UUID(asset["id"])
+    assert await exists(
+        video_auth,
+        [
+            variant_key(asset_id, "video", ".mp4"),
+            variant_key(asset_id, "poster"),
+            original_key(owner, asset_id),
+        ],
+    ) == [True, True, False]
+
+
+@needs_ffmpeg
+async def test_a_refused_video_leaves_nothing_behind(video_auth: AuthHarness) -> None:
+    """The same rule the photo path follows: nothing a moderator refuses is ever
+    written. Writing first and rejecting after leaves the file in the store."""
+    student = await verified_student(video_auth)
+    worker(video_auth).moderation = StubModeration(
+        ModerationVerdict(
+            approved=False,
+            provider="stub",
+            blocking=[ModerationLabel("Explicit Nudity", 99.0)],
+            model_version="7.0",
+        )
+    )
+    asset = await _upload_clip(video_auth, _clip())
+    await worker(video_auth).drain()
+
+    state = await asset_state(video_auth, asset["id"])
+    assert (state["status"], state["failureCode"]) == ("rejected", "not_allowed")
+    stored = await row(video_auth, asset["id"])
+    assert stored.variants == {}
+    owner, asset_id = uuid.UUID(student["user"]["id"]), uuid.UUID(asset["id"])
+    assert await exists(
+        video_auth,
+        [
+            variant_key(asset_id, "video", ".mp4"),
+            variant_key(asset_id, "poster"),
+            original_key(owner, asset_id),
+        ],
+    ) == [False, False, False]
+
+
+@needs_ffmpeg
+async def test_a_video_too_long_is_refused_by_the_worker(video_auth: AuthHarness) -> None:
+    await verified_student(video_auth)
+    asset = await _upload_clip(video_auth, _clip(video.MAX_SECONDS + 10))
+    await worker(video_auth).drain()
+    state = await asset_state(video_auth, asset["id"])
+    assert (state["status"], state["failureCode"]) == ("rejected", "video_too_long")

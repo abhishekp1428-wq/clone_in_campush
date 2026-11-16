@@ -39,17 +39,22 @@ from app.db.enums import CaseStatus, MediaPurpose, MediaStatus, ReportSubject
 from app.db.models import (
     CampusPost,
     CampusPostLike,
+    CampusPostView,
     MediaAsset,
     ModerationCase,
+    MusicTrack,
     Profile,
     Report,
     User,
 )
+from app.infra.storage import ObjectStorage
+from app.modules.campus import music
 from app.modules.campus.schemas import (
     CampusFeedOut,
     CampusLikeOut,
     CampusPersonOut,
     CampusPostOut,
+    MusicOut,
 )
 from app.modules.media.service import MediaUrls, profile_photos_for
 from app.modules.moderation.policy import account_usable, not_blocked_between
@@ -59,6 +64,9 @@ from app.modules.realtime.protocol import event
 log = get_logger(__name__)
 
 POST_LIFETIME = timedelta(hours=24)
+#: The most names one Who-watched sheet lists. The count is always the real
+#: total; a story watched by more people than this is already a rare story.
+VIEWER_NAMES = 200
 HIDE_AT_REPORTS = 3
 FEED_PAGE = 20
 EXPIRE_BATCH = 200
@@ -166,14 +174,94 @@ async def _like_counts(db: AsyncSession, post_ids: Sequence[uuid.UUID]) -> dict[
     return {post_id: int(count) for post_id, count in rows.tuples().all()}
 
 
+async def watched(
+    db: AsyncSession, viewer_id: uuid.UUID, college_id: uuid.UUID, post_id: uuid.UUID
+) -> None:
+    """Records that this student has seen this post, once.
+
+    The author is the only person this is ever shown to. A viewer is not told
+    they were counted, which is the same rule the like count already follows.
+    """
+    post = await visible_post(db, viewer_id, college_id, post_id)
+    if post.author_id == viewer_id:
+        return  # looking at your own is not an audience
+    await db.execute(
+        insert(CampusPostView)
+        .values(post_id=post.id, user_id=viewer_id)
+        .on_conflict_do_nothing(index_elements=[CampusPostView.post_id, CampusPostView.user_id])
+    )
+    await db.commit()
+
+
+async def viewers(
+    db: AsyncSession,
+    urls: MediaUrls,
+    viewer_id: uuid.UUID,
+    post_id: uuid.UUID,
+    *,
+    show_names: bool,
+) -> tuple[int, list[CampusPersonOut]]:
+    """How many people watched the author's post, and who — if their plan says.
+
+    The count is the honest answer either way: a student on Free is told the
+    true number and not the names, rather than being told nothing or a lie.
+
+    Somebody who has since blocked the author, or been blocked by them, or
+    whose account is no longer usable, is not in the number or the list. A
+    block means those two cannot reach each other anywhere in the app, and a
+    name and a face in this sheet is reaching.
+    """
+    post = await db.scalar(select(CampusPost).where(CampusPost.id == post_id))
+    if post is None or post.author_id != viewer_id:
+        raise not_found("post_not_found", "That post isn't available.")
+    audience = (
+        select(CampusPostView.user_id, CampusPostView.created_at)
+        .join(User, User.id == CampusPostView.user_id)
+        .where(
+            CampusPostView.post_id == post_id,
+            account_usable(),
+            not_blocked_between(viewer_id, CampusPostView.user_id),
+        )
+        .subquery()
+    )
+    total = int(await db.scalar(select(func.count()).select_from(audience)) or 0)
+    if not show_names or total == 0:
+        return total, []
+    rows = (
+        await db.execute(
+            select(Profile)
+            .join(audience, audience.c.user_id == Profile.user_id)
+            .order_by(audience.c.created_at.desc())
+            .limit(VIEWER_NAMES)
+        )
+    ).scalars()
+    people = list(rows.all())
+    faces = await main_photo_urls(db, urls, [person.user_id for person in people])
+    return total, [person_out(person, faces.get(person.user_id)) for person in people]
+
+
+async def _tracks_for(
+    db: AsyncSession,
+    rows: Sequence[tuple[CampusPost, MediaAsset, Profile]],
+) -> dict[uuid.UUID, MusicTrack]:
+    """The music these posts are set to."""
+    wanted = {post.music_track_id for post, _, _ in rows if post.music_track_id is not None}
+    if not wanted:
+        return {}
+    found = await db.scalars(select(MusicTrack).where(MusicTrack.id.in_(wanted)))
+    return {track.id: track for track in found.all()}
+
+
 async def _out(
     db: AsyncSession,
     urls: MediaUrls,
+    storage: ObjectStorage,
     viewer_id: uuid.UUID,
     rows: Sequence[tuple[CampusPost, MediaAsset, Profile]],
 ) -> list[CampusPostOut]:
     if not rows:
         return []
+    tracks = await _tracks_for(db, rows)
     post_ids = [post.id for post, _, _ in rows]
     photos = {photo.id: photo for photo in await urls.photos([asset for _, asset, _ in rows])}
     faces = await main_photo_urls(db, urls, [post.author_id for post, _, _ in rows])
@@ -204,9 +292,30 @@ async def _out(
                 mine=mine,
                 liked_by_me=post.id in liked,
                 like_count=counts.get(post.id, 0) if mine else None,
+                music=_music_out(tracks.get(post.music_track_id), post.music_start_ms, storage)
+                if post.music_track_id is not None
+                else None,
             )
         )
     return out
+
+
+def _music_out(track: MusicTrack | None, start_ms: int, storage: ObjectStorage) -> MusicOut | None:
+    """A retired track still plays on the posts made with it, until they go.
+
+    ``None`` only when the row is gone outright, which the foreign key turns
+    into a post with no music rather than a post pointing at nothing.
+    """
+    if track is None:
+        return None
+    return MusicOut(
+        id=track.id,
+        title=track.title,
+        artist=track.artist,
+        url=music.playable_url(storage, track),
+        duration_ms=track.duration_ms,
+        start_ms=start_ms,
+    )
 
 
 # --- the feed ---------------------------------------------------------------------------------
@@ -229,6 +338,7 @@ def decode_cursor(cursor: str) -> tuple[datetime, uuid.UUID]:
 async def feed(
     db: AsyncSession,
     urls: MediaUrls,
+    storage: ObjectStorage,
     viewer_id: uuid.UUID,
     college_id: uuid.UUID,
     cursor: str | None,
@@ -253,7 +363,7 @@ async def feed(
     page = list(rows[:limit])
     more = len(rows) > limit
     return CampusFeedOut(
-        posts=await _out(db, urls, viewer_id, page),
+        posts=await _out(db, urls, storage, viewer_id, page),
         next_cursor=encode_cursor(page[-1][0]) if more and page else None,
     )
 
@@ -270,11 +380,14 @@ class Viewer:
 async def create_post(
     db: AsyncSession,
     urls: MediaUrls,
+    storage: ObjectStorage,
     limiter: RateLimiter,
     viewer: Viewer,
     asset_id: uuid.UUID,
     caption: str,
     ip_hash: str | None,
+    music_track_id: uuid.UUID | None = None,
+    music_start_ms: int = 0,
 ) -> CampusPostOut:
     await require_profile(db, viewer.user_id)
     asset = await db.scalar(
@@ -295,6 +408,7 @@ async def create_post(
     used = await db.scalar(select(exists().where(CampusPost.media_asset_id == asset.id)))
     if used:
         raise conflict("photo_already_posted", "That photo is already posted.")
+    track_id, start_ms = await music.chosen(db, music_track_id, music_start_ms)
     await limiter.hit(POSTS_PER_DAY, str(viewer.user_id))
 
     now = datetime.now(UTC)
@@ -304,6 +418,8 @@ async def create_post(
         college_id=viewer.college_id,
         media_asset_id=asset.id,
         caption=clean_caption(caption),
+        music_track_id=track_id,
+        music_start_ms=start_ms,
         created_at=now,
         expires_at=now + POST_LIFETIME,
     )
@@ -322,7 +438,7 @@ async def create_post(
     profile = await db.scalar(select(Profile).where(Profile.user_id == viewer.user_id))
     if profile is None:  # require_profile passed in this transaction
         raise RuntimeError("profile missing after the check")
-    (out,) = await _out(db, urls, viewer.user_id, [(post, asset, profile)])
+    (out,) = await _out(db, urls, storage, viewer.user_id, [(post, asset, profile)])
     return out
 
 

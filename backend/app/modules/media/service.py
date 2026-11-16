@@ -27,6 +27,7 @@ from app.core.rate_limit import Limit, RateLimiter
 from app.db.enums import JobStatus, MediaPurpose, MediaStatus
 from app.db.models import MediaAsset, MediaProcessingJob, ProfilePhoto, User
 from app.infra.storage import ObjectStorage, ObjectStorageError, PresignedPost
+from app.modules.media import video
 from app.modules.media.schemas import MediaAssetOut, PhotoOut, VisibleStatus
 
 log = get_logger(__name__)
@@ -49,9 +50,18 @@ def original_key(owner_id: uuid.UUID, asset_id: uuid.UUID) -> str:
     return f"uploads/{owner_id}/{asset_id}/original"
 
 
-def variant_key(asset_id: uuid.UUID, variant: str) -> str:
+def _names(asset: MediaAsset) -> tuple[str, ...]:
+    return ("video", "poster") if "video" in asset.variants else ("large", "small")
+
+
+def _shows(asset: MediaAsset) -> bool:
+    """Whether everything needed to draw this is there."""
+    return set(_names(asset)) <= set(asset.variants)
+
+
+def variant_key(asset_id: uuid.UUID, variant: str, extension: str = ".jpg") -> str:
     # No owner id: these paths appear in URLs other students see.
-    return f"media/{asset_id}/{variant}.jpg"
+    return f"media/{asset_id}/{variant}{extension}"
 
 
 def stored_keys(asset: MediaAsset) -> list[str]:
@@ -106,26 +116,31 @@ class MediaUrls:
         return signed | fresh
 
     async def photos(self, assets: Sequence[MediaAsset]) -> list[PhotoOut]:
-        # Ready always has both variants (the worker writes them together); anything
-        # else is skipped rather than failing the whole response.
-        ready = [
-            a
-            for a in assets
-            if a.status is MediaStatus.READY and {"large", "small"} <= set(a.variants)
-        ]
-        urls = await self.sign(
-            [str(a.variants[name]) for a in ready for name in ("large", "small")]
-        )
-        return [
-            PhotoOut(
-                id=asset.id,
-                url=urls[str(asset.variants["large"])],
-                thumbnail_url=urls[str(asset.variants["small"])],
-                width=asset.width or 0,
-                height=asset.height or 0,
+        # Ready always has its variants (the worker writes them together);
+        # anything else is skipped rather than failing the whole response. A
+        # video has a poster and the file; a photo has its two sizes.
+        ready = [a for a in assets if a.status is MediaStatus.READY and _shows(a)]
+        wanted: list[str] = []
+        for asset in ready:
+            wanted += [str(asset.variants[name]) for name in _names(asset)]
+        urls = await self.sign(wanted)
+        out: list[PhotoOut] = []
+        for asset in ready:
+            moving = "video" in asset.variants
+            still = str(asset.variants["poster" if moving else "large"])
+            thumb = str(asset.variants["poster" if moving else "small"])
+            out.append(
+                PhotoOut(
+                    id=asset.id,
+                    url=urls[still],
+                    thumbnail_url=urls[thumb],
+                    width=asset.width or 0,
+                    height=asset.height or 0,
+                    video_url=urls[str(asset.variants["video"])] if moving else None,
+                    duration_ms=asset.duration_ms if moving else None,
+                )
             )
-            for asset in ready
-        ]
+        return out
 
     async def asset(self, asset: MediaAsset) -> MediaAssetOut:
         status = _VISIBLE.get(asset.status)
@@ -144,6 +159,21 @@ class MediaUrls:
 # --- uploads -------------------------------------------------------------------------------
 
 
+def _check_kind(settings: Settings, content_type: str, purpose: MediaPurpose) -> None:
+    """What may be uploaded, and where it may go.
+
+    A video is only ever a Campus post, and only when the server has been
+    configured for one: ffmpeg has to be on the machine and the worker has to
+    be somewhere it can use every core without starving the API.
+    """
+    if content_type not in video.ALLOWED_TYPES:
+        return
+    if not settings.media_video_enabled:
+        raise unprocessable("video_not_enabled", "Videos aren't switched on yet.")
+    if purpose is not MediaPurpose.CAMPUS_POST:
+        raise unprocessable("video_not_allowed_here", "That can only be a photo.")
+
+
 async def create_upload(
     db: AsyncSession,
     storage: ObjectStorage,
@@ -154,6 +184,7 @@ async def create_upload(
     size: int,
     purpose: MediaPurpose = MediaPurpose.PROFILE_PHOTO,
 ) -> tuple[MediaAsset, PresignedPost]:
+    _check_kind(settings, content_type, purpose)
     if size > settings.media_max_upload_bytes:
         limit_mb = settings.media_max_upload_bytes // (1024 * 1024)
         raise unprocessable(

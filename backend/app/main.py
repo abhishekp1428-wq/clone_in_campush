@@ -42,7 +42,7 @@ from app.modules.auth.otp import OtpService
 from app.modules.health.router import router as health_router
 from app.modules.media.moderation import build_moderation_provider
 from app.modules.media.service import MediaUrls
-from app.modules.media.worker import MediaProcessor
+from app.modules.media.worker import MediaProcessor, check_video_support
 from app.modules.payments import receipts
 from app.modules.payments.razorpay import RazorpayGateway
 from app.modules.realtime import publisher as realtime_publisher
@@ -103,6 +103,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             tuple[asyncio.Task[None], MediaProcessor | OutboxDispatcher | Housekeeper]
         ] = []
         if settings.media_worker == "embedded":
+            # This process is the one that will transcode, so it is the one
+            # that has to be able to.
+            check_video_support(settings)
             processor = app.state.media_processor
             workers.append((asyncio.create_task(processor.run()), processor))
         if settings.outbox_worker == "embedded":

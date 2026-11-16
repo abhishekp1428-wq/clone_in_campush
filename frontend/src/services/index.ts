@@ -98,6 +98,8 @@ export type {
   GameInvite,
   GameRound,
   IncomingInvite,
+  MusicTrack,
+  PostMusic,
 } from "./campus/CampusService";
 
 export type { CollegeSummary, MemberUser, SessionUser, SignInResult } from "./auth/AuthService";
@@ -118,3 +120,4 @@ export type { Checkout, Subscription, SwapPack } from "./payments/PaymentService
 export type { OtpChallenge } from "./otp/OtpService";
 export type { LivenessOutcome, LivenessSession } from "./liveness/LivenessService";
 export type { ChatRequest } from "./chat/ChatService";
+export type { PostViewers } from "./campus/CampusService";

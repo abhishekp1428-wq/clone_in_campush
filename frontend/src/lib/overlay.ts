@@ -44,7 +44,28 @@ export function clampOverlay(overlay: TextOverlay): TextOverlay {
   };
 }
 
-/** The lines this text breaks into, so a long line doesn't run off the photo. */
+/**
+ * One word with no space in it, still wider than the frame, cut where it has
+ * to be. Letters running off both edges of the photo are worse than a seam,
+ * and nothing is ever dropped.
+ */
+function cut(context: CanvasRenderingContext2D, word: string, maxWidth: number): string[] {
+  if (context.measureText(word).width <= maxWidth) return [word];
+  const pieces: string[] = [];
+  let piece = "";
+  for (const letter of word) {
+    if (piece && context.measureText(piece + letter).width > maxWidth) {
+      pieces.push(piece);
+      piece = letter;
+    } else {
+      piece += letter;
+    }
+  }
+  if (piece) pieces.push(piece);
+  return pieces;
+}
+
+/** The lines this text breaks into, so nothing runs off the photo. */
 export function wrap(
   context: CanvasRenderingContext2D,
   text: string,
@@ -54,12 +75,14 @@ export function wrap(
   for (const paragraph of text.split("\n")) {
     let line = "";
     for (const word of paragraph.split(/\s+/).filter(Boolean)) {
-      const candidate = line ? `${line} ${word}` : word;
-      if (line && context.measureText(candidate).width > maxWidth) {
-        lines.push(line);
-        line = word;
-      } else {
-        line = candidate;
+      for (const piece of cut(context, word, maxWidth)) {
+        const candidate = line ? `${line} ${piece}` : piece;
+        if (line && context.measureText(candidate).width > maxWidth) {
+          lines.push(line);
+          line = piece;
+        } else {
+          line = candidate;
+        }
       }
     }
     lines.push(line);

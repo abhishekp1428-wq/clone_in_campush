@@ -24,7 +24,8 @@ function post(id: string, author: string, createdAt = 0, mine = false): CampusPo
     createdAt,
     expiresAt: HOUR,
     mine,
-    likedByMe: false,
+    music: null,
+  likedByMe: false,
     likeCount: null,
   };
 }

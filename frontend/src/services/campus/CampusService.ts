@@ -8,6 +8,34 @@ export interface CampusPerson {
   photoUrl: string | null;
 }
 
+/** Who watched the author's post. */
+export interface PostViewers {
+  total: number;
+  /** Empty when the plan does not show names; `namesShown` says which it is. */
+  people: CampusPerson[];
+  namesShown: boolean;
+}
+
+/** One track in the catalogue an operator has licensed. */
+export interface MusicTrack {
+  id: string;
+  title: string;
+  artist: string;
+  url: string;
+  durationMs: number;
+}
+
+/** A track a post is set to, and where in it the post starts. */
+export interface PostMusic {
+  id: string;
+  title: string;
+  artist: string;
+  /** Signed and short-lived, like a photo's. */
+  url: string;
+  durationMs: number;
+  startMs: number;
+}
+
 export interface CampusPost {
   id: string;
   author: CampusPerson;
@@ -17,6 +45,8 @@ export interface CampusPost {
   /** Posts last a day; the feed drops them after this. */
   expiresAt: number;
   mine: boolean;
+  /** What it is set to, or null. */
+  music: PostMusic | null;
   likedByMe: boolean;
   /** Only on the viewer's own posts; null on everyone else's. */
   likeCount: number | null;
@@ -82,8 +112,18 @@ export interface CampusGame {
  */
 export interface CampusService {
   feed(cursor?: string | null, signal?: AbortSignal): Promise<CampusFeedPage>;
+  /** Records that the student watched a post; only its author is ever told. */
+  markWatched(postId: string): Promise<void>;
+  /** Who watched the student's own post (404 on anybody else's). */
+  viewers(postId: string): Promise<PostViewers>;
+  /** The music an operator has licensed into the app, for the composer's picker. */
+  music(signal?: AbortSignal): Promise<MusicTrack[]>;
   /** Posts a photo that was uploaded with the `campus_post` purpose and processed. */
-  post(mediaAssetId: string, caption: string): Promise<CampusPost>;
+  post(
+    mediaAssetId: string,
+    caption: string,
+    music?: { trackId: string; startMs: number },
+  ): Promise<CampusPost>;
   remove(postId: string): Promise<void>;
   setLike(postId: string, liked: boolean): Promise<void>;
   /** Reports it to moderation; its author leaves this viewer's feed at once. */

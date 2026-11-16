@@ -590,6 +590,24 @@
             "format": "uuid",
             "title": "Mediaassetid",
             "type": "string"
+          },
+          "musicStartMs": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Musicstartms",
+            "type": "integer"
+          },
+          "musicTrackId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Musictrackid"
           }
         },
         "required": [
@@ -641,6 +659,16 @@
           "mine": {
             "title": "Mine",
             "type": "boolean"
+          },
+          "music": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MusicOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "photo": {
             "$ref": "#/components/schemas/PhotoOut"
@@ -1357,6 +1385,16 @@
           },
           "otp": {
             "$ref": "#/components/schemas/OtpClientConfig"
+          },
+          "videoMaxSeconds": {
+            "default": 30,
+            "title": "Videomaxseconds",
+            "type": "integer"
+          },
+          "videoPosts": {
+            "default": false,
+            "title": "Videoposts",
+            "type": "boolean"
           }
         },
         "required": [
@@ -4113,6 +4151,64 @@
         "title": "MovieRoundOut",
         "type": "object"
       },
+      "MusicCatalogueOut": {
+        "additionalProperties": false,
+        "properties": {
+          "tracks": {
+            "items": {
+              "$ref": "#/components/schemas/MusicOut"
+            },
+            "title": "Tracks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tracks"
+        ],
+        "title": "MusicCatalogueOut",
+        "type": "object"
+      },
+      "MusicOut": {
+        "additionalProperties": false,
+        "description": "A track, and where in it a post starts playing.",
+        "properties": {
+          "artist": {
+            "title": "Artist",
+            "type": "string"
+          },
+          "durationMs": {
+            "title": "Durationms",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "startMs": {
+            "default": 0,
+            "title": "Startms",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "artist",
+          "url",
+          "durationMs"
+        ],
+        "title": "MusicOut",
+        "type": "object"
+      },
       "NextRound": {
         "additionalProperties": false,
         "description": "Another round of \"What should we watch?\", after round ``after``. Both members\nasking at once get the same round.",
@@ -4477,8 +4573,19 @@
       },
       "PhotoOut": {
         "additionalProperties": false,
-        "description": "A processed photo. The URLs are signed and expire (re-read the profile for new ones).",
+        "description": "A processed photo. The URLs are signed and expire (re-read the profile for new ones).\n\nA video arrives in the same shape, because every screen that shows media\nalready handles this one: ``url`` and ``thumbnailUrl`` are its poster\nframe, so anything that only knows how to draw a picture still draws\nsomething true. ``videoUrl`` is what a player needs, and is the only way\nto tell the two apart.",
         "properties": {
+          "durationMs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Durationms"
+          },
           "height": {
             "title": "Height",
             "type": "integer"
@@ -4495,6 +4602,17 @@
           "url": {
             "title": "Url",
             "type": "string"
+          },
+          "videoUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Videourl"
           },
           "width": {
             "title": "Width",
@@ -4621,6 +4739,34 @@
           "items"
         ],
         "title": "PlansOut",
+        "type": "object"
+      },
+      "PostViewersOut": {
+        "additionalProperties": false,
+        "description": "Who watched the author's post.\n\n``total`` is always the true number. ``people`` is empty on a plan that\ndoes not show names, which is a paid line rather than a lie: the student\nis told how many, just not who.",
+        "properties": {
+          "namesShown": {
+            "title": "Namesshown",
+            "type": "boolean"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/CampusPersonOut"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "people",
+          "namesShown"
+        ],
+        "title": "PostViewersOut",
         "type": "object"
       },
       "PresignedUpload": {
@@ -6997,7 +7143,9 @@
             "enum": [
               "image/jpeg",
               "image/png",
-              "image/webp"
+              "image/webp",
+              "video/mp4",
+              "video/quicktime"
             ],
             "title": "Contenttype",
             "type": "string"
@@ -11681,6 +11829,115 @@
         ]
       }
     },
+    "/v1/campus/music": {
+      "get": {
+        "operationId": "music_catalogue_v1_campus_music_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MusicCatalogueOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Music a post can be set to (empty until an operator licenses some)",
+        "tags": [
+          "campus"
+        ]
+      }
+    },
     "/v1/campus/posts": {
       "post": {
         "operationId": "create_post_v1_campus_posts_post",
@@ -12149,6 +12406,241 @@
           }
         },
         "summary": "Like a post (only its author sees how many did)",
+        "tags": [
+          "campus"
+        ]
+      }
+    },
+    "/v1/campus/posts/{post_id}/view": {
+      "put": {
+        "operationId": "mark_watched_v1_campus_posts__post_id__view_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Post Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Record that this student watched a post (the author is the only one told)",
+        "tags": [
+          "campus"
+        ]
+      }
+    },
+    "/v1/campus/posts/{post_id}/viewers": {
+      "get": {
+        "operationId": "post_viewers_v1_campus_posts__post_id__viewers_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Post Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostViewersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Who watched your post: the count for everyone, the names on a paid plan",
         "tags": [
           "campus"
         ]

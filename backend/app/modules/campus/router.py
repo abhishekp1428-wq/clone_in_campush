@@ -7,6 +7,7 @@ check. Reporting a post goes through ``POST /v1/reports`` (subject ``post``).
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, Query, status
 
@@ -14,7 +15,7 @@ from app.core.deps import RedisDep, SessionDep
 from app.core.errors import PROBLEM_RESPONSES
 from app.core.origin import require_trusted_origin
 from app.modules.auth.deps import IpHashDep, RateLimiterDep
-from app.modules.campus import games, service
+from app.modules.campus import games, music, service
 from app.modules.campus.schemas import (
     CampusFeedOut,
     CampusLikeOut,
@@ -25,7 +26,11 @@ from app.modules.campus.schemas import (
     GameInviteOut,
     GameOut,
     GamePickIn,
+    MusicCatalogueOut,
+    MusicOut,
+    PostViewersOut,
 )
+from app.modules.likes.service import effective_plan
 from app.modules.media import service as media
 from app.modules.media.deps import MediaUrlsDep, StorageDep
 from app.modules.verification.deps import CurrentStudentDep
@@ -51,10 +56,62 @@ async def get_feed(
     student: CurrentStudentDep,
     db: SessionDep,
     urls: MediaUrlsDep,
+    storage: StorageDep,
     cursor: str | None = Query(default=None, max_length=200),
     limit: int = Query(default=service.FEED_PAGE, ge=1, le=50),
 ) -> CampusFeedOut:
-    return await service.feed(db, urls, student.user.id, student.college.id, cursor, limit)
+    return await service.feed(db, urls, storage, student.user.id, student.college.id, cursor, limit)
+
+
+@router.put(
+    "/posts/{post_id}/view",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Record that this student watched a post (the author is the only one told)",
+)
+async def mark_watched(post_id: uuid.UUID, student: CurrentStudentDep, db: SessionDep) -> None:
+    await service.watched(db, student.user.id, student.college.id, post_id)
+
+
+@router.get(
+    "/posts/{post_id}/viewers",
+    response_model=PostViewersOut,
+    summary="Who watched your post: the count for everyone, the names on a paid plan",
+)
+async def post_viewers(
+    post_id: uuid.UUID,
+    student: CurrentStudentDep,
+    db: SessionDep,
+    urls: MediaUrlsDep,
+) -> PostViewersOut:
+    plan = await effective_plan(db, student.user.id, datetime.now(UTC))
+    show_names = not plan.is_default
+    total, people = await service.viewers(db, urls, student.user.id, post_id, show_names=show_names)
+    return PostViewersOut(total=total, people=people, names_shown=show_names)
+
+
+@router.get(
+    "/music",
+    response_model=MusicCatalogueOut,
+    summary="Music a post can be set to (empty until an operator licenses some)",
+)
+async def music_catalogue(
+    student: CurrentStudentDep, db: SessionDep, storage: StorageDep
+) -> MusicCatalogueOut:
+    # Empty is a real answer: with nothing licensed, the app shows no music
+    # button rather than offering a feature with nothing behind it.
+    tracks = await music.catalogue(db)
+    return MusicCatalogueOut(
+        tracks=[
+            MusicOut(
+                id=track.id,
+                title=track.title,
+                artist=track.artist,
+                url=music.playable_url(storage, track),
+                duration_ms=track.duration_ms,
+            )
+            for track in tracks
+        ]
+    )
 
 
 @router.post(
@@ -70,9 +127,19 @@ async def create_post(
     urls: MediaUrlsDep,
     limiter: RateLimiterDep,
     ip_hash: IpHashDep,
+    storage: StorageDep,
 ) -> CampusPostOut:
     return await service.create_post(
-        db, urls, limiter, _viewer(student), body.media_asset_id, body.caption, ip_hash
+        db,
+        urls,
+        storage,
+        limiter,
+        _viewer(student),
+        body.media_asset_id,
+        body.caption,
+        ip_hash,
+        body.music_track_id,
+        body.music_start_ms,
     )
 
 

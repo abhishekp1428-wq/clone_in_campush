@@ -12,6 +12,14 @@ export interface ProfilePhoto {
   thumbnailUrl: string;
   width: number;
   height: number;
+  /**
+   * A video arrives in this same shape: `url` and `thumbnailUrl` are its
+   * poster frame, so anything that only knows how to draw a picture still
+   * draws something true. This is the only way to tell the two apart, and it
+   * is null on every photo.
+   */
+  videoUrl?: string | null;
+  durationMs?: number | null;
 }
 
 /** A question/answer pair shown on a profile ("My ideal Sunday is…"). */

@@ -9,7 +9,18 @@ import {
   useTransform,
   type MotionValue,
 } from "framer-motion";
-import { Gamepad2, Heart, Loader2, MoreHorizontal, Sparkles, X } from "lucide-react";
+import {
+  Eye,
+  Gamepad2,
+  Heart,
+  Loader2,
+  MoreHorizontal,
+  Music,
+  Sparkles,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { SafeImage } from "@/components/ui/SafeImage";
 import { useScrollLock } from "@/hooks/useScrollLock";
@@ -27,8 +38,10 @@ import { cn } from "@/lib/utils";
 import type { CampusPost } from "@/services";
 import { Avatar } from "./Avatar";
 
-/** How long a story stays up before moving on. */
+/** How long a photo story stays up before moving on. */
 const STORY_MS = 5_000;
+/** No story runs longer than this, whatever length a server claims. */
+const LONGEST_STORY_MS = 31_000;
 /** How long the screen takes to open from a circle, or to leave. */
 const OPEN_S = 0.24;
 /** A press shorter than this is a tap; longer, it was held to look at the photo. */
@@ -64,6 +77,8 @@ interface StoryViewerProps {
   onPlay: (post: CampusPost) => void;
   /** Put this story's author back at the front of the student's deck. */
   onSeeAgain: (post: CampusPost) => void;
+  /** Their own story: who watched it. */
+  onWhoWatched: (post: CampusPost) => void;
   onMore: (post: CampusPost) => void;
   /** The last person is close: load more of the feed if there is any. */
   onNearEnd: () => void;
@@ -86,6 +101,7 @@ export function StoryViewer({
   onLike,
   onPlay,
   onSeeAgain,
+  onWhoWatched,
   onMore,
   onNearEnd,
 }: StoryViewerProps) {
@@ -234,6 +250,7 @@ export function StoryViewer({
               onLike={onLike}
               onPlay={onPlay}
               onSeeAgain={onSeeAgain}
+              onWhoWatched={onWhoWatched}
               onMore={onMore}
             />
           )}
@@ -263,6 +280,7 @@ interface StoryPageProps {
   onLike: (post: CampusPost, liked: boolean) => void;
   onPlay: (post: CampusPost) => void;
   onSeeAgain: (post: CampusPost) => void;
+  onWhoWatched: (post: CampusPost) => void;
   onMore: (post: CampusPost) => void;
 }
 
@@ -299,6 +317,7 @@ function StoryPage({
   onLike,
   onPlay,
   onSeeAgain,
+  onWhoWatched,
   onMore,
 }: StoryPageProps) {
   const present = useIsPresent();
@@ -308,12 +327,61 @@ function StoryPage({
   const press = useRef<Press | null>(null);
   const hideChrome = useRef<number | undefined>(undefined);
   const dragX = useMotionValue(0);
+  const video = useRef<HTMLVideoElement>(null);
   const [loadedId, setLoadedId] = useState<string | null>(null);
+  // Whether this story is wanted with sound. A track the author chose is,
+  // because they chose it and opening a story is the tap that asked for it.
+  // A video's own sound is not: what a phone recorded is unpredictable, and
+  // a browser would refuse to autoplay it unmuted anyway.
+  const [sound, setSound] = useState(() => post.music !== null);
+
+  // The post's music plays while its story is the one on screen, from where
+  // its author started it, and stops the moment the story does, or the moment
+  // the viewer asks for quiet. Never started without a tap: opening a story
+  // is the tap.
+  const music = post.music;
+  useEffect(() => {
+    if (!music || paused || !sound) return;
+    const player = new Audio(music.url);
+    player.currentTime = music.startMs / 1000;
+    player.loop = true;
+    player.play().catch(() => undefined); // a browser that refuses is fine
+    return () => {
+      player.pause();
+      player.src = "";
+    };
+  }, [music, paused, sound]);
+
+  // A video follows the story it belongs to: it stops while the story is
+  // held or the tab is away, and it carries its own sound only when the
+  // viewer has asked for it and there is no track playing over it.
+  useEffect(() => {
+    const player = video.current;
+    if (!player) return;
+    player.muted = !sound || Boolean(music);
+    // A browser that refuses to play leaves the poster up, which is a fine
+    // thing to be looking at.
+    if (paused) player.pause();
+    else player.play().catch(() => undefined);
+  }, [music, paused, sound, post.id]);
+
+  // Each story answers the question for itself. Advancing does not carry a
+  // choice over: nobody wants the next one to shout because the last one was
+  // worth hearing, and nobody wants it silent because the last one was not.
+  useEffect(() => {
+    setSound(post.music !== null);
+  }, [post.id, post.music]);
   const [holding, setHolding] = useState(false);
   const [bare, setBare] = useState(false);
   const [hidden, setHidden] = useState(() => document.hidden);
 
   const loaded = loadedId === post.id;
+  // A video story runs for as long as the video. Cutting one off a fifth of
+  // the way through, the way a photo's five seconds would, is worse than
+  // having had no video at all.
+  const storyMs = post.photo.videoUrl
+    ? Math.min(Math.max(post.photo.durationMs ?? STORY_MS, STORY_MS), LONGEST_STORY_MS)
+    : STORY_MS;
   const stories = group.stories;
   const current = stories.findIndex((story) => story.id === post.id);
   const { author, mine, likedByMe, likeCount, caption } = post;
@@ -344,7 +412,7 @@ function StoryPage({
     if (!element || !loaded || !present) return;
     const animation = element.animate(
       [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }],
-      { duration: STORY_MS, easing: "linear", fill: "forwards" },
+      { duration: storyMs, easing: "linear", fill: "forwards" },
     );
     animation.onfinish = () => finish.current();
     clock.current = animation;
@@ -353,7 +421,7 @@ function StoryPage({
       animation.cancel();
       clock.current = null;
     };
-  }, [loaded, post.id, present, run]);
+  }, [loaded, post.id, present, run, storyMs]);
 
   useEffect(() => {
     if (stopped) clock.current?.pause();
@@ -462,15 +530,36 @@ function StoryPage({
         draggable={false}
         className="absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl"
       />
-      <SafeImage
-        key={post.id}
-        src={post.photo.url}
-        alt={caption ? `${firstName(author.name)}: ${caption}` : `Photo from ${firstName(author.name)}`}
-        draggable={false}
-        onLoad={() => setLoadedId(post.id)}
-        onError={() => setLoadedId(post.id)}
-        className="absolute inset-0 h-full w-full object-contain"
-      />
+      {post.photo.videoUrl ? (
+        /* Whole, not cropped, like the still it replaces. It plays by itself
+           because opening a story is the tap that asked for it. */
+        <video
+          key={post.id}
+          ref={video}
+          src={post.photo.videoUrl}
+          poster={post.photo.url}
+          autoPlay
+          muted
+          loop
+          playsInline
+          onLoadedData={() => setLoadedId(post.id)}
+          onError={() => setLoadedId(post.id)}
+          aria-label={
+            caption ? `${firstName(author.name)}: ${caption}` : `Video from ${firstName(author.name)}`
+          }
+          className="absolute inset-0 h-full w-full object-contain"
+        />
+      ) : (
+        <SafeImage
+          key={post.id}
+          src={post.photo.url}
+          alt={caption ? `${firstName(author.name)}: ${caption}` : `Photo from ${firstName(author.name)}`}
+          draggable={false}
+          onLoad={() => setLoadedId(post.id)}
+          onError={() => setLoadedId(post.id)}
+          className="absolute inset-0 h-full w-full object-contain"
+        />
+      )}
       {!loaded && (
         <span className="absolute inset-0 flex items-center justify-center" role="status" aria-label="Loading">
           <Loader2 className="h-7 w-7 animate-spin text-white/80" aria-hidden />
@@ -517,6 +606,24 @@ function StoryPage({
                 {formatTimeAgo(post.createdAt, now)}
               </span>
             </span>
+            {/* Whatever this story makes noise with — the author's track, or a
+                video's own sound — this is the one control for it. A story
+                that starts playing music nobody can stop is worse than one
+                that never played any. */}
+            {(post.photo.videoUrl || music) && (
+              <button
+                type="button"
+                onClick={() => setSound((on) => !on)}
+                aria-label={sound ? "Turn sound off" : "Turn sound on"}
+                className="pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-full tap"
+              >
+                {sound ? (
+                  <Volume2 className="h-5 w-5" aria-hidden />
+                ) : (
+                  <VolumeX className="h-5 w-5" aria-hidden />
+                )}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onMore(post)}
@@ -538,16 +645,34 @@ function StoryPage({
         </header>
 
         <footer className="bg-gradient-to-t from-black/70 to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-12">
+          {post.music && (
+            <p className="mb-2 flex items-center gap-1.5 text-[0.78rem] text-white/85">
+              <Music className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              <span className="truncate">
+                {post.music.title} · {post.music.artist}
+              </span>
+            </p>
+          )}
           {caption && (
             <p className="break-words text-[0.92rem] leading-snug drop-shadow">{caption}</p>
           )}
           {mine ? (
-            <p className="mt-2 flex items-center gap-1.5 text-[0.8rem] text-white/85">
-              <Heart className="h-4 w-4 fill-white" aria-hidden />
-              <span>
-                {likeCount ?? 0} {likeCount === 1 ? "like" : "likes"} · only you see this
-              </span>
-            </p>
+            <div className="mt-2 flex items-center justify-between gap-3">
+              <p className="flex items-center gap-1.5 text-[0.8rem] text-white/85">
+                <Heart className="h-4 w-4 fill-white" aria-hidden />
+                <span>
+                  {likeCount ?? 0} {likeCount === 1 ? "like" : "likes"} · only you see this
+                </span>
+              </p>
+              <button
+                type="button"
+                onClick={() => onWhoWatched(post)}
+                className="pointer-events-auto flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-3.5 text-[0.78rem] font-semibold tap"
+              >
+                <Eye className="h-4 w-4" aria-hidden />
+                Who watched
+              </button>
+            </div>
           ) : (
             <div className="mt-2.5 flex items-center justify-between gap-3">
               <button
