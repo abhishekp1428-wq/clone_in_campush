@@ -101,6 +101,25 @@ class Made:
     verdict: ModerationVerdict | None
 
 
+def check_video_support(settings: Settings) -> None:
+    """Refuses a machine that is configured for video but cannot do video.
+
+    Called where transcoding will actually happen — the worker process, or the
+    API when it is also the worker. Not in the constructor: the API builds a
+    processor whether or not it runs one, and with ``MEDIA_WORKER=external``
+    ffmpeg belongs on the worker's machine and nowhere else.
+
+    Without this, the configuration fails much later and much worse: students
+    are offered video (the client config says so), and every upload sits in a
+    retry loop until it gives up.
+    """
+    if settings.media_video_enabled and not video.available():
+        raise RuntimeError(
+            "MEDIA_VIDEO_ENABLED is on but ffmpeg and ffprobe are not on this machine. "
+            "Install both, or set MEDIA_VIDEO_ENABLED=false."
+        )
+
+
 class MediaProcessor:
     def __init__(
         self,
@@ -109,14 +128,6 @@ class MediaProcessor:
         moderation: ModerationProvider,
         settings: Settings,
     ) -> None:
-        # Configured for video on a machine that cannot do video is a
-        # configuration that only fails later, once students have been offered
-        # it and their uploads have sat retrying. Said now, with the fix in it.
-        if settings.media_video_enabled and not video.available():
-            raise RuntimeError(
-                "MEDIA_VIDEO_ENABLED is on but ffmpeg and ffprobe are not on this machine. "
-                "Install both, or set MEDIA_VIDEO_ENABLED=false."
-            )
         self.database = database
         self.storage = storage
         self.moderation = moderation

@@ -159,28 +159,39 @@ def test_a_photo_is_never_held_to_any_of_this() -> None:
     _check_kind(make_settings(), "image/jpeg", MediaPurpose.PROFILE_PHOTO)
 
 
-def test_the_worker_refuses_to_start_without_ffmpeg(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Configured for video on a machine that cannot do video is a configuration
-    that otherwise only fails later — once students have been offered it and
-    their uploads are sitting in a retry loop. It fails here, with the fix in it.
-    """
-    from unittest.mock import Mock
-
-    from app.modules.media.worker import MediaProcessor
+def test_a_machine_configured_for_video_that_cannot_do_video_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Said at startup, where somebody is watching, rather than much later and
+    much worse: students offered video, and every upload sitting in a retry
+    loop until it gives up."""
+    from app.modules.media.worker import check_video_support
     from tests.conftest import make_settings
 
     monkeypatch.setattr(video, "available", lambda: False)
     with pytest.raises(RuntimeError, match="MEDIA_VIDEO_ENABLED"):
-        MediaProcessor(Mock(), Mock(), Mock(), make_settings(media_video_enabled=True))
+        check_video_support(make_settings(media_video_enabled=True))
 
 
 def test_a_machine_without_ffmpeg_is_fine_while_the_switch_is_off(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from app.modules.media.worker import check_video_support
+    from tests.conftest import make_settings
+
+    monkeypatch.setattr(video, "available", lambda: False)
+    check_video_support(make_settings())
+
+
+def test_the_check_is_not_in_the_constructor(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The API builds a processor whether or not it is the one that runs it, so
+    checking in ``__init__`` would stop an API from starting on a machine that
+    was never meant to have ffmpeg — which is the whole point of
+    ``MEDIA_WORKER=external``."""
     from unittest.mock import Mock
 
     from app.modules.media.worker import MediaProcessor
     from tests.conftest import make_settings
 
     monkeypatch.setattr(video, "available", lambda: False)
-    MediaProcessor(Mock(), Mock(), Mock(), make_settings())
+    MediaProcessor(Mock(), Mock(), Mock(), make_settings(media_video_enabled=True))

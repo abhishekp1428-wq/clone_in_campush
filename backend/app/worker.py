@@ -26,7 +26,7 @@ from app.infra.outbox import OutboxDispatcher
 from app.infra.redis import RedisProvider
 from app.infra.storage import ObjectStorage
 from app.modules.media.moderation import build_moderation_provider
-from app.modules.media.worker import MediaProcessor
+from app.modules.media.worker import MediaProcessor, check_video_support
 from app.modules.realtime import publisher as realtime_publisher
 
 
@@ -38,6 +38,7 @@ async def main() -> int:
         app_name=f"{settings.app_name}-worker",
         environment=settings.app_env.value,
     )
+    check_video_support(settings)
     database = Database(settings)
     processor = MediaProcessor(
         database, ObjectStorage(settings), build_moderation_provider(settings), settings
