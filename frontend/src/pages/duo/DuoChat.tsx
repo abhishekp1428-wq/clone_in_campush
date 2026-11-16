@@ -16,7 +16,7 @@ import { useNavigate } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { useToast } from "@/components/ui/use-toast";
 import { describeError } from "@/services/api";
-import { useChatLock } from "@/state/chatLock";
+import { chatLock, useChatLock } from "@/state/chatLock";
 import { duoPath, duoRoomPath } from "@/app/routes";
 import { DuoAvatars } from "@/components/duo/DuoAvatars";
 import { MessageActionsSheet } from "@/components/duo/MessageActionsSheet";
@@ -159,6 +159,16 @@ export default function DuoChat() {
     // A page arriving at once lands at the end; it isn't something happening.
     list.scrollTo({ top: list.scrollHeight, behavior: reduce || added > 1 ? "auto" : "smooth" });
   }, [duo.messages.length, lastFrom, typing, reduce]);
+
+  // The refusal was about the plan, and the plan has changed: the words they
+  // wrote are still here and should go now, without being retyped. This is the
+  // whole point of keeping them — see `chatLock`.
+  useEffect(() => {
+    if (!locked || !likeQuota || likeQuota.planId === locked.planId) return;
+    const waiting = locked.draft;
+    chatLock.clear(duo.id);
+    if (waiting.trim()) sendMessage(duo.id, waiting);
+  }, [locked, likeQuota, duo.id, sendMessage]);
 
   const send = () => {
     const text = draft.trim();
@@ -374,6 +384,17 @@ export default function DuoChat() {
           <p className="font-title text-[1.05rem] leading-tight">{locked.message}</p>
           {locked.detail && (
             <p className="mt-1 text-sm text-muted-foreground">{locked.detail}</p>
+          )}
+          {locked.draft.trim() && (
+            /* Their words are not lost. Saying so is what turns the refusal
+               from a wall into a toll gate: it sends itself once the plan
+               allows it, and they do not have to type it twice. */
+            <p className="mx-auto mt-3 max-w-xs rounded-2xl bg-card px-3.5 py-2.5 text-left text-sm italic leading-snug text-muted-foreground ring-1 ring-border">
+              “{locked.draft}”
+              <span className="mt-1 block text-[0.72rem] not-italic">
+                Waiting to send.
+              </span>
+            </p>
           )}
           <button
             type="button"

@@ -194,6 +194,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     viewerRef.current = currentUser;
   }, [currentUser]);
+  // Read inside `deliver`, which is memoised: the plan at the moment a message
+  // is refused is what tells the chat screen when that refusal has expired.
+  const likeQuotaRef = useRef(likeQuota);
+  useEffect(() => {
+    likeQuotaRef.current = likeQuota;
+  }, [likeQuota]);
 
   /** Applies a new social state and publishes what happened (plus any new moments). */
   const commit = useCallback((next: SocialState, events: readonly DuoEvent[] = []) => {
@@ -877,7 +883,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
         // The plan refused it, not the server: close the composer and offer
         // the upgrade instead of leaving a retry that will be refused again.
         if (isApiError(error) && error.status === 402) {
-          chatLock.set({ duoId, message: error.message, detail: error.detail });
+          // The words are kept with the lock, not lost: this is the moment
+          // they most want them delivered, and the plan is what stands in
+          // the way. See `chatLock`.
+          chatLock.set({
+            duoId,
+            message: error.message,
+            detail: error.detail,
+            draft: text,
+            planId: likeQuotaRef.current?.planId ?? "free",
+          });
         }
       }
     },

@@ -7,7 +7,8 @@ import type { AuthService } from "./auth/AuthService";
 import { HttpAuthService } from "./auth/HttpAuthService";
 import type { CampusService } from "./campus/CampusService";
 import { HttpCampusService } from "./campus/HttpCampusService";
-import type { ChatService } from "./chat/ChatService";
+import type { ChatRequestService, ChatService } from "./chat/ChatService";
+import { HttpChatRequestService } from "./chat/HttpChatRequestService";
 import { HttpChatService } from "./chat/HttpChatService";
 import type { DiscoveryService } from "./discovery/DiscoveryService";
 import { HttpDiscoveryService } from "./discovery/HttpDiscoveryService";
@@ -60,6 +61,7 @@ export const engagementService: EngagementService = new HttpEngagementService();
 export const duoService: DuoService = new HttpDuoService();
 /** The conversation inside a Duo (server). */
 export const chatService: ChatService = new HttpChatService();
+export const chatRequestService: ChatRequestService = new HttpChatRequestService();
 /** Duo activities: runs, sealed answers and reveals (server). */
 export const activityService: ActivityService = new HttpActivityService();
 /** A Duo's rooms: invitations, the shared queue, reactions and playback (server). */
@@ -115,3 +117,4 @@ export type { AppNotification, NotificationKind } from "./notifications/Notifica
 export type { Checkout, Subscription, SwapPack } from "./payments/PaymentService";
 export type { OtpChallenge } from "./otp/OtpService";
 export type { LivenessOutcome, LivenessSession } from "./liveness/LivenessService";
+export type { ChatRequest } from "./chat/ChatService";

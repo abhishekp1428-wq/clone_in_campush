@@ -30,6 +30,19 @@ class MembershipMethod(StrEnum):
     GOOGLE_HOSTED_DOMAIN = "google_hd"
 
 
+class ChatRequestStatus(StrEnum):
+    """Asking to talk to somebody a Campus game was played with.
+
+    ``declined`` is kept rather than deleted so the same person cannot be asked
+    again and again, but it is never shown to the sender: being turned down is
+    not news they are owed.
+    """
+
+    PENDING = "pending"
+    ACCEPTED = "accepted"
+    DECLINED = "declined"
+
+
 class LivenessProvider(StrEnum):
     AWS_REKOGNITION = "aws_rekognition"
     LOCAL_DEV = "local_dev"

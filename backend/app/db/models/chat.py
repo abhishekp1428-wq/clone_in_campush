@@ -16,16 +16,18 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     LargeBinary,
     PrimaryKeyConstraint,
     String,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, created_at_column, str_enum, updated_at_column, uuid_pk
-from app.db.enums import MessageReactionKind
+from app.db.enums import ChatRequestStatus, MessageReactionKind
 
 
 class DuoMessage(Base):
@@ -90,3 +92,58 @@ class MessageHide(Base):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
     )
     created_at: Mapped[datetime] = created_at_column()
+
+
+class ChatRequest(Base):
+    """Asking somebody you played a Campus game with if you can talk.
+
+    Discover is how students reach each other, and a match is what opens a
+    conversation. A Campus game is the one other place two people who have not
+    matched actually do something together, and wanting to carry that on is a
+    real thing to want.
+
+    What it must not become is a way to buy your way into somebody's inbox. So
+    the message is written and paid for by the sender, and then waits: it is
+    delivered only if the person it is addressed to says yes, and saying
+    nothing is a complete answer. Declining is silent, because "they said no"
+    is not information the sender is owed.
+
+    Accepting creates the pair's match, so everything after it — the Duo, the
+    conversation, the rooms — is the same machinery as a mutual like, with no
+    second kind of conversation to keep working.
+    """
+
+    __tablename__ = "chat_requests"
+    __table_args__ = (
+        CheckConstraint("from_user_id <> to_user_id", name="not_to_self"),
+        # One live request per direction: asking again while the first is
+        # waiting is pestering, not asking.
+        Index(
+            "uq_chat_requests_pending",
+            "from_user_id",
+            "to_user_id",
+            unique=True,
+            postgresql_where=text("status = 'pending'"),
+        ),
+        Index("ix_chat_requests_to_user_id_status", "to_user_id", "status"),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    from_user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    to_user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    # AES-GCM (purpose "chat-request", owner: the request's id), like every
+    # other thing one student writes to another.
+    body: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    status: Mapped[ChatRequestStatus] = mapped_column(
+        str_enum(ChatRequestStatus, "chat_request_status"),
+        nullable=False,
+        default=ChatRequestStatus.PENDING,
+    )
+    #: The game they played, so the ask has a reason attached to it.
+    game_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    created_at: Mapped[datetime] = created_at_column()
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

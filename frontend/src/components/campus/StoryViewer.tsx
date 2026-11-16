@@ -9,7 +9,7 @@ import {
   useTransform,
   type MotionValue,
 } from "framer-motion";
-import { Gamepad2, Heart, Loader2, MoreHorizontal, X } from "lucide-react";
+import { Gamepad2, Heart, Loader2, MoreHorizontal, Sparkles, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { SafeImage } from "@/components/ui/SafeImage";
 import { useScrollLock } from "@/hooks/useScrollLock";
@@ -62,6 +62,8 @@ interface StoryViewerProps {
   onSeen: (post: CampusPost) => void;
   onLike: (post: CampusPost, liked: boolean) => void;
   onPlay: (post: CampusPost) => void;
+  /** Put this story's author back at the front of the student's deck. */
+  onSeeAgain: (post: CampusPost) => void;
   onMore: (post: CampusPost) => void;
   /** The last person is close: load more of the feed if there is any. */
   onNearEnd: () => void;
@@ -83,6 +85,7 @@ export function StoryViewer({
   onSeen,
   onLike,
   onPlay,
+  onSeeAgain,
   onMore,
   onNearEnd,
 }: StoryViewerProps) {
@@ -230,6 +233,7 @@ export function StoryViewer({
               onSeen={onSeen}
               onLike={onLike}
               onPlay={onPlay}
+              onSeeAgain={onSeeAgain}
               onMore={onMore}
             />
           )}
@@ -258,6 +262,7 @@ interface StoryPageProps {
   onSeen: (post: CampusPost) => void;
   onLike: (post: CampusPost, liked: boolean) => void;
   onPlay: (post: CampusPost) => void;
+  onSeeAgain: (post: CampusPost) => void;
   onMore: (post: CampusPost) => void;
 }
 
@@ -293,6 +298,7 @@ function StoryPage({
   onSeen,
   onLike,
   onPlay,
+  onSeeAgain,
   onMore,
 }: StoryPageProps) {
   const present = useIsPresent();
@@ -556,15 +562,27 @@ function StoryPage({
                   aria-hidden
                 />
               </button>
-              <button
-                type="button"
-                onClick={() => onPlay(post)}
-                disabled={inviting}
-                className="pointer-events-auto flex min-h-11 items-center gap-1.5 rounded-full bg-white px-4 text-[0.8rem] font-semibold text-black transition-opacity disabled:opacity-50 tap"
-              >
-                <Gamepad2 className="h-4 w-4" aria-hidden />
-                {inviting ? "Asking…" : `Play with ${name}`}
-              </button>
+              <div className="flex items-center gap-2">
+                {/* The same way back a post offers: a face recognised here is
+                    often one the deck has already gone past. */}
+                <button
+                  type="button"
+                  onClick={() => onSeeAgain(post)}
+                  aria-label={`See ${name} in Discover`}
+                  className="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full tap"
+                >
+                  <Sparkles className="h-5 w-5" aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onPlay(post)}
+                  disabled={inviting}
+                  className="pointer-events-auto flex min-h-11 items-center gap-1.5 rounded-full bg-white px-4 text-[0.8rem] font-semibold text-black transition-opacity disabled:opacity-50 tap"
+                >
+                  <Gamepad2 className="h-4 w-4" aria-hidden />
+                  {inviting ? "Asking…" : `Play with ${name}`}
+                </button>
+              </div>
             </div>
           )}
         </footer>

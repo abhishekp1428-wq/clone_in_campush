@@ -429,6 +429,17 @@ async def state(
     )
 
 
+async def partner_in(redis: Redis, game_id: uuid.UUID, user_id: uuid.UUID) -> uuid.UUID:
+    """Who the student played this game with, read from the live game.
+
+    The pair comes from here rather than from anything the browser sends,
+    because this is what makes asking to chat safe: only somebody you actually
+    just played with can be asked, and the game is the proof.
+    """
+    game = await _guarded(lambda: _load(redis, game_id, user_id))
+    return game.partner_of(user_id)
+
+
 async def _read(redis: Redis, game_id: uuid.UUID, user_id: uuid.UUID) -> tuple[Game, Progress]:
     game = await _load(redis, game_id, user_id)
     return game, await _progress(redis, game, user_id)

@@ -5,11 +5,21 @@ import { useNavigate, useParams } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { Avatar } from "@/components/campus/Avatar";
 import { ActivityShell } from "@/components/duo/activities/ActivityShell";
+import { BottomSheet } from "@/components/ui/BottomSheet";
 import { thisOrThatQuestion } from "@/lib/activities";
 import { agreements, firstName, verdict } from "@/lib/campus";
 import { SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { campusService, realtime, type CampusGame, type GameRound } from "@/services";
+import { useToast } from "@/components/ui/use-toast";
+import {
+  campusService,
+  chatRequestService,
+  discoveryService,
+  realtime,
+  type CampusGame,
+  type GameRound,
+} from "@/services";
+import type { ProfileId } from "@/types";
 import { describeError, isApiError } from "@/services/api";
 
 /** How long a revealed round stays up before the next question. */
@@ -39,6 +49,9 @@ export default function CampusGamePage() {
   // The newest read asked for. A live update, the poll and a pick can all be in
   // flight, and an older answer landing last would put a finished round back.
   const asked = useRef(0);
+  const [asking, setAsking] = useState(false);
+  const [sending, setSending] = useState(false);
+  const { toast } = useToast();
 
   const apply = useCallback((game: CampusGame) => {
     if (seen.current !== null && game.results.length < seen.current) return;
@@ -115,6 +128,40 @@ export default function CampusGamePage() {
     navigate(ROUTES.campus);
   };
 
+  // Their card, at the front of the next deck. A game is a reason to look
+  // again at somebody the deck may already have gone past.
+  const seeAgain = async () => {
+    const game = loaded.state === "ready" ? loaded.game : null;
+    if (!game) return;
+    try {
+      await discoveryService.seeAgain(game.partner.publicId as ProfileId);
+      toast({
+        title: `${firstName(game.partner.name)} is next in Discover`,
+        description: "Their card is waiting at the front of your deck.",
+      });
+    } catch (error) {
+      toast({ title: "Couldn't do that", description: describeError(error) });
+    }
+  };
+
+  // Asking is paid for by the sender and delivered only if they say yes:
+  // nobody buys their way into somebody else's inbox.
+  const ask = async (text: string) => {
+    setSending(true);
+    try {
+      await chatRequestService.ask(gameId, text);
+      setAsking(false);
+      toast({
+        title: "Sent",
+        description: "They'll see it, and your chat opens if they say yes.",
+      });
+    } catch (error) {
+      toast({ title: "Couldn't send it", description: describeError(error) });
+    } finally {
+      setSending(false);
+    }
+  };
+
   if (loaded.state !== "ready") {
     return (
       <ActivityShell title="This or That" room="games" onClose={exit} exitLabel="Back to Campus">
@@ -139,6 +186,14 @@ export default function CampusGamePage() {
   const over = game.status !== "playing";
 
   return (
+    <>
+    <AskToChatSheet
+      open={asking}
+      partner={partner}
+      sending={sending}
+      onClose={() => setAsking(false)}
+      onSend={(text) => void ask(text)}
+    />
     <ActivityShell
       title="This or That"
       room="games"
@@ -155,7 +210,14 @@ export default function CampusGamePage() {
         {revealing ? (
           <Reveal key={`reveal-${revealing.questionId}`} round={revealing} partner={partner} />
         ) : game.status === "finished" ? (
-          <Finished key="finished" game={game} partner={partner} onDone={exit} />
+          <Finished
+            key="finished"
+            game={game}
+            partner={partner}
+            onDone={exit}
+            onSeeAgain={() => void seeAgain()}
+            onAsk={() => setAsking(true)}
+          />
         ) : game.status === "left" ? (
           <motion.div
             key="left"
@@ -186,6 +248,52 @@ export default function CampusGamePage() {
         </p>
       )}
     </ActivityShell>
+    </>
+  );
+}
+
+/**
+ * Writing the ask. One message, priced like any other, and it waits: the
+ * person it is addressed to decides whether it is ever delivered.
+ */
+function AskToChatSheet({
+  open,
+  partner,
+  sending,
+  onClose,
+  onSend,
+}: {
+  open: boolean;
+  partner: string;
+  sending: boolean;
+  onClose: () => void;
+  onSend: (text: string) => void;
+}) {
+  const [text, setText] = useState("");
+  return (
+    <BottomSheet open={open} onClose={onClose} title={`Ask ${partner} to chat`}>
+      <p className="text-sm leading-relaxed text-muted-foreground">
+        They'll see what you write and can say yes or no. Your chat opens only
+        if they say yes, and this uses one of your messages either way.
+      </p>
+      <textarea
+        rows={3}
+        value={text}
+        maxLength={300}
+        onChange={(event) => setText(event.target.value)}
+        placeholder={`Say something to ${partner}…`}
+        aria-label={`Your message to ${partner}`}
+        className="field-paper mt-3 w-full resize-none rounded-2xl px-3.5 py-2.5 text-base outline-none"
+      />
+      <button
+        type="button"
+        disabled={!text.trim() || sending}
+        onClick={() => onSend(text.trim())}
+        className="mt-3 min-h-12 w-full rounded-full bg-primary text-sm font-semibold text-ink transition-opacity disabled:opacity-50 tap"
+      >
+        {sending ? "Sending…" : "Send it"}
+      </button>
+    </BottomSheet>
   );
 }
 
@@ -320,9 +428,13 @@ function Finished({
   game,
   partner,
   onDone,
+  onSeeAgain,
+  onAsk,
 }: {
   game: CampusGame;
   partner: string;
+  onSeeAgain: () => void;
+  onAsk: () => void;
   onDone: () => void;
 }) {
   const same = agreements(game.results);
@@ -371,13 +483,32 @@ function Finished({
       <p className="mt-6 text-center text-xs text-white/60">
         This game isn't saved anywhere: no scores, no history. Once you leave, it's gone.
       </p>
-      <button
-        type="button"
-        onClick={onDone}
-        className="mx-auto mt-5 min-h-12 rounded-full bg-paper px-6 text-sm font-semibold text-ink tap"
-      >
-        Back to Campus
-      </button>
+      {/* A game is the one place two students who have not matched actually do
+          something together. These are the two things worth doing next: find
+          them in Discover, or ask them — which they have to say yes to. */}
+      <div className="mt-6 flex flex-col items-center gap-2.5">
+        <button
+          type="button"
+          onClick={onAsk}
+          className="min-h-12 w-full max-w-xs rounded-full bg-primary px-6 text-sm font-semibold text-ink tap"
+        >
+          Ask {partner} to chat
+        </button>
+        <button
+          type="button"
+          onClick={onSeeAgain}
+          className="min-h-12 w-full max-w-xs rounded-full bg-white/12 px-6 text-sm font-semibold tap"
+        >
+          See {partner} in Discover
+        </button>
+        <button
+          type="button"
+          onClick={onDone}
+          className="min-h-11 px-6 text-sm font-medium text-white/70 tap"
+        >
+          Back to Campus
+        </button>
+      </div>
     </motion.div>
   );
 }

@@ -5,6 +5,7 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { InlineError } from "@/components/ui/Feedback";
 import { CAPTION_MAX, cleanCaption } from "@/lib/campus";
 import { POST_RATIO, type CropRect } from "@/lib/crop";
+import type { TextOverlay } from "@/lib/overlay";
 import { cropPhoto, PhotoPrepError, preparePhoto } from "@/lib/image";
 import { SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -130,10 +131,12 @@ export function PostComposer({ open, onClose, onPosted }: PostComposerProps) {
     });
   };
 
-  const applyCrop = async (crop: CropRect) => {
+  const applyCrop = async (crop: CropRect, overlays: readonly TextOverlay[]) => {
     setCropping(false);
     const whole = picked.current;
-    if (whole) await send(() => cropPhoto(whole, crop));
+    // Any words the student wrote are drawn into the JPEG here, so what is
+    // uploaded is one ordinary photo.
+    if (whole) await send(() => cropPhoto(whole, crop, overlays));
   };
 
   const share = async () => {
@@ -294,7 +297,7 @@ export function PostComposer({ open, onClose, onPosted }: PostComposerProps) {
     <PhotoCropper
       source={cropping ? picked.current : null}
       onCancel={() => setCropping(false)}
-      onDone={(crop) => void applyCrop(crop)}
+      onDone={(crop, overlays) => void applyCrop(crop, overlays)}
     />
     </>
   );

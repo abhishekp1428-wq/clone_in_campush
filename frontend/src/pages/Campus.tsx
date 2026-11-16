@@ -133,6 +133,11 @@ export default function Campus() {
 
   const shown = posts ?? [];
   const groups = useMemo(() => storyGroups(posts ?? [], seen), [posts, seen]);
+  // Theirs are the tray; mine is the tile that is always there, whether or not
+  // anything has been posted today.
+  const mine = groups.find((group) => group.mine) ?? null;
+  const others = useMemo(() => groups.filter((group) => !group.mine), [groups]);
+  const me = mine?.author ?? null;
 
   // The row catches up with what was watched once the story is closed.
   useEffect(() => {
@@ -177,13 +182,51 @@ export default function Campus() {
 
       {/* Dragged with a finger; `no-scrollbar` keeps the native bar out of the
           way, as every other horizontal strip in the app does. */}
-      {groups.length > 0 && (
-        <nav
-          aria-label="Who posted today"
-          className="no-scrollbar -mx-4 mt-5 overflow-x-auto px-4 pb-1"
-        >
-          <ul className="flex gap-3.5">
-            {groups.map((group, index) => (
+      {/* Your story is always first, with or without anything in it: the way
+          to add one should be where the stories are, not only behind the
+          button at the top. Everyone else follows, unwatched first. */}
+      <nav
+        aria-label="Who posted today"
+        className="no-scrollbar -mx-4 mt-5 overflow-x-auto px-4 pb-1"
+      >
+        <ul className="flex gap-3.5">
+          <li>
+            <div className="relative w-16">
+              <button
+                type="button"
+                onClick={(event) => (mine ? watch(mine, event) : setComposing(true))}
+                aria-label={mine ? "Your story" : "Add to your story"}
+                className="flex w-16 flex-col items-center gap-1.5 tap"
+              >
+                <span
+                  className={cn(
+                    "rounded-full p-[2.5px]",
+                    mine?.unseen ? "bg-primary" : "bg-border",
+                  )}
+                >
+                  <span className="block rounded-full bg-background p-[2px]">
+                    {me ? (
+                      <Avatar person={me} className="h-14 w-14 text-lg" />
+                    ) : (
+                      <span className="block h-14 w-14 rounded-full bg-muted" />
+                    )}
+                  </span>
+                </span>
+                <span className="w-full truncate text-center text-[0.75rem] text-muted-foreground">
+                  Your story
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setComposing(true)}
+                aria-label="Add to your story"
+                className="absolute right-0 top-[2.6rem] flex h-[1.4rem] w-[1.4rem] items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-background"
+              >
+                <Plus className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
+              </button>
+            </div>
+          </li>
+          {others.map((group, index) => (
               <motion.li
                 key={group.author.publicId}
                 initial={reduce ? false : { opacity: 0, scale: 0.8 }}
@@ -213,11 +256,10 @@ export default function Campus() {
                     {group.mine ? "You" : firstName(group.author.name)}
                   </span>
                 </button>
-              </motion.li>
-            ))}
-          </ul>
-        </nav>
-      )}
+            </motion.li>
+          ))}
+        </ul>
+      </nav>
 
       {posts === null && problem === null ? (
         <div className="mt-5 space-y-4" role="status" aria-label="Loading the feed">
@@ -299,6 +341,7 @@ export default function Campus() {
             onClose={stopWatching}
             onSeen={markSeen}
             onLike={setLiked}
+            onSeeAgain={(post) => void seeAgain(post)}
             onPlay={(post) => {
               stopWatching();
               void play(post);

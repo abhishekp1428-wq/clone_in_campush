@@ -51,8 +51,9 @@ async def test_schema_round_trip(migrated_database: str, db_engine: AsyncEngine)
     # Then message_hides ("delete for me") and id_card_checks; then swap_bonuses and
     # deleted_accounts; then reviewer_access (a payment gateway's reviewer).
     # Less confessions and confession_loves, removed with the feature; plus
-    # swap_packs, the add-on swaps bought on top of a plan.
-    assert public_tables == 54
+    # swap_packs, the add-on swaps bought on top of a plan, and chat_requests,
+    # the ask to talk to somebody a Campus game was played with.
+    assert public_tables == 55
     assert private_tables == 2
 
 

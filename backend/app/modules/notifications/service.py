@@ -115,6 +115,31 @@ async def matched(db: AsyncSession, user_id: uuid.UUID, match_id: uuid.UUID, nam
     )
 
 
+async def chat_requested(
+    db: AsyncSession, user_id: uuid.UUID, request_id: uuid.UUID, name: str
+) -> None:
+    """Somebody they played a Campus game with would like to talk.
+
+    Named, unlike a like: they chose this person after doing something with
+    them, and an unnamed "somebody wants to talk" is a worse thing to receive
+    than a name is. Nothing of what was written is here — that is read when
+    they open it, and only if they do.
+    """
+    if not await _should_notify(db, user_id, NotificationKind.MATCH):
+        return
+    await db.execute(
+        insert(Notification)
+        .values(
+            user_id=user_id,
+            kind=NotificationKind.MATCH,
+            source_id=str(request_id),
+            title=f"{name} wants to chat",
+            body="You played a Campus game together. Open it to read what they said.",
+        )
+        .on_conflict_do_nothing(constraint=_UNIQUE)
+    )
+
+
 async def bonus(db: AsyncSession, user_id: uuid.UUID, amount: int, why: str, *, ref: str) -> None:
     """Swaps the student earned, once per `ref`."""
     await db.execute(

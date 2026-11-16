@@ -43,3 +43,26 @@ export interface ChatService {
    */
   markDelivered(duoId: DuoId, upToSeq: number): Promise<number>;
 }
+
+/** One ask, as the person it is addressed to sees it. */
+export interface ChatRequest {
+  id: string;
+  from: { publicId: string; name: string; photoUrl: string | null };
+  text: string;
+  createdAt: number;
+}
+
+/**
+ * Asking to talk to somebody a Campus game was played with.
+ *
+ * There is no "my sent requests": a declined ask is silent, and a screen that
+ * showed one waiting would make being turned down legible.
+ */
+export interface ChatRequestService {
+  /** Writes the ask. It spends a message, and is delivered only if accepted. */
+  ask(gameId: string, text: string): Promise<void>;
+  /** Asks waiting for this student's answer. */
+  waiting(signal?: AbortSignal): Promise<ChatRequest[]>;
+  /** Yes opens the Duo (and returns it); no says nothing to anybody. */
+  answer(requestId: string, accept: boolean): Promise<string | null>;
+}

@@ -2,6 +2,7 @@ import { MessageCircleHeart } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { duoChatPath, ROUTES } from "@/app/routes";
+import { ChatRequests } from "@/components/chat/ChatRequests";
 import { Verified } from "@/components/ui/Bits";
 import { EmptyState, Skeleton } from "@/components/ui/Feedback";
 import { Photo } from "@/components/ui/Photo";
@@ -76,6 +77,10 @@ export default function Chats() {
   return (
     <div className="px-5 pt-[max(1.25rem,env(safe-area-inset-top))]">
       <h1 className="font-display text-[1.75rem] leading-none">Chats</h1>
+
+      {/* Above the conversations, because it is the only thing here waiting
+          on an answer. */}
+      <ChatRequests onAccepted={() => void refreshMatches()} />
 
       {waiting ? (
         <ChatsSkeleton />

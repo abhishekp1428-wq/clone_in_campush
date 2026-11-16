@@ -50,6 +50,7 @@ function setup(posts: CampusPost[], startWith: string, seen: string[] = []) {
     onSeen: vi.fn(),
     onLike: vi.fn(),
     onPlay: vi.fn(),
+    onSeeAgain: vi.fn(),
     onMore: vi.fn(),
     onNearEnd: vi.fn(),
   };
@@ -156,6 +157,7 @@ describe("StoryViewer", () => {
       onSeen: vi.fn(),
       onLike: vi.fn(),
       onPlay: vi.fn(),
+      onSeeAgain: vi.fn(),
       onMore: vi.fn(),
       onNearEnd: vi.fn(),
     };
@@ -224,6 +226,7 @@ describe("StoryViewer", () => {
       onSeen: vi.fn(),
       onLike: vi.fn(),
       onPlay: vi.fn(),
+      onSeeAgain: vi.fn(),
       onMore: vi.fn(),
       onNearEnd: vi.fn(),
     };

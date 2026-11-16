@@ -7,7 +7,8 @@
  * context, so the chat screen can show it without the whole provider knowing
  * about plans.
  *
- * It clears when the student opens a different Duo, or buys a plan.
+ * It clears when the student opens a different Duo, or when their plan
+ * changes — which is what sends the kept message.
  */
 import { useSyncExternalStore } from "react";
 import type { DuoId } from "@/types";
@@ -17,6 +18,17 @@ interface ChatLock {
   /** The server's own words, e.g. "You've used your messages for now." */
   message: string;
   detail: string | undefined;
+  /**
+   * What they had written when the plan refused it.
+   *
+   * This is the highest-intent moment in the app: they have a match, they
+   * typed words, they want them delivered. Throwing the words away makes the
+   * refusal a wall; keeping them makes it a toll gate, and the message goes
+   * the moment the plan allows it.
+   */
+  draft: string;
+  /** The plan at the moment of the refusal. A different one means this is stale. */
+  planId: string;
 }
 
 let locked: ChatLock | null = null;

@@ -4,6 +4,7 @@
 // anything leaves the phone. The server checks and re-encodes it again anyway.
 
 import type { CropRect } from "./crop";
+import { drawOverlays, type TextOverlay } from "./overlay";
 
 /** Longest side of an uploaded photo, in px: the server keeps up to 1280. */
 const MAX_EDGE = 2048;
@@ -62,7 +63,11 @@ async function decode(file: Blob): Promise<Decoded> {
   };
 }
 
-async function encode(image: Decoded, crop?: CropRect): Promise<Blob> {
+async function encode(
+  image: Decoded,
+  crop?: CropRect,
+  overlays: readonly TextOverlay[] = [],
+): Promise<Blob> {
   const area = crop ?? { x: 0, y: 0, width: image.width, height: image.height };
   const scale = Math.min(1, MAX_EDGE / Math.max(area.width, area.height));
   const width = Math.max(1, Math.round(area.width * scale));
@@ -76,6 +81,9 @@ async function encode(image: Decoded, crop?: CropRect): Promise<Blob> {
   context.fillRect(0, 0, width, height);
   context.imageSmoothingQuality = "high";
   context.drawImage(image.source, area.x, area.y, area.width, area.height, 0, 0, width, height);
+  // Words the student wrote on the photo are burned in here, so what is
+  // uploaded is one ordinary JPEG and the server stores nothing extra.
+  drawOverlays(context, overlays, width, height);
   // toBlob encodes asynchronously, so a big photo doesn't freeze the screen.
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, "image/jpeg", QUALITY),
@@ -85,10 +93,14 @@ async function encode(image: Decoded, crop?: CropRect): Promise<Blob> {
 }
 
 /** Part of an already prepared photo, as a new JPEG. */
-export async function cropPhoto(photo: Blob, crop: CropRect): Promise<Blob> {
+export async function cropPhoto(
+  photo: Blob,
+  crop: CropRect,
+  overlays: readonly TextOverlay[] = [],
+): Promise<Blob> {
   const image = await decode(photo);
   try {
-    return await encode(image, crop);
+    return await encode(image, crop, overlays);
   } finally {
     image.release();
   }

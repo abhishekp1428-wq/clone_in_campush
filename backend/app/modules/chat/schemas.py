@@ -119,3 +119,42 @@ class ConversationSummary(ApiModel):
     @classmethod
     def empty(cls) -> ConversationSummary:
         return cls(last_seq=0, last=None, unread=0, partner_read_up_to=None)
+
+
+class ChatRequestCreate(ApiModel):
+    """Asking the person you just played with if you can talk."""
+
+    game_id: uuid.UUID
+    text: str = Field(max_length=4 * MESSAGE_MAX)
+
+
+class ChatRequestPersonOut(ApiModel):
+    public_id: uuid.UUID
+    name: str
+    photo_url: str | None = None
+
+
+class ChatRequestOut(ApiModel):
+    """One ask, as the person it is addressed to sees it.
+
+    The sender never gets a list of their own: a declined ask is silent, and a
+    screen that showed "waiting" would make being turned down legible.
+    """
+
+    id: uuid.UUID
+    from_person: ChatRequestPersonOut
+    text: str
+    created_at: datetime
+
+
+class ChatRequestsOut(ApiModel):
+    items: list[ChatRequestOut]
+
+
+class ChatRequestAnswer(ApiModel):
+    accept: bool
+
+
+class ChatRequestAnswered(ApiModel):
+    #: The Duo that just opened, when it was a yes.
+    duo_id: uuid.UUID | None = None

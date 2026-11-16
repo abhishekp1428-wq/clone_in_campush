@@ -403,9 +403,14 @@ async def _match_between(db: AsyncSession, a: uuid.UUID, b: uuid.UUID) -> Match 
     return match
 
 
-async def _make_match(db: AsyncSession, liker: uuid.UUID, other: uuid.UUID) -> Match:
+async def make_match(db: AsyncSession, liker: uuid.UUID, other: uuid.UUID) -> Match:
     """The pair's match and its Duo, created (or, after a block was lifted, started
-    again with fresh Duo state)."""
+    again with fresh Duo state).
+
+    A mutual like is one way here; accepting a chat request from a Campus game
+    is the other (``chat.requests``). Both open the same Duo, so there is only
+    ever one kind of conversation to keep working.
+    """
     low, high = _pair(liker, other)
     await db.execute(
         insert(Match)
@@ -483,7 +488,7 @@ async def like(
 
     match: Match | None = None
     if liked_back and spent:
-        match = await _make_match(db, viewer.user_id, other_id)
+        match = await make_match(db, viewer.user_id, other_id)
         # They liked first and weren't here to see it happen: tell them.
         name = await db.scalar(select(Profile.name).where(Profile.user_id == viewer.user_id))
         await notifications.matched(db, other_id, match.id, name or "someone")

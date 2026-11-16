@@ -126,7 +126,7 @@ describe("cropping", () => {
   it("crops the middle of the photo at the feed's shape if nothing is moved", () => {
     const { onDone } = open();
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
-    expect(onDone).toHaveBeenCalledWith({ x: 600, y: 0, width: 800, height: 1000 });
+    expect(onDone).toHaveBeenCalledWith({ x: 600, y: 0, width: 800, height: 1000 }, []);
   });
 
   it("follows a drag", () => {
@@ -136,14 +136,14 @@ describe("cropping", () => {
     fireEvent.pointerMove(frame, { pointerId: 1, clientX: 200, clientY: 100 });
     fireEvent.pointerUp(frame, { pointerId: 1, clientX: 200, clientY: 100 });
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
-    expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ x: 400 }));
+    expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ x: 400 }), []);
   });
 
   it("zooms with the slider", () => {
     const { onDone } = open();
     fireEvent.change(screen.getByRole("slider", { name: "Zoom" }), { target: { value: "2" } });
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
-    expect(onDone).toHaveBeenCalledWith({ x: 800, y: 250, width: 400, height: 500 });
+    expect(onDone).toHaveBeenCalledWith({ x: 800, y: 250, width: 400, height: 500 }, []);
   });
 
   it("zooms with a pinch", () => {
@@ -153,7 +153,7 @@ describe("cropping", () => {
     fireEvent.pointerDown(frame, { pointerId: 2, clientX: 200, clientY: 100 });
     fireEvent.pointerMove(frame, { pointerId: 2, clientX: 300, clientY: 100 });
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
-    expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ width: 400, height: 500 }));
+    expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ width: 400, height: 500 }), []);
   });
 
   it("can be cancelled", () => {
