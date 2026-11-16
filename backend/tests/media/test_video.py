@@ -1,0 +1,186 @@
+"""Video on a Campus post: the limits, and the switch that keeps it off.
+
+A phone records 4K at 60fps, and thirty seconds of that is a couple of hundred
+megabytes that every viewer pays for out of our egress bill. So nothing a
+phone sends is served: it is probed, refused if it is not what it claims to
+be, re-encoded to a known ceiling, and the original thrown away.
+
+These tests are about the shape rather than the pixels: that the limits are
+real, that bad input is refused rather than retried forever, and that the
+whole thing stays off until a server is actually set up for it.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from app.modules.media import video
+
+needs_ffmpeg = pytest.mark.skipif(
+    not video.available(), reason="ffmpeg and ffprobe are not on this machine"
+)
+
+
+def _make(path: Path, *, seconds: int = 3, size: str = "320x240", audio: bool = True) -> Path:
+    args = [
+        "ffmpeg", "-nostdin", "-v", "error", "-y",
+        "-f", "lavfi", "-i", f"testsrc=size={size}:rate=15:duration={seconds}",
+    ]  # fmt: skip
+    if audio:
+        args += ["-f", "lavfi", "-i", f"sine=frequency=440:duration={seconds}"]
+    args += ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-shortest"]
+    if audio:
+        args += ["-c:a", "aac"]
+    args += [str(path)]
+    subprocess.run(args, check=True, capture_output=True)  # noqa: S603
+    return path
+
+
+def test_the_limits_are_what_the_bill_was_sized_for() -> None:
+    """Thirty seconds, 1080 on the longest edge. Instagram cuts a story into
+    fifteen second pieces and caps a Reel at ninety; this disappears in a day."""
+    assert video.MAX_SECONDS == 30
+    assert video.MAX_EDGE == 1080
+    assert set(video.ALLOWED_TYPES) == {"video/mp4", "video/quicktime"}
+
+
+def test_availability_is_a_real_check() -> None:
+    assert video.available() == bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
+
+
+@needs_ffmpeg
+def test_a_video_is_measured_for_what_it_is(tmp_path: Path) -> None:
+    info = asyncio.run(video.probe(_make(tmp_path / "a.mp4", seconds=3, size="640x480")))
+    assert info.width == 640
+    assert info.height == 480
+    assert 2500 <= info.duration_ms <= 3500
+    assert info.has_audio is True
+
+
+@needs_ffmpeg
+def test_something_that_is_not_a_video_is_refused(tmp_path: Path) -> None:
+    fake = tmp_path / "fake.mp4"
+    fake.write_text("this is not a video")
+    with pytest.raises(video.VideoError) as refused:
+        asyncio.run(video.probe(fake))
+    assert refused.value.reason == "video_unreadable"
+
+
+@needs_ffmpeg
+def test_too_long_is_refused_before_anything_is_encoded(tmp_path: Path) -> None:
+    long_one = _make(tmp_path / "long.mp4", seconds=video.MAX_SECONDS + 15, audio=False)
+    with pytest.raises(video.VideoError) as refused:
+        asyncio.run(video.probe(long_one))
+    assert refused.value.reason == "video_too_long"
+
+
+@needs_ffmpeg
+def test_what_is_served_is_never_what_was_sent(tmp_path: Path) -> None:
+    """Re-encoded to a known ceiling, and smaller than it arrived."""
+    source = _make(tmp_path / "big.mp4", seconds=4, size="1920x1080")
+    info = asyncio.run(video.probe(source))
+    out = tmp_path / "out.mp4"
+    asyncio.run(video.transcode(source, out, info))
+
+    final = asyncio.run(video.probe(out))
+    assert max(final.width, final.height) <= video.MAX_EDGE
+    # Even dimensions, or half the phones in India cannot decode it.
+    assert final.width % 2 == 0
+    assert final.height % 2 == 0
+    assert out.stat().st_size < source.stat().st_size
+
+
+@needs_ffmpeg
+def test_frames_come_out_for_the_poster_and_the_moderator(tmp_path: Path) -> None:
+    source = _make(tmp_path / "c.mp4", seconds=5, audio=False)
+    info = asyncio.run(video.probe(source))
+    cut = asyncio.run(video.frames(source, tmp_path, info, video.MODERATION_FRAMES))
+    assert len(cut) == video.MODERATION_FRAMES
+    assert all(frame.stat().st_size > 0 for frame in cut)
+
+
+@needs_ffmpeg
+def test_a_silent_video_still_works(tmp_path: Path) -> None:
+    """Plenty of phone video has no sound, and that is not a reason to refuse."""
+    source = _make(tmp_path / "quiet.mp4", seconds=2, audio=False)
+    info = asyncio.run(video.probe(source))
+    assert info.has_audio is False
+    out = tmp_path / "quiet-out.mp4"
+    asyncio.run(video.transcode(source, out, info))
+    assert out.stat().st_size > 0
+
+
+def test_the_switch_is_off_until_a_server_is_set_up_for_it() -> None:
+    """ffmpeg takes every core it is given. On one small machine those are the
+    API's cores, so this stays off until somebody decides otherwise."""
+    from tests.conftest import make_settings
+
+    assert make_settings().media_video_enabled is False
+
+
+@pytest.mark.parametrize("content_type", ["video/mp4", "video/quicktime"])
+def test_video_is_refused_while_the_switch_is_off(content_type: str) -> None:
+    from app.core.errors import AppError
+    from app.db.enums import MediaPurpose
+    from app.modules.media.service import _check_kind
+    from tests.conftest import make_settings
+
+    with pytest.raises(AppError) as refused:
+        _check_kind(make_settings(), content_type, MediaPurpose.CAMPUS_POST)
+    assert refused.value.code == "video_not_enabled"
+
+
+def test_video_is_only_ever_a_campus_post() -> None:
+    """Not a profile photo, and never a college ID: those are looked at by a
+    person or shown forever, and neither wants a video."""
+    from app.core.errors import AppError
+    from app.db.enums import MediaPurpose
+    from app.modules.media.service import _check_kind
+    from tests.conftest import make_settings
+
+    on = make_settings(media_video_enabled=True)
+    _check_kind(on, "video/mp4", MediaPurpose.CAMPUS_POST)  # fine
+    for purpose in (MediaPurpose.PROFILE_PHOTO, MediaPurpose.ID_CARD):
+        with pytest.raises(AppError) as refused:
+            _check_kind(on, "video/mp4", purpose)
+        assert refused.value.code == "video_not_allowed_here"
+
+
+def test_a_photo_is_never_held_to_any_of_this() -> None:
+    from app.db.enums import MediaPurpose
+    from app.modules.media.service import _check_kind
+    from tests.conftest import make_settings
+
+    _check_kind(make_settings(), "image/jpeg", MediaPurpose.PROFILE_PHOTO)
+
+
+def test_the_worker_refuses_to_start_without_ffmpeg(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Configured for video on a machine that cannot do video is a configuration
+    that otherwise only fails later — once students have been offered it and
+    their uploads are sitting in a retry loop. It fails here, with the fix in it.
+    """
+    from unittest.mock import Mock
+
+    from app.modules.media.worker import MediaProcessor
+    from tests.conftest import make_settings
+
+    monkeypatch.setattr(video, "available", lambda: False)
+    with pytest.raises(RuntimeError, match="MEDIA_VIDEO_ENABLED"):
+        MediaProcessor(Mock(), Mock(), Mock(), make_settings(media_video_enabled=True))
+
+
+def test_a_machine_without_ffmpeg_is_fine_while_the_switch_is_off(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from unittest.mock import Mock
+
+    from app.modules.media.worker import MediaProcessor
+    from tests.conftest import make_settings
+
+    monkeypatch.setattr(video, "available", lambda: False)
+    MediaProcessor(Mock(), Mock(), Mock(), make_settings())

@@ -197,6 +197,13 @@ class Settings(BaseSettings):
     media_upload_url_ttl_seconds: int = Field(default=600, ge=60, le=3600)
     media_view_url_ttl_seconds: int = Field(default=3600, ge=300, le=43_200)
     media_upload_daily_limit: int = Field(default=60, ge=1, le=1000)
+    # Video on Campus posts. Off by default, and deliberately so: it needs
+    # ffmpeg on the machine, and transcoding will take every core it is given.
+    # On one small server those are the API's cores, so turn this on only with
+    # the media worker in its own process (``MEDIA_WORKER=external``) — and
+    # knowing that video is the one thing here that costs real money to serve.
+    # The worker refuses to start with this on and no ffmpeg (``video.available``).
+    media_video_enabled: bool = False
     # `aws_rekognition` (DetectModerationLabels) everywhere except local development
     # and tests, which may use the explicit `local_dev` stand-in that approves all.
     media_moderation_provider: Literal["aws_rekognition", "local_dev"] = "local_dev"

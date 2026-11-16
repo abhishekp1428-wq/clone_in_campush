@@ -13,7 +13,10 @@ from pydantic import Field
 
 from app.core.schemas import ApiModel
 
-UploadContentType = Literal["image/jpeg", "image/png", "image/webp"]
+#: Video is only ever accepted on a Campus post, and only when the server is
+#: configured for it (``MEDIA_VIDEO_ENABLED``): the type being listed here is
+#: not the same as the server being willing to take one.
+UploadContentType = Literal["image/jpeg", "image/png", "image/webp", "video/mp4", "video/quicktime"]
 VisibleStatus = Literal["pending_upload", "processing", "ready", "rejected", "failed"]
 # What the photo is for. A Campus post's photo can never be put on a profile, and
 # a profile photo can never be posted, so one deletion cannot reach the other.
@@ -37,13 +40,23 @@ class PresignedUpload(ApiModel):
 
 
 class PhotoOut(ApiModel):
-    """A processed photo. The URLs are signed and expire (re-read the profile for new ones)."""
+    """A processed photo. The URLs are signed and expire (re-read the profile for new ones).
+
+    A video arrives in the same shape, because every screen that shows media
+    already handles this one: ``url`` and ``thumbnailUrl`` are its poster
+    frame, so anything that only knows how to draw a picture still draws
+    something true. ``videoUrl`` is what a player needs, and is the only way
+    to tell the two apart.
+    """
 
     id: uuid.UUID
     url: str
     thumbnail_url: str
     width: int
     height: int
+    #: Set only on a video; null on a photo.
+    video_url: str | None = None
+    duration_ms: int | None = None
 
 
 class MediaAssetOut(ApiModel):

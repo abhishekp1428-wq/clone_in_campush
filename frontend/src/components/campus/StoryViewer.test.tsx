@@ -14,6 +14,7 @@ function story(id: string, author: string, overrides: Partial<CampusPost> = {}):
     caption: `caption ${id}`,
     createdAt: Number(id) * 1000,
     expiresAt: 24 * HOUR,
+    music: null,
     mine: false,
     likedByMe: false,
     likeCount: null,
@@ -26,6 +27,8 @@ interface Clock {
   play: ReturnType<typeof vi.fn>;
   cancel: ReturnType<typeof vi.fn>;
   onfinish: (() => void) | null;
+  /** How long this story was given, which is the bar and the timer at once. */
+  duration: number;
 }
 
 let clocks: Clock[] = [];
@@ -51,6 +54,7 @@ function setup(posts: CampusPost[], startWith: string, seen: string[] = []) {
     onLike: vi.fn(),
     onPlay: vi.fn(),
     onSeeAgain: vi.fn(),
+    onWhoWatched: vi.fn(),
     onMore: vi.fn(),
     onNearEnd: vi.fn(),
   };
@@ -67,8 +71,14 @@ function setup(posts: CampusPost[], startWith: string, seen: string[] = []) {
 
 beforeEach(() => {
   clocks = [];
-  Element.prototype.animate = vi.fn(() => {
-    const created: Clock = { pause: vi.fn(), play: vi.fn(), cancel: vi.fn(), onfinish: null };
+  Element.prototype.animate = vi.fn((_frames, options) => {
+    const created: Clock = {
+      pause: vi.fn(),
+      play: vi.fn(),
+      cancel: vi.fn(),
+      onfinish: null,
+      duration: Number((options as KeyframeAnimationOptions | undefined)?.duration ?? 0),
+    };
     clocks.push(created);
     return created as unknown as Animation;
   });
@@ -158,6 +168,7 @@ describe("StoryViewer", () => {
       onLike: vi.fn(),
       onPlay: vi.fn(),
       onSeeAgain: vi.fn(),
+      onWhoWatched: vi.fn(),
       onMore: vi.fn(),
       onNearEnd: vi.fn(),
     };
@@ -227,6 +238,7 @@ describe("StoryViewer", () => {
       onLike: vi.fn(),
       onPlay: vi.fn(),
       onSeeAgain: vi.fn(),
+      onWhoWatched: vi.fn(),
       onMore: vi.fn(),
       onNearEnd: vi.fn(),
     };
@@ -243,5 +255,110 @@ describe("StoryViewer", () => {
       />,
     );
     await waitFor(() => expect(handlers.onClose).toHaveBeenCalled());
+  });
+});
+
+describe("a story that is a video", () => {
+  const clip = (durationMs: number | null) =>
+    story("1", "Ana", {
+      photo: {
+        id: "photo-1",
+        url: "/1.jpg",
+        thumbnailUrl: "/1-t.jpg",
+        width: 4,
+        height: 5,
+        videoUrl: "/1.mp4",
+        durationMs,
+      },
+    });
+  const video = () => screen.getByLabelText("Ana: caption 1") as HTMLVideoElement;
+  const ready = () => fireEvent.loadedData(video());
+
+  it("runs for as long as the video, not the five seconds a photo gets", () => {
+    // Cutting a twenty second video off at five is worse than not taking video.
+    setup([clip(18_000)], "Ana");
+    ready();
+    expect(clock().duration).toBe(18_000);
+  });
+
+  it("still gives a photo its five seconds", () => {
+    setup([story("1", "Ana")], "Ana");
+    loaded("1", "Ana");
+    expect(clock().duration).toBe(5_000);
+  });
+
+  it("never holds the screen longer than a video is allowed to be", () => {
+    // Whatever length a server claims.
+    setup([clip(600_000)], "Ana");
+    ready();
+    expect(clock().duration).toBe(31_000);
+  });
+
+  it("falls back to a photo's run when the length is missing", () => {
+    setup([clip(null)], "Ana");
+    ready();
+    expect(clock().duration).toBe(5_000);
+  });
+
+  it("holds its sound back until it is asked for", () => {
+    setup([clip(8_000)], "Ana");
+    ready();
+    expect(video().muted).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Turn sound on" }));
+    expect(video().muted).toBe(false);
+  });
+
+  const withTrack = () =>
+    story("1", "Ana", {
+      photo: {
+        id: "photo-1",
+        url: "/1.jpg",
+        thumbnailUrl: "/1-t.jpg",
+        width: 4,
+        height: 5,
+        videoUrl: "/1.mp4",
+        durationMs: 8_000,
+      },
+      music: {
+        id: "t1",
+        title: "Kesariya",
+        artist: "Arijit Singh",
+        url: "/t.mp3",
+        durationMs: 200_000,
+        startMs: 0,
+      },
+    });
+
+  it("starts a track playing, because its author chose it", () => {
+    setup([withTrack()], "Ana");
+    ready();
+    expect(screen.getByRole("button", { name: "Turn sound off" })).toBeInTheDocument();
+  });
+
+  it("lets a track be silenced, and actually stops it", () => {
+    // A story that starts playing music nobody can stop is worse than one
+    // that never played any. `pause` is the music's, not the video's: the
+    // video is only paused when the story itself is held.
+    const stopped = vi.spyOn(HTMLMediaElement.prototype, "pause");
+    setup([withTrack()], "Ana");
+    ready();
+    stopped.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Turn sound off" }));
+    expect(screen.getByRole("button", { name: "Turn sound on" })).toBeInTheDocument();
+    expect(stopped).toHaveBeenCalled();
+  });
+
+  it("keeps the video silent under a track, whichever way the control is set", () => {
+    setup([withTrack()], "Ana");
+    ready();
+    expect(video().muted).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Turn sound off" }));
+    expect(video().muted).toBe(true);
+  });
+
+  it("has nothing to unmute on a photo", () => {
+    setup([story("1", "Ana")], "Ana");
+    loaded("1", "Ana");
+    expect(screen.queryByRole("button", { name: "Turn sound on" })).not.toBeInTheDocument();
   });
 });

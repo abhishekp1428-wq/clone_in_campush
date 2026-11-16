@@ -15,6 +15,8 @@ import type {
   CampusReportReason,
   CampusService,
   GameInvite,
+  MusicTrack,
+  PostViewers,
 } from "./CampusService";
 
 type Schemas = components["schemas"];
@@ -36,6 +38,16 @@ function toPost(dto: Schemas["CampusPostOut"]): CampusPost {
     createdAt: Date.parse(dto.createdAt),
     expiresAt: Date.parse(dto.expiresAt),
     mine: dto.mine,
+    music: dto.music
+      ? {
+          id: dto.music.id,
+          title: dto.music.title,
+          artist: dto.music.artist,
+          url: dto.music.url,
+          durationMs: dto.music.durationMs,
+          startMs: dto.music.startMs ?? 0,
+        }
+      : null,
     likedByMe: dto.likedByMe,
     likeCount: dto.likeCount ?? null,
   };
@@ -68,11 +80,34 @@ export class HttpCampusService implements CampusService {
     return { posts: dto.posts.map(toPost), nextCursor: dto.nextCursor ?? null };
   }
 
-  async post(mediaAssetId: string, caption: string): Promise<CampusPost> {
-    const body: Schemas["CampusPostCreate"] = { mediaAssetId, caption };
+  async post(
+    mediaAssetId: string,
+    caption: string,
+    music?: { trackId: string; startMs: number },
+  ): Promise<CampusPost> {
+    const body: Schemas["CampusPostCreate"] = {
+      mediaAssetId,
+      caption,
+      musicTrackId: music?.trackId ?? null,
+      musicStartMs: music?.startMs ?? 0,
+    };
     // Not retried: the server refuses a photo posted twice, so a repeat after
     // a dropped response would read as a failure.
     return toPost(await api.post<Schemas["CampusPostOut"]>("/v1/campus/posts", body));
+  }
+
+  async markWatched(postId: string): Promise<void> {
+    // Seen twice is seen once on the server, so a retry is harmless.
+    await api.put<undefined>(`${postPath(postId)}/view`, undefined, { retries: 1 });
+  }
+
+  async viewers(postId: string): Promise<PostViewers> {
+    const dto = await api.get<Schemas["PostViewersOut"]>(`${postPath(postId)}/viewers`);
+    return {
+      total: dto.total,
+      people: dto.people.map(toPerson),
+      namesShown: dto.namesShown,
+    };
   }
 
   async remove(postId: string): Promise<void> {
@@ -137,5 +172,15 @@ export class HttpCampusService implements CampusService {
 
   async leave(gameId: string): Promise<void> {
     await api.post<undefined>(`${gamePath(gameId)}/leave`);
+  }
+  async music(signal?: AbortSignal): Promise<MusicTrack[]> {
+    const dto = await api.get<Schemas["MusicCatalogueOut"]>("/v1/campus/music", { signal });
+    return dto.tracks.map((track) => ({
+      id: track.id,
+      title: track.title,
+      artist: track.artist,
+      url: track.url,
+      durationMs: track.durationMs,
+    }));
   }
 }

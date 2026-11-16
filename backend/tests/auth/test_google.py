@@ -225,6 +225,10 @@ async def test_client_config_publishes_the_client_id(google: AuthHarness) -> Non
     assert response.json() == {
         "googleClientId": CLIENT_ID,
         "otp": {"codeLength": 6, "resendCooldownSeconds": 30},
+        # The picker asks the server whether it will take a video at all,
+        # rather than offering one and finding out on upload.
+        "videoPosts": False,
+        "videoMaxSeconds": 30,
     }
 
 

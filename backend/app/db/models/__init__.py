@@ -7,7 +7,12 @@ from app.db.models.activities import ActivityAnswer, ActivityRun, DuoMoment
 from app.db.models.admin import AdminSession, AdminUser
 from app.db.models.audit import AuditLog, IdempotencyKey
 from app.db.models.billing import Entitlement, Plan
-from app.db.models.campus import CampusPost, CampusPostLike
+from app.db.models.campus import (
+    CampusPost,
+    CampusPostLike,
+    CampusPostView,
+    MusicTrack,
+)
 from app.db.models.chat import ChatRequest, DuoMessage, MessageHide, MessageReaction
 from app.db.models.colleges import College, CollegeDomain, CollegeMembership, CollegeVerification
 from app.db.models.discovery import Block, DiscoveryPreference, Pass, Report
@@ -48,6 +53,7 @@ __all__ = [
     "Block",
     "CampusPost",
     "CampusPostLike",
+    "CampusPostView",
     "ChatRequest",
     "College",
     "CollegeDomain",
@@ -75,6 +81,7 @@ __all__ = [
     "MessageReaction",
     "ModerationAction",
     "ModerationCase",
+    "MusicTrack",
     "Notification",
     "OnboardingDraft",
     "OtpChallenge",

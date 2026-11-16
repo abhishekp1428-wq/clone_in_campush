@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Clock, Gamepad2, Heart, Maximize2, MoreHorizontal, Sparkles } from "lucide-react";
+import { Clock, Gamepad2, Heart, Maximize2, MoreHorizontal, Music, Sparkles } from "lucide-react";
 import { memo, useEffect, useRef, useState, type PointerEvent } from "react";
-import { SafeImage } from "@/components/ui/SafeImage";
+import { PostMedia } from "./PostMedia";
 import { firstName, timeLeft } from "@/lib/campus";
 import { POST_RATIO } from "@/lib/crop";
 import { formatTimeAgo } from "@/lib/date";
@@ -120,12 +120,10 @@ export const PostCard = memo(function PostCard({
         onPointerUp={tapPhoto}
         onPointerCancel={() => (down.current = null)}
       >
-        <SafeImage
-          src={photo.url}
+        <PostMedia
+          photo={photo}
+          music={post.music}
           alt={caption ? `${firstName(author.name)}: ${caption}` : `Photo from ${firstName(author.name)}`}
-          draggable={false}
-          loading="lazy"
-          className="h-full w-full object-cover"
         />
         <button
           type="button"
@@ -217,6 +215,17 @@ export const PostCard = memo(function PostCard({
         )}
       </div>
 
+      {/* The track it is set to, named the way a story names it: a post
+          with music is never silent-looking in a feed scrolled with the
+          sound off. */}
+      {post.music && (
+        <p className="flex items-center gap-1.5 px-3.5 pt-1 text-[0.78rem] text-muted-foreground">
+          <Music className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          <span className="truncate">
+            {post.music.title} · {post.music.artist}
+          </span>
+        </p>
+      )}
       {caption && (
         <p className="break-words px-3.5 pb-3.5 pt-1 text-[0.88rem] leading-snug">
           <span className="font-semibold">{firstName(author.name)}</span> {caption}

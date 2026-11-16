@@ -28,12 +28,14 @@ from __future__ import annotations
 import asyncio
 import os
 import socket
+import tempfile
 import time
 import uuid
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import Enum
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import and_, exists, or_, select, update
@@ -50,8 +52,12 @@ from app.db.models import (
     ProfilePhoto,
 )
 from app.infra.storage import ObjectStorage, ObjectStorageError
-from app.modules.media import images
-from app.modules.media.moderation import ModerationProvider, ModerationUnavailableError
+from app.modules.media import images, video
+from app.modules.media.moderation import (
+    ModerationProvider,
+    ModerationUnavailableError,
+    ModerationVerdict,
+)
 from app.modules.media.service import (
     VARIANT_CACHE_CONTROL,
     VARIANT_CONTENT_TYPE,
@@ -84,6 +90,17 @@ class Settled(Enum):
     ASSET_GONE = "asset_gone"  # the student deleted the photo meanwhile
 
 
+@dataclass(frozen=True)
+class Made:
+    """What processing produced, whichever kind of media it was."""
+
+    keys: dict[str, str]
+    width: int | None
+    height: int | None
+    duration_ms: int | None
+    verdict: ModerationVerdict | None
+
+
 class MediaProcessor:
     def __init__(
         self,
@@ -92,6 +109,14 @@ class MediaProcessor:
         moderation: ModerationProvider,
         settings: Settings,
     ) -> None:
+        # Configured for video on a machine that cannot do video is a
+        # configuration that only fails later, once students have been offered
+        # it and their uploads have sat retrying. Said now, with the fix in it.
+        if settings.media_video_enabled and not video.available():
+            raise RuntimeError(
+                "MEDIA_VIDEO_ENABLED is on but ffmpeg and ffprobe are not on this machine. "
+                "Install both, or set MEDIA_VIDEO_ENABLED=false."
+            )
         self.database = database
         self.storage = storage
         self.moderation = moderation
@@ -215,15 +240,17 @@ class MediaProcessor:
                 return await self._reject(job, asset, "upload_missing")
             if len(data) > self.max_bytes:
                 return await self._reject(job, asset, "too_large")
-            processed = await asyncio.to_thread(images.process, data, asset.content_type)
-            verdict = await self.moderation.check(processed.variants["large"])
-            if not verdict.approved:
-                return await self._reject(job, asset, "not_allowed", verdict.record())
-            keys = {name: variant_key(asset.id, name) for name in processed.variants}
-            for name, blob in processed.variants.items():
-                await self.storage.write(
-                    keys[name], blob, VARIANT_CONTENT_TYPE, VARIANT_CACHE_CONTROL
-                )
+            if asset.content_type in video.ALLOWED_TYPES:
+                made = await self._make_video(data, asset)
+            else:
+                made = await self._make_photo(data, asset)
+            if made.verdict is not None and not made.verdict.approved:
+                return await self._reject(job, asset, "not_allowed", made.verdict.record())
+            verdict = made.verdict
+            keys = made.keys
+            processed = made
+        except video.VideoError as refused:
+            return await self._reject(job, asset, refused.reason)
         except images.UnusablePhotoError as rejected:
             return await self._reject(job, asset, rejected.code)
         except ObjectStorageError:
@@ -242,8 +269,9 @@ class MediaProcessor:
                 "variants": keys,
                 "width": processed.width,
                 "height": processed.height,
+                "duration_ms": processed.duration_ms,
                 "processed_at": datetime.now(UTC),
-                "moderation": verdict.record(),
+                "moderation": verdict.record() if verdict is not None else None,
                 "failure_code": None,
             },
         )
@@ -252,6 +280,67 @@ class MediaProcessor:
         elif settled is Settled.DONE:
             await self._delete_objects([asset.original_key])
         return "ready" if settled is Settled.DONE else settled.value
+
+    async def _make_photo(self, data: bytes, asset: MediaAsset) -> Made:
+        processed = await asyncio.to_thread(images.process, data, asset.content_type)
+        verdict = await self.moderation.check(processed.variants["large"])
+        # Refused before anything is written, the way the video path does it.
+        # Writing first and rejecting after would leave the image sitting in
+        # the store until a lifecycle rule happened to find it.
+        if not verdict.approved:
+            return Made({}, None, None, None, verdict)
+        keys = {name: variant_key(asset.id, name) for name in processed.variants}
+        for name, blob in processed.variants.items():
+            await self.storage.write(keys[name], blob, VARIANT_CONTENT_TYPE, VARIANT_CACHE_CONTROL)
+        return Made(keys, processed.width, processed.height, None, verdict)
+
+    async def _make_video(self, data: bytes, asset: MediaAsset) -> Made:
+        """Probe, re-encode to a known ceiling, and look at some frames.
+
+        What the student sent is never served: it is thrown away and replaced
+        with something the campus can afford to load. The frames are what the
+        image moderator reads — see ``video`` for why that is weaker than
+        moderating the video itself, and deliberately not described as more.
+        """
+        if not video.available():
+            # Configured for video on a machine without ffmpeg. Retried rather
+            # than rejected: the student's upload is fine, the server is not.
+            raise ObjectStorageError("ffmpeg is not installed")
+        with tempfile.TemporaryDirectory(prefix="cc-video-") as work:
+            folder = Path(work)
+            source = folder / f"source{video.ALLOWED_TYPES[asset.content_type]}"
+            await asyncio.to_thread(source.write_bytes, data)
+            info = await video.probe(source)
+            encoded = folder / "out.mp4"
+            await video.transcode(source, encoded, info)
+            final = await video.probe(encoded)
+            stills = await video.frames(encoded, folder, final, video.MODERATION_FRAMES)
+
+            # Every frame has to pass: one still of something that should not
+            # be there is enough to refuse the whole thing.
+            verdict: ModerationVerdict | None = None
+            for still in stills:
+                verdict = await self.moderation.check(await asyncio.to_thread(still.read_bytes))
+                if not verdict.approved:
+                    return Made({}, None, None, None, verdict)
+
+            keys = {
+                "video": variant_key(asset.id, "video", ".mp4"),
+                "poster": variant_key(asset.id, "poster"),
+            }
+            await self.storage.write(
+                keys["video"],
+                await asyncio.to_thread(encoded.read_bytes),
+                "video/mp4",
+                VARIANT_CACHE_CONTROL,
+            )
+            await self.storage.write(
+                keys["poster"],
+                await asyncio.to_thread(stills[0].read_bytes),
+                VARIANT_CONTENT_TYPE,
+                VARIANT_CACHE_CONTROL,
+            )
+        return Made(keys, final.width, final.height, final.duration_ms, verdict)
 
     # --- outcomes --------------------------------------------------------------------------
 

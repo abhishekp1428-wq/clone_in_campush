@@ -566,6 +566,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/campus/music": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Music a post can be set to (empty until an operator licenses some) */
+        get: operations["music_catalogue_v1_campus_music_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/campus/posts": {
         parameters: {
             query?: never;
@@ -613,6 +630,40 @@ export interface paths {
         post?: never;
         /** Take back a like */
         delete: operations["unlike_post_v1_campus_posts__post_id__like_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campus/posts/{post_id}/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Record that this student watched a post (the author is the only one told) */
+        put: operations["mark_watched_v1_campus_posts__post_id__view_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/campus/posts/{post_id}/viewers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who watched your post: the count for everyone, the names on a paid plan */
+        get: operations["post_viewers_v1_campus_posts__post_id__viewers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2126,6 +2177,13 @@ export interface components {
              * Format: uuid
              */
             mediaAssetId: string;
+            /**
+             * Musicstartms
+             * @default 0
+             */
+            musicStartMs: number;
+            /** Musictrackid */
+            musicTrackId?: string | null;
         };
         /** CampusPostOut */
         CampusPostOut: {
@@ -2153,6 +2211,7 @@ export interface components {
             likedByMe: boolean;
             /** Mine */
             mine: boolean;
+            music?: components["schemas"]["MusicOut"] | null;
             photo: components["schemas"]["PhotoOut"];
         };
         /** CancelSubscriptionOut */
@@ -2436,6 +2495,16 @@ export interface components {
             /** Googleclientid */
             googleClientId: string | null;
             otp: components["schemas"]["OtpClientConfig"];
+            /**
+             * Videomaxseconds
+             * @default 30
+             */
+            videoMaxSeconds: number;
+            /**
+             * Videoposts
+             * @default false
+             */
+            videoPosts: boolean;
         };
         /** CollegeSummary */
         CollegeSummary: {
@@ -3590,6 +3659,35 @@ export interface components {
             /** Theirs */
             theirs: string | null;
         };
+        /** MusicCatalogueOut */
+        MusicCatalogueOut: {
+            /** Tracks */
+            tracks: components["schemas"]["MusicOut"][];
+        };
+        /**
+         * MusicOut
+         * @description A track, and where in it a post starts playing.
+         */
+        MusicOut: {
+            /** Artist */
+            artist: string;
+            /** Durationms */
+            durationMs: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Startms
+             * @default 0
+             */
+            startMs: number;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
         /**
          * NextRound
          * @description Another round of "What should we watch?", after round ``after``. Both members
@@ -3735,8 +3833,16 @@ export interface components {
         /**
          * PhotoOut
          * @description A processed photo. The URLs are signed and expire (re-read the profile for new ones).
+         *
+         *     A video arrives in the same shape, because every screen that shows media
+         *     already handles this one: ``url`` and ``thumbnailUrl`` are its poster
+         *     frame, so anything that only knows how to draw a picture still draws
+         *     something true. ``videoUrl`` is what a player needs, and is the only way
+         *     to tell the two apart.
          */
         PhotoOut: {
+            /** Durationms */
+            durationMs?: number | null;
             /** Height */
             height: number;
             /**
@@ -3748,6 +3854,8 @@ export interface components {
             thumbnailUrl: string;
             /** Url */
             url: string;
+            /** Videourl */
+            videoUrl?: string | null;
             /** Width */
             width: number;
         };
@@ -3785,6 +3893,22 @@ export interface components {
         PlansOut: {
             /** Items */
             items: components["schemas"]["PlanOut"][];
+        };
+        /**
+         * PostViewersOut
+         * @description Who watched the author's post.
+         *
+         *     ``total`` is always the true number. ``people`` is empty on a plan that
+         *     does not show names, which is a paid line rather than a lie: the student
+         *     is told how many, just not who.
+         */
+        PostViewersOut: {
+            /** Namesshown */
+            namesShown: boolean;
+            /** People */
+            people: components["schemas"]["CampusPersonOut"][];
+            /** Total */
+            total: number;
         };
         /**
          * PresignedUpload
@@ -4651,7 +4775,7 @@ export interface components {
              * Contenttype
              * @enum {string}
              */
-            contentType: "image/jpeg" | "image/png" | "image/webp";
+            contentType: "image/jpeg" | "image/png" | "image/webp" | "video/mp4" | "video/quicktime";
             /**
              * Purpose
              * @default profile_photo
@@ -8167,6 +8291,106 @@ export interface operations {
             };
         };
     };
+    music_catalogue_v1_campus_music_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MusicCatalogueOut"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     create_post_v1_campus_posts_post: {
         parameters: {
             query?: never;
@@ -8491,6 +8715,208 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CampusLikeOut"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    mark_watched_v1_campus_posts__post_id__view_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    post_viewers_v1_campus_posts__post_id__viewers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostViewersOut"];
                 };
             };
             /** @description The request is not valid. */

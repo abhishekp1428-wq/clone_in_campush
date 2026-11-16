@@ -12,6 +12,7 @@ from fastapi import APIRouter
 from app.core.deps import SettingsDep
 from app.core.schemas import ApiModel
 from app.core.security import OTP_LENGTH
+from app.modules.media import video
 
 router = APIRouter(prefix="/meta", tags=["meta"])
 
@@ -24,6 +25,11 @@ class OtpClientConfig(ApiModel):
 class ClientConfig(ApiModel):
     google_client_id: str | None
     otp: OtpClientConfig
+    #: Whether this server will take a video at all. The app asks rather than
+    #: assumes, so a file picker never offers something the server refuses.
+    video_posts: bool = False
+    #: The longest one may be, so the app can say so before the upload.
+    video_max_seconds: int = video.MAX_SECONDS
 
 
 @router.get("/client-config", response_model=ClientConfig, summary="Public client configuration")
@@ -34,4 +40,6 @@ async def client_config(settings: SettingsDep) -> ClientConfig:
             code_length=OTP_LENGTH,
             resend_cooldown_seconds=settings.auth_otp_resend_cooldown_seconds,
         ),
+        video_posts=settings.media_video_enabled,
+        video_max_seconds=video.MAX_SECONDS,
     )

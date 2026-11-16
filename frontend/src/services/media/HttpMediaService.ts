@@ -21,6 +21,10 @@ const toPhoto = (dto: PhotoDto): ProfilePhoto => ({
   thumbnailUrl: dto.thumbnailUrl,
   width: dto.width,
   height: dto.height,
+  // A video comes back in this same shape, and dropping these would leave
+  // the caller holding a poster frame it thinks is a photo. Carried only
+  // when there is a video, so a profile photo stays the shape it was.
+  ...(dto.videoUrl ? { videoUrl: dto.videoUrl, durationMs: dto.durationMs ?? null } : {}),
 });
 
 const sleep = (ms: number, signal?: AbortSignal) =>

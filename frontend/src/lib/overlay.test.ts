@@ -46,11 +46,18 @@ describe("words written on a photo", () => {
     expect(wrap(context, "one two three four five", 100)).toEqual(["one two", "three four", "five"]);
   });
 
-  it("keeps a word that cannot fit rather than dropping it", () => {
+  it("cuts a word that cannot fit rather than dropping it or clipping it", () => {
+    // 50px of room, 10px a character. Off both edges of the photo is worse
+    // than a seam, and the whole word is still there.
     const { context } = fakeContext();
-    expect(wrap(context, "antidisestablishmentarianism", 50)).toEqual([
-      "antidisestablishmentarianism",
-    ]);
+    const lines = wrap(context, "antidisestablishmentarianism", 50);
+    expect(lines.join("")).toBe("antidisestablishmentarianism");
+    expect(Math.max(...lines.map((line) => line.length))).toBeLessThanOrEqual(5);
+  });
+
+  it("cuts a letter that cannot fit on a line of its own, rather than looping", () => {
+    const { context } = fakeContext(80);
+    expect(wrap(context, "wide", 50)).toEqual(["w", "i", "d", "e"]);
   });
 
   it("honours line breaks the student typed", () => {

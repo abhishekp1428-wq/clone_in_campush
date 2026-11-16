@@ -151,7 +151,18 @@ async def test_other_students_see_only_processed_profile_photos(auth: AuthHarnes
     await verified_student(auth)
     public = (await auth.client.get("/v1/profiles/photogenic")).json()
     assert [p["id"] for p in public["photos"]] == owner_photos
-    assert set(public["photos"][0]) == {"id", "url", "thumbnailUrl", "width", "height"}
+    # A video arrives in this same shape, so both of its fields are always
+    # present and null on a profile photo, which can never be one.
+    assert set(public["photos"][0]) == {
+        "id",
+        "url",
+        "thumbnailUrl",
+        "width",
+        "height",
+        "videoUrl",
+        "durationMs",
+    }
+    assert public["photos"][0]["videoUrl"] is None
 
 
 async def test_viewing_urls_are_signed_short_lived_and_reused(auth: AuthHarness) -> None:

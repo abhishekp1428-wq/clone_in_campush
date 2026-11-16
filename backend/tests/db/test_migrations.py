@@ -52,8 +52,10 @@ async def test_schema_round_trip(migrated_database: str, db_engine: AsyncEngine)
     # deleted_accounts; then reviewer_access (a payment gateway's reviewer).
     # Less confessions and confession_loves, removed with the feature; plus
     # swap_packs, the add-on swaps bought on top of a plan, and chat_requests,
-    # the ask to talk to somebody a Campus game was played with.
-    assert public_tables == 55
+    # the ask to talk to somebody a Campus game was played with, and
+    # music_tracks, the catalogue a post can be set to, and campus_post_views,
+    # who watched a story.
+    assert public_tables == 57
     assert private_tables == 2
 
 

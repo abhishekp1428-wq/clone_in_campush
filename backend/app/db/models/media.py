@@ -52,6 +52,8 @@ class MediaAsset(Base):
     variants: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     width: Mapped[int | None] = mapped_column(Integer)
     height: Mapped[int | None] = mapped_column(Integer)
+    # Video only: how long the re-encoded file runs. Null on a photo.
+    duration_ms: Mapped[int | None] = mapped_column(Integer)
     failure_code: Mapped[str | None] = mapped_column(String(64))
     moderation: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     upload_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

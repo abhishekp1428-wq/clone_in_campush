@@ -30,6 +30,24 @@ class CampusPersonOut(ApiModel):
     photo_url: str | None
 
 
+class MusicOut(ApiModel):
+    """A track, and where in it a post starts playing."""
+
+    id: uuid.UUID
+    title: str
+    artist: str
+    #: Signed, and short-lived, like a photo's.
+    url: str
+    duration_ms: int
+    start_ms: int = 0
+
+
+class MusicCatalogueOut(ApiModel):
+    #: Empty when nobody has licensed anything into it yet, which is when the
+    #: app shows no music button at all.
+    tracks: list[MusicOut]
+
+
 class CampusPostOut(ApiModel):
     id: uuid.UUID
     author: CampusPersonOut
@@ -41,6 +59,8 @@ class CampusPostOut(ApiModel):
     liked_by_me: bool
     # Only on the viewer's own posts; null on everyone else's.
     like_count: int | None
+    # What it is set to, if anything.
+    music: MusicOut | None = None
 
 
 class CampusFeedOut(ApiModel):
@@ -54,6 +74,23 @@ class CampusPostCreate(ApiModel):
 
     media_asset_id: uuid.UUID
     caption: str = Field(default="", max_length=CAPTION_MAX_LENGTH)
+    music_track_id: uuid.UUID | None = None
+    music_start_ms: int = Field(default=0, ge=0)
+
+
+class PostViewersOut(ApiModel):
+    """Who watched the author's post.
+
+    ``total`` is always the true number. ``people`` is empty on a plan that
+    does not show names, which is a paid line rather than a lie: the student
+    is told how many, just not who.
+    """
+
+    total: int
+    people: list[CampusPersonOut]
+    #: False when the plan is what is keeping the names back, so the screen can
+    #: offer the upgrade instead of looking broken.
+    names_shown: bool
 
 
 class CampusLikeOut(ApiModel):

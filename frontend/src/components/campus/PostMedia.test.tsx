@@ -13,6 +13,7 @@ const post: CampusPost = {
   createdAt: 0,
   expiresAt: 3_600_000,
   mine: false,
+  music: null,
   likedByMe: false,
   likeCount: null,
 };
@@ -161,6 +162,63 @@ describe("cropping", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onDone).not.toHaveBeenCalled();
+  });
+});
+
+describe("a post that is a video", () => {
+  const clip: CampusPost = {
+    ...post,
+    photo: { ...post.photo, videoUrl: "/clip.mp4", durationMs: 8_000 },
+  };
+  const track = {
+    id: "t1",
+    title: "Kesariya",
+    artist: "Arijit Singh",
+    url: "/t.mp3",
+    durationMs: 200_000,
+    startMs: 15_000,
+  };
+  const player = () => screen.getByLabelText("Ana: golden hour") as HTMLVideoElement;
+
+  it("plays the video, with the poster frame under it until it does", () => {
+    card(clip);
+    expect(player().tagName).toBe("VIDEO");
+    expect(player().poster).toContain("/p.jpg");
+    expect(player().loop).toBe(true);
+  });
+
+  it("starts silent, and gives the sound to whoever asks for it", () => {
+    // A feed that makes noise on its own is a feed people scroll past with
+    // the phone face down.
+    card(clip);
+    expect(player().muted).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Turn sound on" }));
+    expect(player().muted).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Turn sound off" }));
+    expect(player().muted).toBe(true);
+  });
+
+  it("has nothing to turn on for a photo with no track", () => {
+    card();
+    expect(screen.queryByRole("button", { name: "Turn sound on" })).not.toBeInTheDocument();
+  });
+
+  it("names the track a post is set to", () => {
+    // Otherwise a post with music looks silent in a feed scrolled muted, and
+    // nobody ever finds out there was any.
+    card({ ...clip, music: track });
+    expect(screen.getByText("Kesariya · Arijit Singh")).toBeInTheDocument();
+  });
+
+  it("keeps the video silent under a track, because the track is the sound", () => {
+    card({ ...clip, music: track });
+    fireEvent.click(screen.getByRole("button", { name: "Turn sound on" }));
+    expect(player().muted).toBe(true);
+  });
+
+  it("offers a photo post's track too, so it can be heard at all", () => {
+    card({ ...post, music: track });
+    expect(screen.getByRole("button", { name: "Turn sound on" })).toBeInTheDocument();
   });
 });
 
