@@ -122,8 +122,11 @@ function countIn() {
   fireEvent.click(screen.getByRole("button", { name: "countdown ends" }));
 }
 
+/** Like a student: only once the button is enabled, which is when the camera is live. */
 async function finishLocalCheck() {
-  fireEvent.click(await screen.findByRole("button", { name: "Finish check" }));
+  const finish = await screen.findByRole("button", { name: "Finish check" });
+  await waitFor(() => expect(finish).toBeEnabled());
+  fireEvent.click(finish);
 }
 
 function counting(fetchMock: ReturnType<typeof stubApi>, call: string) {
