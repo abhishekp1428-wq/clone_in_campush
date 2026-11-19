@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { livenessService } from "@/services";
+import { ApiError } from "@/services/api";
 import { AppProvider } from "@/state/AppProvider";
 import { jsonResponse, problemResponse, stubApi } from "@/test/http";
 import { CameraStep } from "./CameraStep";
@@ -10,7 +12,7 @@ import { CameraStep } from "./CameraStep";
 const aws = vi.hoisted(() => ({ crash: null as string | null }));
 
 vi.mock("./liveness/RekognitionCheck", () => ({
-  default: (props: { onFinished: () => void; onError: (state: string) => void }) => {
+  default: (props: { onFinished: () => void; onError: (state: string) => void; onCancel: () => void }) => {
     if (aws.crash !== null) throw new Error(aws.crash);
     return (
       <div>
@@ -24,9 +26,33 @@ vi.mock("./liveness/RekognitionCheck", () => ({
         <button type="button" onClick={() => props.onError("MULTIPLE_FACES_ERROR")}>
           two faces
         </button>
+        <button type="button" onClick={() => props.onError("DEFAULT_CAMERA_NOT_FOUND_ERROR")}>
+          no camera
+        </button>
+        <button type="button" onClick={props.onCancel}>
+          cancel rekognition
+        </button>
       </div>
     );
   },
+}));
+
+// The get-ready camera has its own tests; here it's the three moments it reports.
+vi.mock("./liveness/GetReady", () => ({
+  GetReady: (props: { onCountdownStart: () => void; onCountdownCancel: () => void; onCounted: () => void }) => (
+    <div>
+      <p>get ready</p>
+      <button type="button" onClick={props.onCountdownStart}>
+        countdown starts
+      </button>
+      <button type="button" onClick={props.onCountdownCancel}>
+        countdown called off
+      </button>
+      <button type="button" onClick={props.onCounted}>
+        countdown ends
+      </button>
+    </div>
+  ),
 }));
 
 const SESSION = {
@@ -68,6 +94,7 @@ const rekognitionSession = () =>
       expiration: "2030-01-01T00:15:00Z",
     },
   });
+const succeeded = () => jsonResponse(200, { status: "succeeded", reason: null, humanVerified: true });
 
 function withCamera() {
   const track = { stop: vi.fn() };
@@ -77,17 +104,30 @@ function withCamera() {
     value: { getUserMedia: vi.fn().mockResolvedValue(stream) },
     configurable: true,
   });
-  return track;
 }
 
 function renderStep() {
   const onDone = vi.fn();
+  const onClose = vi.fn();
   render(
     <AppProvider>
-      <CameraStep onDone={onDone} />
+      <CameraStep onDone={onDone} onClose={onClose} />
     </AppProvider>,
   );
-  return onDone;
+  return { onDone, onClose };
+}
+
+function countIn() {
+  fireEvent.click(screen.getByRole("button", { name: "countdown starts" }));
+  fireEvent.click(screen.getByRole("button", { name: "countdown ends" }));
+}
+
+async function finishLocalCheck() {
+  fireEvent.click(await screen.findByRole("button", { name: "Finish check" }));
+}
+
+function counting(fetchMock: ReturnType<typeof stubApi>, call: string) {
+  return fetchMock.mock.calls.filter(([url, init]) => `${init?.method} ${String(url)}` === call).length;
 }
 
 describe("CameraStep", () => {
@@ -107,20 +147,87 @@ describe("CameraStep", () => {
     expect(screen.getByText("This device can't do the check.")).toBeInTheDocument();
   });
 
-  it("passes only when the server says so (local development provider)", async () => {
+  it("opens on the get-ready camera, full screen, with a way out", () => {
+    stubApi(SIGNED_IN);
+    const { onClose } = renderStep();
+    expect(screen.getByText("get ready")).toBeInTheDocument();
+    expect(screen.getByText("Step 1 of 2 · Get ready")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close the check" }));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("asks for a session when the countdown starts, not when the step opens", async () => {
+    const fetchMock = stubApi({ ...SIGNED_IN, [START]: localSession });
+    renderStep();
+    expect(counting(fetchMock, START)).toBe(0);
+    fireEvent.click(screen.getByRole("button", { name: "countdown starts" }));
+    await waitFor(() => expect(counting(fetchMock, START)).toBe(1));
+  });
+
+  it("passes only when the server says so, then says what's next", async () => {
+    const fetchMock = stubApi({ ...SIGNED_IN, [START]: localSession, [RESULT]: succeeded });
+    const { onDone } = renderStep();
+    countIn();
+    expect(await screen.findByText("Local development check")).toBeInTheDocument();
+    expect(screen.getByText("Step 2 of 2 · Live check")).toBeInTheDocument();
+    await finishLocalCheck();
+
+    expect(await screen.findByRole("heading", { name: "Check passed" })).toBeInTheDocument();
+    expect(counting(fetchMock, RESULT)).toBe(1);
+    expect(onDone).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the session from a countdown that was called off, but never reuses one that ran", async () => {
     const fetchMock = stubApi({
       ...SIGNED_IN,
       [START]: localSession,
-      [RESULT]: () => jsonResponse(200, { status: "succeeded", reason: null, humanVerified: true }),
+      [RESULT]: () => jsonResponse(200, { status: "failed", reason: "low_confidence", humanVerified: false }),
     });
-    const onDone = renderStep();
+    renderStep();
+    fireEvent.click(screen.getByRole("button", { name: "countdown starts" }));
+    await waitFor(() => expect(counting(fetchMock, START)).toBe(1));
+    fireEvent.click(screen.getByRole("button", { name: "countdown called off" }));
+    fireEvent.click(screen.getByRole("button", { name: "countdown starts" }));
+    fireEvent.click(screen.getByRole("button", { name: "countdown ends" }));
+    await finishLocalCheck();
+    expect(counting(fetchMock, START)).toBe(1);
 
+    expect(await screen.findByRole("heading", { name: "Not this time" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("get ready")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "countdown starts" }));
+    await waitFor(() => expect(counting(fetchMock, START)).toBe(2));
+  });
+
+  it("gives the camera a moment between the get-ready step and the check", async () => {
+    stubApi({ ...SIGNED_IN, [START]: localSession });
+    renderStep();
+    fireEvent.click(screen.getByRole("button", { name: "countdown starts" }));
+    await waitFor(() => expect(screen.queryByText("get ready")).toBeInTheDocument());
+    await new Promise((resolve) => setTimeout(resolve, 50)); // the session has arrived
+    fireEvent.click(screen.getByRole("button", { name: "countdown ends" }));
+    expect(screen.getByText("Getting your check ready…")).toBeInTheDocument();
+    expect(screen.queryByText("Local development check")).not.toBeInTheDocument();
     expect(await screen.findByText("Local development check")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Finish check" }));
+  });
 
-    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
-    const calls = fetchMock.mock.calls.map(([url, init]) => `${init?.method} ${String(url)}`);
-    expect(calls).toContain(`POST /v1/verification/liveness/sessions/${SESSION.id}/result`);
+  it("waits for a slow session when the countdown ends first", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    stubApi({
+      ...SIGNED_IN,
+      [START]: async () => {
+        await gate;
+        return localSession();
+      },
+    });
+    renderStep();
+    countIn();
+    expect(await screen.findByText("Getting your check ready…")).toBeInTheDocument();
+    release();
+    expect(await screen.findByText("Local development check")).toBeInTheDocument();
   });
 
   it("waits while the provider is still processing", async () => {
@@ -129,96 +236,123 @@ describe("CameraStep", () => {
       ...SIGNED_IN,
       [START]: localSession,
       [RESULT]: () =>
-        ++asked === 1
-          ? problemResponse(409, "liveness_in_progress", { retryAfter: 1 })
-          : jsonResponse(200, { status: "succeeded", reason: null, humanVerified: true }),
+        ++asked === 1 ? problemResponse(409, "liveness_in_progress", { retryAfter: 1 }) : succeeded(),
     });
-    const onDone = renderStep();
-    fireEvent.click(await screen.findByRole("button", { name: "Finish check" }));
-    await waitFor(() => expect(onDone).toHaveBeenCalled(), { timeout: 3000 });
+    renderStep();
+    countIn();
+    await finishLocalCheck();
+    expect(screen.getByText("Video sent to Amazon")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Check passed" }, { timeout: 3000 })).toBeInTheDocument();
     expect(asked).toBe(2);
   });
 
-  it("offers a fresh check after a failure", async () => {
-    let sessions = 0;
-    stubApi({
-      ...SIGNED_IN,
-      [START]: () => {
-        sessions += 1;
-        return localSession();
-      },
-      [RESULT]: () => jsonResponse(200, { status: "failed", reason: "low_confidence", humanVerified: false }),
-    });
-    const onDone = renderStep();
-    fireEvent.click(await screen.findByRole("button", { name: "Finish check" }));
-
-    expect(await screen.findByText("We didn't catch that.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText("Local development check")).toBeInTheDocument();
-    expect(sessions).toBe(2);
-    expect(onDone).not.toHaveBeenCalled();
+  it("says it's still checking when the provider takes too long, and asks again for the same check", async () => {
+    stubApi({ ...SIGNED_IN, [START]: localSession, [RESULT]: succeeded });
+    const decide = vi.spyOn(livenessService, "decide");
+    decide.mockRejectedValueOnce(
+      new ApiError({ kind: "http", status: 409, code: "liveness_in_progress", title: "Still processing" }),
+    );
+    renderStep();
+    countIn();
+    await finishLocalCheck();
+    expect(await screen.findByRole("heading", { name: "Still checking" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    expect(await screen.findByRole("heading", { name: "Check passed" })).toBeInTheDocument();
+    expect(decide).toHaveBeenCalledTimes(2);
+    expect(decide.mock.calls[0]?.[0]).toBe(SESSION.id);
+    expect(decide.mock.calls[1]?.[0]).toBe(SESSION.id);
   });
 
-  it("explains an expired check", async () => {
+  it("explains an expired check and starts a new one", async () => {
     stubApi({
       ...SIGNED_IN,
       [START]: localSession,
       [RESULT]: () => jsonResponse(200, { status: "expired", reason: "expired", humanVerified: false }),
     });
     renderStep();
-    fireEvent.click(await screen.findByRole("button", { name: "Finish check" }));
+    countIn();
+    await finishLocalCheck();
     expect(await screen.findByText("That check timed out.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Start a new check" }));
+    expect(await screen.findByText("get ready")).toBeInTheDocument();
   });
 
   it("asks for the same decision again after a network failure", async () => {
     let asked = 0;
-    let sessions = 0;
-    stubApi({
+    const fetchMock = stubApi({
       ...SIGNED_IN,
-      [START]: () => {
-        sessions += 1;
-        return localSession();
-      },
+      [START]: localSession,
       [RESULT]: () => {
         asked += 1;
         if (asked === 1) throw new TypeError("Failed to fetch");
-        return jsonResponse(200, { status: "succeeded", reason: null, humanVerified: true });
+        return succeeded();
       },
     });
-    const onDone = renderStep();
-    fireEvent.click(await screen.findByRole("button", { name: "Finish check" }));
+    renderStep();
+    countIn();
+    await finishLocalCheck();
 
     expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(onDone).toHaveBeenCalled());
-    expect(sessions).toBe(1);
+    expect(await screen.findByRole("heading", { name: "Check passed" })).toBeInTheDocument();
+    expect(counting(fetchMock, START)).toBe(1);
   });
 
   it("stops offering retries once the daily limit is reached", async () => {
     stubApi({ ...SIGNED_IN, [START]: () => problemResponse(429, "rate_limited", { retryAfter: 3600 }) });
     renderStep();
+    fireEvent.click(screen.getByRole("button", { name: "countdown starts" }));
     expect(await screen.findByText(/tried the check a lot today/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 
-  it("runs AWS's component for Rekognition sessions and maps its errors", async () => {
-    stubApi({
-      ...SIGNED_IN,
-      [START]: rekognitionSession,
-      [RESULT]: () => jsonResponse(200, { status: "succeeded", reason: null, humanVerified: true }),
-    });
-    const onDone = renderStep();
+  it("moves on when the server says they're already verified", async () => {
+    stubApi({ ...SIGNED_IN, [START]: () => problemResponse(409, "already_human_verified") });
+    const { onDone } = renderStep();
+    countIn();
+    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+  });
 
+  it("runs AWS's component for Rekognition sessions and maps its errors", async () => {
+    stubApi({ ...SIGNED_IN, [START]: rekognitionSession, [RESULT]: succeeded });
+    renderStep();
+    countIn();
+
+    expect(await screen.findByText("Checked by Amazon Rekognition")).toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", { name: "two faces" }));
     expect(await screen.findByText(/only your face/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    countIn();
     fireEvent.click(await screen.findByRole("button", { name: "deny camera" }));
     expect(await screen.findByText("We need your camera for this check.")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    countIn();
     fireEvent.click(await screen.findByRole("button", { name: "finish rekognition" }));
-    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(await screen.findByRole("heading", { name: "Check passed" })).toBeInTheDocument();
+  });
+
+  it("treats AWS not finding the camera as a hiccup, not a refusal", async () => {
+    // Our camera worked a moment ago, so this is the hand-over, not permissions.
+    stubApi({ ...SIGNED_IN, [START]: rekognitionSession });
+    renderStep();
+    countIn();
+    fireEvent.click(await screen.findByRole("button", { name: "no camera" }));
+    expect(await screen.findByText(/camera didn't start/)).toBeInTheDocument();
+    expect(screen.queryByText("We need your camera for this check.")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("get ready")).toBeInTheDocument();
+  });
+
+  it("goes back to get-ready when the student stops AWS's check, with a fresh session next time", async () => {
+    const fetchMock = stubApi({ ...SIGNED_IN, [START]: rekognitionSession });
+    renderStep();
+    countIn();
+    fireEvent.click(await screen.findByRole("button", { name: "cancel rekognition" }));
+    expect(await screen.findByText("get ready")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "countdown starts" }));
+    await waitFor(() => expect(counting(fetchMock, START)).toBe(2));
   });
 
   it("keeps a crash inside AWS's component on this step", async () => {
@@ -227,15 +361,17 @@ describe("CameraStep", () => {
     aws.crash = "Failed to fetch dynamically imported module: /assets/liveness-D15fPkzl.js";
     stubApi({ ...SIGNED_IN, [START]: rekognitionSession });
     renderStep();
+    countIn();
 
     expect(await screen.findByText("The check couldn't start.")).toBeInTheDocument();
     expect(screen.getByText(/Part of the check didn't download/)).toBeInTheDocument();
     expect(screen.getByText(/Failed to fetch dynamically imported module/)).toBeInTheDocument();
     expect(screen.queryByText("Something didn't load right.")).not.toBeInTheDocument();
 
-    // ...and the retry starts a fresh provider session instead of leaving them stuck.
+    // ...and the retry goes back to get-ready for a fresh provider session.
     aws.crash = null;
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    countIn();
     expect(await screen.findByText("rekognition component")).toBeInTheDocument();
   });
 });

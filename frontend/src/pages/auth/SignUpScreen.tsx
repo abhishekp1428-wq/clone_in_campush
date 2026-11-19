@@ -223,13 +223,30 @@ export default function SignUpScreen() {
       case "humanIntro":
         return <HumanIntroStep onContinue={() => go("camera")} />;
       case "camera":
-        return <CameraStep onDone={() => go("idCard")} />;
+        // Rendered full screen below, outside the shell.
+        return null;
       case "idCard":
         return <IdCardStep onDone={() => go("verifiedFinal")} />;
       case "verifiedFinal":
         return <VerificationSuccessStep onContinue={finish} />;
     }
   };
+
+  // The live check is its own full screen: nothing scrolls, nothing sits
+  // under the phone's bars, and the shell's header doesn't eat the camera's
+  // height. Its close button is the way back.
+  if (step === "camera") {
+    return (
+      <motion.div
+        key="camera"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: reduce ? 0.15 : 0.25 }}
+      >
+        <CameraStep onDone={() => go("idCard")} onClose={() => go("humanIntro", -1)} />
+      </motion.div>
+    );
+  }
 
   return (
     <AuthShell onBack={backActions[step]}>

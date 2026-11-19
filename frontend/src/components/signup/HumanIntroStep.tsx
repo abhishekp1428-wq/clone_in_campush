@@ -1,54 +1,64 @@
-import { motion } from "framer-motion";
-import { ArrowRight, Clock, EyeOff, Sparkles, type LucideIcon } from "lucide-react";
+import { motion, useReducedMotion } from "framer-motion";
+import { ArrowRight } from "lucide-react";
+import { PaperFace } from "./liveness/PaperFace";
 
-const POINTS: readonly { icon: LucideIcon; text: string }[] = [
-  { icon: Clock, text: "About ten seconds" },
-  // Said plainly, and before it happens. The colours are not decoration: the
-  // check works by reading how they fall on a real face, which is what stops
-  // someone holding up a photo. Unannounced, it reads as a game — and for
-  // anyone sensitive to flashing light, as an ambush.
-  { icon: Sparkles, text: "The screen flashes colours — that's the check working" },
-  { icon: EyeOff, text: "Nobody sees this. It never goes on your profile." },
+const NOTES: readonly { title: string; body: string }[] = [
+  { title: "Find good light", body: "Face a lamp or a window, not away from one." },
+  { title: "Hold your phone upright", body: "At eye level, about an arm's length away." },
+  // Said plainly, and before it happens. AWS's own start screen carried this
+  // warning; the check now skips that screen (RekognitionCheck), so this is
+  // the warning. The colours are how the check tells a live face from a photo.
+  {
+    title: "Fit the oval",
+    body: "Then the screen flashes colours for a few seconds. Take care if flashing light affects you.",
+  },
 ];
 
 export function HumanIntroStep({ onContinue }: { onContinue: () => void }) {
+  const reduce = useReducedMotion();
   return (
     <div className="flex flex-1 flex-col">
-      <h1 className="font-display text-3xl leading-tight">One quick check.</h1>
+      <h1 className="font-display text-3xl leading-tight">Show us you're real</h1>
       <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-        So everyone here is a real student, and nobody is talking to a stranger
-        behind someone else's photos.
+        It's what puts the verified mark on your profile, so everyone here knows
+        they're talking to a real person.
       </p>
 
-      <ul className="mt-7 space-y-3">
-        {POINTS.map(({ icon: Icon, text }, i) => (
+      <PaperFace className="mx-auto mt-6 h-36 w-auto" />
+
+      <ol className="mt-6 space-y-3">
+        {NOTES.map(({ title, body }, i) => (
           <motion.li
-            key={text}
-            initial={{ opacity: 0, y: 10 }}
+            key={title}
+            initial={reduce ? { opacity: 0 } : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 + i * 0.08, duration: 0.35 }}
-            className="flex items-center gap-3 rounded-2xl bg-card px-4 py-3.5 ring-1 ring-border"
+            transition={{ delay: 0.12 + i * 0.07, duration: 0.3 }}
+            className="flex gap-3 rounded-[0.5rem] bg-paper px-4 py-3 text-ink odd:-rotate-[0.7deg] even:rotate-[0.5deg]"
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-foreground/70">
-              <Icon className="h-4 w-4" />
+            <span className="font-shout text-lg leading-6 text-primary-ink">{i + 1}</span>
+            <span>
+              <span className="block font-title text-base leading-6">{title}</span>
+              <span className="block text-sm text-muted-foreground">{body}</span>
             </span>
-            <span className="text-sm font-medium text-foreground/90">{text}</span>
           </motion.li>
         ))}
-      </ul>
+      </ol>
 
       <p className="mt-6 text-xs leading-relaxed text-muted-foreground">
-        Your camera is used only for this verification step.
+        Amazon Rekognition checks a short video for a live person. Only the result
+        comes back to us: no images are kept, and nothing goes on your profile.
       </p>
 
-      <div className="mt-auto pt-6">
+      {/* Stays in reach however long the page is: the board shows through
+          nothing, and the navigation bar never covers it. */}
+      <div className="sticky bottom-0 -mx-6 mt-auto bg-background px-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4">
         <motion.button
           type="button"
           whileTap={{ scale: 0.98 }}
           onClick={onContinue}
-          className="flex w-full items-center justify-center gap-2 rounded-full bg-primary py-4 text-sm font-semibold text-ink transition-[filter] hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary py-4 text-sm font-semibold text-ink transition-[filter] hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
-          Continue <ArrowRight className="h-4 w-4" aria-hidden />
+          Start the check <ArrowRight className="h-4 w-4" aria-hidden />
         </motion.button>
       </div>
     </div>
