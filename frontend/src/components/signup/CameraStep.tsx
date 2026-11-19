@@ -1,6 +1,7 @@
 import type { ErrorState } from "@aws-amplify/ui-react-liveness";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { crashDetail, ErrorBoundary } from "@/components/ui/ErrorBoundary";
+import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
+import { crashDetail } from "@/lib/crashDetail";
 import { livenessService } from "@/services";
 import { describeError, isApiError } from "@/services/api";
 import type { LivenessSession } from "@/services/liveness/LivenessService";

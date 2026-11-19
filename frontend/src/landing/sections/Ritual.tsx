@@ -50,7 +50,7 @@ function Round({ onKept }: { onKept: (line: string) => void }) {
   };
 
   return (
-    <div className="relative mx-auto w-full max-w-[26rem] rounded-[1.25rem] bg-paper p-5 text-ink card-shadow sm:p-6">
+    <div className="relative mx-auto w-full max-w-104 rounded-[1.25rem] bg-paper p-5 text-ink card-shadow sm:p-6">
       <div className="flex items-center gap-3">
         <span className="h-12 w-12 shrink-0 overflow-hidden rounded-full">
           <PaperPortrait person="kavya" />
@@ -77,8 +77,8 @@ function Round({ onKept }: { onKept: (line: string) => void }) {
               aria-pressed={chosen}
               onClick={() => setPicked(i)}
               className={cn(
-                "min-h-[5.25rem] rounded-[0.9rem] px-3 py-2 text-[1.075rem] font-semibold leading-tight outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-paper",
-                chosen ? "bg-primary text-ink" : "bg-ink/[0.07] text-ink hover:bg-ink/[0.12]",
+                "min-h-21 rounded-[0.9rem] px-3 py-2 text-[1.075rem] font-semibold leading-tight outline-hidden transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-paper",
+                chosen ? "bg-primary text-ink" : "bg-ink/[0.07] text-ink hover:bg-ink/12",
                 stage !== "choose" && !chosen && "opacity-50",
               )}
             >
@@ -88,7 +88,7 @@ function Round({ onKept }: { onKept: (line: string) => void }) {
         })}
       </div>
 
-      <div className="mt-4 min-h-[9.5rem]">
+      <div className="mt-4 min-h-38">
         <AnimatePresence mode="wait" initial={false}>
           {stage === "choose" && (
             <motion.div key="lock" exit={{ opacity: 0 }} transition={{ duration: 0.12 }}>
@@ -96,7 +96,7 @@ function Round({ onKept }: { onKept: (line: string) => void }) {
                 type="button"
                 disabled={picked === null}
                 onClick={lockIn}
-                className="flex min-h-[3.25rem] w-full items-center justify-center gap-2 rounded-full bg-ink text-[1.05rem] font-semibold text-paper outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-paper disabled:opacity-35"
+                className="flex min-h-13 w-full items-center justify-center gap-2 rounded-full bg-ink text-[1.05rem] font-semibold text-paper outline-hidden transition-opacity focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-paper disabled:opacity-35"
               >
                 <Lock className="h-4 w-4" aria-hidden />
                 Lock it in
@@ -112,7 +112,7 @@ function Round({ onKept }: { onKept: (line: string) => void }) {
               key="count"
               role="status"
               aria-label="Revealing"
-              className="flex h-[9rem] items-center justify-center font-display text-[5rem] leading-none text-primary"
+              className="flex h-36 items-center justify-center font-display text-[5rem] leading-none text-primary"
               exit={{ opacity: 0 }}
               transition={{ duration: 0.1 }}
             >
@@ -163,7 +163,7 @@ export function Ritual() {
             No streaks, no scores. Just the evening you had.
           </p>
           {/* Nothing is kept until you've played: the stub prints out of the board. */}
-          <div className="mt-8 h-[7rem] max-w-[17rem] overflow-hidden">
+          <div className="mt-8 h-28 max-w-68 overflow-hidden">
             {kept ? (
               <motion.div
                 key={kept}

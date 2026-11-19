@@ -7,7 +7,7 @@ import { Verified } from "@/components/ui/Bits";
 // is plain centred text on the board, never a card (DESIGN.md).
 
 const PILL =
-  "mt-8 flex min-h-12 items-center justify-center gap-2 rounded-full bg-primary px-8 text-sm font-semibold text-ink transition-[filter] hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ink tap";
+  "mt-8 flex min-h-12 items-center justify-center gap-2 rounded-full bg-primary px-8 text-sm font-semibold text-ink transition-[filter] hover:brightness-105 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ink tap";
 const QUIET =
   "mt-8 min-h-12 rounded-full bg-paper px-8 text-sm font-semibold text-ink transition hover:bg-white tap";
 
@@ -119,7 +119,7 @@ export function Trouble({ title, body, tips, action, detail, loud = false }: Tro
         </button>
       )}
       {detail && (
-        <p className="mt-6 max-w-[34ch] break-words text-[0.75rem] leading-relaxed text-paper/60">
+        <p className="mt-6 max-w-[34ch] wrap-break-word text-[0.75rem] leading-relaxed text-paper/60">
           If it keeps happening, send us this: {detail}
         </p>
       )}

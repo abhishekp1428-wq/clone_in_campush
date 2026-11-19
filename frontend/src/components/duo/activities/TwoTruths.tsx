@@ -390,7 +390,7 @@ function WriteThree({
                 )
               }
               placeholder={i === 0 ? "I've…" : i === 1 ? "I once…" : "I can…"}
-              className="field-paper w-full rounded-xl px-3.5 py-3 text-base font-medium outline-none focus:ring-4 focus:ring-primary/30"
+              className="field-paper w-full rounded-xl px-3.5 py-3 text-base font-medium outline-hidden focus:ring-4 focus:ring-primary/30"
             />
             <button
               type="button"

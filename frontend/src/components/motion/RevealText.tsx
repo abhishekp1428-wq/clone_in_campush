@@ -40,7 +40,7 @@ export function RevealText({
         {words.map((word, i) => (
           <Fragment key={i}>
             {/* The mask; the padding keeps descenders and italic overhangs visible. */}
-            <span className="-mb-[0.16em] -mr-[0.08em] inline-block overflow-hidden pb-[0.16em] pr-[0.08em] align-bottom">
+            <span className="mb-[-0.16em] mr-[-0.08em] inline-block overflow-hidden pb-[0.16em] pr-[0.08em] align-bottom">
               <motion.span
                 className={cn("inline-block origin-bottom-left", wordClassName)}
                 initial={{ y: "110%", rotate: 5, opacity: 0 }}

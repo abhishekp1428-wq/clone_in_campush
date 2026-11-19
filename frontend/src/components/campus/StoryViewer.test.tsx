@@ -71,7 +71,7 @@ function setup(posts: CampusPost[], startWith: string, seen: string[] = []) {
 
 beforeEach(() => {
   clocks = [];
-  Element.prototype.animate = vi.fn((_frames, options) => {
+  Element.prototype.animate = vi.fn((frames, options) => {
     const created: Clock = {
       pause: vi.fn(),
       play: vi.fn(),
@@ -79,7 +79,10 @@ beforeEach(() => {
       onfinish: null,
       duration: Number((options as KeyframeAnimationOptions | undefined)?.duration ?? 0),
     };
-    clocks.push(created);
+    // Only the progress bar's fill is the story's clock. framer-motion (from
+    // v12) runs its own animations through element.animate too; those get an
+    // answer but aren't counted.
+    if (JSON.stringify(frames).includes("scaleX(0)")) clocks.push(created);
     return created as unknown as Animation;
   });
   Element.prototype.setPointerCapture = vi.fn();

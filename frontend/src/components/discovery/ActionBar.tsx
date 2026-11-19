@@ -52,7 +52,7 @@ export function ActionBar({
         onClick={onPass}
         disabled={disabled}
         aria-label="Pass"
-        className="flex h-14 w-14 items-center justify-center rounded-full bg-card text-foreground/70 shadow-sm ring-1 ring-border transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40"
+        className="flex h-14 w-14 items-center justify-center rounded-full bg-card text-foreground/70 shadow-xs ring-1 ring-border transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40"
       >
         <X className="h-6 w-6" strokeWidth={2.25} />
       </motion.button>

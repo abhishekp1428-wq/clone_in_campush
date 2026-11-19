@@ -110,7 +110,7 @@ function Moment({
       role="dialog"
       aria-modal="true"
       aria-labelledby="match-title"
-      className="fixed inset-0 z-[60] overflow-hidden"
+      className="fixed inset-0 z-60 overflow-hidden"
     >
       <div ref={probeRef} className="pointer-events-none absolute h-[max(0.75rem,env(safe-area-inset-top))]" aria-hidden />
       {/* The rani field opens out of the Like button, down where the thumb is. */}

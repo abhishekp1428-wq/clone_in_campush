@@ -51,7 +51,7 @@ export function LandingNav({ sectionsReady }: { sectionsReady: boolean }) {
         <a
           href="#top"
           aria-label="Campus Crush, back to top"
-          className="min-w-0 flex-1 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="min-w-0 flex-1 rounded-xl outline-hidden focus-visible:ring-2 focus-visible:ring-primary"
         >
           {/* Get app and the menu always fit; the wordmark takes what's left. On the
               narrowest phones (360 px is the common Android width) it steps down a
@@ -71,7 +71,7 @@ export function LandingNav({ sectionsReady }: { sectionsReady: boolean }) {
                 href={`#${link.id}`}
                 aria-current={active === link.id ? "true" : undefined}
                 className={cn(
-                  "group relative py-2 text-[1rem] font-medium outline-none transition-colors focus-visible:text-foreground",
+                  "group relative py-2 text-[1rem] font-medium outline-hidden transition-colors focus-visible:text-foreground",
                   active === link.id ? "text-foreground" : "text-foreground/75 hover:text-foreground",
                 )}
               >
@@ -98,7 +98,7 @@ export function LandingNav({ sectionsReady }: { sectionsReady: boolean }) {
             aria-expanded={menuOpen}
             aria-controls="landing-menu"
             aria-label={menuOpen ? "Close menu" : "Open menu"}
-            className="flex h-11 w-11 items-center justify-center rounded-full ring-1 ring-foreground/30 outline-none transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+            className="flex h-11 w-11 items-center justify-center rounded-full ring-1 ring-foreground/30 outline-hidden transition-transform active:scale-95 focus-visible:ring-2 focus-visible:ring-ring md:hidden"
           >
             {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -121,7 +121,7 @@ export function LandingNav({ sectionsReady }: { sectionsReady: boolean }) {
                   <a
                     href={`#${link.id}`}
                     onClick={() => setMenuOpen(false)}
-                    className="block py-3 font-display text-[1.75rem] leading-tight outline-none focus-visible:text-primary-ink active:text-primary-ink"
+                    className="block py-3 font-display text-[1.75rem] leading-tight outline-hidden focus-visible:text-primary-ink active:text-primary-ink"
                   >
                     {link.label}
                   </a>

@@ -26,7 +26,7 @@ export function LogoMark({
         height={128}
         decoding="async"
         alt=""
-        className="h-full w-full object-contain drop-shadow-sm select-none"
+        className="h-full w-full object-contain drop-shadow-xs select-none"
       />
     </span>
   );

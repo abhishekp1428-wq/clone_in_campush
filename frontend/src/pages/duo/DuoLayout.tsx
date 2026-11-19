@@ -223,7 +223,7 @@ function RoomLaunchOverlay({
     <motion.div
       aria-hidden
       className={cn(
-        "pointer-events-none fixed inset-0 z-[70] overflow-hidden rounded-[1.6rem]",
+        "pointer-events-none fixed inset-0 z-70 overflow-hidden rounded-[1.6rem]",
         ROOM_TONES[room].deep,
       )}
       initial={{ ...start, opacity: 1 }}

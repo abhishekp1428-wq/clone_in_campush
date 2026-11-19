@@ -33,7 +33,7 @@ export default function Preferences() {
 
   return (
     <div className="min-h-app bg-background">
-      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-background/[0.97] px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
+      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-background/97 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
         <button
           type="button"
           onClick={back}

@@ -60,7 +60,7 @@ export function DuoHero({ partner, me, signals, presence, arrived, onViewProfile
         {/* The connection: a fine line with a slow glint travelling along it. */}
         <span className="relative block h-px overflow-hidden" style={{ width: HERO_LINE }} aria-hidden>
           <motion.span
-            className="absolute inset-0 origin-left bg-gradient-to-r from-primary/50 via-gold/60 to-primary/50"
+            className="absolute inset-0 origin-left bg-linear-to-r from-primary/50 via-gold/60 to-primary/50"
             initial={arrived ? false : { scaleX: 0 }}
             animate={{ scaleX: 1 }}
             transition={{ duration: 0.6, delay: 0.25, ease: "easeOut" }}

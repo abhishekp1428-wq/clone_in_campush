@@ -303,10 +303,10 @@ function CaseDetail({
                         <img
                           src={photo.url}
                           alt="One of the reported student's photos"
-                          className="aspect-[3/4] w-full object-cover"
+                          className="aspect-3/4 w-full object-cover"
                         />
                       ) : (
-                        <span className="flex aspect-[3/4] items-center justify-center bg-muted text-xs text-muted-foreground">
+                        <span className="flex aspect-3/4 items-center justify-center bg-muted text-xs text-muted-foreground">
                           Not ready
                         </span>
                       )}

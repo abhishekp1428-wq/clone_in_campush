@@ -226,11 +226,11 @@ export function GetReady({ onCountdownStart, onCountdownCancel, onCounted }: Get
 
       {live && (
         <div className="absolute inset-x-0 bottom-0 z-20 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          <div className="-rotate-[0.6deg] rounded-[1.1rem] bg-paper px-5 pb-4 pt-4 text-ink card-shadow">
+          <div className="rotate-[-0.6deg] rounded-[1.1rem] bg-paper px-5 pb-4 pt-4 text-ink card-shadow">
             <p
               role="status"
               aria-live="polite"
-              className="flex min-h-[2.25rem] items-center gap-2 font-title text-xl leading-tight"
+              className="flex min-h-9 items-center gap-2 font-title text-xl leading-tight"
             >
               {guide.kind === "loading" && <Loader2 aria-hidden className="h-5 w-5 shrink-0 animate-spin" />}
               {counting !== null ? "Hold still…" : instruction}

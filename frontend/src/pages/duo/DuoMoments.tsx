@@ -24,7 +24,7 @@ export default function DuoMoments() {
 
   return (
     <div className="min-h-app pb-[max(2.5rem,env(safe-area-inset-bottom))]">
-      <header className="sticky top-0 z-10 flex items-center gap-2.5 bg-background/[0.97] px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+      <header className="sticky top-0 z-10 flex items-center gap-2.5 bg-background/97 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <button
           type="button"
           onClick={back}

@@ -43,7 +43,7 @@ export function VerificationSuccessStep({ onContinue }: { onContinue: () => void
         type="button"
         whileTap={{ scale: 0.98 }}
         onClick={onContinue}
-        className="mt-8 flex items-center gap-2 rounded-full bg-primary px-8 py-4 text-sm font-semibold text-ink transition-[filter] hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        className="mt-8 flex items-center gap-2 rounded-full bg-primary px-8 py-4 text-sm font-semibold text-ink transition-[filter] hover:brightness-105 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >
         Continue <ArrowRight className="h-4 w-4" aria-hidden />
       </motion.button>

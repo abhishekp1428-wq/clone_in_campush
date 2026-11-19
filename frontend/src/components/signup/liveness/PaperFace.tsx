@@ -1,5 +1,4 @@
 import { motion, useReducedMotion } from "framer-motion";
-import { cn } from "@/lib/utils";
 
 /**
  * A cut-paper face in the check's oval, with the rani arc of a scan. A drawing,
@@ -12,9 +11,11 @@ export function PaperFace({ className }: { className?: string }) {
     <motion.svg
       viewBox="0 0 200 220"
       aria-hidden
-      className={cn("-rotate-2", className)}
-      initial={reduce ? { opacity: 0 } : { opacity: 0, y: 10, rotate: -6 }}
-      animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, rotate: -2 }}
+      // The tilt comes from framer-motion alone: a rotate class as well would
+      // add to it (Tailwind 4's `rotate` is its own CSS property).
+      className={className}
+      initial={reduce ? { opacity: 0, rotate: -2 } : { opacity: 0, y: 10, rotate: -6 }}
+      animate={reduce ? { opacity: 1, rotate: -2 } : { opacity: 1, y: 0, rotate: -2 }}
       transition={reduce ? { duration: 0.2 } : { type: "spring", stiffness: 260, damping: 26, delay: 0.05 }}
     >
       {/* Shoulders: a sheet of marigold. */}

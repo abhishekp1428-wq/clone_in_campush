@@ -77,7 +77,7 @@ export function ChatRequests({ onAccepted }: { onAccepted: () => void }) {
                 </span>
               </span>
             </div>
-            <p className="mt-2.5 break-words rounded-xl bg-background px-3 py-2 text-sm leading-snug">
+            <p className="mt-2.5 wrap-break-word rounded-xl bg-background px-3 py-2 text-sm leading-snug">
               {request.text}
             </p>
             <div className="mt-2.5 flex gap-2">

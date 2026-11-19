@@ -31,8 +31,8 @@ export function Shared() {
           </p>
         </div>
 
-        <div className="relative mx-auto w-full max-w-[20rem] sm:max-w-[23rem]">
-          <div className="relative aspect-[3/4] rotate-[1.5deg]">
+        <div className="relative mx-auto w-full max-w-[20rem] sm:max-w-92">
+          <div className="relative aspect-3/4 rotate-[1.5deg]">
             <Tape />
             <div className="h-full overflow-hidden rounded-[1.1rem] card-shadow">
               <PaperPortrait

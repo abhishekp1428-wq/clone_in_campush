@@ -59,7 +59,7 @@ export default function Invite() {
 
   return (
     <div className="min-h-app bg-background">
-      <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-border bg-background/[0.97] px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
+      <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-border bg-background/97 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
         <button
           type="button"
           onClick={back}
@@ -84,7 +84,7 @@ export default function Invite() {
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Your code
               </p>
-              <p className="mt-2 font-mono text-[2.4rem] font-semibold leading-none tracking-[0.18em] [overflow-wrap:anywhere]">
+              <p className="mt-2 font-mono text-[2.4rem] font-semibold leading-none tracking-[0.18em] wrap-anywhere">
                 {invite.code}
               </p>
               <div className="mt-5 grid grid-cols-1 gap-2.5 min-[380px]:grid-cols-2">
@@ -151,7 +151,7 @@ export default function Invite() {
                     autoComplete="off"
                     spellCheck={false}
                     placeholder="ABC234"
-                    className="min-h-12 min-w-0 flex-1 rounded-2xl bg-card px-4 font-mono text-base tracking-[0.15em] ring-1 ring-border focus:outline-none focus:ring-2 focus:ring-primary"
+                    className="min-h-12 min-w-0 flex-1 rounded-2xl bg-card px-4 font-mono text-base tracking-[0.15em] ring-1 ring-border focus:outline-hidden focus:ring-2 focus:ring-primary"
                   />
                   <button
                     type="submit"

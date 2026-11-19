@@ -17,7 +17,7 @@ export function Plans() {
   return (
     <section id="plans" aria-labelledby="plans-title" className={cn(f.bg, SECTION_Y, ANCHOR)}>
       <div className={CONTAINER}>
-        <div className="max-w-[44rem]">
+        <div className="max-w-176">
           <h2 id="plans-title" className={TYPE.h2}>
             Free to start. Pay only for more room.
           </h2>

@@ -84,7 +84,7 @@ function GameRow({
         type="button"
         whileTap={{ scale: 0.98 }}
         onClick={() => onOpen(kind, ref.current)}
-        className="flex min-h-[4.5rem] w-full items-center gap-3.5 rounded-[1.4rem] bg-white/8 px-4 text-left ring-1 ring-white/10 transition-colors hover:bg-white/12"
+        className="flex min-h-18 w-full items-center gap-3.5 rounded-[1.4rem] bg-white/8 px-4 text-left ring-1 ring-white/10 transition-colors hover:bg-white/12"
       >
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/12">
           <Icon className="h-[1.2rem] w-[1.2rem]" aria-hidden />

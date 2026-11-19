@@ -165,7 +165,7 @@ export function ChoiceGame({
               }}
               transition={{ ...SPRING.card, delay: phase === "choose" ? i * 0.06 : 0 }}
               className={cn(
-                "relative flex min-h-[7.25rem] w-full flex-col justify-center rounded-[1.6rem] px-6 text-left transition-colors",
+                "relative flex min-h-29 w-full flex-col justify-center rounded-[1.6rem] px-6 text-left transition-colors",
                 isSelected || mine || theirs
                   ? "bg-paper text-ink shadow-2xl"
                   : "bg-white/10 text-white ring-1 ring-white/15 hover:bg-white/15",

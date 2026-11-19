@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
  * ref on an invisible element at the top of the page.
  */
 export function useScrolledPast<T extends Element>(): [
-  ref: RefObject<T>,
+  ref: RefObject<T | null>,
   scrolled: boolean,
 ] {
   const ref = useRef<T>(null);

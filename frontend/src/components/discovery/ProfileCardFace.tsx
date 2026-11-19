@@ -203,7 +203,7 @@ function SharedLine({
 }
 
 const PHOTO_GRADIENT =
-  "pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 via-45% to-transparent to-70%";
+  "pointer-events-none absolute inset-0 bg-linear-to-t from-black/85 via-black/35 via-45% to-transparent to-70%";
 
 function PhotoLed(props: CardFaceProps) {
   const { profile, photoIndex } = props;
@@ -213,7 +213,7 @@ function PhotoLed(props: CardFaceProps) {
       <ProgressBars count={profile.photos.length} index={photoIndex} />
       {/* A paper caption, taped over the photo, instead of a black fade under
           white words: it reads on any photo and it belongs to the board. */}
-      <div className="on-paper absolute inset-x-2 bottom-2 rounded-[1rem] bg-background p-3 card-shadow">
+      <div className="on-paper absolute inset-x-2 bottom-2 rounded-2xl bg-background p-3 card-shadow">
         <div className="px-1">
           <Identity profile={profile} tone="onCard" />
           <p className="card-extra mt-1.5 line-clamp-2 text-[1.05rem] font-medium leading-snug text-foreground">
@@ -234,7 +234,7 @@ function PromptLed(props: CardFaceProps) {
     <>
       <div className="card-prompt-photo absolute inset-x-0 top-0 h-[57%] overflow-hidden">
         <PhotoStack profile={profile} photoIndex={photoIndex} />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+        <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/70 via-black/10 to-transparent" />
         <ProgressBars count={profile.photos.length} index={photoIndex} />
         <div className="absolute inset-x-5 bottom-3.5 text-white">
           <Identity profile={profile} tone="onPhoto" />
@@ -276,7 +276,7 @@ function SharedLed(props: CardFaceProps) {
           tabIndex={interactive ? 0 : -1}
           onClick={onToggleWhy}
           aria-expanded={whyOpen}
-          className="mt-3 block w-full rounded-2xl bg-white/[0.17] p-3.5 text-left transition-colors hover:bg-white/25"
+          className="mt-3 block w-full rounded-2xl bg-white/17 p-3.5 text-left transition-colors hover:bg-white/25"
         >
           <span className="sr-only">Why you're seeing them. </span>
           <span className="card-extra flex items-center justify-between text-[0.75rem] font-semibold uppercase tracking-wider text-white/75">

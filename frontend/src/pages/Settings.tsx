@@ -51,7 +51,7 @@ function Toggle({ on, onChange, label }: ToggleProps) {
     >
       <span
         className={cn(
-          "absolute left-0.5 top-0.5 h-6 w-6 rounded-full bg-paper shadow transition-transform duration-200",
+          "absolute left-0.5 top-0.5 h-6 w-6 rounded-full bg-paper shadow-sm transition-transform duration-200",
           on ? "translate-x-5" : "translate-x-0",
         )}
       />
@@ -228,7 +228,7 @@ export default function Settings() {
 
   return (
     <div className="min-h-app bg-background">
-      <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-background/[0.97] px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
+      <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-background/97 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
         <button
           type="button"
           onClick={() => navigate(ROUTES.profile)}

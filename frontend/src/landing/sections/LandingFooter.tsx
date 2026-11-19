@@ -7,7 +7,7 @@ import { GetAppButton } from "../components/GetApp";
 import { CONTAINER } from "../tokens";
 
 const linkClass =
-  "inline-flex min-h-11 items-center text-[1.025rem] text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:text-foreground focus-visible:underline";
+  "inline-flex min-h-11 items-center text-[1.025rem] text-muted-foreground outline-hidden transition-colors hover:text-foreground focus-visible:text-foreground focus-visible:underline";
 
 const groupTitle = "font-title text-[1rem] text-foreground";
 
@@ -24,7 +24,7 @@ export function LandingFooter() {
             A{" "}
             <a
               href="https://sixsevnsocials.com"
-              className="font-semibold text-foreground underline underline-offset-4 outline-none focus-visible:text-primary-ink"
+              className="font-semibold text-foreground underline underline-offset-4 outline-hidden focus-visible:text-primary-ink"
             >
               SixSevnSocials
             </a>{" "}

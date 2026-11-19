@@ -45,7 +45,7 @@ export function PhotoCropper({ source, onCancel, onDone }: PhotoCropperProps) {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2, ease: EASE_OUT_QUINT }}
           // Over the composer's sheet (z-50), which it was opened from.
-          className="fixed inset-0 z-[60] flex flex-col bg-black text-white"
+          className="fixed inset-0 z-60 flex flex-col bg-black text-white"
           role="dialog"
           aria-modal="true"
           aria-label="Crop photo"
@@ -266,7 +266,7 @@ function Editor({
                 event.stopPropagation();
                 setEditingId(overlay.id);
               }}
-              className="absolute max-w-[86%] -translate-x-1/2 -translate-y-1/2 touch-none whitespace-pre-wrap break-words px-1 text-center leading-[1.18]"
+              className="absolute max-w-[86%] -translate-x-1/2 -translate-y-1/2 touch-none whitespace-pre-wrap wrap-break-word px-1 text-center leading-[1.18]"
               style={{
                 left: `${overlay.x * 100}%`,
                 top: `${overlay.y * 100}%`,
@@ -280,7 +280,7 @@ function Editor({
               <span
                 className={cn(
                   overlay.style === "highlight" &&
-                    "box-decoration-clone rounded-[0.34em] bg-white/[0.92] px-[0.42em] py-[0.1em]",
+                    "box-decoration-clone rounded-[0.34em] bg-white/92 px-[0.42em] py-[0.1em]",
                 )}
               >
                 {overlay.text || "Your words"}
@@ -308,7 +308,7 @@ function Editor({
             onChange={(event) => change(editing.id, { text: event.target.value })}
             placeholder="Say something over it…"
             aria-label="Text on the photo"
-            className="w-full resize-none rounded-xl bg-white/10 px-3 py-2 text-base text-white outline-none placeholder:text-white/40"
+            className="w-full resize-none rounded-xl bg-white/10 px-3 py-2 text-base text-white outline-hidden placeholder:text-white/40"
           />
           <div className="mt-2 flex items-center gap-2">
             <button

@@ -14,7 +14,7 @@ const TONES: Record<CtaTone, string> = {
 /** The look every call to action on the page shares, link or button. */
 export function ctaClasses(tone: CtaTone = "rani", size: CtaSize = "md", className?: string): string {
   return cn(
-    "group inline-flex items-center justify-center gap-2 rounded-full font-semibold outline-none transition-[color,background-color,box-shadow,transform] duration-200 active:scale-[0.98]",
+    "group inline-flex items-center justify-center gap-2 rounded-full font-semibold outline-hidden transition-[color,background-color,box-shadow,transform] duration-200 active:scale-[0.98]",
     "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
     size === "lg" ? "min-h-14 px-7 text-[1.1rem]" : "min-h-11 px-5 text-[1rem]",
     TONES[tone],

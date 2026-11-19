@@ -40,7 +40,7 @@ export function DuoHeader({
     <header
       className={cn(
         "sticky top-0 z-20 pt-[max(0.75rem,env(safe-area-inset-top))] transition-[background-color,box-shadow] duration-200",
-        scrolled ? "bg-background/[0.97] shadow-[0_1px_0_hsl(var(--border))]" : "bg-transparent",
+        scrolled ? "bg-background/97 shadow-[0_1px_0_hsl(var(--border))]" : "bg-transparent",
       )}
       style={{ paddingLeft: DUO_HEADER_PAD_X, paddingRight: DUO_HEADER_PAD_X, paddingBottom: DUO_HEADER_BOTTOM }}
     >

@@ -10,7 +10,7 @@
 import type { Transition } from "framer-motion";
 
 /** The content column. */
-export const CONTAINER = "mx-auto w-full max-w-[84rem] px-5 sm:px-8 lg:px-12";
+export const CONTAINER = "mx-auto w-full max-w-336 px-5 sm:px-8 lg:px-12";
 
 /** Vertical rhythm. */
 export const SECTION_Y = "py-20 sm:py-28 lg:py-36";
@@ -60,7 +60,7 @@ export const TYPE = {
   shout: "font-shout uppercase text-[clamp(3.1rem,14.5vw,9.5rem)] leading-[0.92]",
   h3: "font-title text-[1.45rem] leading-[1.15] sm:text-[1.6rem]",
   lead: "text-[1.15rem] leading-[1.45] sm:text-[1.32rem]",
-  body: "text-[1.075rem] leading-[1.5]",
+  body: "text-[1.075rem] leading-normal",
   meta: "text-[0.9rem] leading-snug font-medium",
 } as const;
 

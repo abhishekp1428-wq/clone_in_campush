@@ -53,8 +53,8 @@ export function ProfilePreview({ profile }: { profile: ProfilePreviewModel }) {
   };
 
   return (
-    <div className="mt-5 overflow-hidden rounded-[1.5rem] card-shadow ring-1 ring-border">
-      <div className="relative aspect-[4/5] overflow-hidden bg-black">
+    <div className="mt-5 overflow-hidden rounded-3xl card-shadow ring-1 ring-border">
+      <div className="relative aspect-4/5 overflow-hidden bg-black">
         <AnimatePresence mode="wait" initial={false}>
           <motion.img
             key={index}
@@ -69,7 +69,7 @@ export function ProfilePreview({ profile }: { profile: ProfilePreviewModel }) {
             draggable={false}
           />
         </AnimatePresence>
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
+        <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/75 via-black/10 to-transparent" />
 
         <div className="absolute bottom-4 left-4 right-4 text-white">
           <div className="font-display text-2xl leading-tight">

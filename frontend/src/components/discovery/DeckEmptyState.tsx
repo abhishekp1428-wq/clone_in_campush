@@ -48,7 +48,7 @@ export function DeckEmptyState({
       <Icon className="h-7 w-7 text-plum" aria-hidden />
       <h2 className="mt-4 font-display text-[1.35rem] leading-tight">{title}</h2>
       <p className="mt-1.5 max-w-[16rem] text-sm text-muted-foreground">{body}</p>
-      <div className="mt-6 flex w-full max-w-[15rem] flex-col gap-2">
+      <div className="mt-6 flex w-full max-w-60 flex-col gap-2">
         {kind === "filtered" ? (
           <>
             <button

@@ -16,9 +16,9 @@ interface Poster {
 const POSTERS: readonly Poster[] = [
   { id: "music", sheet: "bg-primary text-ink", span: "lg:col-span-2", tilt: "lg:-rotate-1" },
   { id: "movie", sheet: "bg-[hsl(307_56%_6%)] text-foreground ring-1 ring-foreground/15", span: "", tilt: "lg:rotate-1" },
-  { id: "games", sheet: "bg-[hsl(182_64%_24%)] text-foreground", span: "", tilt: "lg:-rotate-[0.6deg]" },
+  { id: "games", sheet: "bg-[hsl(182_64%_24%)] text-foreground", span: "", tilt: "lg:rotate-[-0.6deg]" },
   { id: "questions", sheet: "bg-paper text-ink", span: "", tilt: "lg:rotate-[0.8deg]" },
-  { id: "hangout", sheet: "bg-marigold text-ink", span: "lg:col-span-2", tilt: "lg:-rotate-[0.5deg]" },
+  { id: "hangout", sheet: "bg-marigold text-ink", span: "lg:col-span-2", tilt: "lg:rotate-[-0.5deg]" },
   { id: "campus", sheet: "bg-[hsl(154_46%_24%)] text-foreground", span: "", tilt: "lg:rotate-1" },
 ];
 
@@ -34,7 +34,7 @@ function RoomPoster({ poster }: { poster: Poster }) {
     >
       <div
         className={cn(
-          "relative flex h-[17.5rem] flex-col justify-between overflow-hidden rounded-[1.1rem] p-5 card-shadow transition-transform duration-300 ease-out sm:p-6 lg:hover:-translate-y-1.5",
+          "relative flex h-70 flex-col justify-between overflow-hidden rounded-[1.1rem] p-5 card-shadow transition-transform duration-300 ease-out sm:p-6 lg:hover:-translate-y-1.5",
           poster.sheet,
           poster.tilt,
         )}
@@ -55,7 +55,7 @@ export function Rooms() {
   return (
     <section id="duo" aria-labelledby="duo-title" className={cn(f.bg, SECTION_Y, ANCHOR, "overflow-hidden")}>
       <div className={CONTAINER}>
-        <div className="max-w-[46rem]">
+        <div className="max-w-184">
           <h2 id="duo-title" className={TYPE.h2}>
             A match shouldn't end at “hey”.
           </h2>
@@ -73,7 +73,7 @@ export function Rooms() {
         <ul
           tabIndex={0}
           aria-label="Rooms in a Duo"
-          className="no-scrollbar flex snap-x snap-mandatory gap-3.5 overflow-x-auto rounded-sm px-5 pb-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:px-8 lg:mx-auto lg:grid lg:max-w-[84rem] lg:grid-cols-4 lg:gap-5 lg:overflow-visible lg:px-12 lg:pb-0">
+          className="no-scrollbar flex snap-x snap-mandatory gap-3.5 overflow-x-auto rounded-sm px-5 pb-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary sm:px-8 lg:mx-auto lg:grid lg:max-w-336 lg:grid-cols-4 lg:gap-5 lg:overflow-visible lg:px-12 lg:pb-0">
           {POSTERS.map((poster) => (
             <RoomPoster key={poster.id} poster={poster} />
           ))}
@@ -81,7 +81,7 @@ export function Rooms() {
       </Reveal>
 
       <div className={CONTAINER}>
-        <p className={cn(TYPE.meta, f.muted, "mt-6 max-w-[42rem]")}>
+        <p className={cn(TYPE.meta, f.muted, "mt-6 max-w-2xl")}>
           Music and films inside a Duo are a made-up demo catalogue for now, shared between the two
           of you. Nothing is streamed or licensed.
         </p>

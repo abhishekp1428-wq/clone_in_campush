@@ -35,7 +35,7 @@ export function Pill({
         "relative isolate inline-flex items-center gap-1.5 overflow-hidden rounded-full border bg-card font-medium transition-all duration-200 tap",
         PILL_SIZES[size],
         active
-          ? "text-ink border-primary shadow-sm"
+          ? "text-ink border-primary shadow-xs"
           : "text-foreground/70 border-border hover:border-foreground/30 hover:text-foreground",
         className,
       )}

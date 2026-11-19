@@ -52,7 +52,7 @@ export default function Welcome() {
         <p className="font-display mt-1 text-[3.35rem] leading-[1.02] text-paper">
           <Line delay={0.3}>Or your</Line> <Line delay={0.38}>person.</Line>
         </p>
-        <motion.p {...enter(0.34)} className="mt-5 max-w-[19rem] text-[1.2rem] font-medium leading-snug">
+        <motion.p {...enter(0.34)} className="mt-5 max-w-76 text-[1.2rem] font-medium leading-snug">
           The social and dating app for your college, and nobody else's.
         </motion.p>
       </div>
@@ -61,7 +61,7 @@ export default function Welcome() {
         <button
           type="button"
           onClick={() => navigate(ROUTES.signup)}
-          className="group flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-ink text-[1.1rem] font-semibold text-paper outline-none transition-transform active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-primary"
+          className="group flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-ink text-[1.1rem] font-semibold text-paper outline-hidden transition-transform active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-primary"
         >
           Join Campus Crush
           <ArrowRight className="h-5 w-5 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden />
@@ -69,7 +69,7 @@ export default function Welcome() {
         <button
           type="button"
           onClick={() => navigate(ROUTES.login)}
-          className="mt-2 min-h-12 w-full rounded-full text-[1.05rem] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ink"
+          className="mt-2 min-h-12 w-full rounded-full text-[1.05rem] font-medium outline-hidden focus-visible:ring-2 focus-visible:ring-ink"
         >
           Already have an account? <span className="font-bold underline underline-offset-4">Log in</span>
         </button>

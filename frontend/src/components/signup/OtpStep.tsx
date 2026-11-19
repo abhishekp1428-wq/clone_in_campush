@@ -266,7 +266,7 @@ export function OtpStep({ challenge: initialChallenge, onVerified, onChangeEmail
           type="button"
           onClick={onChangeEmail}
           aria-label="Change email"
-          className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-1 text-xs font-semibold text-primary-ink transition hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-1 text-xs font-semibold text-primary-ink transition hover:opacity-80 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
         >
           <PencilLine className="h-3.5 w-3.5" aria-hidden /> Change
         </button>
@@ -292,7 +292,7 @@ export function OtpStep({ challenge: initialChallenge, onVerified, onChangeEmail
             onKeyDown={(e) => handleKeyDown(i, e)}
             onPaste={handlePaste}
             className={cn(
-              "field-paper h-16 min-w-0 flex-1 rounded-[0.8rem] border-2 text-center font-shout text-[2.1rem] outline-none transition-all duration-200",
+              "field-paper h-16 min-w-0 flex-1 rounded-[0.8rem] border-2 text-center font-shout text-[2.1rem] outline-hidden transition-all duration-200",
               (status === "wrong" || status === "failed") && "border-destructive",
               status === "success" && "border-success bg-success/10",
               (status === "expired" || status === "locked") && "opacity-60",
@@ -402,7 +402,7 @@ export function OtpStep({ challenge: initialChallenge, onVerified, onChangeEmail
                       type="button"
                       onClick={() => void resend()}
                       disabled={resending}
-                      className="inline-flex min-h-11 items-center gap-1.5 rounded font-semibold text-primary-ink transition hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-70"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded font-semibold text-primary-ink transition hover:opacity-80 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-70"
                     >
                       {resending && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
                       {resending ? "Sending…" : "Resend code"}

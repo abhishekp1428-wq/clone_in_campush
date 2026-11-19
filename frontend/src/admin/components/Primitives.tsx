@@ -52,7 +52,7 @@ export function Field({
 
 export const inputClass =
   "w-full rounded-xl bg-background px-3 py-2 text-sm ring-1 ring-border " +
-  "outline-none transition focus-visible:ring-2 focus-visible:ring-primary";
+  "outline-hidden transition focus-visible:ring-2 focus-visible:ring-primary";
 
 export function Button({
   children,
@@ -76,7 +76,7 @@ export function Button({
       className={cn(
         "inline-flex items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-sm",
         "font-medium transition disabled:opacity-50",
-        "outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+        "outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
         "focus-visible:ring-offset-background",
         styles,
         className,

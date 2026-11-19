@@ -44,7 +44,7 @@ export function LocalDevCheck({ onFinished }: LocalDevCheckProps) {
         </p>
       )}
       <div className="absolute inset-x-0 bottom-0 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <div className="-rotate-[0.6deg] rounded-[1.1rem] bg-paper px-5 pb-5 pt-4 text-ink card-shadow">
+        <div className="rotate-[-0.6deg] rounded-[1.1rem] bg-paper px-5 pb-5 pt-4 text-ink card-shadow">
           <p className="font-title text-xl leading-tight">Local development check</p>
           <p className="mt-1 text-sm text-muted-foreground">
             The real liveness check runs in staging and production.

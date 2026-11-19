@@ -37,7 +37,7 @@ export default function NotFound() {
           <button
             type="button"
             onClick={() => navigate(onboardingComplete ? ROUTES.campus : ROUTES.root, { replace: true })}
-            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-semibold text-ink transition-[filter] hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-semibold text-ink transition-[filter] hover:brightness-105 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             <Images className="h-4 w-4" aria-hidden />
             {onboardingComplete ? "Back to Campus" : "Go to the start"}
