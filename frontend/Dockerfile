@@ -2,7 +2,8 @@
 # Caddy serves the files directly — deploy/docker-compose.prod.yml runs this
 # image's `publish` stage, copies /app/dist into a volume and exits — and local
 # development uses the Vite dev server. Nothing serves the app from a container.
-FROM node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS build
+# Node 24, the version CI builds and tests with: the two move together.
+FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS build
 WORKDIR /app
 
 # Dependencies first, so editing a component doesn't reinstall them.
