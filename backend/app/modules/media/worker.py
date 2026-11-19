@@ -151,6 +151,9 @@ class MediaProcessor:
         last_sweep = float("-inf")
         while not self._stop.is_set():
             worked = False
+            # Cleared before looking, so a job queued while this one is being
+            # processed wakes the next wait rather than being slept past.
+            self._wake.clear()
             try:
                 worked = await self.process_next()
                 if time.monotonic() - last_sweep >= SWEEP_EVERY_SECONDS:
@@ -162,7 +165,6 @@ class MediaProcessor:
             except Exception:
                 log.exception("media_worker_error")
             if not worked and not self._stop.is_set():
-                self._wake.clear()
                 with suppress(TimeoutError):
                     await asyncio.wait_for(self._wake.wait(), timeout=POLL_SECONDS)
         log.info("media_worker_stopped", worker=self.worker_id)

@@ -11,9 +11,10 @@ from sqlalchemy import select
 from app.core.deps import SessionDep, SettingsDep
 from app.core.errors import PROBLEM_RESPONSES, unauthorized, unprocessable
 from app.core.origin import require_trusted_origin
+from app.core.rate_limit import Limit
 from app.core.schemas import ApiModel
 from app.db.models import Profile, User
-from app.modules.auth.deps import CurrentUserDep
+from app.modules.auth.deps import CurrentUserDep, per_account
 from app.modules.auth.sessions import clear_session_cookie
 from app.modules.colleges.schemas import CollegeSummary
 from app.modules.colleges.service import membership_of
@@ -22,6 +23,9 @@ from app.modules.users import deletion
 from app.modules.users.settings import SettingsOut, SettingsPatch, read_settings, update_settings
 
 router = APIRouter(tags=["me"], responses=PROBLEM_RESPONSES)
+
+# The account and its settings, per student: far more than the app ever asks.
+ACCOUNT_READS = per_account(Limit("account_read", 120, 60), fail_open=True)
 
 
 class MeResponse(ApiModel):
@@ -33,7 +37,12 @@ class MeResponse(ApiModel):
     profile_complete: bool
 
 
-@router.get("/me", response_model=MeResponse, summary="The signed-in account")
+@router.get(
+    "/me",
+    response_model=MeResponse,
+    summary="The signed-in account",
+    dependencies=[ACCOUNT_READS],
+)
 async def me(current: CurrentUserDep, db: SessionDep) -> MeResponse:
     user = await db.get(User, current.id)
     if user is None:
@@ -52,7 +61,12 @@ async def me(current: CurrentUserDep, db: SessionDep) -> MeResponse:
     )
 
 
-@router.get("/me/settings", response_model=SettingsOut, summary="The student's settings (U2)")
+@router.get(
+    "/me/settings",
+    response_model=SettingsOut,
+    summary="The student's settings (U2)",
+    dependencies=[ACCOUNT_READS],
+)
 async def get_settings(current: CurrentUserDep, db: SessionDep) -> SettingsOut:
     return await read_settings(db, current.id)
 
@@ -61,7 +75,10 @@ async def get_settings(current: CurrentUserDep, db: SessionDep) -> SettingsOut:
     "/me/settings",
     response_model=SettingsOut,
     summary="Change some of the student's settings (U2)",
-    dependencies=[Depends(require_trusted_origin)],
+    dependencies=[
+        Depends(require_trusted_origin),
+        per_account(Limit("account_settings", 60, 60)),
+    ],
 )
 async def patch_settings(
     body: SettingsPatch, current: CurrentUserDep, db: SessionDep

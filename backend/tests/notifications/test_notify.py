@@ -15,12 +15,16 @@ from sqlalchemy import select
 
 from app.db.enums import NotificationKind
 from app.db.models import Notification
+from app.modules.notifications.service import announce_arrival
 from tests.auth.conftest import AuthHarness
 from tests.discovery.conftest import act_as, make_student, set_preferences
 from tests.likes.conftest import liked
 
 
 async def _mine(auth: AuthHarness, kind: str | None = None) -> list[dict[str, Any]]:
+    # "Someone new on campus" is written from the outbox after a sign-up
+    # commits (A2), so whatever is queued is delivered before reading.
+    await auth.app.state.outbox.drain()
     response = await auth.client.get("/v1/notifications")
     assert response.status_code == 200, response.text
     items: list[dict[str, Any]] = response.json()["items"]
@@ -85,6 +89,38 @@ async def test_someone_new_on_campus_is_news_once_a_day(auth: AuthHarness) -> No
     act_as(auth, resident)
     [note] = [n for n in await _mine(auth) if n["kind"] == "campus"]
     assert (note["title"], note["collapsedCount"]) == ("2 new people on campus today", 2)
+
+
+async def test_signing_up_writes_no_notices_inside_its_own_transaction(
+    auth: AuthHarness,
+) -> None:
+    """A2: every sign-up wrote a row for everyone on the campus in its own
+    transaction, and two at once deadlocked. Now the sign-up only queues the
+    news; the notices are written after it commits."""
+    resident = await make_student(auth)
+    await auth.app.state.outbox.drain()
+    await make_student(auth)
+    waiting = await auth.db.scalar(
+        select(Notification.id).where(
+            Notification.user_id == resident.user_id, Notification.kind == NotificationKind.CAMPUS
+        )
+    )
+    assert waiting is None  # nothing yet: the event is queued, not delivered
+    act_as(auth, resident)
+    [note] = await _mine(auth, "campus")  # delivered now
+    assert note["collapsedCount"] == 1
+
+
+async def test_an_arrival_delivered_twice_is_counted_once(auth: AuthHarness) -> None:
+    """The outbox delivers at least once; a second delivery changes nothing."""
+    resident = await make_student(auth)
+    newcomer = await make_student(auth)
+    await auth.app.state.outbox.drain()
+    async with auth.app.state.db.session() as db:
+        assert await announce_arrival(db, newcomer.user_id) == 0
+    act_as(auth, resident)
+    [note] = await _mine(auth, "campus")
+    assert (note["title"], note["collapsedCount"]) == ("Someone new on campus", 1)
 
 
 async def test_new_people_follow_show_me_and_the_switch(auth: AuthHarness) -> None:

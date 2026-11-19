@@ -598,7 +598,7 @@ curl -s -o /dev/null -w '%{http_code}\n' "https://$SITE/discover"   # 200
 
 # The API behind the same origin
 curl -s "https://$SITE/health/ready"
-# {"status":"ready","checks":{"database":"ok","redis":"ok"}}
+# {"status":"ready","checks":{"database":"ok","redis":"ok","realtime":"ok"}}
 
 # http must redirect to https
 curl -sI "http://$SITE/" | head -1
@@ -661,7 +661,51 @@ For an offsite copy, create a second, separate S3 bucket, add
 `s3:PutObject` on it. A backup on the same disk as the database does not
 survive the disk.
 
-**Rehearse the restore now, while there is nothing to lose:**
+**Encrypt what leaves the server.** On your own computer (not the server):
+
+```bash
+gpg --quick-generate-key "Campus Crush backups" default default never
+gpg --armor --export "Campus Crush backups" > backup-key.asc
+scp backup-key.asc ubuntu@campuscrush.cc:/opt/campus-crush/deploy/
+```
+
+then `BACKUP_ENCRYPT_TO=backup-key.asc` in `deploy/.env`. The bucket now holds
+only `.sql.gz.gpg` files that the private key, which never touches the server,
+can open (`gpg --decrypt <file>.gpg > <file>`). Keep that key and its passphrase
+in a password manager: without it the offsite copies are unreadable to you too.
+
+Three things only the AWS console can do, each worth doing once:
+
+- **A backup-only IAM user**: `s3:PutObject` on `<bucket>/postgres/*` and nothing
+  else; its keys go in `BACKUP_ACCESS_KEY_ID` / `BACKUP_SECRET_ACCESS_KEY`. The
+  API's own keys then never touch the backups.
+- **A lifecycle rule** on the backup bucket that deletes objects after, say, 35
+  days, so a deleted account doesn't live on in the bucket for ever (the privacy
+  page should then say how long backups are kept).
+- **Versioning on the media bucket**, so a photo deleted by mistake (or by an
+  attacker with the API's keys) can be brought back for as long as the rule
+  you set keeps old versions. Photos are not in the database dump.
+
+**Prove a backup restores, without touching the live database:**
+
+```bash
+bash /opt/campus-crush/deploy/restore-check.sh   # the newest dump
+```
+
+It restores into a throwaway PostgreSQL with no network, checks the tables and
+the migration, prints a few counts and removes it. Run it after any change to
+`backup.sh`, and monthly.
+
+**Be told when something needs you.** `deploy/watchdog.sh` checks, every five
+minutes, that the site answers ready from outside, that no service is down or
+unhealthy, the disk, Valkey's memory and last night's backup, and emails
+`ALERT_EMAIL` (set it in `deploy/.env`) through SES:
+
+```cron
+*/5 * * * * bash /opt/campus-crush/deploy/watchdog.sh >> /var/log/campus-crush-watchdog.log 2>&1
+```
+
+The real restore, when you need one (this replaces the live data):
 
 ```bash
 cd /opt/campus-crush/deploy
@@ -852,9 +896,17 @@ So prove it first, then enforce it:
 
 1. On a phone with the app installed, sign up as a new student (the live check
    and a photo upload), and buy a plan once live keys are in.
-2. With the phone connected by USB, open `chrome://inspect` on a computer and
-   read that WebView's console. Every line beginning *"[Report Only] Refused
-   to…"* names something the policy would have blocked.
+2. Read what the policy would have blocked. Browsers report each violation to
+   the API, which logs one line per report (the directive, what was blocked,
+   which page; never a full URL):
+
+   ```bash
+   docker compose -f docker-compose.prod.yml logs api --since 168h | grep csp_violation
+   ```
+
+   With the phone connected by USB, `chrome://inspect` on a computer shows the
+   same in that WebView's console, as lines beginning *"[Report Only] Refused
+   to…"*.
 3. Add whatever it names to the matching directive, or decide it isn't needed.
 4. When a full sign-up and a payment produce no such line, rename the header to
    `Content-Security-Policy` and restart Caddy.

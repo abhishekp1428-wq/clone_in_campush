@@ -1,6 +1,7 @@
 import { CloudOff, Loader2 } from "lucide-react";
 import { Navigate, Outlet } from "react-router-dom";
 import { EmptyState } from "@/components/ui/Feedback";
+import { UNREACHABLE_MESSAGE } from "@/services/api";
 import { useApp } from "@/state/useApp";
 import { ROUTES } from "./routes";
 
@@ -25,7 +26,13 @@ export function RequireSession() {
           <EmptyState
             icon={CloudOff}
             title="Can't reach Campus Crush."
-            body={session.message}
+            // The title already says it can't be reached; saying so again
+            // underneath read as a stutter (C5).
+            body={
+              session.message === UNREACHABLE_MESSAGE
+                ? "It may be your connection, or us for a moment."
+                : session.message
+            }
             action={
               <button
                 type="button"

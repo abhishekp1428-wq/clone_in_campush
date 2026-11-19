@@ -19,7 +19,13 @@ def new_email() -> str:
 
 
 async def verified_student(harness: AuthHarness, email: str | None = None) -> dict[str, Any]:
-    """Signs a new student in and passes the (local) live check through the API."""
+    """Signs a new student in and passes the (local) live check through the API.
+
+    In a fresh browser: signing in over another student's cookie ends that
+    student's session, so a test keeping someone else's cookies to act as them
+    later must not have this sign in on top of them.
+    """
+    harness.client.cookies.clear()
     signed_in = await harness.sign_in(email or new_email())
     session = (await harness.client.post("/v1/verification/liveness/sessions")).json()
     decision = (

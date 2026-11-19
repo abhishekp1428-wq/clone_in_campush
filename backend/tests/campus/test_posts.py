@@ -7,8 +7,8 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select, update
 
-from app.db.enums import CaseStatus, MediaStatus
-from app.db.models import CampusPost, MediaAsset, ModerationCase
+from app.db.enums import CaseStatus, MediaStatus, ReportReason, ReportStatus, ReportSubject
+from app.db.models import CampusPost, MediaAsset, ModerationCase, Report
 from app.modules.campus.service import POST_LIFETIME, expire_posts
 from tests.auth.conftest import AuthHarness
 from tests.campus.conftest import (
@@ -265,3 +265,38 @@ async def test_the_feed_pages_newest_first(auth: AuthHarness) -> None:
 
     broken = await auth.client.get("/v1/campus/feed", params={"cursor": "not-a-cursor"})
     assert broken.status_code == 400
+
+
+async def test_reports_from_someone_whose_reports_keep_being_dismissed_dont_hide_posts(
+    auth: AuthHarness,
+) -> None:
+    """SEC-031: any three reports hid any post, so three friends could silence
+    anyone. A report still reaches the moderators either way; it just doesn't
+    hide anything while its reporter's recent reports keep proving baseless."""
+    await make_student(auth)
+    post = await post_photo(auth)
+    serial, second, third, fourth = [await make_student(auth) for _ in range(4)]
+    bystander = await make_student(auth)
+    for _ in range(2):
+        auth.db.add(
+            Report(
+                reporter_id=serial.user_id,
+                subject_type=ReportSubject.PROFILE,
+                subject_id=uuid.uuid4(),
+                subject_user_id=bystander.user_id,
+                reason=ReportReason.HARASSMENT,
+                status=ReportStatus.DISMISSED,
+            )
+        )
+    await auth.db.commit()
+
+    for reporter in (serial, second, third):
+        act_as(auth, reporter)
+        assert (await report_post(auth, post["id"])).status_code == 204
+    act_as(auth, bystander)
+    assert await feed_ids(auth) == [post["id"]]  # two reports count, not three
+
+    act_as(auth, fourth)
+    assert (await report_post(auth, post["id"])).status_code == 204
+    act_as(auth, bystander)
+    assert await feed_ids(auth) == []

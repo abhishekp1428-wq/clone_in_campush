@@ -41,7 +41,7 @@ from app.core.errors import AppError
 from app.core.logging import get_logger
 from app.db.enums import MatchStatus, MediaKind
 from app.db.models import Match
-from app.modules.auth.sessions import resolve_session, session_is_live
+from app.modules.auth.sessions import refresh_session, resolve_session, session_is_live
 from app.modules.colleges.service import membership_of
 from app.modules.duos.service import member_duo
 from app.modules.realtime.hub import Connection, RealtimeHub, to_duo
@@ -109,6 +109,8 @@ async def _authenticate(app: FastAPI, websocket: WebSocket) -> _Student | int:
         resolved = await resolve_session(db, token, settings)
         if resolved is None:
             return CLOSE_UNAUTHORIZED
+        if resolved.due_refresh:
+            await refresh_session(app.state.db, resolved, settings)
         found = await membership_of(db, resolved.user.id)
         if found is None or not found[1].is_active or resolved.user.human_verified_at is None:
             return CLOSE_FORBIDDEN
@@ -135,10 +137,14 @@ async def realtime(websocket: WebSocket) -> None:
         await websocket.close(code=student)
         return
     hub: RealtimeHub = app.state.realtime
-    if hub.count(student.user_id) >= MAX_CONNECTIONS_PER_USER:
+    connection = Connection(user_id=student.user_id, session_id=student.session_id)
+    # ``ready`` is queued before the connection can receive anything, so it is
+    # always the first frame: an event published in the gap used to arrive
+    # ahead of it (RT-004).
+    connection.send(event("ready"))
+    if not hub.try_add(connection, MAX_CONNECTIONS_PER_USER):
         await websocket.close(code=CLOSE_TOO_MANY_CONNECTIONS)
         return
-    connection = Connection(user_id=student.user_id, session_id=student.session_id)
     await _Session(app, websocket, connection).run()
 
 
@@ -150,19 +156,19 @@ class _Session:
         self.hub: RealtimeHub = app.state.realtime
         self.redis = app.state.redis.client
         self.presence = PresenceStore(self.redis)
-        self._recent: deque[float] = deque()
+        # Shared with the student's other sockets on this instance.
+        self._recent: deque[float] = self.hub.frames_of(connection.user_id)
         self._typed: dict[uuid.UUID, float] = {}
 
     # --- the connection's life -------------------------------------------------------------------
 
     async def run(self) -> None:
+        """Serves a connection already in the hub, with ``ready`` queued."""
         conn = self.connection
-        self.hub.add(conn)
         tasks: list[asyncio.Task[None]] = []
         try:
             with suppress(Exception):
                 await self._store_presence()
-            conn.send(event("ready"))
             with suppress(Exception):
                 await self._announce()
             sender = asyncio.create_task(self._send())
@@ -458,7 +464,7 @@ class _Session:
     async def _revalidate(self) -> None:
         conn = self.connection
         async with self.app.state.db.session() as db:
-            live = await session_is_live(db, conn.session_id)
+            live = await session_is_live(db, conn.session_id, self.app.state.settings)
         if not live:
             conn.send(event("session:revoked"))
             conn.close(CLOSE_UNAUTHORIZED)

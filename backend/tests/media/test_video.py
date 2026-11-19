@@ -71,6 +71,47 @@ def test_something_that_is_not_a_video_is_refused(tmp_path: Path) -> None:
     assert refused.value.reason == "video_unreadable"
 
 
+@pytest.mark.parametrize(
+    "playlist",
+    [
+        "#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:0\n#EXTINF:10.0,\nfile:///etc/passwd\n#EXT-X-ENDLIST\n",
+        "ffconcat version 1.0\nfile '/etc/passwd'\n",
+    ],
+)
+def test_a_playlist_named_like_a_video_never_reaches_ffmpeg(
+    tmp_path: Path, playlist: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """SEC-041: ffmpeg reads a playlist from its content, not its name, and a
+    playlist names other files. It is refused before ffmpeg is ever started."""
+
+    async def ffmpeg_must_not_run(*_args: str) -> tuple[int, bytes, bytes]:
+        raise AssertionError("ffprobe was started on a playlist")
+
+    monkeypatch.setattr(video, "_run", ffmpeg_must_not_run)
+    upload = tmp_path / "clip.mp4"
+    upload.write_text(playlist)
+    with pytest.raises(video.VideoError) as refused:
+        asyncio.run(video.probe(upload))
+    assert refused.value.reason == "video_unreadable"
+
+
+def test_ffmpeg_is_told_what_kind_of_file_it_is_reading() -> None:
+    """Only the mov demuxer, only local files, and no references outside the file."""
+    safe = list(video._SAFE_INPUT)
+    assert safe[safe.index("-f") + 1] == "mov"
+    assert safe[safe.index("-protocol_whitelist") + 1] == "file"
+    assert safe[safe.index("-enable_drefs") + 1] == "0"
+
+
+def test_ffmpeg_inherits_none_of_the_apis_secrets(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql://secret")
+    monkeypatch.setenv("MEDIA_SECRET_ACCESS_KEY", "secret")
+    environment = video._environment()
+    assert "DATABASE_URL" not in environment
+    assert "MEDIA_SECRET_ACCESS_KEY" not in environment
+    assert "PATH" in environment
+
+
 @needs_ffmpeg
 def test_too_long_is_refused_before_anything_is_encoded(tmp_path: Path) -> None:
     long_one = _make(tmp_path / "long.mp4", seconds=video.MAX_SECONDS + 15, audio=False)

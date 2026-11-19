@@ -16,7 +16,10 @@ Intent and distance are never filters. Nobody's own answers hide them from
 anyone (BR-40).
 
 **Order** is the hidden sum of shared-signal weights, plus three boosts, then a
-per-viewer stable shuffle (BR-37). The boosts put the people most likely to
+per-viewer stable shuffle (BR-37), all computed by PostgreSQL: the deck is
+ranked and paged in one query, and only the page's own cards are scored again
+in Python to say what they share. (Scoring every classmate in Python on every
+page was most of the API's time under load, A3.) The boosts put the people most likely to
 lead somewhere first: someone who already liked the viewer (liking back is a
 match, and free), someone who opened the app lately, and someone new (their
 first likes are what make them stay). The order and the scores never leave the
@@ -42,8 +45,23 @@ from typing import Any, cast
 
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
-from sqlalchemy import ColumnElement, and_, delete, exists, func, or_, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import (
+    BigInteger,
+    ColumnElement,
+    String,
+    and_,
+    case,
+    delete,
+    exists,
+    func,
+    literal,
+    or_,
+    select,
+    tuple_,
+)
+from sqlalchemy import cast as sql_cast
+from sqlalchemy.dialects.postgresql import BIT, insert
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -82,6 +100,7 @@ from app.db.models import (
     User,
     UserSettings,
 )
+from app.modules.discovery import shared_context as sc
 from app.modules.discovery.schemas import (
     DiscoveryCard,
     DiscoveryFilters,
@@ -90,7 +109,7 @@ from app.modules.discovery.schemas import (
     PublicSignalKind,
     SharedSignalOut,
 )
-from app.modules.discovery.shared_context import Signal, Traits, relevance, shared_signals
+from app.modules.discovery.shared_context import Signal, Traits, shared_signals
 from app.modules.duos import lifecycle
 from app.modules.media.service import MediaUrls, profile_photos_for
 from app.modules.moderation.policy import account_usable, not_blocked_between
@@ -103,7 +122,6 @@ from app.modules.profiles.catalog import (
 from app.modules.profiles.service import load_bundles
 from app.modules.profiles.views import public_response
 
-MAX_CANDIDATES = 5000  # one campus; the ranking is computed per request
 # The boosts, in the same doubled units as the score (shared-signal weights run
 # 2.5 to 6.5 each). Large enough to lift someone past a signal or two, not to
 # bury someone the viewer has a lot in common with.
@@ -233,11 +251,16 @@ def _visible(viewer_id: uuid.UUID, college_id: uuid.UUID) -> list[ColumnElement[
 
 
 def _matched(viewer_id: uuid.UUID) -> ColumnElement[bool]:
+    """A match that keeps the pair out of the deck: one that is open, or one that
+    ended by unmatching or a ban. One a block ended doesn't: unblocking brings
+    someone back as someone new (BR-31), and while the block stands
+    ``not_blocked_between`` keeps them apart anyway."""
     return exists().where(
         or_(
             and_(Match.user_low_id == viewer_id, Match.user_high_id == Profile.user_id),
             and_(Match.user_low_id == Profile.user_id, Match.user_high_id == viewer_id),
-        )
+        ),
+        or_(Match.end_reason.is_(None), Match.end_reason != MatchEndReason.BLOCKED),
     )
 
 
@@ -359,8 +382,18 @@ class Ranked:
 
 
 def _tiebreak(viewer_id: uuid.UUID, public_id: uuid.UUID) -> int:
+    """The per-viewer shuffle: the first 8 bytes of a hash, read as a signed
+    64-bit number, which is what PostgreSQL computes in ``_sql_tiebreak``."""
     digest = hashlib.sha256(f"{viewer_id}:{public_id}".encode()).digest()
-    return int.from_bytes(digest[:8], "big")
+    return int.from_bytes(digest[:8], "big", signed=True)
+
+
+def _sql_tiebreak(viewer_id: uuid.UUID) -> ColumnElement[int]:
+    digest = func.sha256(
+        func.convert_to(literal(f"{viewer_id}:") + sql_cast(Profile.public_id, String), "UTF8")
+    )
+    first_8_bytes = func.substr(func.encode(digest, "hex"), 1, 16)
+    return sql_cast(sql_cast(literal("x") + first_8_bytes, BIT(64)), BigInteger)
 
 
 def _fingerprint(preferences: DiscoveryPreferences) -> str:
@@ -368,10 +401,16 @@ def _fingerprint(preferences: DiscoveryPreferences) -> str:
     return hashlib.sha256(canonical.encode()).hexdigest()[:16]
 
 
+# Bumped when the sort key changes meaning, so a cursor from before is refused
+# (the app starts the list again) rather than read as a position it isn't.
+CURSOR_VERSION = 2
+_INT64 = range(-(2**63), 2**63)
+
+
 def encode_cursor(
     cipher: FieldCipher, viewer: Viewer, key: tuple[int, int, str], fingerprint: str
 ) -> str:
-    payload = json.dumps({"k": list(key), "f": fingerprint})
+    payload = json.dumps({"k": list(key), "f": fingerprint, "v": CURSOR_VERSION})
     token = cipher.encrypt(payload, purpose=CURSOR_PURPOSE, owner=str(viewer.user_id))
     return base64.urlsafe_b64encode(token).decode().rstrip("=")
 
@@ -388,49 +427,170 @@ def decode_cursor(
             cipher.decrypt(token, purpose=CURSOR_PURPOSE, owner=str(viewer.user_id))
         )
         score, tiebreak, public_id = payload["k"]
-        if payload["f"] != fingerprint:
+        if payload["f"] != fingerprint or payload.get("v") != CURSOR_VERSION:
             raise invalid
-        return int(score), int(tiebreak), str(public_id)
+        if int(score) not in _INT64 or int(tiebreak) not in _INT64:
+            raise invalid
+        return int(score), int(tiebreak), str(uuid.UUID(str(public_id)))
     except (ValueError, KeyError, TypeError, DecryptionError, json.JSONDecodeError) as exc:
         raise invalid from exc
 
 
-def _boost(row: Any, liked_you: bool, now: datetime, asked_for: uuid.UUID | None = None) -> int:
-    boost = ASKED_FOR_BOOST if asked_for is not None and row.user_id == asked_for else 0
-    boost += LIKED_YOU_BOOST if liked_you else 0
-    if row.last_active_at is not None:
-        for within, points in ACTIVE_BOOST:
-            if now - row.last_active_at <= within:
-                boost += points
-                break
-    if row.onboarding_completed_at is not None and now - row.onboarding_completed_at <= NEW_FOR:
-        boost += NEW_BOOST
-    return boost
+def _counted(count: ColumnElement[int], first: int, each_more: int) -> ColumnElement[int]:
+    """A doubled weight for ``count`` shared values: ``first``, plus ``each_more``
+    for every one after it (``shared_context._counted``)."""
+    return case((count > 0, first + each_more * (count - 1)), else_=0)
 
 
-async def _ranked(
+_SHARED_COUNTS = (
+    ("interests", SelectionCategory.INTEREST),
+    ("vibes", SelectionCategory.VIBE),
+    ("rhythms", SelectionCategory.RHYTHM),
+    ("hangouts", SelectionCategory.HANGOUT),
+)
+
+
+def _sql_score(
+    viewer: Viewer, now: datetime, asked_for: uuid.UUID | None
+) -> tuple[ColumnElement[int], Any | None]:
+    """The deck's score as SQL: the doubled shared-signal weights
+    (``shared_context``), plus the boosts. Returns the score and the
+    shared-selection counts it reads, to be outer-joined on the profile."""
+    traits = viewer.traits
+    mine = [
+        (category, value)
+        for category, values in (
+            (SelectionCategory.INTEREST, traits.interests),
+            (SelectionCategory.VIBE, traits.vibes),
+            (SelectionCategory.RHYTHM, traits.campus_rhythm),
+            (SelectionCategory.HANGOUT, traits.first_hangout),
+        )
+        for value in values
+    ]
+    parts: list[ColumnElement[int]] = []
+    shared = None
+    if mine:
+        shared = (
+            select(
+                ProfileSelection.user_id.label("user_id"),
+                *(
+                    func.count().filter(ProfileSelection.category == category).label(name)
+                    for name, category in _SHARED_COUNTS
+                ),
+            )
+            .where(tuple_(ProfileSelection.category, ProfileSelection.value).in_(mine))
+            .group_by(ProfileSelection.user_id)
+            .subquery("shared")
+        )
+        hangouts = func.coalesce(shared.c.hangouts, 0)
+        interests = func.coalesce(shared.c.interests, 0)
+        rhythms = func.coalesce(shared.c.rhythms, 0)
+        vibes = func.coalesce(shared.c.vibes, 0)
+        one, two, three = sc.INTERESTS_BY_COUNT
+        parts += [
+            _counted(hangouts, sc.HANGOUT_FIRST, sc.HANGOUT_EACH_MORE),
+            case((interests >= 3, three), (interests == 2, two), (interests == 1, one), else_=0),
+            _counted(rhythms, sc.RHYTHM_FIRST, sc.RHYTHM_EACH_MORE),
+            _counted(vibes, sc.VIBE_FIRST, sc.VIBE_EACH_MORE),
+        ]
+    if traits.intent_id is not None:
+        open_ended = traits.intent_id in sc.OPEN_ENDED_INTENTS
+        weight = sc.INTENT_OPEN_ENDED if open_ended else sc.INTENT_SPECIFIC
+        parts.append(case((Profile.intent_id == traits.intent_id, weight), else_=0))
+    if traits.program and traits.program != "Other":
+        parts.append(case((Profile.program == traits.program, sc.SAME_PROGRAM), else_=0))
+    if traits.year:
+        parts.append(case((Profile.year == traits.year, sc.SAME_YEAR), else_=0))
+
+    # The boosts, in the same doubled units.
+    liked_you = exists().where(
+        Like.from_user_id == Profile.user_id, Like.to_user_id == viewer.user_id
+    )
+    parts.append(case((liked_you, LIKED_YOU_BOOST), else_=0))
+    (recently, recent_points), (lately, late_points) = ACTIVE_BOOST
+    parts.append(
+        case(
+            (User.last_active_at >= now - recently, recent_points),
+            (User.last_active_at >= now - lately, late_points),
+            else_=0,
+        )
+    )
+    parts.append(case((Profile.onboarding_completed_at >= now - NEW_FOR, NEW_BOOST), else_=0))
+    if asked_for is not None:
+        parts.append(case((Profile.user_id == asked_for, ASKED_FOR_BOOST), else_=0))
+
+    score: ColumnElement[int] = literal(0)
+    for part in parts:
+        score = score + part
+    return score, shared
+
+
+@dataclass(frozen=True)
+class _Row:
+    """What ``traits_of`` reads of a candidate."""
+
+    user_id: uuid.UUID
+    program: str
+    year: str
+    intent_id: str | None
+
+
+async def _ranked_page(
     db: AsyncSession,
     viewer: Viewer,
     conditions: Sequence[ColumnElement[bool]],
+    *,
+    after: tuple[int, int, str] | None,
+    limit: int,
     asked_for: uuid.UUID | None = None,
-) -> list[Ranked]:
-    rows = (await db.execute(_candidates(*conditions).limit(MAX_CANDIDATES))).all()
-    traits = await traits_of(db, rows)
-    liked_you = set(
-        (await db.scalars(select(Like.from_user_id).where(Like.to_user_id == viewer.user_id))).all()
+) -> tuple[list[Ranked], bool]:
+    """One page of the deck after ``after``, ranked by the database, and
+    whether there is more after it."""
+    score, shared = _sql_score(viewer, datetime.now(UTC), asked_for)
+    query = _profiles(
+        (
+            Profile.user_id.label("user_id"),
+            Profile.public_id.label("public_id"),
+            Profile.program.label("program"),
+            Profile.year.label("year"),
+            Profile.intent_id.label("intent_id"),
+            (-score).label("rank"),
+            _sql_tiebreak(viewer.user_id).label("tiebreak"),
+        ),
+        *conditions,
     )
-    now = datetime.now(UTC)
-    ranked: list[Ranked] = []
-    for row in rows:
-        signals = shared_signals(viewer.traits, traits[row.user_id])
-        # Weights are multiples of 0.5: doubled, the score is an exact integer.
-        score = round(relevance(signals) * 2) + _boost(
-            row, row.user_id in liked_you, now, asked_for
+    if shared is not None:
+        query = query.outerjoin(shared, shared.c.user_id == Profile.user_id)
+    deck = query.subquery("deck")
+    page = select(deck).order_by(deck.c.rank, deck.c.tiebreak, deck.c.public_id)
+    if after is not None:
+        page = page.where(
+            tuple_(deck.c.rank, deck.c.tiebreak, deck.c.public_id)
+            # Typed: the driver casts each value to its type, and a bare
+            # literal() of the 64-bit tiebreak would be cast to INTEGER.
+            > tuple_(
+                literal(after[0], BigInteger),
+                literal(after[1], BigInteger),
+                literal(uuid.UUID(after[2]), PG_UUID(as_uuid=True)),
+            )
         )
-        key = (-score, _tiebreak(viewer.user_id, row.public_id), str(row.public_id))
-        ranked.append(Ranked(row.user_id, row.public_id, signals, key))
-    ranked.sort(key=lambda item: item.key)
-    return ranked
+    rows = (await db.execute(page.limit(limit + 1))).all()
+    more = len(rows) > limit
+    rows = rows[:limit]
+    # What they share, worded, for this page only.
+    traits = await traits_of(
+        db, [_Row(row.user_id, row.program, row.year, row.intent_id) for row in rows]
+    )
+    ranked = [
+        Ranked(
+            row.user_id,
+            row.public_id,
+            shared_signals(viewer.traits, traits[row.user_id]),
+            (int(row.rank), int(row.tiebreak), str(row.public_id)),
+        )
+        for row in rows
+    ]
+    return ranked, more
 
 
 # Branch and year help order the deck, but they never leave the server: on one
@@ -499,12 +659,15 @@ async def feed(
     # Someone the student asked to see again is ranked first, not spliced in
     # afterwards: the cursor is the sort key, so a card inserted out of order
     # would come round a second time on the next page.
-    ranked = await _ranked(db, viewer, conditions, await asked_for(redis, viewer.user_id))
-    remaining = [item for item in ranked if after is None or item.key > after]
-    page = remaining[:limit]
-    next_cursor = (
-        encode_cursor(cipher, viewer, page[-1].key, fingerprint) if len(remaining) > limit else None
+    page, more = await _ranked_page(
+        db,
+        viewer,
+        conditions,
+        after=after,
+        limit=limit,
+        asked_for=await asked_for(redis, viewer.user_id),
     )
+    next_cursor = encode_cursor(cipher, viewer, page[-1].key, fingerprint) if more else None
     items = await cards(db, urls, viewer.college, [(i.user_id, i.signals) for i in page])
     empty_reason: EmptyReason | None = None
     if not items and after is None:
@@ -724,20 +887,25 @@ async def ask_to_see_again(
     first place.
     """
     other_id = await visible_account(db, viewer.user_id, viewer.college.id, public_id)
-    pair = await db.scalar(
-        select(Match.status).where(
-            or_(
-                and_(Match.user_low_id == viewer.user_id, Match.user_high_id == other_id),
-                and_(Match.user_low_id == other_id, Match.user_high_id == viewer.user_id),
+    pair = (
+        await db.execute(
+            select(Match.status, Match.end_reason).where(
+                or_(
+                    and_(Match.user_low_id == viewer.user_id, Match.user_high_id == other_id),
+                    and_(Match.user_low_id == other_id, Match.user_high_id == viewer.user_id),
+                )
             )
         )
-    )
-    if pair is MatchStatus.ACTIVE:
+    ).first()
+    if pair is not None and pair.status is MatchStatus.ACTIVE:
         raise conflict("already_matched", "You're already matched. Open the chat instead.")
-    if pair is not None:
+    if pair is not None and pair.end_reason is not MatchEndReason.BLOCKED:
         # An ended match keeps them out of the deck whatever happens here, so
-        # say that rather than appear to work and change nothing.
-        raise conflict("match_ended", "You two unmatched, so they don't come back to Discover.")
+        # say that rather than appear to work and change nothing. Said without
+        # saying how it ended: "you two unmatched" is wrong after a ban.
+        raise conflict(
+            "match_ended", "Your Duo with them ended, so they don't come back to Discover."
+        )
     if await db.scalar(
         select(exists().where(Like.from_user_id == viewer.user_id, Like.to_user_id == other_id))
     ):

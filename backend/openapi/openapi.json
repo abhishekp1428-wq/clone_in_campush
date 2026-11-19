@@ -67,6 +67,7 @@
       },
       "AdminLoginOut": {
         "additionalProperties": false,
+        "description": "The session itself travels only as the HttpOnly cookie: a token in the\nbody would be readable by any script on the page, and the console never\nneeds it.",
         "properties": {
           "email": {
             "title": "Email",
@@ -79,14 +80,9 @@
           },
           "role": {
             "$ref": "#/components/schemas/AdminRole"
-          },
-          "token": {
-            "title": "Token",
-            "type": "string"
           }
         },
         "required": [
-          "token",
           "email",
           "role",
           "expiresAt"
@@ -5873,6 +5869,11 @@
       "RevokeEntitlementIn": {
         "additionalProperties": false,
         "properties": {
+          "includePaid": {
+            "default": false,
+            "title": "Includepaid",
+            "type": "boolean"
+          },
           "reason": {
             "maxLength": 500,
             "minLength": 3,
@@ -6200,6 +6201,11 @@
         "additionalProperties": false,
         "properties": {
           "appearance": {
+            "enum": [
+              "system",
+              "light",
+              "dark"
+            ],
             "title": "Appearance",
             "type": "string"
           },
@@ -6261,6 +6267,11 @@
           "appearance": {
             "anyOf": [
               {
+                "enum": [
+                  "system",
+                  "light",
+                  "dark"
+                ],
                 "type": "string"
               },
               {
@@ -7624,22 +7635,6 @@
             }
           },
           {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
             "in": "cookie",
             "name": "cc_admin_session",
             "required": false,
@@ -7890,22 +7885,6 @@
         "operationId": "admin_logout_v1_admin_auth_logout_post",
         "parameters": [
           {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
             "in": "cookie",
             "name": "cc_admin_session",
             "required": false,
@@ -8070,22 +8049,6 @@
             }
           },
           {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
             "in": "cookie",
             "name": "cc_admin_session",
             "required": false,
@@ -8227,22 +8190,6 @@
             }
           },
           {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
             "in": "cookie",
             "name": "cc_admin_session",
             "required": false,
@@ -8380,22 +8327,6 @@
             }
           },
           {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
             "in": "cookie",
             "name": "cc_admin_session",
             "required": false,
@@ -8525,22 +8456,6 @@
       "post": {
         "operationId": "remove_content_v1_admin_content_remove_post",
         "parameters": [
-          {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
           {
             "in": "cookie",
             "name": "cc_admin_session",
@@ -8672,22 +8587,6 @@
         "operationId": "grant_entitlement_v1_admin_entitlements_grant_post",
         "parameters": [
           {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
             "in": "cookie",
             "name": "cc_admin_session",
             "required": false,
@@ -8817,22 +8716,6 @@
       "post": {
         "operationId": "revoke_entitlement_v1_admin_entitlements_revoke_post",
         "parameters": [
-          {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
           {
             "in": "cookie",
             "name": "cc_admin_session",
@@ -8973,22 +8856,6 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
-            }
-          },
-          {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
             }
           },
           {
@@ -9133,22 +9000,6 @@
             }
           },
           {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
             "in": "cookie",
             "name": "cc_admin_session",
             "required": false,
@@ -9278,22 +9129,6 @@
       "get": {
         "operationId": "admin_me_v1_admin_me_get",
         "parameters": [
-          {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
           {
             "in": "cookie",
             "name": "cc_admin_session",
@@ -9432,22 +9267,6 @@
             }
           },
           {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          },
-          {
             "in": "cookie",
             "name": "cc_admin_session",
             "required": false,
@@ -9582,22 +9401,6 @@
               "format": "uuid",
               "title": "User Id",
               "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "authorization",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
             }
           },
           {

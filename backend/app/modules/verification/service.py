@@ -138,24 +138,33 @@ async def decide(
     # liveness pass the provider never gave, and it would attach to whoever
     # asked. Local development gets a real decision through the `local_dev`
     # provider, which walks this same path and writes the same rows.
-    session = await db.scalar(
-        select(LivenessSession)
-        .where(LivenessSession.id == session_id, LivenessSession.user_id == user_id)
-        .with_for_update()
-    )
+    mine = (LivenessSession.id == session_id, LivenessSession.user_id == user_id)
+    session = await db.scalar(select(LivenessSession).where(*mine))
     if session is None or session.provider != provider.kind:
         raise not_found("liveness_session_not_found", "That verification session doesn't exist.")
-    user = await db.get(User, user_id, with_for_update=True)
+    user = await db.get(User, user_id)
     if user is None:
         raise not_found("user_not_found", "Account not found.")
-
     if session.status is not LivenessStatus.CREATED:  # already decided: replay the decision
         return Decision(session.status, session.failure_reason, user.human_verified_at is not None)
 
+    # The provider is asked with no transaction open: holding the student's and
+    # the session's row locks across a network call to AWS kept them, and a
+    # pooled connection, for as long as AWS took to answer.
+    provider_session_id = session.provider_session_id
+    await db.rollback()
     try:
-        result = await provider.get_result(session.provider_session_id)
+        result = await provider.get_result(provider_session_id)
     except LivenessProviderError as exc:
         raise liveness_unavailable() from exc
+
+    session = await db.scalar(select(LivenessSession).where(*mine).with_for_update())
+    user = await db.get(User, user_id, with_for_update=True, populate_existing=True)
+    if session is None or user is None:
+        raise not_found("liveness_session_not_found", "That verification session doesn't exist.")
+    if session.status is not LivenessStatus.CREATED:
+        # Decided by another request while the provider was asked.
+        return Decision(session.status, session.failure_reason, user.human_verified_at is not None)
 
     now = datetime.now(UTC)
     if result.status in (ProviderStatus.CREATED, ProviderStatus.IN_PROGRESS):

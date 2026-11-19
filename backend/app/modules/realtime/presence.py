@@ -9,7 +9,8 @@ connections to read.
 A student's presence *in one Duo*, as the other member sees it:
 
 - ``in_activity`` (with the room) if any of their connections is in a room of
-  that Duo;
+  that Duo with the app on screen (an app sent to the background from inside
+  a room is away, not still in the Games Room);
 - ``online`` if any connection is visible;
 - ``away`` if they're connected but every connection is in the background;
 - ``offline`` otherwise.
@@ -110,7 +111,7 @@ class PresenceStore:
         if not states:
             return OFFLINE
         for state in states:
-            if state.get("duo") == str(duo_id) and state.get("room"):
+            if state.get("duo") == str(duo_id) and state.get("room") and state.get("visible"):
                 return Presence(state="in_activity", room=str(state["room"]))
         if any(state.get("visible") for state in states):
             return Presence(state="online")

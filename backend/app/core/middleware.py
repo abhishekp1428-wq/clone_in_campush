@@ -112,6 +112,31 @@ class SecurityHeadersMiddleware:
         await self.app(scope, receive, send_with_headers)
 
 
+class NulGuardMiddleware:
+    """Refuses a NUL in the path or the query string with 400.
+
+    PostgreSQL can't hold one in text, so ``/v1/profiles/a%00b`` reached the
+    database as a username and answered 500 (INPUT-001). No URL this API
+    serves has a reason to carry one. Bodies are checked by ``ApiModel``.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] in ("http", "websocket"):
+            path = str(scope.get("path", ""))
+            query = bytes(scope.get("query_string", b"")).lower()
+            if "\x00" in path or b"%00" in query or b"\x00" in query:
+                if scope["type"] == "websocket":
+                    await send({"type": "websocket.close", "code": 1008})
+                    return
+                response = problem_response(400, "malformed_request", "The request is not valid.")
+                await response(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
+
+
 class BodySizeLimitMiddleware:
     """Rejects request bodies above the configured size with 413, including chunked uploads.
     (Photos never pass through the API: they go straight to object storage.)"""

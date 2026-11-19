@@ -2,14 +2,15 @@
 # Build:  docker build -t campus-crush-api ./backend
 # Run:    configuration comes only from environment variables / secrets at runtime.
 
-FROM python:3.11.9-slim AS build
+# Pinned to the exact image (the digest); Dependabot proposes updates.
+FROM python:3.11.9-slim@sha256:8fb099199b9f2d70342674bd9dbccd3ed03a258f26bbd1d556822c6dfc60c317 AS build
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
-COPY --from=ghcr.io/astral-sh/uv:0.11.6 /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.11.6@sha256:b1e699368d24c57cda93c338a57a8c5a119009ba809305cc8e86986d4a006754 /uv /usr/local/bin/uv
 WORKDIR /srv
 COPY pyproject.toml uv.lock .python-version ./
 RUN uv sync --frozen --no-dev --no-install-project --python /usr/local/bin/python3.11
 
-FROM python:3.11.9-slim AS runtime
+FROM python:3.11.9-slim@sha256:8fb099199b9f2d70342674bd9dbccd3ed03a258f26bbd1d556822c6dfc60c317 AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PATH="/srv/.venv/bin:$PATH"
 RUN groupadd --system app && useradd --system --gid app --home /srv app
 WORKDIR /srv

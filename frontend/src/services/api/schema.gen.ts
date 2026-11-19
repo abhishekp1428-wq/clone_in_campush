@@ -1983,7 +1983,12 @@ export interface components {
             /** Email */
             email: string;
         };
-        /** AdminLoginOut */
+        /**
+         * AdminLoginOut
+         * @description The session itself travels only as the HttpOnly cookie: a token in the
+         *     body would be readable by any script on the page, and the console never
+         *     needs it.
+         */
         AdminLoginOut: {
             /** Email */
             email: string;
@@ -1993,8 +1998,6 @@ export interface components {
              */
             expiresAt: string;
             role: components["schemas"]["AdminRole"];
-            /** Token */
-            token: string;
         };
         /** AdminMeOut */
         AdminMeOut: {
@@ -4301,6 +4304,11 @@ export interface components {
         };
         /** RevokeEntitlementIn */
         RevokeEntitlementIn: {
+            /**
+             * Includepaid
+             * @default false
+             */
+            includePaid: boolean;
             /** Reason */
             reason: string;
             /**
@@ -4409,8 +4417,11 @@ export interface components {
         };
         /** SettingsOut */
         SettingsOut: {
-            /** Appearance */
-            appearance: string;
+            /**
+             * Appearance
+             * @enum {string}
+             */
+            appearance: "system" | "light" | "dark";
             /** Incognito */
             incognito: boolean;
             /** Notifyinvitations */
@@ -4433,7 +4444,7 @@ export interface components {
         /** SettingsPatch */
         SettingsPatch: {
             /** Appearance */
-            appearance?: string | null;
+            appearance?: ("system" | "light" | "dark") | null;
             /** Incognito */
             incognito?: boolean | null;
             /** Notifyinvitations */
@@ -4979,9 +4990,7 @@ export interface operations {
                 targetType?: string | null;
                 limit?: number;
             };
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
                 cc_admin_session?: string | null;
@@ -5187,9 +5196,7 @@ export interface operations {
     admin_logout_v1_admin_auth_logout_post: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
                 cc_admin_session?: string | null;
@@ -5293,9 +5300,7 @@ export interface operations {
                 subjectType?: components["schemas"]["ReportSubject"] | null;
                 limit?: number;
             };
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
                 cc_admin_session?: string | null;
@@ -5397,9 +5402,7 @@ export interface operations {
     get_case_v1_admin_cases__case_id__get: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 case_id: string;
             };
@@ -5503,9 +5506,7 @@ export interface operations {
     act_on_case_v1_admin_cases__case_id__action_post: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 case_id: string;
             };
@@ -5611,9 +5612,7 @@ export interface operations {
     remove_content_v1_admin_content_remove_post: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
                 cc_admin_session?: string | null;
@@ -5717,9 +5716,7 @@ export interface operations {
     grant_entitlement_v1_admin_entitlements_grant_post: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
                 cc_admin_session?: string | null;
@@ -5823,9 +5820,7 @@ export interface operations {
     revoke_entitlement_v1_admin_entitlements_revoke_post: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
                 cc_admin_session?: string | null;
@@ -5931,9 +5926,7 @@ export interface operations {
             query?: {
                 limit?: number;
             };
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
                 cc_admin_session?: string | null;
@@ -6035,9 +6028,7 @@ export interface operations {
     decide_id_check_v1_admin_id_checks__check_id__post: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 check_id: string;
             };
@@ -6143,9 +6134,7 @@ export interface operations {
     admin_me_v1_admin_me_get: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: {
                 cc_admin_session?: string | null;
@@ -6247,9 +6236,7 @@ export interface operations {
     get_user_v1_admin_users__user_id__get: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 user_id: string;
             };
@@ -6353,9 +6340,7 @@ export interface operations {
     user_action_v1_admin_users__user_id__action_post: {
         parameters: {
             query?: never;
-            header?: {
-                authorization?: string | null;
-            };
+            header?: never;
             path: {
                 user_id: string;
             };

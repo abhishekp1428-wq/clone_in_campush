@@ -26,9 +26,14 @@ class Database:
             settings.database_url.get_secret_value(),
             pool_size=settings.database_pool_size,
             max_overflow=settings.database_max_overflow,
+            pool_timeout=settings.database_pool_timeout_seconds,
             pool_pre_ping=True,
             pool_recycle=1800,
             echo=settings.database_echo,
+            # A failed statement's error text otherwise carries its parameters,
+            # email addresses among them, into the logs (SEC-042). Kept where
+            # someone is debugging on their own machine.
+            hide_parameters=settings.app_env.is_deployed,
             connect_args={
                 "timeout": settings.database_connect_timeout_seconds,
                 "server_settings": {"application_name": settings.app_name},

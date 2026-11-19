@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
@@ -48,6 +49,22 @@ AUDIO_BITRATE = "96k"
 TIMEOUT_SECONDS = 180
 #: What a phone sends. Anything else is refused before it is decoded.
 ALLOWED_TYPES = {"video/mp4": ".mp4", "video/quicktime": ".mov"}
+#: How every file is opened (SEC-041). ffmpeg picks a demuxer from a file's
+#: content, not its name, so a text file starting ``#EXTM3U`` or ``ffconcat``
+#: is read as a playlist that names other files and other URLs: the known
+#: "playlist upload" way to make ffmpeg read files off the server. The mov
+#: demuxer (MP4, MOV, 3GP) is the only one used, only local files can be
+#: opened, and a MOV's references to files outside itself are not followed.
+_SAFE_INPUT = (
+    "-protocol_whitelist",
+    "file",
+    "-f",
+    "mov",
+    "-enable_drefs",
+    "0",
+)
+#: The box types an MP4 or MOV can begin with. A playlist begins with text.
+_FIRST_BOXES = frozenset({b"ftyp", b"moov", b"mdat", b"wide", b"free", b"skip"})
 #: Frames handed to the image moderator. The first is nearly always the
 #: thumbnail somebody chose to show; the rest are spread through.
 MODERATION_FRAMES = 4
@@ -74,9 +91,25 @@ def available() -> bool:
     return bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
 
 
+#: Where programs and temporary files are (Windows also needs its system folder
+#: to start one). Nothing else of this process's environment reaches ffmpeg.
+_PASSED_THROUGH = ("PATH", "SYSTEMROOT", "TMPDIR", "TEMP", "TMP", "LANG")
+
+
+def _environment() -> dict[str, str]:
+    """All ffmpeg is given of this process's environment. The API's own (the
+    database URL, storage keys) is no business of a decoder reading a
+    stranger's file."""
+    return {key: os.environ[key] for key in _PASSED_THROUGH if key in os.environ}
+
+
 async def _run(*args: str) -> tuple[int, bytes, bytes]:
     process = await asyncio.create_subprocess_exec(
-        *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
+        *args,
+        stdin=asyncio.subprocess.DEVNULL,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+        env=_environment(),
     )
     try:
         out, err = await asyncio.wait_for(process.communicate(), TIMEOUT_SECONDS)
@@ -93,12 +126,22 @@ async def _written(path: Path) -> bool:
     return await asyncio.to_thread(lambda: path.exists() and path.stat().st_size > 0)
 
 
+def _starts_like_a_movie(path: Path) -> bool:
+    """Whether the file opens with an MP4/MOV box: a size, then a known type."""
+    with path.open("rb") as handle:
+        head = handle.read(8)
+    return len(head) == 8 and head[4:8] in _FIRST_BOXES
+
+
 async def probe(path: Path) -> VideoInfo:
     """What the file actually is, which is not necessarily what it said it was."""
+    if not await asyncio.to_thread(_starts_like_a_movie, path):
+        raise VideoError("video_unreadable")
     code, out, _err = await _run(
         "ffprobe",
         "-v",
         "error",
+        *_SAFE_INPUT,
         "-print_format",
         "json",
         "-show_format",
@@ -141,6 +184,7 @@ async def transcode(source: Path, target: Path, info: VideoInfo) -> None:
         "-v",
         "error",
         "-y",
+        *_SAFE_INPUT,
         "-i",
         str(source),
         "-t",
@@ -193,6 +237,7 @@ async def frames(source: Path, into: Path, info: VideoInfo, count: int) -> list[
             "-y",
             "-ss",
             f"{at:.3f}",
+            *_SAFE_INPUT,
             "-i",
             str(source),
             "-frames:v",

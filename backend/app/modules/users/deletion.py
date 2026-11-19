@@ -30,15 +30,18 @@ account points to any more.
 from __future__ import annotations
 
 import uuid
+from contextlib import suppress
 from datetime import UTC, datetime, timedelta, timezone
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import record_audit
 from app.core.errors import service_unavailable
 from app.core.security import keyed_hash
+from app.db.enums import MediaStatus
 from app.db.models import DeletedAccount, MediaAsset, User
 from app.infra.outbox import emit
 from app.infra.storage import ObjectStorage, ObjectStorageError
@@ -120,4 +123,22 @@ async def delete_account(
     # Only the account's id, which leads nowhere once it's gone, and when.
     record_audit(db, "account.deleted", target_type="user", target_id=user_id)
     await db.delete(user)
-    await db.commit()
+    try:
+        await db.commit()
+    except (SQLAlchemyError, OSError) as exc:
+        # The photos are already out of storage. Left as they were, the account
+        # that survived would show broken images until the student tried again;
+        # recorded as gone, it shows none, and a retry finishes the rest.
+        await db.rollback()
+        if assets:
+            with suppress(SQLAlchemyError, OSError):
+                await db.execute(
+                    update(MediaAsset)
+                    .where(MediaAsset.owner_id == user_id, MediaAsset.status != MediaStatus.DELETED)
+                    .values(status=MediaStatus.DELETED, deleted_at=now, purged_at=now)
+                )
+                await db.commit()
+        raise service_unavailable(
+            "deletion_unavailable",
+            "We couldn't finish deleting your account. Try again in a minute.",
+        ) from exc

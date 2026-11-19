@@ -22,6 +22,19 @@
 #
 # The dump is taken with --clean --if-exists, so that restore drops and
 # recreates each object and needs no empty database first.
+#
+# Prove a backup restores without going near the live database:
+#   deploy/restore-check.sh                 # the newest dump
+#   deploy/restore-check.sh backups/<file>  # a particular one
+#
+# Offsite copies are encrypted before they leave this server, to a public key
+# whose private half is kept off it (BACKUP_ENCRYPT_TO in .env: the path of an
+# armoured GPG public key). Make one, once, on your own computer:
+#   gpg --quick-generate-key "Campus Crush backups" default default never
+#   gpg --armor --export "Campus Crush backups" > backup-key.asc
+# copy backup-key.asc to the server's deploy/ folder, and keep the private key
+# (and its passphrase) somewhere that is not this server. To read a copy:
+#   gpg --decrypt campus-crush-<stamp>.sql.gz.gpg > campus-crush-<stamp>.sql.gz
 
 set -euo pipefail
 
@@ -96,19 +109,55 @@ echo "[*] Wrote $final ($size bytes)"
 # BACKUP_BUCKET is not configured.
 BACKUP_BUCKET="$(env_value BACKUP_BUCKET)"
 if [ -n "$BACKUP_BUCKET" ]; then
-  # The bucket's own keys if the store is a separate S3-compatible one; otherwise
-  # the AWS credentials the API already uses. Those keys may write a backup and
-  # nothing else: the IAM policy grants PutObject and no delete, so a break-in
-  # on this server cannot erase what is already offsite.
+  # What leaves the server: the dump encrypted to the backup key when one is
+  # configured, so a copy in the bucket is unreadable to whoever reaches the
+  # bucket. Without a key it is the plain dump, said loudly every night.
+  upload="$final"
+  ENCRYPT_TO="$(env_value BACKUP_ENCRYPT_TO)"
+  if [ -n "$ENCRYPT_TO" ]; then
+    case "$ENCRYPT_TO" in /*) ;; *) ENCRYPT_TO="$DEPLOY_DIR/$ENCRYPT_TO" ;; esac
+    if [ ! -f "$ENCRYPT_TO" ]; then
+      echo "[!] BACKUP_ENCRYPT_TO names $ENCRYPT_TO, which doesn't exist: nothing uploaded" >&2
+      exit 1
+    fi
+    sealed="$final.gpg"
+    trap 'rm -f "$sealed.partial"' EXIT
+    gpg --batch --yes --quiet --trust-model always --recipient-file "$ENCRYPT_TO" \
+      --output "$sealed.partial" --encrypt "$final"
+    mv "$sealed.partial" "$sealed"
+    trap - EXIT
+    upload="$sealed"
+    echo "[*] Encrypted to the backup key: $(basename "$sealed")"
+  else
+    echo "[!] WARNING: BACKUP_ENCRYPT_TO is not set, so the offsite copy is NOT encrypted." >&2
+  fi
+
+  # A backup-only key pair if one is set (BACKUP_ACCESS_KEY_ID and
+  # BACKUP_SECRET_ACCESS_KEY: an IAM user that may PutObject to this bucket and
+  # nothing else, not even read). Otherwise the bucket's own keys if the store
+  # is a separate S3-compatible one, otherwise the AWS credentials the API uses.
+  # Whichever it is should grant PutObject and no delete, so a break-in on this
+  # server cannot erase what is already offsite.
   endpoint="$(env_value MEDIA_S3_ENDPOINT_URL)"
-  key_id="$(env_value MEDIA_ACCESS_KEY_ID)"
-  secret="$(env_value MEDIA_SECRET_ACCESS_KEY)"
+  key_id="$(env_value BACKUP_ACCESS_KEY_ID)"
+  secret="$(env_value BACKUP_SECRET_ACCESS_KEY)"
+  [ -n "$key_id" ] || key_id="$(env_value MEDIA_ACCESS_KEY_ID)"
+  [ -n "$secret" ] || secret="$(env_value MEDIA_SECRET_ACCESS_KEY)"
   [ -n "$key_id" ] || key_id="$(env_value AWS_ACCESS_KEY_ID)"
   [ -n "$secret" ] || secret="$(env_value AWS_SECRET_ACCESS_KEY)"
   region="$(env_value MEDIA_REGION)"
   echo "[*] Uploading to s3://$BACKUP_BUCKET/postgres/"
   # Through the environment, so neither key appears in the process list.
-  AWS_ACCESS_KEY_ID="$key_id" AWS_SECRET_ACCESS_KEY="$secret" AWS_DEFAULT_REGION="${region:-auto}"     docker run --rm     -v "$BACKUP_DIR:/backup:ro"     -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION     "$AWS_CLI_IMAGE"     s3 cp "/backup/$(basename "$final")"     "s3://$BACKUP_BUCKET/postgres/$(basename "$final")"     ${endpoint:+--endpoint-url "$endpoint"}
+  AWS_ACCESS_KEY_ID="$key_id" AWS_SECRET_ACCESS_KEY="$secret" AWS_DEFAULT_REGION="${region:-auto}" \
+    docker run --rm \
+    -v "$BACKUP_DIR:/backup:ro" \
+    -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION \
+    "$AWS_CLI_IMAGE" \
+    s3 cp "/backup/$(basename "$upload")" \
+    "s3://$BACKUP_BUCKET/postgres/$(basename "$upload")" \
+    ${endpoint:+--endpoint-url "$endpoint"}
+  # The encrypted copy was only made to be sent.
+  [ "$upload" = "$final" ] || rm -f "$upload"
 else
   echo "[-] BACKUP_BUCKET not set: this backup exists only on this disk."
 fi

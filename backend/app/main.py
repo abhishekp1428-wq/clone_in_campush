@@ -25,6 +25,7 @@ from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging, get_logger
 from app.core.middleware import (
     BodySizeLimitMiddleware,
+    NulGuardMiddleware,
     RequestContextMiddleware,
     SecurityHeadersMiddleware,
 )
@@ -32,6 +33,7 @@ from app.core.rate_limit import RateLimiter
 from app.core.request_context import REQUEST_ID_HEADER
 from app.db.database import Database
 from app.infra.email import build_email_sender
+from app.infra.handlers import register_handlers
 from app.infra.housekeeping import Housekeeper
 from app.infra.jobs import build_housekeeper
 from app.infra.outbox import OutboxDispatcher
@@ -43,9 +45,7 @@ from app.modules.health.router import router as health_router
 from app.modules.media.moderation import build_moderation_provider
 from app.modules.media.service import MediaUrls
 from app.modules.media.worker import MediaProcessor, check_video_support
-from app.modules.payments import receipts
 from app.modules.payments.razorpay import RazorpayGateway
-from app.modules.realtime import publisher as realtime_publisher
 from app.modules.realtime.hub import RealtimeHub
 from app.modules.verification.providers import build_liveness_provider
 
@@ -90,15 +90,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             settings,
         )
         app.state.outbox = OutboxDispatcher(app.state.db)
-        # Committed changes students hear about live (match:new, duo:ended, evictions).
-        realtime_publisher.register(
-            app.state.outbox, app.state.redis.client, app.state.db, app.state.field_cipher
+        register_handlers(
+            app.state.outbox,
+            database=app.state.db,
+            redis=app.state.redis.client,
+            cipher=app.state.field_cipher,
+            email_sender=app.state.email_sender,
         )
-        # The purchase confirmation email, sent once a payment's grant commits.
-        receipts.register(app.state.outbox, app.state.db, app.state.email_sender)
         app.state.realtime = RealtimeHub(settings)
         await app.state.realtime.start()
-        app.state.housekeeper = build_housekeeper(app.state.db)
+        app.state.housekeeper = build_housekeeper(app.state.db, settings)
         workers: list[
             tuple[asyncio.Task[None], MediaProcessor | OutboxDispatcher | Housekeeper]
         ] = []
@@ -154,6 +155,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Middleware runs outermost-last-added: context first, then security headers,
     # then CORS, then the body limit closest to the routes.
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.request_max_body_bytes)
+    app.add_middleware(NulGuardMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_allowed_origins,

@@ -34,16 +34,22 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.crypto import FieldCipher
 from app.core.errors import conflict, not_found
 from app.db.enums import ChatRequestStatus, MatchStatus
-from app.db.models import ChatRequest, Match, Profile
-from app.modules.chat.service import _within_plan, clean_text
+from app.db.models import ChatRequest, CollegeMembership, Match, Profile, User
+from app.infra.outbox import emit
+from app.modules.chat.service import MESSAGE_SENT, _within_plan, clean_text
 from app.modules.likes import allowances
 from app.modules.likes.service import make_match
-from app.modules.moderation.policy import can_interact
+from app.modules.moderation.policy import account_usable, can_interact, not_blocked_between
 from app.modules.notifications import service as notifications
 
 #: Bound to the request it belongs to, like every other thing one student
 #: writes to another.
 BODY_PURPOSE = "chat-request"
+#: An ask in either of these stops the same person asking again.
+_STILL_ASKED = (ChatRequestStatus.PENDING, ChatRequestStatus.DECLINED)
+#: The most asks one inbox lists. Each sender is limited per hour already; this
+#: keeps a student who was never online from a list that has no end.
+WAITING_LIMIT = 50
 
 
 @dataclass(frozen=True)
@@ -78,18 +84,19 @@ async def ask(
         raise _not_found()
     if await _already_paired(db, sender_id, other_id):
         raise conflict("already_matched", "You're already matched. Open the chat instead.")
-    # Checked before anything is spent, so asking twice costs nothing and says
-    # what actually happened. The partial unique index below is still the
-    # authority; this is what makes the common case a sentence rather than a
-    # rolled-back transaction.
-    pending = await db.scalar(
+    # Checked before anything is spent, so asking twice costs nothing. The
+    # partial unique index below is still the authority; this is what makes the
+    # common case a sentence rather than a rolled-back transaction. A declined
+    # ask answers exactly as a waiting one does: "they said no" is not news the
+    # sender is owed, and it stays the answer.
+    asked = await db.scalar(
         select(ChatRequest.id).where(
             ChatRequest.from_user_id == sender_id,
             ChatRequest.to_user_id == other_id,
-            ChatRequest.status == ChatRequestStatus.PENDING,
+            ChatRequest.status.in_(_STILL_ASKED),
         )
     )
-    if pending is not None:
+    if asked is not None:
         raise conflict("already_asked", "You've already asked them. Give them a moment.")
 
     # Priced like any other message, and read like one: a first line to a
@@ -123,25 +130,42 @@ async def ask(
 async def waiting_for(
     db: AsyncSession, cipher: FieldCipher, user_id: uuid.UUID
 ) -> list[tuple[ChatRequest, Profile, str]]:
-    """The asks addressed to this student, newest first, with what was written."""
+    """The asks addressed to this student, newest first, with what was written.
+
+    Asks from someone they can no longer interact with (blocked, suspended or
+    gone since they asked) are left out in the query itself, under the same
+    rules ``can_interact`` applies one pair at a time.
+    """
+    own_campus = (
+        select(CollegeMembership.college_id)
+        .where(CollegeMembership.user_id == user_id)
+        .scalar_subquery()
+    )
     rows = (
         await db.execute(
             select(ChatRequest, Profile)
             .join(Profile, Profile.user_id == ChatRequest.from_user_id)
+            .join(User, User.id == ChatRequest.from_user_id)
+            .join(CollegeMembership, CollegeMembership.user_id == ChatRequest.from_user_id)
             .where(
                 ChatRequest.to_user_id == user_id,
                 ChatRequest.status == ChatRequestStatus.PENDING,
+                account_usable(),
+                not_blocked_between(user_id, ChatRequest.from_user_id),
+                CollegeMembership.college_id == own_campus,
             )
             .order_by(ChatRequest.created_at.desc())
+            .limit(WAITING_LIMIT)
         )
     ).all()
-    out: list[tuple[ChatRequest, Profile, str]] = []
-    for request, profile in rows:
-        if not await can_interact(db, user_id, request.from_user_id):
-            continue  # blocked, suspended or gone since they asked
-        text = cipher.decrypt(request.body, purpose=BODY_PURPOSE, owner=str(request.id))
-        out.append((request, profile, text))
-    return out
+    return [
+        (
+            request,
+            profile,
+            cipher.decrypt(request.body, purpose=BODY_PURPOSE, owner=str(request.id)),
+        )
+        for request, profile in rows
+    ]
 
 
 async def answer(
@@ -171,7 +195,7 @@ async def answer(
     request.status = ChatRequestStatus.ACCEPTED
     match = await make_match(db, request.from_user_id, user_id)
     text = cipher.decrypt(request.body, purpose=BODY_PURPOSE, owner=str(request.id))
-    await _deliver(db, cipher, match, request.from_user_id, text)
+    await _deliver(db, cipher, match, request, text)
     name = await db.scalar(select(Profile.name).where(Profile.user_id == user_id))
     await notifications.matched(db, request.from_user_id, match.id, name or "someone")
     await db.commit()
@@ -179,24 +203,37 @@ async def answer(
 
 
 async def _deliver(
-    db: AsyncSession, cipher: FieldCipher, match: Match, sender_id: uuid.UUID, text: str
+    db: AsyncSession, cipher: FieldCipher, match: Match, request: ChatRequest, text: str
 ) -> None:
-    """The words they paid for, as the Duo's first message.
+    """The words they paid for, as the Duo's message, delivered live like any other.
 
     Written straight in rather than back through ``chat.send``: that would
     charge the sender a second time for the message they have already bought.
+    Its id is the request's, not the match's: a pair who unmatch and are asked
+    again keep the same match row, and a second delivery under the match's id
+    collided with the first (REQ-002).
     """
     from app.db.models import DuoMessage
     from app.modules.chat.summary import encrypt_text
 
     match.message_seq += 1
-    db.add(
-        DuoMessage(
-            match_id=match.id,
-            sender_id=sender_id,
-            client_message_id=f"request-{match.id}",
-            seq=match.message_seq,
-            body=encrypt_text(cipher, match.id, text),
-        )
+    message = DuoMessage(
+        match_id=match.id,
+        sender_id=request.from_user_id,
+        client_message_id=f"request-{request.id}",
+        seq=match.message_seq,
+        body=encrypt_text(cipher, match.id, text),
     )
+    db.add(message)
     await db.flush()
+    # Ids only, as for every message: the gateway reads the text itself.
+    emit(
+        db,
+        MESSAGE_SENT,
+        {
+            "duoId": str(match.id),
+            "messageId": str(message.id),
+            "seq": message.seq,
+            "senderId": str(request.from_user_id),
+        },
+    )

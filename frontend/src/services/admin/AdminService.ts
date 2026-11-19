@@ -46,7 +46,7 @@ export interface AdminService {
     decision: { action: ModerationAction; reason: string; contentRef?: string },
   ): Promise<void>;
   removeContent(input: {
-    subjectType: "photo" | "message";
+    subjectType: "photo" | "message" | "post";
     subjectId: string;
     reason: string;
   }): Promise<void>;
@@ -63,7 +63,11 @@ export interface AdminService {
     days: number;
     reason: string;
   }): Promise<void>;
-  revokePlan(input: { userId: string; reason: string }): Promise<void>;
+  /**
+   * Ends the student's operator-granted plans. `includePaid` ends a plan they
+   * paid for too; that is normally refunded at Razorpay instead, which ends it.
+   */
+  revokePlan(input: { userId: string; reason: string; includePaid: boolean }): Promise<void>;
 
   auditLog(params?: { targetType?: string; limit?: number }): Promise<AuditEntry[]>;
   /** College IDs and library cards waiting for an operator, oldest first. */

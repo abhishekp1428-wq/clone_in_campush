@@ -12,7 +12,6 @@ import { StoryViewer } from "@/components/campus/StoryViewer";
 import { WhoWatched } from "@/components/campus/WhoWatched";
 import { EmptyState, PageError, Skeleton } from "@/components/ui/Feedback";
 import { useToast } from "@/components/ui/use-toast";
-import { COLLEGE_NAME } from "@/config/campus";
 import { useCampusFeed } from "@/hooks/useCampusFeed";
 import { useSeenStories } from "@/hooks/useSeenStories";
 import { firstName, storyGroups, type StoryGroup } from "@/lib/campus";
@@ -184,7 +183,7 @@ export default function Campus() {
         </button>
       </header>
       <p className="mt-1.5 text-xs text-muted-foreground">
-        {COLLEGE_NAME} · posts disappear after a day
+        {user.college.name} · posts disappear after a day
       </p>
 
       {/* Dragged with a finger; `no-scrollbar` keeps the native bar out of the

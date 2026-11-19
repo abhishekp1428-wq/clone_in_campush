@@ -21,13 +21,14 @@ from app.core.config import load_settings
 from app.core.crypto import FieldCipher
 from app.core.logging import configure_logging
 from app.db.database import Database
+from app.infra.email import build_email_sender
+from app.infra.handlers import register_handlers
 from app.infra.jobs import build_housekeeper
 from app.infra.outbox import OutboxDispatcher
 from app.infra.redis import RedisProvider
 from app.infra.storage import ObjectStorage
 from app.modules.media.moderation import build_moderation_provider
 from app.modules.media.worker import MediaProcessor, check_video_support
-from app.modules.realtime import publisher as realtime_publisher
 
 
 async def main() -> int:
@@ -45,12 +46,17 @@ async def main() -> int:
     )
     redis = RedisProvider(settings)
     dispatcher = OutboxDispatcher(database)
-    # Events for students are published to every API instance through Valkey.
-    realtime_publisher.register(
-        dispatcher, redis.client, database, FieldCipher(settings.field_keyring)
+    # The same handlers the API registers: events for students are published to
+    # every API instance through Valkey, and receipts and notices are written here.
+    register_handlers(
+        dispatcher,
+        database=database,
+        redis=redis.client,
+        cipher=FieldCipher(settings.field_keyring),
+        email_sender=build_email_sender(settings),
     )
 
-    housekeeper = build_housekeeper(database)
+    housekeeper = build_housekeeper(database, settings)
 
     def stop() -> None:
         processor.stop()

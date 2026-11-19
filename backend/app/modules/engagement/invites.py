@@ -19,7 +19,7 @@ import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -260,3 +260,37 @@ async def reward_first_purchase(db: AsyncSession, buyer_id: uuid.UUID, plan_id: 
             "A friend you invited picked a plan.",
             ref=f"purchase:{buyer_id}",
         )
+
+
+async def take_back_purchase_bonus(db: AsyncSession, buyer_id: uuid.UUID) -> int:
+    """Undoes ``reward_first_purchase`` when the purchase it paid for is refunded.
+
+    Both sides lose the swaps (as many as they still hold) and the ledger rows
+    go, so a real first purchase later is thanked as one. Returns the swaps
+    taken back. The caller commits, with the refund.
+    """
+    granted = (
+        await db.execute(
+            delete(SwapBonus)
+            .where(
+                or_(
+                    and_(
+                        SwapBonus.user_id == buyer_id,
+                        SwapBonus.reason == SwapBonusReason.FIRST_PURCHASE_BY_INVITE,
+                    ),
+                    and_(
+                        SwapBonus.source_user_id == buyer_id,
+                        SwapBonus.reason == SwapBonusReason.FRIEND_FIRST_PURCHASE,
+                    ),
+                )
+            )
+            .returning(SwapBonus.user_id, SwapBonus.amount)
+        )
+    ).all()
+    for user_id, amount in sorted(granted):
+        await db.execute(
+            update(User)
+            .where(User.id == user_id)
+            .values(bonus_swaps=func.greatest(User.bonus_swaps - amount, 0))
+        )
+    return sum(amount for _user, amount in granted)

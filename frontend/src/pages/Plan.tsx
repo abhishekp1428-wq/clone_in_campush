@@ -12,6 +12,7 @@ import { formatResetDay } from "@/lib/likeQuota";
 import { useApp } from "@/state/useApp";
 import type { PlanId } from "@/types";
 import { InlineError } from "@/components/ui/Feedback";
+import { paymentFailure } from "@/lib/paymentReturn";
 
 const STAGE_LABEL: Record<string, string> = {
   starting: "Setting up…",
@@ -54,9 +55,13 @@ export default function PlanPage() {
     if (outcome === null) return;
     if (outcome === "success") {
       refreshQuota();
-      toast({ title: "Payment confirmed", description: "Your plan is active now." });
+      toast(
+        params.get("bought") === "swaps"
+          ? { title: "Payment confirmed", description: "Your swaps are added." }
+          : { title: "Payment confirmed", description: "Your plan is active now." },
+      );
     } else {
-      setReturned(params.get("reason") ?? "That payment didn't go through.");
+      setReturned(paymentFailure(params.get("reason")));
     }
     setParams({}, { replace: true });
   }, [params, setParams, refreshQuota, toast]);

@@ -11,6 +11,9 @@ deploy/.env.*
 # Database dumps taken by deploy/backup.sh.
 deploy/backups/
 
+# What deploy/watchdog.sh last saw and when it last emailed.
+deploy/.watchdog/
+
 # The signed APK published on the server. Built and copied there, never committed.
 deploy/downloads/*
 !deploy/downloads/.gitkeep
@@ -20,3 +23,6 @@ deploy/downloads/*
 
 qa/
 backend/.qa-mail/
+
+# Brainstorming mockups and plan ledgers (local working files)
+.superpowers/

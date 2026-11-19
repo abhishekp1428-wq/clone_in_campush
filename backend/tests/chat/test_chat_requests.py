@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 from sqlalchemy import select
 
-from app.db.models import ChatRequest, DuoMessage, Match, User
+from app.db.models import ChatRequest, DuoMessage, Match, OutboxEvent, User
 from app.modules.likes import admin as plan_admin
 from tests.auth.conftest import AuthHarness
 from tests.campus.conftest import Student, act_as, make_student, post_photo
@@ -147,3 +147,70 @@ async def test_it_needs_a_verified_student(auth: AuthHarness) -> None:
     _author, _player, game = await _played(auth)
     auth.client.cookies.clear()
     assert (await _ask(auth, game)).status_code == 401
+
+
+async def _on_crush_plus(auth: AuthHarness, student: Student) -> None:
+    email = await auth.db.scalar(select(User.email).where(User.id == student.user_id))
+    assert email is not None
+    await plan_admin.grant(auth.db, email=email, plan_id="crush_plus_monthly", days=30, note=None)
+    await auth.db.commit()
+
+
+async def test_a_declined_ask_cannot_be_sent_again(auth: AuthHarness) -> None:
+    """REQ-001: the declined row was meant to stop a second ask, but only waiting
+    ones were checked. The answer is the same as for a waiting ask, so the
+    sender still never learns they were turned down."""
+    author, player, game = await _played(auth)
+    await _on_crush_plus(auth, player)
+    assert (await _ask(auth, game)).status_code == 201
+    act_as(auth, author)
+    [item] = await _waiting(auth)
+    declined = await auth.client.post(f"/v1/chat-requests/{item['id']}", json={"accept": False})
+    assert declined.status_code == 200
+
+    act_as(auth, player)
+    again = await _ask(auth, game, "maybe another time?")
+    assert again.status_code == 409
+    assert again.json()["code"] == "already_asked"
+    act_as(auth, author)
+    assert await _waiting(auth) == []
+
+
+async def test_asking_again_after_an_unmatch_delivers_again(auth: AuthHarness) -> None:
+    """REQ-002: a pair who matched through an ask, unmatched and were asked
+    again keep the same match, and the second delivery collided with the
+    first's message id: accepting answered 500."""
+    author, player, game = await _played(auth)
+    await _on_crush_plus(auth, player)
+    assert (await _ask(auth, game)).status_code == 201
+    act_as(auth, author)
+    [first] = await _waiting(auth)
+    accepted = await auth.client.post(f"/v1/chat-requests/{first['id']}", json={"accept": True})
+    assert accepted.status_code == 200, accepted.text
+    duo_id = accepted.json()["duoId"]
+    assert (await auth.client.post(f"/v1/matches/{duo_id}/unmatch")).status_code == 204
+
+    act_as(auth, player)
+    assert (await _ask(auth, game, "can we try that again?")).status_code == 201
+    act_as(auth, author)
+    [second] = await _waiting(auth)
+    again = await auth.client.post(f"/v1/chat-requests/{second['id']}", json={"accept": True})
+    assert again.status_code == 200, again.text
+    assert again.json()["duoId"] == duo_id  # the same pair's match, opened again
+    page = await auth.client.get(f"/v1/duos/{duo_id}/messages")
+    assert page.status_code == 200, page.text
+    assert "can we try that again?" in [m["text"] for m in page.json()["items"]]
+
+
+async def test_the_delivered_ask_reaches_open_chats_live(auth: AuthHarness) -> None:
+    """It is the Duo's message like any other, so it goes out as one."""
+    author, _player, game = await _played(auth)
+    await _ask(auth, game)
+    act_as(auth, author)
+    [item] = await _waiting(auth)
+    accepted = await auth.client.post(f"/v1/chat-requests/{item['id']}", json={"accept": True})
+    sent = await auth.db.scalar(
+        select(OutboxEvent.payload).where(OutboxEvent.topic == "message.sent")
+    )
+    assert sent is not None
+    assert sent["duoId"] == accepted.json()["duoId"]

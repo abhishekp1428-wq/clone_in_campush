@@ -11,7 +11,8 @@ from fastapi import APIRouter, Depends
 from app.core.deps import SessionDep, SettingsDep
 from app.core.errors import PROBLEM_RESPONSES
 from app.core.origin import require_trusted_origin
-from app.modules.auth.deps import IpHashDep
+from app.core.rate_limit import Limit
+from app.modules.auth.deps import IpHashDep, per_account
 from app.modules.idcheck import service
 from app.modules.idcheck.schemas import IdCardSubmit, IdCheckOut
 from app.modules.media.deps import StorageDep
@@ -25,7 +26,13 @@ router = APIRouter(
 )
 
 
-@router.get("", response_model=IdCheckOut, summary="Where the student's ID check stands")
+@router.get(
+    "",
+    response_model=IdCheckOut,
+    summary="Where the student's ID check stands",
+    # The waiting screen asks now and then; nothing needs it faster.
+    dependencies=[per_account(Limit("id_check_read", 60, 60), fail_open=True)],
+)
 async def get_id_check(student: CurrentStudentDep, db: SessionDep) -> IdCheckOut:
     return service.view(await service.latest(db, student.user.id))
 
@@ -34,6 +41,8 @@ async def get_id_check(student: CurrentStudentDep, db: SessionDep) -> IdCheckOut
     "",
     response_model=IdCheckOut,
     summary="Send a college ID or library card for an operator to check",
+    # One card waits at a time anyway; this bounds sending again after a refusal.
+    dependencies=[per_account(Limit("id_check_submit", 10, 3600))],
 )
 async def post_id_check(
     body: IdCardSubmit,

@@ -4,15 +4,15 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import Depends, Request, Response
 
 from app.core.deps import SessionDep, SettingsDep
 from app.core.errors import unauthorized
-from app.core.rate_limit import RateLimiter
+from app.core.rate_limit import Limit, RateLimiter
 from app.core.security import hash_ip
-from app.modules.auth.sessions import resolve_session, set_session_cookie
+from app.modules.auth.sessions import refresh_session, resolve_session, set_session_cookie
 
 
 @dataclass(frozen=True)
@@ -35,7 +35,10 @@ async def get_optional_user(
     resolved = await resolve_session(db, token, settings)
     if resolved is None:
         return None
-    if resolved.refreshed:
+    if resolved.due_refresh:
+        # In a transaction of its own: a dependency committing the request's
+        # session would commit whatever else had been written to it.
+        await refresh_session(request.app.state.db, resolved, settings)
         set_session_cookie(response, token, settings)
     return CurrentUser(
         id=resolved.user.id, email=resolved.user.email, session_id=resolved.session_id
@@ -70,3 +73,16 @@ CurrentUserDep = Annotated[CurrentUser, Depends(get_current_user)]
 OptionalUserDep = Annotated[CurrentUser | None, Depends(get_optional_user)]
 RateLimiterDep = Annotated[RateLimiter, Depends(get_rate_limiter)]
 IpHashDep = Annotated[str | None, Depends(get_ip_hash)]
+
+
+def per_account(limit: Limit, *, fail_open: bool = False) -> Any:
+    """A route dependency: ``limit`` per signed-in account (SEC-037).
+
+    For reads that cost the server something, so one script with one valid
+    account can't occupy the API for everyone else.
+    """
+
+    async def check(user: CurrentUserDep, limiter: RateLimiterDep) -> None:
+        await limiter.hit(limit, str(user.id), fail_open=fail_open)
+
+    return Depends(check)

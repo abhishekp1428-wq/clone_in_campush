@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import json
-import re
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from urllib.parse import parse_qs, urlencode
 
 from fastapi import APIRouter, Depends, Header, Request
@@ -46,19 +45,23 @@ VERIFY_LIMIT = Limit("payment_verify", max_hits=40, window_seconds=3600)
 # Razorpay's events are a few kilobytes; nothing larger is read before the
 # signature is checked.
 MAX_WEBHOOK_BYTES = 64 * 1024
-# Razorpay's own refusal reasons are plain sentences. Anything else arriving in
-# the redirect (a link, a phone number) didn't come from Razorpay, and isn't
-# shown inside the app as if it had.
-_PLAIN_REASON = re.compile(r"[A-Za-z][A-Za-z ,.'()/-]{0,159}")
-_GENERIC_REASON = "The payment didn't go through."
+
+# Why a payment came back unpaid, as one of a few codes the Plan page words
+# itself. The redirect is a URL anyone can type or send, so it never carries
+# text: a link that put "Your account is locked, call …" on our own page would
+# be believed (SEC-029). Unknown codes read as the generic one.
+FailureCode = Literal["cancelled", "declined", "unconfirmed", "unrecognised", "failed"]
 
 
-def plain_reason(text: str | None) -> str:
-    reason = (text or "").strip()
-    lowered = reason.lower()
-    if not _PLAIN_REASON.fullmatch(reason) or "www" in lowered or "http" in lowered:
-        return _GENERIC_REASON
-    return reason
+def failure_code(form: dict[str, str]) -> FailureCode:
+    """Razorpay's refusal, from its machine-readable fields, never its prose."""
+    reason = form.get("error[reason]", "").lower()
+    source = form.get("error[source]", "").lower()
+    if "cancel" in reason:
+        return "cancelled"
+    if source == "bank" or "declin" in reason or "insufficient" in reason:
+        return "declined"
+    return "failed"
 
 
 router = APIRouter(
@@ -144,27 +147,30 @@ async def checkout_callback(
     """
     form = {key: values[0] for key, values in parse_qs((await request.body()).decode()).items()}
 
-    def back(outcome: str, reason: str | None = None) -> RedirectResponse:
-        query = {"payment": outcome} | ({"reason": plain_reason(reason)} if reason else {})
-        return RedirectResponse(f"/plan?{urlencode(query)}", status_code=303)
+    def failed(code: FailureCode) -> RedirectResponse:
+        return RedirectResponse(f"/plan?{urlencode({'payment': 'failed', 'reason': code})}", 303)
 
     payment_id = form.get("razorpay_payment_id")
     order_id = form.get("razorpay_order_id")
     signature = form.get("razorpay_signature")
     if not (payment_id and order_id and signature):
         # A refused or abandoned payment: Razorpay says why in error[...].
-        return back("failed", form.get("error[description]") or "The payment didn't go through.")
+        return failed(failure_code(form))
 
     order = await service.order_for_callback(db, order_id)
     if order is None:
         log.warning("payment_callback_unknown_order")
-        return back("failed", "That payment isn't one we recognise.")
+        return failed("unrecognised")
     try:
         await service.confirm_payment(db, order, payment_id, signature, settings, gateway)
     except AppError as exc:
         log.warning("payment_callback_refused", code=exc.code)
-        return back("failed", exc.title)
-    return back("success")
+        # Razorpay away is not a refusal: the webhook, or the reconciler after
+        # it, delivers a payment that was really taken.
+        return failed("unconfirmed" if exc.status >= 500 else "failed")
+    # A pack says "swaps added", a plan "your plan is active": the page needs to know which.
+    query = {"payment": "success"} | ({"bought": "swaps"} if order.pack_id else {})
+    return RedirectResponse(f"/plan?{urlencode(query)}", status_code=303)
 
 
 @router.post(

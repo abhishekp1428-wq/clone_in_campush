@@ -26,7 +26,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
@@ -43,26 +43,54 @@ _LIMIT = {
     "message": "message_allowance",
     "feature_use": "feature_use_allowance",
 }
-# What the student is told, and what the app shows a paywall for.
+# What the student is told, and what the app shows a paywall for. The second
+# line is written from the plans on sale, not kept here: a fixed sentence went
+# on promising "Crush gives you 10 a week" after Crush stopped counting (B6).
 _REFUSAL = {
-    "message": (
-        "message_limit_reached",
-        "You've used your messages for now.",
-        "Crush gives you 10 a week, and Crush+ has no limit.",
-    ),
-    "feature_use": (
-        "feature_limit_reached",
-        "You've used your go at this for now.",
-        "Crush gives you 10 a week, and Crush+ has no limit. Campus stays open either way.",
-    ),
+    "message": ("message_limit_reached", "You've used your messages for now."),
+    "feature_use": ("feature_limit_reached", "You've used your go at this for now."),
 }
+_AFTERWORD = {"message": "", "feature_use": " Campus stays open either way."}
 
 
-def limit_reached(kind: Allowance) -> AppError:
+def _every(plan: Plan) -> str:
+    days = quota_window(plan).days
+    return {1: "a day", 7: "a week", 30: "a month"}.get(days, f"every {days} days")
+
+
+def _offer(plans: list[Plan], kind: Allowance) -> str:
+    """What each paid plan gives of ``kind``, as one sentence."""
+    if not plans:
+        return "A paid plan gives you more."
+    unlimited = [plan.name for plan in plans if getattr(plan, _LIMIT[kind]) is None]
+    counted = [
+        f"{plan.name} gives you {getattr(plan, _LIMIT[kind])} {_every(plan)}"
+        for plan in plans
+        if getattr(plan, _LIMIT[kind]) is not None
+    ]
+    if not counted:
+        verb = "has" if len(unlimited) == 1 else "have"
+        return f"{' and '.join(unlimited)} {verb} no limit."
+    if unlimited:
+        verb = "has" if len(unlimited) == 1 else "have"
+        return f"{', '.join(counted)}, and {' and '.join(unlimited)} {verb} no limit."
+    return f"{', and '.join(counted)}."
+
+
+async def limit_reached(db: AsyncSession, kind: Allowance) -> AppError:
     """402: the request was understood and refused only because of the plan, so
     the app knows to offer the upgrade rather than show an error."""
-    code, title, detail = _REFUSAL[kind]
-    return AppError(402, code, title, detail)
+    code, title = _REFUSAL[kind]
+    paid = list(
+        (
+            await db.scalars(
+                select(Plan)
+                .where(Plan.is_active.is_(True), Plan.is_default.is_(False), Plan.price_paise > 0)
+                .order_by(Plan.price_paise)
+            )
+        ).all()
+    )
+    return AppError(402, code, title, _offer(paid, kind) + _AFTERWORD[kind])
 
 
 async def allowance_of(plan: Plan, kind: Allowance) -> int | None:
@@ -118,7 +146,7 @@ async def spend(
         )
     ).first()
     if spent is None:
-        raise limit_reached(kind)
+        raise await limit_reached(db, kind)
     setattr(period, column.key, int(spent[0]))
 
 

@@ -96,7 +96,7 @@ export class HttpAdminService implements AdminService {
   }
 
   async removeContent(input: {
-    subjectType: "photo" | "message";
+    subjectType: "photo" | "message" | "post";
     subjectId: string;
     reason: string;
   }): Promise<void> {
@@ -130,7 +130,11 @@ export class HttpAdminService implements AdminService {
     await api.post<void>("/v1/admin/entitlements/grant", body);
   }
 
-  async revokePlan(input: { userId: string; reason: string }): Promise<void> {
+  async revokePlan(input: {
+    userId: string;
+    reason: string;
+    includePaid: boolean;
+  }): Promise<void> {
     const body: Schemas["RevokeEntitlementIn"] = input;
     await api.post<void>("/v1/admin/entitlements/revoke", body);
   }

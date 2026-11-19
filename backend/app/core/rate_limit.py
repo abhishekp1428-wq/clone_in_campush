@@ -10,6 +10,7 @@ import time
 from dataclasses import dataclass
 
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 
 from app.core.errors import too_many_requests
 from app.core.logging import get_logger
@@ -43,10 +44,23 @@ class RateLimiter:
             count, _ = await pipe.execute()
         return int(count)
 
-    async def hit(self, limit: Limit, identifier: str) -> None:
-        """Counts one hit; raises 429 (with Retry-After) once the window is full."""
+    async def hit(self, limit: Limit, identifier: str, *, fail_open: bool = False) -> None:
+        """Counts one hit; raises 429 (with Retry-After) once the window is full.
+
+        Without Redis the limit fails closed (the error answers 503), which is
+        right for anything that writes, sends or spends. ``fail_open`` is for
+        limits on reads, which exist to keep one account from monopolising the
+        API: a cache outage shouldn't take Discover down with it.
+        """
         key, retry_after = self._window(limit, identifier)
-        if await self._count(key, limit) > limit.max_hits:
+        try:
+            count = await self._count(key, limit)
+        except RedisError:
+            if not fail_open:
+                raise
+            log.warning("rate_limit_unchecked", bucket=limit.bucket)
+            return
+        if count > limit.max_hits:
             log.warning("rate_limited", bucket=limit.bucket)
             raise too_many_requests(retry_after)
 

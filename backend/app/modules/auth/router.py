@@ -8,11 +8,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import record_audit
+from app.core.config import Settings
 from app.core.deps import SessionDep, SettingsDep
-from app.core.errors import PROBLEM_RESPONSES, not_found
+from app.core.errors import PROBLEM_RESPONSES, not_found, service_unavailable
 from app.core.logging import get_logger
 from app.core.origin import require_trusted_origin
 from app.core.rate_limit import Limit
@@ -78,6 +80,25 @@ def _challenge_response(issued: IssuedChallenge) -> ChallengeResponse:
     )
 
 
+async def _end_previous_session(db: AsyncSession, request: Request, settings: Settings) -> None:
+    """Signing in on a browser that already holds a session ends that session.
+
+    The new cookie overwrites the old one, but the old row stayed live until it
+    expired, so anyone holding a copy of the old cookie kept that account.
+    Committed with the new session.
+    """
+    token = request.cookies.get(settings.session_cookie_name)
+    if not token:
+        return
+    revoked = await revoke_session(db, token)
+    if revoked is not None:
+        emit(
+            db,
+            SESSION_REVOKED,
+            {"sessionId": str(revoked.session_id), "userId": str(revoked.user_id)},
+        )
+
+
 async def _session_user(db: AsyncSession, user: User, college: College | None) -> SessionUser:
     completed = await db.scalar(
         select(Profile.onboarding_completed_at).where(Profile.user_id == user.id)
@@ -125,6 +146,7 @@ async def verify_email(
     ip_hash: IpHashDep,
 ) -> AuthResult:
     result = await otp.verify(db, body.challenge_id, body.code, ip_hash)
+    await _end_previous_session(db, request, settings)
     token = create_session(
         db, result.user.id, settings, user_agent=request.headers.get("user-agent"), ip_hash=ip_hash
     )
@@ -155,6 +177,7 @@ async def google_sign_in(
         )
     identity = await verifier.verify(body.credential)
     user, created, college = await sign_in_with_google(db, identity, ip_hash)
+    await _end_previous_session(db, request, settings)
     token = create_session(
         db, user.id, settings, user_agent=request.headers.get("user-agent"), ip_hash=ip_hash
     )
@@ -205,8 +228,14 @@ async def logout(
                     {"sessionId": str(revoked.session_id), "userId": str(revoked.user_id)},
                 )
             await db.commit()
-        except Exception as exc:
-            log.warning("session_revocation_failed", error=str(exc))
+        except (SQLAlchemyError, OSError) as exc:
+            # Clearing the cookie anyway would look like a sign-out while the
+            # session stayed valid for anyone holding a copy of it. Say so, and
+            # let the app try again.
+            log.warning("session_revocation_failed", error_type=type(exc).__name__)
+            raise service_unavailable(
+                "sign_out_failed", "Couldn't sign you out just now. Try again."
+            ) from exc
     response = Response(status_code=status.HTTP_204_NO_CONTENT)
     clear_session_cookie(response, settings)
     return response

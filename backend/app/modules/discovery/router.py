@@ -16,8 +16,9 @@ from fastapi import APIRouter, Depends, Query, status
 from app.core.deps import FieldCipherDep, RedisDep, SessionDep
 from app.core.errors import PROBLEM_RESPONSES
 from app.core.origin import require_trusted_origin
+from app.core.rate_limit import Limit
 from app.db.enums import GenderPreference
-from app.modules.auth.deps import IpHashDep
+from app.modules.auth.deps import IpHashDep, per_account
 from app.modules.discovery import service
 from app.modules.discovery.schemas import (
     BlockedList,
@@ -48,6 +49,16 @@ async def viewer(student: CurrentStudentDep, db: SessionDep) -> service.Viewer:
 
 ViewerDep = Annotated[service.Viewer, Depends(viewer)]
 
+# Per account (SEC-037). Ranking the deck is the costliest thing the API does,
+# and with no limit one script with one valid account could keep it busy for
+# everyone: 150 parallel pages took 21 s of the server. A student loads a page
+# every ten or so cards, and the filter sheet counts as filters change.
+DECK = per_account(Limit("discover_deck", 60, 60), fail_open=True)
+# Passing, undoing and asking to see again: as fast as a thumb, like liking.
+DECISIONS = per_account(Limit("discover_decision", 120, 60))
+# Opening someone's card, the likes list and the blocked list.
+VIEWS = per_account(Limit("discover_view", 120, 60), fail_open=True)
+
 
 # --- Discover ----------------------------------------------------------------------------------
 
@@ -56,6 +67,7 @@ ViewerDep = Annotated[service.Viewer, Depends(viewer)]
     "/discovery/feed",
     response_model=DiscoveryFeed,
     summary="The next people in the student's Discover deck (D1)",
+    dependencies=[DECK],
 )
 async def get_feed(
     viewer: ViewerDep,
@@ -79,6 +91,7 @@ async def get_feed(
     "/discovery/count",
     response_model=DiscoveryCount,
     summary="How many people these preferences would show right now (the filter sheet)",
+    dependencies=[DECK],
 )
 async def get_count(
     viewer: ViewerDep,
@@ -111,6 +124,7 @@ async def get_count(
     "/discovery/profiles/{profile_id}",
     response_model=ProfileView,
     summary="One person's card, if the student can see them",
+    dependencies=[VIEWS],
 )
 async def get_profile(
     profile_id: uuid.UUID, viewer: ViewerDep, db: SessionDep, urls: MediaUrlsDep
@@ -123,6 +137,7 @@ async def get_profile(
     "/discovery/passes",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Pass on someone (D3; never costs a like)",
+    dependencies=[DECISIONS],
 )
 async def post_pass(
     body: ProfileTarget, viewer: ViewerDep, db: SessionDep, redis: RedisDep
@@ -134,6 +149,7 @@ async def post_pass(
     "/discovery/passes/last",
     response_model=DiscoveryCard,
     summary="Undo the most recent pass, if it was the last decision (D4)",
+    dependencies=[DECISIONS],
 )
 async def undo_pass(
     viewer: ViewerDep, db: SessionDep, redis: RedisDep, urls: MediaUrlsDep
@@ -145,6 +161,7 @@ async def undo_pass(
     "/discovery/see-again",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Put someone back in the deck, at the front (from a Campus post)",
+    dependencies=[DECISIONS],
 )
 async def post_see_again(
     body: ProfileTarget, viewer: ViewerDep, db: SessionDep, redis: RedisDep
@@ -179,6 +196,7 @@ async def put_preferences(
     "/likes/received",
     response_model=LikesReceived,
     summary="People who like the student and are waiting for an answer (L2)",
+    dependencies=[VIEWS],
 )
 async def get_likes_received(
     viewer: ViewerDep, db: SessionDep, urls: MediaUrlsDep
@@ -218,7 +236,12 @@ async def delete_block(
     await service.unblock(db, student.user.id, student.college.id, profile_id, ip_hash)
 
 
-@router.get("/blocks", response_model=BlockedList, summary="Everyone the student blocked (B3)")
+@router.get(
+    "/blocks",
+    response_model=BlockedList,
+    summary="Everyone the student blocked (B3)",
+    dependencies=[VIEWS],
+)
 async def get_blocks(student: CurrentStudentDep, db: SessionDep, urls: MediaUrlsDep) -> BlockedList:
     # Safety screen: an empty list on error would tell a student they have
     # blocked nobody, and invite them to block someone they already had.

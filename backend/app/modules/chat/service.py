@@ -31,6 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.crypto import FieldCipher
 from app.core.errors import AppError, forbidden, gone, not_found, unprocessable
 from app.core.rate_limit import Limit
+from app.core.text import strip_invisible
 from app.db.models import DuoMember, DuoMessage, Match, MessageHide, MessageReaction
 from app.infra.outbox import emit
 from app.modules.chat.contact import REFUSALS, contact_details_in
@@ -64,7 +65,10 @@ _LINE_BREAKS = frozenset("\n")
 
 
 def clean_text(raw: str) -> str:
-    text = unicodedata.normalize("NFC", raw).strip()
+    # Invisible and direction-changing characters go first (SEC-023): a
+    # message that is only those is empty, and the contact guard reads the
+    # text as it will be shown.
+    text = strip_invisible(unicodedata.normalize("NFC", raw)).strip()
     if not text:
         raise unprocessable("message_empty", "Write something first.", fields={"text": "empty"})
     if len(text) > MESSAGE_MAX:

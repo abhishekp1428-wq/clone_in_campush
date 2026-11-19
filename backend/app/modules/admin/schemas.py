@@ -25,7 +25,10 @@ class AdminLoginIn(ApiModel):
 
 
 class AdminLoginOut(ApiModel):
-    token: str
+    """The session itself travels only as the HttpOnly cookie: a token in the
+    body would be readable by any script on the page, and the console never
+    needs it."""
+
     email: str
     role: AdminRole
     expires_at: datetime
@@ -86,6 +89,9 @@ class GrantEntitlementIn(ApiModel):
 class RevokeEntitlementIn(ApiModel):
     user_id: uuid.UUID
     reason: str = Field(min_length=3, max_length=500)
+    # Operator grants only, unless asked: a plan the student paid for is
+    # normally ended by refunding it at Razorpay, which revokes it by itself.
+    include_paid: bool = False
 
 
 class UserSummaryOut(ApiModel):

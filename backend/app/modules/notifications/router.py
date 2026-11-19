@@ -9,14 +9,19 @@ from fastapi import APIRouter, Depends, Query, status
 from app.core.deps import SessionDep
 from app.core.errors import PROBLEM_RESPONSES
 from app.core.origin import require_trusted_origin
-from app.modules.auth.deps import CurrentUserDep
+from app.core.rate_limit import Limit
+from app.modules.auth.deps import CurrentUserDep, per_account
 from app.modules.notifications import service
 from app.modules.notifications.schemas import NotificationsListOut, UnreadCountOut
 
 router = APIRouter(
     prefix="/notifications",
     tags=["notifications"],
-    dependencies=[Depends(require_trusted_origin)],
+    dependencies=[
+        Depends(require_trusted_origin),
+        # The app polls the unread count; a script polling far faster is not the app.
+        per_account(Limit("notifications", 120, 60), fail_open=True),
+    ],
     responses=PROBLEM_RESPONSES,
 )
 

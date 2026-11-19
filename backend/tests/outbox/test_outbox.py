@@ -207,12 +207,18 @@ async def test_a_crash_after_the_handler_redelivers_and_the_effect_happens_once(
     crashing = OutboxDispatcher(database)
     crashing.register("test.crash", recorder)
 
+    class ProcessDied(BaseException):
+        """A process killed mid-event runs no handler of its own, so it can't
+        hand the event back: modelled as what ``except Exception`` doesn't
+        catch. (An ordinary error, such as the database dropping, is handed
+        back at once: test_a_batch_cut_off_by_the_database_is_handed_back_at_once.)"""
+
     async def died(*_args: object) -> None:
-        raise RuntimeError("the process died before marking the event")
+        raise ProcessDied
 
     monkeypatch.setattr(crashing, "_settle", died)
     await _emit(database, "test.crash")
-    with pytest.raises(RuntimeError):
+    with pytest.raises(ProcessDied):
         await crashing.drain()
     (row,) = await _rows(database)
     assert row.dispatched_at is None
@@ -299,3 +305,54 @@ def test_the_cli_takes_outbox_commands() -> None:
     assert _parser().parse_args(["outbox", "retry", "--all"]).all is True
     with pytest.raises(SystemExit):
         _parser().parse_args(["outbox", "retry"])
+
+
+async def test_the_running_dispatcher_purges_old_events_itself(database: Database) -> None:
+    """OUTBOX-001: purge() existed and nothing called it, so the table only grew."""
+    dispatcher = OutboxDispatcher(database)
+    await _emit(database, "test.ancient")
+    await dispatcher.drain()
+    async with database.session() as db:
+        await db.execute(
+            update(OutboxEvent).values(dispatched_at=datetime.now(UTC) - timedelta(days=8))
+        )
+        await db.commit()
+    task = asyncio.create_task(dispatcher.run())
+    try:
+        for _ in range(50):
+            if await _rows(database) == []:
+                break
+            await asyncio.sleep(0.1)
+        assert await _rows(database) == []
+    finally:
+        dispatcher.stop()
+        await task
+
+
+async def test_a_batch_cut_off_by_the_database_is_handed_back_at_once(
+    database: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """B1: events claimed and not settled when the database dropped sat locked
+    for the stale timeout (two minutes) before anyone tried them again."""
+    dispatcher = OutboxDispatcher(database)
+    recorder = Recorder()
+    dispatcher.register("test.cut", recorder)
+    await _emit(database, "test.cut", "test.cut")
+    real_settle = dispatcher._settle
+    calls = {"n": 0}
+
+    async def drops_once(item: outbox._Claimed, values: dict[str, object]) -> None:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise OSError("connection reset")
+        await real_settle(item, values)
+
+    monkeypatch.setattr(dispatcher, "_settle", drops_once)
+    with pytest.raises(OSError, match="connection reset"):
+        await dispatcher.dispatch_batch()
+
+    rows = await _rows(database)
+    assert [row.locked_at for row in rows] == [None, None]  # handed back, not held
+    assert [row.attempts for row in rows] == [0, 0]  # and no attempt spent
+    assert await dispatcher.drain() == 2
+    assert all(row.dispatched_at is not None for row in await _rows(database))
