@@ -29,6 +29,7 @@ from app.db.models import (
     ProfileSelection,
     User,
 )
+from app.infra.outbox import emit
 from app.modules.colleges.service import membership_of
 from app.modules.media.service import PHOTO_LIMITS, profile_photo_assets, profile_photos_for
 from app.modules.notifications import service as notifications
@@ -346,8 +347,10 @@ async def complete_onboarding(
         raise profile_not_found()
     existing.completeness = completeness(bundle)
     # Everyone on the campus who might see them in Discover hears someone new
-    # joined (counted, never named), in the same commit as the profile.
-    await notifications.new_on_campus(db, user_id, college_id, body.identity, now)
+    # joined (counted, never named). The event commits with the profile; the
+    # notices are written after it, from the outbox, so a busy campus never
+    # holds up, or deadlocks, the last step of signing up.
+    emit(db, notifications.MEMBER_JOINED, {"userId": str(user_id)})
     record_audit(
         db,
         "profile.created",

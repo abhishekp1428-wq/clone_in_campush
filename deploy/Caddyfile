@@ -23,6 +23,14 @@
 	# browser off to try a protocol that can't connect before it falls back.
 	servers {
 		protocols h1 h2
+		# A client that opens a connection and then sends its headers or body a
+		# byte at a time holds a connection until it is cut off. No write
+		# timeout: the realtime WebSocket is a response that lasts for hours.
+		timeouts {
+			read_header 10s
+			read_body 60s
+			idle 5m
+		}
 	}
 }
 
@@ -62,6 +70,11 @@
 	# The app decides when to close one (IDLE_TIMEOUT_SECONDS in
 	# app/modules/realtime/gateway.py).
 	handle /v1/* {
+		# The API refuses a body over 1 MB itself; this stops one before it is
+		# streamed through. Photos go straight to storage and never pass here.
+		request_body {
+			max_size 2MB
+		}
 		reverse_proxy api:8000
 	}
 	handle /health/* {
@@ -77,6 +90,12 @@
 		header /downloads/*.apk {
 			Content-Type application/vnd.android.package-archive
 			# A new version replaces the file under the same name.
+			Cache-Control no-cache
+		}
+		# The APK's checksum, published beside it (DEPLOY_ORACLE.md, step 13),
+		# readable in a browser rather than downloaded as an unknown file.
+		header /downloads/*.sha256 {
+			Content-Type "text/plain; charset=utf-8"
 			Cache-Control no-cache
 		}
 		file_server
@@ -142,7 +161,15 @@ Policy: https://campuscrush.cc/terms
 		# the site is HTTPS with HSTS, which already forbids the plain-text kind.
 		# style-src keeps 'unsafe-inline' because framer-motion animates by
 		# writing styles onto elements, which is far less dangerous than script.
-		header Content-Security-Policy-Report-Only "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'wasm-unsafe-eval' https://checkout.razorpay.com https://accounts.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.amazonaws.com; media-src 'self' blob:; font-src 'self'; worker-src 'self' blob:; connect-src 'self' https://*.amazonaws.com wss://*.amazonaws.com https://*.razorpay.com https://storage.googleapis.com https://cdn.jsdelivr.net; frame-src https://checkout.razorpay.com https://api.razorpay.com https://accounts.google.com"
+		# media-src names the storage bucket: music on a post and Campus video
+		# play from signed storage URLs, as the photos in img-src do.
+		#
+		# Violations are reported to the API (POST /v1/csp-reports, which logs
+		# one `csp_violation` line each), in both the old report-uri form and
+		# the Reporting API's report-to. A week of real use with none, or only
+		# ones understood, is the evidence to enforce (DEPLOY_ORACLE.md).
+		header Reporting-Endpoints "csp=\"https://{$SITE_DOMAIN}/v1/csp-reports\""
+		header Content-Security-Policy-Report-Only "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'wasm-unsafe-eval' https://checkout.razorpay.com https://accounts.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.amazonaws.com; media-src 'self' blob: https://*.amazonaws.com; font-src 'self'; worker-src 'self' blob:; connect-src 'self' https://*.amazonaws.com wss://*.amazonaws.com https://*.razorpay.com https://storage.googleapis.com https://cdn.jsdelivr.net; frame-src https://checkout.razorpay.com https://api.razorpay.com https://accounts.google.com; report-uri /v1/csp-reports; report-to csp"
 
 		# Vite fingerprints these filenames, so they are safe to keep forever.
 		@immutable path /assets/*

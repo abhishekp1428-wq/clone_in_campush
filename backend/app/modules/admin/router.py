@@ -1,6 +1,9 @@
 """HTTP endpoints for the Admin & Moderation Console (Phase 20, AD1 to AD8).
 
-Mounted under ``/v1/admin``. Strictly rejects student sessions.
+Mounted under ``/v1/admin``. Strictly rejects student sessions, and like every
+student router refuses a write that doesn't come from the app's own origin:
+these are the most powerful routes in the API, and SameSite cookies and the
+password gate in front of them are not reasons to go without the check.
 """
 
 from __future__ import annotations
@@ -12,6 +15,7 @@ from fastapi import APIRouter, Depends, Query, Response, status
 from app.core.crypto import FieldCipher
 from app.core.deps import SessionDep, SettingsDep, get_field_cipher
 from app.core.errors import PROBLEM_RESPONSES
+from app.core.origin import require_trusted_origin
 from app.db.enums import CaseStatus, ReportSubject
 from app.modules.admin import service
 from app.modules.admin.deps import (
@@ -21,6 +25,7 @@ from app.modules.admin.deps import (
     RequireAdminOnly,
     RequireModerator,
     RequireSupportOrAbove,
+    SignedInAdminDep,
 )
 from app.modules.admin.schemas import (
     AdminLoginIn,
@@ -44,6 +49,7 @@ from app.modules.media.deps import MediaUrlsDep, StorageDep
 router = APIRouter(
     prefix="/admin",
     tags=["admin"],
+    dependencies=[Depends(require_trusted_origin)],
     responses=PROBLEM_RESPONSES,
 )
 
@@ -61,7 +67,7 @@ async def admin_login(
     limiter: RateLimiterDep,
     ip_hash: IpHashDep,
 ) -> AdminLoginOut:
-    out = await service.login_admin(
+    out, token = await service.login_admin(
         db, body, limiter, settings.auth_secret.get_secret_value(), ip_hash
     )
     # This cookie opens the console, so it follows the same rules as a
@@ -70,7 +76,7 @@ async def admin_login(
     # lifetime.
     response.set_cookie(
         key=ADMIN_SESSION_COOKIE,
-        value=out.token,
+        value=token,
         max_age=ADMIN_SESSION_IDLE_MINUTES * 60,
         httponly=True,
         secure=settings.effective_session_cookie_secure,
@@ -86,10 +92,19 @@ async def admin_login(
     summary="Sign out of admin console",
 )
 async def admin_logout(
-    current: CurrentAdminDep,
+    signed_in: SignedInAdminDep,
+    db: SessionDep,
     response: Response,
+    settings: SettingsDep,
 ) -> None:
-    response.delete_cookie(key=ADMIN_SESSION_COOKIE)
+    await service.logout_admin(db, signed_in.admin, signed_in.session)
+    response.delete_cookie(
+        key=ADMIN_SESSION_COOKIE,
+        path="/",
+        httponly=True,
+        secure=settings.effective_session_cookie_secure,
+        samesite="lax",
+    )
 
 
 @router.get(
@@ -145,8 +160,9 @@ async def act_on_case(
     body: CaseActionIn,
     admin: RequireModerator,
     db: SessionDep,
+    storage: StorageDep,
 ) -> None:
-    await service.act_on_case(db, case_id, body, admin)
+    await service.act_on_case(db, storage, case_id, body, admin)
 
 
 @router.post(
@@ -158,8 +174,9 @@ async def remove_content(
     body: ContentRemoveIn,
     admin: RequireModerator,
     db: SessionDep,
+    storage: StorageDep,
 ) -> None:
-    await service.remove_content(db, body, admin)
+    await service.remove_content(db, storage, body, admin)
 
 
 @router.get(

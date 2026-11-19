@@ -55,8 +55,9 @@ class ModerationCase(Base):
 
 
 class ModerationAction(Base):
-    """One decision, never edited or deleted. ``actor_user_id`` is an admin
-    (Phase 20); operator-CLI actions name the operator in ``actor_label``."""
+    """One decision, never edited or deleted. ``actor_admin_id`` is the console
+    admin who decided (Phase 20); operator-CLI actions name the operator in
+    ``actor_label``, which every decision carries."""
 
     __tablename__ = "moderation_actions"
     __table_args__ = (Index("ix_moderation_actions_target_user_id", "target_user_id"),)
@@ -76,6 +77,11 @@ class ModerationAction(Base):
     content_ref: Mapped[str | None] = mapped_column(String(80))
     actor_user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    # Admins are their own table, so an admin can't go in ``actor_user_id``
+    # (its foreign key is ``users``).
+    actor_admin_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("admin_users.id", ondelete="SET NULL")
     )
     actor_label: Mapped[str | None] = mapped_column(String(100))
     created_at: Mapped[datetime] = created_at_column()

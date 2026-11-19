@@ -58,6 +58,11 @@ async def ready(request: Request, response: Response) -> ReadyResponse:
         log.warning("readiness_redis_failed", error_type=type(exc).__name__)
         checks["redis"] = "unavailable"
 
+    # The realtime listener: if it has stopped, this instance's open sockets
+    # hear nothing, and only a restart brings it back.
+    hub = getattr(state, "realtime", None)
+    checks["realtime"] = "ok" if hub is None or hub.listening else "unavailable"
+
     if all(value == "ok" for value in checks.values()):
         return ReadyResponse(status="ready", checks=checks)
     response.status_code = 503

@@ -11,6 +11,10 @@
 #
 # e2e runs after backend and frontend pass: browser tests cost the most, and a
 # failure there means little while the unit tests are failing.
+#
+# Third-party actions are pinned to a commit, not a tag: a tag can be moved to
+# different code, a commit can't. The comment says which release it is, and
+# Dependabot proposes updates (.github/dependabot.yml).
 name: ci
 
 on:
@@ -62,10 +66,10 @@ jobs:
       TEST_S3_ENDPOINT: http://127.0.0.1:9000
       UV_HTTP_RETRIES: "8"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       # uv itself: from GitHub's release files, and from PyPI if those fail.
       - id: uv
-        uses: astral-sh/setup-uv@v6
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
         continue-on-error: true
         with:
           version: "0.11.6"
@@ -82,7 +86,7 @@ jobs:
           done
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       # The Python build uv installs comes from GitHub too: kept between runs.
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.local/share/uv/python
           key: uv-python-3.11.9-${{ runner.os }}-${{ runner.arch }}
@@ -113,14 +117,44 @@ jobs:
           uv run python scripts/export_openapi.py
           git diff --exit-code -- openapi/openapi.json
 
+  # Known vulnerabilities in what ships: the API's locked runtime packages and
+  # the web app's runtime packages (development tools never reach a student).
+  # Its own job, so a new advisory shows up as its own red check rather than
+  # hiding inside a test failure.
+  audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - id: uv
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        continue-on-error: true
+        with:
+          version: "0.11.6"
+      - name: uv from PyPI (only when GitHub's download failed)
+        if: steps.uv.outcome == 'failure'
+        run: |
+          python3 -m pip install --user --break-system-packages "uv==0.11.6"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: API packages (pip-audit)
+        working-directory: backend
+        run: |
+          uv export --frozen --no-dev --no-emit-project --no-hashes -o "$RUNNER_TEMP/requirements.txt"
+          uvx --from "pip-audit==2.10.1" pip-audit --disable-pip --no-deps -r "$RUNNER_TEMP/requirements.txt"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+      - name: Web app packages (npm audit, runtime only)
+        working-directory: frontend
+        run: npm audit --omit=dev --audit-level=high
+
   frontend:
     runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "24"
           cache: npm
@@ -182,10 +216,10 @@ jobs:
           RUSTFS_VOLUMES: /data
         ports: ["9000:9000"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       # uv itself: from GitHub's release files, and from PyPI if those fail.
       - id: uv
-        uses: astral-sh/setup-uv@v6
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
         continue-on-error: true
         with:
           version: "0.11.6"
@@ -202,7 +236,7 @@ jobs:
           done
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       # The Python build uv installs comes from GitHub too: kept between runs.
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.local/share/uv/python
           key: uv-python-3.11.9-${{ runner.os }}-${{ runner.arch }}
@@ -221,7 +255,7 @@ jobs:
             sleep 2
           done
           echo "object store did not start" && exit 1
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "24"
           cache: npm
@@ -244,7 +278,7 @@ jobs:
         run: npm run test:e2e
       - name: Keep traces of failures
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: playwright-traces
           path: frontend/test-results/

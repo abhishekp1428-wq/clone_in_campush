@@ -13,7 +13,7 @@ from __future__ import annotations
 import hashlib
 import uuid
 from datetime import UTC, datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Protocol
 
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -21,7 +21,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import record_audit
 from app.core.config import Settings
-from app.core.errors import bad_request, conflict, not_found, service_unavailable, unprocessable
+from app.core.errors import (
+    AppError,
+    bad_request,
+    conflict,
+    not_found,
+    service_unavailable,
+    unprocessable,
+)
 from app.core.logging import get_logger
 from app.db.enums import (
     EntitlementSource,
@@ -31,6 +38,7 @@ from app.db.enums import (
     SwapBonusReason,
 )
 from app.db.models.billing import Entitlement, Plan
+from app.db.models.identity import User
 from app.db.models.likes import QuotaPeriod
 from app.db.models.payments import PaymentOrder, PaymentWebhookEvent, SwapPack
 from app.infra.outbox import emit
@@ -38,6 +46,7 @@ from app.modules.auth.reviewer import active_reviewer
 from app.modules.engagement import invites
 from app.modules.likes import bonuses
 from app.modules.payments.razorpay import (
+    GatewayPayment,
     RazorpayError,
     RazorpayGateway,
     create_gateway_order_id,
@@ -222,22 +231,213 @@ async def _grant_pack(
         target_id=order.id,
         details={"pack": pack.id, "swaps": pack.swaps, "payment_id": payment_id},
     )
+    # The receipt goes out after this commits, as it does for a plan. It never
+    # did for a pack, although the receipt was written for both.
+    emit(db, "payment.confirmed", {"orderId": str(order.id)})
     return now
 
 
 async def _fulfil(
     db: AsyncSession, order: PaymentOrder, payment_id: str, now: datetime, note: str
 ) -> datetime:
-    """Turns a paid order into what it bought: a plan, or a pack of swaps."""
+    """Turns a paid order into what it bought: a plan, or a pack of swaps.
+
+    What was on sale when the order was made is what the money paid for. A plan
+    or pack withdrawn since is still delivered: refusing it here would leave a
+    captured payment with nothing to show for it.
+    """
     if order.pack_id is not None:
         pack = await db.get(SwapPack, order.pack_id)
-        if pack is None or not pack.is_active:
+        if pack is None:
             raise unprocessable("invalid_pack", "Those swaps are no longer available.")
         return await _grant_pack(db, order, pack, payment_id, now)
     plan = await db.get(Plan, order.plan_id)
-    if plan is None or not plan.is_active:
+    if plan is None:
         raise unprocessable("invalid_plan", "The purchased plan is no longer available.")
     return await _grant(db, order, plan, payment_id, now, note=note)
+
+
+async def _settle_captured(
+    db: AsyncSession,
+    order: PaymentOrder,
+    payment_id: str,
+    amount: object,
+    currency: object,
+    note: str,
+) -> bool:
+    """Delivers a payment Razorpay reports captured, for an order the caller has
+    locked and found unpaid. The webhook's and the reconciler's one way in.
+
+    Never raises for what was paid: nothing a retry could change is a reason
+    to refuse Razorpay, which would retry for a day and then switch the
+    webhook off. True when something was delivered.
+    """
+    if amount != order.amount_paise or currency != order.currency:
+        # The same refusal the student's confirmation makes.
+        log.error("payment_amount_mismatch", order_id=str(order.id))
+        return False
+    if order.user_id is None:
+        # Deleted after ordering: kept, logged, refunded by hand.
+        log.error("payment_for_deleted_account", order_id=str(order.id))
+        return False
+    try:
+        await _fulfil(db, order, payment_id, datetime.now(UTC), note=note)
+    except AppError as exc:
+        log.error("payment_fulfilment_refused", order_id=str(order.id), code=exc.code)
+        return False
+    return True
+
+
+# --- refunds and disputes -------------------------------------------------------------------------
+
+
+async def _take_back(db: AsyncSession, order: PaymentOrder, why: str) -> None:
+    """A fully refunded, or charged-back, purchase ends: the plan stops now, and
+    a pack's swaps come off the balance (as many as are left; spent ones are
+    spent). Called with the order locked. Once per order: it is then REFUNDED."""
+    now = datetime.now(UTC)
+    order.status = PaymentStatus.REFUNDED
+    if order.user_id is None:
+        return
+    taken: dict[str, Any] = {}
+    if order.plan_id is not None and order.current_period_start is not None:
+        # `_grant` stamps the plan and the order with the same moment, which is
+        # what ties an entitlement to the payment that bought it.
+        ended = await db.execute(
+            update(Entitlement)
+            .where(
+                Entitlement.user_id == order.user_id,
+                Entitlement.plan_id == order.plan_id,
+                Entitlement.source == EntitlementSource.SUBSCRIPTION,
+                Entitlement.valid_from == order.current_period_start,
+                Entitlement.revoked_at.is_(None),
+            )
+            .values(revoked_at=now)
+            .returning(Entitlement.id)
+        )
+        taken["plan_ended"] = len(ended.all())
+    if order.pack_id is not None:
+        pack = await db.get(SwapPack, order.pack_id)
+        swaps = pack.swaps if pack else 0
+        await db.execute(
+            update(User)
+            .where(User.id == order.user_id)
+            .values(bonus_swaps=func.greatest(User.bonus_swaps - swaps, 0))
+        )
+        taken["swaps"] = swaps
+    # An invite pays both sides on the invited student's first plan. A plan
+    # that is refunded isn't one, so unless another still stands the thank-you
+    # goes too; otherwise buying and refunding would farm it.
+    if order.plan_id is not None and not await _a_purchase_stands(db, order.user_id, order.id):
+        taken["invite_bonus"] = await invites.take_back_purchase_bonus(db, order.user_id)
+    record_audit(
+        db,
+        "payment.taken_back",
+        target_type="payment_order",
+        target_id=order.id,
+        details={"why": why, **taken},
+    )
+
+
+async def _a_purchase_stands(db: AsyncSession, user_id: uuid.UUID, except_order: uuid.UUID) -> bool:
+    found = await db.scalar(
+        select(PaymentOrder.id)
+        .where(
+            PaymentOrder.user_id == user_id,
+            PaymentOrder.id != except_order,
+            PaymentOrder.plan_id.is_not(None),
+            PaymentOrder.status == PaymentStatus.ACTIVE,
+        )
+        .limit(1)
+    )
+    return found is not None
+
+
+def _fully_refunded(order: PaymentOrder, payment: dict[str, Any], refund: dict[str, Any]) -> bool:
+    if payment.get("refund_status") == "full":
+        return True
+    for amount in (payment.get("amount_refunded"), refund.get("amount")):
+        if isinstance(amount, int) and amount >= order.amount_paise:
+            return True
+    return False
+
+
+async def _order_paid_by(db: AsyncSession, payment_id: object) -> PaymentOrder | None:
+    if not isinstance(payment_id, str) or not payment_id:
+        return None
+    order: PaymentOrder | None = await db.scalar(
+        select(PaymentOrder).where(PaymentOrder.razorpay_payment_id == payment_id).with_for_update()
+    )
+    return order
+
+
+# --- reconciliation -------------------------------------------------------------------------------
+
+#: Orders still unpaid this long after checkout are asked about at Razorpay. The
+#: webhook is the safety net for an app that closed mid-payment; this is the net
+#: under the net, for a webhook that never came (misconfigured, switched off).
+RECONCILE_AFTER = timedelta(minutes=20)
+RECONCILE_WITHIN = timedelta(days=3)
+RECONCILE_BATCH = 50
+
+
+class ListsOrderPayments(Protocol):
+    """What the reconciler needs of Razorpay (``RazorpayGateway.order_payments``)."""
+
+    async def order_payments(self, order_id: str) -> list[GatewayPayment]: ...
+
+
+async def reconcile(db: AsyncSession, gateway: ListsOrderPayments) -> int:
+    """Delivers orders whose payment Razorpay captured but nobody confirmed.
+    Returns how many were delivered."""
+    now = datetime.now(UTC)
+    stale = list(
+        (
+            await db.scalars(
+                select(PaymentOrder.id)
+                .where(
+                    PaymentOrder.status == PaymentStatus.CREATED,
+                    PaymentOrder.created_at < now - RECONCILE_AFTER,
+                    PaymentOrder.created_at > now - RECONCILE_WITHIN,
+                    PaymentOrder.razorpay_order_id.is_not(None),
+                )
+                .order_by(PaymentOrder.created_at)
+                .limit(RECONCILE_BATCH)
+            )
+        ).all()
+    )
+    await db.commit()
+    delivered = 0
+    for order_id in stale:
+        order = await db.get(PaymentOrder, order_id)
+        if order is None or order.razorpay_order_id is None:
+            continue
+        razorpay_order_id = order.razorpay_order_id
+        # Razorpay is asked with no transaction open, so a slow answer holds
+        # no connection or lock (the reason sign-in sends its email after commit).
+        await db.rollback()
+        try:
+            payments = await gateway.order_payments(razorpay_order_id)
+        except RazorpayError:
+            return delivered  # Razorpay is away: the next run tries again
+        captured = next((p for p in payments if p.status == "captured"), None)
+        if captured is None:
+            continue
+        order = await db.get(PaymentOrder, order_id, with_for_update=True, populate_existing=True)
+        if order is None:
+            continue
+        if order.status is PaymentStatus.CREATED and await _settle_captured(
+            db,
+            order,
+            captured.id,
+            captured.amount_paise,
+            captured.currency,
+            note=f"Razorpay payment {captured.id} (reconciled)",
+        ):
+            delivered += 1
+            log.warning("payment_reconciled", order_id=str(order.id))
+        await db.commit()
+    return delivered
 
 
 async def _plan_running(
@@ -532,7 +732,9 @@ async def confirm_payment(
         )
         await db.commit()
     except Exception as exc:
-        log.error("grant_entitlement_failed", error=str(exc))
+        # The kind of failure only: a database error's text carries its
+        # statement's parameters, which can include the student's address.
+        log.error("grant_entitlement_failed", error_type=type(exc).__name__)
         await db.rollback()
         raise
     return valid_until
@@ -591,33 +793,44 @@ async def handle_webhook(
 
     if event_type in ("payment.captured", "order.paid") and order_id and payment_id:
         # The safety net for a student whose app closed between paying and
-        # confirming: Razorpay tells the server directly, and the plan is theirs.
+        # confirming: Razorpay tells the server directly, and what they bought
+        # is theirs — a plan or a pack of swaps alike (PAY-008: packs were
+        # recorded as handled and never delivered).
         order = await db.scalar(
             select(PaymentOrder).where(PaymentOrder.razorpay_order_id == order_id).with_for_update()
         )
-        if order and order.status != PaymentStatus.ACTIVE:
-            plan = await db.get(Plan, order.plan_id)
-            paid_in_full = (
-                entity.get("amount") == order.amount_paise
-                and entity.get("currency") == order.currency
+        if order and order.status is PaymentStatus.CREATED:
+            await _settle_captured(
+                db,
+                order,
+                str(payment_id),
+                entity.get("amount"),
+                entity.get("currency"),
+                note=f"Razorpay payment {payment_id} (webhook {event_id})",
             )
-            if not paid_in_full:
-                # The same refusal the student's confirmation makes. Answered with
-                # a 200 all the same: a retry can't change what was paid.
-                log.error("payment_webhook_amount_mismatch", event_id=event_id)
-            elif plan and order.user_id is None:
-                # Deleted after ordering: kept, logged, refunded by hand. A 200,
-                # since no retry can bring the account back.
-                log.error("payment_for_deleted_account", order_id=str(order.id))
-            elif plan:
-                await _grant(
-                    db,
-                    order,
-                    plan,
-                    str(payment_id),
-                    datetime.now(UTC),
-                    note=f"Razorpay payment {payment_id} (webhook {event_id})",
-                )
+
+    elif event_type == "refund.processed":
+        # Money returned in full takes back what it bought (PAY-009). A partial
+        # refund is a goodwill gesture an operator chose: the purchase stands.
+        refund = _entity(payload, "refund")
+        order = await _order_paid_by(db, refund.get("payment_id") or payment_id)
+        if order and order.status is PaymentStatus.ACTIVE:
+            if _fully_refunded(order, entity, refund):
+                await _take_back(db, order, "refunded")
+            else:
+                log.warning("payment_partly_refunded", order_id=str(order.id))
+
+    elif event_type == "payment.dispute.lost":
+        # A chargeback the bank upheld: the money went back, so does the purchase.
+        dispute = _entity(payload, "dispute")
+        order = await _order_paid_by(db, dispute.get("payment_id") or payment_id)
+        if order and order.status is PaymentStatus.ACTIVE:
+            await _take_back(db, order, "dispute_lost")
+
+    elif event_type.startswith("payment.dispute."):
+        # Opened, under review, won: nothing changes for the student yet, but an
+        # operator should know a payment is being argued over.
+        log.warning("payment_disputed", razorpay_event=event_type)
 
     elif event_type in ("subscription.cancelled", "subscription.halted") and sub_id:
         sub_order = await db.scalar(

@@ -19,6 +19,11 @@ interface BrowserErrors {
 const FAILED_RESOURCE = /status of (\d{3})/;
 const NETWORK_FAILURE = /net::ERR_INTERNET_DISCONNECTED/;
 const LOCAL = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//;
+// The sign-up face guide's model and runtime, from Amazon's CDN. Blocked here
+// like everything external, and optional by design: without them the guide
+// stands aside and offers "Start anyway" (GetReady), which is what the
+// sign-up specs then use. Only their failed loads are let through.
+const OPTIONAL = /^https:\/\/cdn\.liveness\.rekognition\.amazonaws\.com\//;
 // A 1×1 transparent PNG.
 const PLACEHOLDER_IMAGE = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
@@ -48,6 +53,7 @@ export const test = base.extend<{ browserErrors: BrowserErrors }>({
       const errors: string[] = [];
       page.on("console", (message) => {
         if (message.type() !== "error") return;
+        if (OPTIONAL.test(message.location().url)) return;
         const status = FAILED_RESOURCE.exec(message.text())?.[1];
         if (status && allowed.has(Number(status))) return;
         if (networkFailuresAllowed && NETWORK_FAILURE.test(message.text())) return;

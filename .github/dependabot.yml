@@ -1,0 +1,42 @@
+# Proposes updates for everything pinned in this repository: Python and npm
+# packages, the GitHub Actions (pinned to commits in ci.yml), and the container
+# images (pinned to digests in the Dockerfiles and the production compose
+# file). Weekly, grouped, so a quiet week costs one pull request per area and a
+# security fix still arrives as soon as it is published.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /backend
+    schedule:
+      interval: weekly
+    groups:
+      python:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    groups:
+      runtime:
+        dependency-type: production
+      development:
+        dependency-type: development
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directories: [/backend, /frontend]
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker-compose
+    directory: /deploy
+    schedule:
+      interval: weekly

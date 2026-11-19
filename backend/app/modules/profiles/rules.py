@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta, timezone
 
 from app.core.errors import AppError, unprocessable
+from app.core.text import mixes_lookalike_scripts, strip_invisible
 from app.db.enums import Identity, SelectionCategory
 from app.modules.profiles.catalog import (
     INTENT_IDS,
@@ -34,8 +35,10 @@ def today_on_campus() -> date:
 
 
 def clean_text(value: str) -> str:
-    """Control characters dropped, whitespace runs collapsed, trimmed (``cleanCustomAnswer``)."""
-    without_controls = "".join(ch for ch in value if unicodedata.category(ch) != "Cc")
+    """Control and invisible characters dropped, whitespace runs collapsed,
+    trimmed (``cleanCustomAnswer``)."""
+    visible = strip_invisible(value)
+    without_controls = "".join(ch for ch in visible if unicodedata.category(ch) != "Cc")
     return re.sub(r"\s+", " ", without_controls).strip()
 
 
@@ -75,6 +78,10 @@ def check_name(value: str, problems: Problems) -> str:
     )  # letters and digits of any script, spaces, . ' -
     if not Limits.NAME_MIN <= len(name) <= Limits.NAME_MAX or not allowed:
         problems.add("name", f"Use {Limits.NAME_MIN} to {Limits.NAME_MAX} letters.")
+    elif mixes_lookalike_scripts(name):
+        # Latin letters with Cyrillic or Greek ones that look the same is how a
+        # name is made to pass for someone else's (SEC-023).
+        problems.add("name", "Write your name in one alphabet.")
     return name
 
 

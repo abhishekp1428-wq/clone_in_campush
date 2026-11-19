@@ -10,7 +10,7 @@ import asyncio
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import pool
+from sqlalchemy import pool, text
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
@@ -22,6 +22,10 @@ if config.config_file_name is not None and not config.attributes.get("skip_loggi
     fileConfig(config.config_file_name)
 
 target_metadata = Base.metadata
+# Every API container runs the migrations as it starts. Two starting together
+# would both try to apply the same revision; this lock, held for the migrating
+# transaction, makes the second wait, then find there is nothing left to do.
+MIGRATION_LOCK = 0x43434D47  # "CCMG"
 
 
 def _database_url() -> str:
@@ -62,6 +66,7 @@ def run_migrations_offline() -> None:
 def _run_sync(connection: Connection) -> None:
     _configure(connection=connection)
     with context.begin_transaction():
+        connection.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": MIGRATION_LOCK})
         context.run_migrations()
 
 

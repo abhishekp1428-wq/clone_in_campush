@@ -29,13 +29,15 @@ from redis.exceptions import RedisError
 from sqlalchemy import ColumnElement, delete, exists, func, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.core.audit import record_audit
 from app.core.errors import AppError, bad_request, conflict, forbidden, not_found, unprocessable
 from app.core.ids import uuid7
 from app.core.logging import get_logger
 from app.core.rate_limit import Limit, RateLimiter
-from app.db.enums import CaseStatus, MediaPurpose, MediaStatus, ReportSubject
+from app.core.text import strip_invisible
+from app.db.enums import CaseStatus, MediaPurpose, MediaStatus, ReportStatus, ReportSubject
 from app.db.models import (
     CampusPost,
     CampusPostLike,
@@ -68,6 +70,10 @@ POST_LIFETIME = timedelta(hours=24)
 #: total; a story watched by more people than this is already a rare story.
 VIEWER_NAMES = 200
 HIDE_AT_REPORTS = 3
+#: Someone with this many reports dismissed by moderators lately no longer
+#: hides posts by reporting them; their reports still reach a moderator.
+BASELESS_REPORTS_LIMIT = 2
+BASELESS_REPORTS_WINDOW = timedelta(days=30)
 FEED_PAGE = 20
 EXPIRE_BATCH = 200
 POSTS_PER_DAY = Limit("campus_post", 6, 86_400)
@@ -93,7 +99,7 @@ async def require_profile(db: AsyncSession, user_id: uuid.UUID) -> None:
 def clean_caption(text: str) -> str:
     """One line: line breaks and runs of spaces become a single space (before
     control characters are dropped, so words either side stay apart)."""
-    spaced = re.sub(r"\s+", " ", text)
+    spaced = re.sub(r"\s+", " ", strip_invisible(text))
     return "".join(ch for ch in spaced if unicodedata.category(ch) != "Cc").strip()
 
 
@@ -534,12 +540,43 @@ async def reported_post_author(
 
 
 async def count_report(db: AsyncSession, post_id: uuid.UUID) -> None:
-    """One more report on a post; the third hides it (D8)."""
+    """One more report on a post; the third that counts hides it (D8).
+
+    Hiding before anyone has looked is right for something harmful, and an
+    easy way for three friends to silence someone. So a report counts towards
+    hiding only while it is waiting for a moderator (a dismissed case's reports
+    are spent, and dismissing brings the post back), and only from someone
+    whose recent reports haven't kept turning out baseless. Every report still
+    reaches the moderators; this decides only what happens before they look.
+    """
     post = await db.get(CampusPost, post_id, with_for_update=True)
     if post is None:
         return
     post.report_count += 1
-    if post.report_count >= HIDE_AT_REPORTS and post.hidden_at is None:
+    if post.hidden_at is not None:
+        return
+    past = aliased(Report)
+    baseless = (
+        select(func.count())
+        .select_from(past)
+        .where(
+            past.reporter_id == Report.reporter_id,
+            past.status == ReportStatus.DISMISSED,
+            past.created_at >= datetime.now(UTC) - BASELESS_REPORTS_WINDOW,
+        )
+        .scalar_subquery()
+    )
+    counting = await db.scalar(
+        select(func.count())
+        .select_from(Report)
+        .where(
+            Report.subject_type == ReportSubject.POST,
+            Report.subject_id == post_id,
+            Report.status == ReportStatus.OPEN,
+            baseless < BASELESS_REPORTS_LIMIT,
+        )
+    )
+    if (counting or 0) >= HIDE_AT_REPORTS:
         post.hidden_at = datetime.now(UTC)
 
 

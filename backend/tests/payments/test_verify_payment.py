@@ -599,17 +599,24 @@ async def test_a_forged_redirect_grants_nothing(auth: AuthHarness) -> None:
     assert await _active_entitlements(auth) == 0
 
 
-async def test_a_refused_payment_comes_back_with_the_banks_reason(auth: AuthHarness) -> None:
+async def test_a_refused_payment_comes_back_with_a_reason_code(auth: AuthHarness) -> None:
+    """The bank's refusal as a code the Plan page words: a URL anyone can send
+    never puts its own text on our page (SEC-029)."""
     await verified_student(auth)
     await _checkout(auth)
 
     response = await _callback(
         auth,
-        {"error[code]": "BAD_REQUEST_ERROR", "error[description]": "Declined by the bank"},
+        {
+            "error[code]": "BAD_REQUEST_ERROR",
+            "error[description]": "Declined by the bank",
+            "error[source]": "bank",
+            "error[reason]": "payment_failed",
+        },
     )
 
     assert response.status_code == 303
-    assert response.headers["location"] == "/plan?payment=failed&reason=Declined+by+the+bank"
+    assert response.headers["location"] == "/plan?payment=failed&reason=declined"
     assert await _active_entitlements(auth) == 0
 
 

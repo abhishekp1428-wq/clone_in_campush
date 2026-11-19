@@ -30,10 +30,27 @@ x-logging: &logging
     max-size: "10m"
     max-file: "5"
 
+# No process in any container may gain privileges it didn't start with (a
+# setuid binary, a file capability). Each service's own user switch, done by
+# its entrypoint as root, is unaffected.
+x-no-new-privileges: &no-new-privileges
+  - "no-new-privileges:true"
+
+# Images are pinned to the exact build (the tag says which version it is, the
+# digest makes it that one and no other), so a rebuild can't pull something
+# nobody reviewed. Dependabot proposes updates (.github/dependabot.yml).
+
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:17-alpine@sha256:a77aa70e641402a21411b92b721c58d10f23b50ae5fdd2333efd22d166e1e5f7
     restart: unless-stopped
+    security_opt: *no-new-privileges
+    # One service running away with the host's memory takes the others down
+    # with it. The host has 12 GB; these leave room for the system and Docker.
+    deploy:
+      resources:
+        limits:
+          memory: 3g
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in deploy/.env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
@@ -55,21 +72,30 @@ services:
       internal:
 
   valkey:
-    image: valkey/valkey:8-alpine
+    image: valkey/valkey:8-alpine@sha256:2602ace2be6569bc2bbb06f873776516ab9089821525be34f4305c67eb9db02a
     restart: unless-stopped
+    security_opt: *no-new-privileges
+    deploy:
+      resources:
+        limits:
+          # maxmemory below, plus what Valkey needs around it to rewrite its
+          # append-only file.
+          memory: 1536m
     # Unlike the local stack, this one persists. Sign-in codes, rate-limit
     # counters and in-flight Campus games live only here, so a restart that
     # dropped them would lock people out and abandon running games.
     #
     # noeviction, not an LRU policy: these keys are the source of truth for a
     # game in progress, so running out of memory must fail a write loudly
-    # rather than silently discard someone's round.
+    # rather than silently discard someone's round. Nearly every key expires by
+    # itself, so use stays far below this; deploy/watchdog.sh emails at 80%,
+    # well before a full Valkey would start refusing sign-ins.
     command:
       - valkey-server
       - --appendonly
       - "yes"
       - --maxmemory
-      - 512mb
+      - 1gb
       - --maxmemory-policy
       - noeviction
     volumes:
@@ -90,7 +116,26 @@ services:
     restart: unless-stopped
     env_file:
       - ./.env
+    # The API needs no Linux capability at all (it runs as an ordinary user on
+    # an unprivileged port), and writes nowhere but its temporary folder.
+    security_opt: *no-new-privileges
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=512m
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+          pids: 512
     environment:
+      # Uvicorn reads this as its number of worker processes: one per core of
+      # the host's two. Each runs the outbox, housekeeping and realtime too,
+      # which are built to run side by side (events and jobs are claimed once;
+      # realtime fans out through Valkey). One process saturated at about 25
+      # active students (A3). Each holds up to 15 database connections.
+      WEB_CONCURRENCY: ${API_WORKERS:-2}
       # Derived from the topology rather than repeated in .env, so there is no
       # second place to forget when the password changes.
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
@@ -144,6 +189,7 @@ services:
     volumes:
       - web:/srv/web
     restart: "no"
+    security_opt: *no-new-privileges
     logging: *logging
     # It only copies files into the volume — npm ran at build time — but naming
     # the network keeps Compose from creating a second one just for this.
@@ -151,8 +197,13 @@ services:
       internal:
 
   caddy:
-    image: caddy:2.10-alpine
+    image: caddy:2.10-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
     restart: unless-stopped
+    security_opt: *no-new-privileges
+    deploy:
+      resources:
+        limits:
+          memory: 512m
     ports:
       - "80:80"
       - "443:443"

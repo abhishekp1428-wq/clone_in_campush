@@ -179,6 +179,41 @@ class RazorpayGateway:
             )
             raise RazorpayError("Could not verify Razorpay payment") from exc
 
+    async def order_payments(self, order_id: str) -> list[GatewayPayment]:
+        """Every payment Razorpay holds against one of our orders."""
+
+        def _fetch() -> list[GatewayPayment]:
+            response = requests.get(
+                f"{API_BASE}/orders/{order_id}/payments",
+                auth=(self._key_id, self._key_secret),
+                timeout=TIMEOUT_SECONDS,
+            )
+            if response.status_code >= 400:
+                log.error(
+                    "razorpay_order_payments_failed",
+                    status=response.status_code,
+                    error=_described(response),
+                )
+                raise RazorpayError(f"Could not list the order's payments ({response.status_code})")
+            return [
+                GatewayPayment(
+                    id=str(item["id"]),
+                    order_id=item.get("order_id"),
+                    amount_paise=int(item["amount"]),
+                    currency=str(item["currency"]),
+                    status=str(item["status"]),
+                )
+                for item in response.json().get("items", [])
+            ]
+
+        try:
+            return await asyncio.to_thread(_fetch)
+        except RazorpayError:
+            raise
+        except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError) as exc:
+            log.error("razorpay_order_payments_error", error_type=type(exc).__name__)
+            raise RazorpayError("Could not list the order's payments") from exc
+
 
 def _described(response: requests.Response) -> str:
     """Razorpay's own description of the refusal, if it sent one."""

@@ -7,6 +7,21 @@ import PAGES from "./src/config/pages.json" with { type: "json" };
 
 const SITE = "https://campuscrush.cc";
 
+/**
+ * The face detector inside AWS's liveness package, for the get-ready camera
+ * that runs before AWS's check (src/components/signup/liveness/faceDetector.ts).
+ * The package's `exports` don't offer it, so this points at the file. Using
+ * this copy rather than installing another means one detector in the bundle,
+ * the one Amazon's own check uses. vitest.config.ts carries the same alias,
+ * and faceDetector.test.ts fails if an upgrade moves the file.
+ */
+export const AMPLIFY_FACE_DETECTION = fileURLToPath(
+  new URL(
+    "./node_modules/@aws-amplify/ui-react-liveness/dist/esm/packages/react-liveness/node_modules/@tensorflow-models/face-detection/dist/face-detection.esm.mjs",
+    import.meta.url,
+  ),
+);
+
 const escapeHtml = (value: string) =>
   value
     .replaceAll("&", "&amp;")
@@ -103,6 +118,7 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: {
         "@": fileURLToPath(new URL("./src", import.meta.url)),
+        "amplify-face-detection": AMPLIFY_FACE_DETECTION,
       },
     },
     server: { proxy },

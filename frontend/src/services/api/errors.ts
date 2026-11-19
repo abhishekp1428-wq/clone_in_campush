@@ -129,6 +129,9 @@ const UNEXPLAINED = new Set([
   "internal_error",
 ]);
 
+/** What describeError says when the API can't be reached at all. */
+export const UNREACHABLE_MESSAGE = "Campus Crush can't be reached right now. Try again in a moment.";
+
 export function describeError(error: unknown): string {
   if (!isApiError(error)) return "Something went wrong. Try again.";
   switch (error.kind) {
@@ -142,7 +145,7 @@ export function describeError(error: unknown): string {
       break;
   }
   if (error.code === "api_unreachable") {
-    return "Campus Crush can't be reached right now. Try again in a moment.";
+    return UNREACHABLE_MESSAGE;
   }
   // When the server named what happened, say what the server said. Covering it
   // with a line of our own is how a student who was told exactly why their

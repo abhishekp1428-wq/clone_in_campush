@@ -70,18 +70,29 @@ export async function joinWithEmail(page: Page, email = newStudentEmail()): Prom
   return email;
 }
 
+/** From "Your campus account is verified." to the full-screen get-ready camera. */
+export async function startHumanCheck(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "Show us you're real" })).toBeVisible();
+  await page.getByRole("button", { name: "Start the check" }).click();
+  await expect(page.getByText("Step 1 of 2 · Get ready")).toBeVisible();
+}
+
 /**
  * From "Your campus account is verified." through the human check to
  * onboarding. The E2E API runs the local-development liveness provider; the
  * server still creates, decides and records the check.
  */
 export async function passHumanCheck(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("heading", { name: "One quick check." })).toBeVisible();
-  await page.getByRole("button", { name: "Continue" }).click();
+  await startHumanCheck(page);
+  // The fake camera shows no face and the guide's model can't be downloaded
+  // here (support/test.ts), so the guide stands aside and offers to start.
   // The fake camera can take a while to start when the machine is busy.
+  await page.getByRole("button", { name: "Start anyway" }).click({ timeout: 30_000 });
   await expect(page.getByText("Local development check")).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Finish check" }).click();
+  await expect(page.getByRole("heading", { name: "Check passed" })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Continue" }).click();
 
   // Then the card that says which student: the live check only proved a real
   // person was there. Local development answers it without an operator.

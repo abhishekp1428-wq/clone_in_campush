@@ -62,11 +62,13 @@ async def test_the_enrolled_code_signs_the_operator_in(auth: AuthHarness) -> Non
     body = response.json()
     assert body["email"] == ADMIN_EMAIL
     assert body["role"] == "moderator"
-    assert body["token"]
+    # The session travels as the HttpOnly cookie only, never in a body a script can read.
+    assert "token" not in body
+    cookie = response.headers["set-cookie"]
+    assert cookie.startswith("cc_admin_session=")
+    assert "HttpOnly" in cookie
 
-    whoami = await auth.client.get(
-        "/v1/admin/me", headers={"Authorization": f"Bearer {body['token']}"}
-    )
+    whoami = await auth.client.get("/v1/admin/me")
     assert whoami.status_code == 200
     assert whoami.json()["email"] == ADMIN_EMAIL
 
@@ -152,10 +154,22 @@ async def test_the_console_needs_a_credential(auth: AuthHarness) -> None:  # noq
     assert response.json()["code"] == "admin_authentication_required"
 
 
-async def test_a_made_up_bearer_token_is_refused(auth: AuthHarness) -> None:  # noqa: F811
-    response = await auth.client.get(
-        "/v1/admin/cases", headers={"Authorization": "Bearer " + "0" * 64}
-    )
+async def test_a_made_up_session_cookie_is_refused(auth: AuthHarness) -> None:  # noqa: F811
+    auth.client.cookies.set("cc_admin_session", "0" * 64)
+    response = await auth.client.get("/v1/admin/cases")
+    assert response.status_code == 401
+    assert response.json()["code"] == "admin_session_invalid"
+
+
+async def test_a_bearer_token_is_not_a_credential(auth: AuthHarness) -> None:  # noqa: F811
+    """Caddy strips Authorization after its gate, so a Bearer token could only
+    ever be a second way in, never a way the console works."""
+    secret = await _enrolled(auth.db)
+    assert (await _login(auth, _live(secret))).status_code == 200
+    token = auth.client.cookies["cc_admin_session"]
+    auth.client.cookies.clear()
+
+    response = await auth.client.get("/v1/admin/me", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 401
 
 
@@ -165,15 +179,12 @@ async def test_a_made_up_bearer_token_is_refused(auth: AuthHarness) -> None:  # 
 async def test_support_cannot_act_on_a_moderation_case(auth: AuthHarness) -> None:  # noqa: F811
     """`support` may read summaries but not execute moderation (Decision D11)."""
     secret = await _enrolled(auth.db, AdminRole.SUPPORT)
-    token = (await _login(auth, totp.code_at(secret, totp.current_step(time.time())))).json()[
-        "token"
-    ]
-    headers = {"Authorization": f"Bearer {token}"}
+    signed_in = await _login(auth, totp.code_at(secret, totp.current_step(time.time())))
+    assert signed_in.status_code == 200
 
     acted = await auth.client.post(
         f"/v1/admin/cases/{'0' * 8}-0000-0000-0000-{'0' * 12}/action",
         json={"action": "warn", "reason": "testing the role boundary"},
-        headers=headers,
     )
     assert acted.status_code == 403
     assert acted.json()["code"] == "insufficient_permissions"

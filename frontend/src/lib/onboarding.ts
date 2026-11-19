@@ -1,5 +1,5 @@
 // Pure onboarding rules: answer validation and turning answers into a profile.
-import { CAMPUS_CITY, COLLEGE_NAME } from "@/config/campus";
+import { CAMPUS_CITY } from "@/config/campus";
 import {
   IDENTITIES,
   LIMITS,
@@ -33,8 +33,9 @@ export function createEmptyOnboardingData(): OnboardingData {
     dobYear: "",
     gender: "",
     selfDescription: "",
-    // The address they joined with already proved this one; they can still change it.
-    college: COLLEGE_NAME,
+    // The student's own college comes from their session (Onboarding sets it):
+    // a fixed name here would be wrong the day a second campus opens.
+    college: "",
     program: "",
     year: "",
     semester: "",
@@ -207,7 +208,7 @@ export function buildProfilePreview(
     year: data.year,
     semester: data.semester,
     graduationYear: data.graduationYear,
-    college: data.college || COLLEGE_NAME,
+    college: data.college,
     city: data.city.trim(),
     campusLocation: data.campusLocation,
     lookingFor: intentDisplay(data.intention, data.customIntention),

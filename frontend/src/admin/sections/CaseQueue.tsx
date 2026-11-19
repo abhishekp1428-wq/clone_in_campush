@@ -44,6 +44,22 @@ const DECISIONS: { id: ModerationAction; label: string; tone?: "danger" }[] = [
   { id: "ban", label: "Ban", tone: "danger" },
 ];
 
+interface HeldPhoto {
+  id: string;
+  url: string | null;
+}
+
+/** A profile case's photos, as the server listed them in its held content. */
+function heldPhotos(held: Record<string, unknown>): HeldPhoto[] {
+  const listed = held.photos;
+  if (!Array.isArray(listed)) return [];
+  return listed.flatMap((item: unknown) => {
+    if (typeof item !== "object" || item === null) return [];
+    const { id, url } = item as { id?: unknown; url?: unknown };
+    return typeof id === "string" ? [{ id, url: typeof url === "string" ? url : null }] : [];
+  });
+}
+
 export function CaseQueue({ role }: { role: AdminRole }) {
   const [status, setStatus] = useState<CaseStatus | "all">("open");
   const [cases, setCases] = useState<ModerationCase[] | null>(null);
@@ -153,6 +169,7 @@ function CaseDetail({
   const [problem, setProblem] = useState<string | null>(null);
   const [action, setAction] = useState<ModerationAction>("dismiss");
   const [reason, setReason] = useState("");
+  const [photoId, setPhotoId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
 
@@ -175,7 +192,11 @@ function CaseDetail({
     setBusy(true);
     setRefused(null);
     try {
-      await adminService.decide(caseId, { action, reason: reason.trim() });
+      // A message or post case is about one thing, which the server removes;
+      // a profile case is about a person, so the photo to remove is named.
+      const contentRef =
+        action === "remove_content" && photoId !== null ? `photo:${photoId}` : undefined;
+      await adminService.decide(caseId, { action, reason: reason.trim(), contentRef });
       onDecided();
     } catch (error) {
       setRefused(describeError(error));
@@ -185,7 +206,17 @@ function CaseDetail({
   };
 
   const held = detail?.heldContent ?? {};
-  const hasHeld = Object.keys(held).length > 0;
+  const subject = detail?.case.subjectType;
+  const photos = subject === "profile" ? heldPhotos(held) : [];
+  // Shown as pictures below, not as their signed addresses.
+  const heldText = Object.fromEntries(Object.entries(held).filter(([key]) => key !== "photos"));
+  const hasHeld = Object.keys(heldText).length > 0;
+  // A Duo case can't name one of its messages from here, so removing content
+  // isn't offered for it; a profile case needs one of its photos chosen.
+  const decisions = DECISIONS.filter(
+    (option) => option.id !== "remove_content" || subject !== "duo",
+  );
+  const needsPhoto = action === "remove_content" && subject === "profile" && photoId === null;
 
   return (
     <Panel
@@ -244,8 +275,48 @@ function CaseDetail({
             <div>
               <h3 className="mb-2 text-xs font-medium text-muted-foreground">Held content</h3>
               <pre className="overflow-x-auto rounded-xl bg-background p-3 text-xs">
-                {JSON.stringify(held, null, 2)}
+                {JSON.stringify(heldText, null, 2)}
               </pre>
+            </div>
+          )}
+
+          {photos.length > 0 && (
+            <div>
+              <h3 className="mb-2 text-xs font-medium text-muted-foreground">
+                Their photos
+              </h3>
+              <ul className="grid grid-cols-3 gap-2">
+                {photos.map((photo) => (
+                  <li key={photo.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAction("remove_content");
+                        setPhotoId(photo.id === photoId ? null : photo.id);
+                      }}
+                      aria-pressed={photo.id === photoId}
+                      className={`block w-full overflow-hidden rounded-xl ring-2 transition ${
+                        photo.id === photoId ? "ring-destructive" : "ring-transparent"
+                      }`}
+                    >
+                      {photo.url ? (
+                        <img
+                          src={photo.url}
+                          alt="One of the reported student's photos"
+                          className="aspect-[3/4] w-full object-cover"
+                        />
+                      ) : (
+                        <span className="flex aspect-[3/4] items-center justify-center bg-muted text-xs text-muted-foreground">
+                          Not ready
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1.5 text-[0.7rem] text-muted-foreground">
+                Choose a photo to remove it with this decision.
+              </p>
             </div>
           )}
 
@@ -258,7 +329,7 @@ function CaseDetail({
               <form onSubmit={decide} className="space-y-3 border-t border-border pt-4">
                 <Field label="Decision">
                   <div className="flex flex-wrap gap-1.5">
-                    {DECISIONS.map((option) => (
+                    {decisions.map((option) => (
                       <button
                         key={option.id}
                         type="button"
@@ -290,12 +361,18 @@ function CaseDetail({
                     placeholder="What you found, and why this decision."
                   />
                 </Field>
+                {needsPhoto && (
+                  <p className="text-sm text-muted-foreground">
+                    Choose which of their photos to remove, above.
+                  </p>
+                )}
                 {refused && (
                   <InlineError title="That was refused." detail={refused} />
                 )}
                 <Button
                   type="submit"
                   busy={busy}
+                  disabled={needsPhoto}
                   variant={
                     DECISIONS.find((d) => d.id === action)?.tone === "danger"
                       ? "danger"

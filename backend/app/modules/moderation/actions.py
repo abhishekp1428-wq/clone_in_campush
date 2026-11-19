@@ -1,22 +1,26 @@
-"""Moderation decisions: on a case, or on an account directly.
+"""Moderation decisions: on a case, on an account, or on one piece of content.
 
 Every decision is an append-only ``moderation_actions`` row naming who made it
 and why, plus an audit entry, in the same transaction as its effect:
 
-- **dismiss**: closes the case; nothing happens to anyone.
+- **dismiss**: closes the case; nothing happens to anyone. A Campus post that
+  reports hid comes back, since a moderator has looked and found it fine.
 - **warn**: recorded, and delivered to the student in the app (the
   ``moderation.warned`` event; notifications arrive in Phase 18).
 - **remove content**: ``photo:<asset id>`` takes one photo off the reported
   student's profile and deletes it; ``message:<message id>`` takes one of their
-  messages out of the Duo for both.
+  messages out of the Duo for both; ``post:<post id>`` takes one of their
+  Campus posts off the feed. A case about a message or a post already names
+  what to remove; a case about a profile or a Duo needs it named.
 - **suspend**: the student is signed out everywhere and disappears for
   everyone (Discover, matches, Duos) until restored.
 - **ban**: as suspend, and permanently: their Duos end for both.
 - **restore**: lifts a suspension or ban. Duos a ban ended stay ended.
 
-Acting on a case closes it (its reports become actioned or dismissed).
-Operators act through ``python -m app.cli moderation`` until the console
-(Phase 20); the console's admins will be ``Operator.user_id``.
+Acting on a case closes it (its reports become actioned or dismissed). Both the
+operator CLI (``python -m app.cli moderation``) and the console (Phase 20) act
+through this module, so a decision has the same effect whoever makes it: the
+console's operators are ``Operator.admin_id``, the CLI's are named by label.
 """
 
 from __future__ import annotations
@@ -24,6 +28,7 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Literal
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,9 +39,11 @@ from app.db.enums import (
     MatchEndReason,
     ModerationActionKind,
     ReportStatus,
+    ReportSubject,
     UserStatus,
 )
 from app.db.models import (
+    CampusPost,
     DuoMessage,
     MediaAsset,
     ModerationAction,
@@ -55,6 +62,7 @@ ACCOUNT_RESTRICTED = "account.restricted"
 MESSAGE_REMOVED = "message.removed"
 MODERATION_WARNED = "moderation.warned"
 REASON_MAX = 500
+LABEL_MAX = 100
 CASE_ACTIONS = (
     ModerationActionKind.DISMISS,
     ModerationActionKind.WARN,
@@ -62,18 +70,46 @@ CASE_ACTIONS = (
     ModerationActionKind.SUSPEND,
     ModerationActionKind.BAN,
 )
+ACCOUNT_ACTIONS = (
+    ModerationActionKind.SUSPEND,
+    ModerationActionKind.BAN,
+    ModerationActionKind.RESTORE,
+)
+ContentKind = Literal["photo", "message", "post"]
+CONTENT_KINDS: tuple[ContentKind, ...] = ("photo", "message", "post")
+_CONTENT_HINT = (
+    "say what to remove: --content photo:<photo id>, message:<message id> or post:<post id>"
+)
 
 
 class ModerationError(Exception):
-    """A request the operator should correct (unknown case, missing reason…)."""
+    """A request the operator should correct (unknown case, missing reason…).
+
+    ``code`` and ``status`` are what the console answers with; the CLI prints
+    the message alone.
+    """
+
+    def __init__(self, message: str, *, code: str = "moderation_refused", status: int = 422):
+        super().__init__(message)
+        self.code = code
+        self.status = status
+
+
+def _not_found(message: str, code: str) -> ModerationError:
+    return ModerationError(message, code=code, status=404)
 
 
 @dataclass(frozen=True)
 class Operator:
-    """Who decided: an admin account (Phase 20) or a named CLI operator."""
+    """Who decided: a console admin (``admin_id``), or a named CLI operator.
+
+    ``user_id`` is kept for an operator who is also a student account; the
+    console's admins live in ``admin_users`` and are never one.
+    """
 
     label: str
     user_id: uuid.UUID | None = None
+    admin_id: uuid.UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -95,7 +131,7 @@ def _operator(operator: Operator) -> Operator:
     label = operator.label.strip()
     if not label:
         raise ModerationError("say who is acting (--operator)")
-    return Operator(label=label[:100], user_id=operator.user_id)
+    return Operator(label=label[:LABEL_MAX], user_id=operator.user_id, admin_id=operator.admin_id)
 
 
 async def _record(
@@ -115,6 +151,7 @@ async def _record(
         reason=reason,
         content_ref=content_ref,
         actor_user_id=operator.user_id,
+        actor_admin_id=operator.admin_id,
         actor_label=operator.label,
     )
     db.add(row)
@@ -123,6 +160,7 @@ async def _record(
         db,
         f"moderation.{action.value}",
         actor_user_id=operator.user_id,
+        actor_admin_id=operator.admin_id,
         target_type="user",
         target_id=target_user_id,
         # The operator and what the decision touched; the reason stays in moderation_actions.
@@ -141,7 +179,7 @@ async def _record(
 async def _locked_user(db: AsyncSession, user_id: uuid.UUID) -> User:
     user = await db.scalar(select(User).where(User.id == user_id).with_for_update())
     if user is None:
-        raise ModerationError("no such account")
+        raise _not_found("no such account", "user_not_found")
     return user
 
 
@@ -157,42 +195,38 @@ async def _sign_out_everywhere(db: AsyncSession, user_id: uuid.UUID) -> int:
 
 async def _restrict(db: AsyncSession, user: User, status: UserStatus) -> str:
     if user.status is UserStatus.DELETED:
-        raise ModerationError("that account was deleted")
+        raise ModerationError("that account was deleted", code="account_deleted", status=409)
     user.status = status
     sessions = await _sign_out_everywhere(db, user.id)
     ended = 0
     if status is UserStatus.BANNED:
         ended = await lifecycle.end_all_of(db, user.id, MatchEndReason.BANNED)
+    # Open sockets close at once, and every Duo partner's app hears it.
     emit(db, ACCOUNT_RESTRICTED, {"userId": str(user.id), "status": status.value})
     return f"{user.email}: {status.value}, {sessions} session(s) ended, {ended} Duo(s) ended"
 
 
 async def _restore(db: AsyncSession, user: User) -> str:
     if user.status not in (UserStatus.SUSPENDED, UserStatus.BANNED):
-        raise ModerationError(f"{user.email} isn't suspended or banned")
+        raise ModerationError(
+            f"{user.email} isn't suspended or banned", code="account_not_restricted", status=409
+        )
     user.status = UserStatus.ACTIVE
     return f"{user.email}: active again (they sign in afresh)"
 
 
-async def act_on_account(
+async def act_on_user(
     db: AsyncSession,
     *,
-    email: str,
+    user_id: uuid.UUID,
     action: ModerationActionKind,
     reason: str,
     operator: Operator,
 ) -> Decision:
     """Suspend, ban or restore an account outside any case."""
-    if action not in (
-        ModerationActionKind.SUSPEND,
-        ModerationActionKind.BAN,
-        ModerationActionKind.RESTORE,
-    ):
+    if action not in ACCOUNT_ACTIONS:
         raise ModerationError("an account can be suspended, banned or restored")
     reason, operator = _reason(reason), _operator(operator)
-    user_id = await db.scalar(select(User.id).where(User.email == email.strip().lower()))
-    if user_id is None:
-        raise ModerationError(f"no account for {email}")
     user = await _locked_user(db, user_id)
     if action is ModerationActionKind.RESTORE:
         summary = await _restore(db, user)
@@ -207,51 +241,172 @@ async def act_on_account(
     return Decision(action_id=action_id, summary=summary)
 
 
-# --- cases -----------------------------------------------------------------------------------
+async def act_on_account(
+    db: AsyncSession,
+    *,
+    email: str,
+    action: ModerationActionKind,
+    reason: str,
+    operator: Operator,
+) -> Decision:
+    """``act_on_user`` for an operator who knows the student by address (the CLI)."""
+    if action not in ACCOUNT_ACTIONS:
+        raise ModerationError("an account can be suspended, banned or restored")
+    # A missing reason is the mistake to report first, before the address is looked up.
+    _reason(reason)
+    _operator(operator)
+    user_id = await db.scalar(select(User.id).where(User.email == email.strip().lower()))
+    if user_id is None:
+        raise _not_found(f"no account for {email}", "user_not_found")
+    return await act_on_user(db, user_id=user_id, action=action, reason=reason, operator=operator)
 
 
-def _content_ref(content_ref: str | None) -> tuple[str, uuid.UUID]:
+# --- content ---------------------------------------------------------------------------------
+
+
+def _parse_content_ref(content_ref: str | None) -> tuple[ContentKind, uuid.UUID]:
     kind, _, value = (content_ref or "").partition(":")
+    if kind not in CONTENT_KINDS:
+        raise ModerationError(_CONTENT_HINT)
     try:
-        if kind not in ("photo", "message"):
-            raise ValueError(kind)
-        return kind, uuid.UUID(value)
+        content_id = uuid.UUID(value)
     except ValueError as exc:
-        raise ModerationError(
-            "say what to remove: --content photo:<photo id> or message:<message id>"
-        ) from exc
+        raise ModerationError(_CONTENT_HINT) from exc
+    return kind, content_id
 
 
-async def _remove_message(db: AsyncSession, sender_id: uuid.UUID, message_id: uuid.UUID) -> str:
-    message = await db.scalar(
-        select(DuoMessage)
-        .where(DuoMessage.id == message_id, DuoMessage.sender_id == sender_id)
-        .with_for_update()
-    )
+def _case_content(case: ModerationCase, content_ref: str | None) -> tuple[ContentKind, uuid.UUID]:
+    """What a remove-content decision on ``case`` takes away.
+
+    A case about one message or one post is already about the thing to remove;
+    naming something else in it would act on content nobody reported. A case
+    about a profile or a Duo is about a person, so the photo or message has to
+    be named.
+    """
+    if content_ref is None:
+        if case.subject_type is ReportSubject.MESSAGE:
+            return "message", case.subject_id
+        if case.subject_type is ReportSubject.POST:
+            return "post", case.subject_id
+    return _parse_content_ref(content_ref)
+
+
+async def _remove_message(
+    db: AsyncSession, message_id: uuid.UUID, sender_id: uuid.UUID | None
+) -> tuple[str, uuid.UUID]:
+    """Takes one message out of its Duo for both. ``sender_id`` pins it to the
+    reported student when acting on a case."""
+    query = select(DuoMessage).where(DuoMessage.id == message_id).with_for_update()
+    if sender_id is not None:
+        query = query.where(DuoMessage.sender_id == sender_id)
+    message = await db.scalar(query)
     if message is None:
-        raise ModerationError("that message isn't the reported student's")
+        if sender_id is not None:
+            raise ModerationError("that message isn't the reported student's")
+        raise _not_found("no such message", "content_not_found")
     if message.removed_at is None:
         message.removed_at = datetime.now(UTC)
+        # Open chats drop it at once rather than on the next reload.
         emit(
             db,
             MESSAGE_REMOVED,
             {"duoId": str(message.match_id), "messageId": str(message.id)},
         )
-    return f"message:{message.id}"
+    return f"message:{message.id}", message.sender_id
 
 
 async def _remove_photo(
-    db: AsyncSession, owner_id: uuid.UUID, asset_id: uuid.UUID
-) -> tuple[str, MediaAsset]:
-    owned = await db.scalar(
-        select(MediaAsset.id).where(MediaAsset.id == asset_id, MediaAsset.owner_id == owner_id)
-    )
-    if owned is None:
-        raise ModerationError("that photo isn't the reported student's")
+    db: AsyncSession, asset_id: uuid.UUID, owner_id: uuid.UUID | None
+) -> tuple[str, uuid.UUID, MediaAsset]:
+    query = select(MediaAsset.owner_id).where(MediaAsset.id == asset_id)
+    if owner_id is not None:
+        query = query.where(MediaAsset.owner_id == owner_id)
+    owner = await db.scalar(query)
+    if owner is None:
+        if owner_id is not None:
+            raise ModerationError("that photo isn't the reported student's")
+        raise _not_found("no such photo", "content_not_found")
     # Moderators may take a finished profile below the photo minimum.
-    asset = await delete_asset(db, owner_id, asset_id, profile_complete=False, ip_hash=None)
-    await refresh_completeness(db, owner_id)
-    return f"photo:{asset_id}", asset
+    asset = await delete_asset(db, owner, asset_id, profile_complete=False, ip_hash=None)
+    await refresh_completeness(db, owner)
+    return f"photo:{asset_id}", owner, asset
+
+
+async def _remove_post(
+    db: AsyncSession, post_id: uuid.UUID, author_id: uuid.UUID | None
+) -> tuple[str, uuid.UUID]:
+    query = select(CampusPost).where(CampusPost.id == post_id).with_for_update()
+    if author_id is not None:
+        query = query.where(CampusPost.author_id == author_id)
+    post = await db.scalar(query)
+    if post is None:
+        if author_id is not None:
+            raise ModerationError("that post isn't the reported student's")
+        raise _not_found("no such post", "content_not_found")
+    if post.hidden_at is None:
+        post.hidden_at = datetime.now(UTC)
+    return f"post:{post.id}", post.author_id
+
+
+async def _remove(
+    db: AsyncSession, kind: ContentKind, content_id: uuid.UUID, owner_id: uuid.UUID | None
+) -> tuple[str, uuid.UUID, MediaAsset | None]:
+    """Removes one piece of content; returns its reference, its owner, and a photo
+    asset to purge from storage once the decision has committed."""
+    if kind == "message":
+        ref, owner = await _remove_message(db, content_id, owner_id)
+        return ref, owner, None
+    if kind == "post":
+        ref, owner = await _remove_post(db, content_id, owner_id)
+        return ref, owner, None
+    return await _remove_photo(db, content_id, owner_id)
+
+
+async def remove_content(
+    db: AsyncSession,
+    storage: ObjectStorage,
+    *,
+    kind: ContentKind,
+    content_id: uuid.UUID,
+    reason: str,
+    operator: Operator,
+) -> Decision:
+    """Removes one photo, message or post outside any case (the console's AD4)."""
+    if kind not in CONTENT_KINDS:
+        raise ModerationError(_CONTENT_HINT)
+    reason, operator = _reason(reason), _operator(operator)
+    ref, owner, removed = await _remove(db, kind, content_id, None)
+    action_id = await _record(
+        db,
+        ModerationActionKind.REMOVE_CONTENT,
+        operator=operator,
+        reason=reason,
+        target_user_id=owner,
+        content_ref=ref,
+    )
+    await db.commit()
+    if removed is not None:
+        await purge(db, storage, [removed])
+    return Decision(action_id=action_id, summary=f"removed {ref}")
+
+
+# --- cases -----------------------------------------------------------------------------------
+
+
+async def _bring_back_post(db: AsyncSession, case: ModerationCase) -> None:
+    """A dismissed post case: what reports hid is shown again.
+
+    Reports hide a post before anyone has looked, which is right for something
+    harmful and wrong for something a few people simply wanted gone. A
+    moderator dismissing the case is the second half of that bargain.
+    """
+    if case.subject_type is not ReportSubject.POST:
+        return
+    post = await db.scalar(
+        select(CampusPost).where(CampusPost.id == case.subject_id).with_for_update()
+    )
+    if post is not None and post.hidden_at is not None:
+        post.hidden_at = None
 
 
 async def act_on_case(
@@ -271,29 +426,33 @@ async def act_on_case(
             "resolved by suspending or banning"
         )
     reason, operator = _reason(reason), _operator(operator)
+    # Locked, so two moderators deciding the same case at once take turns, and
+    # the second finds it closed rather than applying a decision twice.
     case = await db.scalar(
         select(ModerationCase).where(ModerationCase.id == case_id).with_for_update()
     )
     if case is None:
-        raise ModerationError("no such case")
+        raise _not_found("no such case", "case_not_found")
     if case.status is not CaseStatus.OPEN:
-        raise ModerationError("that case is already closed")
+        raise ModerationError("that case is already closed", code="case_closed", status=409)
     target = case.subject_user_id
     if target is None and action is not ModerationActionKind.DISMISS:
-        raise ModerationError("the reported account no longer exists: dismiss the case")
+        raise ModerationError(
+            "the reported account no longer exists: dismiss the case",
+            code="account_deleted",
+            status=409,
+        )
 
     removed: MediaAsset | None = None
     stored_ref: str | None = None
     if target is None or action is ModerationActionKind.DISMISS:
+        await _bring_back_post(db, case)
         summary = "dismissed"
     elif action is ModerationActionKind.WARN:
         summary = "warned"
     elif action is ModerationActionKind.REMOVE_CONTENT:
-        kind, content_id = _content_ref(content_ref)
-        if kind == "message":
-            stored_ref = await _remove_message(db, target, content_id)
-        else:
-            stored_ref, removed = await _remove_photo(db, target, content_id)
+        kind, content_id = _case_content(case, content_ref)
+        stored_ref, _owner, removed = await _remove(db, kind, content_id, target)
         summary = f"removed {stored_ref}"
     else:
         user = await _locked_user(db, target)

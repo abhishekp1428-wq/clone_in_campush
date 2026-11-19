@@ -1,9 +1,9 @@
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Lock, X } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { Photo } from "@/components/ui/Photo";
+import { StampCountdown } from "@/components/ui/StampCountdown";
 import { presenceLine } from "@/lib/duo";
 import { cn } from "@/lib/utils";
 import type { DuoParticipant, DuoPresence, DuoRoomId } from "@/types";
@@ -111,41 +111,7 @@ function PresenceChip({ person, presence }: { person: DuoParticipant; presence: 
  * With reduced motion it's a brief pause instead.
  */
 export function RevealCountdown({ onDone }: { onDone: () => void }) {
-  const reduce = useReducedMotion();
-  const [count, setCount] = useState(3);
-  const onDoneRef = useRef(onDone);
-  useEffect(() => {
-    onDoneRef.current = onDone;
-  });
-
-  useEffect(() => {
-    if (reduce || count === 0) {
-      const timer = window.setTimeout(() => onDoneRef.current(), reduce ? 250 : 0);
-      return () => window.clearTimeout(timer);
-    }
-    const timer = window.setTimeout(() => setCount((n) => n - 1), 420);
-    return () => window.clearTimeout(timer);
-  }, [count, reduce]);
-
-  return (
-    <div className="absolute inset-0 z-20 flex items-center justify-center" role="status" aria-live="assertive">
-      <AnimatePresence mode="popLayout">
-        {!reduce && count > 0 && (
-          <motion.span
-            key={count}
-            initial={{ opacity: 0, scale: 2.2, rotate: -10 }}
-            animate={{ opacity: 1, scale: 1, rotate: -3 }}
-            exit={{ opacity: 0, transition: { duration: 0.09 } }}
-            transition={{ type: "spring", stiffness: 720, damping: 30 }}
-            className="font-display text-[7rem] leading-none text-marigold"
-          >
-            {count}
-          </motion.span>
-        )}
-      </AnimatePresence>
-      <span className="sr-only">Revealing</span>
-    </div>
-  );
+  return <StampCountdown onDone={onDone} label="Revealing" reducedMotionPauseMs={250} />;
 }
 
 /** A small portrait used to show who picked what. */

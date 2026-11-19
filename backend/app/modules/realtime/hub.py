@@ -27,7 +27,7 @@ from __future__ import annotations
 import asyncio
 import json
 import uuid
-from collections import defaultdict
+from collections import defaultdict, deque
 from contextlib import suppress
 from dataclasses import dataclass, field
 from typing import Any
@@ -138,6 +138,9 @@ class RealtimeHub:
             health_check_interval=30,
         )
         self._by_user: dict[uuid.UUID, set[Connection]] = defaultdict(set)
+        # Frames received per student, across all their sockets here: a rate
+        # per socket let one account open ten and send ten times as much.
+        self._frames: dict[uuid.UUID, deque[float]] = {}
         self._listener: asyncio.Task[None] | None = None
         self._subscribed = asyncio.Event()
 
@@ -150,9 +153,27 @@ class RealtimeHub:
             connections.discard(connection)
             if not connections:
                 del self._by_user[connection.user_id]
+                self._frames.pop(connection.user_id, None)
+
+    def frames_of(self, user_id: uuid.UUID) -> deque[float]:
+        """When this student's recent frames arrived, shared by their sockets here."""
+        return self._frames.setdefault(user_id, deque())
 
     def count(self, user_id: uuid.UUID) -> int:
         return len(self._by_user.get(user_id, ()))
+
+    def try_add(self, connection: Connection, limit: int) -> bool:
+        """Adds ``connection`` unless its student already has ``limit`` here.
+        Checking and adding in one step keeps the limit a limit."""
+        if self.count(connection.user_id) >= limit:
+            return False
+        self.add(connection)
+        return True
+
+    @property
+    def listening(self) -> bool:
+        """Whether this instance is still receiving what's published."""
+        return self._listener is not None and not self._listener.done()
 
     def connections(self) -> list[Connection]:
         return [c for connections in self._by_user.values() for c in connections]
@@ -255,11 +276,23 @@ class RealtimeHub:
                     except (TypeError, ValueError):
                         continue
                     if isinstance(envelope, dict):
-                        self.deliver(envelope)
+                        try:
+                            self.deliver(envelope)
+                        except Exception:
+                            # One envelope that breaks delivery costs that
+                            # envelope, not realtime for every student here.
+                            log.exception("realtime_delivery_failed")
             except (RedisError, OSError):
                 self._subscribed.clear()
                 lost = True
                 log.warning("realtime_subscription_lost")
+                await asyncio.sleep(RESUBSCRIBE_SECONDS)
+            except Exception:
+                # Anything else used to end this task for good: realtime
+                # stopped silently until a restart. Start over instead.
+                self._subscribed.clear()
+                lost = True
+                log.exception("realtime_listener_failed")
                 await asyncio.sleep(RESUBSCRIBE_SECONDS)
             finally:
                 with suppress(RedisError, OSError, RuntimeError):

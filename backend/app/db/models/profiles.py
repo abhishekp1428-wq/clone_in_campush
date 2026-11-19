@@ -78,6 +78,9 @@ class Profile(Base):
     bio: Mapped[str] = mapped_column(String(180), nullable=False)
     completeness: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
     onboarding_completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When the campus heard someone new joined. The notice goes out from the
+    # outbox, which may deliver an event twice; this is what makes it once.
+    arrival_announced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     created_at: Mapped[datetime] = created_at_column()
     updated_at: Mapped[datetime] = updated_at_column()

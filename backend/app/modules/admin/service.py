@@ -4,19 +4,23 @@ Enforces:
 - Least privilege role execution.
 - Mandatory audit logging on every administrative action.
 - Auditing when viewing private held content (messages, red flags).
-- Session revocation on suspension and ban.
+
+Every decision about a case, an account or a piece of content is made by
+``app.modules.moderation.actions``, the same code the operator CLI uses, so a
+console ban ends Duos and closes sockets exactly as a CLI ban does, and a
+removal removes what it says. This module adds the console's view of things
+and its error answers, and decides nothing on its own.
 """
 
 from __future__ import annotations
 
-import hashlib
 import secrets
 import uuid
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, NoReturn
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import record_audit
@@ -29,7 +33,6 @@ from app.db.enums import (
     EntitlementSource,
     ModerationActionKind,
     ReportSubject,
-    UserStatus,
 )
 from app.db.models.admin import AdminSession, AdminUser
 from app.db.models.audit import AuditLog
@@ -38,13 +41,14 @@ from app.db.models.campus import CampusPost
 from app.db.models.chat import DuoMessage
 from app.db.models.colleges import College, CollegeMembership
 from app.db.models.discovery import Report
-from app.db.models.identity import User, UserSession
+from app.db.models.identity import User
 from app.db.models.likes import Match
 from app.db.models.media import MediaAsset
-from app.db.models.moderation import ModerationAction, ModerationCase
+from app.db.models.moderation import ModerationCase
 from app.db.models.profiles import Profile
+from app.infra.storage import ObjectStorage
 from app.modules.admin import totp
-from app.modules.admin.deps import ADMIN_SESSION_IDLE_MINUTES
+from app.modules.admin.deps import session_expiry, token_hash
 from app.modules.admin.schemas import (
     AdminLoginIn,
     AdminLoginOut,
@@ -61,7 +65,8 @@ from app.modules.admin.schemas import (
 )
 from app.modules.idcheck import service as idcheck
 from app.modules.idcheck.schemas import IdCheckReviewOut
-from app.modules.media.service import MediaUrls
+from app.modules.media.service import MediaUrls, profile_photos_for
+from app.modules.moderation import actions
 
 # A code is one of a million, and three are accepted at any moment (one step either
 # side of now), so with nothing in the way a guesser who knows an operator's address
@@ -74,10 +79,27 @@ WRONG_SIGN_INS_PER_ADDRESS = Limit("admin_sign_in_address", 5, 15 * 60)
 WRONG_SIGN_INS_PER_NETWORK = Limit("admin_sign_in_network", 20, 60 * 60)
 
 
+# Checked against when the address isn't an operator's, so an unknown address
+# costs the same work as a wrong code and answers in the same time.
+_NOBODY_SECRET = totp.generate_secret()
+
+
 def _refused() -> AppError:
     # The same answer for an unknown address, a revoked one and a wrong code: a
     # different one for the code would tell a guesser which addresses are operators.
     return unauthorized("invalid_admin_credentials", "That address and code don't match.")
+
+
+def _operator(admin: AdminUser) -> actions.Operator:
+    label = f"{admin.email} ({admin.role.value})"[: actions.LABEL_MAX]
+    return actions.Operator(label=label, admin_id=admin.id)
+
+
+def _refusal(exc: actions.ModerationError) -> NoReturn:
+    """A moderation refusal, as the console's problem answer."""
+    message = str(exc)
+    title = f"{message[:1].upper()}{message[1:]}."
+    raise AppError(exc.status, exc.code, title) from exc
 
 
 async def login_admin(
@@ -86,8 +108,11 @@ async def login_admin(
     limiter: RateLimiter,
     secret: str,
     ip_hash: str | None,
-) -> AdminLoginOut:
-    """Authenticates an admin and issues a short-lived session."""
+) -> tuple[AdminLoginOut, str]:
+    """Authenticates an admin and issues a short-lived session.
+
+    Returns the answer and the session token, which goes only into the cookie.
+    """
     email = body.email.strip().lower()
     # Only refusals count, and the check comes first: once an address has used its
     # wrong sign-ins, even the right code waits, or the limit would only slow a
@@ -109,6 +134,7 @@ async def login_admin(
 
     admin = await db.scalar(select(AdminUser).where(AdminUser.email == email))
     if admin is None or not admin.is_active:
+        totp.verify(_NOBODY_SECRET, body.code, now=datetime.now(UTC).timestamp())
         raise await refuse()
 
     # The second factor is checked against the account's enrolled TOTP secret.
@@ -135,15 +161,17 @@ async def login_admin(
     admin.totp_last_step = step
 
     token = secrets.token_hex(32)
-    token_hash = hashlib.sha256(token.encode()).hexdigest()
     now = datetime.now(UTC)
-    expires_at = now + timedelta(minutes=ADMIN_SESSION_IDLE_MINUTES)
+    expires_at = session_expiry(now, now)
 
     session = AdminSession(
         admin_id=admin.id,
-        token_hash=token_hash,
+        token_hash=token_hash(token),
         expires_at=expires_at,
         last_seen_at=now,
+        # Set here rather than by the database, so the absolute limit counts
+        # from the same clock as the expiry beside it.
+        created_at=now,
     )
     db.add(session)
     admin.last_login_at = now
@@ -159,12 +187,25 @@ async def login_admin(
 
     await db.commit()
 
-    return AdminLoginOut(
-        token=token,
-        email=admin.email,
-        role=admin.role,
-        expires_at=expires_at,
+    return (
+        AdminLoginOut(email=admin.email, role=admin.role, expires_at=expires_at),
+        token,
     )
+
+
+async def logout_admin(db: AsyncSession, admin: AdminUser, session: AdminSession) -> None:
+    """Ends the session on the server. Deleting only the cookie left the token
+    working, and every use slid it another half hour."""
+    await db.delete(session)
+    record_audit(
+        db,
+        "admin.logged_out",
+        actor_admin_id=admin.id,
+        target_type="admin_user",
+        target_id=admin.id,
+        details={"actor_label": f"{admin.email} ({admin.role.value})"},
+    )
+    await db.commit()
 
 
 async def list_cases(
@@ -236,6 +277,7 @@ async def get_case_detail(
                 "text": text,
                 "sender_id": str(message.sender_id),
                 "created_at": message.created_at.isoformat(),
+                "removed": message.removed_at is not None,
             }
             # Mandatory audit log when an operator views held message content
             record_audit(
@@ -270,11 +312,16 @@ async def get_case_detail(
     elif case.subject_type == ReportSubject.PROFILE:
         profile = await db.scalar(select(Profile).where(Profile.user_id == case.subject_id))
         if profile:
+            # Each photo by id, which is what "remove content" names
+            # (``photo:<id>``): a profile is a person, not one thing to take down.
+            assets = (await profile_photos_for(db, [profile.user_id])).get(profile.user_id, [])
+            signed = {photo.id: photo.url for photo in await urls.photos(assets)} if urls else {}
             held_content = {
-                "public_id": profile.public_id,
+                "public_id": str(profile.public_id),
                 "name": profile.name,
                 "program": profile.program,
                 "year": profile.year,
+                "photos": [{"id": str(asset.id), "url": signed.get(asset.id)} for asset in assets],
             }
     elif case.subject_type == ReportSubject.DUO:
         match = await db.get(Match, case.subject_id)
@@ -315,109 +362,46 @@ async def get_case_detail(
 
 async def act_on_case(
     db: AsyncSession,
+    storage: ObjectStorage,
     case_id: uuid.UUID,
     body: CaseActionIn,
     admin: AdminUser,
 ) -> None:
-    """Applies a moderation decision to a case and its target subject."""
-    case = await db.get(ModerationCase, case_id)
-    if case is None:
-        raise not_found("case_not_found", "Moderation case not found.")
-
-    now = datetime.now(UTC)
-    case.status = CaseStatus.CLOSED
-    case.resolution = body.action
-    case.closed_at = now
-    case.updated_at = now
-
-    # Record append-only moderation action
-    action_row = ModerationAction(
-        case_id=case.id,
-        target_user_id=case.subject_user_id,
-        action=body.action,
-        reason=body.reason,
-        content_ref=body.content_ref,
-        actor_admin_id=admin.id,
-        actor_label=f"{admin.email} ({admin.role.value})",
-    )
-    db.add(action_row)
-
-    # Apply target state change
-    if case.subject_user_id is not None:
-        user = await db.get(User, case.subject_user_id)
-        if user is not None:
-            if body.action == ModerationActionKind.SUSPEND:
-                user.status = UserStatus.SUSPENDED
-                # Revoke all open sessions at once
-                await db.execute(
-                    update(UserSession)
-                    .where(UserSession.user_id == user.id, UserSession.revoked_at.is_(None))
-                    .values(revoked_at=now)
-                )
-            elif body.action == ModerationActionKind.BAN:
-                user.status = UserStatus.BANNED
-                await db.execute(
-                    update(UserSession)
-                    .where(UserSession.user_id == user.id, UserSession.revoked_at.is_(None))
-                    .values(revoked_at=now)
-                )
-            elif body.action == ModerationActionKind.RESTORE:
-                user.status = UserStatus.ACTIVE
-
-    if (
-        body.action == ModerationActionKind.REMOVE_CONTENT
-        and case.subject_type == ReportSubject.POST
-    ):
-        post = await db.get(CampusPost, case.subject_id)
-        if post is not None:
-            post.hidden_at = now
-
-    record_audit(
-        db,
-        f"moderation.{body.action.value}",
-        actor_admin_id=admin.id,
-        target_type=case.subject_type.value,
-        target_id=case.subject_id,
-        details={
-            "case_id": str(case.id),
-            "reason": body.reason,
-            "actor_label": f"{admin.email} ({admin.role.value})",
-        },
-    )
-
-    await db.commit()
+    """Decides an open case, exactly as the operator CLI would."""
+    try:
+        await actions.act_on_case(
+            db,
+            storage,
+            case_id=case_id,
+            action=body.action,
+            reason=body.reason,
+            operator=_operator(admin),
+            content_ref=body.content_ref,
+        )
+    except actions.ModerationError as exc:
+        await db.rollback()
+        _refusal(exc)
 
 
 async def remove_content(
     db: AsyncSession,
+    storage: ObjectStorage,
     body: ContentRemoveIn,
     admin: AdminUser,
 ) -> None:
-    """Direct content removal by a moderator or admin."""
-    now = datetime.now(UTC)
-    if body.subject_type == "message":
-        message = await db.get(DuoMessage, body.subject_id)
-        if message is None:
-            raise not_found("content_not_found", "Message not found.")
-        message.removed_at = now
-    elif body.subject_type == "post":
-        post = await db.get(CampusPost, body.subject_id)
-        if post is None:
-            raise not_found("content_not_found", "Post not found.")
-        post.hidden_at = now
-
-    record_audit(
-        db,
-        "content.removed",
-        actor_admin_id=admin.id,
-        target_type=body.subject_type,
-        target_id=body.subject_id,
-        details={
-            "reason": body.reason,
-            "actor_label": f"{admin.email} ({admin.role.value})",
-        },
-    )
-    await db.commit()
+    """Removes one photo, message or post outside any case."""
+    try:
+        await actions.remove_content(
+            db,
+            storage,
+            kind=body.subject_type,
+            content_id=body.subject_id,
+            reason=body.reason,
+            operator=_operator(admin),
+        )
+    except actions.ModerationError as exc:
+        await db.rollback()
+        _refusal(exc)
 
 
 async def get_user_summary(
@@ -429,8 +413,10 @@ async def get_user_summary(
     if user is None:
         raise not_found("user_not_found", "User not found.")
 
-    membership = await db.scalar(
-        select(CollegeMembership).where(CollegeMembership.user_id == user.id)
+    college_name = await db.scalar(
+        select(College.name)
+        .join(CollegeMembership, CollegeMembership.college_id == College.id)
+        .where(CollegeMembership.user_id == user.id)
     )
     reports_against = (
         await db.scalar(
@@ -444,7 +430,7 @@ async def get_user_summary(
         email=user.email,
         status=user.status,
         human_verified=user.human_verified_at is not None,
-        college_name=membership.college_id.hex if membership else None,
+        college_name=college_name,
         created_at=user.created_at,
         reports_against_count=reports_against,
     )
@@ -456,41 +442,19 @@ async def user_action(
     body: UserActionIn,
     admin: AdminUser,
 ) -> None:
-    """Suspends, bans, or restores a student account."""
-    user = await db.get(User, user_id)
-    if user is None:
-        raise not_found("user_not_found", "User not found.")
-
-    now = datetime.now(UTC)
-    if body.action == "suspend":
-        user.status = UserStatus.SUSPENDED
-        await db.execute(
-            update(UserSession)
-            .where(UserSession.user_id == user.id, UserSession.revoked_at.is_(None))
-            .values(revoked_at=now)
+    """Suspends, bans, or restores a student account, exactly as the CLI would:
+    a ban ends their Duos, and either one closes their open connections now."""
+    try:
+        await actions.act_on_user(
+            db,
+            user_id=user_id,
+            action=ModerationActionKind(body.action),
+            reason=body.reason,
+            operator=_operator(admin),
         )
-    elif body.action == "ban":
-        user.status = UserStatus.BANNED
-        await db.execute(
-            update(UserSession)
-            .where(UserSession.user_id == user.id, UserSession.revoked_at.is_(None))
-            .values(revoked_at=now)
-        )
-    elif body.action == "restore":
-        user.status = UserStatus.ACTIVE
-
-    record_audit(
-        db,
-        f"user.{body.action}",
-        actor_admin_id=admin.id,
-        target_type="user",
-        target_id=user.id,
-        details={
-            "reason": body.reason,
-            "actor_label": f"{admin.email} ({admin.role.value})",
-        },
-    )
-    await db.commit()
+    except actions.ModerationError as exc:
+        await db.rollback()
+        _refusal(exc)
 
 
 async def grant_entitlement(
@@ -541,16 +505,21 @@ async def revoke_entitlement(
     body: RevokeEntitlementIn,
     admin: AdminUser,
 ) -> None:
-    """Revokes active paid plan entitlements for a student."""
+    """Ends a student's operator-granted plans; their paid ones too if asked."""
     now = datetime.now(UTC)
-    await db.execute(
-        update(Entitlement)
-        .where(
-            Entitlement.user_id == body.user_id,
-            Entitlement.revoked_at.is_(None),
-            Entitlement.valid_until > now,
-        )
-        .values(revoked_at=now)
+    live = [
+        Entitlement.user_id == body.user_id,
+        Entitlement.revoked_at.is_(None),
+        Entitlement.valid_until > now,
+    ]
+    if not body.include_paid:
+        live.append(Entitlement.source == EntitlementSource.ADMIN_GRANT)
+    revoked = len(
+        (
+            await db.execute(
+                update(Entitlement).where(*live).values(revoked_at=now).returning(Entitlement.id)
+            )
+        ).all()
     )
 
     record_audit(
@@ -561,6 +530,8 @@ async def revoke_entitlement(
         target_id=body.user_id,
         details={
             "reason": body.reason,
+            "revoked": revoked,
+            "include_paid": body.include_paid,
             "actor_label": f"{admin.email} ({admin.role.value})",
         },
     )
@@ -645,3 +616,15 @@ async def id_check_queue(db: AsyncSession, urls: MediaUrls, limit: int) -> list[
         )
         for check in checks
     ]
+
+
+async def prune_sessions(db: AsyncSession) -> int:
+    """Deletes admin sessions that have lapsed (idle, or past their absolute limit)."""
+    deleted = await db.execute(
+        delete(AdminSession)
+        .where(AdminSession.expires_at < datetime.now(UTC) - timedelta(days=1))
+        .returning(AdminSession.id)
+    )
+    count = len(deleted.all())
+    await db.commit()
+    return count

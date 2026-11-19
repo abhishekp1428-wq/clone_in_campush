@@ -431,3 +431,34 @@ async def test_codes_and_tokens_never_reach_the_logs(
             assert not re.search(rf"(?<![\d.]){value}(?!\d)", output)
         assert token not in output
         assert email not in output
+
+
+async def test_a_resend_that_cannot_be_sent_leaves_the_first_code_working(
+    auth: AuthHarness,
+) -> None:
+    """The code is now committed before the email goes (AUTH-001), so a failed
+    send has to put things back as they were: the code they hold still works."""
+    email = _email()
+    challenge = await auth.start(email)
+    first_code = auth.mail.last_code(email)
+    await _allow_resend_now(auth, challenge["challengeId"])
+    auth.mail.fail = True
+    response = await auth.client.post(
+        "/v1/auth/email/resend", json={"challengeId": challenge["challengeId"]}
+    )
+    assert response.status_code == 503
+    auth.mail.fail = False
+    status, _ = await _verify(auth, challenge["challengeId"], first_code)
+    assert status == 200
+
+
+async def test_a_new_code_cancels_the_old_one_only_once_it_is_sent(auth: AuthHarness) -> None:
+    email = _email()
+    first = await auth.start(email)
+    first_code = auth.mail.last_code(email)
+    auth.mail.fail = True
+    response = await auth.client.post("/v1/auth/email/start", json={"email": email})
+    assert response.status_code == 503
+    auth.mail.fail = False
+    status, _ = await _verify(auth, first["challengeId"], first_code)
+    assert status == 200

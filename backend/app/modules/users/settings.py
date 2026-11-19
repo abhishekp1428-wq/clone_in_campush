@@ -8,6 +8,7 @@ Phase 18. A student without a row has the defaults.
 from __future__ import annotations
 
 import uuid
+from typing import Literal
 
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,10 +19,23 @@ from app.db.models import UserSettings
 
 log = get_logger(__name__)
 
+# What the app offers. Any other text used to be stored as given, and anything
+# longer than the column's 20 characters answered 500 (SET-001).
+Appearance = Literal["system", "light", "dark"]
+
+
+def _appearance(stored: str) -> Appearance:
+    """A stored value, read back; one written before the rule reads as the default."""
+    if stored == "light":
+        return "light"
+    if stored == "dark":
+        return "dark"
+    return "system"
+
 
 class SettingsOut(ApiModel):
     read_receipts: bool
-    appearance: str
+    appearance: Appearance
     incognito: bool
     notify_new_matches: bool
     notify_likes: bool
@@ -34,7 +48,7 @@ class SettingsOut(ApiModel):
 
 class SettingsPatch(ApiModel):
     read_receipts: bool | None = None
-    appearance: str | None = None
+    appearance: Appearance | None = None
     incognito: bool | None = None
     notify_new_matches: bool | None = None
     notify_likes: bool | None = None
@@ -49,7 +63,7 @@ async def read_settings(db: AsyncSession, user_id: uuid.UUID) -> SettingsOut:
     if stored:
         return SettingsOut(
             read_receipts=stored.read_receipts,
-            appearance=stored.appearance,
+            appearance=_appearance(stored.appearance),
             incognito=stored.incognito,
             notify_new_matches=stored.notify_new_matches,
             notify_likes=stored.notify_likes,

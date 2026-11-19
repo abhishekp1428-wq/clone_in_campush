@@ -1,26 +1,32 @@
 import type { ErrorState } from "@aws-amplify/ui-react-liveness";
-import { AlertCircle, Clock, Loader2, MonitorSmartphone } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { crashDetail, ErrorBoundary } from "@/components/ui/ErrorBoundary";
-import { cn } from "@/lib/utils";
 import { livenessService } from "@/services";
 import { describeError, isApiError } from "@/services/api";
 import type { LivenessSession } from "@/services/liveness/LivenessService";
 import { useApp } from "@/state/useApp";
 import { CameraDenied } from "./CameraDenied";
+import { CheckScreen } from "./liveness/CheckScreen";
+import { GetReady } from "./liveness/GetReady";
 import { LocalDevCheck } from "./liveness/LocalDevCheck";
+import { Passed, Processing, Starting, Trouble } from "./liveness/Outcome";
 
 // AWS's liveness component (with its face-detection runtime) loads only here.
 const RekognitionCheck = lazy(() => import("./liveness/RekognitionCheck"));
 
 type Phase =
-  | { kind: "preparing" }
-  | { kind: "running"; session: LivenessSession }
-  | { kind: "checking" }
+  | { kind: "getReady" }
+  /** The countdown ended before the session it asked for arrived. */
+  | { kind: "starting" }
+  | { kind: "live"; session: LivenessSession; attempt: number }
+  | { kind: "processing"; session: LivenessSession; slow: boolean }
+  | { kind: "passed" }
+  | { kind: "failed"; hint: string }
+  /** Amazon hadn't answered by the time the service stopped waiting. */
+  | { kind: "pending"; session: LivenessSession }
+  | { kind: "expired" }
   | { kind: "denied" }
   | { kind: "unsupported"; message: string }
-  | { kind: "failed"; hint: string }
-  | { kind: "expired" }
   | { kind: "error"; message: string; session: LivenessSession | null; canRetry: boolean };
 
 const cameraAvailable = () =>
@@ -31,12 +37,36 @@ const cameraAvailable = () =>
 const UNSUPPORTED_BROWSER =
   "This browser can't run the check. Open Campus Crush in Chrome, Safari or Edge on a phone or computer with a camera.";
 
+/** A held session with less than this left isn't worth starting Amazon's check on. */
+const SESSION_MARGIN_MS = 30_000;
+/**
+ * Between our camera being let go and the check opening its own. Phones close
+ * a camera asynchronously; opening it again at once can find it still busy.
+ */
+const HANDOVER_MS = 600;
+/** After this, the processing screen says it's still checking. */
+const SLOW_AFTER_MS = 4000;
+
+const TIPS = [
+  "Face the light, not a window behind you.",
+  "Hold the phone upright, at eye level.",
+  "Keep still while the colours flash.",
+] as const;
+
 /** What the student sees for each of the provider component's error states. */
 function phaseForProviderError(state: ErrorState): Phase {
   switch (state) {
     case "CAMERA_ACCESS_ERROR":
-    case "DEFAULT_CAMERA_NOT_FOUND_ERROR":
       return { kind: "denied" };
+    case "DEFAULT_CAMERA_NOT_FOUND_ERROR":
+      // Our own camera was working a moment before, so this is the hand-over
+      // catching the camera still closing, not a missing camera or a refusal.
+      return {
+        kind: "error",
+        message: "The camera didn't start for the check in time. Try again.",
+        session: null,
+        canRetry: true,
+      };
     case "CAMERA_FRAMERATE_ERROR":
       return {
         kind: "unsupported",
@@ -63,6 +93,14 @@ function phaseForProviderError(state: ErrorState): Phase {
   }
 }
 
+/** The server's reason for a failed check, in words a student can act on. */
+function failureHint(reason: string | null): string {
+  if (reason === "low_confidence") {
+    return "Amazon couldn't be sure it was a live face. Good light and a steady phone usually fix it.";
+  }
+  return "The check didn't finish. It usually works on a second try.";
+}
+
 /**
  * Why AWS's own component never got going, in words a student can act on. The
  * exact message is shown underneath for us; this line is for them.
@@ -87,304 +125,252 @@ function startErrorPhase(error: unknown): Phase {
   return { kind: "error", message: describeError(error), session: null, canRetry: true };
 }
 
-/**
- * The camera frame: a viewfinder, so it stays dark whatever is around it.
- *
- * It used to be `bg-foreground`, which is the aubergine of words on paper — but
- * in the app's own dark theme that token *is* the near-white cream, so the panel
- * came out pale with white text on it and the message all but disappeared.
- * `ink` and `paper` never swap, which is exactly what a camera surface needs.
- */
-function Frame({ children }: { children: ReactNode }) {
-  return (
-    <div className="relative mt-6 aspect-[3/4] w-full max-w-sm overflow-hidden rounded-[1.7rem] bg-ink ring-1 ring-paper/10 soft-shadow">
-      {/* Viewfinder corners. The frame keeps the camera's shape in every state
-          so nothing jumps when the check starts, which leaves a large empty
-          panel in the states that have no picture; these say what it is. */}
-      <span aria-hidden className="pointer-events-none absolute inset-5">
-        {["left-0 top-0 border-l-2 border-t-2 rounded-tl-lg",
-          "right-0 top-0 border-r-2 border-t-2 rounded-tr-lg",
-          "left-0 bottom-0 border-l-2 border-b-2 rounded-bl-lg",
-          "right-0 bottom-0 border-r-2 border-b-2 rounded-br-lg",
-        ].map((corner) => (
-          <span key={corner} className={cn("absolute h-7 w-7 border-paper/15", corner)} />
-        ))}
-      </span>
-      {children}
-    </div>
-  );
-}
-
-function FrameMessage({
-  icon,
-  title,
-  body,
-  tone = "neutral",
-}: {
-  icon: ReactNode;
-  title: string;
-  body?: string;
-  /** "trouble" marks the icon, so a problem reads as one at a glance. */
-  tone?: "neutral" | "trouble";
-}) {
-  return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-7 text-center">
-      <span
-        className={cn(
-          "flex h-12 w-12 items-center justify-center rounded-full",
-          tone === "trouble" ? "bg-primary/15 text-primary" : "bg-paper/10 text-paper/80",
-        )}
-      >
-        {icon}
-      </span>
-      <p className="text-balance text-base font-semibold text-paper" aria-live="polite">
-        {title}
-      </p>
-      {body && (
-        <p className="max-w-[32ch] text-pretty text-[0.8rem] leading-relaxed text-paper/70">
-          {body}
-        </p>
-      )}
-    </div>
-  );
-}
+const LABELS: Partial<Record<Phase["kind"], string>> = {
+  getReady: "Step 1 of 2 · Get ready",
+  starting: "Step 2 of 2 · Live check",
+  live: "Step 2 of 2 · Live check",
+};
 
 /**
- * The human check. The API starts a liveness session with the provider; the
- * provider's camera component runs the check; the API then asks the provider
- * for the verdict and records it. Only the API's decision counts.
+ * The human check, full screen. Our get-ready camera guides the student into
+ * the oval; its countdown asks the API for a liveness session (each one lasts
+ * three minutes and counts against a daily limit, so none is started until the
+ * student is ready); the provider's component runs the check; the API then
+ * asks the provider for the verdict and records it. Only the API's decision
+ * counts.
  */
-export function CameraStep({ onDone }: { onDone: () => void }) {
+export function CameraStep({ onDone, onClose }: { onDone: () => void; onClose: () => void }) {
   const { completeHumanVerification } = useApp();
   const [phase, setPhase] = useState<Phase>(() =>
-    cameraAvailable() ? { kind: "preparing" } : { kind: "unsupported", message: UNSUPPORTED_BROWSER },
+    cameraAvailable() ? { kind: "getReady" } : { kind: "unsupported", message: UNSUPPORTED_BROWSER },
   );
-  const [attempt, setAttempt] = useState(0);
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+  const attempts = useRef(0);
+  const mounted = useRef(true);
   const onDoneRef = useRef(onDone);
   useEffect(() => {
     onDoneRef.current = onDone;
   }, [onDone]);
-  const decisionRef = useRef<AbortController | null>(null);
-  useEffect(() => () => decisionRef.current?.abort(), []);
 
-  const passed = useCallback(() => {
-    completeHumanVerification();
-    onDoneRef.current();
-  }, [completeHumanVerification]);
-
-  // A new provider session for every attempt.
+  // The session the countdown asked for: on its way, or held until used.
+  // A session that reached Amazon's check is never held again.
+  const pending = useRef<Promise<LivenessSession> | null>(null);
+  const held = useRef<LivenessSession | null>(null);
+  const decision = useRef<AbortController | null>(null);
+  const handedOver = useRef(true);
+  const handoverTimer = useRef(0);
   useEffect(() => {
-    if (!cameraAvailable()) return;
-    let cancelled = false;
-    setPhase({ kind: "preparing" });
-    livenessService.startSession().then(
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      decision.current?.abort();
+      window.clearTimeout(handoverTimer.current);
+    };
+  }, []);
+
+  const goLive = useCallback((session: LivenessSession) => {
+    held.current = null;
+    attempts.current += 1;
+    setPhase({ kind: "live", session, attempt: attempts.current });
+  }, []);
+
+  const usable = (session: LivenessSession | null): session is LivenessSession =>
+    session !== null && session.expiresAt - Date.now() > SESSION_MARGIN_MS;
+
+  const requestSession = useCallback(() => {
+    if (usable(held.current) || pending.current) return;
+    held.current = null;
+    const request = livenessService.startSession();
+    pending.current = request;
+    request.then(
       (session) => {
-        if (!cancelled) setPhase({ kind: "running", session });
+        if (pending.current !== request) return;
+        pending.current = null;
+        held.current = session;
+        if (mounted.current && phaseRef.current.kind === "starting" && handedOver.current) {
+          goLive(session);
+        }
       },
       (error: unknown) => {
-        if (cancelled) return;
-        if (isApiError(error) && error.code === "already_human_verified") passed();
-        else setPhase(startErrorPhase(error));
+        if (pending.current !== request) return;
+        pending.current = null;
+        if (!mounted.current) return;
+        if (isApiError(error) && error.code === "already_human_verified") {
+          completeHumanVerification();
+          onDoneRef.current();
+        } else {
+          setPhase(startErrorPhase(error));
+        }
       },
     );
-    return () => {
-      cancelled = true;
-    };
-  }, [attempt, passed]);
+  }, [completeHumanVerification, goLive]);
+
+  // The countdown is over and our camera has been let go. The check opens once
+  // the camera has had its moment and the session is here, whichever is last.
+  const counted = useCallback(() => {
+    setPhase({ kind: "starting" });
+    requestSession();
+    handedOver.current = false;
+    window.clearTimeout(handoverTimer.current);
+    handoverTimer.current = window.setTimeout(() => {
+      handedOver.current = true;
+      if (mounted.current && phaseRef.current.kind === "starting" && usable(held.current)) {
+        goLive(held.current);
+      }
+    }, HANDOVER_MS);
+  }, [goLive, requestSession]);
 
   const decide = useCallback(
     async (session: LivenessSession) => {
-      decisionRef.current?.abort();
+      decision.current?.abort();
       const controller = new AbortController();
-      decisionRef.current = controller;
-      setPhase({ kind: "checking" });
+      decision.current = controller;
+      setPhase({ kind: "processing", session, slow: false });
+      const slow = window.setTimeout(() => {
+        if (!controller.signal.aborted) {
+          setPhase((now) => (now.kind === "processing" ? { ...now, slow: true } : now));
+        }
+      }, SLOW_AFTER_MS);
       try {
         const outcome = await livenessService.decide(session.id, controller.signal);
         if (controller.signal.aborted) return;
-        if (outcome.status === "succeeded") passed();
-        else if (outcome.status === "expired") setPhase({ kind: "expired" });
-        else setPhase({ kind: "failed", hint: "No worries. Center your face and try again." });
+        if (outcome.status === "succeeded") {
+          completeHumanVerification();
+          setPhase({ kind: "passed" });
+        } else if (outcome.status === "expired") {
+          setPhase({ kind: "expired" });
+        } else {
+          setPhase({ kind: "failed", hint: failureHint(outcome.reason) });
+        }
       } catch (error) {
         if (controller.signal.aborted) return;
-        // The check itself may have succeeded: retrying asks for the same decision again.
-        setPhase({ kind: "error", message: describeError(error), session, canRetry: true });
+        if (isApiError(error) && error.code === "liveness_in_progress") {
+          setPhase({ kind: "pending", session });
+        } else {
+          // The check itself may have succeeded: retrying asks for the same decision again.
+          setPhase({ kind: "error", message: describeError(error), session, canRetry: true });
+        }
+      } finally {
+        window.clearTimeout(slow);
       }
     },
-    [passed],
+    [completeHumanVerification],
   );
 
-  const retry = () => {
-    if (phase.kind === "error" && phase.session) void decide(phase.session);
-    else setAttempt((n) => n + 1);
-  };
-
-  const retryButton = (label = "Try again") => (
-    <div className="mt-4 text-center">
-      <button
-        type="button"
-        onClick={retry}
-        className="rounded-full bg-foreground px-6 py-2.5 text-sm font-semibold text-background transition hover:brightness-110 tap"
-      >
-        {label}
-      </button>
-    </div>
-  );
+  const again = () => setPhase({ kind: "getReady" });
 
   const body = (): ReactNode => {
     switch (phase.kind) {
-      case "running":
-        if (phase.session.provider !== "aws_rekognition") {
-          return <LocalDevCheck onFinished={() => void decide(phase.session)} />;
+      case "getReady":
+        return (
+          <GetReady
+            onCountdownStart={requestSession}
+            onCountdownCancel={() => {}}
+            onCounted={counted}
+          />
+        );
+      case "starting":
+        return <Starting />;
+      case "live": {
+        const { session } = phase;
+        if (session.provider !== "aws_rekognition") {
+          return <LocalDevCheck onFinished={() => void decide(session)} />;
         }
         return (
-          // AWS's component arrives with a megabyte of face-detection runtime and
-          // downloads its model from Amazon's CDN when this step opens. Anything
-          // in there that fails to load, or throws on a device it doesn't like,
-          // used to escape to the app-wide boundary — so a camera problem during
-          // sign-up replaced the entire app with "Something didn't load right."
-          // and an offer to clear Duos the student has never had. It belongs
-          // here, on the step that owns it, with the retry that starts a fresh
+          // AWS's component arrives with a megabyte of face-detection runtime
+          // and downloads its model from Amazon's CDN. Anything in there that
+          // fails to load, or throws on a device it doesn't like, used to
+          // escape to the app-wide boundary and replace the whole app. It
+          // belongs here, on the step that owns it, with a way back to a fresh
           // provider session.
           <ErrorBoundary
-            resetKey={`check-${attempt}`}
-            fallback={(reset, error) => {
-              const detail = crashDetail(error);
-              return (
-                <>
-                  <Frame>
-                    <FrameMessage
-                      icon={<AlertCircle className="h-6 w-6" />}
-                      title="The check couldn't start."
-                      body={checkFailureHint(error)}
-                    />
-                  </Frame>
-                  <div className="mt-4 text-center">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        reset();
-                        setAttempt((n) => n + 1);
-                      }}
-                      className="rounded-full bg-foreground px-6 py-2.5 text-sm font-semibold text-background transition hover:brightness-110 tap"
-                    >
-                      Try again
-                    </button>
-                  </div>
-                  {detail && (
-                    <p className="mt-4 break-words text-center text-[0.7rem] leading-relaxed text-muted-foreground">
-                      If it keeps happening, send us this: {detail}
-                    </p>
-                  )}
-                </>
-              );
-            }}
+            resetKey={`check-${phase.attempt}`}
+            fallback={(_reset, error) => (
+              <Trouble
+                title="The check couldn't start."
+                body={checkFailureHint(error)}
+                action={{ label: "Try again", onClick: again }}
+                detail={crashDetail(error)}
+              />
+            )}
           >
-            <div className="mt-6 w-full max-w-sm overflow-hidden rounded-[1.7rem] ring-1 ring-black/5 soft-shadow">
-              <Suspense
-                fallback={
-                  <div className="flex aspect-[3/4] flex-col items-center justify-center gap-3 bg-ink text-paper/80">
-                    <Loader2 className="h-6 w-6 animate-spin" />
-                    <p className="text-sm font-medium">Getting your check ready…</p>
-                  </div>
-                }
-              >
+            <div className="flex h-full flex-col items-center justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)]">
+              <Suspense fallback={<Starting />}>
                 <RekognitionCheck
-                  session={phase.session}
-                  onFinished={() => void decide(phase.session)}
+                  session={session}
+                  onFinished={() => void decide(session)}
                   onError={(state) => setPhase(phaseForProviderError(state))}
-                  onCancel={() => setAttempt((n) => n + 1)}
+                  onCancel={again}
                 />
               </Suspense>
+              {/* Who runs the check. On phones AWS's own full-screen layer
+                  covers this; on a computer it sits under the camera. */}
+              <p className="mt-3 text-xs text-paper/70">Checked by Amazon Rekognition</p>
             </div>
           </ErrorBoundary>
         );
-      case "preparing":
-        return (
-          <Frame>
-            <FrameMessage icon={<Loader2 className="h-6 w-6 animate-spin" />} title="Getting your check ready…" />
-          </Frame>
-        );
-      case "checking":
-        return (
-          <Frame>
-            <FrameMessage icon={<Loader2 className="h-6 w-6 animate-spin" />} title="Checking…" />
-          </Frame>
-        );
-      case "denied":
-        return (
-          <Frame>
-            <CameraDenied onRetry={() => setAttempt((n) => n + 1)} />
-          </Frame>
-        );
-      case "unsupported":
-        return (
-          <Frame>
-            <FrameMessage
-              icon={<MonitorSmartphone className="h-6 w-6" />}
-              tone="trouble"
-              title="This device can't do the check."
-              body={phase.message}
-            />
-          </Frame>
-        );
+      }
+      case "processing":
+        return <Processing slow={phase.slow} />;
+      case "passed":
+        return <Passed onContinue={() => onDoneRef.current()} />;
       case "failed":
         return (
-          <>
-            <Frame>
-              <FrameMessage
-                icon={<AlertCircle className="h-6 w-6" />}
-                title="We didn't catch that."
-                body={phase.hint}
-                tone="trouble"
-              />
-            </Frame>
-            {retryButton()}
-          </>
+          <Trouble
+            loud
+            title="Not this time"
+            body={phase.hint}
+            tips={TIPS}
+            action={{ label: "Try again", onClick: again }}
+          />
         );
+      case "pending": {
+        const { session } = phase;
+        return (
+          <Trouble
+            loud
+            title="Still checking"
+            body="Amazon hasn't sent your result yet. It usually arrives within a minute."
+            action={{ label: "Check again", onClick: () => void decide(session) }}
+          />
+        );
+      }
       case "expired":
         return (
-          <>
-            <Frame>
-              <FrameMessage
-                icon={<Clock className="h-6 w-6" />}
-                tone="trouble"
-                title="That check timed out."
-                body="Each check has to start within a few minutes. Start a new one."
-              />
-            </Frame>
-            {retryButton()}
-          </>
+          <Trouble
+            title="That check timed out."
+            body="Each check has to start within a few minutes. Start a new one."
+            action={{ label: "Start a new check", onClick: again }}
+          />
         );
-      case "error":
+      case "denied":
+        return <CameraDenied onRetry={again} />;
+      case "unsupported":
+        return <Trouble title="This device can't do the check." body={phase.message} />;
+      case "error": {
+        const { session } = phase;
         return (
-          <>
-            <Frame>
-              <FrameMessage
-                icon={<AlertCircle className="h-6 w-6" />}
-                title="Something went wrong."
-                body={phase.message}
-                tone="trouble"
-              />
-            </Frame>
-            {phase.canRetry && retryButton()}
-          </>
+          <Trouble
+            title="Something went wrong."
+            body={phase.message}
+            action={
+              phase.canRetry
+                ? { label: "Try again", onClick: () => (session ? void decide(session) : again()) }
+                : undefined
+            }
+          />
         );
+      }
     }
   };
 
+  const awsRunning = phase.kind === "live" && phase.session.provider === "aws_rekognition";
+  const closable = phase.kind !== "processing" && phase.kind !== "passed";
+
   return (
-    <div className="flex flex-1 flex-col">
-      <h1 className="font-display text-3xl leading-tight">Quick verification</h1>
-      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-        Center your face and follow the on-screen guidance.
-      </p>
-
+    <CheckScreen label={LABELS[phase.kind]} onClose={closable ? onClose : undefined} bare={awsRunning}>
       {body()}
-
-      <p className="mt-auto pt-4 text-center text-[0.77rem] leading-relaxed text-muted-foreground">
-        Your camera is used only for this verification step. It's not part of
-        your public profile.
-      </p>
-    </div>
+    </CheckScreen>
   );
 }

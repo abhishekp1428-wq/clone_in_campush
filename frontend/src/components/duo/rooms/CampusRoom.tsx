@@ -2,7 +2,7 @@ import { motion } from "framer-motion";
 import { ChevronRight } from "lucide-react";
 import { useRef } from "react";
 import { ACTIVITIES } from "@/config/activities";
-import { COLLEGE_NAME } from "@/config/campus";
+import { useSignedInUser } from "@/state/useApp";
 import { ROOMS } from "@/config/rooms";
 import { activityStatusLine } from "@/lib/duo";
 import { SPRING } from "@/lib/motion";
@@ -20,6 +20,8 @@ export function CampusRoom({
   onOpenActivity,
 }: ActivityScreenProps & { onOpenActivity: (kind: ActivityKind, from: HTMLElement | null) => void }) {
   const room = ROOMS.campus;
+  // The pair's own campus (a Duo is always between two students of one college).
+  const { college } = useSignedInUser();
   return (
     <ActivityShell
       title={room.title}
@@ -35,7 +37,7 @@ export function CampusRoom({
         className="mt-5"
       >
         <p className="text-[0.75rem] font-semibold uppercase tracking-[0.18em] text-white/50">
-          {COLLEGE_NAME}
+          {college.name}
         </p>
         <h1 className="mt-1 font-display text-[1.9rem] leading-tight">{room.headline}</h1>
         <p className="mt-1.5 text-sm text-white/70">{room.description}</p>

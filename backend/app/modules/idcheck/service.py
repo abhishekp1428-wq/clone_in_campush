@@ -13,7 +13,7 @@ else's business.
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,9 +28,15 @@ from app.infra.storage import ObjectStorage
 from app.modules.idcheck.schemas import IdCheckOut
 from app.modules.likes import bonuses
 from app.modules.media import service as media
+from app.modules.notifications import service as notifications
 
 # How many times a student may send a card before an operator has to look.
 MAX_PENDING = 1
+# A card nobody has looked at in this long is let go: the photograph holds a
+# name and a roll number, and "for as long as the decision takes" can't mean
+# for ever. The student is told, and can send it again.
+PENDING_FOR_AT_MOST = timedelta(days=30)
+EXPIRED_REASON = "Nobody could check your card in time. Please send it again."
 
 
 async def latest(db: AsyncSession, user_id: uuid.UUID) -> IdCardCheck | None:
@@ -135,11 +141,17 @@ async def decide(
     check.reason = None if approve else reason.strip()
     check.decided_by_admin_id = admin_id
     check.decided_at = datetime.now(UTC)
-    if approve:
+    if approve and await bonuses.grant(
+        db, check.user_id, SwapBonusReason.ID_VERIFIED, bonuses.ID_VERIFIED_BONUS
+    ):
         # A thank-you for proving who they are, once per student, in the same
-        # commit as the decision.
-        await bonuses.grant(
-            db, check.user_id, SwapBonusReason.ID_VERIFIED, bonuses.ID_VERIFIED_BONUS
+        # commit as the decision, and said, as invites and streaks say theirs.
+        await notifications.bonus(
+            db,
+            check.user_id,
+            bonuses.ID_VERIFIED_BONUS,
+            "Your college ID was checked.",
+            ref="id-verified",
         )
 
     asset_id = check.media_asset_id
@@ -156,14 +168,58 @@ async def decide(
     await db.commit()
 
     # The decision is made and recorded; the image has no reason to exist.
-    if asset_id is not None:
-        asset = await db.get(MediaAsset, asset_id, with_for_update=True)
-        if asset is not None and asset.status is not MediaStatus.DELETED:
-            asset.status = MediaStatus.DELETED
-            asset.deleted_at = datetime.now(UTC)
-            await db.commit()
-            await media.purge(db, storage, [asset])
+    await _drop_photo(db, storage, asset_id)
     return check
+
+
+async def _drop_photo(db: AsyncSession, storage: ObjectStorage, asset_id: uuid.UUID | None) -> None:
+    if asset_id is None:
+        return
+    asset = await db.get(MediaAsset, asset_id, with_for_update=True)
+    if asset is not None and asset.status is not MediaStatus.DELETED:
+        asset.status = MediaStatus.DELETED
+        asset.deleted_at = datetime.now(UTC)
+        await db.commit()
+        await media.purge(db, storage, [asset])
+
+
+async def expire_stale(db: AsyncSession, storage: ObjectStorage) -> int:
+    """Lets go of cards no operator decided within ``PENDING_FOR_AT_MOST``.
+
+    Recorded as refused with a reason that says what happened and what to do,
+    which is what the student's ID screen shows; the photograph is deleted, as
+    after any decision. Nobody decided, so nobody is named as deciding.
+    """
+    stale = list(
+        (
+            await db.scalars(
+                select(IdCardCheck)
+                .where(
+                    IdCardCheck.status == IdCheckStatus.PENDING,
+                    IdCardCheck.created_at < datetime.now(UTC) - PENDING_FOR_AT_MOST,
+                )
+                .limit(100)
+                .with_for_update(skip_locked=True)
+            )
+        ).all()
+    )
+    photos: list[uuid.UUID | None] = []
+    for check in stale:
+        check.status = IdCheckStatus.REJECTED
+        check.reason = EXPIRED_REASON
+        check.decided_at = datetime.now(UTC)
+        photos.append(check.media_asset_id)
+        check.media_asset_id = None
+        record_audit(
+            db,
+            "verification.id_card_expired",
+            target_type="id_check",
+            target_id=check.id,
+        )
+    await db.commit()
+    for asset_id in photos:
+        await _drop_photo(db, storage, asset_id)
+    return len(stale)
 
 
 async def pending(db: AsyncSession, limit: int = 50) -> list[IdCardCheck]:

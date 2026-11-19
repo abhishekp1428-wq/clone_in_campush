@@ -105,6 +105,7 @@ function AccountDetail({
   const [pending, setPending] = useState<Pending>(null);
   const [reason, setReason] = useState("");
   const [planId, setPlanId] = useState<string>(DEFAULT_PLAN.id);
+  const [includePaid, setIncludePaid] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -128,7 +129,7 @@ function AccountDetail({
           reason: because,
         });
       } else if (pending === "revoke") {
-        await adminService.revokePlan({ userId: user.userId, reason: because });
+        await adminService.revokePlan({ userId: user.userId, reason: because, includePaid });
       } else {
         await adminService.actOnUser(user.userId, { action: pending, reason: because });
       }
@@ -147,8 +148,9 @@ function AccountDetail({
     { id: "suspend", label: "Suspend", allowed: abilities.decide },
     { id: "ban", label: "Ban", allowed: abilities.decide },
     { id: "restore", label: "Restore", allowed: abilities.decide },
-    { id: "grant", label: "Grant a plan", allowed: true },
-    { id: "revoke", label: "Revoke plans", allowed: true },
+    // Only an admin may grant or revoke a plan (the server's check, D11).
+    { id: "grant", label: "Grant a plan", allowed: abilities.manageAdmins },
+    { id: "revoke", label: "Revoke plans", allowed: abilities.manageAdmins },
   ];
 
   return (
@@ -220,6 +222,23 @@ function AccountDetail({
                   ))}
                 </select>
               </Field>
+            )}
+            {pending === "revoke" && (
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={includePaid}
+                  onChange={(event) => setIncludePaid(event.target.checked)}
+                  className="mt-1"
+                />
+                <span>
+                  Also end a plan they paid for.
+                  <span className="block text-[0.7rem] text-muted-foreground">
+                    Without this, only plans an operator granted end. A paid plan is
+                    normally ended by refunding it in Razorpay, which ends it by itself.
+                  </span>
+                </span>
+              </label>
             )}
             <Field label="Reason" hint="Stored with the action. At least 3 characters.">
               <textarea

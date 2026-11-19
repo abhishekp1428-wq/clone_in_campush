@@ -27,6 +27,8 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.logging import get_logger
@@ -240,10 +242,43 @@ async def _handle_http_exception(_request: Request, exc: Exception) -> JSONRespo
     return problem_response(exc.status_code, code, title, headers=headers)
 
 
+# How long a student is asked to wait when every database connection is busy.
+BUSY_RETRY_AFTER_SECONDS = 2
+# PostgreSQL's "character not in repertoire": text with a NUL in it, which a
+# text column can't hold. A guard refuses these before they get here; this is
+# the net under it, so the answer is a 422 and never a 500.
+_UNSTORABLE_TEXT = "22021"
+
+
+async def _handle_pool_timeout(_request: Request, _exc: Exception) -> JSONResponse:
+    """Every pooled connection stayed busy for the whole wait (A4): a quick,
+    honest "try again in a moment" rather than a slow failure."""
+    log.warning("database_pool_exhausted")
+    return problem_response(
+        503,
+        "server_busy",
+        "We're busy right now. Try again in a moment.",
+        retry_after=BUSY_RETRY_AFTER_SECONDS,
+        headers={"Retry-After": str(BUSY_RETRY_AFTER_SECONDS)},
+    )
+
+
+async def _handle_database_error(_request: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, DBAPIError)
+    if getattr(exc.orig, "sqlstate", None) == _UNSTORABLE_TEXT:
+        return problem_response(422, "text_invalid", "That text has characters it can't.")
+    # Anything else is a real fault: logged in full (deployed engines hide the
+    # statement's parameters), answered as a 500.
+    log.error("database_error", exc_info=exc)
+    return internal_error_response()
+
+
 def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(AppError, _handle_app_error)
     app.add_exception_handler(RequestValidationError, _handle_validation_error)
     app.add_exception_handler(StarletteHTTPException, _handle_http_exception)
+    app.add_exception_handler(PoolTimeoutError, _handle_pool_timeout)
+    app.add_exception_handler(DBAPIError, _handle_database_error)
 
 
 # OpenAPI: the shared error responses every route documents.

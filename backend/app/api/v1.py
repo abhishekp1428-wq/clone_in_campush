@@ -21,6 +21,7 @@ from app.modules.engagement.router import router as engagement_router
 from app.modules.idcheck.router import router as idcheck_router
 from app.modules.likes.router import router as likes_router
 from app.modules.media.router import router as media_router
+from app.modules.meta.csp import router as csp_router
 from app.modules.meta.router import router as meta_router
 from app.modules.moderation.router import router as moderation_router
 from app.modules.notifications.router import router as notifications_router
@@ -37,6 +38,7 @@ API_V1_PREFIX = "/v1"
 def build_v1_router() -> APIRouter:
     router = APIRouter(prefix=API_V1_PREFIX)
     router.include_router(meta_router)
+    router.include_router(csp_router)
     router.include_router(auth_router)
     router.include_router(users_router)
     router.include_router(colleges_router)

@@ -123,6 +123,10 @@ class Settings(BaseSettings):
     database_pool_size: int = Field(default=10, ge=1, le=100)
     database_max_overflow: int = Field(default=5, ge=0, le=100)
     database_connect_timeout_seconds: float = Field(default=5.0, gt=0, le=60)
+    # How long a request waits for a free pooled connection before it is told
+    # the server is busy (503 with Retry-After). SQLAlchemy's own default, 30 s,
+    # turned a busy minute into requests that hung and then failed (A4).
+    database_pool_timeout_seconds: float = Field(default=5.0, gt=0, le=60)
     database_echo: bool = False
 
     # --- redis / valkey ---------------------------------------------------------------
@@ -142,6 +146,9 @@ class Settings(BaseSettings):
     auth_verify_ip_limit: int = Field(default=60, ge=1, le=1000)
     auth_rate_window_seconds: int = Field(default=900, ge=60, le=86_400)
     session_ttl_days: int = Field(default=30, ge=1, le=90)
+    # However busy a session is, it ends this long after sign-in (a copied
+    # cookie used now and then would otherwise never expire).
+    session_max_days: int = Field(default=90, ge=1, le=365)
     session_cookie_name: str = Field(default="cc_session", pattern=r"^[A-Za-z0-9_-]{1,32}$")
     session_cookie_secure: bool | None = None
     # "lax" keeps the browser from sending the session on a cross-site request,

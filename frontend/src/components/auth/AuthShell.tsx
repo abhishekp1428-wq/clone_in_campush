@@ -12,7 +12,18 @@ interface AuthShellProps {
 /** Shared frame for the login and sign-up screens: back button, logo, then the board. */
 export function AuthShell({ onBack, children }: AuthShellProps) {
   return (
-    <div className="relative min-h-app overflow-hidden bg-background">
+    // `overflow-x-clip`, not `overflow-hidden`: it still trims the steps'
+    // sideways slide, but doesn't make this box a scroller of its own, which
+    // quietly stopped anything inside from sticking (the intro's Start button
+    // sat below the fold on small phones).
+    <div className="relative min-h-app overflow-x-clip bg-background">
+      {/* The status bar is see-through (the app draws edge to edge), so a page
+          that scrolls would slide its words up under the clock and the battery.
+          This strip of board stays there; it has no height where there's no bar. */}
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-x-0 top-0 z-40 h-[env(safe-area-inset-top)] bg-background"
+      />
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}

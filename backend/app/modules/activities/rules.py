@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from typing import Any, Final, Literal, TypeVar
 
 from app.core.errors import AppError, conflict, too_early, unprocessable
+from app.core.text import strip_invisible
 from app.db.enums import ActivityKind, ActivityRunStatus, SelectionCategory
 from app.db.models import ActivityRun, DuoMoment
 from app.modules.activities.content import CONTENT, HANGOUT_CATEGORIES
@@ -206,7 +207,7 @@ def picked_movies(answers: Answers) -> list[str]:
 
 
 def clean_text(raw: str, *, minimum: int, maximum: int, field: str, lines: bool) -> str:
-    text = unicodedata.normalize("NFC", raw).strip()
+    text = strip_invisible(unicodedata.normalize("NFC", raw)).strip()
     if len(text) < minimum:
         raise answer_invalid(field, "too_short")
     if len(text) > maximum:

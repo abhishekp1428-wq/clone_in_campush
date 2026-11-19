@@ -192,3 +192,73 @@ def test_cookie_is_not_secure_on_local_http() -> None:
     response = Response()
     set_session_cookie(response, "t", make_settings(app_env="local"))
     assert "Secure" not in response.headers["set-cookie"]
+
+
+async def test_signing_in_over_another_account_ends_that_session(auth: AuthHarness) -> None:
+    """The new cookie overwrote the old one, but the old row stayed live, so a
+    copy of the old cookie kept that account signed in."""
+    await auth.sign_in(_email())
+    first = auth.client.cookies["cc_session"]
+    await auth.sign_in(_email())  # someone else, on the same browser
+
+    auth.client.cookies.set("cc_session", first)
+    assert (await auth.client.get("/v1/me")).status_code == 401
+
+
+async def test_a_busy_session_still_ends_at_its_absolute_limit(auth: AuthHarness) -> None:
+    await auth.sign_in(_email())
+    row = await _session_row(auth)
+    now = datetime.now(UTC)
+    await auth.db.execute(
+        update(UserSession)
+        .where(UserSession.id == row.id)
+        .values(
+            created_at=now - timedelta(days=91),
+            last_seen_at=now,
+            expires_at=now + timedelta(days=29),
+        )
+    )
+    await auth.db.commit()
+    assert (await auth.client.get("/v1/me")).status_code == 401
+
+
+async def test_sliding_never_passes_the_absolute_limit(auth: AuthHarness) -> None:
+    await auth.sign_in(_email())
+    row = await _session_row(auth)
+    now = datetime.now(UTC)
+    started = now - timedelta(days=89)
+    await auth.db.execute(
+        update(UserSession)
+        .where(UserSession.id == row.id)
+        .values(
+            created_at=started,
+            last_seen_at=now - timedelta(days=2),
+            expires_at=now + timedelta(days=1),
+        )
+    )
+    await auth.db.commit()
+
+    assert (await auth.client.get("/v1/me")).status_code == 200
+    refreshed = await _session_row(auth)
+    assert refreshed.expires_at <= started + timedelta(days=90)
+
+
+async def test_logout_that_cannot_reach_the_database_says_so(
+    auth: AuthHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Clearing the cookie anyway looked like a sign-out while the session
+    stayed valid for anyone holding a copy."""
+    from sqlalchemy.exc import OperationalError
+
+    from app.modules.auth import router
+
+    await auth.sign_in(_email())
+
+    async def unreachable(*_args: object) -> None:
+        raise OperationalError("UPDATE user_sessions", {}, Exception("connection refused"))
+
+    monkeypatch.setattr(router, "revoke_session", unreachable)
+    response = await auth.client.post("/v1/auth/logout")
+    assert response.status_code == 503
+    assert response.json()["code"] == "sign_out_failed"
+    assert "set-cookie" not in response.headers

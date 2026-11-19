@@ -78,3 +78,28 @@ async def test_presence_counts_every_open_app(auth: AuthHarness) -> None:
                 assert (await bob.presence(pair.duo_id))["state"] == "online"
             # The laptop closed: back to the phone in the background.
             assert (await bob.presence(pair.duo_id))["state"] == "away"
+
+
+async def test_leaving_the_app_from_inside_a_room_reads_as_away(auth: AuthHarness) -> None:
+    """C1: being in a room outranked being in the background, so a partner who
+    put their phone away from the Games Room still showed as playing."""
+    await subscribed(auth.app)
+    pair = await matched_pair(auth)
+    async with ready(auth.app, pair.b.student.cookies) as bob:
+        await bob.send(type="duo:join", duoId=pair.duo_id)
+        await bob.next("duo:joined")
+        await bob.presence(pair.duo_id)
+        async with ready(auth.app, pair.a.student.cookies) as alice:
+            await bob.presence(pair.duo_id)
+            await alice.send(type="duo:join", duoId=pair.duo_id)
+            await alice.next("duo:joined")
+            await alice.send(type="room:enter", duoId=pair.duo_id, room="games")
+            update = await bob.presence(pair.duo_id)
+            assert (update["state"], update["room"]) == ("in_activity", "games")
+
+            await alice.send(type="visibility", visible=False)
+            update = await bob.presence(pair.duo_id)
+            assert (update["state"], update["room"]) == ("away", None)
+            await alice.send(type="visibility", visible=True)
+            update = await bob.presence(pair.duo_id)
+            assert (update["state"], update["room"]) == ("in_activity", "games")

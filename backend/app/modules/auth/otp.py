@@ -22,7 +22,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import update
+from sqlalchemy import delete, exists, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import record_audit
@@ -33,7 +33,7 @@ from app.core.logging import get_logger
 from app.core.rate_limit import Limit, RateLimiter
 from app.core.security import constant_time_equals, keyed_hash, new_otp
 from app.db.enums import AuthProvider, MembershipMethod
-from app.db.models import College, OtpChallenge, User
+from app.db.models import College, CollegeVerification, OtpChallenge, User
 from app.infra.email import EmailDeliveryError, EmailSender
 from app.modules.auth.emails import sign_in_code_email
 from app.modules.auth.reviewer import active_reviewer, record_failure, reviewer_sign_in
@@ -102,6 +102,13 @@ class OtpService:
         # has no college address to receive one at. Everything below is the same
         # for them: the same limits, the same single-use challenge, the same cap
         # on wrong guesses. Only where the code comes from differs.
+        # The network's limit is counted first, so a script trying address
+        # after address is slowed whether or not they belong to a campus. They
+        # used to be refused before anything counted them.
+        if ip_hash:
+            await self.limiter.hit(
+                self._limit("otp_start_ip", self.settings.auth_otp_ip_limit), ip_hash
+            )
         reviewer = await active_reviewer(db, email)
         # Campus Crush is open to one campus at a time, so an address no campus
         # issues is refused here, on the first screen, rather than after the
@@ -112,21 +119,8 @@ class OtpService:
             self._limit("otp_start_email", self.settings.auth_otp_email_limit),
             keyed_hash(self.secret, "email", email),
         )
-        if ip_hash:
-            await self.limiter.hit(
-                self._limit("otp_start_ip", self.settings.auth_otp_ip_limit), ip_hash
-            )
 
         now = datetime.now(UTC)
-        await db.execute(
-            update(OtpChallenge)
-            .where(
-                OtpChallenge.email == email,
-                OtpChallenge.consumed_at.is_(None),
-                OtpChallenge.invalidated_at.is_(None),
-            )
-            .values(invalidated_at=now)
-        )
         code = new_otp()
         challenge_id = uuid7()
         challenge = OtpChallenge(
@@ -146,12 +140,44 @@ class OtpService:
             reviewer_access_id=reviewer.id if reviewer is not None else None,
         )
         db.add(challenge)
-        await db.flush()
-        if reviewer is None:
-            await self._deliver(email, code)  # on failure the transaction rolls back
+        if reviewer is not None:
+            # Nothing to send: the newer challenge supersedes older ones at once.
+            await self._supersede(db, email, challenge_id, now)
+            await db.commit()
+            log.info("otp_sent", challenge_id=str(challenge_id), reviewer=True)
+            return IssuedChallenge(challenge, now + self._cooldown())
+
+        # The challenge is committed before the email goes, and the email goes
+        # with no transaction open. Sending inside one held a pooled connection
+        # for as long as SES took, so a few slow sends drained the pool for
+        # everyone (AUTH-001). Older codes stay valid until this one is
+        # actually on its way.
         await db.commit()
-        log.info("otp_sent", challenge_id=str(challenge_id), reviewer=reviewer is not None)
+        try:
+            await self._deliver(email, code)
+        except Exception:
+            # Never sent, so never usable: removed, leaving things as they were.
+            await db.execute(delete(OtpChallenge).where(OtpChallenge.id == challenge_id))
+            await db.commit()
+            raise
+        await self._supersede(db, email, challenge_id, now)
+        await db.commit()
+        log.info("otp_sent", challenge_id=str(challenge_id), reviewer=False)
         return IssuedChallenge(challenge, now + self._cooldown())
+
+    @staticmethod
+    async def _supersede(db: AsyncSession, email: str, newest_id: uuid.UUID, now: datetime) -> None:
+        """A newer code cancels every older one for the address."""
+        await db.execute(
+            update(OtpChallenge)
+            .where(
+                OtpChallenge.email == email,
+                OtpChallenge.id != newest_id,
+                OtpChallenge.consumed_at.is_(None),
+                OtpChallenge.invalidated_at.is_(None),
+            )
+            .values(invalidated_at=now)
+        )
 
     async def resend(
         self, db: AsyncSession, challenge_id: uuid.UUID, ip_hash: str | None
@@ -187,6 +213,12 @@ class OtpService:
                 "Too many codes sent. Start again in a while.",
             )
         code = new_otp()
+        before = (
+            challenge.code_hash,
+            challenge.sends,
+            challenge.last_sent_at,
+            challenge.expires_at,
+        )
         # A reviewer's code is the standing one on their grant: there is nothing
         # to mint and nowhere to send it. Asking again simply buys more time to
         # type it, which is what someone who sees no email will do.
@@ -195,10 +227,30 @@ class OtpService:
         challenge.sends += 1
         challenge.last_sent_at = now
         challenge.expires_at = now + timedelta(seconds=self.settings.auth_otp_ttl_seconds)
-        await db.flush()
-        if challenge.reviewer_access_id is None:
-            await self._deliver(challenge.email, code)
+        # Committed (and the row lock released) before the email goes: the
+        # lock was held for as long as SES took to answer (AUTH-001). A second
+        # resend meanwhile meets the cooldown this one just started.
         await db.commit()
+        if challenge.reviewer_access_id is None:
+            new_hash = challenge.code_hash
+            try:
+                await self._deliver(challenge.email, code)
+            except Exception:
+                # The new code never arrived, so the one they were sent stays
+                # the one that works, as if this resend hadn't happened.
+                code_hash, sends, last_sent_at, expires_at = before
+                await db.execute(
+                    update(OtpChallenge)
+                    .where(OtpChallenge.id == challenge.id, OtpChallenge.code_hash == new_hash)
+                    .values(
+                        code_hash=code_hash,
+                        sends=sends,
+                        last_sent_at=last_sent_at,
+                        expires_at=expires_at,
+                    )
+                )
+                await db.commit()
+                raise
         log.info("otp_resent", challenge_id=str(challenge.id))
         return IssuedChallenge(challenge, now + self._cooldown())
 
@@ -310,3 +362,32 @@ class OtpService:
         )
         log.info("reviewer_signed_in", access_id=str(access.id))
         return VerifiedSignIn(user=user, is_new_user=False, challenge=challenge, college=college)
+
+
+# --- housekeeping ------------------------------------------------------------------------------
+
+#: A code is useful for minutes; its row (an address and a hashed network) is
+#: kept a week for tracing abuse, then deleted. One a college verification
+#: points at stays: it is that record's proof of the address.
+KEEP_CHALLENGES = timedelta(days=7)
+PRUNE_CHUNK = 5000
+
+
+async def prune_challenges(db: AsyncSession) -> int:
+    """Deletes sign-in challenges that expired over ``KEEP_CHALLENGES`` ago."""
+
+    old = (
+        select(OtpChallenge.id)
+        .where(
+            OtpChallenge.expires_at < datetime.now(UTC) - KEEP_CHALLENGES,
+            ~exists().where(CollegeVerification.otp_challenge_id == OtpChallenge.id),
+        )
+        .limit(PRUNE_CHUNK)
+        .scalar_subquery()
+    )
+    deleted = await db.execute(
+        delete(OtpChallenge).where(OtpChallenge.id.in_(old)).returning(OtpChallenge.id)
+    )
+    count = len(deleted.all())
+    await db.commit()
+    return count

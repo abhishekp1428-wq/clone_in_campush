@@ -14,21 +14,26 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime, timedelta, timezone
 
-from sqlalchemy import ColumnElement, and_, func, literal, or_, select, update
+from sqlalchemy import ColumnElement, and_, delete, func, literal, or_, select, update
 from sqlalchemy.dialects.postgresql import Insert, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import not_found
+from app.db.database import Database
 from app.db.enums import GenderPreference, NotificationKind, UserStatus
 from app.db.models import CollegeMembership, DiscoveryPreference, Profile, User
 from app.db.models.notifications import Notification
 from app.db.models.settings import UserSettings
+from app.infra.outbox import OutboxDispatcher, OutboxMessage
+from app.modules.moderation.policy import not_blocked_between
 from app.modules.notifications.schemas import NotificationOut, NotificationsListOut
 
 # India keeps one offset all year (no daylight saving), so a fixed one is exact
 # and needs no time-zone database, which slim containers and Windows lack.
 INDIA = timezone(timedelta(hours=5, minutes=30), "IST")
 _UNIQUE = "uq_notifications_user_id_kind_source_id"
+#: Emitted by onboarding when a student finishes joining (``announce_arrival``).
+MEMBER_JOINED = "campus.member_joined"
 
 
 async def _should_notify(db: AsyncSession, user_id: uuid.UUID, kind: NotificationKind) -> bool:
@@ -155,6 +160,50 @@ async def bonus(db: AsyncSession, user_id: uuid.UUID, amount: int, why: str, *, 
     )
 
 
+async def announce_arrival(db: AsyncSession, newcomer_id: uuid.UUID) -> int:
+    """The campus hears that ``newcomer_id`` joined, once. Commits; returns 1 if
+    this call announced them.
+
+    Runs from the outbox (``MEMBER_JOINED``), after sign-up has committed, never
+    inside it. Inside it, every sign-up wrote a row for everyone already on the
+    campus while holding the sign-up's transaction open, and two students
+    finishing together locked the same rows in different orders and deadlocked
+    (A2). The claim on ``arrival_announced_at`` is what makes a redelivered
+    event a no-op, and it commits with the notices or not at all.
+    """
+    claimed = (
+        await db.execute(
+            update(Profile)
+            .where(
+                Profile.user_id == newcomer_id,
+                Profile.arrival_announced_at.is_(None),
+                Profile.onboarding_completed_at.is_not(None),
+            )
+            .values(arrival_announced_at=func.now())
+            .returning(Profile.college_id, Profile.identity, Profile.onboarding_completed_at)
+        )
+    ).first()
+    if claimed is None:
+        await db.commit()
+        return 0
+    college_id, identity, joined_at = claimed
+    active = await db.scalar(
+        select(User.id).where(User.id == newcomer_id, User.status == UserStatus.ACTIVE)
+    )
+    if active is not None:
+        await new_on_campus(db, newcomer_id, college_id, identity, joined_at)
+    await db.commit()
+    return 1
+
+
+def register(dispatcher: OutboxDispatcher, database: Database) -> None:
+    async def member_joined(message: OutboxMessage) -> None:
+        async with database.session() as db:
+            await announce_arrival(db, uuid.UUID(str(message.payload["userId"])))
+
+    dispatcher.register(MEMBER_JOINED, member_joined)
+
+
 async def new_on_campus(
     db: AsyncSession,
     newcomer_id: uuid.UUID,
@@ -166,7 +215,10 @@ async def new_on_campus(
     Discover hears so, once a day, counted ("3 new people joined today").
 
     Unnamed, and with nothing about them: branch and year are never shown to
-    anyone, and "someone from your branch" would show it.
+    anyone, and "someone from your branch" would show it. Rows are written in
+    one fixed order (by student), so two announcements running at once take
+    their row locks in the same order and wait for each other rather than
+    deadlocking.
     """
     now = now or datetime.now(UTC)
     day = now.astimezone(INDIA).date().isoformat()
@@ -203,7 +255,11 @@ async def new_on_campus(
             Profile.onboarding_completed_at.is_not(None),
             func.coalesce(UserSettings.notify_new_people, True),
             shows_them,
+            # Someone who blocked them, or whom they blocked, will never see
+            # them in Discover either.
+            not_blocked_between(newcomer_id, CollegeMembership.user_id),
         )
+        .order_by(CollegeMembership.user_id)
     )
     count = Notification.collapsed_count + 1
     await db.execute(
@@ -293,3 +349,32 @@ async def get_unread_count(db: AsyncSession, user_id: uuid.UUID) -> int:
         )
         or 0
     )
+
+
+#: Read notifications are kept three months, unread ones six: long enough for
+#: anyone coming back to the app, short of a record of every like ever had.
+KEEP_READ = timedelta(days=90)
+KEEP_UNREAD = timedelta(days=180)
+PRUNE_CHUNK = 5000
+
+
+async def prune(db: AsyncSession) -> int:
+    """Deletes notifications past their keeping time, a chunk at a time."""
+    now = datetime.now(UTC)
+    old = (
+        select(Notification.id)
+        .where(
+            or_(
+                and_(Notification.read_at.is_not(None), Notification.created_at < now - KEEP_READ),
+                Notification.created_at < now - KEEP_UNREAD,
+            )
+        )
+        .limit(PRUNE_CHUNK)
+        .scalar_subquery()
+    )
+    deleted = await db.execute(
+        delete(Notification).where(Notification.id.in_(old)).returning(Notification.id)
+    )
+    count = len(deleted.all())
+    await db.commit()
+    return count

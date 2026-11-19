@@ -4,11 +4,13 @@
 // scoped credentials the API issued for this session; the API then asks
 // Rekognition for the verdict. Nothing here decides whether the student passed.
 import "@aws-amplify/ui-react/styles.css";
+import "./rekognition.css";
 import { createTheme, ThemeProvider } from "@aws-amplify/ui-react";
 import {
   FaceLivenessDetectorCore,
   type AwsCredentialProvider,
   type ErrorState,
+  type FaceLivenessDetectorCoreProps,
 } from "@aws-amplify/ui-react-liveness";
 import { useMemo } from "react";
 import type { LivenessSession } from "@/services/liveness/LivenessService";
@@ -23,9 +25,11 @@ import type { LivenessSession } from "@/services/liveness/LivenessService";
  * unstyled they arrive in Amplify's default blue and white, which is what makes
  * the step feel like someone else's app bolted onto this one.
  *
- * AWS's own photosensitivity warning is deliberately left in place. It is the
- * one screen that gives someone a chance to stop before the flashing starts,
- * and it is also part of why the step reads as a check rather than a game.
+ * AWS's start screen is skipped (`disableStartScreen`): our get-ready step
+ * replaces it, so the student arrives here already framed, after a 3·2·1. Its
+ * photosensitivity warning went with it, so the same warning is given earlier,
+ * on our intro, before anything flashes (HumanIntroStep). Don't remove one
+ * without the other.
  *
  * Literal hex values, because this is handed to a library rather than resolved
  * by Tailwind: `ink` and `paper` from src/index.css, and the rani pink.
@@ -73,6 +77,33 @@ const theme = createTheme({
   },
 });
 
+/**
+ * AWS's prompts, in the app's words and spelling. Same meaning, so a hint
+ * still tells the student exactly what AWS's check is waiting for.
+ */
+const DISPLAY_TEXT: FaceLivenessDetectorCoreProps["displayText"] = {
+  hintCenterFaceText: "Center your face",
+  hintFaceOffCenterText: "Move your face into the oval",
+  hintMoveFaceFrontOfCameraText: "Move your face in front of the camera",
+  hintCanNotIdentifyText: "Move your face in front of the camera",
+  hintTooManyFacesText: "Only one person should be visible",
+  hintFaceDetectedText: "Face found",
+  hintTooCloseText: "Move slightly away",
+  hintTooFarText: "Move a little closer",
+  hintMatchIndicatorText: "Halfway there. Keep moving closer.",
+  hintConnectingText: "Connecting to Amazon…",
+  hintVerifyingText: "Checking…",
+  hintCheckCompleteText: "Done",
+  hintIlluminationTooBrightText: "Find softer light",
+  hintIlluminationTooDarkText: "Find a little more light",
+  hintIlluminationNormalText: "The light looks good",
+  hintHoldFaceForFreshnessText: "Hold still",
+  waitingCameraPermissionText: "Allow the camera when your phone asks.",
+  a11yVideoLabelText: "Your camera, for the live check",
+  cancelLivenessCheckText: "Stop the check",
+  recordingIndicatorText: "Live",
+};
+
 interface RekognitionCheckProps {
   session: LivenessSession;
   /** The student finished the camera part; ask the server for the decision. */
@@ -109,6 +140,8 @@ export default function RekognitionCheck({
         onError={(error) => onError(error.state)}
         onUserCancel={onCancel}
         config={{ credentialProvider }}
+        disableStartScreen
+        displayText={DISPLAY_TEXT}
       />
     </ThemeProvider>
   );

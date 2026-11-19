@@ -117,13 +117,14 @@ class ChatRequest(Base):
     __table_args__ = (
         CheckConstraint("from_user_id <> to_user_id", name="not_to_self"),
         # One live request per direction: asking again while the first is
-        # waiting is pestering, not asking.
+        # waiting is pestering, not asking. A declined one counts too: they
+        # said no, and asking again is not an answer to that.
         Index(
-            "uq_chat_requests_pending",
+            "uq_chat_requests_open_or_declined",
             "from_user_id",
             "to_user_id",
             unique=True,
-            postgresql_where=text("status = 'pending'"),
+            postgresql_where=text("status IN ('pending', 'declined')"),
         ),
         Index("ix_chat_requests_to_user_id_status", "to_user_id", "status"),
     )

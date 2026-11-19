@@ -127,6 +127,12 @@ async def test_invitations_expire_and_both_are_told(auth: AuthHarness) -> None:
     assert await auth.app.state.housekeeper.run_all_once() == {
         "expire_invitations": 0,
         "expire_campus_posts": 0,
+        "prune_sessions": 0,
+        "prune_admin_sessions": 0,
+        "prune_sign_in_codes": 0,
+        "prune_notifications": 0,
+        "expire_id_cards": 0,
+        "reconcile_payments": 0,
     }
 
 

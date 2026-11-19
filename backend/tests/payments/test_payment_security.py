@@ -22,7 +22,7 @@ from app.core.config import AppEnv, Settings
 from app.db.models import OutboxEvent
 from app.db.models.payments import PaymentOrder
 from app.modules.payments import receipts
-from app.modules.payments.router import plain_reason
+from app.modules.payments.router import failure_code
 from tests.auth.conftest import AuthHarness, CapturingSender
 from tests.payments.test_verify_payment import (  # noqa: F401 (the fixture)
     _checkout,
@@ -255,22 +255,21 @@ async def test_the_webhook_refuses_a_huge_body_unread(auth: AuthHarness) -> None
 
 
 @pytest.mark.parametrize(
-    ("given", "shown"),
+    ("form", "code"),
     [
-        (
-            "Payment failed because the bank declined it.",
-            "Payment failed because the bank declined it.",
-        ),
-        ("Your payment was cancelled.", "Your payment was cancelled."),
-        ("Call +91 98765 43210 for a refund", "The payment didn't go through."),
-        ("Visit www.example.com to claim a refund", "The payment didn't go through."),
-        ("See https://example.com", "The payment didn't go through."),
-        ("<script>alert(1)</script>", "The payment didn't go through."),
-        ("", "The payment didn't go through."),
+        ({"error[reason]": "payment_cancelled", "error[source]": "customer"}, "cancelled"),
+        ({"error[reason]": "payment_failed", "error[source]": "bank"}, "declined"),
+        ({"error[reason]": "insufficient_balance"}, "declined"),
+        ({"error[reason]": "payment_failed", "error[source]": "gateway"}, "failed"),
+        # Whatever the description says, none of it reaches the page.
+        ({"error[description]": "Call +91 98765 43210 for a refund"}, "failed"),
+        ({"error[description]": "<script>alert(1)</script>"}, "failed"),
+        ({}, "failed"),
     ],
 )
-def test_the_redirect_shows_only_plain_reasons(given: str, shown: str) -> None:
-    assert plain_reason(given) == shown
+def test_the_redirect_carries_a_reason_code_never_text(form: dict[str, str], code: str) -> None:
+    """SEC-029: /plan showed whatever text the link carried, on our own page."""
+    assert failure_code(form) == code
 
 
 async def test_a_forged_refusal_cant_put_words_in_the_app(auth: AuthHarness) -> None:  # noqa: F811

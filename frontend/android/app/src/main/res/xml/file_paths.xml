@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-path name="my_images" path="." />
+    <!-- The camera, when a file input asks for a photo, writes into the app's
+         own external files folder (Capacitor's BridgeWebChromeClient). The
+         template shared the whole of external storage; only this is needed. -->
+    <external-files-path name="my_images" path="." />
     <cache-path name="my_cache_images" path="." />
 </paths>

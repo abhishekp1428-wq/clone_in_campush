@@ -11,15 +11,21 @@ topic, like the photo worker:
 
 - events are claimed with ``FOR UPDATE SKIP LOCKED``, so several dispatchers
   (API tasks, the worker) never take the same event;
+- each event's lock is renewed as its delivery starts, so ``STALE_AFTER``
+  measures one event, not the whole batch it was claimed with: a slow batch
+  can't make its tail look abandoned to another dispatcher;
 - a handler that fails is retried with backoff; after ``MAX_ATTEMPTS`` the
   event is marked failed and kept for an operator;
+- if the database goes away mid-batch, the events not yet settled are handed
+  back as soon as it returns, rather than sitting locked for ``STALE_AFTER``;
 - a dispatcher that dies mid-event leaves it locked; after ``STALE_AFTER``
   another takes it over.
 
 Delivery is **at least once**: an event can reach a handler twice (a crash
 after the handler but before the event is marked). Handlers must be idempotent,
 keyed by the event's id. An event whose topic has no handler yet is simply
-marked dispatched. Dispatched events are purged after ``KEEP_DISPATCHED``.
+marked dispatched. Dispatched events are purged after ``KEEP_DISPATCHED``, by
+the dispatcher itself, once every ``SWEEP_EVERY_SECONDS``.
 
 A commit that emitted events wakes this process's dispatchers at once; other
 processes find them on their next poll (``POLL_SECONDS``).
@@ -33,7 +39,7 @@ import uuid
 from collections.abc import Awaitable, Callable
 from contextlib import suppress
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import delete, event, func, select, update
@@ -48,11 +54,16 @@ log = get_logger(__name__)
 
 MAX_ATTEMPTS = 6
 BACKOFF_SECONDS = (1, 5, 30, 120, 600)
-STALE_AFTER = timedelta(minutes=2)
+# Long enough for the slowest handler (an email through SES, which locks the
+# order it is about while it sends, so a takeover waits rather than repeats).
+STALE_AFTER = timedelta(seconds=60)
 KEEP_DISPATCHED = timedelta(days=7)
 POLL_SECONDS = 1.0
 BATCH = 20
 SWEEP_EVERY_SECONDS = 3600.0
+# Rows deleted per statement when purging, so a large backlog never holds one
+# long lock on the table the API writes to with every message.
+PURGE_CHUNK = 5000
 _EMITTED = "outbox_emitted"
 
 
@@ -109,6 +120,8 @@ class OutboxDispatcher:
         self._handlers: dict[str, list[Handler]] = {}
         self._wake = asyncio.Event()
         self._stop = asyncio.Event()
+        # Claimed and not settled when the database went away: handed back first.
+        self._held: list[_Claimed] = []
 
     def register(self, topic: str, handler: Handler) -> None:
         self._handlers.setdefault(topic, []).append(handler)
@@ -127,17 +140,23 @@ class OutboxDispatcher:
         try:
             while not self._stop.is_set():
                 worked = False
+                # Cleared before looking, not after: a commit that lands while
+                # this batch (or the purge) runs sets it again, and the wait
+                # below then returns at once instead of sleeping on its event.
+                self._wake.clear()
                 try:
                     worked = await self.dispatch_batch() > 0
                     if time.monotonic() - last_sweep >= SWEEP_EVERY_SECONDS:
                         last_sweep = time.monotonic()
+                        purged = await self.purge()
+                        if purged:
+                            log.info("outbox_purged", events=purged)
                 except OSError as exc:
                     log.warning("outbox_dispatcher_waiting_db", error=str(exc))
                     await asyncio.sleep(5.0)
                 except Exception:
                     log.exception("outbox_dispatcher_error")
                 if not worked and not self._stop.is_set():
-                    self._wake.clear()
                     with suppress(TimeoutError):
                         await asyncio.wait_for(self._wake.wait(), timeout=POLL_SECONDS)
         finally:
@@ -198,10 +217,56 @@ class OutboxDispatcher:
 
     async def dispatch_batch(self) -> int:
         """Claims and delivers the next due events. Returns how many were claimed."""
+        await self._release_held()
         claimed = await self._claim()
-        for item in claimed:
-            await self._deliver(item)
+        for index, item in enumerate(claimed):
+            current = item
+            try:
+                renewed = await self._renew(item)
+                if renewed is None:
+                    continue  # taken over by another dispatcher meanwhile
+                current = renewed
+                await self._deliver(renewed)
+            except Exception:
+                # The database went away mid-batch: this event and the rest are
+                # unsettled. Hand them back now if it answers, or as soon as it
+                # does, rather than leaving them locked for STALE_AFTER. This
+                # one is held as last locked (renewed), or the release misses it.
+                self._held.extend([current, *claimed[index + 1 :]])
+                with suppress(Exception):
+                    await self._release_held()
+                raise
         return len(claimed)
+
+    async def _release_held(self) -> None:
+        """Unlocks events claimed but never settled, without spending an attempt."""
+        if not self._held:
+            return
+        async with self.database.session() as db:
+            for item in self._held:
+                await db.execute(
+                    update(OutboxEvent)
+                    .where(OutboxEvent.id == item.id, OutboxEvent.locked_at == item.locked_at)
+                    .values(locked_at=None, attempts=func.greatest(OutboxEvent.attempts - 1, 0))
+                )
+            await db.commit()
+        log.info("outbox_events_released", events=len(self._held))
+        self._held = []
+
+    async def _renew(self, item: _Claimed) -> _Claimed | None:
+        """Renews the event's lock as its delivery starts; None if another
+        dispatcher took it over meanwhile (it waited past STALE_AFTER)."""
+        async with self.database.session() as db:
+            renewed = await db.scalar(
+                update(OutboxEvent)
+                .where(OutboxEvent.id == item.id, OutboxEvent.locked_at == item.locked_at)
+                .values(locked_at=func.now())
+                .returning(OutboxEvent.locked_at)
+            )
+            await db.commit()
+        if renewed is None:
+            return None
+        return _Claimed(item.id, item.topic, item.payload, item.created_at, item.attempts, renewed)
 
     async def _deliver(self, item: _Claimed) -> None:
         message = OutboxMessage(
@@ -218,7 +283,7 @@ class OutboxDispatcher:
         except Exception as exc:
             await self._retry_or_fail(item, exc)
             return
-        await self._settle(item, {"dispatched_at": datetime.now(UTC), "locked_at": None})
+        await self._settle(item, {"dispatched_at": func.now(), "locked_at": None})
         log.debug(
             "outbox_event_dispatched",
             event_id=str(item.id),
@@ -232,7 +297,7 @@ class OutboxDispatcher:
         if item.attempts >= MAX_ATTEMPTS:
             log.error("outbox_event_failed", event_id=str(item.id), topic=item.topic, error=error)
             await self._settle(
-                item, {"failed_at": datetime.now(UTC), "locked_at": None, "last_error": error}
+                item, {"failed_at": func.now(), "locked_at": None, "last_error": error}
             )
             return
         delay = BACKOFF_SECONDS[min(item.attempts - 1, len(BACKOFF_SECONDS) - 1)]
@@ -264,17 +329,25 @@ class OutboxDispatcher:
             await db.commit()
 
     async def purge(self) -> int:
-        """Deletes events dispatched more than ``KEEP_DISPATCHED`` ago."""
-        cutoff = datetime.now(UTC) - KEEP_DISPATCHED
-        async with self.database.session() as db:
-            result = await db.execute(
-                delete(OutboxEvent)
-                .where(OutboxEvent.dispatched_at < cutoff)
-                .returning(OutboxEvent.id)
-            )
-            count = len(result.all())
-            await db.commit()
-        return count
+        """Deletes events dispatched more than ``KEEP_DISPATCHED`` ago, a chunk
+        at a time. Failed events stay for an operator (``app.cli outbox``)."""
+        total = 0
+        while True:
+            async with self.database.session() as db:
+                old = (
+                    select(OutboxEvent.id)
+                    .where(OutboxEvent.dispatched_at < func.now() - KEEP_DISPATCHED)
+                    .limit(PURGE_CHUNK)
+                    .scalar_subquery()
+                )
+                result = await db.execute(
+                    delete(OutboxEvent).where(OutboxEvent.id.in_(old)).returning(OutboxEvent.id)
+                )
+                count = len(result.all())
+                await db.commit()
+            total += count
+            if count < PURGE_CHUNK:
+                return total
 
 
 # --- operators (python -m app.cli outbox) ------------------------------------------------------
