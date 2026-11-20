@@ -59,7 +59,19 @@ export default function DuoHome() {
   const back = useBackNavigation(ROUTES.matches);
   const [topSentinel, scrolled] = useScrolledPast<HTMLDivElement>();
 
-  const fromMatch = isRecord(location.state) && location.state.fromMatch === true;
+  // The Match Moment hands over with `fromMatch` in this history entry. It's read
+  // once, then taken out of the entry, so coming Back here later (from the chat, a
+  // game) is an ordinary visit: no staple landing again, no skipped loading.
+  const [fromMatch] = useState(() => isRecord(location.state) && location.state.fromMatch === true);
+  useEffect(() => {
+    if (!isRecord(location.state) || location.state.fromMatch !== true) return;
+    const rest: Record<string, unknown> = { ...location.state };
+    delete rest.fromMatch;
+    navigate(
+      { pathname: location.pathname, search: location.search, hash: location.hash },
+      { replace: true, state: Object.keys(rest).length > 0 ? rest : null },
+    );
+  }, [location, navigate]);
   // The real wait: the Duo's runs and shared moments are still arriving.
   // Coming straight from the Match Moment there is nothing to wait for yet.
   const loading = contentLoading && !fromMatch;

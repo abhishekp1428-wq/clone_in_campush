@@ -1,6 +1,8 @@
-import { render, screen, within } from "@testing-library/react";
-import { MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter, Outlet, Route, Routes, useNavigate } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type * as FramerMotion from "framer-motion";
+import { duoActivityPath } from "@/app/routes";
 import type { DuoContext } from "@/components/duo/duoContext";
 import { UNKNOWN_PRESENCE } from "@/lib/duo";
 import { describeSignal, type SharedSignal } from "@/lib/sharedContext";
@@ -25,6 +27,23 @@ const app = {
 };
 
 vi.mock("@/state/useApp", () => ({ useApp: () => app }));
+
+const toast = vi.fn();
+vi.mock("@/components/ui/use-toast", () => ({ useToast: () => ({ toast }) }));
+
+const motion = { reduce: false };
+vi.mock("framer-motion", async (importOriginal) => ({
+  ...(await importOriginal<typeof FramerMotion>()),
+  useReducedMotion: () => motion.reduce,
+}));
+
+const openRoom = vi.fn();
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  app.respondToInvitation.mockImplementation(async () => undefined);
+  motion.reduce = false;
+});
 
 const kavya: DiscoveryProfile = {
   id: "5f0d6f5e-4c3a-4b8e-9a1d-2e3f4a5b6c7d" as ProfileId,
@@ -52,7 +71,7 @@ const signal = (kind: SharedSignal["kind"], values: string[]): SharedSignal => {
   return found;
 };
 
-function context(duo: Duo, signals: readonly SharedSignal[] = []): DuoContext {
+function context(duo: Duo, signals: readonly SharedSignal[], contentLoading: boolean): DuoContext {
   return {
     duo,
     profile: kavya,
@@ -62,22 +81,43 @@ function context(duo: Duo, signals: readonly SharedSignal[] = []): DuoContext {
     me: { role: "me", name: "Shashank", photo: undefined },
     presence: UNKNOWN_PRESENCE,
     playback: {} as DuoContext["playback"],
-    contentLoading: false,
-    openRoom: vi.fn(),
+    contentLoading,
+    openRoom,
   };
 }
 
-function open(duo: Duo, signals: readonly SharedSignal[] = [], state: unknown = null) {
+/** The chat, as far as these tests need it: somewhere to go, and Back. */
+function ChatStub() {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => navigate(-1)}>
+      Back from the chat
+    </button>
+  );
+}
+
+interface Opening {
+  signals?: readonly SharedSignal[];
+  /** The history entry's state, as Discover or Matches leave it. */
+  state?: unknown;
+  contentLoading?: boolean;
+}
+
+function open(duo: Duo, { signals = [], state = null, contentLoading = false }: Opening = {}) {
   return render(
-    <MemoryRouter initialEntries={[{ pathname: `/duo/${duo.id}`, state }]}>
+    <MemoryRouter initialEntries={["/matches", { pathname: `/duo/${duo.id}`, state }]} initialIndex={1}>
       <Routes>
-        <Route element={<Outlet context={context(duo, signals)} />}>
+        <Route path="/matches" element={<p>The Matches tab</p>} />
+        <Route element={<Outlet context={context(duo, signals, contentLoading)} />}>
           <Route path="/duo/:duoId" element={<DuoHome />} />
+          <Route path="/duo/:duoId/chat" element={<ChatStub />} />
         </Route>
       </Routes>
     </MemoryRouter>,
   );
 }
+
+const staple = (container: HTMLElement) => container.querySelector('svg[viewBox="0 0 34 12"]');
 
 const fresh = (): Duo => newDuo("duo-1", kavya.id, NOW - 60 * 60_000);
 
@@ -144,11 +184,13 @@ describe("the Duo home", () => {
   });
 
   it("names a shared thing once, however the two lists spell it", () => {
-    open(fresh(), [
-      signal("hangout", ["Coffee & conversation"]),
-      signal("rhythm", ["Café & conversations"]),
-      signal("interests", ["Entrepreneurship"]),
-    ]);
+    open(fresh(), {
+      signals: [
+        signal("hangout", ["Coffee & conversation"]),
+        signal("rhythm", ["Café & conversations"]),
+        signal("interests", ["Entrepreneurship"]),
+      ],
+    });
     const shared = screen.getByText(/You both picked/);
     expect(shared).toHaveTextContent("You both picked coffee & conversation and entrepreneurship.");
     expect(within(shared).getAllByText(/conversation/i)).toHaveLength(1);
@@ -204,9 +246,71 @@ describe("the Duo home", () => {
   });
 
   it("lands the staple only on the visit the Match Moment hands over", () => {
-    const { container, unmount } = open(fresh(), [], { fromMatch: true });
-    expect(container.querySelector(".animate-stamp")).not.toBeNull();
+    const { container, unmount } = open(fresh(), { state: { fromMatch: true } });
+    expect(staple(container)).toHaveClass("animate-stamp");
     unmount();
-    expect(open(fresh()).container.querySelector(".animate-stamp")).toBeNull();
+    const again = open(fresh());
+    expect(staple(again.container)).not.toHaveClass("animate-stamp");
+    expect(staple(again.container)).toHaveClass("-rotate-3");
+  });
+
+  it("lands the staple once: back from the chat, the hand-over is used up", () => {
+    // Discover and Matches push the Duo with { fromMatch: true }. Coming Back to
+    // that same history entry must be an ordinary visit: no staple landing again,
+    // and no loading skipped as if the Match Moment had just handed over.
+    const { container } = open(fresh(), { state: { fromMatch: true }, contentLoading: true });
+    expect(staple(container)).toHaveClass("animate-stamp");
+    expect(screen.queryByRole("status", { name: "Loading your Duo" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Write to Kavya…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back from the chat" }));
+
+    expect(screen.getByRole("heading", { level: 1, name: "Kavya" })).toBeInTheDocument();
+    expect(staple(container)).not.toHaveClass("animate-stamp");
+    expect(screen.getByRole("status", { name: "Loading your Duo" })).toBeInTheDocument();
+  });
+
+  it("still goes Back to Matches after the hand-over", () => {
+    open(fresh(), { state: { fromMatch: true } });
+    fireEvent.click(screen.getByRole("button", { name: "Back to Matches" }));
+    expect(screen.getByText("The Matches tab")).toBeInTheDocument();
+  });
+
+  it("sets the staple down without landing it when motion is reduced", () => {
+    motion.reduce = true;
+    const { container } = open(fresh(), { state: { fromMatch: true } });
+    expect(staple(container)).not.toHaveClass("animate-stamp");
+    expect(staple(container)).toHaveClass("-rotate-3");
+  });
+
+  it("shows the Duo's shape while its history arrives", () => {
+    open(fresh(), { contentLoading: true });
+    expect(screen.getByRole("status", { name: "Loading your Duo" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Kavya" })).toBeInTheDocument();
+    expect(screen.queryByText("Only you two can see this Duo")).not.toBeInTheDocument();
+  });
+
+  it("doesn't make the Match Moment wait for history a new Duo doesn't have", () => {
+    open(fresh(), { state: { fromMatch: true }, contentLoading: true });
+    expect(screen.queryByRole("status", { name: "Loading your Duo" })).not.toBeInTheDocument();
+    expect(screen.getByText("Only you two can see this Duo")).toBeInTheDocument();
+  });
+
+  it("joins an invitation: answers yes and goes into the game", () => {
+    open({ ...fresh(), invitations: [invitation] });
+    fireEvent.click(screen.getByRole("button", { name: "Join Kavya" }));
+    expect(app.respondToInvitation).toHaveBeenCalledWith("duo-1", "inv-1", true);
+    expect(openRoom).toHaveBeenCalledWith("games", null, duoActivityPath("duo-1", "book_cricket"));
+  });
+
+  it("says Not now kindly: answers no, stays here", () => {
+    open({ ...fresh(), invitations: [invitation] });
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    expect(app.respondToInvitation).toHaveBeenCalledWith("duo-1", "inv-1", false);
+    expect(toast).toHaveBeenCalledWith({
+      title: "No rush",
+      description: "Kavya will see you'll join another time.",
+    });
+    expect(openRoom).not.toHaveBeenCalled();
   });
 });

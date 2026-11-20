@@ -74,8 +74,10 @@ export function HangOut({ duo, open, plan, partnerName, onOpen }: HangOutProps) 
           <span className="absolute left-1 top-1.5 block h-20 w-[88%] rotate-[2.5deg] bg-plum soft-shadow [clip-path:polygon(0_0,78%_0,100%_24%,100%_100%,0_100%)]">
             <span className="absolute right-0 top-0 block h-[24%] w-[22%] bg-ink/15" />
             {/* Nothing is written on the note until there's something to plan. */}
+            {/* Shrikhand at its 1.2rem floor fits from a 320px phone up; on a narrower
+                column (under 84px) "walk?" wouldn't, so the note is written in Anek there. */}
             {open && (
-              <span className="absolute left-2.5 right-[22px] top-3 font-display text-[0.9375rem] leading-[1.05] text-ink [overflow-wrap:normal]">
+              <span className="absolute left-2.5 right-[22px] top-3 font-display text-[1.2rem] leading-[1.05] text-ink [overflow-wrap:normal] @max-[84px]:font-title @max-[84px]:text-[0.9375rem]">
                 chai or a walk?
               </span>
             )}
@@ -105,7 +107,7 @@ function Thing({
 }) {
   const body = (
     <>
-      <span className="relative block h-[92px]" aria-hidden>
+      <span className="@container relative block h-[92px]" aria-hidden>
         {children}
       </span>
       <span className="mt-[9px] block font-title text-[0.906rem] leading-[1.2]">{title}</span>

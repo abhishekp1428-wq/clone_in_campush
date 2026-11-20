@@ -44,15 +44,17 @@ export function KeptStubs({ moments, seenAt, onOpen, onAll }: KeptStubsProps) {
           Nothing kept yet. Finish a game and it lands here.
         </p>
       ) : (
-        <ul className="no-scrollbar flex gap-3 overflow-x-auto px-5 pb-2 pt-1">
+        // The list scrolls sideways, which clips at its padding box. The padding
+        // covers card-shadow's reach (14px down + 30px blur − 12px spread, 18px to
+        // each side) plus a corner dropped by the 2.5° tilt; the margins give the
+        // room back so the page keeps its rhythm.
+        <ul className="no-scrollbar -mb-7 -mt-1 flex gap-3 overflow-x-auto px-5 pb-9 pt-2">
           {latest.map((moment, i) => {
             const isNew = moment.createdAt > seenAt;
             return (
-              <li
-                key={moment.id}
-                className="shrink-0 drop-shadow-[0_10px_12px_hsl(307_70%_3%/0.55)]"
-                style={{ rotate: `${TILTS[i] ?? 0}deg` }}
-              >
+              // The stub itself is masked (its notches), which would clip a shadow:
+              // the paper's shadow sits on the box around it instead.
+              <li key={moment.id} className="shrink-0 card-shadow" style={{ rotate: `${TILTS[i] ?? 0}deg` }}>
                 <button
                   type="button"
                   onClick={() => onOpen(moment)}

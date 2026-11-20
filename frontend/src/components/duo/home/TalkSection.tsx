@@ -58,9 +58,8 @@ export function TalkSection({ duo, partner, typing, now, memories, onOpenChat, o
             >
               {last.text || <span className="italic">This message was deleted</span>}
             </p>
-            <p className="mt-1.5 text-[0.8125rem] text-muted-foreground" aria-live="polite">
-              {meta}
-            </p>
+            {/* Not a live region: it carries a clock time and would be read out again and again. */}
+            <p className="mt-1.5 text-[0.8125rem] text-muted-foreground">{meta}</p>
           </div>
         ) : (
           <p className="px-2 pt-1 text-center text-[0.9375rem] leading-[1.45] text-muted-foreground">
