@@ -39,6 +39,8 @@ def test_name_scoring_unique_same_wrong_blank() -> None:
     accents = npat.score_round("E", {"name": "Élan", "place": "ÉCOLE"}, {"name": "elan"})
     assert accents[0]["name"] == 5
     assert accents[0]["place"] == 10
+    wrong = npat.score_round("M", {"name": "Zed"}, {"name": "zed"})
+    assert wrong[0]["name"] == wrong[1]["name"] == 0
     assert accents[1] == {"name": 5, "place": 0, "animal": 0, "thing": 0}
 
 
@@ -68,6 +70,7 @@ async def test_name_must_answer_round_before_opening_next(auth: AuthHarness) -> 
     pair = await matched_pair(auth)
     async with client_of(auth, pair.a) as alice:
         run = await start(alice, pair.duo_id, "name_place_animal_thing")
+        padded = await send_answer(alice, pair.duo_id, run["id"], "r01-open", OPEN)
         skipped = await send_answer(alice, pair.duo_id, run["id"], "r2-open", OPEN)
         unopened = await send_answer(alice, pair.duo_id, run["id"], "r1", names("x"))
         await answered(alice, pair.duo_id, run["id"], "r1-open", OPEN)
@@ -75,6 +78,9 @@ async def test_name_must_answer_round_before_opening_next(auth: AuthHarness) -> 
         await answered(alice, pair.duo_id, run["id"], "r1", names("x"))
         later = await send_answer(alice, pair.duo_id, run["id"], "r2-open", OPEN)
     assert skipped.status_code == 422
+    assert padded.status_code == 422
+    assert padded.json()["code"] == "answer_invalid"
+    assert padded.json()["fields"] == {"roundKey": "unknown"}
     assert unopened.status_code == 422
     assert unopened.json()["fields"] == {"roundKey": "not_open"}
     assert early.status_code == 422
@@ -120,7 +126,7 @@ async def test_name_completes_after_three_rounds_with_outcome(
             await answered(alice, pair.duo_id, run["id"], f"r{n}-open", OPEN)
             await answered(bob, pair.duo_id, run["id"], f"r{n}-open", OPEN)
             after_open = await run_of(alice, pair.duo_id, run["id"])
-            assert after_open["rounds"] == after_open["rounds"][: n - 1]
+            assert len(after_open["rounds"]) == n - 1
             await answered(
                 alice,
                 pair.duo_id,
@@ -146,3 +152,28 @@ async def test_name_completes_after_three_rounds_with_outcome(
         "winner": str(pair.a.student.user_id),
         "score": {str(pair.a.student.user_id): 105, str(pair.b.student.user_id): 45},
     }
+
+
+async def test_name_late_retry_with_other_words_refused(
+    auth: AuthHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = {"at": datetime.now(UTC)}
+    monkeypatch.setattr(service, "_now", lambda: clock["at"])
+    pair = await matched_pair(auth)
+    async with client_of(auth, pair.a) as alice:
+        run = await start(alice, pair.duo_id, "name_place_animal_thing")
+        await answered(alice, pair.duo_id, run["id"], "r1-open", OPEN)
+        clock["at"] += timedelta(seconds=200)
+        first = await send_answer(
+            alice, pair.duo_id, run["id"], "r1", names("Ann"), command_id="late-command-1"
+        )
+        same = await send_answer(
+            alice, pair.duo_id, run["id"], "r1", names("Ann"), command_id="late-command-1"
+        )
+        other = await send_answer(
+            alice, pair.duo_id, run["id"], "r1", names("Bob"), command_id="late-command-1"
+        )
+    assert first.status_code == 201
+    assert same.status_code == 200
+    assert other.status_code == 422
+    assert other.json()["code"] == "client_command_id_reused"

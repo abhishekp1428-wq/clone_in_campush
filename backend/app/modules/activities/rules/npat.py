@@ -135,7 +135,7 @@ def _parse(key: str) -> tuple[int, bool]:
     if not body.startswith("r") or not body[1:].isdigit():
         raise answer_invalid("roundKey", "unknown")
     n = int(body[1:])
-    if not 1 <= n <= CONTENT.name_rounds:
+    if str(n) != body[1:] or not 1 <= n <= CONTENT.name_rounds:
         raise answer_invalid("roundKey", "unknown")
     return n, opening
 
@@ -177,10 +177,13 @@ def clean(
         raise answer_invalid("roundKey", "not_open")
     fields = {field: _text(getattr(answer, field), field) for field in FIELDS}
     if stored is not None:
-        return dict(stored) if stored.get("late") else {**fields, "late": False}
+        # A late answer keeps what was submitted, so a retry is still compared with it.
+        if stored.get("late") and stored.get("submitted") == fields:
+            return dict(stored)
+        return {**fields, "late": False}
     allowed = timedelta(seconds=CONTENT.name_seconds + CONTENT.name_grace)
     if now - opened_at(viewer, n, answers) > allowed:
-        return {**dict.fromkeys(FIELDS, ""), "late": True}
+        return {**dict.fromkeys(FIELDS, ""), "late": True, "submitted": fields}
     return {**fields, "late": False}
 
 
