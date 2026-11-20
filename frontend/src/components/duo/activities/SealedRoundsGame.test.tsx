@@ -119,7 +119,7 @@ describe("the sealed rounds loop", () => {
       rounds: [{ questionId: "wml-proxy-attendance", mine: "me", theirs: "them" }],
     });
     rerender(<LikelyGame {...props(true)} />);
-    await screen.findByText("You said you, Kavya said Kavya.");
+    await screen.findByRole("button", { name: "Next question" });
     const you = screen.getByRole("radio", { name: /You/ });
     const kavya = screen.getByRole("radio", { name: /Kavya/ });
     expect(pens(you)).toEqual(["hsl(var(--primary))"]);
@@ -133,7 +133,7 @@ describe("the sealed rounds loop", () => {
       rounds: [{ questionId: "wml-proxy-attendance", mine: "them", theirs: "them" }],
     });
     rerender(<LikelyGame {...props()} />);
-    await screen.findByText("You both said Kavya.");
+    await screen.findByRole("button", { name: "Next question" });
     expect(pens(screen.getByRole("radio", { name: /Kavya/ })).sort()).toEqual([
       "hsl(var(--ink))",
       "hsl(var(--primary))",
@@ -171,6 +171,50 @@ describe("the sealed rounds loop", () => {
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   });
 
+  async function failedEnd() {
+    end.mockResolvedValue(null);
+    handle.error = "Couldn't end the game.";
+    fireEvent.click(screen.getByRole("button", { name: "Game menu" }));
+    fireEvent.click(screen.getByRole("button", { name: "End game" }));
+    fireEvent.click(screen.getByRole("button", { name: "End game" }));
+    await waitFor(() => expect(end).toHaveBeenCalled());
+  }
+
+  it("shows a failed end during the reveal", async () => {
+    handle.run = likelyRun({ sealed: [{ questionId: "wml-proxy-attendance", mine: "me" }] });
+    const { rerender } = render(<LikelyGame {...props()} />);
+    handle.run = likelyRun({ rounds: [{ questionId: "wml-proxy-attendance", mine: "me", theirs: "them" }] });
+    rerender(<LikelyGame {...props()} />);
+    await screen.findByRole("button", { name: "Next question" });
+    handle.error = "Couldn't end the game.";
+    rerender(<LikelyGame {...props()} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't end the game.");
+  });
+
+  it("shows a failed end while waiting with nothing left to answer", async () => {
+    handle.run = likelyRun({
+      questionIds: ["wml-proxy-attendance"],
+      rounds: [{ questionId: "wml-proxy-attendance", mine: "me", theirs: "them" }],
+    });
+    handle.error = "Couldn't end the game.";
+    render(<LikelyGame {...props()} />);
+    expect(screen.getByText("Waiting for Kavya.")).toBeInTheDocument();
+    await failedEnd();
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't end the game.");
+  });
+
+  it("offers no End game on a finished run, and opens it on the summary", () => {
+    handle.run = likelyRun({
+      status: "completed",
+      rounds: [{ questionId: "wml-proxy-attendance", mine: "me", theirs: "me" }],
+    });
+    handle.error = "Something went wrong.";
+    render(<LikelyGame {...props()} />);
+    expect(screen.queryByRole("button", { name: "Game menu" })).not.toBeInTheDocument();
+    expect(screen.getByText("You both said you.")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong.");
+  });
+
   it("stays on the game when ending fails", async () => {
     end.mockResolvedValue(null);
     handle.run = likelyRun();
@@ -180,6 +224,51 @@ describe("the sealed rounds loop", () => {
     fireEvent.click(screen.getByRole("button", { name: "End game" }));
     await waitFor(() => expect(end).toHaveBeenCalled());
     expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe("the options as a radio group", () => {
+  it("moves the pick with the arrow keys and keeps one tab stop", () => {
+    handle.run = likelyRun();
+    render(<LikelyGame {...props()} />);
+    const you = screen.getByRole("radio", { name: /You/ });
+    const kavya = screen.getByRole("radio", { name: /Kavya/ });
+    expect(you).toHaveAttribute("tabindex", "0");
+    expect(kavya).toHaveAttribute("tabindex", "-1");
+    const group = screen.getByRole("radiogroup");
+    fireEvent.keyDown(group, { key: "ArrowDown" });
+    expect(you).toHaveAttribute("aria-checked", "true");
+    fireEvent.keyDown(group, { key: "ArrowDown" });
+    expect(kavya).toHaveAttribute("aria-checked", "true");
+    expect(kavya).toHaveAttribute("tabindex", "0");
+    expect(kavya).toHaveFocus();
+    fireEvent.keyDown(group, { key: "ArrowUp" });
+    expect(you).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("shows a restored sealed pick as checked", () => {
+    handle.run = likelyRun({ sealed: [{ questionId: "wml-proxy-attendance", mine: "them" }] });
+    render(<LikelyGame {...props()} />);
+    expect(screen.getByRole("radio", { name: /Kavya/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: /You/ })).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("announces the reveal in a live region that was already there", async () => {
+    handle.run = likelyRun({ sealed: [{ questionId: "wml-proxy-attendance", mine: "me" }] });
+    const { rerender, container } = render(<LikelyGame {...props()} />);
+    const region = container.querySelector('p.sr-only[aria-live="polite"]');
+    expect(region).toHaveTextContent("");
+    handle.run = likelyRun({ rounds: [{ questionId: "wml-proxy-attendance", mine: "me", theirs: "them" }] });
+    rerender(<LikelyGame {...props()} />);
+    await screen.findByRole("button", { name: "Next question" });
+    expect(container.querySelector('p.sr-only[aria-live="polite"]')).toBe(region);
+    expect(region).toHaveTextContent("You said you, Kavya said Kavya.");
+  });
+
+  it("treats a pick it does not know as no pick", () => {
+    handle.run = likelyRun({ sealed: [{ questionId: "wml-proxy-attendance", mine: true as never }] });
+    render(<LikelyGame {...props()} />);
+    expect(screen.getByRole("radio", { name: /You/ })).toHaveAttribute("aria-checked", "false");
   });
 });
 
@@ -203,7 +292,7 @@ describe("Never Have I Ever", () => {
 
   it("asks for the story only when someone has", async () => {
     await revealed(false, true);
-    expect(screen.getByText("Kavya has.")).toBeInTheDocument();
+    expect(screen.getAllByText("Kavya has. You haven't.").length).toBeGreaterThan(0);
     expect(screen.getByText("Which film was worth bunking a lab for?")).toBeInTheDocument();
     const never = screen.getByRole("radio", { name: "Never" });
     const have = screen.getByRole("radio", { name: "I have" });
@@ -213,7 +302,7 @@ describe("Never Have I Ever", () => {
 
   it("has no starter when neither has", async () => {
     await revealed(false, false);
-    expect(screen.getByText("Neither of you has.")).toBeInTheDocument();
+    expect(screen.getAllByText("Neither of you has.").length).toBeGreaterThan(0);
     expect(screen.queryByText("Which film was worth bunking a lab for?")).not.toBeInTheDocument();
     expect(within(screen.getByRole("radiogroup")).getAllByRole("radio")).toHaveLength(2);
   });

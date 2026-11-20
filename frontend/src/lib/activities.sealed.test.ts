@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { NeverHaveIEverRun, WhoMoreLikelyRun } from "@/types";
-import { likelyMoment, likelyStarter, neverMoment, neverStarter } from "./activities";
+import { likelyMoment, likelyStarter, neverLine, neverMoment, neverStarter } from "./activities";
 
 const base = {
   status: "completed" as const,
@@ -63,7 +63,7 @@ describe("Never Have I Ever words", () => {
     ]);
     expect(neverMoment(run, "Kavya")).toEqual({
       title: "You both have bunked a lab to watch a film.",
-      detail: "1 of 2 you've both done",
+      detail: "You've both done 1 of 2",
     });
   });
   it("names whose it is when only one has", () => {
@@ -76,7 +76,7 @@ describe("Never Have I Ever words", () => {
     const run = never([{ questionId: "nhie-bunked-lab-film", mine: false, theirs: false }]);
     expect(neverMoment(run, "Kavya")).toEqual({
       title: "Neither of you has done any of it.",
-      detail: "1 of 1 never",
+      detail: "Neither of you has done that",
     });
   });
   it("only suggests a starter when one of you has", () => {
@@ -87,5 +87,29 @@ describe("Never Have I Ever words", () => {
       context: "Kavya has bunked a lab to watch a film.",
       text: "Which film was worth bunking a lab for?",
     });
+  });
+  it("states no outcome without rounds, or when unknown statements were dropped", () => {
+    const neutral = { title: "You played Never Have I Ever together.", detail: "Played together" };
+    expect(neverMoment(never([]), "Kavya")).toEqual(neutral);
+    const dropped = never([{ questionId: "gone-from-content", mine: true, theirs: true }]);
+    expect(neverMoment(dropped, "Kavya")).toEqual(neutral);
+    const partly = never([
+      { questionId: "nhie-bunked-lab-film", mine: false, theirs: false },
+      { questionId: "gone-from-content", mine: true, theirs: false },
+    ]);
+    expect(neverMoment(partly, "Kavya")).toEqual(neutral);
+  });
+  it("counts several rounds in a sentence", () => {
+    const none = never([
+      { questionId: "nhie-bunked-lab-film", mine: false, theirs: false },
+      { questionId: "nhie-bunked-lab-film", mine: false, theirs: false },
+    ]);
+    expect(neverMoment(none, "Kavya").detail).toBe("Neither of you has done any of these 2");
+  });
+  it("words a revealed round for both of you", () => {
+    expect(neverLine({ questionId: "x", mine: true, theirs: true }, "Kavya")).toBe("You both have.");
+    expect(neverLine({ questionId: "x", mine: true, theirs: false }, "Kavya")).toBe("You have. Kavya hasn't.");
+    expect(neverLine({ questionId: "x", mine: false, theirs: true }, "Kavya")).toBe("Kavya has. You haven't.");
+    expect(neverLine({ questionId: "x", mine: false, theirs: false }, "Kavya")).toBe("Neither of you has.");
   });
 });

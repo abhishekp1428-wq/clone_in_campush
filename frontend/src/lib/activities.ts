@@ -401,19 +401,32 @@ export function haveSubject(round: NeverRound, partnerName: string): string | nu
   return null;
 }
 
+/** What a revealed round says, in names: "You both have.", "Kavya has. You haven't." */
+export function neverLine(round: NeverRound, partnerName: string): string {
+  if (round.mine && round.theirs) return "You both have.";
+  if (round.mine) return `You have. ${partnerName} hasn't.`;
+  if (round.theirs) return `${partnerName} has. You haven't.`;
+  return "Neither of you has.";
+}
+
 export function neverMoment(run: NeverHaveIEverRun, partnerName: string): MomentText {
   const rounds = knownNever(run);
   const both = rounds.filter(({ round }) => round.mine && round.theirs);
   const lead = both[0] ?? rounds.find(({ round }) => round.mine || round.theirs);
   if (!lead) {
+    // "Neither" only when every round was read and none had a have.
+    if (rounds.length === 0 || rounds.length < run.rounds.length) {
+      return { title: "You played Never Have I Ever together.", detail: "Played together" };
+    }
     return {
       title: "Neither of you has done any of it.",
-      detail: `${rounds.length} of ${rounds.length} never`,
+      detail:
+        rounds.length === 1 ? "Neither of you has done that" : `Neither of you has done any of these ${rounds.length}`,
     };
   }
   return {
     title: `${haveSubject(lead.round, partnerName)} ${lead.statement.text}.`,
-    detail: `${both.length} of ${rounds.length} you've both done`,
+    detail: `You've both done ${both.length} of ${rounds.length}`,
   };
 }
 

@@ -29,7 +29,7 @@ export function LikelyGame(props: ActivityScreenProps) {
       }}
       revealLine={(round) => (isLikely(round) ? likelyLine(round, partner.name) : "")}
       answerFor={(value) => ({ type: "point", at: value === "me" ? "me" : "them" })}
-      valueOf={(pick) => (pick === "me" || pick === "them" ? pick : "me")}
+      valueOf={(pick) => (pick === "me" || pick === "them" ? pick : null)}
     />
   );
 }

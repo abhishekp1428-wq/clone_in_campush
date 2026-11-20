@@ -1,4 +1,4 @@
-import { haveSubject, neverStatement } from "@/lib/activities";
+import { neverLine, neverStatement } from "@/lib/activities";
 import type { NeverRound } from "@/types";
 import { SealedRoundsGame, type SealedRound } from "./SealedRoundsGame";
 import type { ActivityScreenProps } from "./types";
@@ -21,17 +21,12 @@ export function NeverGame(props: ActivityScreenProps) {
         const found = neverStatement(id);
         return found ? `Never have I ever ${found.text}` : "Never have I ever…";
       }}
-      revealLine={(round) => {
-        if (!isNever(round)) return "";
-        return haveSubject(round, partner.name)
-          ? `${haveSubject(round, partner.name)}.`
-          : "Neither of you has.";
-      }}
+      revealLine={(round) => (isNever(round) ? neverLine(round, partner.name) : "")}
       starter={(round) =>
         isNever(round) && (round.mine || round.theirs) ? (neverStatement(round.questionId)?.starter ?? null) : null
       }
       answerFor={(value) => ({ type: "have", have: value === "have" })}
-      valueOf={(pick) => (pick === true ? "have" : "never")}
+      valueOf={(pick) => (pick === true ? "have" : pick === false ? "never" : null)}
     />
   );
 }
