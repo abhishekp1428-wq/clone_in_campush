@@ -637,5 +637,300 @@
   "moviePick": {
     "options": 4,
     "maxRounds": 5
+  },
+  "whoMoreLikely": {
+    "rounds": 6,
+    "questions": [
+      {
+        "id": "wml-proxy-attendance",
+        "prompt": "mark a proxy for the other",
+        "starter": "Whose roll number do you know by heart?"
+      },
+      {
+        "id": "wml-2am-maggi",
+        "prompt": "finish a whole Maggi at 2 AM",
+        "starter": "Plain masala or the full upgrade: how do you make yours?"
+      },
+      {
+        "id": "wml-canteen-uncle",
+        "prompt": "know the canteen uncle by name",
+        "starter": "What does the canteen uncle start making when he sees you?"
+      },
+      {
+        "id": "wml-8am-alarm",
+        "prompt": "sleep through the alarm for an 8 AM",
+        "starter": "How many snoozes before you're actually up?"
+      },
+      {
+        "id": "wml-night-before",
+        "prompt": "start the assignment the night before it's due",
+        "starter": "Latest you've ever hit submit? Exact time, please."
+      },
+      {
+        "id": "wml-viva-charm",
+        "prompt": "charm their way through a viva",
+        "starter": "Best answer you've ever made up on the spot?"
+      },
+      {
+        "id": "wml-library-new-friend",
+        "prompt": "go to the library to study and come back with a new friend",
+        "starter": "Who's the best person you've met by accident on campus?"
+      },
+      {
+        "id": "wml-fest-dance-floor",
+        "prompt": "be first on the dance floor at the fest",
+        "starter": "Which song gets you dancing, no matter what?"
+      },
+      {
+        "id": "wml-curfew-sprint",
+        "prompt": "sprint back to make the hostel curfew",
+        "starter": "Closest you've ever cut it to curfew? In minutes."
+      },
+      {
+        "id": "wml-group-chat-name",
+        "prompt": "name the project group chat something dramatic",
+        "starter": "Best group chat name you've ever been added to?"
+      },
+      {
+        "id": "wml-auto-bhaiya",
+        "prompt": "end up chatting with the auto bhaiya the whole ride",
+        "starter": "Okay, best conversation you've ever had in an auto?"
+      },
+      {
+        "id": "wml-cancelled-class",
+        "prompt": "know a class is cancelled before anyone else",
+        "starter": "Who's your source? Asking for every future 8 AM."
+      },
+      {
+        "id": "wml-two-hour-chai",
+        "prompt": "turn one quick chai into a two-hour chat",
+        "starter": "Which chai spot is worth two hours?"
+      },
+      {
+        "id": "wml-question-at-the-bell",
+        "prompt": "ask a question just as class is about to end",
+        "starter": "Which class do you actually ask questions in?"
+      },
+      {
+        "id": "wml-lost-id-card",
+        "prompt": "lose their ID card in the first week",
+        "starter": "Be honest: how many ID cards have you gone through?"
+      },
+      {
+        "id": "wml-trip-that-never-happens",
+        "prompt": "plan a group trip that never actually happens",
+        "starter": "Okay, which never-happened trip are we finally doing?"
+      },
+      {
+        "id": "wml-movie-tears",
+        "prompt": "tear up at a movie and blame the dust",
+        "starter": "Which movie got you? No judgement."
+      },
+      {
+        "id": "wml-birthdays",
+        "prompt": "remember everyone's birthday",
+        "starter": "When's yours? I'm writing it down."
+      },
+      {
+        "id": "wml-first-rain",
+        "prompt": "run out into the first rain of the year",
+        "starter": "First rain of the year: chai, pakode or both?"
+      },
+      {
+        "id": "wml-mass-bunk",
+        "prompt": "get the whole class to bunk the last lecture",
+        "starter": "Best thing a mass bunk ever turned into?"
+      },
+      {
+        "id": "wml-campus-dog-name",
+        "prompt": "name a campus dog and get the whole batch to use it",
+        "starter": "Which campus dog is your favourite, and what do you call it?"
+      },
+      {
+        "id": "wml-five-minutes",
+        "prompt": "say five minutes and turn up in thirty",
+        "starter": "When you say five minutes, what's the real number?"
+      },
+      {
+        "id": "wml-steal-a-bite",
+        "prompt": "steal a bite from the other's plate",
+        "starter": "What's the one thing on your plate that's off-limits?"
+      },
+      {
+        "id": "wml-lend-every-pen",
+        "prompt": "bring three pens to an exam and lend them all away",
+        "starter": "How many pens have you lent and never got back?"
+      }
+    ]
+  },
+  "neverHaveIEver": {
+    "rounds": 6,
+    "statements": [
+      {
+        "id": "nhie-bunked-lab-film",
+        "text": "bunked a lab to watch a film",
+        "starter": "Which film was worth bunking a lab for?"
+      },
+      {
+        "id": "nhie-library-nap",
+        "text": "slept in the library",
+        "starter": "Which library corner is the best for a nap?"
+      },
+      {
+        "id": "nhie-maggi-three-nights",
+        "text": "had Maggi for dinner three nights running",
+        "starter": "Three nights running? What was the mess serving?"
+      },
+      {
+        "id": "nhie-wrong-classroom",
+        "text": "sat through a whole lecture in the wrong classroom",
+        "starter": "Wait, how far in did you realise?"
+      },
+      {
+        "id": "nhie-answered-present",
+        "text": "answered present for a friend who wasn't there",
+        "starter": "Did you do the voice too?"
+      },
+      {
+        "id": "nhie-midnight-order",
+        "text": "ordered food to the hostel gate after midnight",
+        "starter": "What's the best thing to order after midnight around here?"
+      },
+      {
+        "id": "nhie-fest-stage",
+        "text": "gone up on stage at the fest",
+        "starter": "Okay, what did you do up there? Details, please."
+      },
+      {
+        "id": "nhie-one-minute-to-spare",
+        "text": "submitted an assignment with one minute to spare",
+        "starter": "What was the assignment? I want the full countdown."
+      },
+      {
+        "id": "nhie-unseen-slide",
+        "text": "presented a group-project slide I'd never seen before",
+        "starter": "How did you get through it? Teach me."
+      },
+      {
+        "id": "nhie-five-chais",
+        "text": "had five cups of chai in one day",
+        "starter": "Okay, which of the five was the best one?"
+      },
+      {
+        "id": "nhie-rain-walk",
+        "text": "walked back in the rain without an umbrella on purpose",
+        "starter": "Where's the best walk on campus when it rains?"
+      },
+      {
+        "id": "nhie-mess-rating",
+        "text": "rated the mess food out of ten in the group chat",
+        "starter": "What would you give today's mess food?"
+      },
+      {
+        "id": "nhie-library-book-on-time",
+        "text": "returned a library book on time",
+        "starter": "Okay, which book is overdue right now?"
+      },
+      {
+        "id": "nhie-wrong-group-chat",
+        "text": "sent a message to the wrong group chat",
+        "starter": "How bad was it? Scale of one to ten."
+      },
+      {
+        "id": "nhie-fake-call",
+        "text": "pretended to be on a call to avoid someone on campus",
+        "starter": "Who were you avoiding? No names, just the story."
+      },
+      {
+        "id": "nhie-wrong-auto",
+        "text": "got into the wrong auto and ended up across town",
+        "starter": "How far across town are we talking?"
+      },
+      {
+        "id": "nhie-fest-dance-practice",
+        "text": "practised a fest dance in my room",
+        "starter": "Which song? I need to see the step."
+      },
+      {
+        "id": "nhie-song-on-loop",
+        "text": "played one song on loop for a whole day",
+        "starter": "Which song? Send it over."
+      },
+      {
+        "id": "nhie-cancelled-8am",
+        "text": "got ready for an 8 AM that turned out to be cancelled",
+        "starter": "What did you do with the free morning?"
+      },
+      {
+        "id": "nhie-kettle-chef",
+        "text": "made something other than tea in a hostel kettle",
+        "starter": "What's the most ambitious thing you've made in a kettle?"
+      },
+      {
+        "id": "nhie-lent-notes",
+        "text": "lent my notes to someone and not seen them since",
+        "starter": "Which subject's notes are still out there somewhere?"
+      },
+      {
+        "id": "nhie-waved-back",
+        "text": "waved back at someone who was waving at the person behind me",
+        "starter": "How did you style it out?"
+      },
+      {
+        "id": "nhie-forgot-name",
+        "text": "forgotten someone's name right after they told me",
+        "starter": "What's your trick for getting it back without asking?"
+      },
+      {
+        "id": "nhie-dog-snack",
+        "text": "shared my canteen snack with a campus dog",
+        "starter": "Which dog, and what did it get?"
+      },
+      {
+        "id": "nhie-first-day-first-show",
+        "text": "watched a film first day, first show",
+        "starter": "Okay, which one, and was it worth it?"
+      },
+      {
+        "id": "nhie-library-laugh",
+        "text": "laughed so hard in the library that someone shushed me",
+        "starter": "What was so funny? I need it."
+      },
+      {
+        "id": "nhie-talked-till-sunrise",
+        "text": "stayed up talking till sunrise",
+        "starter": "What do you end up talking about at 4 AM?"
+      },
+      {
+        "id": "nhie-corridor-cricket",
+        "text": "played cricket in the hostel corridor",
+        "starter": "Okay, what are the corridor rules for a six?"
+      },
+      {
+        "id": "nhie-book-cricket-in-class",
+        "text": "played book cricket in the middle of a lecture",
+        "starter": "What's your highest score? I'm about to beat it."
+      },
+      {
+        "id": "nhie-stone-paper-scissors",
+        "text": "settled an argument with stone paper scissors",
+        "starter": "What's your opening throw? Be honest."
+      }
+    ]
+  },
+  "nameGame": {
+    "rounds": 3,
+    "fieldMax": 40,
+    "secondsToAnswer": 60,
+    "graceSeconds": 30,
+    "letters": "ABCDEFGHIJKLMNOPRSTUVWY"
+  },
+  "stonePaperScissors": {
+    "winsNeeded": 3,
+    "maxRounds": 9
+  },
+  "bookCricket": {
+    "legalBalls": 6,
+    "maxBalls": 16
   }
 }

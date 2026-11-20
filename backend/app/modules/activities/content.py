@@ -49,6 +49,24 @@ class Content:
     movie_options: int
     movie_max_rounds: int
     movie_ids: tuple[str, ...]
+    likely_rounds: int
+    likely_ids: tuple[str, ...]
+    never_rounds: int
+    never_ids: tuple[str, ...]
+    # Name Place Animal Thing: the longest answer per field (characters), the
+    # app's timer, how long after it the server still takes an answer
+    # (seconds), and the letters a round may draw (A-Z without Q, X and Z).
+    name_rounds: int
+    name_field_max: int
+    name_seconds: int
+    name_grace: int
+    name_letters: str
+    sps_wins: int
+    sps_max_rounds: int
+    # Book Cricket: legal balls in an innings, and the most balls (no-balls
+    # included) before it ends anyway.
+    cricket_legal_balls: int
+    cricket_max_balls: int
 
 
 _GUESS_ME_FIELDS: Final[dict[str, SelectionCategory | None]] = {
@@ -103,6 +121,19 @@ def load(path: Path = PACKAGE) -> Content:
         movie_options=int(raw["moviePick"]["options"]),
         movie_max_rounds=int(raw["moviePick"]["maxRounds"]),
         movie_ids=tuple(CATALOGUE.films),
+        likely_rounds=int(raw["whoMoreLikely"]["rounds"]),
+        likely_ids=_ids(raw["whoMoreLikely"]["questions"]),
+        never_rounds=int(raw["neverHaveIEver"]["rounds"]),
+        never_ids=_ids(raw["neverHaveIEver"]["statements"]),
+        name_rounds=int(raw["nameGame"]["rounds"]),
+        name_field_max=int(raw["nameGame"]["fieldMax"]),
+        name_seconds=int(raw["nameGame"]["secondsToAnswer"]),
+        name_grace=int(raw["nameGame"]["graceSeconds"]),
+        name_letters=str(raw["nameGame"]["letters"]),
+        sps_wins=int(raw["stonePaperScissors"]["winsNeeded"]),
+        sps_max_rounds=int(raw["stonePaperScissors"]["maxRounds"]),
+        cricket_legal_balls=int(raw["bookCricket"]["legalBalls"]),
+        cricket_max_balls=int(raw["bookCricket"]["maxBalls"]),
     )
 
 
