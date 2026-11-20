@@ -15,7 +15,7 @@ import type {
   Participant,
 } from "@/types";
 import { formatTimeAgo } from "./date";
-import { partnerMoved } from "./games/catalogue";
+import { partnerMoved } from "./games/moves";
 import { formatDuration, movieById, trackById } from "./media";
 import { positionNow } from "./playback";
 
@@ -351,14 +351,14 @@ export interface YourMove {
   invitationId?: string;
 }
 
-/** Sealed games (each answers apart, then reveals) read as "owed", the rest as a turn. */
-const SEALED_KINDS: ReadonlySet<ActivityKind> = new Set([
-  "our_questions",
-  "campus_memory",
-  "first_hangout",
-  "campus_bingo",
-  "song_swap",
-]);
+/** Sealed games (each answers apart, then reveals) read as "owed", in their own words. */
+const OWED: Readonly<Partial<Record<ActivityKind, (name: string) => { title: string; detail: string }>>> = {
+  our_questions: (name) => ({ title: `${name} answered tonight's question`, detail: "Answer to see theirs" }),
+  campus_memory: (name) => ({ title: `${name} shared a campus memory`, detail: "Write yours to see it" }),
+  first_hangout: (name) => ({ title: `${name} made their hangout picks`, detail: "Pick yours to see where you meet" }),
+  campus_bingo: (name) => ({ title: `${name} marked their Campus Bingo`, detail: "Mark yours to compare" }),
+  song_swap: (name) => ({ title: `${name} picked a song for you`, detail: "Pick one for them to swap" }),
+};
 
 const MAX_MOVES = 3;
 
@@ -372,10 +372,11 @@ export function yourMoves(duo: Duo, partnerName: string, now: number): YourMove[
   if (invitation) {
     const what = invitation.activity ? ACTIVITIES[invitation.activity].title : ROOMS[invitation.room].title;
     const ago = formatTimeAgo(invitation.createdAt, now);
+    const where = invitation.activity ? "the game" : ROOMS[invitation.room].title;
     moves.push({
       kind: "invitation",
       title: `${partnerName} invited you to ${what}.`,
-      detail: `${ago === "Just now" ? ago : `${ago} ago`} · waiting in the game`,
+      detail: `${ago === "Just now" ? ago : `${ago} ago`} · waiting in ${where}`,
       room: invitation.room,
       activity: invitation.activity,
       invitationId: invitation.id,
@@ -386,15 +387,10 @@ export function yourMoves(duo: Duo, partnerName: string, now: number): YourMove[
     .sort((a, b) => b.updatedAt - a.updatedAt);
   for (const run of open.filter(partnerMoved)) {
     const info = ACTIVITIES[run.kind];
+    const owed = OWED[run.kind]?.(partnerName);
     moves.push(
-      SEALED_KINDS.has(run.kind)
-        ? {
-            kind: "owed",
-            title: `${partnerName} answered tonight's question`,
-            detail: "Answer to see theirs",
-            room: info.room,
-            activity: run.kind,
-          }
+      owed
+        ? { kind: "owed", ...owed, room: info.room, activity: run.kind }
         : { kind: "turn", title: `Your turn in ${info.title}`, detail: "", room: info.room, activity: run.kind },
     );
   }

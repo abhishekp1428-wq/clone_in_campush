@@ -172,7 +172,7 @@ export function tonightsGame(
   duo: Duo,
   presence: DuoPresence,
   now: number,
-  partnerName = "Your match",
+  partnerName: string,
 ): { kind: ActivityKind; reason: string } {
   const games = candidateGames();
   const unplayed = games.filter((kind) => !hasPlayed(duo, kind));

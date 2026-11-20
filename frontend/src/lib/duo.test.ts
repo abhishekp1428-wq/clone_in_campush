@@ -62,6 +62,24 @@ describe("yourMoves", () => {
       { kind: "owed", title: "Kavya answered tonight's question", detail: "Answer to see theirs", room: "questions", activity: "our_questions" },
     ]);
   });
+  it("words each sealed game in its own way", () => {
+    const cases: [DuoActivityRun, string, string][] = [
+      [{ ...sealed("a", { partnerAnswered: true }), kind: "campus_memory" } as DuoActivityRun, "Kavya shared a campus memory", "Write yours to see it"],
+      [{ ...sealed("a", { partnerAnswered: true }), kind: "first_hangout", saved: false } as unknown as DuoActivityRun, "Kavya made their hangout picks", "Pick yours to see where you meet"],
+      [{ ...sealed("a", { partnerAnswered: true }), kind: "campus_bingo" } as unknown as DuoActivityRun, "Kavya marked their Campus Bingo", "Mark yours to compare"],
+      [{ ...sealed("a", { partnerAnswered: true }), kind: "song_swap" } as unknown as DuoActivityRun, "Kavya picked a song for you", "Pick one for them to swap"],
+    ];
+    for (const [run, title, detail] of cases) {
+      const [move] = yourMoves(duo([run]), "Kavya", NOW);
+      expect(move).toMatchObject({ kind: "owed", title, detail, activity: run.kind });
+    }
+  });
+  it("says where a room-only invitation waits, and never 'Just now ago'", () => {
+    const [room] = yourMoves(duo([], [invite({ room: "music", activity: null })]), "Kavya", NOW);
+    expect(room?.detail).toBe("4m ago · waiting in Music Room");
+    const [fresh] = yourMoves(duo([], [invite({ createdAt: NOW })]), "Kavya", NOW);
+    expect(fresh?.detail).toBe("Just now · waiting in the game");
+  });
   it("lists the viewer's own in-progress runs as resume", () => {
     expect(yourMoves(duo([cricket("c")]), "Kavya", NOW)).toEqual([
       { kind: "resume", title: "Book Cricket · in progress", detail: "", room: "games", activity: "book_cricket" },
