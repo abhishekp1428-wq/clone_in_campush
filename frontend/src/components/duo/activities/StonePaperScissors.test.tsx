@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type * as FramerMotion from "framer-motion";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { UNKNOWN_PRESENCE } from "@/lib/duo";
@@ -140,6 +140,21 @@ describe("choosing a throw", () => {
     expect(answer).toHaveBeenCalledWith("r3", { type: "throw", throw: "scissors" });
   });
 
+  it("sends one throw for a double tap on Lock in", () => {
+    answer.mockReturnValue(new Promise(() => {}));
+    handle.run = sps();
+    render(game());
+    fireEvent.click(screen.getByRole("radio", { name: "Stone" }));
+    const lock = screen.getByRole("button", { name: "Lock in" });
+    // Both taps land before the screen redraws.
+    act(() => {
+      lock.click();
+      lock.click();
+    });
+    expect(answer).toHaveBeenCalledOnce();
+    expect(answer).toHaveBeenCalledWith("r1", { type: "throw", throw: "stone" });
+  });
+
   it("moves the pick with the arrow keys and keeps one tab stop", () => {
     handle.run = sps();
     render(game());
@@ -262,15 +277,17 @@ describe("the reveal", () => {
     expect(screen.getByText("Round 1")).toBeInTheDocument();
   });
 
-  it("counts down in the band below the throws, never over them", () => {
+  it("counts down in marigold, in a clipped band below the throws, never over them", () => {
     motion.reduce = false;
     revealLive(sps({ rounds: [MINE], score: { mine: 1, theirs: 0 } }));
     const status = countdown();
     const group = screen.getByRole("radiogroup");
     expect(status).not.toBeNull();
-    expect(within(status as HTMLElement).getByText("3")).toBeInTheDocument();
+    expect(within(status as HTMLElement).getByText("3")).toHaveClass("text-marigold");
     expect(group.contains(status)).toBe(false);
     expect(group.compareDocumentPosition(status as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The stamp arrives at 2.2x: its band clips it, so it can't paint over the names above.
+    expect(status?.parentElement).toHaveClass("overflow-hidden");
   });
 
   it("skips the stamps under reduced motion: a pause, then the reveal", async () => {
@@ -299,6 +316,43 @@ describe("the reveal", () => {
     rerender(game());
     expect(countdown()).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Yours." })).toBeInTheDocument();
+  });
+
+  it("shows a round revealed behind a lost answer, without a countdown, and forgets the pick", async () => {
+    answer.mockImplementation(async () => {
+      handle.error = "Couldn't send your throw.";
+      return null;
+    });
+    handle.run = sps({ partnerThrew: true });
+    const { rerender } = render(game());
+    fireEvent.click(screen.getByRole("radio", { name: "Paper" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lock in" }));
+    await screen.findByRole("alert");
+    // The server took it after all: the next copy of the run has the round revealed.
+    handle.error = null;
+    handle.run = sps({ rounds: [MINE], score: { mine: 1, theirs: 0 } });
+    rerender(game());
+    expect(countdown()).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Yours." })).toBeInTheDocument();
+    expect(screen.getByText("Round 1")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Next round" }));
+    expect(screen.getByText("Round 2")).toBeInTheDocument();
+    for (const radio of screen.getAllByRole("radio")) expect(radio).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByRole("button", { name: "Lock in" })).toBeDisabled();
+  });
+
+  it("shows a round thrown from your other device without a countdown, and forgets this one's pick", () => {
+    handle.run = sps();
+    const { rerender } = render(game());
+    fireEvent.click(screen.getByRole("radio", { name: "Scissors" }));
+    handle.run = sps({ rounds: [THEIRS], score: { mine: 0, theirs: 1 } });
+    rerender(game());
+    expect(countdown()).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Kavya's." })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Next round" }));
+    expect(screen.getByText("Round 2")).toBeInTheDocument();
+    for (const radio of screen.getAllByRole("radio")) expect(radio).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByRole("button", { name: "Lock in" })).toBeDisabled();
   });
 
   it("shows a round already revealed without a countdown when you open it", () => {

@@ -1,18 +1,11 @@
 import type { MomentText } from "@/lib/activities";
-import type { StonePaperScissorsRun, Throw } from "@/types";
+import type { SpsRound, StonePaperScissorsRun, Throw } from "@/types";
 import { scoreFor } from "./results";
-
-const BEATS: Readonly<Record<Throw, Throw>> = { stone: "scissors", paper: "stone", scissors: "paper" };
 
 const VERB: Readonly<Record<Throw, string>> = { stone: "breaks", paper: "covers", scissors: "cut" };
 
 /** The three throws, in the order they're offered. */
 export const THROWS: readonly Throw[] = ["stone", "paper", "scissors"];
-
-/** Whether throw `a` wins against throw `b`. */
-export function beats(a: Throw, b: Throw): boolean {
-  return BEATS[a] === b;
-}
 
 function capitalise(word: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1);
@@ -23,11 +16,15 @@ export function throwName(value: Throw): string {
   return capitalise(value);
 }
 
-/** What happened in a round: the winning throw first, then who gets the round. */
-export function verdictLine(mine: Throw, theirs: Throw, partnerName: string): string {
-  if (mine === theirs) return "Same throw. This round doesn't count.";
-  const [winner, loser, who] = beats(mine, theirs) ? [mine, theirs, "you"] : [theirs, mine, partnerName];
-  return `${capitalise(winner)} ${VERB[winner]} ${loser}. Round to ${who}.`;
+/**
+ * What happened in a round, as the server decided it: the winning throw
+ * first, then who gets the round. A round nobody took is a tie.
+ */
+export function verdictLine(round: SpsRound, partnerName: string): string {
+  if (round.winner === null) return "Same throw. This round doesn't count.";
+  const [taken, lost, who] =
+    round.winner === "me" ? [round.mine, round.theirs, "you"] : [round.theirs, round.mine, partnerName];
+  return `${capitalise(taken)} ${VERB[taken]} ${lost}. Round to ${who}.`;
 }
 
 /**

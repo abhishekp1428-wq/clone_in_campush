@@ -7,7 +7,11 @@ import { ResultStub } from "./ResultStub";
 
 const partner = { role: "them" as const, name: "Kavya", photo: undefined };
 
-function shell({ presence = UNKNOWN_PRESENCE, menu = true }: { presence?: DuoPresence; menu?: boolean } = {}) {
+function shell({
+  presence = UNKNOWN_PRESENCE,
+  menu = true,
+  aside,
+}: { presence?: DuoPresence; menu?: boolean; aside?: string } = {}) {
   const onClose = vi.fn();
   const onEnd = vi.fn();
   render(
@@ -18,6 +22,7 @@ function shell({ presence = UNKNOWN_PRESENCE, menu = true }: { presence?: DuoPre
       presence={presence}
       onClose={onClose}
       menu={menu ? { onEnd } : undefined}
+      aside={aside}
     >
       <p>The book</p>
     </GameShell>,
@@ -68,6 +73,17 @@ describe("the game shell", () => {
   it("has no menu when there's nothing to end", () => {
     shell({ menu: false });
     expect(screen.queryByRole("button", { name: "Game menu" })).not.toBeInTheDocument();
+  });
+
+  it("says where the game stands at the right, and keeps the title in the middle of three", () => {
+    shell({ aside: "Round 3" });
+    const header = screen.getByRole("banner");
+    // Leave | the game's name | where it stands and the menu: the two sides share the width.
+    expect(header.children).toHaveLength(3);
+    const [, title, right] = [...header.children];
+    expect(title).toHaveTextContent("Book Cricket");
+    expect(right).toHaveTextContent("Round 3");
+    expect(right).toContainElement(screen.getByRole("button", { name: "Game menu" }));
   });
 
   it("shows when the other person is in the game with you", () => {

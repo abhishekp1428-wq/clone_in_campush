@@ -7,6 +7,7 @@ import { ACTIVITIES } from "@/config/activities";
 import { EASE_OUT_QUINT, SPRING } from "@/lib/motion";
 import type { ActivityAnswer, LikelyRound, NeverRound, Participant } from "@/types";
 import { RevealCountdown } from "./ActivityShell";
+import { PEN_MINE, Problem } from "./gameParts";
 import { scaledRing, useSize } from "./inkRing";
 import type { ActivityScreenProps } from "./types";
 import { useRun } from "./useRun";
@@ -46,15 +47,6 @@ const RING_BOARD = { width: 300, height: 80 };
 const RING_MINE = "M 20 44 C 6 14 80 4 152 6 C 230 5 296 12 292 42 C 294 70 226 76 150 74 C 70 76 8 70 16 40";
 const RING_THEIRS = "M 24 38 C 10 62 90 76 150 74 C 226 76 292 66 288 38 C 292 12 220 4 150 7 C 80 4 14 14 22 44";
 
-/** The message from a call that failed: plain centred text beside the action it belongs to. */
-export function Problem({ error }: { error: string | null }) {
-  return error ? (
-    <p role="alert" className="mb-3 text-center text-sm">
-      {error}
-    </p>
-  ) : null;
-}
-export const PEN_MINE = "hsl(var(--primary))";
 const PEN_THEIRS = "hsl(var(--ink))";
 
 /**

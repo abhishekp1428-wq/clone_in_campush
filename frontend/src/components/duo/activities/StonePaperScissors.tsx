@@ -1,20 +1,20 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { ThrowDrawing } from "@/components/duo/games/boards/Throws";
 import { GameLoading, GameShell } from "@/components/duo/games/GameShell";
 import { ResultStub } from "@/components/duo/games/ResultStub";
 import { InkPath } from "@/components/motion/InkPath";
-import { StampCountdown } from "@/components/ui/StampCountdown";
 import { ACTIVITIES } from "@/config/activities";
 import { formatShortDate } from "@/lib/date";
 import { scoreFor } from "@/lib/games/results";
 import { THROWS, throwName, verdictLine } from "@/lib/games/sps";
-import { EASE_OUT_QUINT, SPRING } from "@/lib/motion";
+import { INK_EASE, INK_MS, SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { SpsRound, Throw } from "@/types";
+import { RevealCountdown } from "./ActivityShell";
+import { PEN_MINE, Problem } from "./gameParts";
 import { scaledRing, useSize } from "./inkRing";
-import { PEN_MINE, Problem } from "./SealedRoundsGame";
 import type { ActivityScreenProps } from "./types";
 import { useRun } from "./useRun";
 
@@ -31,8 +31,14 @@ const RING_REACH = 6;
 const THROW_TILTS = [-2, 1, -1] as const;
 const PAIR_TILTS = [-2.5, 2] as const;
 
-/** Paper moves on a spring but fades in quickly: on opacity, a spring's slow tail leaves it see-through. */
-const FADE = { duration: 0.16, ease: EASE_OUT_QUINT };
+/**
+ * Words and paper arrive in one Ink (lib/motion): paper moves on its spring
+ * but fades in this quickly, since a spring's slow tail on opacity leaves it
+ * see-through for a while.
+ */
+const INK = { duration: INK_MS / 1000, ease: INK_EASE };
+/** Cards are laid down one after another, this many seconds apart. */
+const STAGGER = 0.06;
 
 const STEPS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
 
@@ -65,15 +71,27 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose }: Ac
   // The revealed round on screen until Next round.
   const [shown, setShown] = useState<number | null>(null);
   const [opened, setOpened] = useState<string | null>(null);
+  // How many revealed rounds this screen has accounted for (shown, or counting down).
+  const [seen, setSeen] = useState(0);
+  // A second tap on Lock in before the screen redraws must not send a second throw.
+  const sending = useRef(false);
 
   // A run seen for the first time (opening the game, or the next after Play
   // again) starts clean. A round already revealed by then is shown as it
   // stands: you didn't see it land, so it doesn't count down.
   if (run && run.id !== opened) {
     setOpened(run.id);
+    setSeen(run.rounds.length);
     setSelected(null);
     setAwaiting(null);
     setShown(run.status !== "completed" && run.sealed === null && run.rounds.length > 0 ? run.rounds.length : null);
+  } else if (run && run.rounds.length > seen && !(awaiting !== null && run.rounds.length >= awaiting)) {
+    // A round revealed that this screen wasn't waiting on: your throw's answer
+    // was lost after the server took it, or you threw from another device. It's
+    // shown as it stands, and a pick made here goes: its round is over.
+    setSeen(run.rounds.length);
+    setShown(run.rounds.length);
+    setSelected(null);
   }
 
   // Coming back to a throw that's still waiting: it waits on screen.
@@ -139,7 +157,7 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose }: Ac
 
   // The pair on the page: the round just revealed, or the last one at the finish.
   const pair = phase === "reveal" ? shownRound : phase === "finish" ? rounds[rounds.length - 1] : undefined;
-  const verdict = pair ? verdictLine(pair.mine, pair.theirs, partner.name) : "";
+  const verdict = pair ? verdictLine(pair, partner.name) : "";
 
   const heading =
     phase === "choose"
@@ -188,10 +206,15 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose }: Ac
         : selected;
 
   const lockIn = async () => {
-    if (selected === null || busy || phase !== "choose") return;
+    if (selected === null || busy || phase !== "choose" || sending.current) return;
+    sending.current = true;
     const next = rounds.length + 1;
     setAwaiting(next);
-    if (!(await answer(`r${next}`, { type: "throw", throw: selected }))) setAwaiting(null);
+    try {
+      if (!(await answer(`r${next}`, { type: "throw", throw: selected }))) setAwaiting(null);
+    } finally {
+      sending.current = false;
+    }
   };
 
   const nextRound = () => {
@@ -230,7 +253,7 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose }: Ac
             key={heading}
             initial={reduce ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.24, ease: EASE_OUT_QUINT }}
+            transition={INK}
             className="mx-5 mt-[26px] text-balance text-center font-display text-[2.3rem] leading-[1.05]"
           >
             {heading}
@@ -244,7 +267,7 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose }: Ac
                 aria-hidden
                 initial={reduce ? false : { opacity: 0 }}
                 animate={{ opacity: 1 }}
-                transition={{ duration: 0.18, delay: reduce ? 0 : 0.2 }}
+                transition={{ ...INK, delay: reduce ? 0 : STAGGER + INK.duration }}
                 className="mx-5 mt-[18px] text-center font-title text-[1.125rem] leading-snug"
               >
                 {verdict}
@@ -263,17 +286,20 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose }: Ac
                 reduce={reduce}
                 onPick={setSelected}
               />
-              {/* The empty band under the throws: the countdown lands here, clear of their names. */}
-              <div className="relative min-h-36 flex-1">
+              {/*
+                The empty band under the throws: the countdown lands here, clear of
+                their names. It starts below the tilted cards and your ring, is
+                taller than a landed digit, and clips the 2.2x stamp-in, so no
+                frame of it paints over the throws, however short the screen.
+              */}
+              <div className="relative mt-4 min-h-40 flex-1 overflow-hidden">
                 {phase === "countdown" && (
-                  <StampCountdown
+                  <RevealCountdown
                     onDone={() => {
                       setShown(counting);
+                      setSeen(rounds.length);
                       setAwaiting(null);
                     }}
-                    label="Revealing"
-                    reducedMotionPauseMs={250}
-                    className="text-[7rem] text-primary"
                   />
                 )}
               </div>
@@ -408,7 +434,7 @@ function ThrowOption({
     <motion.div
       initial={reduce ? false : { opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ ...SPRING.card, delay: reduce ? 0 : index * 0.05, opacity: { ...FADE, delay: index * 0.05 } }}
+      transition={{ ...SPRING.card, delay: reduce ? 0 : index * STAGGER, opacity: { ...INK, delay: index * STAGGER } }}
       style={{ rotate: THROW_TILTS[index] ?? 0 }}
     >
       <button
@@ -465,7 +491,7 @@ function Thrown({
       aria-labelledby={caption}
       initial={reduce ? false : { opacity: 0, y: 18, scale: 0.94 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ ...SPRING.card, delay: reduce ? 0 : index * 0.08, opacity: { ...FADE, delay: index * 0.08 } }}
+      transition={{ ...SPRING.card, delay: reduce ? 0 : index * STAGGER, opacity: { ...INK, delay: index * STAGGER } }}
       style={{ rotate: PAIR_TILTS[index] ?? 0 }}
       className="m-0 rounded-[0.5rem] bg-paper px-2 py-3 text-center text-ink soft-shadow"
     >

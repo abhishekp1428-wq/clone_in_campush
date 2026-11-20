@@ -34,17 +34,25 @@ export function GameShell({ title, kind, partner, presence, onClose, menu, aside
   const together = presence.state === "in_activity" && presence.activity === kind && !presence.reconnecting;
   return (
     <div className="mx-auto flex min-h-app w-full max-w-md flex-col">
-      <header className="relative z-20 flex min-h-[52px] items-center gap-2.5 px-3.5 pt-[max(0.25rem,env(safe-area-inset-top))]">
-        <button type="button" onClick={onClose} aria-label="Leave the game" className={cn(HEADER_BUTTON, "ring-1 ring-border")}>
+      {/* Three columns, the two sides sharing the width: the name stays in the middle whatever sits at the right. */}
+      <header className="relative z-20 grid min-h-[52px] grid-cols-[1fr_minmax(0,max-content)_1fr] items-center gap-2.5 px-3.5 pt-[max(0.25rem,env(safe-area-inset-top))]">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Leave the game"
+          className={cn(HEADER_BUTTON, "justify-self-start ring-1 ring-border")}
+        >
           <X className="h-5 w-5" aria-hidden />
         </button>
-        <p className="flex min-w-0 flex-1 items-center justify-center gap-1.5 text-center font-title text-[0.969rem]">
+        <p className="flex min-w-0 items-center justify-center gap-1.5 text-center font-title text-[0.969rem]">
           {together && <span className="h-2 w-2 shrink-0 rounded-full bg-success" aria-hidden />}
           <span className="truncate">{title}</span>
           {together && <span className="sr-only">{`${partner.name}'s here`}</span>}
         </p>
-        {aside && <span className="shrink-0 font-title text-[0.8125rem] tabular-nums text-muted-foreground">{aside}</span>}
-        {menu ? <GameMenu onEnd={menu.onEnd} /> : <span className="w-11 shrink-0" aria-hidden />}
+        <div className="flex items-center gap-2.5 justify-self-end">
+          {aside && <span className="font-title text-[0.8125rem] tabular-nums text-muted-foreground">{aside}</span>}
+          {menu ? <GameMenu onEnd={menu.onEnd} /> : <span className="w-11 shrink-0" aria-hidden />}
+        </div>
       </header>
       <main className="flex flex-1 flex-col pb-[max(1.5rem,env(safe-area-inset-bottom))]">{children}</main>
     </div>

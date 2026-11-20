@@ -1,32 +1,25 @@
 import { describe, expect, it } from "vitest";
 import type { SpsRound, StonePaperScissorsRun } from "@/types";
-import { beats, spsMoment, throwName, verdictLine } from "./sps";
-
-describe("beats", () => {
-  it("paper beats stone, stone beats scissors, scissors beats paper", () => {
-    expect(beats("paper", "stone")).toBe(true);
-    expect(beats("stone", "scissors")).toBe(true);
-    expect(beats("scissors", "paper")).toBe(true);
-  });
-  it("is false the other way and on a tie", () => {
-    expect(beats("stone", "paper")).toBe(false);
-    expect(beats("scissors", "stone")).toBe(false);
-    expect(beats("paper", "scissors")).toBe(false);
-    expect(beats("paper", "paper")).toBe(false);
-  });
-});
+import { spsMoment, throwName, verdictLine } from "./sps";
 
 describe("verdictLine", () => {
-  it("names the winning throw first and gives the round to you", () => {
-    expect(verdictLine("paper", "stone", "Kavya")).toBe("Paper covers stone. Round to you.");
-    expect(verdictLine("stone", "scissors", "Kavya")).toBe("Stone breaks scissors. Round to you.");
+  it("gives the round to you when the server says you took it, your throw first", () => {
+    expect(verdictLine({ mine: "paper", theirs: "stone", winner: "me" }, "Kavya")).toBe("Paper covers stone. Round to you.");
+    expect(verdictLine({ mine: "stone", theirs: "scissors", winner: "me" }, "Kavya")).toBe(
+      "Stone breaks scissors. Round to you.",
+    );
+    expect(verdictLine({ mine: "scissors", theirs: "paper", winner: "me" }, "Kavya")).toBe("Scissors cut paper. Round to you.");
   });
-  it("gives the round to the partner when they win", () => {
-    expect(verdictLine("stone", "paper", "Kavya")).toBe("Paper covers stone. Round to Kavya.");
-    expect(verdictLine("paper", "scissors", "Kavya")).toBe("Scissors cut paper. Round to Kavya.");
+  it("gives the round to the partner when the server says she took it, her throw first", () => {
+    expect(verdictLine({ mine: "stone", theirs: "paper", winner: "them" }, "Kavya")).toBe("Paper covers stone. Round to Kavya.");
+    expect(verdictLine({ mine: "paper", theirs: "scissors", winner: "them" }, "Kavya")).toBe(
+      "Scissors cut paper. Round to Kavya.",
+    );
   });
-  it("says a tie doesn't count", () => {
-    expect(verdictLine("stone", "stone", "Kavya")).toBe("Same throw. This round doesn't count.");
+  it("says a round nobody took doesn't count", () => {
+    expect(verdictLine({ mine: "stone", theirs: "stone", winner: null }, "Kavya")).toBe(
+      "Same throw. This round doesn't count.",
+    );
   });
 });
 
