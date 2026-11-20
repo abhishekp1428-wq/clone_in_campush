@@ -1096,6 +1096,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [activityCall],
   );
 
+  const endActivity = useCallback(
+    (duoId: DuoId, runId: string) => activityCall(duoId, () => activityService.end(duoId, runId)),
+    [activityCall],
+  );
+
   const revealRun = useCallback(
     (duoId: DuoId, runId: string) =>
       activityCall(
@@ -1637,6 +1642,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       loadActivities,
       startActivity,
       answerActivity,
+      endActivity,
       revealRun,
       savePlan,
       nextMovieRound,
@@ -1708,6 +1714,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       loadActivities,
       startActivity,
       answerActivity,
+      endActivity,
       revealRun,
       savePlan,
       nextMovieRound,

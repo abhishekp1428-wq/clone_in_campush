@@ -23,6 +23,8 @@ export interface RunHandle<K extends ActivityKind> {
   answer(roundKey: string, value: ActivityAnswer, runId?: string): Promise<RunOf<K> | null>;
   /** Runs one more call (a reveal, a plan saved…) with the same busy and error handling. */
   act(call: (runId: string) => Promise<DuoActivityRun>): Promise<RunOf<K> | null>;
+  /** Ends the game early (it won't count). Gives back the ended run, or null if it couldn't. */
+  end(): Promise<RunOf<K> | null>;
   /** Starts again: after a finished run, the next one (new questions); after an error, a retry. */
   restart(): void;
   /** The screen starts the run itself (`start: false`): starts or resumes it now. */
@@ -46,7 +48,7 @@ export function useRun<K extends ActivityKind>(
   kind: K,
   { start = true }: { start?: boolean } = {},
 ): RunHandle<K> {
-  const { startActivity, answerActivity } = useApp();
+  const { startActivity, answerActivity, endActivity } = useApp();
   const [runId, setRunId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [limit, setLimit] = useState<PlanLimit | null>(null);
@@ -132,6 +134,11 @@ export function useRun<K extends ActivityKind>(
     [runId, guarded],
   );
 
+  const end = useCallback(
+    () => act((id) => endActivity(duo.id, id)),
+    [act, endActivity, duo.id],
+  );
+
   const restart = useCallback(() => {
     setRunId(null);
     setError(null);
@@ -139,5 +146,5 @@ export function useRun<K extends ActivityKind>(
     setAttempt((count) => count + 1);
   }, []);
 
-  return { run, error, limit, busy, answer, act, restart, begin };
+  return { run, error, limit, busy, answer, act, end, restart, begin };
 }

@@ -17,6 +17,10 @@ import {
   hangoutMoment,
   hangoutOverlap,
   hangoutStarter,
+  likelyMoment,
+  likelyStarter,
+  neverMoment,
+  neverStarter,
   moviePickedMoment,
   ourQuestion,
   ourQuestionsMoment,
@@ -74,7 +78,9 @@ export function momentText(duo: Duo, run: DuoActivityRun, partnerName: string): 
       return movie ? moviePickedMoment(movie, run.together === true) : null;
     }
     case "who_more_likely":
+      return likelyMoment(run, partnerName);
     case "never_have_i_ever":
+      return neverMoment(run, partnerName);
     case "stone_paper_scissors":
     case "name_place_animal_thing":
     case "book_cricket":
@@ -107,9 +113,11 @@ export function starterFor(run: DuoActivityRun, partnerName: string): Conversati
       return bingoStarter(bingoOverlap(run));
     case "song_swap":
       return songSwapStarter(run);
-    case "movie_pick":
     case "who_more_likely":
+      return likelyStarter(run, partnerName);
     case "never_have_i_ever":
+      return neverStarter(run, partnerName);
+    case "movie_pick":
     case "stone_paper_scissors":
     case "name_place_animal_thing":
     case "book_cricket":

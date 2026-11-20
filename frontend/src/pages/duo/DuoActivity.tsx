@@ -46,6 +46,12 @@ const CampusBingo = lazy(() =>
 const SongSwap = lazy(() =>
   import("@/components/duo/activities/SongSwap").then((m) => ({ default: m.SongSwap })),
 );
+const WhoMoreLikely = lazy(() =>
+  import("@/components/duo/activities/LikelyGame").then((m) => ({ default: m.LikelyGame })),
+);
+const NeverHaveIEver = lazy(() =>
+  import("@/components/duo/activities/NeverGame").then((m) => ({ default: m.NeverGame })),
+);
 const MovieRoom = lazy(() =>
   import("@/components/duo/rooms/movie/MovieRoom").then((m) => ({ default: m.MovieRoom })),
 );
@@ -66,6 +72,8 @@ const SCREENS: Readonly<Partial<Record<ActivityKind, ComponentType<ActivityScree
   campus_bingo: CampusBingo,
   song_swap: SongSwap,
   movie_pick: MovieRoom,
+  who_more_likely: WhoMoreLikely,
+  never_have_i_ever: NeverHaveIEver,
 };
 
 type Stage = "cover" | "play";

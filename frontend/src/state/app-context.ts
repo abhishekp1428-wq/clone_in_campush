@@ -156,6 +156,8 @@ export interface AppContextValue {
     answer: ActivityAnswer,
     commandId: string,
   ): Promise<DuoActivityRun>;
+  /** Ends a game early (it won't count): the run as the server leaves it. */
+  endActivity(duoId: DuoId, runId: string): Promise<DuoActivityRun>;
   /** Both answers, once both are in; completes the run and keeps its moment. */
   revealRun(duoId: DuoId, runId: string): Promise<DuoActivityRun>;
   savePlan(duoId: DuoId, runId: string): Promise<DuoActivityRun>;
