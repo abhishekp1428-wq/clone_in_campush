@@ -134,7 +134,7 @@ def round_keys(run: ActivityRun, viewer: uuid.UUID) -> list[str]:
     if kind is ActivityKind.MOVIE_PICK:
         return [f"r{n}" for n in range(1, len(movie_rounds(run)) + 1)]
     if kind is ActivityKind.STONE_PAPER_SCISSORS:
-        # Every round it could have; which one is in play depends on the answers (sps.keys).
+        # Lists every possible round; the playable one comes from sps.keys.
         return [f"r{n}" for n in range(1, CONTENT.sps_max_rounds + 1)]
     return [SINGLE_ROUND[kind]]
 
