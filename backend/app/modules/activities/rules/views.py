@@ -1,0 +1,194 @@
+"""``view``: the only place a run becomes a DTO, and the other member's answer
+appears only where it is revealed."""
+
+from __future__ import annotations
+
+import uuid
+from typing import Any
+
+from app.db.enums import ActivityKind, ActivityRunStatus
+from app.db.models import ActivityRun, DuoMoment
+from app.modules.activities.rules.common import (
+    CHOICE_KIND,
+    CHOICE_KINDS,
+    GUESS,
+    SINGLE_ROUND,
+    STATEMENTS,
+    WRITTEN_KIND,
+    WRITTEN_KINDS,
+    Answers,
+    author_of,
+    movie_rounds,
+    round_keys,
+    round_revealed,
+    side_of,
+)
+from app.modules.activities.rules.sealed import status_of
+from app.modules.activities.schemas import (
+    BingoRunOut,
+    ChoiceRoundOut,
+    ChoiceRunOut,
+    GuessMePromptOut,
+    GuessMeRoundOut,
+    GuessMeRunOut,
+    HangoutPicksOut,
+    HangoutRunOut,
+    MomentOut,
+    MoviePickRunOut,
+    MovieRoundOut,
+    RunOut,
+    SealedChoiceOut,
+    SongSwapRunOut,
+    TwoTruthsRunOut,
+    WrittenRunOut,
+)
+
+
+def view(
+    run: ActivityRun,
+    viewer: uuid.UUID,
+    partner: uuid.UUID,
+    answers: Answers,
+    moment: DuoMoment | None,
+) -> RunOut:
+    """The run as ``viewer`` sees it: their own answers, and the other's only once
+    revealed."""
+    base: dict[str, Any] = {
+        "id": run.id,
+        "status": status_of(run, viewer, partner, answers),
+        "started_by": side_of(run.started_by_id, viewer),
+        "started_at": run.created_at,
+        "updated_at": run.updated_at,
+        "completed_at": run.completed_at,
+        "version": run.version,
+        "moment": (
+            MomentOut(id=moment.id, kind=moment.kind, created_at=moment.created_at)
+            if moment
+            else None
+        ),
+    }
+    members = (viewer, partner)
+    done = run.status is ActivityRunStatus.COMPLETED
+    mine = {key: value for (member, key), value in answers.items() if member == viewer}
+    theirs = {key: value for (member, key), value in answers.items() if member == partner}
+
+    if run.kind in CHOICE_KINDS:
+        keys = round_keys(run, viewer)
+        return ChoiceRunOut(
+            **base,
+            kind=CHOICE_KIND[run.kind],
+            question_ids=keys,
+            rounds=[
+                ChoiceRoundOut(
+                    question_id=key, mine=mine[key]["choice"], theirs=theirs[key]["choice"]
+                )
+                for key in keys
+                if round_revealed(answers, members, key)
+            ],
+            sealed=[
+                SealedChoiceOut(question_id=key, mine=mine[key]["choice"])
+                for key in keys
+                if key in mine and key not in theirs
+            ],
+            partner_answered=[key for key in keys if key in theirs and key not in mine],
+        )
+
+    if run.kind is ActivityKind.GUESS_ME:
+        keys = round_keys(run, viewer)
+        prompts = {row["question"]: row for row in run.content["prompts"][str(viewer)]}
+        return GuessMeRunOut(
+            **base,
+            kind="guess_me",
+            question_ids=keys,
+            prompts=[
+                GuessMePromptOut(question_id=key, options=prompts[key]["options"]) for key in keys
+            ],
+            # A guess reveals the answer to the guesser: the other's own profile answer.
+            rounds=[
+                GuessMeRoundOut(
+                    question_id=key,
+                    options=prompts[key]["options"],
+                    guess=mine[key]["guess"],
+                    answer=prompts[key]["answer"],
+                )
+                for key in keys
+                if key in mine
+            ],
+            partner_answered=[key for key in keys if key in theirs],
+        )
+
+    if run.kind is ActivityKind.TWO_TRUTHS:
+        author = author_of(run)
+        written = answers.get((author, STATEMENTS))
+        guesser = partner if author == viewer else viewer
+        guess = answers.get((guesser, GUESS))
+        # The author knows their lie; the guesser learns it by guessing (which ends the run).
+        shows_lie = written is not None and (author == viewer or guess is not None)
+        return TwoTruthsRunOut(
+            **base,
+            kind="two_truths",
+            author=side_of(author, viewer),
+            statements=list(written["statements"]) if written else None,
+            lie_index=int(written["lieIndex"]) if written and shows_lie else None,
+            guess=int(guess["guess"]) if guess and (guesser == viewer or done) else None,
+        )
+
+    if run.kind is ActivityKind.MOVIE_PICK:
+        outcome = run.outcome or {}
+        rounds = []
+        for n, options in enumerate(movie_rounds(run), start=1):
+            key = f"r{n}"
+            both = round_revealed(answers, members, key)
+            rounds.append(
+                MovieRoundOut(
+                    option_ids=options,
+                    mine=mine[key]["movieId"] if key in mine else None,
+                    theirs=theirs[key]["movieId"] if both else None,
+                    partner_picked=key in theirs,
+                )
+            )
+        return MoviePickRunOut(
+            **base,
+            kind="movie_pick",
+            rounds=rounds,
+            chosen_id=outcome.get("movieId"),
+            together=outcome.get("together"),
+        )
+
+    key = SINGLE_ROUND[run.kind]
+    own = mine.get(key)
+    other = theirs.get(key) if done else None
+    answered = key in theirs
+    if run.kind in WRITTEN_KINDS:
+        return WrittenRunOut(
+            **base,
+            kind=WRITTEN_KIND[run.kind],
+            question_id=str(run.content["question"]),
+            mine=own["text"] if own else None,
+            theirs=other["text"] if other else None,
+            partner_answered=answered,
+        )
+    if run.kind is ActivityKind.FIRST_HANGOUT:
+        return HangoutRunOut(
+            **base,
+            kind="first_hangout",
+            mine=HangoutPicksOut(**own) if own else None,
+            theirs=HangoutPicksOut(**other) if other else None,
+            partner_answered=answered,
+            saved=run.saved_at is not None,
+        )
+    if run.kind is ActivityKind.CAMPUS_BINGO:
+        return BingoRunOut(
+            **base,
+            kind="campus_bingo",
+            mine=list(own["marks"]) if own else None,
+            theirs=list(other["marks"]) if other else None,
+            partner_answered=answered,
+        )
+    return SongSwapRunOut(
+        **base,
+        kind="song_swap",
+        mine=own["trackId"] if own else None,
+        theirs=other["trackId"] if other else None,
+        partner_answered=answered,
+    )

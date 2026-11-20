@@ -20,6 +20,7 @@ Every call is for the Duo's two members while it's open and they can interact
 from __future__ import annotations
 
 import json
+import secrets
 import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -338,6 +339,7 @@ async def answer(
     run = await _locked_run(db, match, run_id)
     answers = (await _answers(db, cipher, [run.id]))[run.id]
 
+    now = datetime.now(UTC)
     retry = await db.scalar(
         select(ActivityAnswer).where(
             ActivityAnswer.run_id == run.id,
@@ -348,7 +350,9 @@ async def answer(
     if retry is not None:
         if retry.round_key != body.round_key or answers.get(
             (viewer, retry.round_key)
-        ) != rules.clean_answer(run, viewer, body.round_key, body.answer, answers):
+        ) != rules.clean_answer(
+            run, viewer, body.round_key, body.answer, answers, rand=secrets.randbelow, now=now
+        ):
             raise unprocessable(
                 "client_command_id_reused", "That command id was already used for another answer."
             )
@@ -359,9 +363,10 @@ async def answer(
         raise conflict("run_closed", "This activity has finished.")
     if (viewer, body.round_key) in answers:
         raise conflict("already_answered", "You've already answered that.")
-    cleaned = rules.clean_answer(run, viewer, body.round_key, body.answer, answers)
+    cleaned = rules.clean_answer(
+        run, viewer, body.round_key, body.answer, answers, rand=secrets.randbelow, now=now
+    )
 
-    now = datetime.now(UTC)
     db.add(
         ActivityAnswer(
             run_id=run.id,
@@ -388,6 +393,8 @@ async def answer(
         first = await _first_of_kind(db, run)
         run.status = ActivityRunStatus.COMPLETED
         run.completed_at = now
+        if (outcome := rules.outcome_of(run, members, answers)) is not None:
+            run.outcome = outcome
         if rules.keeps_moment(run, members, answers, first):
             await _keep_moment(db, run, now)
         emit(db, ACTIVITY_CHANGED, _changed(run, "completed", viewer))
@@ -412,6 +419,9 @@ async def reveal(
         now = datetime.now(UTC)
         run.status = ActivityRunStatus.COMPLETED
         run.completed_at = now
+        answers = (await _answers(db, cipher, [run.id]))[run.id]
+        if (outcome := rules.outcome_of(run, (viewer, partner), answers)) is not None:
+            run.outcome = outcome
         _touch(run, now)
         await _keep_moment(db, run, now)
         await _room_effects(db, cipher, run, (viewer, partner))
@@ -527,6 +537,8 @@ async def choose_movie(
         run.status = ActivityRunStatus.COMPLETED
         run.completed_at = now
         run.outcome = {"movieId": movie_id, "together": together}
+        if (outcome := rules.outcome_of(run, members, answers)) is not None:
+            run.outcome = outcome
         _touch(run, now)
         await _keep_moment(db, run, now)
         # The Movie Room cues the film, for both.
