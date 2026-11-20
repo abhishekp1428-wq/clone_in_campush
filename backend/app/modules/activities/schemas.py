@@ -94,6 +94,16 @@ class TrackAnswer(ApiModel):
     track_id: str = Field(max_length=80)
 
 
+Throw = Literal["stone", "paper", "scissors"]
+
+
+class ThrowAnswer(ApiModel):
+    """Stone Paper Scissors: the throw for the round."""
+
+    type: Literal["throw"]
+    throw: Throw
+
+
 class MovieAnswer(ApiModel):
     """A round of "What should we watch?"."""
 
@@ -111,7 +121,8 @@ Answer = Annotated[
     | HangoutAnswer
     | BingoAnswer
     | TrackAnswer
-    | MovieAnswer,
+    | MovieAnswer
+    | ThrowAnswer,
     Field(discriminator="type"),
 ]
 
@@ -316,6 +327,31 @@ class MoviePickRunOut(RunBase):
     together: bool | None
 
 
+class SpsRoundOut(ApiModel):
+    mine: Throw
+    theirs: Throw
+    # Who took the round; null for a tie.
+    winner: Side | None
+
+
+class SpsScoreOut(ApiModel):
+    mine: int
+    theirs: int
+
+
+class SpsRunOut(RunBase):
+    """Rounds of Stone Paper Scissors, one at a time; a round reveals once both have
+    thrown. ``sealed`` is the member's own throw the other hasn't matched yet."""
+
+    kind: Literal["stone_paper_scissors"]
+    rounds: list[SpsRoundOut]
+    sealed: Throw | None
+    partner_threw: bool
+    score: SpsScoreOut
+    # Null while it is being played; "draw" when it ends level.
+    winner: Side | Literal["draw"] | None
+
+
 RunOut = Annotated[
     ChoiceRunOut
     | LikelyRunOut
@@ -326,7 +362,8 @@ RunOut = Annotated[
     | HangoutRunOut
     | BingoRunOut
     | SongSwapRunOut
-    | MoviePickRunOut,
+    | MoviePickRunOut
+    | SpsRunOut,
     Field(discriminator="kind"),
 ]
 

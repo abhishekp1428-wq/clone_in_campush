@@ -13,6 +13,7 @@ from app.core.errors import AppError, conflict, too_early, unprocessable
 from app.core.text import strip_invisible
 from app.db.enums import ActivityKind
 from app.db.models import ActivityRun
+from app.modules.activities.content import CONTENT
 from app.modules.activities.schemas import Side
 
 T = TypeVar("T")
@@ -132,6 +133,9 @@ def round_keys(run: ActivityRun, viewer: uuid.UUID) -> list[str]:
         return [STATEMENTS] if author_of(run) == viewer else [GUESS]
     if kind is ActivityKind.MOVIE_PICK:
         return [f"r{n}" for n in range(1, len(movie_rounds(run)) + 1)]
+    if kind is ActivityKind.STONE_PAPER_SCISSORS:
+        # Every round it could have; which one is in play depends on the answers (sps.keys).
+        return [f"r{n}" for n in range(1, CONTENT.sps_max_rounds + 1)]
     return [SINGLE_ROUND[kind]]
 
 

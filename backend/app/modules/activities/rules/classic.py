@@ -14,6 +14,7 @@ from typing import Any
 from app.db.enums import ActivityKind, SelectionCategory
 from app.db.models import ActivityRun
 from app.modules.activities.content import CONTENT, HANGOUT_CATEGORIES
+from app.modules.activities.rules import sps
 from app.modules.activities.rules.common import (
     CHOICE_KINDS,
     GUESS,
@@ -129,6 +130,8 @@ def clean_answer(
     """The answer as it's stored, or a problem saying why it doesn't fit. ``rand`` and
     ``now`` are for the games that draw or time something; the classic kinds ignore both."""
     kind = run.kind
+    if kind is ActivityKind.STONE_PAPER_SCISSORS:
+        return sps.clean(run, viewer, round_key, answer, answers)
     if round_key not in round_keys(run, viewer):
         if kind is ActivityKind.TWO_TRUTHS and round_key in (STATEMENTS, GUESS):
             raise not_your_part()

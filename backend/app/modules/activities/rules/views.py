@@ -4,10 +4,11 @@ appears only where it is revealed."""
 from __future__ import annotations
 
 import uuid
-from typing import Any
+from typing import Any, Literal
 
 from app.db.enums import ActivityKind, ActivityRunStatus
 from app.db.models import ActivityRun, DuoMoment
+from app.modules.activities.rules import sps
 from app.modules.activities.rules.common import (
     CHOICE_KIND,
     CHOICE_KINDS,
@@ -46,6 +47,9 @@ from app.modules.activities.schemas import (
     SealedNeverOut,
     Side,
     SongSwapRunOut,
+    SpsRoundOut,
+    SpsRunOut,
+    SpsScoreOut,
     TwoTruthsRunOut,
     WrittenRunOut,
 )
@@ -184,6 +188,36 @@ def view(
             statements=list(written["statements"]) if written else None,
             lie_index=int(written["lieIndex"]) if written and shows_lie else None,
             guess=int(guess["guess"]) if guess and (guesser == viewer or done) else None,
+        )
+
+    if run.kind is ActivityKind.STONE_PAPER_SCISSORS:
+        pair = sps.members_of(run)
+        played = sps.revealed_rounds(pair, answers)
+        latest = sps.keys(pair, answers)[-1]
+        score = sps.score_of(pair, answers)
+        ended = sps.finished(pair, answers)
+        mine_points, their_points = score[viewer], score[partner]
+        if not ended:
+            winner: Side | Literal["draw"] | None = None
+        elif mine_points == their_points:
+            winner = "draw"
+        else:
+            winner = "me" if mine_points > their_points else "them"
+        return SpsRunOut(
+            **base,
+            kind="stone_paper_scissors",
+            rounds=[
+                SpsRoundOut(
+                    mine=mine[key]["throw"],
+                    theirs=theirs[key]["throw"],
+                    winner=None if taken is None else side_of(taken, viewer),
+                )
+                for key, taken in played
+            ],
+            sealed=mine[latest]["throw"] if latest in mine and latest not in theirs else None,
+            partner_threw=latest in theirs and latest not in mine and not ended,
+            score=SpsScoreOut(mine=mine_points, theirs=their_points),
+            winner=winner,
         )
 
     if run.kind is ActivityKind.MOVIE_PICK:

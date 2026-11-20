@@ -234,6 +234,8 @@ async def _new_content(
         return {"question": order[0]}
     if kind is ActivityKind.TWO_TRUTHS:
         return {"author": str(viewer)}
+    if kind is ActivityKind.STONE_PAPER_SCISSORS:
+        return {"members": [str(match.user_low_id), str(match.user_high_id)]}
     if kind is ActivityKind.MOVIE_PICK:
         return {"rounds": [rules.movie_options(match.id, 1, [])]}
     return {}
@@ -391,7 +393,10 @@ async def answer(
     _touch(run, now)
     # Ids only: what was answered is never in an event.
     emit(db, ACTIVITY_CHANGED, _changed(run, "answered", viewer, body.round_key))
-    rounds_reveal = run.kind in rules.SEALED_ROUND_KINDS or run.kind is ActivityKind.MOVIE_PICK
+    rounds_reveal = run.kind in rules.SEALED_ROUND_KINDS or run.kind in (
+        ActivityKind.MOVIE_PICK,
+        ActivityKind.STONE_PAPER_SCISSORS,
+    )
     if rounds_reveal and rules.round_revealed(answers, members, body.round_key):
         emit(db, ACTIVITY_CHANGED, _changed(run, "revealed", viewer, body.round_key))
     if rules.all_in(run, members, answers):

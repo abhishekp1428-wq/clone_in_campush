@@ -7,6 +7,7 @@ from collections.abc import Sequence
 
 from app.db.enums import ActivityKind, ActivityRunStatus
 from app.db.models import ActivityRun
+from app.modules.activities.rules import sps
 from app.modules.activities.rules.common import (
     CHOICE_KINDS,
     GUESS,
@@ -28,6 +29,8 @@ def complete(run: ActivityRun, members: Sequence[uuid.UUID], answers: Answers) -
         return all(
             answered(answers, member, key) for member in members for key in round_keys(run, member)
         )
+    if run.kind is ActivityKind.STONE_PAPER_SCISSORS:
+        return sps.finished(members, answers)
     if run.kind is ActivityKind.TWO_TRUTHS:
         guesser = next(member for member in members if member != author_of(run))
         return answered(answers, guesser, GUESS)
@@ -54,6 +57,14 @@ def status_of(
             "waitingForPartner"
             if mine and not answered(answers, partner, latest)
             else ("inProgress")
+        )
+    if run.kind is ActivityKind.STONE_PAPER_SCISSORS:
+        members = sps.members_of(run)
+        latest = sps.keys(members, answers)[-1]
+        return (
+            "waitingForPartner"
+            if answered(answers, viewer, latest) and not answered(answers, partner, latest)
+            else "inProgress"
         )
     if run.kind is ActivityKind.TWO_TRUTHS:
         written = answered(answers, author_of(run), STATEMENTS)
