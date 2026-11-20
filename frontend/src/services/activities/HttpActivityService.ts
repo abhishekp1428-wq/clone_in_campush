@@ -19,7 +19,12 @@ export type RunDto =
   | Schemas["HangoutRunOut"]
   | Schemas["BingoRunOut"]
   | Schemas["SongSwapRunOut"]
-  | Schemas["MoviePickRunOut"];
+  | Schemas["MoviePickRunOut"]
+  | Schemas["LikelyRunOut"]
+  | Schemas["NeverRunOut"]
+  | Schemas["SpsRunOut"]
+  | Schemas["NameRunOut"]
+  | Schemas["CricketRunOut"];
 
 const choice = (value: number): Choice => (value === 1 ? 1 : 0);
 const time = (value: string | null | undefined): number | null =>
@@ -129,6 +134,78 @@ export function toRun(dto: RunDto): DuoActivityRun {
         chosenId: dto.chosenId ?? null,
         together: dto.together ?? null,
       };
+    case "who_more_likely":
+      return {
+        ...base,
+        kind: "who_more_likely",
+        questionIds: dto.questionIds,
+        rounds: dto.rounds.map((r) => ({ questionId: r.questionId, mine: r.mine, theirs: r.theirs })),
+        sealed: dto.sealed.map((s) => ({ questionId: s.questionId, mine: s.mine })),
+        partnerAnswered: dto.partnerAnswered,
+      };
+    case "never_have_i_ever":
+      return {
+        ...base,
+        kind: "never_have_i_ever",
+        questionIds: dto.questionIds,
+        rounds: dto.rounds.map((r) => ({ questionId: r.questionId, mine: r.mine, theirs: r.theirs })),
+        sealed: dto.sealed.map((s) => ({ questionId: s.questionId, mine: s.mine })),
+        partnerAnswered: dto.partnerAnswered,
+      };
+    case "stone_paper_scissors":
+      return {
+        ...base,
+        kind: "stone_paper_scissors",
+        rounds: dto.rounds.map((r) => ({ mine: r.mine, theirs: r.theirs, winner: r.winner })),
+        score: { mine: dto.score.mine, theirs: dto.score.theirs },
+        sealed: dto.sealed,
+        partnerThrew: dto.partnerThrew,
+        winner: dto.winner,
+      };
+    case "name_place_animal_thing": {
+      const field = (f: Schemas["NameFieldOut"]) => ({
+        mine: f.mine,
+        mineScore: f.mineScore,
+        theirs: f.theirs,
+        theirsScore: f.theirsScore,
+      });
+      return {
+        ...base,
+        kind: "name_place_animal_thing",
+        rounds: dto.rounds.map((r) => ({
+          letter: r.letter,
+          fields: {
+            name: field(r.fields.name),
+            place: field(r.fields.place),
+            animal: field(r.fields.animal),
+            thing: field(r.fields.thing),
+          },
+        })),
+        sealed: dto.sealed,
+        partnerAnswered: dto.partnerAnswered,
+        openRound: dto.openRound,
+        openLetter: dto.openLetter,
+        openedAt: time(dto.openedAt),
+        totals: { mine: dto.totals.mine, theirs: dto.totals.theirs },
+        winner: dto.winner,
+      };
+    }
+    case "book_cricket":
+      return {
+        ...base,
+        kind: "book_cricket",
+        batting: dto.batting,
+        innings: dto.innings.map((i) => ({
+          batter: i.batter,
+          balls: i.balls.map((b) => ({ page: b.page, result: b.result, runs: b.runs })),
+          done: i.done,
+          legalBalls: i.legalBalls,
+          out: i.out,
+          total: i.total,
+        })),
+        target: dto.target,
+        winner: dto.winner,
+      };
   }
 }
 
@@ -187,6 +264,10 @@ export class HttpActivityService implements ActivityService {
 
   async reveal(duoId: DuoId, runId: string): Promise<DuoActivityRun> {
     return this.act(duoId, runId, "reveal");
+  }
+
+  async end(duoId: DuoId, runId: string): Promise<DuoActivityRun> {
+    return this.act(duoId, runId, "end");
   }
 
   async savePlan(duoId: DuoId, runId: string): Promise<DuoActivityRun> {

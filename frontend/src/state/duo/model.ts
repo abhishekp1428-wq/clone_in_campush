@@ -62,6 +62,7 @@ export function newDuo(id: DuoId, profileId: ProfileId, now: number): Duo {
     savedPlanRunId: null,
     conversation: EMPTY_CONVERSATION,
     activity: EMPTY_ACTIVITY,
+    games: {},
     music: EMPTY_MUSIC,
     movie: EMPTY_MOVIE,
     invitations: [],

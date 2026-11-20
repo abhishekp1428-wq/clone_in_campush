@@ -722,6 +722,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           createdAt: snapshot.createdAt,
           me: snapshot.me,
           activity: snapshot.activity,
+          games: snapshot.games,
         });
         commit(
           withSavedPlan(
@@ -1538,7 +1539,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
           case "presence:update":
             setPresence((current) => ({
               ...current,
-              [event.duoId]: { state: event.state, room: event.room },
+              [event.duoId]: {
+                state: event.state,
+                room: event.room,
+                activity: event.activity ?? null,
+              },
             }));
             return;
           case "session:revoked":

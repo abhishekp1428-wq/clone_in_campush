@@ -297,7 +297,7 @@ export function lastActivityTitle(duo: Duo): string | null {
 }
 
 /** Not heard from the server (yet): offline. */
-export const UNKNOWN_PRESENCE: DuoPresence = { state: "offline", room: null };
+export const UNKNOWN_PRESENCE: DuoPresence = { state: "offline", room: null, activity: null };
 
 export function presenceLine(presence: DuoPresence, name: string): string {
   if (presence.reconnecting) return "Reconnecting…";

@@ -27,6 +27,8 @@ export interface ActivityService {
   ): Promise<DuoActivityRun>;
   /** Both answers, once both are in (`not_ready` before). Completes the run. */
   reveal(duoId: DuoId, runId: string): Promise<DuoActivityRun>;
+  /** Ends an unfinished game: it frees the slot and counts as not played. */
+  end(duoId: DuoId, runId: string): Promise<DuoActivityRun>;
   /** Pins a revealed first-hangout plan to the Duo. */
   savePlan(duoId: DuoId, runId: string): Promise<DuoActivityRun>;
   /** Another round of "What should we watch?" after round `after` (the same one if both ask). */

@@ -43,7 +43,7 @@ const MovieRoom = lazy(() =>
 );
 
 /** Activity kind → screen. A new activity only needs an entry here (and in config). */
-const SCREENS: Readonly<Record<ActivityKind, ComponentType<ActivityScreenProps>>> = {
+const SCREENS: Readonly<Partial<Record<ActivityKind, ComponentType<ActivityScreenProps>>>> = {
   this_or_that: ThisOrThat,
   would_you_rather: WouldYouRather,
   two_truths: TwoTruths,
@@ -62,7 +62,8 @@ export default function DuoActivity() {
   const navigate = useNavigate();
   const location = useLocation();
   const back = useBackNavigation(duoPath(duo.id));
-  const kind = isActivityKind(activity) ? activity : null;
+  // The new games have no screen until theirs is built: they open as unknown.
+  const kind = isActivityKind(activity) && SCREENS[activity] ? activity : null;
   useRoomPresence(duo.id, kind ? ACTIVITIES[kind].room : null);
 
   // The conversation replaces the activity in history, so "back" from it returns
@@ -91,6 +92,7 @@ export default function DuoActivity() {
   }
 
   const Screen = SCREENS[kind];
+  if (!Screen) return null;
   return (
     <Suspense fallback={<RoomLoading room={ACTIVITIES[kind].room} onClose={back} />}>
       <Screen

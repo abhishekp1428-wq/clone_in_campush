@@ -37,6 +37,8 @@ export type ServerEvent =
       duoId: DuoId;
       state: DuoPresenceState;
       room: DuoRoomId | null;
+      /** The game they're in, when it's one. */
+      activity?: ActivityKind | null;
       at: string;
     }
   | { type: "match:new"; duoId: DuoId; at: string }

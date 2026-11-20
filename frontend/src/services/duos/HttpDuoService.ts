@@ -4,7 +4,8 @@ import type { components } from "@/services/api/schema.gen";
 import type { ReportReason } from "@/services/discovery/DiscoveryService";
 import { toConversation } from "@/services/chat/HttpChatService";
 import { toCard } from "@/services/discovery/HttpDiscoveryService";
-import type { DuoId } from "@/types";
+import { isActivityKind } from "@/config/activities";
+import type { DuoGames, DuoId } from "@/types";
 import type { DuoMemberState, DuoService, DuoSnapshot, MomentsPage } from "./DuoService";
 
 type Schemas = components["schemas"];
@@ -20,6 +21,25 @@ export function toMemberState(dto: Schemas["DuoMemberState"]): DuoMemberState {
   };
 }
 
+/** The server's games summary (keyed by snake_case kind; missing = none played). */
+export function toGames(dto: Schemas["DuoSnapshot"]["games"] | undefined): DuoGames {
+  const games: DuoGames = {};
+  for (const [kind, summary] of Object.entries(dto ?? {})) {
+    if (!isActivityKind(kind)) continue;
+    games[kind] = {
+      played: summary.played,
+      last: summary.last
+        ? {
+            winner: summary.last.winner,
+            summary: summary.last.summary,
+            at: Date.parse(summary.last.at),
+          }
+        : null,
+    };
+  }
+  return games;
+}
+
 export class HttpDuoService implements DuoService {
   async get(duoId: DuoId, signal?: AbortSignal): Promise<DuoSnapshot> {
     const dto = await api.get<Schemas["DuoSnapshot"]>(`/v1/duos/${encodeURIComponent(duoId)}`, {
@@ -33,6 +53,7 @@ export class HttpDuoService implements DuoService {
       me: toMemberState(dto.me),
       conversation: toConversation(dto.conversation),
       activity: toActivitySummary(dto.activity),
+      games: toGames(dto.games),
       savedPlanRunId: dto.savedPlanRunId ?? null,
     };
   }

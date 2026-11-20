@@ -71,6 +71,8 @@ export function parseDuo(value: unknown): Duo | null {
     // Runs, and their summary, are the server's: they load with the Duo.
     runs: [],
     activity: EMPTY_ACTIVITY,
+    // What the Duo has played is the server's too.
+    games: {},
     // The shared history is the server's too (Phase 16): it loads with the Duo
     // from `GET /v1/duos/{id}/moments`. Reading it back from the device meant a
     // moment lived only on the browser that saw it happen, and disagreed with

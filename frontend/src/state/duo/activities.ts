@@ -27,6 +27,7 @@ import {
   twoTruthsStarter,
   type MomentText,
 } from "@/lib/activities";
+import { ACTIVITIES } from "@/config/activities";
 import { movieById } from "@/lib/media";
 import type {
   ConversationStarter,
@@ -72,6 +73,13 @@ export function momentText(duo: Duo, run: DuoActivityRun, partnerName: string): 
       const movie = movieById(run.chosenId);
       return movie ? moviePickedMoment(movie, run.together === true) : null;
     }
+    case "who_more_likely":
+    case "never_have_i_ever":
+    case "stone_paper_scissors":
+    case "name_place_animal_thing":
+    case "book_cricket":
+      // Plain for now: the game's own words come with its screen.
+      return { title: ACTIVITIES[run.kind].title, detail: "Played together" };
   }
 }
 
@@ -100,6 +108,11 @@ export function starterFor(run: DuoActivityRun, partnerName: string): Conversati
     case "song_swap":
       return songSwapStarter(run);
     case "movie_pick":
+    case "who_more_likely":
+    case "never_have_i_ever":
+    case "stone_paper_scissors":
+    case "name_place_animal_thing":
+    case "book_cricket":
       return null;
   }
 }
