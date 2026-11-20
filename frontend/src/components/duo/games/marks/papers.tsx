@@ -30,11 +30,11 @@ export const RULE = "hsl(var(--border))";
 /** The soft pink margin and header line of a notebook or an index card. */
 export const MARGIN = "hsl(var(--primary-ink) / 0.35)";
 /*
- * Lilac, the desk under paper. This is `--plum` as :root sets it, written out
- * because `.on-paper` (on this svg, and on every sheet) re-scopes `--plum` to a
- * muted aubergine for words, which would turn the desk dark inside a sheet.
+ * Lilac, the desk under paper. Its own token rather than `--plum`, because
+ * `.on-paper` (on this svg, and on every sheet) re-scopes `--plum` to a muted
+ * aubergine for words, which would turn the desk dark inside a sheet.
  */
-export const DESK = "hsl(289 51% 85%)";
+export const DESK = "hsl(var(--desk))";
 
 export interface MarkProps {
   /** Names the drawing for screen readers; without one it's decoration. */

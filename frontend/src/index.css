@@ -610,6 +610,8 @@
     --success: 180 65% 60%;
     /* Lilac paper, the fourth sheet. */
     --plum: 289 51% 85%;
+    /* Lilac desk under paper; never redefined on paper surfaces. */
+    --desk: 289 51% 85%;
     /* The aubergine of the board, for words on bright paper, and the blush sheet
        anything gets read or written on. */
     --ink: 311 63% 8%;

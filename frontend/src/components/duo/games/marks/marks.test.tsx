@@ -64,6 +64,7 @@ describe("GAME_MARKS", () => {
     );
     expect(paints, "the viewer's pen").toContain("hsl(var(--primary))");
     expect(paints, "the other person's pen").toContain("hsl(var(--ink))");
-    for (const paint of paints) expect(paint, kind).not.toMatch(/^#|rgb\(/i);
+    // Tokens only: a paint is a token colour, a pattern of this drawing's own, or nothing.
+    for (const paint of paints) expect(paint, kind).toMatch(/^(hsl\(var\(--[a-z-]+\)( \/ [\d.]+)?\)|url\(#.+\)|none)$/);
   });
 });
