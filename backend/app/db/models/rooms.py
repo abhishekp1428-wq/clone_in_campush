@@ -71,7 +71,7 @@ class DuoInvitation(Base):
     )
     room: Mapped[DuoRoom] = mapped_column(str_enum(DuoRoom, "duo_room"), nullable=False)
     activity: Mapped[ActivityKind | None] = mapped_column(
-        str_enum(ActivityKind, "invitation_activity_kind")
+        str_enum(ActivityKind, "invitation_activity_kind", length=40)
     )
     status: Mapped[InvitationStatus] = mapped_column(
         str_enum(InvitationStatus, "invitation_status"),

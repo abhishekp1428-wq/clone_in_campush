@@ -49,6 +49,11 @@ ACTIVITY_ROOM: Final[dict[ActivityKind, DuoRoom]] = {
     ActivityKind.CAMPUS_MEMORY: DuoRoom.CAMPUS,
     ActivityKind.SONG_SWAP: DuoRoom.MUSIC,
     ActivityKind.MOVIE_PICK: DuoRoom.MOVIE,
+    ActivityKind.WHO_MORE_LIKELY: DuoRoom.GAMES,
+    ActivityKind.NEVER_HAVE_I_EVER: DuoRoom.GAMES,
+    ActivityKind.STONE_PAPER_SCISSORS: DuoRoom.GAMES,
+    ActivityKind.NAME_PLACE_ANIMAL_THING: DuoRoom.GAMES,
+    ActivityKind.BOOK_CRICKET: DuoRoom.GAMES,
 }
 
 

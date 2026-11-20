@@ -49,14 +49,18 @@ def updated_at_column() -> Mapped[datetime]:
     )
 
 
-def str_enum(enum_cls: type[enum.Enum], name: str) -> Enum:
-    """A string column restricted to ``enum_cls`` values by a named CHECK constraint."""
+def str_enum(enum_cls: type[enum.Enum], name: str, *, length: int | None = None) -> Enum:
+    """A string column restricted to ``enum_cls`` values by a named CHECK constraint.
+
+    Pass ``length`` to pin the column wider than the longest value, so adding a
+    longer kind later needs only a new CHECK, not a column change.
+    """
     return Enum(
         enum_cls,
         name=name,
         native_enum=False,
         create_constraint=True,
-        length=max(len(member.value) for member in enum_cls),
+        length=length or max(len(member.value) for member in enum_cls),
         values_callable=lambda members: [member.value for member in members],
         validate_strings=True,
     )

@@ -175,7 +175,7 @@ class EntitlementSource(StrEnum):
 
 
 class ActivityKind(StrEnum):
-    """The ten Duo activities (Phase 14). The app's ``ActivityKind`` is the same list."""
+    """The Duo activities: Phase 14's ten, then the games of "The Last Page"."""
 
     THIS_OR_THAT = "this_or_that"
     WOULD_YOU_RATHER = "would_you_rather"
@@ -187,6 +187,11 @@ class ActivityKind(StrEnum):
     CAMPUS_MEMORY = "campus_memory"
     SONG_SWAP = "song_swap"
     MOVIE_PICK = "movie_pick"
+    WHO_MORE_LIKELY = "who_more_likely"
+    NEVER_HAVE_I_EVER = "never_have_i_ever"
+    STONE_PAPER_SCISSORS = "stone_paper_scissors"
+    NAME_PLACE_ANIMAL_THING = "name_place_animal_thing"
+    BOOK_CRICKET = "book_cricket"
 
 
 class ActivityRunStatus(StrEnum):
@@ -211,6 +216,11 @@ class MomentKind(StrEnum):
     CAMPUS_MEMORY = "campus_memory"
     SONG_SWAP = "song_swap"
     MOVIE_PICK = "movie_pick"
+    WHO_MORE_LIKELY = "who_more_likely"
+    NEVER_HAVE_I_EVER = "never_have_i_ever"
+    STONE_PAPER_SCISSORS = "stone_paper_scissors"
+    NAME_PLACE_ANIMAL_THING = "name_place_animal_thing"
+    BOOK_CRICKET = "book_cricket"
     SONG_LOVED = "song_loved"
     MOVIE_NIGHT = "movie_night"
 
