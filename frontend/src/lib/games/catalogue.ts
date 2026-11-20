@@ -1,8 +1,8 @@
-import { ACTIVITIES } from "@/config/activities";
+import { ACTIVITIES, type ActivityInfo } from "@/config/activities";
 import { GAME_GROUPS, type GameGroup } from "@/config/games";
 import { latestRun } from "@/lib/duo";
 import { partnerMoved } from "./moves";
-import type { ActivityKind, Duo, DuoPresence } from "@/types";
+import type { ActivityKind, Duo, DuoActivityRun, DuoPresence } from "@/types";
 
 export { partnerMoved };
 
@@ -35,16 +35,32 @@ export function gameCatalogue(
 
 export interface GameState {
   label: string;
-  /** "live" is for callers that know presence (the partner is in this game now); none yet. */
-  tone: "turn" | "live" | "new" | "plain";
+  /**
+   * "turn" is the viewer's to take, "theirs" the other person's. "live" is for
+   * callers that know presence (the other person is in this game now).
+   */
+  tone: "turn" | "theirs" | "live" | "new" | "plain";
 }
 
 export function gameState(duo: Duo, kind: ActivityKind, partnerName: string): GameState {
   const run = latestRun(duo, kind);
-  if (run?.status === "waitingForPartner") return { label: `${partnerName}'s turn`, tone: "turn" };
+  if (run?.status === "waitingForPartner") return { label: `${partnerName}'s turn`, tone: "theirs" };
   if (run && (run.status === "readyToReveal" || (run.status === "inProgress" && partnerMoved(run)))) {
     return { label: "Your turn", tone: "turn" };
   }
   if (!run && !duo.games[kind]) return { label: "New", tone: "new" };
   return { label: ACTIVITIES[kind].length, tone: "plain" };
+}
+
+const GAME_GROUP_IDS: ReadonlySet<ActivityInfo["group"]> = new Set(GAME_GROUPS.map((group) => group.id));
+
+/** A game: something the Games screen lists, which opens on its cover. Talk and hang-out activities aren't. */
+export function isGame(kind: ActivityKind): boolean {
+  return GAME_GROUP_IDS.has(ACTIVITIES[kind].group);
+}
+
+/** The Duo's run of `kind` still going (any status but completed), if there is one. */
+export function openRun(duo: Duo, kind: ActivityKind): DuoActivityRun | undefined {
+  const run = latestRun(duo, kind);
+  return run && run.status !== "completed" ? run : undefined;
 }

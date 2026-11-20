@@ -23,6 +23,17 @@ const BOB_ANSWER = "Chai from the gate stall after a long lab.";
 
 const choices = (page: Page) => page.getByRole("radiogroup");
 
+/**
+ * A game opens on its cover, unless it's already under way (then straight back
+ * in): start it from the cover if that's where it opened.
+ */
+async function openGame(page: Page, path: string) {
+  await page.goto(path);
+  const start = page.getByRole("button", { name: /^(Start|Play with .+)$/ });
+  await expect(start.or(choices(page))).toBeVisible();
+  if (await start.isVisible()) await start.click();
+}
+
 test("two students play This or That and Our Questions, sealed until both are in", async ({
   page,
   browser,
@@ -42,9 +53,10 @@ test("two students play This or That and Our Questions, sealed until both are in
   const duoId = (await likeByApi(page, bobId)).matchId ?? "";
 
   // --- This or That: one question, both pick, both see both.
-  await page.goto(`/duo/${duoId}/play/this_or_that`);
-  await bob.goto(`/duo/${duoId}/play/this_or_that`);
+  // Alice starts it from its cover; Bob, opening it after, goes straight into her game.
+  await openGame(page, `/duo/${duoId}/play/this_or_that`);
   await expect(choices(page)).toBeVisible();
+  await openGame(bob, `/duo/${duoId}/play/this_or_that`);
   const question = await choices(page).getAttribute("aria-label");
   await expect(choices(bob)).toHaveAttribute("aria-label", question ?? "");
 

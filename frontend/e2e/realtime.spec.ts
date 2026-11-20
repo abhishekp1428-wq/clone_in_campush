@@ -42,9 +42,9 @@ test("two students in one Duo see each other live, and a block ends it at once",
   await expect(presence(page, "Bob Kapoor's here now")).toBeVisible();
   await expect(presence(bob, "Alice Rao's here now")).toBeVisible();
 
-  // Bob goes into the Games Room: Alice sees where he is.
+  // Bob opens Games: Alice sees he's looking for something to play.
   await bob.goto(`/duo/${duoId}/room/games`);
-  await expect(presence(page, "Bob Kapoor's in the Games Room")).toBeVisible();
+  await expect(presence(page, "Bob Kapoor's picking a game")).toBeVisible();
   await bob.goBack();
   await expect(presence(page, "Bob Kapoor's here now")).toBeVisible();
 

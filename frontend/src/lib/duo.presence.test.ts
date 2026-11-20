@@ -19,6 +19,13 @@ describe("herePresence", () => {
     );
   });
 
+  it("says they're picking a game while they look through the games", () => {
+    expect(herePresence({ state: "in_activity", room: "games", activity: null }, "Kavya")).toEqual({
+      line: "Kavya's picking a game",
+      live: true,
+    });
+  });
+
   it("is quiet when they're away or gone", () => {
     expect(herePresence({ state: "away", room: null, activity: null }, "Kavya")).toEqual({
       line: "Kavya stepped away",

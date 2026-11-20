@@ -24,7 +24,11 @@ interface ActivityShellProps {
   children: ReactNode;
 }
 
-/** The immersive frame every Duo room and activity plays in: deep, warm, distraction-free. */
+/**
+ * The immersive frame the Duo's rooms and its first activities play in: deep,
+ * warm, distraction-free. Kept for those screens; a new game plays on the
+ * board in `GameShell` (components/duo/games), after its cover.
+ */
 export function ActivityShell({
   title,
   room = "questions",

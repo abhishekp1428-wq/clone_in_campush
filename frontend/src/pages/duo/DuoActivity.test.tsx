@@ -1,0 +1,174 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type * as FramerMotion from "framer-motion";
+import { MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { DuoContext } from "@/components/duo/duoContext";
+import { UNKNOWN_PRESENCE } from "@/lib/duo";
+import { ApiError } from "@/services/api";
+import { newDuo } from "@/state/duo/model";
+import type { DiscoveryProfile, Duo, ProfileId, ThisOrThatRun } from "@/types";
+import DuoActivity from "./DuoActivity";
+
+const NOW = Date.parse("2026-11-20T18:00:00Z");
+
+const app = {
+  clock: NOW,
+  enterRoom: vi.fn(),
+  leaveRoom: vi.fn(),
+  sendInvitation: vi.fn(async () => undefined),
+};
+vi.mock("@/state/useApp", () => ({ useApp: () => app }));
+
+const toast = vi.fn();
+vi.mock("@/components/ui/use-toast", () => ({ useToast: () => ({ toast }) }));
+
+vi.mock("framer-motion", async (importOriginal) => ({
+  ...(await importOriginal<typeof FramerMotion>()),
+  useReducedMotion: () => true,
+}));
+
+// The screens themselves have their own tests: here, only which one opens.
+vi.mock("@/components/duo/activities/ChoiceGame", () => ({
+  ThisOrThat: () => <p>The This or That screen</p>,
+  WouldYouRather: () => <p>The Would You Rather screen</p>,
+}));
+vi.mock("@/components/duo/activities/WrittenAnswer", () => ({
+  OurQuestions: () => <p>The Questions screen</p>,
+  CampusMemory: () => <p>The Campus Memories screen</p>,
+}));
+
+const kavya = { id: "5f0d6f5e-4c3a-4b8e-9a1d-2e3f4a5b6c7d" as ProfileId, name: "Kavya" } as DiscoveryProfile;
+
+function context(duo: Duo, contentLoading = false): DuoContext {
+  return {
+    duo,
+    profile: kavya,
+    signals: [],
+    viewer: null,
+    partner: { role: "them", name: "Kavya", photo: undefined },
+    me: { role: "me", name: "Shashank", photo: undefined },
+    presence: UNKNOWN_PRESENCE,
+    playback: {} as DuoContext["playback"],
+    contentLoading,
+    openRoom: vi.fn(),
+  };
+}
+
+function open(kind: string, duo: Duo = fresh(), { contentLoading = false, state = null as unknown } = {}) {
+  return render(
+    <MemoryRouter initialEntries={[{ pathname: `/duo/${duo.id}/play/${kind}`, state }]}>
+      <Routes>
+        <Route element={<Outlet context={context(duo, contentLoading)} />}>
+          <Route path="/duo/:duoId/play/:activity" element={<DuoActivity />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+const fresh = (over: Partial<Duo> = {}): Duo => ({ ...newDuo("duo-1", kavya.id, NOW - 86_400_000), ...over });
+
+const underWay: ThisOrThatRun = {
+  id: "tot-1",
+  kind: "this_or_that",
+  status: "inProgress",
+  startedBy: "them",
+  startedAt: NOW - 60_000,
+  updatedAt: NOW - 30_000,
+  completedAt: null,
+  version: 2,
+  moment: null,
+  questionIds: ["a", "b", "c", "d", "e"],
+  rounds: [],
+  sealed: [],
+  partnerAnswered: ["a"],
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  app.sendInvitation.mockImplementation(async () => undefined);
+});
+
+describe("opening a game", () => {
+  it("opens on its cover", () => {
+    open("book_cricket");
+    expect(screen.getByRole("heading", { level: 1, name: "Book Cricket" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start" })).toBeInTheDocument();
+  });
+
+  it("plays from the cover", async () => {
+    open("this_or_that");
+    expect(screen.queryByText("The This or That screen")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(await screen.findByText("The This or That screen")).toBeInTheDocument();
+  });
+
+  it("goes straight back into a game already under way", async () => {
+    open("this_or_that", fresh({ runs: [underWay] }));
+    expect(await screen.findByText("The This or That screen")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start" })).not.toBeInTheDocument();
+  });
+
+  it("keeps a game without its screen yet on the cover, and says so when played", () => {
+    open("book_cricket");
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(screen.getByText("Couldn't open this activity.")).toBeInTheDocument();
+  });
+
+  it("waits for the Duo's games before choosing the cover or the game", () => {
+    open("this_or_that", fresh(), { contentLoading: true });
+    expect(screen.getByRole("status")).toHaveTextContent("Opening the game…");
+    expect(screen.queryByRole("button", { name: "Start" })).not.toBeInTheDocument();
+  });
+
+  it("opens talk activities straight in: they're not games", async () => {
+    open("our_questions");
+    expect(await screen.findByText("The Questions screen")).toBeInTheDocument();
+  });
+
+  it("says it can't open what isn't an activity", () => {
+    open("not_a_game");
+    expect(screen.getByText("Couldn't open this activity.")).toBeInTheDocument();
+  });
+
+  it("tells the other person which game you're in", () => {
+    open("book_cricket");
+    expect(app.enterRoom).toHaveBeenCalledWith("duo-1", "games", "book_cricket");
+  });
+
+  it("names where back goes: the games, when it came from them", () => {
+    open("book_cricket", fresh(), { state: { canGoBack: true, from: "games" } });
+    expect(screen.getByRole("button", { name: "Back to games" })).toBeInTheDocument();
+  });
+});
+
+describe("inviting from a cover", () => {
+  it("invites Kavya to this game, and says so", async () => {
+    open("book_cricket");
+    fireEvent.click(screen.getByRole("button", { name: "Invite Kavya" }));
+    expect(app.sendInvitation).toHaveBeenCalledWith("duo-1", "games", "book_cricket");
+    await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: "Invited Kavya to Book Cricket" }));
+  });
+
+  it("says so when Kavya has already invited you there", async () => {
+    app.sendInvitation.mockImplementation(async () => {
+      throw new ApiError({ kind: "http", status: 409, code: "invitation_waiting", title: "They invited you first." });
+    });
+    open("book_cricket");
+    fireEvent.click(screen.getByRole("button", { name: "Invite Kavya" }));
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith({ title: "Kavya already invited you there", description: undefined }),
+    );
+  });
+
+  it("says plainly when it couldn't send", async () => {
+    app.sendInvitation.mockImplementation(async () => {
+      throw new ApiError({ kind: "http", status: 503, code: "unavailable", title: "Campus Crush is busy." });
+    });
+    open("book_cricket");
+    fireEvent.click(screen.getByRole("button", { name: "Invite Kavya" }));
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Couldn't send that invitation" })),
+    );
+  });
+});

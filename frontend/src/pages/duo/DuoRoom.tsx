@@ -4,10 +4,12 @@ import { duoActivityPath, duoChatPath, duoMomentsPath, duoPath } from "@/app/rou
 import { ActivityShell } from "@/components/duo/activities/ActivityShell";
 import type { ActivityScreenProps } from "@/components/duo/activities/types";
 import { useDuoContext } from "@/components/duo/duoContext";
+import { GamesIndex } from "@/components/duo/games/GamesIndex";
 import { isRoomId, ROOMS } from "@/config/rooms";
 import { CAN_GO_BACK, useBackNavigation } from "@/hooks/useBackNavigation";
 import { useRoomPresence } from "@/hooks/useRoomPresence";
 import { isRecord } from "@/lib/parse";
+import { useApp } from "@/state/useApp";
 import type { ActivityKind, DuoRoomId } from "@/types";
 
 export type RoomScreenProps = ActivityScreenProps & {
@@ -15,15 +17,12 @@ export type RoomScreenProps = ActivityScreenProps & {
 };
 
 // Rooms load when they're opened, not before: the Music and Movie rooms carry
-// their own players and artwork.
+// their own players and artwork. Games is the Duo's own screen, and opens at once.
 const MusicRoom = lazy(() =>
   import("@/components/duo/rooms/music/MusicRoom").then((m) => ({ default: m.MusicRoom })),
 );
 const MovieRoom = lazy(() =>
   import("@/components/duo/rooms/movie/MovieRoom").then((m) => ({ default: m.MovieRoom })),
-);
-const GamesRoom = lazy(() =>
-  import("@/components/duo/rooms/GamesRoom").then((m) => ({ default: m.GamesRoom })),
 );
 const CampusRoom = lazy(() =>
   import("@/components/duo/rooms/CampusRoom").then((m) => ({ default: m.CampusRoom })),
@@ -35,11 +34,10 @@ const FirstHangout = lazy(() =>
   import("@/components/duo/activities/FirstHangout").then((m) => ({ default: m.FirstHangout })),
 );
 
-/** Room → screen. A new room needs an entry here and in config/rooms.ts. */
-const SCREENS: Readonly<Record<Exclude<DuoRoomId, "moments">, ComponentType<RoomScreenProps>>> = {
+/** Room → screen. A new room needs an entry here and in config/rooms.ts. Games is `GamesIndex`. */
+const SCREENS: Readonly<Record<Exclude<DuoRoomId, "moments" | "games">, ComponentType<RoomScreenProps>>> = {
   music: MusicRoom,
   movie: MovieRoom,
-  games: GamesRoom,
   questions: OurQuestions,
   hangout: FirstHangout,
   campus: CampusRoom,
@@ -47,7 +45,8 @@ const SCREENS: Readonly<Record<Exclude<DuoRoomId, "moments">, ComponentType<Room
 
 export default function DuoRoom() {
   const { room } = useParams();
-  const { duo, profile, viewer, partner, me, presence, openRoom } = useDuoContext();
+  const { duo, profile, viewer, partner, me, presence, contentLoading, openRoom } = useDuoContext();
+  const { clock } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
   const back = useBackNavigation(duoPath(duo.id));
@@ -79,6 +78,34 @@ export default function DuoRoom() {
   }
 
   if (room === "moments") return <Navigate to={duoMomentsPath(duo.id)} replace />;
+
+  if (room === "games") {
+    const openGame = (kind: ActivityKind, lifted: boolean) => {
+      const here = isRecord(location.state) ? location.state : {};
+      // Back from a lifted cover, its drawing lands on its row: this page has to
+      // be there already, not fading in under it (DuoLayout skips the entrance
+      // of a page that "launched").
+      if (lifted && here.launched !== true) {
+        navigate(location, { replace: true, state: { ...here, launched: true } });
+      }
+      navigate(duoActivityPath(duo.id, kind), {
+        state: { ...CAN_GO_BACK, from: "games", ...(lifted ? { launched: true } : {}) },
+      });
+    };
+    return (
+      <GamesIndex
+        duo={duo}
+        partner={partner}
+        presence={presence}
+        viewer={viewer}
+        profile={profile}
+        now={clock}
+        loading={contentLoading}
+        onBack={back}
+        onOpen={openGame}
+      />
+    );
+  }
 
   const Screen = SCREENS[room];
   const props: RoomScreenProps = {

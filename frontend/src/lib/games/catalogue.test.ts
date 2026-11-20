@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GameGroup } from "@/config/games";
 import type { BookCricketRun, Duo, DuoPresence, StonePaperScissorsRun, TwoTruthsRun } from "@/types";
-import { gameCatalogue, gameState } from "./catalogue";
+import { gameCatalogue, gameState, isGame, openRun } from "./catalogue";
 
 function duo(over: Partial<Duo> = {}): Duo {
   return { runs: [], games: {}, ...over } as unknown as Duo;
@@ -60,9 +60,9 @@ describe("gameState", () => {
     const d = duo({ runs: [sps({ partnerThrew: true })] });
     expect(gameState(d, "stone_paper_scissors", "Kavya")).toEqual({ label: "Your turn", tone: "turn" });
   });
-  it("is the partner's turn when waiting for them", () => {
+  it("is the partner's turn when waiting for them: theirs, not the viewer's", () => {
     const d = duo({ runs: [sps({ status: "waitingForPartner", sealed: "stone" })] });
-    expect(gameState(d, "stone_paper_scissors", "Kavya")).toEqual({ label: "Kavya's turn", tone: "turn" });
+    expect(gameState(d, "stone_paper_scissors", "Kavya")).toEqual({ label: "Kavya's turn", tone: "theirs" });
   });
   it("is your turn when a run is ready to reveal", () => {
     const d = duo({ runs: [sps({ status: "readyToReveal" })] });
@@ -94,5 +94,24 @@ describe("gameState", () => {
   it("shows the length when the open run has no move waiting", () => {
     const d = duo({ runs: [sps({})] });
     expect(gameState(d, "stone_paper_scissors", "Kavya").tone).toBe("plain");
+  });
+});
+
+describe("isGame", () => {
+  it("is true for what the Games screen lists, and false for talk and hang-out", () => {
+    expect(isGame("book_cricket")).toBe(true);
+    expect(isGame("campus_bingo")).toBe(true);
+    expect(isGame("our_questions")).toBe(false);
+    expect(isGame("song_swap")).toBe(false);
+    expect(isGame("movie_pick")).toBe(false);
+  });
+});
+
+describe("openRun", () => {
+  it("is the run still going, if there is one", () => {
+    expect(openRun(duo(), "stone_paper_scissors")).toBeUndefined();
+    const going = sps({ status: "waitingForPartner" });
+    expect(openRun(duo({ runs: [going] }), "stone_paper_scissors")).toBe(going);
+    expect(openRun(duo({ runs: [sps({ status: "completed" })] }), "stone_paper_scissors")).toBeUndefined();
   });
 });

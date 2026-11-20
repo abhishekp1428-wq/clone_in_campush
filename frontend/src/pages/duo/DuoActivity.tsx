@@ -1,13 +1,21 @@
-import { lazy, Suspense, type ComponentType } from "react";
+import { motion, useReducedMotion } from "framer-motion";
+import { lazy, Suspense, useRef, useState, type ComponentType } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { duoChatPath, duoPath } from "@/app/routes";
 import { ActivityShell } from "@/components/duo/activities/ActivityShell";
 import type { ActivityScreenProps } from "@/components/duo/activities/types";
 import { useDuoContext } from "@/components/duo/duoContext";
+import { GameCover } from "@/components/duo/games/GameCover";
+import { GameLoading, GameShell } from "@/components/duo/games/GameShell";
+import { useToast } from "@/components/ui/use-toast";
 import { ACTIVITIES, isActivityKind } from "@/config/activities";
 import { CAN_GO_BACK, useBackNavigation } from "@/hooks/useBackNavigation";
 import { useRoomPresence } from "@/hooks/useRoomPresence";
+import { isGame, openRun } from "@/lib/games/catalogue";
+import { EASE_OUT_QUINT } from "@/lib/motion";
 import { isRecord } from "@/lib/parse";
+import { describeError, isApiError } from "@/services/api";
+import { useApp } from "@/state/useApp";
 import type { ActivityKind } from "@/types";
 import { RoomLoading } from "./DuoRoom";
 
@@ -42,7 +50,11 @@ const MovieRoom = lazy(() =>
   import("@/components/duo/rooms/movie/MovieRoom").then((m) => ({ default: m.MovieRoom })),
 );
 
-/** Activity kind → screen. A new activity only needs an entry here (and in config). */
+/**
+ * Activity kind → screen. A new activity only needs an entry here (and in
+ * config). A game without its screen yet still has a cover; Play on it says it
+ * can't open.
+ */
 const SCREENS: Readonly<Partial<Record<ActivityKind, ComponentType<ActivityScreenProps>>>> = {
   this_or_that: ThisOrThat,
   would_you_rather: WouldYouRather,
@@ -56,45 +68,107 @@ const SCREENS: Readonly<Partial<Record<ActivityKind, ComponentType<ActivityScree
   movie_pick: MovieRoom,
 };
 
+type Stage = "cover" | "play";
+
 export default function DuoActivity() {
   const { activity } = useParams();
-  const { duo, profile, viewer, partner, me, presence } = useDuoContext();
+  const { duo, profile, viewer, partner, me, presence, contentLoading } = useDuoContext();
+  const { sendInvitation } = useApp();
+  const { toast } = useToast();
+  const reduce = useReducedMotion();
   const navigate = useNavigate();
   const location = useLocation();
   const back = useBackNavigation(duoPath(duo.id));
-  // The new games have no screen until theirs is built: they open as unknown.
-  const kind = isActivityKind(activity) && SCREENS[activity] ? activity : null;
-  useRoomPresence(duo.id, kind ? ACTIVITIES[kind].room : null);
+  const kind = isActivityKind(activity) ? activity : null;
+  const game = kind !== null && isGame(kind);
+  // In a game, the other person sees which one ("Kavya's in Book Cricket"), cover included.
+  useRoomPresence(duo.id, kind ? ACTIVITIES[kind].room : null, game ? kind : null);
 
+  // A game opens on its cover, unless it's already under way: then straight back
+  // in. That's decided once the Duo's games have arrived, and then kept, so the
+  // other person starting this game doesn't pull you off its cover.
+  const auto: Stage | null = !game ? "play" : contentLoading ? null : openRun(duo, kind) ? "play" : "cover";
+  const [chosen, setChosen] = useState<Stage | null>(auto);
+  if (chosen === null && auto !== null) setChosen(auto);
+  const stage = chosen ?? auto;
+  const [playedFromCover, setPlayedFromCover] = useState(false);
+  const inviting = useRef(false);
+
+  const state = isRecord(location.state) ? location.state : {};
   // The conversation replaces the activity in history, so "back" from it returns
   // to wherever the activity would have returned to (normally the Duo).
   const talk = () =>
     navigate(duoChatPath(duo.id), {
       replace: true,
-      state: isRecord(location.state) && location.state.canGoBack ? CAN_GO_BACK : undefined,
+      state: state.canGoBack ? CAN_GO_BACK : undefined,
     });
 
-  if (!kind) {
+  const unknown = (
+    <ActivityShell title="Activity" onClose={back}>
+      <div className="m-auto text-center">
+        <p className="font-display text-2xl">Couldn't open this activity.</p>
+        <button
+          type="button"
+          onClick={back}
+          className="mt-6 min-h-12 rounded-full bg-paper px-6 text-sm font-semibold text-ink"
+        >
+          Back to your Duo
+        </button>
+      </div>
+    </ActivityShell>
+  );
+
+  if (!kind) return unknown;
+  const info = ACTIVITIES[kind];
+
+  if (stage === null) {
     return (
-      <ActivityShell title="Activity" onClose={back}>
-        <div className="m-auto text-center">
-          <p className="font-display text-2xl">Couldn't open this activity.</p>
-          <button
-            type="button"
-            onClick={back}
-            className="mt-6 min-h-12 rounded-full bg-paper px-6 text-sm font-semibold text-ink"
-          >
-            Back to your Duo
-          </button>
-        </div>
-      </ActivityShell>
+      <GameShell title={info.title} kind={kind} partner={partner} presence={presence} onClose={back}>
+        <GameLoading label="Opening the game…" />
+      </GameShell>
+    );
+  }
+
+  if (stage === "cover") {
+    const invite = () => {
+      if (inviting.current) return;
+      inviting.current = true;
+      sendInvitation(duo.id, info.room, kind)
+        .then(
+          () => toast({ title: `Invited ${partner.name} to ${info.title}` }),
+          (error: unknown) => {
+            const waiting = isApiError(error) && error.code === "invitation_waiting";
+            toast({
+              title: waiting ? `${partner.name} already invited you there` : "Couldn't send that invitation",
+              description: waiting ? undefined : describeError(error),
+            });
+          },
+        )
+        .finally(() => {
+          inviting.current = false;
+        });
+    };
+    return (
+      <GameCover
+        kind={kind}
+        duo={duo}
+        partner={partner}
+        presence={presence}
+        onPlay={() => {
+          setPlayedFromCover(true);
+          setChosen("play");
+        }}
+        onInvite={invite}
+        onClose={back}
+        closeLabel={state.canGoBack === true && state.from === "games" ? "Back to games" : "Back to your Duo"}
+      />
     );
   }
 
   const Screen = SCREENS[kind];
-  if (!Screen) return null;
-  return (
-    <Suspense fallback={<RoomLoading room={ACTIVITIES[kind].room} onClose={back} />}>
+  if (!Screen) return unknown;
+  const screen = (
+    <Suspense fallback={<RoomLoading room={info.room} onClose={back} />}>
       <Screen
         duo={duo}
         profile={profile}
@@ -102,10 +176,23 @@ export default function DuoActivity() {
         partner={partner}
         me={me}
         presence={presence}
-        live={presence.state === "in_activity" && presence.room === ACTIVITIES[kind].room}
+        // Here with you now: in this very game, or (for the rest) in its room.
+        live={presence.state === "in_activity" && (game ? presence.activity === kind : presence.room === info.room)}
         onClose={back}
         onTalk={talk}
       />
     </Suspense>
+  );
+  // From the cover, the game comes in over it rather than cutting.
+  return playedFromCover ? (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: reduce ? 0.15 : 0.22, ease: EASE_OUT_QUINT }}
+    >
+      {screen}
+    </motion.div>
+  ) : (
+    screen
   );
 }

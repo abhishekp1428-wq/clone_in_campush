@@ -20,6 +20,11 @@ export interface ActivityInfo {
   plays: "live" | "turns" | "both";
   /** False for a game that isn't open yet. */
   available: boolean;
+  /**
+   * How to play, in order, as the game's cover numbers it: two or three short
+   * lines. `{name}` is the other person; `**words**` stand out.
+   */
+  rules: readonly string[];
 }
 
 export const ACTIVITIES: Readonly<Record<ActivityKind, ActivityInfo>> = {
@@ -33,6 +38,11 @@ export const ACTIVITIES: Readonly<Record<ActivityKind, ActivityInfo>> = {
     group: "know",
     plays: "both",
     available: true,
+    rules: [
+      "Five quick questions, two answers each. Pick yours.",
+      "Your pick stays sealed until {name} picks too.",
+      "Then you both see where you agree, and where you don't.",
+    ],
   },
   two_truths: {
     kind: "two_truths",
@@ -44,6 +54,11 @@ export const ACTIVITIES: Readonly<Record<ActivityKind, ActivityInfo>> = {
     group: "know",
     plays: "turns",
     available: true,
+    rules: [
+      "Write three things about you: **two true**, **one not**.",
+      "Mark the one that isn't, and {name} tries to find it.",
+      "A real campus moment is harder to spot than a fact.",
+    ],
   },
   guess_me: {
     kind: "guess_me",
@@ -55,6 +70,11 @@ export const ACTIVITIES: Readonly<Record<ActivityKind, ActivityInfo>> = {
     group: "know",
     plays: "turns",
     available: true,
+    rules: [
+      "Three questions about {name}: their real answer, and three they didn't pick.",
+      "Guess which is theirs. You see straight away if you read them right.",
+      "Getting it wrong is half the fun. Now you know.",
+    ],
   },
   would_you_rather: {
     kind: "would_you_rather",
@@ -66,6 +86,11 @@ export const ACTIVITIES: Readonly<Record<ActivityKind, ActivityInfo>> = {
     group: "know",
     plays: "both",
     available: true,
+    rules: [
+      "Four campus dilemmas, two ways out. Choose your side.",
+      "Nobody sees a choice until you've both chosen.",
+      "Then see whether you'd be stuck in the same mess.",
+    ],
   },
   who_more_likely: {
     kind: "who_more_likely",
@@ -77,6 +102,11 @@ export const ACTIVITIES: Readonly<Record<ActivityKind, ActivityInfo>> = {
     group: "know",
     plays: "both",
     available: true,
+    rules: [
+      "Six questions, each about which of you is more likely to do something.",
+      "Point at **you** or **{name}**. It stays sealed until you've both pointed.",
+      "Then see where you agree about each other.",
+    ],
   },
   never_have_i_ever: {
     kind: "never_have_i_ever",
@@ -88,6 +118,11 @@ export const ACTIVITIES: Readonly<Record<ActivityKind, ActivityInfo>> = {
     group: "know",
     plays: "both",
     available: true,
+    rules: [
+      "Six campus confessions. For each, say whether **you have** or **you never have**.",
+      "Your answers stay sealed until {name} has answered too.",
+      "Then find out what you've both been up to.",
+    ],
   },
   stone_paper_scissors: {
     kind: "stone_paper_scissors",
@@ -99,6 +134,11 @@ export const ACTIVITIES: Readonly<Record<ActivityKind, ActivityInfo>> = {
     group: "play",
     plays: "both",
     available: true,
+    rules: [
+      "Throw **stone**, **paper** or **scissors**. Your throw stays hidden until {name} throws.",
+      "Stone blunts scissors, scissors cut paper, paper wraps stone. A tie doesn't count.",
+      "First to **three** rounds takes it.",
+    ],
   },
   name_place_animal_thing: {
     kind: "name_place_animal_thing",
@@ -110,6 +150,11 @@ export const ACTIVITIES: Readonly<Record<ActivityKind, ActivityInfo>> = {
     group: "play",
     plays: "both",
     available: true,
+    rules: [
+      "You both get the same letter. Write a **name**, a **place**, an **animal** and a **thing** that start with it.",
+      "Sixty seconds, sealed. Then the two sheets go side by side.",
+      "**10** for an answer only you wrote, **5** when you both wrote the same. Three letters a game.",
+    ],
   },
   book_cricket: {
     kind: "book_cricket",
@@ -121,6 +166,11 @@ export const ACTIVITIES: Readonly<Record<ActivityKind, ActivityInfo>> = {
     group: "play",
     plays: "both",
     available: true,
+    rules: [
+      "Open the book anywhere and look at the **left page**.",
+      "Its last digit is your ball: **2, 4 or 6** runs. **8** is a no-ball, one run and bat again. **0** and you're out.",
+      "Six balls each. {name} bats second and chases your score.",
+    ],
   },
   our_questions: {
     kind: "our_questions",
@@ -132,6 +182,11 @@ export const ACTIVITIES: Readonly<Record<ActivityKind, ActivityInfo>> = {
     group: "talk",
     plays: "turns",
     available: true,
+    rules: [
+      "One real question, the same for both of you.",
+      "Write your answer. It stays sealed until {name} answers too.",
+      "Then you read both together.",
+    ],
   },
   first_hangout: {
     kind: "first_hangout",
@@ -143,6 +198,11 @@ export const ACTIVITIES: Readonly<Record<ActivityKind, ActivityInfo>> = {
     group: "hangout",
     plays: "both",
     available: true,
+    rules: [
+      "Pick where you'd go, the mood and a time.",
+      "{name} picks theirs on their own.",
+      "Then see where you meet in the middle.",
+    ],
   },
   campus_bingo: {
     kind: "campus_bingo",
@@ -154,6 +214,11 @@ export const ACTIVITIES: Readonly<Record<ActivityKind, ActivityInfo>> = {
     group: "know",
     plays: "turns",
     available: true,
+    rules: [
+      "A card of things people do on this campus. Mark every one you've actually done.",
+      "Your marks stay sealed until {name} marks theirs.",
+      "Then see the campus stories you share.",
+    ],
   },
   campus_memory: {
     kind: "campus_memory",
@@ -165,6 +230,10 @@ export const ACTIVITIES: Readonly<Record<ActivityKind, ActivityInfo>> = {
     group: "talk",
     plays: "turns",
     available: true,
+    rules: [
+      "Write one moment only this campus has.",
+      "{name} writes one too. You read each other's once both are in.",
+    ],
   },
   song_swap: {
     kind: "song_swap",
@@ -176,6 +245,11 @@ export const ACTIVITIES: Readonly<Record<ActivityKind, ActivityInfo>> = {
     group: "hangout",
     plays: "both",
     available: true,
+    rules: [
+      "Pick a song for {name}, and they pick one for you.",
+      "Nobody hears theirs until both have picked.",
+      "Then swap, and listen.",
+    ],
   },
   movie_pick: {
     kind: "movie_pick",
@@ -187,6 +261,11 @@ export const ACTIVITIES: Readonly<Record<ActivityKind, ActivityInfo>> = {
     group: "hangout",
     plays: "both",
     available: true,
+    rules: [
+      "Each of you picks the films you'd watch, on your own.",
+      "Reveal together and see what you both want.",
+      "Settle on one, then watch side by side.",
+    ],
   },
 };
 

@@ -20,6 +20,7 @@ const TILTS = [-2, 1.5, -1, 2] as const;
 function gameLine(duo: Duo, kind: ActivityKind, partnerName: string): { text: string; turn: boolean } {
   const state = gameState(duo, kind, partnerName);
   if (state.tone === "turn") return { text: state.label, turn: true };
+  if (state.tone === "theirs") return { text: state.label, turn: false };
   const played = duo.games[kind]?.played ?? 0;
   if (played > 0) {
     return { text: lastResultLine(kind, duo.games[kind]?.last ?? null, partnerName) ?? playedLine(played), turn: false };

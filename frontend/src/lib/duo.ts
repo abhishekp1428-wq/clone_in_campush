@@ -279,6 +279,8 @@ export function herePresence(presence: DuoPresence, name: string): { line: strin
       return { line: `${name}'s here now`, live: true };
     case "in_activity": {
       if (presence.activity) return { line: `${name}'s in ${ACTIVITIES[presence.activity].title}`, live: true };
+      // In the games room but in no game: on the Games screen, looking through them.
+      if (presence.room === "games") return { line: `${name}'s picking a game`, live: true };
       if (presence.room) return { line: `${name}'s in the ${ROOMS[presence.room].title}`, live: true };
       return { line: `${name}'s here now`, live: true };
     }

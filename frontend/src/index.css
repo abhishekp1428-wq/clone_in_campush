@@ -758,6 +758,9 @@
 .animate-match-pulse { animation: match-pulse 2.2s ease-in-out infinite; }
 .animate-drift { animation: drift 6s ease-in-out infinite; }
 .animate-fill-x { transform-origin: left; animation: fill-x .55s cubic-bezier(.22,1,.36,1) .12s both; }
+/* A game opening: a fresh sheet being ruled, one line after another, over and over. */
+@keyframes rule-line { 0% { transform: scaleX(0); opacity: 1; } 60% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+.animate-rule { transform-origin: left; animation: rule-line 1.4s cubic-bezier(.22,1,.36,1) infinite; }
 .animate-unfill-x { transform-origin: left; animation: unfill-x .4s cubic-bezier(.22,1,.36,1) both; }
 .animate-sheen { animation: sheen 1s cubic-bezier(.4,0,.2,1) both; }
 .animate-develop { animation: develop .9s ease-out both; }

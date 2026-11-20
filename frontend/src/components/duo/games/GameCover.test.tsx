@@ -1,0 +1,146 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import type * as FramerMotion from "framer-motion";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ACTIVITIES } from "@/config/activities";
+import { UNKNOWN_PRESENCE } from "@/lib/duo";
+import { newDuo } from "@/state/duo/model";
+import type { ActivityKind, Duo, DuoInvitation, DuoPresence, ProfileId } from "@/types";
+import { GameCover } from "./GameCover";
+
+const motion = vi.hoisted(() => ({ reduce: false }));
+vi.mock("framer-motion", async (importOriginal) => ({
+  ...(await importOriginal<typeof FramerMotion>()),
+  useReducedMotion: () => motion.reduce,
+}));
+
+const NOW = Date.parse("2026-11-20T18:00:00Z");
+const partner = { role: "them" as const, name: "Kavya", photo: undefined };
+
+const presenceOf = (state: DuoPresence["state"], activity: ActivityKind | null = null): DuoPresence => ({
+  state,
+  room: state === "in_activity" ? "games" : null,
+  activity,
+});
+
+const fresh = (over: Partial<Duo> = {}): Duo => ({
+  ...newDuo("duo-1", "5f0d6f5e-4c3a-4b8e-9a1d-2e3f4a5b6c7d" as ProfileId, NOW - 86_400_000),
+  ...over,
+});
+
+function cover(kind: ActivityKind, presence: DuoPresence = UNKNOWN_PRESENCE, duo: Duo = fresh()) {
+  const onPlay = vi.fn();
+  const onInvite = vi.fn();
+  const onClose = vi.fn();
+  render(
+    <GameCover
+      kind={kind}
+      duo={duo}
+      partner={partner}
+      presence={presence}
+      onPlay={onPlay}
+      onInvite={onInvite}
+      onClose={onClose}
+    />,
+  );
+  return { onPlay, onInvite, onClose };
+}
+
+beforeEach(() => {
+  motion.reduce = false;
+});
+
+describe("a game's cover", () => {
+  it("names the game and says what it is", () => {
+    cover("book_cricket");
+    expect(screen.getByRole("heading", { level: 1, name: "Book Cricket" })).toBeInTheDocument();
+    expect(screen.getByText("Cricket at the back of a notebook.")).toBeInTheDocument();
+  });
+
+  it("numbers its rules, from the config, in the other person's name", () => {
+    cover("book_cricket");
+    const rules = screen.getByRole("list", { name: "How to play" });
+    const lines = within(rules).getAllByRole("listitem").map((item) => item.textContent);
+    expect(lines).toHaveLength(ACTIVITIES.book_cricket.rules.length);
+    expect(lines).toEqual(
+      ACTIVITIES.book_cricket.rules.map((rule) => rule.replaceAll("**", "").replaceAll("{name}", "Kavya")),
+    );
+    expect(lines.join(" ")).toContain("Kavya bats second");
+    // The words that matter stand out.
+    expect(within(rules).getByText("left page").tagName).toBe("B");
+  });
+
+  it("says how long it takes and how it's played", () => {
+    cover("book_cricket");
+    expect(screen.getByText("About 3 min · live, or turns")).toBeInTheDocument();
+  });
+
+  it("says how often you've played it and how it went", () => {
+    cover(
+      "book_cricket",
+      UNKNOWN_PRESENCE,
+      fresh({
+        games: {
+          book_cricket: {
+            played: 1,
+            last: { winner: "me", summary: null, score: { mine: 31, theirs: 12 }, at: NOW - 86_400_000 },
+          },
+        },
+      }),
+    );
+    expect(screen.getByText("Played once · Last time: you won, 31 to 12")).toBeInTheDocument();
+  });
+
+  it("shows Start and Invite Kavya when Kavya isn't here", () => {
+    const { onPlay, onInvite } = cover("book_cricket", presenceOf("offline"));
+    expect(screen.getByText("Kavya isn't here right now.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Play with Kavya" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Invite Kavya" }));
+    expect(onInvite).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(onPlay).toHaveBeenCalledOnce();
+  });
+
+  it("plays with Kavya when she's here", () => {
+    const { onPlay } = cover("book_cricket", presenceOf("online"));
+    expect(screen.getByText("Kavya's here now.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Invite Kavya" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Play with Kavya" }));
+    expect(onPlay).toHaveBeenCalledOnce();
+  });
+
+  it("plays with Kavya when she's already on this game", () => {
+    cover("book_cricket", presenceOf("in_activity", "book_cricket"));
+    expect(screen.getByRole("button", { name: "Play with Kavya" })).toBeInTheDocument();
+  });
+
+  it("says when Kavya is in another game, and still lets you start or invite", () => {
+    cover("book_cricket", presenceOf("in_activity", "stone_paper_scissors"));
+    expect(screen.getByText("Kavya is in another game.")).toBeInTheDocument();
+    expect(screen.getByText("Try again in a bit.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Invite Kavya" })).toBeInTheDocument();
+  });
+
+  it("says the invitation is out once it's sent", () => {
+    const sent: DuoInvitation = {
+      id: "inv-1",
+      from: "me",
+      room: "games",
+      activity: "book_cricket",
+      createdAt: NOW - 60_000,
+      status: "sent",
+      respondedAt: null,
+      expiresAt: NOW + 3_600_000,
+    };
+    cover("book_cricket", presenceOf("offline"), fresh({ invitations: [sent] }));
+    expect(screen.queryByRole("button", { name: "Invite Kavya" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Invited" })).toBeDisabled();
+  });
+
+  it("goes back from its ×", () => {
+    const { onClose } = cover("book_cricket");
+    fireEvent.click(screen.getByRole("button", { name: "Back to your Duo" }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+});

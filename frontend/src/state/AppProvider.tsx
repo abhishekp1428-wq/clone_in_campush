@@ -1165,8 +1165,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   /** The viewer is in a room: recorded here, and told to the other person (presence). */
   const enterRoom = useCallback(
-    (duoId: DuoId, room: DuoRoomId) => {
-      realtime.enterRoom(duoId, room);
+    (duoId: DuoId, room: DuoRoomId, activity: ActivityKind | null = null) => {
+      realtime.enterRoom(duoId, room, activity);
       onDuo(
         duoId,
         (duo, _partner, now) => rooms.enterRoom(duo, room, now),
