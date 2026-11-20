@@ -20,6 +20,8 @@ interface GameShellProps {
   onClose: () => void;
   /** A game that can be ended early offers "End game" in its ⋯ menu. */
   menu?: { onEnd: () => void };
+  /** A few words at the right of the header, where the game stands ("Round 3"). */
+  aside?: string;
   children: ReactNode;
 }
 
@@ -28,7 +30,7 @@ interface GameShellProps {
  * middle (with the mor dot while the other person is in it too), and a ⋯ menu
  * that can end it. The board is the game's own.
  */
-export function GameShell({ title, kind, partner, presence, onClose, menu, children }: GameShellProps) {
+export function GameShell({ title, kind, partner, presence, onClose, menu, aside, children }: GameShellProps) {
   const together = presence.state === "in_activity" && presence.activity === kind && !presence.reconnecting;
   return (
     <div className="mx-auto flex min-h-app w-full max-w-md flex-col">
@@ -41,6 +43,7 @@ export function GameShell({ title, kind, partner, presence, onClose, menu, child
           <span className="truncate">{title}</span>
           {together && <span className="sr-only">{`${partner.name}'s here`}</span>}
         </p>
+        {aside && <span className="shrink-0 font-title text-[0.8125rem] tabular-nums text-muted-foreground">{aside}</span>}
         {menu ? <GameMenu onEnd={menu.onEnd} /> : <span className="w-11 shrink-0" aria-hidden />}
       </header>
       <main className="flex flex-1 flex-col pb-[max(1.5rem,env(safe-area-inset-bottom))]">{children}</main>

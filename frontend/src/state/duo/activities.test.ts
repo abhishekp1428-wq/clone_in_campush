@@ -6,6 +6,7 @@ import type {
   MoviePickRun,
   OurQuestionsRun,
   SongSwapRun,
+  StonePaperScissorsRun,
   ThisOrThatRun,
 } from "@/types";
 import { parseAppState, saveAppState } from "../persistence";
@@ -125,6 +126,43 @@ describe("server runs in a Duo", () => {
     expect(next.moments[0]?.title).toContain("You both picked");
     // The server cues the film for both (media:state).
     expect(next.movie.movieId).toBeNull();
+  });
+
+  it("words a finished Stone Paper Scissors match by who took it, and suggests no opener", () => {
+    const playing: StonePaperScissorsRun = {
+      ...base,
+      id: "run-sps",
+      kind: "stone_paper_scissors",
+      status: "inProgress",
+      version: 4,
+      rounds: [
+        { mine: "stone", theirs: "paper", winner: "them" },
+        { mine: "paper", theirs: "stone", winner: "me" },
+        { mine: "scissors", theirs: "stone", winner: "them" },
+        { mine: "scissors", theirs: "paper", winner: "me" },
+      ],
+      score: { mine: 2, theirs: 2 },
+      sealed: "stone",
+      partnerThrew: false,
+      winner: null,
+    };
+    const over: StonePaperScissorsRun = {
+      ...playing,
+      status: "completed",
+      version: 5,
+      completedAt: T0 + 1000,
+      updatedAt: T0 + 1000,
+      moment: { id: "m-sps", createdAt: T0 + 1000 },
+      rounds: [...playing.rounds, { mine: "stone", theirs: "paper", winner: "them" }],
+      score: { mine: 2, theirs: 3 },
+      sealed: null,
+      winner: "them",
+    };
+    const next = withServerRun(withServerRun(duo(), playing, "Aarushi"), over, "Aarushi");
+    expect(next.moments).toEqual([
+      expect.objectContaining({ id: "m-sps", type: "stone_paper_scissors", room: "games", title: "Aarushi took it, 3\u20132", detail: "5 rounds" }),
+    ]);
+    expect(next.starter).toBeNull();
   });
 
   it("pins a saved first-hangout plan to the Duo", () => {

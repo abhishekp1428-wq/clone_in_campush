@@ -1,12 +1,13 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useState } from "react";
 import { GameLoading, GameShell } from "@/components/duo/games/GameShell";
 import { InkPath } from "@/components/motion/InkPath";
 import { ACTIVITIES } from "@/config/activities";
 import { EASE_OUT_QUINT, SPRING } from "@/lib/motion";
 import type { ActivityAnswer, LikelyRound, NeverRound, Participant } from "@/types";
 import { RevealCountdown } from "./ActivityShell";
+import { scaledRing, useSize } from "./inkRing";
 import type { ActivityScreenProps } from "./types";
 import { useRun } from "./useRun";
 
@@ -40,51 +41,20 @@ export interface SealedRoundsGameProps extends ActivityScreenProps {
 
 type Phase = "choose" | "locked" | "countdown" | "reveal";
 
-// Hand-drawn rings round an option: yours, and (a little off) theirs.
+// Hand-drawn rings round an option, on a 300 x 80 board: yours, and (a little off) theirs.
+const RING_BOARD = { width: 300, height: 80 };
 const RING_MINE = "M 20 44 C 6 14 80 4 152 6 C 230 5 296 12 292 42 C 294 70 226 76 150 74 C 70 76 8 70 16 40";
 const RING_THEIRS = "M 24 38 C 10 62 90 76 150 74 C 226 76 292 66 288 38 C 292 12 220 4 150 7 C 80 4 14 14 22 44";
 
-/** The ring drawn on a 300 x 80 board, scaled to the option's own size so the pen never stretches. */
-function scaledRing(path: string, width: number, height: number): string {
-  let axis = 0;
-  return path.replace(/-?\d+(\.\d+)?/g, (num) => {
-    const scaled = axis % 2 === 0 ? (Number(num) * width) / 300 : (Number(num) * height) / 80;
-    axis += 1;
-    return scaled.toFixed(1);
-  });
-}
-
-/** An element's size, kept current. Before it is measured (or with no observer) a phone-ish default. */
-function useSize<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  const [size, setSize] = useState({ width: 300, height: 80 });
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const measure = () => {
-      const { offsetWidth: width, offsetHeight: height } = el;
-      if (width > 0 && height > 0) {
-        setSize((old) => (old.width === width && old.height === height ? old : { width, height }));
-      }
-    };
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  return [ref, size] as const;
-}
-
 /** The message from a call that failed: plain centred text beside the action it belongs to. */
-function Problem({ error }: { error: string | null }) {
+export function Problem({ error }: { error: string | null }) {
   return error ? (
     <p role="alert" className="mb-3 text-center text-sm">
       {error}
     </p>
   ) : null;
 }
-const PEN_MINE = "hsl(var(--primary))";
+export const PEN_MINE = "hsl(var(--primary))";
 const PEN_THEIRS = "hsl(var(--ink))";
 
 /**
@@ -388,13 +358,13 @@ function OptionRow({
         style={{ width: width + 16, height: height + 16 }}
       >
         <InkPath
-          d={scaledRing(RING_THEIRS, width, height)}
+          d={scaledRing(RING_THEIRS, width, height, RING_BOARD)}
           drawn={theirs}
           stroke={PEN_THEIRS}
           width={3}
           delay={checked ? 0.5 : 0.3}
         />
-        <InkPath d={scaledRing(RING_MINE, width, height)} drawn={checked} stroke={PEN_MINE} width={3.5} />
+        <InkPath d={scaledRing(RING_MINE, width, height, RING_BOARD)} drawn={checked} stroke={PEN_MINE} width={3.5} />
       </svg>
     </motion.div>
   );

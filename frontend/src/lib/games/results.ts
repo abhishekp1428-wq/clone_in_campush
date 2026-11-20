@@ -1,7 +1,11 @@
 import type { ActivityKind, LastResult } from "@/types";
 
-/** The winner's number first: "23 to 22", or "3\u20131" for Stone Paper Scissors. */
-function scoreFor(kind: ActivityKind, score: { mine: number; theirs: number }, winner: "me" | "them"): string {
+/** The winner's number first: "23 to 22", or "3\u20131" for Stone Paper Scissors. A draw's numbers are level. */
+export function scoreFor(
+  kind: ActivityKind,
+  score: { mine: number; theirs: number },
+  winner: "me" | "them" | "draw",
+): string {
   const [first, second] = winner === "me" ? [score.mine, score.theirs] : [score.theirs, score.mine];
   return kind === "stone_paper_scissors" ? `${first}\u2013${second}` : `${first} to ${second}`;
 }

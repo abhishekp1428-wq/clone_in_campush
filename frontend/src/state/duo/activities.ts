@@ -32,6 +32,7 @@ import {
   type MomentText,
 } from "@/lib/activities";
 import { ACTIVITIES } from "@/config/activities";
+import { spsMoment } from "@/lib/games/sps";
 import { movieById } from "@/lib/media";
 import type {
   ConversationStarter,
@@ -82,6 +83,7 @@ export function momentText(duo: Duo, run: DuoActivityRun, partnerName: string): 
     case "never_have_i_ever":
       return neverMoment(run, partnerName);
     case "stone_paper_scissors":
+      return spsMoment(run, partnerName);
     case "name_place_animal_thing":
     case "book_cricket":
       // Plain for now: the game's own words come with its screen.
