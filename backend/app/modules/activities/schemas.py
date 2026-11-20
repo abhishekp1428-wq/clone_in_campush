@@ -478,12 +478,21 @@ class ActivitySummary(ApiModel):
     ready_at: datetime | None
 
 
+class LastScore(ApiModel):
+    """A finished game's score, the viewer's side first."""
+
+    mine: int
+    theirs: int
+
+
 class LastResult(ApiModel):
     """How the last finished run of a game went, from the viewer's side. Never a record."""
 
     winner: Literal["me", "them", "draw"] | None
     # A short neutral line, e.g. "23 to 22"; null for games without a result.
     summary: str | None
+    # The same score as numbers, the viewer's first; null for games without a result.
+    score: LastScore | None
     at: datetime
 
 

@@ -433,6 +433,8 @@ export interface ActivitySummary {
 export interface LastResult {
   winner: Participant | "draw" | null;
   summary: string | null;
+  /** The score as numbers, the viewer's first; null for games without one. */
+  score: { mine: number; theirs: number } | null;
   at: number;
 }
 

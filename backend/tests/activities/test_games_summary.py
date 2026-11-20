@@ -67,6 +67,8 @@ async def test_games_summary_counts_and_last_result_from_viewer_side(auth: AuthH
     assert (mine["last"]["winner"], mine["last"]["summary"]) == ("them", "1\u20133")
     assert (theirs["last"]["winner"], theirs["last"]["summary"]) == ("me", "3\u20131")
     assert mine["last"]["at"]
+    assert mine["last"]["score"] == {"mine": 1, "theirs": 3}
+    assert theirs["last"]["score"] == {"mine": 3, "theirs": 1}
 
 
 async def test_a_game_without_a_result_has_a_date_only(auth: AuthHarness) -> None:
@@ -82,7 +84,7 @@ async def test_a_game_without_a_result_has_a_date_only(auth: AuthHarness) -> Non
         games = await _games(alice, pair.duo_id)
     last = games["this_or_that"]["last"]
     assert games["this_or_that"]["played"] == 1
-    assert (last["winner"], last["summary"]) == (None, None)
+    assert (last["winner"], last["summary"], last["score"]) == (None, None, None)
     assert last["at"]
 
 

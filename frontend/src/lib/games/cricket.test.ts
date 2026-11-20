@@ -47,6 +47,10 @@ describe("chaseLine", () => {
   it("needs the whole target before the chase has a ball", () => {
     expect(chaseLine(run({ batting: "them", innings: [innings("me", 22, true)], target: 23 }), "Kavya")).toBe("Kavya needs 23 to win.");
   });
+  it("stays neutral when the chase is on but nobody is marked as batting", () => {
+    const both = [innings("me", 22, true), innings("them", 10, false)];
+    expect(chaseLine(run({ batting: null, innings: both, target: 23 }), "Kavya")).toBe("The chase is on.");
+  });
   it("gives the result once it's over", () => {
     const done = [innings("me", 22, true), innings("them", 23, true)];
     expect(chaseLine(run({ batting: null, innings: done, target: 23, winner: "them" }), "Kavya")).toBe("Kavya won, 23 to 22.");

@@ -1,20 +1,17 @@
 import type { ActivityKind, LastResult } from "@/types";
 
-/** The score as "a to b" or "a–b", the way the server words it for that game. */
-function scoreFor(kind: ActivityKind, summary: string, winnerFirst: boolean): string {
-  const match = /^(\d+)\s*(?:to|–|-)\s*(\d+)$/.exec(summary.trim());
-  if (!match) return summary;
-  const [a, b] = [match[1] ?? "", match[2] ?? ""];
-  const [first, second] = winnerFirst ? [a, b] : [b, a];
-  return kind === "stone_paper_scissors" ? `${first}–${second}` : `${first} to ${second}`;
+/** The winner's number first: "23 to 22", or "3\u20131" for Stone Paper Scissors. */
+function scoreFor(kind: ActivityKind, score: { mine: number; theirs: number }, winner: "me" | "them"): string {
+  const [first, second] = winner === "me" ? [score.mine, score.theirs] : [score.theirs, score.mine];
+  return kind === "stone_paper_scissors" ? `${first}\u2013${second}` : `${first} to ${second}`;
 }
 
-/** "Last time: Kavya won, 23 to 22". The server's summary has the viewer's score first. */
+/** "Last time: Kavya won, 23 to 22". Without a score it says only who won. */
 export function lastResultLine(kind: ActivityKind, last: LastResult | null, partnerName: string): string | null {
   if (!last || last.winner === null) return null;
   if (last.winner === "draw") return "Last time: a draw";
   const who = last.winner === "me" ? "you" : partnerName;
-  const score = last.summary ? `, ${scoreFor(kind, last.summary, last.winner === "me")}` : "";
+  const score = last.score ? `, ${scoreFor(kind, last.score, last.winner)}` : "";
   return `Last time: ${who} won${score}`;
 }
 

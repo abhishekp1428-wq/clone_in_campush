@@ -32,6 +32,9 @@ export function toGames(dto: Schemas["DuoSnapshot"]["games"] | undefined): DuoGa
         ? {
             winner: summary.last.winner,
             summary: summary.last.summary,
+            score: summary.last.score
+              ? { mine: summary.last.score.mine, theirs: summary.last.score.theirs }
+              : null,
             at: Date.parse(summary.last.at),
           }
         : null,

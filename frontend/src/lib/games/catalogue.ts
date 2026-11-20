@@ -14,10 +14,14 @@ function liveCapable(kind: ActivityKind): boolean {
 }
 
 /** The games, grouped; with the partner around, the ones you can play right now come first. */
-export function gameCatalogue(_duo: Duo, presence: DuoPresence): CatalogueGroup[] {
+export function gameCatalogue(
+  _duo: Duo,
+  presence: DuoPresence,
+  groupsOf: readonly GameGroup[] = GAME_GROUPS,
+): CatalogueGroup[] {
   const together = presence.state === "online" || presence.state === "in_activity";
   const groups: CatalogueGroup[] = [];
-  for (const group of GAME_GROUPS) {
+  for (const group of groupsOf) {
     const kinds = group.kinds.filter((kind) => ACTIVITIES[kind].available);
     if (kinds.length === 0) continue;
     if (together) kinds.sort((a, b) => Number(liveCapable(b)) - Number(liveCapable(a)));
@@ -55,6 +59,7 @@ function partnerMoved(run: DuoActivityRun): boolean {
 
 export interface GameState {
   label: string;
+  /** "live" is for callers that know presence (the partner is in this game now); none yet. */
   tone: "turn" | "live" | "new" | "plain";
 }
 

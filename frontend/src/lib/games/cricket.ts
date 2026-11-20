@@ -40,7 +40,8 @@ export function chaseLine(run: BookCricketRun, partnerName: string): string {
   if (run.target === null) {
     return run.batting === "them" ? `${partnerName} is batting first.` : "You're batting first.";
   }
-  const chaser = run.batting ?? "me";
+  const chaser = run.batting;
+  if (chaser === null) return "The chase is on.";
   const need = Math.max(run.target - totalOf(run, chaser), 0);
   return chaser === "me" ? `You need ${need} to win.` : `${partnerName} needs ${need} to win.`;
 }

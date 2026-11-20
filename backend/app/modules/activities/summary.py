@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.enums import ActivityKind, ActivityRunStatus
 from app.db.models import ActivityRun, Match
-from app.modules.activities.schemas import ActivitySummary, GameSummary, LastResult
+from app.modules.activities.schemas import ActivitySummary, GameSummary, LastResult, LastScore
 
 
 async def summaries(db: AsyncSession, matches: Sequence[Match]) -> dict[uuid.UUID, ActivitySummary]:
@@ -59,7 +59,7 @@ def _last_result(
 ) -> LastResult:
     """The stored outcome as the viewer sees it; no outcome means a date only."""
     if not outcome or "winner" not in outcome or "score" not in outcome:
-        return LastResult(winner=None, summary=None, at=at)
+        return LastResult(winner=None, summary=None, score=None, at=at)
     winner = outcome["winner"]
     score: dict[str, int] = outcome["score"]
     mine = score.get(str(viewer), 0)
@@ -67,6 +67,7 @@ def _last_result(
     return LastResult(
         winner="draw" if winner is None else ("me" if winner == str(viewer) else "them"),
         summary=_line(kind, mine, theirs),
+        score=LastScore(mine=mine, theirs=theirs),
         at=at,
     )
 

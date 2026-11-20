@@ -3370,10 +3370,21 @@ export interface components {
              * Format: date-time
              */
             at: string;
+            score: components["schemas"]["LastScore"] | null;
             /** Summary */
             summary: string | null;
             /** Winner */
             winner: ("me" | "them" | "draw") | null;
+        };
+        /**
+         * LastScore
+         * @description A finished game's score, the viewer's side first.
+         */
+        LastScore: {
+            /** Mine */
+            mine: number;
+            /** Theirs */
+            theirs: number;
         };
         /**
          * LikeQuotaOut

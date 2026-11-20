@@ -3391,6 +3391,16 @@
             "title": "At",
             "type": "string"
           },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "summary": {
             "anyOf": [
               {
@@ -3422,9 +3432,30 @@
         "required": [
           "winner",
           "summary",
+          "score",
           "at"
         ],
         "title": "LastResult",
+        "type": "object"
+      },
+      "LastScore": {
+        "additionalProperties": false,
+        "description": "A finished game's score, the viewer's side first.",
+        "properties": {
+          "mine": {
+            "title": "Mine",
+            "type": "integer"
+          },
+          "theirs": {
+            "title": "Theirs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mine",
+          "theirs"
+        ],
+        "title": "LastScore",
         "type": "object"
       },
       "LikeQuotaOut": {

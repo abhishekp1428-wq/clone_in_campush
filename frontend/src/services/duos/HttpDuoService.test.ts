@@ -26,7 +26,16 @@ describe("HttpDuoService", () => {
           games: {
             stone_paper_scissors: {
               played: 3,
-              last: { winner: "draw", summary: "2 – 2", at: "2026-09-27T12:00:00Z" },
+              last: {
+                winner: "draw",
+                summary: "2 – 2",
+                score: { mine: 2, theirs: 2 },
+                at: "2026-09-27T12:00:00Z",
+              },
+            },
+            this_or_that: {
+              played: 1,
+              last: { winner: null, summary: null, score: null, at: "2026-09-27T12:00:00Z" },
             },
             book_cricket: { played: 1, last: null },
           },
@@ -47,7 +56,16 @@ describe("HttpDuoService", () => {
     expect(duo.games).toEqual({
       stone_paper_scissors: {
         played: 3,
-        last: { winner: "draw", summary: "2 – 2", at: Date.parse("2026-09-27T12:00:00Z") },
+        last: {
+          winner: "draw",
+          summary: "2 – 2",
+          score: { mine: 2, theirs: 2 },
+          at: Date.parse("2026-09-27T12:00:00Z"),
+        },
+      },
+      this_or_that: {
+        played: 1,
+        last: { winner: null, summary: null, score: null, at: Date.parse("2026-09-27T12:00:00Z") },
       },
       book_cricket: { played: 1, last: null },
     });
