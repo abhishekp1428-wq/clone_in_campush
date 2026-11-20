@@ -23,7 +23,7 @@ import json
 import secrets
 import uuid
 from collections.abc import Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select, text, update
@@ -54,6 +54,7 @@ ANSWER_PURPOSE = "activity-answer"
 
 START_LIMIT = Limit("activity-start", max_hits=60, window_seconds=60)
 ANSWER_LIMIT = Limit("activity-answer", max_hits=120, window_seconds=60)
+IDLE_AFTER = timedelta(days=14)
 PAGE_DEFAULT = 50
 PAGE_MAX = 100
 
@@ -578,6 +579,55 @@ async def choose_movie(
     await db.commit()
     await db.refresh(run)
     return (await views(db, cipher, viewer, partner, [run]))[0]
+
+
+# --- end a game ---------------------------------------------------------------------------------
+
+
+def _end_run(db: AsyncSession, run: ActivityRun, by: uuid.UUID | None, now: datetime) -> None:
+    """Completes an unfinished run as ended: no result, no moment, and the slot is free."""
+    run.status = ActivityRunStatus.COMPLETED
+    run.completed_at = now
+    run.outcome = {"ended": {"by": None if by is None else str(by)}}
+    _touch(run, now)
+    emit(db, ACTIVITY_CHANGED, _changed(run, "completed", by or run.started_by_id))
+
+
+async def end(
+    db: AsyncSession, cipher: FieldCipher, viewer: uuid.UUID, duo_id: uuid.UUID, run_id: uuid.UUID
+) -> RunOut:
+    """Either member ends an unfinished run; a finished one is returned as is."""
+    match, partner = await member_duo(db, viewer, duo_id)
+    run = await _locked_run(db, match, run_id)
+    if run.status is not ActivityRunStatus.COMPLETED:
+        _end_run(db, run, viewer, datetime.now(UTC))
+    await db.commit()
+    await db.refresh(run)
+    return (await views(db, cipher, viewer, partner, [run]))[0]
+
+
+async def end_idle(db: AsyncSession, now: datetime) -> int:
+    """The housekeeping job: ends every unfinished run nobody touched for 14 days.
+    The caller commits. Returns how many."""
+    runs = (
+        await db.scalars(
+            select(ActivityRun)
+            .where(
+                ActivityRun.status != ActivityRunStatus.COMPLETED,
+                ActivityRun.updated_at < now - IDLE_AFTER,
+            )
+            .with_for_update(skip_locked=True)
+        )
+    ).all()
+    for run in runs:
+        _end_run(db, run, None, now)
+    return len(runs)
+
+
+async def end_idle_job(db: AsyncSession) -> int:
+    ended = await end_idle(db, datetime.now(UTC))
+    await db.commit()
+    return ended
 
 
 # --- AC5: reading ------------------------------------------------------------------------------

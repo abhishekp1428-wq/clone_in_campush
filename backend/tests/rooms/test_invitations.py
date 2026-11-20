@@ -132,6 +132,7 @@ async def test_invitations_expire_and_both_are_told(auth: AuthHarness) -> None:
         "prune_sign_in_codes": 0,
         "prune_notifications": 0,
         "expire_id_cards": 0,
+        "end_idle_games": 0,
         "reconcile_payments": 0,
     }
 
@@ -154,3 +155,26 @@ async def test_only_members_of_an_open_duo_can_invite(auth: AuthHarness) -> None
         await bob.post("/v1/blocks", json={"profileId": pair.a.student.public_id})
     async with client_of(auth, pair.a) as alice:
         assert (await invite(alice, pair.duo_id, "music")).status_code == 410
+
+
+async def test_reinvite_to_another_game_replaces_own_pending(auth: AuthHarness) -> None:
+    pair = await matched_pair(auth)
+    async with client_of(auth, pair.a) as alice, client_of(auth, pair.b) as bob:
+        first = (await invite(alice, pair.duo_id, "games", "this_or_that")).json()
+        again = await invite(alice, pair.duo_id, "games", "would_you_rather")
+        assert again.status_code == 200
+        body = again.json()
+        assert body["id"] == first["id"]
+        assert body["activity"] == "would_you_rather"
+        assert body["createdAt"] > first["createdAt"]
+        assert body["expiresAt"] > first["expiresAt"]
+        shown = (await rooms_of(bob, pair.duo_id))["invitations"]
+        assert [(i["id"], i["activity"]) for i in shown] == [(first["id"], "would_you_rather")]
+        crossing = await invite(bob, pair.duo_id, "games", "book_cricket")
+        assert (crossing.status_code, crossing.json()["code"]) == (409, "invitation_waiting")
+    changes = (
+        await auth.db.scalars(
+            select(OutboxEvent.payload).where(OutboxEvent.topic == "invitation.changed")
+        )
+    ).all()
+    assert [c["change"] for c in changes if c["invitationId"] == first["id"]] == ["new", "updated"]

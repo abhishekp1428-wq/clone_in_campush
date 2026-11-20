@@ -14,6 +14,7 @@ HOUR = 3600
 
 def build_housekeeper(database: Database, settings: Settings) -> Housekeeper:
     # Imported here, so infra never depends on the feature modules at import time.
+    from app.modules.activities.service import end_idle_job
     from app.modules.admin.service import prune_sessions as prune_admin_sessions
     from app.modules.auth.otp import prune_challenges
     from app.modules.auth.sessions import prune_sessions
@@ -32,6 +33,8 @@ def build_housekeeper(database: Database, settings: Settings) -> Housekeeper:
     jobs = [
         # Invitations expire after 24 hours; both members hear about it.
         Job(name="expire_invitations", interval_seconds=60, run=expire_job),
+        # A game nobody touched for two weeks is ended (it doesn't count as played).
+        Job(name="end_idle_games", interval_seconds=HOUR, run=end_idle_job),
         # Campus posts last a day; their photos go to the media sweep.
         Job(name="expire_campus_posts", interval_seconds=300, run=expire_posts),
         # What is only kept for a while (see each function for how long and why).

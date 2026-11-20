@@ -476,3 +476,19 @@ class ActivitySummary(ApiModel):
     runs: int
     # When a run last became ready to reveal and is still waiting for it; null if none.
     ready_at: datetime | None
+
+
+class LastResult(ApiModel):
+    """How the last finished run of a game went, from the viewer's side. Never a record."""
+
+    winner: Literal["me", "them", "draw"] | None
+    # A short neutral line, e.g. "23 to 22"; null for games without a result.
+    summary: str | None
+    at: datetime
+
+
+class GameSummary(ApiModel):
+    """How often the Duo has played a game, and the last result."""
+
+    played: int
+    last: LastResult | None
