@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ContextTraits } from "./sharedContext";
 import type { Duo, DuoActivityRun, DuoPresence } from "@/types";
 import { ROOMS } from "@/config/rooms";
-import { hangoutOpen, tonightsGame, visibleRooms } from "./duoRecommendations";
+import { hangoutOpen, tonightsGame } from "./duoRecommendations";
 
 function duo(over: Partial<Duo> = {}): Duo {
   return { id: "d1", runs: [], games: {}, roomVisits: {}, createdAt: 0, ...over } as unknown as Duo;
@@ -17,10 +17,10 @@ const played = (...kinds: string[]) =>
   Object.fromEntries(kinds.map((k) => [k, { played: 1, last: null }])) as Duo["games"];
 
 describe("Movie is open from day one", () => {
-  it("is a starter room and shows before anything is done", () => {
+  // The Duo home's Hang out shows it open on a new Duo (pages/duo/DuoHome.test.tsx).
+  it("is a starter room, so a visit to it doesn't count as warming up", () => {
     expect(ROOMS.movie.starter).toBe(true);
-    expect(visibleRooms(duo()).rooms).toContain("movie");
-    expect(visibleRooms(duo()).rooms).not.toContain("hangout");
+    expect(hangoutOpen(duo({ roomVisits: { movie: 5 } }))).toBe(false);
   });
 });
 

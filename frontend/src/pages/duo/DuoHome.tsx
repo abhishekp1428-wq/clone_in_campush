@@ -1,39 +1,29 @@
-import { motion, useReducedMotion, type Variants } from "framer-motion";
-import { CalendarHeart, Compass, Send } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useReducedMotion } from "framer-motion";
+import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { duoActivityPath, duoChatPath, duoMomentsPath, duoRoomPath, ROUTES } from "@/app/routes";
 import { ProfileDetail } from "@/components/discovery/ProfileDetail";
 import { DuoHeader } from "@/components/duo/DuoHeader";
 import { DuoSettingsSheet } from "@/components/duo/DuoSettingsSheet";
 import { useDuoContext } from "@/components/duo/duoContext";
-import { ConversationPreview } from "@/components/duo/home/ConversationPreview";
-import { DuoHero } from "@/components/duo/home/DuoHero";
-import {
-  DuoSection,
-  FeaturedExperience,
-  ResumeCard,
-  RoomRail,
-  StarterPicks,
-  type OpenExperience,
-} from "@/components/duo/home/Experiences";
-import { ExperiencesSheet } from "@/components/duo/home/ExperiencesSheet";
-import { IncomingInvitation, SentInvitation } from "@/components/duo/home/Invitations";
-import { MomentsWall } from "@/components/duo/home/MomentsWall";
+import { HangOut } from "@/components/duo/home/HangOut";
+import { KeptStubs } from "@/components/duo/home/KeptStubs";
+import { Masthead } from "@/components/duo/home/Masthead";
+import { PlaySection } from "@/components/duo/home/PlaySection";
+import { TalkSection } from "@/components/duo/home/TalkSection";
 import { WelcomeIntro } from "@/components/duo/home/WelcomeIntro";
+import { YourMove } from "@/components/duo/home/YourMove";
 import { MomentDetailSheet } from "@/components/duo/moments/MomentDetailSheet";
 import { Skeleton } from "@/components/ui/Feedback";
 import { useToast } from "@/components/ui/use-toast";
-import { ROOMS } from "@/config/rooms";
+import { ACTIVITIES } from "@/config/activities";
 import { CAN_GO_BACK, useBackNavigation } from "@/hooks/useBackNavigation";
-import { useMusicPlayer } from "@/hooks/useMediaPlayers";
 import { useOverlayParam } from "@/hooks/useOverlayParam";
 import { useScrolledPast } from "@/hooks/useScrolledPast";
 import { hangoutOverlap, planHighlights } from "@/lib/activities";
-import { formatShortDate } from "@/lib/date";
-import { duoMoodLine, latestSentInvitation, pendingInvitation, resumeItems } from "@/lib/duo";
-import { getRecommendedDuoExperience, roomReasons, visibleRooms } from "@/lib/duoRecommendations";
-import { EASE_OUT_QUINT } from "@/lib/motion";
+import { latestSentInvitation, sentInvitationLine, yourMoves, type YourMove as Move } from "@/lib/duo";
+import { hangoutOpen, tonightsGame } from "@/lib/duoRecommendations";
+import { gameCatalogue, gameState } from "@/lib/games/catalogue";
 import { isRecord } from "@/lib/parse";
 import { duoService } from "@/services";
 import { describeError, isApiError } from "@/services/api";
@@ -44,20 +34,15 @@ import type { ActivityKind, DuoRoomId, FirstHangoutRun, SharedMoment } from "@/t
 const WELCOME_DELAY_MS = 750;
 /** New moments stay marked this long before they count as seen. */
 const MOMENTS_SEEN_AFTER_MS = 2500;
-
-const SECTION: Variants = {
-  hidden: { opacity: 0, y: 14 },
-  show: (i: number) => ({
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.4, ease: EASE_OUT_QUINT, delay: 0.06 + i * 0.06 },
-  }),
-};
+/** Games along Play's rail, after tonight's. */
+const RAIL = 4;
 
 /**
- * The Duo home, in priority order: who you're with and why you're connected,
- * what you can do together (with anything in progress first), the rooms, the
- * conversation, and your moments. Chat never takes over the page.
+ * The Duo home, as the last page of a notebook two people share: who it's
+ * with, what's waiting for you (only when something is), then everything else
+ * by what it's for: Play, Hang out, Talk, and what you've Kept. The sections
+ * are simply there; the only motion is the Match Moment's photos arriving and,
+ * on that first visit, the staple landing on them.
  */
 export default function DuoHome() {
   const { duo, profile, signals, viewer, partner, me, presence, contentLoading, openRoom } =
@@ -68,9 +53,7 @@ export default function DuoHome() {
   const { toast } = useToast();
   const app = useApp();
   const { flags, setFlag, clock, markMomentsSeen } = app;
-  const player = useMusicPlayer();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [sheet, setSheet] = useState<"browse" | "invite" | null>(null);
   const [moment, setMoment] = useState<SharedMoment | null>(null);
   const [view, openView, closeView] = useOverlayParam("view");
   const back = useBackNavigation(ROUTES.matches);
@@ -81,17 +64,18 @@ export default function DuoHome() {
   // Coming straight from the Match Moment there is nothing to wait for yet.
   const loading = contentLoading && !fromMatch;
   const fresh = duo.runs.length === 0 && duo.moments.length === 0 && duo.messages.length === 0;
+  // The staple lands once, on the visit the Match Moment hands over; after that it's simply there.
+  const [staple] = useState(() => fromMatch && !reduce);
 
   // The very first Duo introduces itself once; no tutorial, no tooltips.
   const [welcomeWanted, setWelcomeWanted] = useState(() => fresh && !flags.firstDuoWelcomeSeen);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   // It waits for a sheet opened first, rather than landing underneath it.
-  const sheetOpen = settingsOpen || sheet !== null;
   useEffect(() => {
-    if (!welcomeWanted || sheetOpen) return;
+    if (!welcomeWanted || settingsOpen) return;
     const timer = window.setTimeout(() => setWelcomeOpen(true), reduce ? 0 : WELCOME_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [welcomeWanted, sheetOpen, reduce]);
+  }, [welcomeWanted, settingsOpen, reduce]);
   const closeWelcome = () => {
     setWelcomeOpen(false);
     setWelcomeWanted(false);
@@ -105,22 +89,36 @@ export default function DuoHome() {
     return () => window.clearTimeout(timer);
   }, [duo.id, duo.moments.length, markMomentsSeen]);
 
-  const experience = useMemo(
-    () => getRecommendedDuoExperience(viewer, profile, duo, clock),
-    [viewer, profile, duo, clock],
-  );
-  const reasons = useMemo(() => roomReasons(viewer, profile), [viewer, profile]);
-  const { rooms, hidden } = visibleRooms(duo);
-  const [resume] = resumeItems(duo, partner.name, player.playing && player.trackId !== null);
-  const incoming = pendingInvitation(duo);
-  const sent = latestSentInvitation(duo);
+  const moves = useMemo(() => yourMoves(duo, partner.name, clock), [duo, partner.name, clock]);
+  const sentTo = latestSentInvitation(duo);
+  const sent = sentInvitationLine(sentTo, partner.name, clock);
   const typing = app.isPartnerTyping(duo.id);
-  const unreadFromThem = duo.conversation.unread;
+  const tonight = useMemo(
+    () => tonightsGame(viewer, profile, duo, presence, clock, partner.name),
+    [viewer, profile, duo, presence, clock, partner.name],
+  );
+  const games = useMemo(
+    () => gameCatalogue(duo, presence).flatMap((group) => group.kinds),
+    [duo, presence],
+  );
+  // The rail: whatever's your turn first, then the catalogue's own order (live games first when they're here).
+  const rail = useMemo(() => {
+    const yourTurn = (kind: ActivityKind) => gameState(duo, kind, partner.name).tone === "turn";
+    const rest = games.filter((kind) => kind !== tonight.kind);
+    return [...rest.filter(yourTurn), ...rest.filter((kind) => !yourTurn(kind))].slice(0, RAIL);
+  }, [games, tonight.kind, duo, partner.name]);
+  const warmedUp = hangoutOpen(duo);
   const savedPlan = duo.runs.find(
     (run): run is FirstHangoutRun => run.id === duo.savedPlanRunId && run.kind === "first_hangout",
   );
+  const plan =
+    savedPlan?.mine && savedPlan.theirs
+      ? planHighlights(hangoutOverlap(savedPlan.mine, savedPlan.theirs)).join(" · ") || null
+      : null;
 
-  const open: OpenExperience = (room, activity, from) => {
+  const openGame = (kind: ActivityKind, from: HTMLElement | null) =>
+    openRoom(ACTIVITIES[kind].room, from, duoActivityPath(duo.id, kind));
+  const openPlace = (room: DuoRoomId, activity: ActivityKind | null, from: HTMLElement | null) => {
     if (room === "moments") {
       navigate(duoMomentsPath(duo.id), { state: CAN_GO_BACK });
       return;
@@ -129,22 +127,8 @@ export default function DuoHome() {
   };
   const openChat = () => navigate(duoChatPath(duo.id), { state: CAN_GO_BACK });
 
-  const invite = (room: DuoRoomId, activity: ActivityKind | null) => {
-    setSheet(null);
-    app.sendInvitation(duo.id, room, activity).then(
-      () => toast({ title: `Invited ${partner.name} to ${ROOMS[room].title}` }),
-      (error: unknown) =>
-        toast({
-          title: isApiError(error) && error.code === "invitation_waiting"
-            ? `${partner.name} already invited you there`
-            : "Couldn't send that invitation",
-          description: isApiError(error) && error.code === "invitation_waiting" ? undefined : describeError(error),
-        }),
-    );
-  };
-
   // Seeing an invitation tells the other person it arrived ("Waiting for you…").
-  const incomingId = incoming?.id;
+  const incomingId = moves.find((move) => move.kind === "invitation")?.invitationId;
   const { seeInvitation } = app;
   useEffect(() => {
     if (incomingId) seeInvitation(duo.id, incomingId);
@@ -159,13 +143,14 @@ export default function DuoHome() {
         description: describeError(error),
       }),
     );
-
-  let index = 0;
-  const reveal = (children: ReactNode) => (
-    <motion.div custom={index++} variants={SECTION} initial={reduce || fromMatch ? false : "hidden"} animate="show">
-      {children}
-    </motion.div>
-  );
+  const join = (move: Move) => {
+    if (move.invitationId) void answer(move.invitationId, true);
+    openPlace(move.room, move.activity, null);
+  };
+  const notNow = (move: Move) => {
+    if (move.invitationId) void answer(move.invitationId, false);
+    toast({ title: "No rush", description: `${partner.name} will see you'll join another time.` });
+  };
 
   return (
     <div className="relative pb-[max(2.5rem,env(safe-area-inset-bottom))]">
@@ -181,121 +166,70 @@ export default function DuoHome() {
         onMore={() => setSettingsOpen(true)}
       />
 
-      <DuoHero
-        partner={partner}
-        me={me}
-        signals={signals}
-        presence={presence}
-        arrived={fromMatch}
-        onViewProfile={() => openView("profile")}
-      />
+      <main className="mx-auto max-w-md">
+        <Masthead
+          partner={partner}
+          me={me}
+          signals={signals}
+          presence={presence}
+          matchedAt={duo.createdAt}
+          now={clock}
+          staple={staple}
+          onViewProfile={() => openView("profile")}
+        />
 
-      {loading ? (
-        <DuoSkeleton />
-      ) : (
-        <main className="mx-auto max-w-md">
-          <IncomingInvitation
-            invitation={incoming}
-            partner={partner}
-            onJoin={(invitation) => {
-              void answer(invitation.id, true);
-              open(invitation.room, invitation.activity, null);
-            }}
-            onLater={(invitation) => {
-              void answer(invitation.id, false);
-              toast({ title: "No rush", description: `${partner.name} will see you'll join another time.` });
-            }}
-          />
-          <SentInvitation
-            invitation={sent}
-            partner={partner}
-            now={clock}
-            onGo={(invitation) => open(invitation.room, invitation.activity, null)}
-          />
-          {resume && reveal(<ResumeCard item={resume} onOpen={open} />)}
-          {savedPlan && reveal(<SavedPlan run={savedPlan} partnerName={partner.name} />)}
-
-          {reveal(
-            <DuoSection title="Do something together." subtitle={duoMoodLine(duo)}>
-              {fresh ? (
-                <StarterPicks recommended={experience.room} onOpen={open} />
-              ) : (
-                <FeaturedExperience experience={experience} onOpen={open} />
-              )}
-            </DuoSection>,
-          )}
-
-          {reveal(
-            <DuoSection
-              title="Explore your Duo"
-              action={
-                <button
-                  type="button"
-                  onClick={() => setSheet("browse")}
-                  className="min-h-11 shrink-0 text-xs font-semibold text-primary-ink"
-                >
-                  See all
-                </button>
-              }
-            >
-              <RoomRail rooms={rooms} reasons={reasons} partnerRoom={presence.state === "in_activity" && !presence.reconnecting ? presence.room : null} onOpen={open} />
-              {hidden > 0 && (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  More rooms open up as you go.{" "}
-                  <button type="button" onClick={() => setSheet("browse")} className="font-semibold text-primary-ink">
-                    See all experiences
-                  </button>
-                </p>
-              )}
-              <button
-                type="button"
-                onClick={() => setSheet("invite")}
-                className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold text-foreground/80 ring-1 ring-border transition hover:bg-card"
-              >
-                <Send className="h-4 w-4" aria-hidden /> Invite {partner.name} to something
-              </button>
-            </DuoSection>,
-          )}
-
-          {reveal(
-            <DuoSection title="Your conversation">
-              <ConversationPreview
-                duo={duo}
-                partner={partner}
-                typing={typing}
-                unread={unreadFromThem}
-                onOpen={openChat}
-              />
-            </DuoSection>,
-          )}
-
-          {reveal(
-            <DuoSection title="Your moments">
-              <MomentsWall
-                moments={duo.moments}
-                seenAt={seenAt}
-                onOpen={setMoment}
-                onViewAll={() => navigate(duoMomentsPath(duo.id), { state: CAN_GO_BACK })}
-              />
-            </DuoSection>,
-          )}
-
-          {reveal(
-            <footer className="mt-10 flex flex-col items-center gap-1 text-center">
-              <button
-                type="button"
-                onClick={() => navigate(ROUTES.discover)}
-                className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold text-foreground/75 ring-1 ring-border transition hover:bg-card"
-              >
-                <Compass className="h-4 w-4" aria-hidden /> Back to Discover
-              </button>
-              <p className="mt-2 text-[0.77rem] text-muted-foreground">
-                Matched {formatShortDate(duo.createdAt)} · Only you two can see this Duo
-              </p>
-            </footer>,
-          )}
-        </main>
-      )}
+        {loading ? (
+          <DuoSkeleton />
+        ) : (
+          <>
+            <YourMove
+              moves={moves}
+              sent={sent}
+              partner={partner}
+              onJoin={join}
+              onNotNow={notNow}
+              onOpen={(move, from) => openPlace(move.room, move.activity, from)}
+              onGo={() => sentTo && openPlace(sentTo.room, sentTo.activity, null)}
+            />
+            <PlaySection
+              duo={duo}
+              partnerName={partner.name}
+              tonight={tonight}
+              rail={rail}
+              total={games.length}
+              fresh={fresh}
+              onPlay={openGame}
+              onAllGames={(from) => openRoom("games", from, duoRoomPath(duo.id, "games"))}
+            />
+            <HangOut
+              duo={duo}
+              open={warmedUp}
+              plan={plan}
+              partnerName={partner.name}
+              onOpen={(room, from) => openPlace(room, null, from)}
+            />
+            <TalkSection
+              duo={duo}
+              partner={partner}
+              typing={typing}
+              now={clock}
+              memories={warmedUp}
+              onOpenChat={openChat}
+              onQuestion={(from) => openGame("our_questions", from)}
+              onMemory={(from) => openGame("campus_memory", from)}
+            />
+            <KeptStubs
+              moments={duo.moments}
+              seenAt={seenAt}
+              onOpen={setMoment}
+              onAll={() => navigate(duoMomentsPath(duo.id), { state: CAN_GO_BACK })}
+            />
+            <p className="mx-5 mt-10 text-center text-[0.8125rem] text-muted-foreground">
+              Only you two can see this Duo
+            </p>
+          </>
+        )}
+      </main>
 
       <DuoSettingsSheet
         open={settingsOpen}
@@ -333,23 +267,12 @@ export default function DuoHome() {
         }}
       />
 
-      <ExperiencesSheet
-        mode={sheet}
-        partnerName={partner.name}
-        onClose={() => setSheet(null)}
-        onOpen={(room, activity) => {
-          setSheet(null);
-          open(room, activity, null);
-        }}
-        onInvite={invite}
-      />
-
       <MomentDetailSheet
         moment={moment}
         onClose={() => setMoment(null)}
         onRevisit={(item) => {
           setMoment(null);
-          open(item.room, null, null);
+          openPlace(item.room, null, null);
         }}
       />
 
@@ -366,35 +289,28 @@ export default function DuoHome() {
   );
 }
 
-/** A first-hangout plan pinned with "Save this moment". */
-function SavedPlan({ run, partnerName }: { run: FirstHangoutRun; partnerName: string }) {
-  if (!run.mine || !run.theirs) return null;
-  const highlights = planHighlights(hangoutOverlap(run.mine, run.theirs));
-  if (highlights.length === 0) return null;
-  return (
-    <section className="mx-4 mt-3 flex items-center gap-3 rounded-[1.4rem] bg-card/85 p-3.5 ring-1 ring-gold/25">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gold/15 text-gold">
-        <CalendarHeart className="h-[1.1rem] w-[1.1rem]" aria-hidden />
-      </span>
-      <span className="min-w-0">
-        <span className="block text-[0.75rem] font-semibold uppercase tracking-wider text-muted-foreground">
-          Your plan with {partnerName}
-        </span>
-        <span className="block truncate font-title text-[1.05rem]">{highlights.join(" · ")}</span>
-      </span>
-    </section>
-  );
-}
-
+/** While the Duo's history arrives: the shape of the sections to come, in the same rhythm. */
 function DuoSkeleton() {
+  const head = <Skeleton className="mx-5 mb-3 mt-[34px] h-6 w-24 rounded-[4px]" />;
   return (
-    <div className="mx-auto max-w-md px-4" role="status" aria-label="Loading your Duo">
-      <Skeleton className="mt-8 h-5 w-48 rounded-full" />
-      <Skeleton className="mt-3 h-48 w-full rounded-[1.6rem]" />
-      <Skeleton className="mt-8 h-5 w-40 rounded-full" />
-      <div className="mt-3 flex gap-2.5">
-        <Skeleton className="h-40 w-36 rounded-[1.4rem]" />
-        <Skeleton className="h-40 w-36 rounded-[1.4rem]" />
+    <div role="status" aria-label="Loading your Duo">
+      {head}
+      <Skeleton className="mx-3.5 h-[132px] rotate-[0.6deg] rounded-[10px]" />
+      <div className="flex gap-3.5 overflow-hidden px-5 pt-[18px]">
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} className="h-[108px] w-[108px] shrink-0 rounded-md" />
+        ))}
+      </div>
+      {head}
+      <div className="mx-4 grid grid-cols-3 gap-3">
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} className="h-[92px] rounded-[3px]" />
+        ))}
+      </div>
+      {head}
+      <div className="mx-5">
+        <Skeleton className="h-10 w-2/3 rounded-[18px]" />
+        <Skeleton className="mt-3 h-12 rounded-full" />
       </div>
     </div>
   );

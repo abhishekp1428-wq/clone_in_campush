@@ -1,6 +1,6 @@
 // Read-only views over Duos: what needs the viewer's attention, which section of
-// Matches a Duo belongs to, what's in progress, where the partner is, and the
-// Duo home's words for how things are going. Nothing here is stored.
+// Matches a Duo belongs to, what's waiting on the viewer, where the partner is,
+// and the Duo home's words for them. Nothing here is stored.
 import { ACTIVITIES, isActivityKind } from "@/config/activities";
 import { ROOMS } from "@/config/rooms";
 import type {
@@ -14,10 +14,8 @@ import type {
   ProfileId,
   Participant,
 } from "@/types";
-import { formatTimeAgo } from "./date";
+import { formatShortDate, formatTimeAgo } from "./date";
 import { partnerMoved } from "./games/moves";
-import { formatDuration, movieById, trackById } from "./media";
-import { positionNow } from "./playback";
 
 export interface DuoAttention {
   /** Matched but never opened. */
@@ -50,6 +48,36 @@ export function pendingInvitation(duo: Duo): DuoInvitation | null {
 /** The invitation the viewer sent last: the one whose outcome they're waiting on. */
 export function latestSentInvitation(duo: Duo): DuoInvitation | null {
   return duo.invitations.find((inv) => inv.from === "me") ?? null;
+}
+
+/** How long a sent invitation's outcome stays on the Duo home (ms). */
+const OUTCOME_VISIBLE_MS = 10 * 60 * 1000;
+
+/**
+ * How the viewer's latest invitation is going, as one line: sent, seen, joined
+ * (with a way in), not now, expired. Null once an outcome is old news.
+ */
+export function sentInvitationLine(
+  invitation: DuoInvitation | null,
+  partnerName: string,
+  now: number,
+): { text: string; joined: boolean } | null {
+  if (!invitation) return null;
+  const waiting = invitation.status === "sent" || invitation.status === "pending";
+  if (!waiting && now - (invitation.respondedAt ?? invitation.createdAt) >= OUTCOME_VISIBLE_MS) return null;
+  const where = ROOMS[invitation.room].title;
+  switch (invitation.status) {
+    case "sent":
+      return { text: `Invitation to ${where} sent`, joined: false };
+    case "pending":
+      return { text: `Waiting for ${partnerName}…`, joined: false };
+    case "accepted":
+      return { text: `${partnerName} joined you in ${where}`, joined: true };
+    case "declined":
+      return { text: `${partnerName} can't right now. Maybe later.`, joined: false };
+    case "expired":
+      return { text: `Your invitation to ${where} expired`, joined: false };
+  }
 }
 
 export function duoAttention(duo: Duo): DuoAttention {
@@ -197,101 +225,6 @@ export function activityStatusLine(duo: Duo, kind: ActivityKind, partnerName: st
 }
 
 /** Something to pick back up on the Duo home ("Continue your Duo"). */
-export interface ResumeItem {
-  key: string;
-  room: DuoRoomId;
-  activity: ActivityKind | null;
-  title: string;
-  detail: string;
-  cta: string;
-  /** The partner answered: this one leads. */
-  urgent: boolean;
-}
-
-/**
- * What's actually in progress, most pressing first: answers ready to reveal,
- * then games part-way through, then a movie or song left mid-way.
- */
-export function resumeItems(
-  duo: Duo,
-  partnerName: string,
-  musicPlaying: boolean,
-): ResumeItem[] {
-  const items: ResumeItem[] = [];
-  for (const run of [...duo.runs].sort((a, b) => b.updatedAt - a.updatedAt)) {
-    const info = ACTIVITIES[run.kind];
-    if (run.status === "readyToReveal") {
-      items.push({
-        key: run.id,
-        room: info.room,
-        activity: run.kind,
-        title: info.title,
-        detail: `${partnerName} answered · ready to reveal`,
-        cta: "Reveal",
-        urgent: true,
-      });
-    } else if (run.status === "inProgress") {
-      items.push({
-        key: run.id,
-        room: info.room,
-        activity: run.kind,
-        title: info.title,
-        detail: progressOf(run) ?? "In progress",
-        cta: "Continue",
-        urgent: false,
-      });
-    } else if (run.status === "waitingForPartner") {
-      items.push({
-        key: run.id,
-        room: info.room,
-        activity: run.kind,
-        title: info.title,
-        detail: `Waiting for ${partnerName}`,
-        cta: "Open",
-        urgent: false,
-      });
-    }
-  }
-  const track = trackById(duo.music.queue.find((item) => item.id === duo.music.currentItemId)?.trackId);
-  if (musicPlaying && track) {
-    items.push({
-      key: "music",
-      room: "music",
-      activity: null,
-      title: "Music Room",
-      detail: `Playing · ${track.title}`,
-      cta: "Return",
-      urgent: false,
-    });
-  } else if (track && positionNow(duo.music.playback, track.durationMs) > 5000) {
-    items.push({
-      key: "music",
-      room: "music",
-      activity: null,
-      title: "Music Room",
-      detail: `${duo.music.queue.length} ${duo.music.queue.length === 1 ? "track" : "tracks"} queued`,
-      cta: "Return",
-      urgent: false,
-    });
-  }
-  const movie = movieById(duo.movie.movieId);
-  const watched = movie ? positionNow(duo.movie.playback, movie.screeningMs) : 0;
-  if (movie && watched > 3000 && watched < movie.screeningMs - 3000) {
-    items.push({
-      key: "movie",
-      room: "movie",
-      activity: null,
-      title: "Movie Room",
-      detail: duo.movie.playback.playing
-        ? `${movie.title} · playing`
-        : `${movie.title} · paused at ${formatDuration(watched)}`,
-      cta: "Return",
-      urgent: false,
-    });
-  }
-  return items.sort((a, b) => Number(b.urgent) - Number(a.urgent));
-}
-
 /** The activity touched most recently. */
 export function lastActivityTitle(duo: Duo): string | null {
   const [latest] = [...duo.runs].sort((a, b) => b.updatedAt - a.updatedAt);
@@ -329,17 +262,36 @@ export function presenceLine(presence: DuoPresence, name: string): string {
   }
 }
 
+/** The masthead's line under the partner's name: "and you, since 19 Nov", or "and you, matched today". */
+export function andYouSince(matchedAt: number, now: number): string {
+  const today = new Date(matchedAt).toDateString() === new Date(now).toDateString();
+  return today ? "and you, matched today" : `and you, since ${formatShortDate(matchedAt)}`;
+}
+
+/**
+ * Whether they're here, as the Duo home's masthead says it beside the photos:
+ * "Kavya's here now" (live, with the mor dot) or a quiet line when they aren't.
+ */
+export function herePresence(presence: DuoPresence, name: string): { line: string; live: boolean } {
+  if (presence.reconnecting) return { line: "Reconnecting…", live: false };
+  switch (presence.state) {
+    case "online":
+      return { line: `${name}'s here now`, live: true };
+    case "in_activity": {
+      if (presence.activity) return { line: `${name}'s in ${ACTIVITIES[presence.activity].title}`, live: true };
+      if (presence.room) return { line: `${name}'s in the ${ROOMS[presence.room].title}`, live: true };
+      return { line: `${name}'s here now`, live: true };
+    }
+    case "away":
+      return { line: `${name} stepped away`, live: false };
+    case "offline":
+      return { line: `${name} isn't here right now`, live: false };
+  }
+}
+
 /** "This or That", "Music Room"…: what a moment came from. */
 export function momentSource(moment: SharedMoment): string {
   return isActivityKind(moment.type) ? ACTIVITIES[moment.type].title : ROOMS[moment.room].title;
-}
-
-/** The Duo home's words for how things are going. Warm, never a score. */
-export function duoMoodLine(duo: Duo): string {
-  const moments = duo.moments.length;
-  if (moments === 0) return "Start with something easy.";
-  if (moments < 3) return "You're getting somewhere.";
-  return "You've got a little history now.";
 }
 
 export interface YourMove {

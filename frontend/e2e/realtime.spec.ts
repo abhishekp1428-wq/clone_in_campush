@@ -17,7 +17,7 @@ import { expect, test } from "./support/test";
 /** The spec's own campus (added by the E2E server), so only its students meet. */
 const CAMPUS = "e2e-realtime.ac.in";
 
-/** The Duo shows where the other person is in a line like "Bob Kapoor is online". */
+/** The Duo home says where the other person is, in a line like "Bob Kapoor's here now". */
 const presence = (page: Page, line: string) => page.getByText(line, { exact: true }).first();
 
 test("two students in one Duo see each other live, and a block ends it at once", async ({
@@ -35,23 +35,23 @@ test("two students in one Duo see each other live, and a block ends it at once",
 
   // Alice opens the Duo first: Bob isn't around.
   await page.goto(`/duo/${duoId}`);
-  await expect(presence(page, "Bob Kapoor is offline")).toBeVisible();
+  await expect(presence(page, "Bob Kapoor isn't here right now")).toBeVisible();
 
   // Bob opens it too: each sees the other arrive, live.
   await bob.goto(`/duo/${duoId}`);
-  await expect(presence(page, "Bob Kapoor is online")).toBeVisible();
-  await expect(presence(bob, "Alice Rao is online")).toBeVisible();
+  await expect(presence(page, "Bob Kapoor's here now")).toBeVisible();
+  await expect(presence(bob, "Alice Rao's here now")).toBeVisible();
 
   // Bob goes into the Games Room: Alice sees where he is.
   await bob.goto(`/duo/${duoId}/room/games`);
-  await expect(presence(page, "Bob Kapoor is in the Games Room")).toBeVisible();
+  await expect(presence(page, "Bob Kapoor's in the Games Room")).toBeVisible();
   await bob.goBack();
-  await expect(presence(page, "Bob Kapoor is online")).toBeVisible();
+  await expect(presence(page, "Bob Kapoor's here now")).toBeVisible();
 
   // Bob closes the app: he's gone.
   const bobContext = bob.context();
   await bob.close();
-  await expect(presence(page, "Bob Kapoor is offline")).toBeVisible();
+  await expect(presence(page, "Bob Kapoor isn't here right now")).toBeVisible();
 
   // Bob blocks Alice (from a new tab): her open Duo ends there and then.
   const again = await bobContext.newPage();

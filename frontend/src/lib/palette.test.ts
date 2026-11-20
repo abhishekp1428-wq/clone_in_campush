@@ -96,12 +96,31 @@ describe("the palette is calibrated to WCAG AA", () => {
     ["ink", "gold"],
     ["ink", "mor"],
     ["ink", "plum"],
+    ["ink", "desk"],
     ["ink", "paper"],
+    // The Duo home's Talk: their last message on a muted bubble, yours as the chat shows it.
+    ["foreground", "muted"],
+    ["background", "foreground"],
   ];
 
   it.each(onTheBoard)("%s on %s", (text, surface) => {
     expect(contrast(board[text] ?? "", board[surface] ?? "")).toBeGreaterThanOrEqual(AA);
   });
+
+  // Inside a Duo the board is a shade warmer (`duo-atmosphere`), and the Duo home
+  // sets its words straight on it: presence, the shared sentence, section heads, links.
+  const duoBoard = /@utility duo-atmosphere \{[^}]*hsl\((\d+ \d+% \d+%)\)/.exec(css)?.[1] ?? "";
+
+  it("reads the Duo's board", () => {
+    expect(duoBoard).not.toBe("");
+  });
+
+  it.each(["foreground", "muted-foreground", "primary-ink", "gold-ink", "success"])(
+    "%s on the Duo's board",
+    (text) => {
+      expect(contrast(board[text] ?? "", duoBoard)).toBeGreaterThanOrEqual(AA);
+    },
+  );
 
   const onPaper: readonly [string, string][] = [
     ["foreground", "background"],

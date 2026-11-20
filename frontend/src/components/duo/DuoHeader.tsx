@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, BellOff, MoreHorizontal } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -16,14 +16,17 @@ interface DuoHeaderProps {
   me: DuoParticipant;
   subtitle: ReactNode;
   muted?: boolean;
-  /** Content has scrolled under the header: go solid and show the small portraits. */
+  /** The masthead has scrolled under the header: go solid and show who this Duo is. */
   scrolled?: boolean;
   onBack: () => void;
   backLabel: string;
   onMore?: () => void;
 }
 
-/** "Aarushi & Shrey · Your Duo": minimal, so the connection below stays the focus. */
+/**
+ * Back and settings over the masthead; once the masthead scrolls away, a solid
+ * bar with the two small photos and "Kavya & you".
+ */
 export function DuoHeader({
   partner,
   me,
@@ -34,9 +37,11 @@ export function DuoHeader({
   backLabel,
   onMore,
 }: DuoHeaderProps) {
+  const reduce = useReducedMotion();
+  const fade = { duration: reduce ? 0 : 0.2 };
   return (
-    // Transparent over the Duo's warm glow at the top; a solid bar once content
-    // scrolls under it. No backdrop blur, which re-renders on every scroll frame.
+    // Transparent over the masthead; a solid bar once content scrolls under it.
+    // No backdrop blur, which re-renders on every scroll frame.
     <header
       className={cn(
         "sticky top-0 z-20 pt-[max(0.75rem,env(safe-area-inset-top))] transition-[background-color,box-shadow] duration-200",
@@ -49,19 +54,19 @@ export function DuoHeader({
           type="button"
           onClick={onBack}
           aria-label={backLabel}
-          className="flex shrink-0 items-center justify-center rounded-full bg-card/80 ring-1 ring-border transition hover:bg-card tap"
+          className="flex shrink-0 items-center justify-center rounded-full ring-1 ring-border transition-colors hover:bg-card tap"
           style={{ width: DUO_BACK_SIZE, height: DUO_BACK_SIZE }}
         >
-          <ArrowLeft className="h-[1.1rem] w-[1.1rem]" />
+          <ArrowLeft className="h-5 w-5" aria-hidden />
         </button>
         <AnimatePresence initial={false}>
           {scrolled && (
             <motion.span
               key="avatars"
-              initial={{ opacity: 0, scale: 0.8 }}
+              initial={{ opacity: 0, scale: reduce ? 1 : 0.8 }}
               animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.8 }}
-              transition={{ duration: 0.2 }}
+              exit={{ opacity: 0, scale: reduce ? 1 : 0.8 }}
+              transition={fade}
             >
               <DuoAvatars
                 partnerPhoto={partner.photo}
@@ -74,25 +79,35 @@ export function DuoHeader({
           )}
         </AnimatePresence>
         <div className="min-w-0 flex-1 text-center">
-          <p className="truncate font-title text-[1.12rem] leading-tight">
-            {partner.name} &amp; {me.name}
-          </p>
-          <p className="flex items-center justify-center gap-1 truncate text-[0.79rem] text-muted-foreground">
-            {muted && <BellOff className="h-3 w-3" aria-label="Muted" />}
-            {subtitle}
-          </p>
+          <AnimatePresence initial={false}>
+            {scrolled && (
+              <motion.div
+                key="title"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={fade}
+              >
+                <p className="truncate font-title text-[1.12rem] leading-tight">{partner.name} &amp; you</p>
+                <p className="flex items-center justify-center gap-1 truncate text-[0.79rem] text-muted-foreground">
+                  {muted && <BellOff className="h-3 w-3" aria-label="Muted" />}
+                  {subtitle}
+                </p>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
         {onMore ? (
           <button
             type="button"
             onClick={onMore}
             aria-label="Duo settings"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition hover:bg-card"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-card"
           >
-            <MoreHorizontal className="h-5 w-5" />
+            <MoreHorizontal className="h-5 w-5" aria-hidden />
           </button>
         ) : (
-          <span className="w-10 shrink-0" aria-hidden />
+          <span className="w-11 shrink-0" aria-hidden />
         )}
       </div>
     </header>

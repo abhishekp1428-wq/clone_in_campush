@@ -7,7 +7,7 @@ import type {
   OurQuestionsRun,
   StonePaperScissorsRun,
 } from "@/types";
-import { yourMoves } from "./duo";
+import { andYouSince, sentInvitationLine, yourMoves } from "./duo";
 
 const NOW = 10 * 60_000;
 const base = { startedBy: "me", startedAt: 1, updatedAt: 1, completedAt: null, version: 1, moment: null } as const;
@@ -93,5 +93,36 @@ describe("yourMoves", () => {
   it("skips runs that are not in progress", () => {
     const d = duo([spsRun("a", { status: "waitingForPartner", partnerThrew: true }), spsRun("b", { status: "completed" })]);
     expect(yourMoves(d, "Kavya", NOW)).toEqual([]);
+  });
+});
+
+describe("sentInvitationLine", () => {
+  const mine = (over: Partial<DuoInvitation> = {}) => invite({ from: "me", room: "music", activity: null, ...over });
+  it("is nothing without an invitation", () => {
+    expect(sentInvitationLine(null, "Kavya", NOW)).toBeNull();
+  });
+  it("says it's sent, then that it's waiting on them once they've seen it", () => {
+    expect(sentInvitationLine(mine({ status: "sent" }), "Kavya", NOW)).toEqual({ text: "Invitation to Music Room sent", joined: false });
+    expect(sentInvitationLine(mine({ status: "pending" }), "Kavya", NOW)).toEqual({ text: "Waiting for Kavya…", joined: false });
+  });
+  it("says they joined, with a way in", () => {
+    expect(sentInvitationLine(mine({ status: "accepted", respondedAt: NOW - 60_000 }), "Kavya", NOW)).toEqual({
+      text: "Kavya joined you in Music Room",
+      joined: true,
+    });
+  });
+  it("lets an outcome go once it's old news, but never a wait", () => {
+    expect(sentInvitationLine(mine({ status: "declined", respondedAt: NOW - 11 * 60_000 }), "Kavya", NOW)).toBeNull();
+    expect(sentInvitationLine(mine({ status: "pending", createdAt: NOW - 60 * 60_000 }), "Kavya", NOW)?.text).toBe(
+      "Waiting for Kavya…",
+    );
+  });
+});
+
+describe("andYouSince", () => {
+  it("says matched today on the day, and the date after", () => {
+    const day = Date.parse("2026-11-19T12:00:00");
+    expect(andYouSince(day, day + 60_000)).toBe("and you, matched today");
+    expect(andYouSince(day, day + 26 * 60 * 60_000)).toMatch(/^and you, since (19 Nov|Nov 19)$/);
   });
 });
