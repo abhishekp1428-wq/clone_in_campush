@@ -297,6 +297,20 @@ export function lastActivityTitle(duo: Duo): string | null {
 }
 
 /** Not heard from the server (yet): offline. */
+/** Presence from a server event; a game this app doesn't know reads as none. */
+export function presenceFromEvent(event: {
+  state: DuoPresence["state"];
+  room: DuoPresence["room"];
+  activity?: string | null;
+}): DuoPresence {
+  const activity = event.activity ?? undefined;
+  return {
+    state: event.state,
+    room: event.room,
+    activity: isActivityKind(activity) ? activity : null,
+  };
+}
+
 export const UNKNOWN_PRESENCE: DuoPresence = { state: "offline", room: null, activity: null };
 
 export function presenceLine(presence: DuoPresence, name: string): string {

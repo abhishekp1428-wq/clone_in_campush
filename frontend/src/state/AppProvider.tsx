@@ -8,7 +8,7 @@ import {
 } from "react";
 import { DEFAULT_PREFERENCES } from "@/config/discovery";
 import { whenIdle } from "@/lib/idle";
-import { UNKNOWN_PRESENCE } from "@/lib/duo";
+import { presenceFromEvent, UNKNOWN_PRESENCE } from "@/lib/duo";
 import { userProfileFrom } from "@/lib/onboarding";
 import {
   activityService,
@@ -1539,11 +1539,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           case "presence:update":
             setPresence((current) => ({
               ...current,
-              [event.duoId]: {
-                state: event.state,
-                room: event.room,
-                activity: event.activity ?? null,
-              },
+              [event.duoId]: presenceFromEvent(event),
             }));
             return;
           case "session:revoked":

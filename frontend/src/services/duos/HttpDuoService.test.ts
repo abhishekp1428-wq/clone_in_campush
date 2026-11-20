@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { publicProfile } from "@/test/fixtures";
 import { jsonResponse, problemResponse, sentBody, stubApi } from "@/test/http";
-import { HttpDuoService } from "./HttpDuoService";
+import { HttpDuoService, toGames } from "./HttpDuoService";
 
 const DUO = "0b7c2d1e-9f8a-4c6b-8d5e-3a2b1c0d9e8f";
 const MEMBER = { lastSeenAt: "2026-09-26T10:00:00Z", momentsSeenAt: null, muted: false };
@@ -51,6 +51,15 @@ describe("HttpDuoService", () => {
       },
       book_cricket: { played: 1, last: null },
     });
+  });
+
+  it("skips a game kind this app doesn't know", () => {
+    expect(
+      toGames({
+        book_cricket: { played: 2, last: null },
+        chess_by_post: { played: 9, last: null },
+      }),
+    ).toEqual({ book_cricket: { played: 2, last: null } });
   });
 
   it("reads a Duo with no games played as having none", async () => {

@@ -12,7 +12,7 @@ export const GAME_GROUPS: readonly GameGroup[] = [
   {
     id: "know",
     title: "Get to know each other",
-    kinds: ["this_or_that", "would_you_rather", "who_more_likely", "never_have_i_ever", "guess_me", "two_truths"],
+    kinds: ["this_or_that", "would_you_rather", "who_more_likely", "never_have_i_ever", "guess_me", "two_truths", "campus_bingo"],
   },
   {
     id: "play",
