@@ -40,6 +40,7 @@ from typing import Annotated, Any, Literal
 from pydantic import Field, TypeAdapter
 
 from app.core.schemas import ApiModel
+from app.db.enums import ActivityKind
 
 MAX_FRAME_BYTES = 4096
 RATE_WINDOW_SECONDS = 10.0
@@ -90,6 +91,7 @@ class RoomEnter(ApiModel):
     type: Literal["room:enter"]
     duo_id: uuid.UUID
     room: RoomId
+    activity: ActivityKind | None = None
 
 
 class RoomLeave(ApiModel):

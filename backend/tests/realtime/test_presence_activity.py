@@ -1,0 +1,57 @@
+"""Presence says which game the other member is in."""
+
+from __future__ import annotations
+
+from tests.auth.conftest import AuthHarness
+from tests.duos.conftest import matched_pair
+from tests.realtime.conftest import ready, subscribed
+
+
+async def test_room_enter_with_activity_reaches_partner(auth: AuthHarness) -> None:
+    await subscribed(auth.app)
+    pair = await matched_pair(auth)
+    async with ready(auth.app, pair.b.student.cookies) as bob:
+        await bob.send(type="duo:join", duoId=pair.duo_id)
+        await bob.next("duo:joined")
+        await bob.presence(pair.duo_id)
+        async with ready(auth.app, pair.a.student.cookies) as alice:
+            assert (await bob.presence(pair.duo_id))["state"] == "online"
+            await alice.send(type="duo:join", duoId=pair.duo_id)
+            await alice.next("duo:joined")
+
+            await alice.send(
+                type="room:enter", duoId=pair.duo_id, room="games", activity="book_cricket"
+            )
+            update = await bob.presence(pair.duo_id)
+            assert (update["state"], update["room"]) == ("in_activity", "games")
+            assert update["activity"] == "book_cricket"
+
+            # Entering a room without a game clears it.
+            await alice.send(type="room:enter", duoId=pair.duo_id, room="games")
+            assert (await bob.presence(pair.duo_id))["activity"] is None
+
+            await alice.send(
+                type="room:enter", duoId=pair.duo_id, room="games", activity="book_cricket"
+            )
+            assert (await bob.presence(pair.duo_id))["activity"] == "book_cricket"
+            await alice.send(type="room:leave", duoId=pair.duo_id, room="games")
+            left = await bob.presence(pair.duo_id)
+            assert (left["state"], left["activity"]) == ("online", None)
+
+            await alice.send(
+                type="room:enter", duoId=pair.duo_id, room="games", activity="book_cricket"
+            )
+            await bob.presence(pair.duo_id)
+            await alice.send(type="duo:leave", duoId=pair.duo_id)
+            assert (await bob.presence(pair.duo_id))["activity"] is None
+        assert (await bob.presence(pair.duo_id))["activity"] is None
+
+
+async def test_unknown_activity_is_a_protocol_violation(auth: AuthHarness) -> None:
+    await subscribed(auth.app)
+    pair = await matched_pair(auth)
+    async with ready(auth.app, pair.a.student.cookies) as alice:
+        await alice.send(type="duo:join", duoId=pair.duo_id)
+        await alice.next("duo:joined")
+        await alice.send(type="room:enter", duoId=pair.duo_id, room="games", activity="nope")
+        assert await alice.closed() == 1008

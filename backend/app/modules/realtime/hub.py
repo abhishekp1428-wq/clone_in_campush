@@ -96,6 +96,7 @@ class Connection:
     )
     duos: set[uuid.UUID] = field(default_factory=set)
     room: tuple[uuid.UUID, str] | None = None
+    activity: str | None = None
     visible: bool = True
     close_code: int | None = None
     closing: asyncio.Event = field(default_factory=asyncio.Event)
@@ -125,6 +126,7 @@ class Connection:
         self.duos.discard(duo_id)
         if self.room and self.room[0] == duo_id:
             self.room = None
+            self.activity = None
         return True
 
 

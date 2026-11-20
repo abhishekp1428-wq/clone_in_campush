@@ -39,7 +39,7 @@ from sqlalchemy import or_, select
 
 from app.core.errors import AppError
 from app.core.logging import get_logger
-from app.db.enums import MatchStatus, MediaKind
+from app.db.enums import ActivityKind, MatchStatus, MediaKind
 from app.db.models import Match
 from app.modules.auth.sessions import refresh_session, resolve_session, session_is_live
 from app.modules.colleges.service import membership_of
@@ -284,7 +284,7 @@ class _Session:
                 await self._store_presence()
                 await self._announce([command.duo_id])
         elif isinstance(command, RoomEnter):
-            await self._enter(command.duo_id, command.room)
+            await self._enter(command.duo_id, command.room, command.activity)
         elif isinstance(command, Typing):
             await self._typing(command.duo_id)
         elif isinstance(command, TypingStopped):
@@ -295,6 +295,7 @@ class _Session:
             await self._media(command)
         elif isinstance(command, RoomLeave) and conn.room == (command.duo_id, command.room):
             conn.room = None
+            conn.activity = None
             await self._store_presence()
             await self._announce([command.duo_id])
 
@@ -320,10 +321,18 @@ class _Session:
         self.connection.send(event("duo:joined", duoId=str(duo_id), version=version))
         now = await self.presence.of(partner, duo_id)
         self.connection.send(
-            event("presence:update", duoId=str(duo_id), state=now.state, room=now.room)
+            event(
+                "presence:update",
+                duoId=str(duo_id),
+                state=now.state,
+                room=now.room,
+                activity=now.activity,
+            )
         )
 
-    async def _enter(self, duo_id: uuid.UUID, room: str) -> None:
+    async def _enter(
+        self, duo_id: uuid.UUID, room: str, activity: ActivityKind | None = None
+    ) -> None:
         conn = self.connection
         if duo_id not in conn.duos:
             conn.send(
@@ -334,6 +343,7 @@ class _Session:
             return
         before = conn.room
         conn.room = (duo_id, room)
+        conn.activity = activity.value if activity else None
         await self._store_presence()
         affected = [duo_id]
         if before is not None and before[0] != duo_id:
@@ -430,6 +440,7 @@ class _Session:
                 visible=conn.visible,
                 duo_id=conn.room[0] if conn.room else None,
                 room=conn.room[1] if conn.room else None,
+                activity=conn.activity if conn.room else None,
             ),
         )
 
@@ -454,7 +465,13 @@ class _Session:
                 await to_duo(
                     self.redis,
                     duo_id,
-                    event("presence:update", duoId=str(duo_id), state=now.state, room=now.room),
+                    event(
+                        "presence:update",
+                        duoId=str(duo_id),
+                        state=now.state,
+                        room=now.room,
+                        activity=now.activity,
+                    ),
                     except_user=user_id,
                 )
             except Exception:  # presence is best effort; the app shows "offline"

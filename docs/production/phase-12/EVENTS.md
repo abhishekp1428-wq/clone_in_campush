@@ -13,8 +13,8 @@ time (ISO 8601) when the thing happened.
 | `visibility` | `visible` (bool) | the connection | stores it in presence, then sends the student's presence to the other member of each of their Duos |
 | `duo:join` | `duoId` | a member, the Duo open, the two able to interact (the same check as `GET /v1/duos/{id}`) | adds the connection to the Duo's room, answers `duo:joined` (with the Duo's `version`), then the other member's `presence:update` now. Otherwise `error` (`duo_not_found` or `duo_ended`) |
 | `duo:leave` | `duoId` | — | leaves the Duo's room; if the student was in one of its rooms, their presence there ends |
-| `room:enter` | `duoId`, `room` (`music`, `movie`, `games`, `questions`, `hangout`, `campus`, `moments`) | the Duo joined on this connection, and the Duo check again | presence becomes `in_activity` in that room, and is sent to the other member |
-| `room:leave` | `duoId`, `room` | — | presence goes back to `online` (or `away`) |
+| `room:enter` | `duoId`, `room` (`music`, `movie`, `games`, `questions`, `hangout`, `campus`, `moments`), optional `activity` (an activity kind, e.g. `book_cricket`; anything else closes the connection with 1008) | the Duo joined on this connection, and the Duo check again | presence becomes `in_activity` in that room, with the `activity` if given (entering a room without one clears it), and is sent to the other member |
+| `room:leave` | `duoId`, `room` | — | the activity is cleared and presence goes back to `online` (or `away`) |
 | `typing` (Phase 13) | `duoId` | the Duo joined, and the Duo check | passes `typing` on to the other member, at most every 3 s; nothing is stored |
 | `media:command` (Phase 15) | `duoId`, `media` (`music`, `movie`), `action` (`play`, `pause`, `seek`, `select`, `next`, `clear`), `positionMs`, `itemId`, `fromItemId` | the Duo joined, and the Duo check | applies it like `POST /v1/duos/{id}/media/{media}/commands`; both members then hear `media:state`. A refused command gets `error` (e.g. `nothing_to_play`) on this connection only |
 
@@ -29,7 +29,7 @@ unknown `type` or a missing field (1008), a binary frame (1003), more than
 | `ready` | — | the connection | accepted and registered. After a reconnect, the app re-reads its matches and the open Duo from REST | none |
 | `pong` | — | the connection | a `ping` | none |
 | `duo:joined` | `duoId`, `version` | the connection | a `duo:join` that was allowed | none |
-| `presence:update` | `duoId`, `state` (`online`, `in_activity`, `away`, `offline`), `room` | every connection of the *other* member that joined the Duo (never the student it's about) | that student connects or disconnects, changes visibility, or enters or leaves a room; also once, to the joiner, on `duo:join` | Valkey keys with a 60 s TTL; never in the database |
+| `presence:update` | `duoId`, `state` (`online`, `in_activity`, `away`, `offline`), `room`, `activity` (the kind of game the student is in, or null; always null outside a room) | every connection of the *other* member that joined the Duo (never the student it's about) | that student connects or disconnects, changes visibility, or enters or leaves a room; also once, to the joiner, on `duo:join` | Valkey keys with a 60 s TTL; never in the database |
 | `match:new` | `duoId` | every connection of both members | a like-back made the match (the outbox event `match.created`) | the match (database) |
 | `duo:ended` | `duoId` (never why) | every connection of both members; they also leave the Duo's room | unmatch, block or ban (the outbox event `duo.ended`) | the match's status (database) |
 | `session:revoked` | — | the connections of that session (a logout) or that student (a suspension or ban); they then close with 4401 | the outbox events `session.revoked` and `account.restricted`, or the 60 s re-check | the session (database) |

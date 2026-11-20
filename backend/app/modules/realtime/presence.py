@@ -42,12 +42,14 @@ class ConnectionPresence:
     visible: bool
     duo_id: uuid.UUID | None = None
     room: str | None = None
+    activity: str | None = None
 
 
 @dataclass(frozen=True)
 class Presence:
     state: PresenceState
     room: str | None = None
+    activity: str | None = None
 
 
 OFFLINE = Presence(state="offline")
@@ -71,6 +73,7 @@ class PresenceStore:
                 "visible": state.visible,
                 "duo": str(state.duo_id) if state.duo_id else None,
                 "room": state.room,
+                "activity": state.activity,
             }
         )
         try:
@@ -112,7 +115,11 @@ class PresenceStore:
             return OFFLINE
         for state in states:
             if state.get("duo") == str(duo_id) and state.get("room") and state.get("visible"):
-                return Presence(state="in_activity", room=str(state["room"]))
+                return Presence(
+                    state="in_activity",
+                    room=str(state["room"]),
+                    activity=state.get("activity"),
+                )
         if any(state.get("visible") for state in states):
             return Presence(state="online")
         return Presence(state="away")
