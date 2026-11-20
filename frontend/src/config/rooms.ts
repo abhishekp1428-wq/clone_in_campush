@@ -19,7 +19,8 @@ export interface DuoRoomInfo {
   activities: readonly ActivityKind[];
   /**
    * Offered from the start. The others appear once a Duo has done something
-   * together, so a new Duo isn't handed seven rooms at once.
+   * together, so a new Duo isn't handed seven rooms at once. Movie is open from
+   * day one; the first hangout stays gated until the Duo has warmed up.
    */
   starter: boolean;
 }
@@ -41,7 +42,7 @@ export const ROOMS: Readonly<Record<DuoRoomId, DuoRoomInfo>> = {
     headline: "Watch something together.",
     description: "Pick a film together, then watch side by side.",
     activities: ["movie_pick"],
-    starter: false,
+    starter: true,
   },
   games: {
     id: "games",

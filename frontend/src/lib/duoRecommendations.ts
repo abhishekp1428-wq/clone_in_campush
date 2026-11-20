@@ -3,8 +3,9 @@
 // suggestion (it moves on as you do things, and rotates by day once you've
 // tried everything). Reasons are sentences; there is never a score.
 import { ACTIVITIES } from "@/config/activities";
+import { GAME_GROUPS } from "@/config/games";
 import { ROOM_ORDER, ROOMS } from "@/config/rooms";
-import type { ActivityKind, Duo, DuoRoomId } from "@/types";
+import type { ActivityKind, Duo, DuoPresence, DuoRoomId } from "@/types";
 import { stableHash } from "./hash";
 import { asClause, getSharedContext, type ContextTraits } from "./sharedContext";
 
@@ -132,15 +133,70 @@ export function getRecommendedDuoExperience(
   return experience(room, "Try something different.");
 }
 
+/** Whether Plan a hangout is open: a completed run, or a visit to a non-starter room. */
+export function hangoutOpen(duo: Duo): boolean {
+  return (
+    duo.runs.some((run) => run.status === "completed") ||
+    ROOM_ORDER.some((room) => !ROOMS[room].starter && duo.roomVisits[room] !== undefined)
+  );
+}
+
 /**
  * The rooms to show on the Duo home. A new Duo sees the easiest three first
  * (Questions, Games, Music); the rest appear once you've done something
  * together. Everything stays reachable from "See all experiences".
  */
 export function visibleRooms(duo: Duo): { rooms: DuoRoomId[]; hidden: number } {
-  const warmedUp =
-    duo.runs.some((run) => run.status === "completed") ||
-    ROOM_ORDER.some((room) => !ROOMS[room].starter && duo.roomVisits[room] !== undefined);
-  const rooms = warmedUp ? [...ROOM_ORDER] : ROOM_ORDER.filter((room) => ROOMS[room].starter);
+  const rooms = hangoutOpen(duo) ? [...ROOM_ORDER] : ROOM_ORDER.filter((room) => ROOMS[room].starter);
   return { rooms, hidden: ROOM_ORDER.length - rooms.length };
+}
+
+const candidateGames = (): ActivityKind[] =>
+  GAME_GROUPS.flatMap((group) => group.kinds).filter((kind) => ACTIVITIES[kind].available);
+
+const isLiveCapable = (kind: ActivityKind) =>
+  ACTIVITIES[kind].plays === "live" || ACTIVITIES[kind].plays === "both";
+
+const hasPlayed = (duo: Duo, kind: ActivityKind) =>
+  (duo.games[kind]?.played ?? 0) > 0 ||
+  duo.runs.some((run) => run.kind === kind && run.status === "completed");
+
+/**
+ * The game to suggest tonight, and why in a plain sentence. A new Duo starts
+ * with This or That; with the partner around, a live game you haven't played;
+ * otherwise an unplayed game that rotates by day.
+ */
+export function tonightsGame(
+  viewer: ContextTraits | null,
+  partner: ContextTraits,
+  duo: Duo,
+  presence: DuoPresence,
+  now: number,
+  partnerName = "Your match",
+): { kind: ActivityKind; reason: string } {
+  const games = candidateGames();
+  const unplayed = games.filter((kind) => !hasPlayed(duo, kind));
+  const day = Math.floor(now / DAY_MS) + stableHash(duo.id);
+
+  if (unplayed.length === games.length && !duo.runs.some((run) => run.status === "completed")) {
+    const shared = getSharedContext(viewer, partner).signals[0];
+    return {
+      kind: "this_or_that",
+      reason: roomReasons(viewer, partner).games ?? shared?.sentence ?? "An easy way to start.",
+    };
+  }
+
+  const together = presence.state === "online" || presence.state === "in_activity";
+  if (together) {
+    const live = unplayed.filter(isLiveCapable);
+    const [first] = live;
+    if (first) {
+      const inIt = presence.activity && live.includes(presence.activity) ? presence.activity : first;
+      return { kind: inIt, reason: `${partnerName}'s here, and you haven't played this yet.` };
+    }
+  }
+
+  const fresh = unplayed[day % Math.max(unplayed.length, 1)];
+  if (fresh) return { kind: fresh, reason: "You haven't played this one yet." };
+  return { kind: games[day % games.length] ?? "this_or_that", reason: "Time for another round." };
 }

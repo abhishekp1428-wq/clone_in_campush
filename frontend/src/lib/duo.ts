@@ -14,6 +14,8 @@ import type {
   ProfileId,
   Participant,
 } from "@/types";
+import { formatTimeAgo } from "./date";
+import { partnerMoved } from "./games/catalogue";
 import { formatDuration, movieById, trackById } from "./media";
 import { positionNow } from "./playback";
 
@@ -338,4 +340,67 @@ export function duoMoodLine(duo: Duo): string {
   if (moments === 0) return "Start with something easy.";
   if (moments < 3) return "You're getting somewhere.";
   return "You've got a little history now.";
+}
+
+export interface YourMove {
+  kind: "invitation" | "turn" | "owed" | "resume";
+  title: string;
+  detail: string;
+  room: DuoRoomId;
+  activity: ActivityKind | null;
+  invitationId?: string;
+}
+
+/** Sealed games (each answers apart, then reveals) read as "owed", the rest as a turn. */
+const SEALED_KINDS: ReadonlySet<ActivityKind> = new Set([
+  "our_questions",
+  "campus_memory",
+  "first_hangout",
+  "campus_bingo",
+  "song_swap",
+]);
+
+const MAX_MOVES = 3;
+
+/**
+ * What's waiting on the viewer, most pressing first: an invitation, then games
+ * the other person has moved in, then the viewer's own games part-way through.
+ */
+export function yourMoves(duo: Duo, partnerName: string, now: number): YourMove[] {
+  const moves: YourMove[] = [];
+  const invitation = pendingInvitation(duo);
+  if (invitation) {
+    const what = invitation.activity ? ACTIVITIES[invitation.activity].title : ROOMS[invitation.room].title;
+    const ago = formatTimeAgo(invitation.createdAt, now);
+    moves.push({
+      kind: "invitation",
+      title: `${partnerName} invited you to ${what}.`,
+      detail: `${ago === "Just now" ? ago : `${ago} ago`} · waiting in the game`,
+      room: invitation.room,
+      activity: invitation.activity,
+      invitationId: invitation.id,
+    });
+  }
+  const open = [...duo.runs]
+    .filter((run) => run.status === "inProgress")
+    .sort((a, b) => b.updatedAt - a.updatedAt);
+  for (const run of open.filter(partnerMoved)) {
+    const info = ACTIVITIES[run.kind];
+    moves.push(
+      SEALED_KINDS.has(run.kind)
+        ? {
+            kind: "owed",
+            title: `${partnerName} answered tonight's question`,
+            detail: "Answer to see theirs",
+            room: info.room,
+            activity: run.kind,
+          }
+        : { kind: "turn", title: `Your turn in ${info.title}`, detail: "", room: info.room, activity: run.kind },
+    );
+  }
+  for (const run of open.filter((candidate) => !partnerMoved(candidate))) {
+    const info = ACTIVITIES[run.kind];
+    moves.push({ kind: "resume", title: `${info.title} · in progress`, detail: "", room: info.room, activity: run.kind });
+  }
+  return moves.slice(0, MAX_MOVES);
 }

@@ -31,7 +31,7 @@ export function gameCatalogue(
 }
 
 /** Whether the other person has moved on this run, so the viewer is the one to go. */
-function partnerMoved(run: DuoActivityRun): boolean {
+export function partnerMoved(run: DuoActivityRun): boolean {
   switch (run.kind) {
     case "this_or_that":
     case "would_you_rather":
