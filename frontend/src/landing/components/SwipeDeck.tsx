@@ -161,7 +161,7 @@ function Mutual({
         <a
           href="#duo"
           onClick={seeDuo}
-          className="inline-flex min-h-11 items-center rounded-full bg-ink px-5 text-[1rem] font-semibold text-paper outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-primary"
+          className="inline-flex min-h-11 items-center rounded-full bg-ink px-5 text-[1rem] font-semibold text-paper outline-hidden focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-primary"
         >
           See the Duo
         </a>
@@ -231,7 +231,7 @@ export function SwipeDeck({ className }: { className?: string }) {
   const busy = throwing !== null || mutual !== null || !profile;
 
   return (
-    <div className={cn("relative mx-auto w-full max-w-[21.5rem]", className)}>
+    <div className={cn("relative mx-auto w-full max-w-86", className)}>
       <div className="relative">
         <Tape />
         <div className="relative aspect-[4/5.35] w-full">
@@ -264,11 +264,11 @@ export function SwipeDeck({ className }: { className?: string }) {
           aria-label="Pass on this sample card"
           disabled={busy}
           onClick={() => setThrowing("pass")}
-          className="flex h-14 w-14 items-center justify-center rounded-full bg-ink text-paper outline-none transition-transform active:scale-95 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-primary"
+          className="flex h-14 w-14 items-center justify-center rounded-full bg-ink text-paper outline-hidden transition-transform active:scale-95 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-primary"
         >
           <X className="h-6 w-6" aria-hidden />
         </button>
-        <p className="w-[7.5rem] text-center text-[0.95rem] font-semibold leading-tight text-ink">
+        <p className="w-30 text-center text-[0.95rem] font-semibold leading-tight text-ink">
           Swipe it. It's only a sample.
         </p>
         <button
@@ -276,7 +276,7 @@ export function SwipeDeck({ className }: { className?: string }) {
           aria-label="Like this sample card"
           disabled={busy}
           onClick={() => setThrowing("like")}
-          className="flex h-14 w-14 items-center justify-center rounded-full bg-paper text-primary outline-none transition-transform active:scale-95 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-primary"
+          className="flex h-14 w-14 items-center justify-center rounded-full bg-paper text-primary outline-hidden transition-transform active:scale-95 disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-primary"
         >
           <Heart className="h-6 w-6 fill-current" aria-hidden />
         </button>

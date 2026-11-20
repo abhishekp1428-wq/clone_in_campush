@@ -59,19 +59,19 @@ export function LikesYouRail({ profiles, hidden, onOpen, onSeeAll }: LikesYouRai
               type="button"
               onClick={() => onOpen(profile)}
               aria-label={`${profile.name}, ${profile.age}, likes you. View profile`}
-              className="group relative block h-[7.25rem] w-[5.5rem] overflow-hidden rounded-[1.1rem] card-shadow ring-1 ring-black/5 tap"
+              className="group relative block h-29 w-22 overflow-hidden rounded-[1.1rem] card-shadow ring-1 ring-black/5 tap"
             >
               <Photo src={profile.photos[0]} alt="" frameClassName="h-full w-full" />
-              <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent px-2 pb-1.5 pt-6 text-left text-white">
+              <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-black/75 via-black/30 to-transparent px-2 pb-1.5 pt-6 text-left text-white">
                 <span className="block truncate text-[0.85rem] font-semibold leading-tight">
                   {profile.name}, {profile.age}
                 </span>
               </span>
-              <span className="absolute left-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
+              <span className="absolute left-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs">
                 <Heart className="h-2.5 w-2.5 fill-current" aria-hidden />
               </span>
               {profile.verified && (
-                <span className="absolute right-1.5 top-1.5 rounded-full bg-white p-px shadow-sm">
+                <span className="absolute right-1.5 top-1.5 rounded-full bg-white p-px shadow-xs">
                   <Verified size={12} decorative />
                 </span>
               )}
@@ -95,7 +95,7 @@ export function LikesYouRail({ profiles, hidden, onOpen, onSeeAll }: LikesYouRai
                     ? `${hidden} more ${hidden === 1 ? "person likes" : "people like"} you. See the plans that show who`
                     : "Someone else likes you. See the plans that show who"
                 }
-                className="relative flex h-[7.25rem] w-[5.5rem] flex-col items-center justify-center overflow-hidden rounded-[1.1rem] bg-gradient-to-br from-primary/30 via-primary/12 to-muted ring-1 ring-black/5 tap"
+                className="relative flex h-29 w-22 flex-col items-center justify-center overflow-hidden rounded-[1.1rem] bg-linear-to-br from-primary/30 via-primary/12 to-muted ring-1 ring-black/5 tap"
               >
                 {/* A soft, featureless shape where a face would be. */}
                 <span aria-hidden className="absolute left-1/2 top-[22%] h-11 w-11 -translate-x-1/2 rounded-full bg-foreground/15 blur-md" />

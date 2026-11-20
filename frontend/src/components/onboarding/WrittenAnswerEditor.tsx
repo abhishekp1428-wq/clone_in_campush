@@ -107,7 +107,7 @@ export function WrittenAnswerEditor({
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${errorId} ${counterId}` : counterId}
         enterKeyHint="done"
-        className="mt-2.5 w-full resize-none bg-transparent text-base leading-relaxed outline-none placeholder:text-muted-foreground/70"
+        className="mt-2.5 w-full resize-none bg-transparent text-base leading-relaxed outline-hidden placeholder:text-muted-foreground/70"
       />
       {error && (
         <p id={errorId} role="alert" className="mt-1 text-xs font-medium text-destructive">

@@ -222,7 +222,7 @@ export default function EditProfile() {
 
   return (
     <div className="min-h-app bg-background">
-      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-background/[0.97] px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
+      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-background/97 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
         <button
           type="button"
           onClick={() => navigate(ROUTES.profile)}
@@ -272,7 +272,7 @@ export default function EditProfile() {
           onChange={(e) => set({ bio: e.target.value.slice(0, BIO_LIMIT) })}
           rows={4}
           aria-label="Bio"
-          className="mt-2 w-full resize-none field-paper rounded-[0.9rem] border border-transparent px-4 py-3 text-base outline-none focus:border-foreground"
+          className="mt-2 w-full resize-none field-paper rounded-[0.9rem] border border-transparent px-4 py-3 text-base outline-hidden focus:border-foreground"
         />
         <div className="mt-1 text-right text-xs text-muted-foreground">
           {form.bio.length}/{BIO_LIMIT}
@@ -287,7 +287,7 @@ export default function EditProfile() {
               value={form.name}
               onChange={(e) => set({ name: sanitizeDisplayName(e.target.value) })}
               aria-label="Your name"
-              className="mt-2 w-full field-paper rounded-[0.9rem] border border-transparent px-4 py-3 text-base outline-none focus:border-foreground"
+              className="mt-2 w-full field-paper rounded-[0.9rem] border border-transparent px-4 py-3 text-base outline-hidden focus:border-foreground"
             />
           </div>
           <div>
@@ -371,7 +371,7 @@ export default function EditProfile() {
               onChange={(e) => set({ city: sanitizeCity(e.target.value) })}
               aria-label="City"
               autoComplete="address-level2"
-              className="mt-2 w-full field-paper rounded-[0.9rem] border border-transparent px-4 py-3 text-base outline-none focus:border-foreground"
+              className="mt-2 w-full field-paper rounded-[0.9rem] border border-transparent px-4 py-3 text-base outline-hidden focus:border-foreground"
             />
             <div className="mt-2 flex flex-wrap gap-2">
               {NEARBY_CITIES.map((city) => (
@@ -467,7 +467,7 @@ export default function EditProfile() {
                     updatePrompt(i, { q: e.target.value === WRITE_OWN ? "" : e.target.value })
                   }
                   aria-label="Prompt question"
-                  className="min-h-11 w-full bg-transparent text-base font-medium outline-none"
+                  className="min-h-11 w-full bg-transparent text-base font-medium outline-hidden"
                 >
                   {PROMPT_BANK.map((question) => (
                     <option key={question} value={question}>
@@ -486,7 +486,7 @@ export default function EditProfile() {
                     }
                     placeholder={CUSTOM_ANSWER_COPY.prompt.placeholder}
                     aria-label={CUSTOM_ANSWER_COPY.prompt.fieldLabel}
-                    className="min-w-0 flex-1 bg-transparent text-base font-medium outline-none placeholder:text-muted-foreground/70"
+                    className="min-w-0 flex-1 bg-transparent text-base font-medium outline-hidden placeholder:text-muted-foreground/70"
                   />
                   <button
                     type="button"
@@ -502,7 +502,7 @@ export default function EditProfile() {
                 onChange={(e) => updatePrompt(i, { a: e.target.value })}
                 rows={2}
                 aria-label="Prompt answer"
-                className="mt-2 w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-base outline-none focus:border-foreground"
+                className="mt-2 w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-base outline-hidden focus:border-foreground"
               />
               <button
                 type="button"

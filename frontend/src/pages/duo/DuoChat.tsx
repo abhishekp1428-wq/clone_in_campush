@@ -453,7 +453,7 @@ export default function DuoChat() {
           aria-label={`Message ${partner.name}`}
           maxLength={charLimit}
           enterKeyHint="send"
-          className="field-paper min-h-11 min-w-0 flex-1 rounded-full px-4 text-base font-medium outline-none ring-0 ring-border transition focus:ring-foreground/30"
+          className="field-paper min-h-11 min-w-0 flex-1 rounded-full px-4 text-base font-medium outline-hidden ring-0 ring-border transition focus:ring-foreground/30"
         />
         <button
           type="button"
@@ -561,7 +561,7 @@ function MessageBubble({
               : `React to “${message.text}”`
         }
         className={cn(
-          "max-w-[78%] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-left text-[0.93rem] leading-relaxed transition-[box-shadow]",
+          "max-w-[78%] whitespace-pre-wrap wrap-break-word rounded-2xl px-3.5 py-2.5 text-left text-[0.93rem] leading-relaxed transition-shadow",
           mine ? "rounded-br-md bg-foreground text-background" : "rounded-bl-md bg-card ring-1 ring-border",
           failed && "opacity-60",
           pickerOpen && "ring-2 ring-primary/40",
@@ -600,7 +600,7 @@ function MessageBubble({
               initial={{ scale: 0.4, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               transition={SPRING.snap}
-              className="rounded-full bg-card px-1.5 py-0.5 text-[0.77rem] shadow-sm ring-1 ring-border"
+              className="rounded-full bg-card px-1.5 py-0.5 text-[0.77rem] shadow-xs ring-1 ring-border"
             >
               {reaction.emoji}
             </motion.span>

@@ -51,7 +51,7 @@ export function TearStub({ title, line, tone, torn, duration = 0.5, className }:
   );
 
   return (
-    <span className={cn("relative block w-full max-w-[17rem]", className)}>
+    <span className={cn("relative block w-full max-w-68", className)}>
       {/* Holds the height, and is what a screen reader hears. */}
       <span className="invisible block">
         <Stub title={title} line={line} tone={tone} className="max-w-none" />

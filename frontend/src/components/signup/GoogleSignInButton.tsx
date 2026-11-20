@@ -36,7 +36,7 @@ export function GoogleSignInButton({ clientId, onCredential }: GoogleSignInButto
     const width = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, measured));
     renderGoogleButton(host, clientId, handleCredential, {
       type: "standard",
-      theme: "outline",
+      theme: "outline-solid",
       size: "large",
       text: "continue_with",
       shape: "pill",

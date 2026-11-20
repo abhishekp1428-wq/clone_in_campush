@@ -12,7 +12,7 @@ interface DobFieldsProps {
 }
 
 const FIELD_CLASS =
-  "field-paper w-full rounded-[0.9rem] border-2 px-2 py-4 text-center text-lg font-semibold outline-none transition focus:border-foreground";
+  "field-paper w-full rounded-[0.9rem] border-2 px-2 py-4 text-center text-lg font-semibold outline-hidden transition focus:border-foreground";
 
 // Polished day / month / year entry with auto-advance between fields.
 export function DobFields({ value, onChange }: DobFieldsProps) {
@@ -23,7 +23,7 @@ export function DobFields({ value, onChange }: DobFieldsProps) {
     field: keyof DobValue,
     raw: string,
     length: number,
-    nextRef: RefObject<HTMLInputElement> | null,
+    nextRef: RefObject<HTMLInputElement | null> | null,
   ) => {
     const digits = raw.replace(/\D/g, "").slice(0, length);
     onChange({ ...value, [field]: digits });

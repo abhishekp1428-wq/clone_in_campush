@@ -23,10 +23,10 @@ export function Mutual() {
       aria-labelledby="mutual-title"
       className={cn(f.bg, "relative", reduce ? "py-20" : "h-[200svh]")}
     >
-      <div className={cn(!reduce && "sticky top-0 flex min-h-[100svh] items-center overflow-hidden pb-16 pt-[calc(4.5rem+env(safe-area-inset-top))]")}>
+      <div className={cn(!reduce && "sticky top-0 flex min-h-svh items-center overflow-hidden pb-16 pt-[calc(4.5rem+env(safe-area-inset-top))]")}>
         <div className={cn(CONTAINER, "grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-16")}>
           <div>
-            <h2 id="mutual-title" className={cn(TYPE.hero, "leading-[1]")}>
+            <h2 id="mutual-title" className={cn(TYPE.hero, "leading-none")}>
               It's mutual.
             </h2>
             <p className={cn(TYPE.lead, "mt-4 max-w-[28em] font-medium sm:mt-6")}>
@@ -34,7 +34,7 @@ export function Mutual() {
               it: the two of you have a Duo. Pass, and nobody's ever told.
             </p>
           </div>
-          <MutualHeart progress={reduce ? together : met} className="mx-auto w-full max-w-[38rem]" />
+          <MutualHeart progress={reduce ? together : met} className="mx-auto w-full max-w-152" />
         </div>
       </div>
     </section>

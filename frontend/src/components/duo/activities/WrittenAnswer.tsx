@@ -204,7 +204,7 @@ export function WrittenAnswer({
         onChange={(event) => setDraft(event.target.value.slice(0, OUR_QUESTION_ANSWER_LIMIT))}
         rows={4}
         placeholder="Your answer…"
-        className="field-paper mt-4 w-full resize-none rounded-[1rem] px-4 py-3.5 text-base font-medium outline-none focus:ring-4 focus:ring-primary/30"
+        className="field-paper mt-4 w-full resize-none rounded-2xl px-4 py-3.5 text-base font-medium outline-hidden focus:ring-4 focus:ring-primary/30"
       />
       <p className="mt-1.5 text-right text-xs tabular-nums text-white/50">
         {draft.length}/{OUR_QUESTION_ANSWER_LIMIT}

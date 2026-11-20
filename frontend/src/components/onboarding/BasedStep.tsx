@@ -41,7 +41,7 @@ export function BasedStep({ data, onPatch }: BasedStepProps) {
             aria-label="City"
             autoComplete="address-level2"
             enterKeyHint="done"
-            className="min-w-0 flex-1 bg-transparent text-[1.05rem] outline-none placeholder:text-muted-foreground/60"
+            className="min-w-0 flex-1 bg-transparent text-[1.05rem] outline-hidden placeholder:text-muted-foreground/60"
           />
           {data.city !== "" && (
             <button

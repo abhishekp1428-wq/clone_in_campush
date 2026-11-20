@@ -79,7 +79,7 @@ export function IdChecks({ role }: { role: AdminRole }) {
             <img
               src={check.photoUrl}
               alt={`${KIND_LABEL[check.kind]} sent for checking`}
-              className="max-h-[22rem] w-full rounded-xl object-contain ring-1 ring-border"
+              className="max-h-88 w-full rounded-xl object-contain ring-1 ring-border"
             />
           ) : (
             <p className="text-sm text-muted-foreground">

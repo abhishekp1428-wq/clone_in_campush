@@ -70,7 +70,7 @@ export default function Notifications() {
 
   return (
     <div className="min-h-app bg-background">
-      <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-border bg-background/[0.97] px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
+      <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-border bg-background/97 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
         <button
           type="button"
           onClick={back}
@@ -136,7 +136,7 @@ export default function Notifications() {
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2">
-                        <span className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]">{item.title}</span>
+                        <span className="min-w-0 text-sm font-semibold wrap-anywhere">{item.title}</span>
                         {!item.read && (
                           <span
                             aria-label="Unread"

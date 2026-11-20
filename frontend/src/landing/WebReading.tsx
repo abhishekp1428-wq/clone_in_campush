@@ -1,3 +1,4 @@
+import type { JSX } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { Logo } from "@/components/brand/Logo";
@@ -32,11 +33,11 @@ export default function WebReading() {
   return (
     <GetAppProvider>
       <div className="web-reading min-h-screen bg-background text-foreground">
-        <header className="mx-auto flex h-16 w-full max-w-[44rem] items-center justify-between px-4 pt-[env(safe-area-inset-top)]">
+        <header className="mx-auto flex h-16 w-full max-w-176 items-center justify-between px-4 pt-[env(safe-area-inset-top)]">
           <Link
             to={ROUTES.root}
             aria-label="Campus Crush home"
-            className="rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="rounded-xl outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Logo markClass="h-8 w-8" />
           </Link>

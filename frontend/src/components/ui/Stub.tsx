@@ -20,7 +20,7 @@ export function Stub({ title, line, tone = "paper", className }: StubProps) {
   return (
     <span
       className={cn(
-        "stub block w-full max-w-[17rem] px-6 pb-4 pt-5 text-center text-ink",
+        "stub block w-full max-w-68 px-6 pb-4 pt-5 text-center text-ink",
         TONES[tone],
         className,
       )}

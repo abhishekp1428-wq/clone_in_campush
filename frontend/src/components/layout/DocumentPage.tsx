@@ -31,7 +31,7 @@ export function DocumentPage({ title, intro, children }: DocumentPageProps) {
 
   return (
     <div className="min-h-app bg-background">
-      <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-background/[0.97] px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
+      <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-background/97 px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
         <button
           type="button"
           onClick={leave}
@@ -64,7 +64,7 @@ export function DocSection({ title, children }: { title: string; children: React
 export function Faq({ q, children }: { q: string; children: ReactNode }) {
   return (
     <details className="group rounded-2xl bg-card ring-1 ring-border [&_summary::-webkit-details-marker]:hidden">
-      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 text-[1.075rem] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 text-[1.075rem] font-semibold outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
         {q}
         <ChevronDown
           className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"

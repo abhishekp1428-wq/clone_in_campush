@@ -48,9 +48,9 @@ function Step({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode 
 }
 
 const primary =
-  "flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-ink px-6 text-[1.1rem] font-semibold text-paper outline-none transition-transform active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-paper";
+  "flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-ink px-6 text-[1.1rem] font-semibold text-paper outline-hidden transition-transform active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-paper";
 const secondary =
-  "flex min-h-12 w-full items-center justify-center gap-2 rounded-full px-6 text-[1.05rem] font-semibold ring-1 ring-ink/40 outline-none transition-transform active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ink";
+  "flex min-h-12 w-full items-center justify-center gap-2 rounded-full px-6 text-[1.05rem] font-semibold ring-1 ring-ink/40 outline-hidden transition-transform active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-ink";
 
 /** Android: the signed app first, the web app second. */
 function AndroidSteps() {
@@ -210,7 +210,7 @@ function SheetBody({ onClose }: { onClose: () => void }) {
         type="button"
         onClick={onClose}
         aria-label="Close"
-        className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ink"
+        className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full outline-hidden focus-visible:ring-2 focus-visible:ring-ink"
       >
         <X className="h-5 w-5" aria-hidden />
       </button>

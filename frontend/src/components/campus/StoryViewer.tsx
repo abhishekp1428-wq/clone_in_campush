@@ -220,7 +220,7 @@ export function StoryViewer({
       transition={{ duration: OPEN_S, ease: EASE_OUT_QUINT }}
       // Below an invite banner (z-40), which can't wait, and any sheet (z-50);
       // above the bottom nav (z-30).
-      className="fixed inset-0 z-[35]"
+      className="fixed inset-0 z-35"
       role="dialog"
       aria-modal="true"
       aria-label={group ? `${group.mine ? "Your" : `${firstName(group.author.name)}'s`} story` : "Story"}
@@ -270,7 +270,7 @@ interface StoryPageProps {
   paused: boolean;
   inviting: boolean;
   dragY: MotionValue<number>;
-  closeButton: React.RefObject<HTMLButtonElement>;
+  closeButton: React.RefObject<HTMLButtonElement | null>;
   onForward: () => void;
   onBack: () => void;
   onSwipePerson: (towards: 1 | -1) => boolean;
@@ -582,7 +582,7 @@ function StoryPage({
           bare && "opacity-0",
         )}
       >
-        <header className="bg-gradient-to-b from-black/60 to-transparent px-3 pb-10 pt-[max(0.625rem,env(safe-area-inset-top))]">
+        <header className="bg-linear-to-b from-black/60 to-transparent px-3 pb-10 pt-[max(0.625rem,env(safe-area-inset-top))]">
           <div className="flex gap-1" aria-hidden>
             {stories.map((story, index) => (
               <span
@@ -600,7 +600,7 @@ function StoryPage({
           </div>
           <div className="mt-2.5 flex items-center gap-2.5">
             <Avatar person={author} className="h-9 w-9 text-sm" />
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold drop-shadow">
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold drop-shadow-sm">
               {mine ? "Your story" : author.name}
               <span className="ml-2 font-normal text-white/75">
                 {formatTimeAgo(post.createdAt, now)}
@@ -644,7 +644,7 @@ function StoryPage({
           </div>
         </header>
 
-        <footer className="bg-gradient-to-t from-black/70 to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-12">
+        <footer className="bg-linear-to-t from-black/70 to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-12">
           {post.music && (
             <p className="mb-2 flex items-center gap-1.5 text-[0.78rem] text-white/85">
               <Music className="h-3.5 w-3.5 shrink-0" aria-hidden />
@@ -654,7 +654,7 @@ function StoryPage({
             </p>
           )}
           {caption && (
-            <p className="break-words text-[0.92rem] leading-snug drop-shadow">{caption}</p>
+            <p className="wrap-break-word text-[0.92rem] leading-snug drop-shadow-sm">{caption}</p>
           )}
           {mine ? (
             <div className="mt-2 flex items-center justify-between gap-3">

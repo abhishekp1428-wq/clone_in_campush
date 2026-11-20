@@ -63,7 +63,7 @@ export default function Profile() {
             alt={currentUser.name}
             className="h-full w-full object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
+          <div className="absolute inset-0 bg-linear-to-t from-black/70 to-transparent" />
           <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between text-white">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 font-display text-2xl">

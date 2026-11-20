@@ -2,7 +2,8 @@ import { Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { InviteBanner } from "@/components/campus/InviteBanner";
 import { AppShell } from "@/components/layout/AppShell";
 import { ScrollToTop } from "@/components/layout/ScrollToTop";
-import { crashDetail, ErrorBoundary } from "@/components/ui/ErrorBoundary";
+import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
+import { crashDetail } from "@/lib/crashDetail";
 import { Toaster } from "@/components/ui/toaster";
 import LoginScreen from "@/pages/auth/LoginScreen";
 import SignUpScreen from "@/pages/auth/SignUpScreen";
@@ -162,7 +163,7 @@ function ScreenErrorFallback({
         )}
       </div>
       {detail && (
-        <p className="mt-7 max-w-xs break-words text-[0.7rem] leading-relaxed text-muted-foreground">
+        <p className="mt-7 max-w-xs wrap-break-word text-[0.7rem] leading-relaxed text-muted-foreground">
           If it keeps happening, send us this: {detail}
         </p>
       )}

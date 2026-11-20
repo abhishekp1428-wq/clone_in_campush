@@ -11,58 +11,564 @@
  * browser only downloads when a character needs it (the rupee sign is one).
  * Both are under the SIL Open Font License.
  */
-@font-face {
-  font-family: 'Shrikhand';
-  font-style: normal;
+@import 'tailwindcss';
+
+@plugin 'tailwindcss-animate';
+
+@custom-variant dark (&:is(.dark *));
+
+/* `inline`: utilities read the app's own variables (hsl(var(--muted-foreground)))
+   instead of a theme variable resolved once at :root. That is what lets
+   .on-paper, .field-paper and [class~="bg-paper"] re-colour everything inside
+   them by redefining --foreground, --muted-foreground and the rest. */
+@theme inline {
+  --opacity-7: 7%;
+  --opacity-14: 14%;
+  --opacity-28: 28%;
+  --opacity-29: 29%;
+  --opacity-55: 55%;
+  --opacity-56: 56%;
+  --opacity-57: 57%;
+  --opacity-58: 58%;
+
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 4px);
+  --radius-sm: calc(var(--radius) - 8px);
+
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-gold: hsl(var(--gold));
+  --color-plum: hsl(var(--plum));
+  --color-ink: hsl(var(--ink));
+  --color-paper: hsl(var(--paper));
+  --color-marigold: hsl(var(--gold));
+  --color-success: hsl(var(--success));
+
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.15rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.3rem;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.2rem;
+  --text-lg--line-height: 1.65rem;
+  --text-xl: 1.35rem;
+  --text-xl--line-height: 1.8rem;
+  --text-2xl: 1.6rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl: 2rem;
+  --text-3xl--line-height: 2.35rem;
+
+  --font-heading: var(--font-heading);
+  --font-body: var(--font-body);
+  --font-display: var(--font-display);
+  --font-mono: var(--font-mono);
+}
+
+/*
+  Tailwind 4 no longer gives buttons a pointer cursor. Kept as it was, for the
+  phone-card view on a laptop.
+*/
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
+
+@utility mobile-frame {
+  /* Mobile-only app shell (see MobileFrame.tsx). On phones the frame is simply
+     the page; clipping x-overflow keeps a card being swiped from widening it. */
+  position: relative;
+  width: 100%;
+  max-width: 430px;
+  min-height: var(--app-h);
+  margin-inline: auto;
+  overflow-x: clip;
+  @media (min-width: 431px) {
+    --app-h: min(844px, calc(100dvh - 40px));
+    flex: none;
+    width: 390px;
+    height: var(--app-h);
+    min-height: 0;
+    margin: 0;
+    overflow: hidden;
+    border-radius: 28px;
+    transform: translateZ(0);
+    background: hsl(var(--background));
+    box-shadow:
+      0 0 0 1px hsl(var(--border)),
+      0 30px 70px -30px hsl(0 0% 0% / 0.8);
+  }
+  @media (min-width: 431px) and (max-height: 520px) {
+    --app-h: 100dvh;
+    border-radius: 0;
+  }
+}
+
+@utility mobile-canvas {
+  @media (min-width: 431px) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(2.5rem, 6vw, 6rem);
+    height: 100dvh;
+    padding-inline: 1.5rem;
+    overflow: hidden;
+    background: hsl(var(--canvas));
+  }
+}
+
+@utility mobile-frame-scroll {
+  @media (min-width: 431px) {
+    height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+}
+
+@utility frame-aside {
+  /* Wider than the largest supported phone: the same mobile UI as a phone
+     screen on the board, as tall as the window allows. The transform makes the
+     card the containing block for position:fixed UI (bottom nav, sheets, modals,
+     toasts), and the inner scroller takes over page scrolling so that UI stays
+     pinned. */
+  /* A phone on its side: every pixel of height is the screen. */
+  /* The note beside the phone, on a screen with room for one. */
+  display: none;
+  @media (min-width: 1040px) and (min-height: 560px) {
+    display: block;
+    width: min(24rem, 30vw);
+    flex: none;
+  }
+}
+
+@utility h-app {
+  /* App-screen heights (see --app-h): the viewport on phones, the phone card on
+     wider screens. Use these for screen sizing, never dvh/vh/screen units. */
+  height: var(--app-h);
+}
+
+@utility h-app-52 {
+  height: calc(var(--app-h) * 0.52);
+}
+
+@utility min-h-app {
+  min-height: var(--app-h);
+}
+
+@utility max-h-app {
+  max-height: var(--app-h);
+}
+
+@utility max-h-app-52 {
+  max-height: calc(var(--app-h) * 0.52);
+}
+
+@utility max-h-app-88 {
+  max-height: calc(var(--app-h) * 0.88);
+}
+
+@utility max-h-app-92 {
+  max-height: calc(var(--app-h) * 0.92);
+}
+
+@utility min-h-app-tab {
+  /* A tab screen minus the space AppShell reserves for its floating nav. */
+  min-height: calc(var(--app-h) - 6rem - env(safe-area-inset-bottom));
+}
+
+@utility font-display {
+  /* Shrikhand has one weight and is italic by nature: never fake either. */
+  font-family: var(--font-display);
   font-weight: 400;
-  font-display: swap;
-  src: url(/fonts/shrikhand-latin.woff2) format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'Shrikhand';
   font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url(/fonts/shrikhand-latin-ext.woff2) format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  font-synthesis: none;
+  letter-spacing: 0;
 }
-@font-face {
-  font-family: 'Anek Latin';
-  font-style: normal;
-  font-weight: 400 800;
-  font-stretch: 75% 112%;
-  font-display: swap;
-  src: url(/fonts/anek-latin.woff2) format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+
+@utility font-shout {
+  /* The poster shout: Anek at its narrowest and heaviest. */
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-stretch: 75%;
+  letter-spacing: 0.005em;
 }
-@font-face {
-  font-family: 'Anek Latin';
-  font-style: normal;
-  font-weight: 400 800;
-  font-stretch: 75% 112%;
-  font-display: swap;
-  src: url(/fonts/anek-latin-ext.woff2) format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+
+@utility font-title {
+  /* A small heading on a working screen, where Shrikhand would be too loud. */
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-stretch: 92%;
+  letter-spacing: -0.005em;
+}
+
+@utility text-balance {
+  text-wrap: balance;
+}
+
+@utility no-scrollbar {
+  &::-webkit-scrollbar {
+    display: none;
+  }
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@utility shimmer {
+  /* Loading shimmer: a highlight band that slides with `transform`, so it runs
+     on the compositor instead of repainting the element every frame.
+     `contain: paint` clips the band and anchors it to this element. */
+  background-color: hsl(var(--muted));
+  contain: paint;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      100deg,
+      transparent 30%,
+      hsl(0 0% 100% / 0.07) 50%,
+      transparent 70%
+    );
+    transform: translateX(-100%);
+    animation: shimmer 1.4s ease-in-out infinite;
+  }
+}
+
+@utility card-shadow {
+  /* Paper on the board: lifted, with a shadow that has a direction. */
+  box-shadow:
+    0 1px 1px hsl(307 70% 3% / 0.5),
+    0 14px 30px -12px hsl(307 70% 3% / 0.75);
+}
+
+@utility soft-shadow {
+  box-shadow:
+    0 1px 1px hsl(307 70% 3% / 0.4),
+    0 8px 18px -10px hsl(307 70% 3% / 0.6);
+}
+
+@utility on-paper {
+  /* A whole subtree on blush paper: sheets, printed posts. The same tokens, so
+     whatever sits inside simply turns dark-on-light. */
+  --background: 13 100% 96%;
+  --foreground: 311 63% 8%;
+  --card: 15 100% 98%;
+  --card-foreground: 311 63% 8%;
+  --popover: 15 100% 98%;
+  --popover-foreground: 311 63% 8%;
+  --muted: 12 65% 90%;
+  --secondary: 12 65% 90%;
+  --secondary-foreground: 311 63% 8%;
+  --accent: 12 65% 90%;
+  --accent-foreground: 311 63% 8%;
+  --muted-foreground: 313 20% 32%;
+  --border: 12 42% 83%;
+  --input: 12 42% 83%;
+  --primary-ink: 333 98% 36%;
+  --gold-ink: 36 86% 27%;
+  --success: 180 100% 20%;
+  --destructive: 3 65% 42%;
+  --ring: 333 98% 36%;
+  --plum: 313 20% 32%;
+  color: hsl(var(--foreground));
+  color-scheme: light;
+}
+
+@utility field-paper {
+  --foreground: 311 63% 8%;
+  --card-foreground: 311 63% 8%;
+  --muted-foreground: 313 20% 32%;
+  --border: 12 42% 83%;
+  --primary-ink: 333 98% 36%;
+  --gold-ink: 36 86% 27%;
+  --success: 180 100% 20%;
+  --destructive: 3 65% 42%;
+  --plum: 313 20% 32%;
+
+  /* Somewhere to write: a strip of paper on the board. Every field in the app. */
+  background-color: hsl(var(--paper));
+  color: hsl(var(--ink));
+  border-color: transparent;
+  &::placeholder {
+    color: hsl(313 20% 32%);
+  }
+  & input::placeholder {
+    color: hsl(313 20% 32%);
+  }
+  & textarea::placeholder {
+    color: hsl(313 20% 32%);
+  }
+  &:focus {
+    outline: none;
+    box-shadow:
+      0 0 0 2px hsl(var(--background)),
+      0 0 0 4px hsl(var(--primary));
+  }
+  &:focus-within {
+    outline: none;
+    box-shadow:
+      0 0 0 2px hsl(var(--background)),
+      0 0 0 4px hsl(var(--primary));
+  }
+}
+
+/* Anything set on blush paper takes paper's words, at any depth, so a muted line
+   inside a paper box can't come out light-on-light. Tokens only: the element
+   keeps its own text colour. A plain selector, not a utility, because it has to
+   follow the `bg-paper` class wherever it is written (Tailwind's v4 upgrade tool
+   dropped it when it turned .field-paper into a utility). */
+@layer components {
+  [class~="bg-paper"] {
+    --foreground: 311 63% 8%;
+    --card-foreground: 311 63% 8%;
+    --muted-foreground: 313 20% 32%;
+    --border: 12 42% 83%;
+    --primary-ink: 333 98% 36%;
+    --gold-ink: 36 86% 27%;
+    --success: 180 100% 20%;
+    --destructive: 3 65% 42%;
+    --plum: 313 20% 32%;
+  }
+}
+
+@utility gradient-ink {
+  background: hsl(var(--card));
+}
+
+@utility duo-atmosphere {
+  /* Duo: the same board, a shade warmer. */
+  background: hsl(318 54% 10%);
+}
+
+@utility gradient-duo {
+  background: hsl(330 62% 17%);
+}
+
+@utility gradient-activity {
+  background: hsl(320 52% 13%);
+}
+
+@utility duo-card-surface {
+  background: hsl(var(--card));
+}
+
+@utility room-music {
+  /* Each room is its own flat sheet, so walking into one is a hard cut. White
+     words read on all of them. */
+  background: hsl(336 70% 18%);
+}
+
+@utility room-movie {
+  background: hsl(311 70% 5%);
+}
+
+@utility room-games {
+  background: hsl(190 76% 14%);
+}
+
+@utility room-questions {
+  background: hsl(280 42% 19%);
+}
+
+@utility room-hangout {
+  background: hsl(22 62% 17%);
+}
+
+@utility room-campus {
+  background: hsl(150 42% 14%);
+}
+
+@utility room-moments {
+  background: hsl(var(--background));
+}
+
+@utility gradient-rose {
+  background: hsl(var(--primary));
+}
+
+@utility gradient-rose-deep {
+  background: hsl(var(--primary));
+}
+
+@utility hide-when-short {
+  @container (max-height: 7rem) {
+    display: none;
+  }
+}
+
+@utility text-primary-ink {
+  /* Brand colours for words, at a contrast that reads (see --primary-ink).
+     Defined here rather than in tailwind.config so a running dev server
+     picks them up without a restart. */
+  /* Gone when its size container (an element with container-type: size) is
+     too short to show it well. Written out here: Tailwind 3 has no @container
+     variant, and an arbitrary one silently compiles to an unconditional rule. */
+  color: hsl(var(--primary-ink));
+}
+
+@utility text-gold-ink {
+  color: hsl(var(--gold-ink));
+}
+
+@utility bg-primary-strong {
+  background-color: hsl(var(--primary-strong));
+}
+
+@utility gradient-warm {
+  background: hsl(var(--card));
+}
+
+@utility stub {
+  /* A tear-off stub: a sheet with a notch bitten out of each side. */
+  --notch: 0.7rem;
+  --notch-y: 62%;
+  -webkit-mask:
+    radial-gradient(
+        circle var(--notch) at 0 var(--notch-y),
+        transparent 98%,
+        #000
+      )
+      left / 51% 100% no-repeat,
+    radial-gradient(
+        circle var(--notch) at 100% var(--notch-y),
+        transparent 98%,
+        #000
+      )
+      right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(
+        circle var(--notch) at 0 var(--notch-y),
+        transparent 98%,
+        #000
+      )
+      left / 51% 100% no-repeat,
+    radial-gradient(
+        circle var(--notch) at 100% var(--notch-y),
+        transparent 98%,
+        #000
+      )
+      right / 51% 100% no-repeat;
+}
+
+@utility tap {
+  transition: transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
+  &:active {
+    transform: scale(0.96);
+  }
+}
+
+@layer base {
+  @font-face {
+    font-family: 'Shrikhand';
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url(/fonts/shrikhand-latin.woff2) format('woff2');
+    unicode-range:
+      U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+      U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+      U+2212, U+2215, U+FEFF, U+FFFD;
+  }
+  @font-face {
+    font-family: 'Shrikhand';
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url(/fonts/shrikhand-latin-ext.woff2) format('woff2');
+    unicode-range:
+      U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+      U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
+      U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  }
+  @font-face {
+    font-family: 'Anek Latin';
+    font-style: normal;
+    font-weight: 400 800;
+    font-stretch: 75% 112%;
+    font-display: swap;
+    src: url(/fonts/anek-latin.woff2) format('woff2');
+    unicode-range:
+      U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+      U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+      U+2212, U+2215, U+FEFF, U+FFFD;
+  }
+  @font-face {
+    font-family: 'Anek Latin';
+    font-style: normal;
+    font-weight: 400 800;
+    font-stretch: 75% 112%;
+    font-display: swap;
+    src: url(/fonts/anek-latin-ext.woff2) format('woff2');
+    unicode-range:
+      U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+      U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
+      U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  }
+  @font-face {
+    font-family: 'Anek Latin';
+    font-style: normal;
+    font-weight: 400 800;
+    font-stretch: 75% 112%;
+    font-display: swap;
+    src: url(/fonts/anek-rupee.woff2) format('woff2');
+    unicode-range: U+20B9;
+  }
 }
 /* The rupee sign sits in the extended-Latin range, so every price on the page
    used to pull that whole 76 KB file down for one character. This is the same
    glyph, cut out of the same font (1.5 KB). Declared after the extended face
    so it wins for U+20B9; the big file now only loads if an accented character
    actually appears, which on an English page is rare. */
-@font-face {
-  font-family: 'Anek Latin';
-  font-style: normal;
-  font-weight: 400 800;
-  font-stretch: 75% 112%;
-  font-display: swap;
-  src: url(/fonts/anek-rupee.woff2) format('woff2');
-  unicode-range: U+20B9;
-}
-
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
 
 @layer base {
   /* One theme, chosen from where this gets used: a hostel room at night, screen
@@ -144,220 +650,10 @@
   * { scrollbar-color: hsl(var(--border)) transparent; scrollbar-width: thin; }
 }
 
-@layer components {
-  /* Mobile-only app shell (see MobileFrame.tsx). On phones the frame is simply
-     the page; clipping x-overflow keeps a card being swiped from widening it. */
-  .mobile-frame {
-    position: relative;
-    width: 100%;
-    max-width: 430px;
-    min-height: var(--app-h);
-    margin-inline: auto;
-    overflow-x: clip;
-  }
-
-  /* Wider than the largest supported phone: the same mobile UI as a phone
-     screen on the board, as tall as the window allows. The transform makes the
-     card the containing block for position:fixed UI (bottom nav, sheets, modals,
-     toasts), and the inner scroller takes over page scrolling so that UI stays
-     pinned. */
-  @media (min-width: 431px) {
-    .mobile-canvas {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: clamp(2.5rem, 6vw, 6rem);
-      height: 100dvh;
-      padding-inline: 1.5rem;
-      overflow: hidden;
-      background: hsl(var(--canvas));
-    }
-    .mobile-frame {
-      --app-h: min(844px, calc(100dvh - 40px));
-      flex: none;
-      width: 390px;
-      height: var(--app-h);
-      min-height: 0;
-      margin: 0;
-      overflow: hidden;
-      border-radius: 28px;
-      transform: translateZ(0);
-      background: hsl(var(--background));
-      box-shadow:
-        0 0 0 1px hsl(var(--border)),
-        0 30px 70px -30px hsl(0 0% 0% / 0.8);
-    }
-    .mobile-frame-scroll {
-      height: 100%;
-      overflow-x: hidden;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      scrollbar-width: none;
-    }
-    .mobile-frame-scroll::-webkit-scrollbar { display: none; }
-  }
-  /* A phone on its side: every pixel of height is the screen. */
-  @media (min-width: 431px) and (max-height: 520px) {
-    .mobile-frame { --app-h: 100dvh; border-radius: 0; }
-  }
-  /* The note beside the phone, on a screen with room for one. */
-  .frame-aside { display: none; }
-  @media (min-width: 1040px) and (min-height: 560px) {
-    .frame-aside { display: block; width: min(24rem, 30vw); flex: none; }
-  }
-}
-
 @layer utilities {
-  /* App-screen heights (see --app-h): the viewport on phones, the phone card on
-     wider screens. Use these for screen sizing, never dvh/vh/screen units. */
-  .h-app { height: var(--app-h); }
-  .h-app-52 { height: calc(var(--app-h) * 0.52); }
-  .min-h-app { min-height: var(--app-h); }
-  .max-h-app { max-height: var(--app-h); }
-  .max-h-app-52 { max-height: calc(var(--app-h) * 0.52); }
-  .max-h-app-88 { max-height: calc(var(--app-h) * 0.88); }
-  .max-h-app-92 { max-height: calc(var(--app-h) * 0.92); }
-  /* A tab screen minus the space AppShell reserves for its floating nav. */
-  .min-h-app-tab { min-height: calc(var(--app-h) - 6rem - env(safe-area-inset-bottom)); }
-
-  /* Shrikhand has one weight and is italic by nature: never fake either. */
-  .font-display {
-    font-family: var(--font-display);
-    font-weight: 400;
-    font-style: normal;
-    font-synthesis: none;
-    letter-spacing: 0;
-  }
-  /* The poster shout: Anek at its narrowest and heaviest. */
-  .font-shout { font-family: var(--font-body); font-weight: 800; font-stretch: 75%; letter-spacing: 0.005em; }
-  /* A small heading on a working screen, where Shrikhand would be too loud. */
-  .font-title { font-family: var(--font-body); font-weight: 700; font-stretch: 92%; letter-spacing: -0.005em; }
-  .text-balance { text-wrap: balance; }
-
-  .no-scrollbar::-webkit-scrollbar { display: none; }
-  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-
-  /* Loading shimmer: a highlight band that slides with `transform`, so it runs
-     on the compositor instead of repainting the element every frame.
-     `contain: paint` clips the band and anchors it to this element. */
-  .shimmer {
-    background-color: hsl(var(--muted));
-    contain: paint;
-  }
-  .shimmer::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(100deg, transparent 30%, hsl(0 0% 100% / 0.07) 50%, transparent 70%);
-    transform: translateX(-100%);
-    animation: shimmer 1.4s ease-in-out infinite;
-  }
-
-  /* Paper on the board: lifted, with a shadow that has a direction. */
-  .card-shadow { box-shadow: 0 1px 1px hsl(307 70% 3% / 0.5), 0 14px 30px -12px hsl(307 70% 3% / 0.75); }
-  .soft-shadow { box-shadow: 0 1px 1px hsl(307 70% 3% / 0.4), 0 8px 18px -10px hsl(307 70% 3% / 0.6); }
-
-  /* A whole subtree on blush paper: sheets, printed posts. The same tokens, so
-     whatever sits inside simply turns dark-on-light. */
-  .on-paper {
-    --background: 13 100% 96%;
-    --foreground: 311 63% 8%;
-    --card: 15 100% 98%;
-    --card-foreground: 311 63% 8%;
-    --popover: 15 100% 98%;
-    --popover-foreground: 311 63% 8%;
-    --muted: 12 65% 90%;
-    --secondary: 12 65% 90%;
-    --secondary-foreground: 311 63% 8%;
-    --accent: 12 65% 90%;
-    --accent-foreground: 311 63% 8%;
-    --muted-foreground: 313 20% 32%;
-    --border: 12 42% 83%;
-    --input: 12 42% 83%;
-    --primary-ink: 333 98% 36%;
-    --gold-ink: 36 86% 27%;
-    --success: 180 100% 20%;
-    --destructive: 3 65% 42%;
-    --ring: 333 98% 36%;
-    --plum: 313 20% 32%;
-    color: hsl(var(--foreground));
-    color-scheme: light;
-  }
-
   /* Anything set on blush paper takes paper's words, at any depth, so a muted line
      inside a paper box can't come out light-on-light. Tokens only: the element
      keeps its own text colour. */
-  [class~="bg-paper"], .field-paper {
-    --foreground: 311 63% 8%;
-    --card-foreground: 311 63% 8%;
-    --muted-foreground: 313 20% 32%;
-    --border: 12 42% 83%;
-    --primary-ink: 333 98% 36%;
-    --gold-ink: 36 86% 27%;
-    --success: 180 100% 20%;
-    --destructive: 3 65% 42%;
-    --plum: 313 20% 32%;
-  }
-
-  /* Somewhere to write: a strip of paper on the board. Every field in the app. */
-  .field-paper {
-    background-color: hsl(var(--paper));
-    color: hsl(var(--ink));
-    border-color: transparent;
-  }
-  .field-paper::placeholder, .field-paper input::placeholder, .field-paper textarea::placeholder {
-    color: hsl(313 20% 32%);
-  }
-  .field-paper:focus, .field-paper:focus-within {
-    outline: none;
-    box-shadow: 0 0 0 2px hsl(var(--background)), 0 0 0 4px hsl(var(--primary));
-  }
-
-  .gradient-ink { background: hsl(var(--card)); }
-  /* Duo: the same board, a shade warmer. */
-  .duo-atmosphere { background: hsl(318 54% 10%); }
-  .gradient-duo { background: hsl(330 62% 17%); }
-  .gradient-activity { background: hsl(320 52% 13%); }
-  .duo-card-surface { background: hsl(var(--card)); }
-  /* Each room is its own flat sheet, so walking into one is a hard cut. White
-     words read on all of them. */
-  .room-music { background: hsl(336 70% 18%); }
-  .room-movie { background: hsl(311 70% 5%); }
-  .room-games { background: hsl(190 76% 14%); }
-  .room-questions { background: hsl(280 42% 19%); }
-  .room-hangout { background: hsl(22 62% 17%); }
-  .room-campus { background: hsl(150 42% 14%); }
-  .room-moments { background: hsl(var(--background)); }
-  .gradient-rose { background: hsl(var(--primary)); }
-  .gradient-rose-deep { background: hsl(var(--primary)); }
-  /* Brand colours for words, at a contrast that reads (see --primary-ink).
-     Defined here rather than in tailwind.config so a running dev server
-     picks them up without a restart. */
-  /* Gone when its size container (an element with container-type: size) is
-     too short to show it well. Written out here: Tailwind 3 has no @container
-     variant, and an arbitrary one silently compiles to an unconditional rule. */
-  @container (max-height: 7rem) {
-    .hide-when-short { display: none; }
-  }
-  .text-primary-ink { color: hsl(var(--primary-ink)); }
-  .text-gold-ink { color: hsl(var(--gold-ink)); }
-  .bg-primary-strong { background-color: hsl(var(--primary-strong)); }
-  .gradient-warm { background: hsl(var(--card)); }
-
-  /* A tear-off stub: a sheet with a notch bitten out of each side. */
-  .stub {
-    --notch: 0.7rem;
-    --notch-y: 62%;
-    -webkit-mask:
-      radial-gradient(circle var(--notch) at 0 var(--notch-y), transparent 98%, #000) left / 51% 100% no-repeat,
-      radial-gradient(circle var(--notch) at 100% var(--notch-y), transparent 98%, #000) right / 51% 100% no-repeat;
-    mask:
-      radial-gradient(circle var(--notch) at 0 var(--notch-y), transparent 98%, #000) left / 51% 100% no-repeat,
-      radial-gradient(circle var(--notch) at 100% var(--notch-y), transparent 98%, #000) right / 51% 100% no-repeat;
-  }
-
-  .tap { transition: transform .12s cubic-bezier(.2,.8,.2,1); }
-  .tap:active { transform: scale(.96); }
 }
 
 /* The website's install sheet: rises from the bottom edge on a phone, sits in

@@ -63,7 +63,7 @@ export function StepShell({
       {footer && (
         // Sticky so a long step (college & course, photos) keeps Continue in
         // reach; on a short one it sits exactly where it always did.
-        <div className="sticky bottom-0 bg-gradient-to-t from-background via-background to-transparent px-6 pb-[max(2rem,env(safe-area-inset-bottom))] pt-4">
+        <div className="sticky bottom-0 bg-linear-to-t from-background via-background to-transparent px-6 pb-[max(2rem,env(safe-area-inset-bottom))] pt-4">
           {footer}
         </div>
       )}
@@ -106,7 +106,7 @@ export function ContinueButton({
         <span
           key={sheen}
           aria-hidden
-          className="pointer-events-none absolute inset-y-0 left-0 w-1/4 animate-sheen bg-gradient-to-r from-transparent via-white/30 to-transparent"
+          className="pointer-events-none absolute inset-y-0 left-0 w-1/4 animate-sheen bg-linear-to-r from-transparent via-white/30 to-transparent"
         />
       )}
       {label}

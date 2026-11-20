@@ -95,7 +95,7 @@ export function ProfileDetail({
                 <PhotoGallery
                   photos={profile.photos}
                   name={profile.name}
-                  className="aspect-[4/5] max-h-[62%] w-full"
+                  className="aspect-4/5 max-h-[62%] w-full"
                 />
                 <Content
                   profile={profile}
@@ -109,7 +109,7 @@ export function ProfileDetail({
               <div
                 className={cn(
                   "absolute inset-x-0 top-0 z-10 flex items-center gap-2 px-3 pb-2 pt-[max(1.5rem,calc(env(safe-area-inset-top)+0.9rem))] transition-colors duration-200",
-                  condensed && "border-b border-border bg-background/[0.97] pt-[max(0.6rem,env(safe-area-inset-top))]",
+                  condensed && "border-b border-border bg-background/97 pt-[max(0.6rem,env(safe-area-inset-top))]",
                 )}
               >
                 <button
@@ -153,7 +153,7 @@ export function ProfileDetail({
               </div>
 
               {actions && (
-                <div className="absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-background via-background/95 to-background/0 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-8">
+                <div className="absolute inset-x-0 bottom-0 z-10 bg-linear-to-t from-background via-background/95 to-background/0 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-8">
                   <div className="mx-auto flex max-w-md gap-3">
                     <button
                       type="button"

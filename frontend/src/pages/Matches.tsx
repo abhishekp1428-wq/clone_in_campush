@@ -459,7 +459,7 @@ function ConversationRow({
       onClick={() => onOpen(duo)}
       className="flex min-h-16 w-full items-center gap-3 rounded-2xl px-2 py-2.5 text-left transition hover:bg-card"
     >
-      <Photo src={profile.photos[0]} alt="" frameClassName="h-[3.25rem] w-[3.25rem] shrink-0 rounded-full" />
+      <Photo src={profile.photos[0]} alt="" frameClassName="h-13 w-13 shrink-0 rounded-full" />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
           <span className={cn("truncate", unread ? "font-semibold" : "font-medium")}>

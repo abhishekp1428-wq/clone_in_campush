@@ -52,7 +52,7 @@ export function ChoiceCard({
       aria-label={ariaLabel}
       {...state}
       className={cn(
-        "relative isolate flex w-full items-center justify-between overflow-hidden rounded-2xl border bg-card text-left outline-none transition-[border-color,color] duration-200 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "relative isolate flex w-full items-center justify-between overflow-hidden rounded-2xl border bg-card text-left outline-hidden transition-[border-color,color] duration-200 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         compact ? "px-4 py-3" : "p-4",
         selected
           ? "border-foreground text-background"

@@ -251,7 +251,7 @@ export default function Discover() {
 
       {/* Card area: takes whatever height is left; the empty state sizes it instead.
           (People who already like you live at the top of Matches.) */}
-      <div className="relative mx-auto mt-3.5 w-full max-w-md flex-1 min-h-[17rem] max-h-[680px]">
+      <div className="relative mx-auto mt-3.5 w-full max-w-md flex-1 min-h-68 max-h-[680px]">
         {!showDeck ? (
           <div className="absolute inset-0" role="status" aria-label="Loading Discover">
             <ProfileCardSkeleton />

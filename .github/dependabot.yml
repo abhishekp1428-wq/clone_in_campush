@@ -1,8 +1,12 @@
 # Proposes updates for everything pinned in this repository: Python and npm
 # packages, the GitHub Actions (pinned to commits in ci.yml), and the container
 # images (pinned to digests in the Dockerfiles and the production compose
-# file). Weekly, grouped, so a quiet week costs one pull request per area and a
-# security fix still arrives as soon as it is published.
+# file). Weekly. Minor and patch updates come grouped, one pull request per
+# area; a major version comes on its own, so one that needs work can't hold
+# back a group of safe ones. Security fixes arrive as soon as they're published.
+#
+# The ignores below are versions that can't be adopted yet, each with the reason.
+# Take one out when its reason no longer holds.
 version: 2
 updates:
   - package-ecosystem: uv
@@ -12,6 +16,7 @@ updates:
     groups:
       python:
         patterns: ["*"]
+        update-types: [minor, patch]
 
   - package-ecosystem: npm
     directory: /frontend
@@ -20,8 +25,23 @@ updates:
     groups:
       runtime:
         dependency-type: production
+        update-types: [minor, patch]
       development:
         dependency-type: development
+        update-types: [minor, patch]
+    ignore:
+      # Amazon's liveness component pins TF.js to an exact version, and the
+      # sign-up face guide shares its copy (vite.config.ts, the
+      # amplify-face-detection alias). These follow Amazon's pin, by hand.
+      - dependency-name: "@tensorflow/*"
+      # eslint-plugin-react supports ESLint up to 9 (7.37.5).
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@eslint/js"
+        update-types: ["version-update:semver-major"]
+      # typescript-eslint supports TypeScript below 6.1 (8.72).
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
@@ -35,8 +55,24 @@ updates:
     directories: [/backend, /frontend]
     schedule:
       interval: weekly
+    ignore:
+      # The API runs exactly the Python that uv.lock, pyproject.toml and CI
+      # test (3.11.9): a new Python is a deliberate move of all four together.
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # The web build uses the Node major CI tests with (24); they move together.
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker-compose
     directory: /deploy
     schedule:
       interval: weekly
+    ignore:
+      # A new PostgreSQL major needs a dump and restore of the live database,
+      # and a new Valkey major a read of its release notes: never an automatic
+      # pull request.
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "valkey/valkey"
+        update-types: ["version-update:semver-major"]

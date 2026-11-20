@@ -283,7 +283,7 @@ function AskToChatSheet({
         onChange={(event) => setText(event.target.value)}
         placeholder={`Say something to ${partner}…`}
         aria-label={`Your message to ${partner}`}
-        className="field-paper mt-3 w-full resize-none rounded-2xl px-3.5 py-2.5 text-base outline-none"
+        className="field-paper mt-3 w-full resize-none rounded-2xl px-3.5 py-2.5 text-base outline-hidden"
       />
       <button
         type="button"

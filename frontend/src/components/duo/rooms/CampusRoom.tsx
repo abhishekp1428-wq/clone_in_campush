@@ -86,10 +86,10 @@ function CampusRow({
         type="button"
         whileTap={{ scale: 0.98 }}
         onClick={() => onOpen(kind, ref.current)}
-        className="flex min-h-[5rem] w-full items-center gap-3.5 rounded-[1.4rem] bg-white/8 px-4 text-left ring-1 ring-white/10 transition-colors hover:bg-white/12"
+        className="flex min-h-20 w-full items-center gap-3.5 rounded-[1.4rem] bg-white/8 px-4 text-left ring-1 ring-white/10 transition-colors hover:bg-white/12"
       >
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/12">
-          <Icon className="h-[1.25rem] w-[1.25rem]" aria-hidden />
+          <Icon className="h-5 w-5" aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[1.02rem] font-semibold">{info.title}</span>

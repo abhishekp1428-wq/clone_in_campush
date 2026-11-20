@@ -64,7 +64,7 @@ export function InviteCodeField() {
           spellCheck={false}
           autoFocus
           placeholder="Friend's code"
-          className="min-h-12 min-w-0 flex-1 rounded-2xl bg-card px-4 font-mono text-base tracking-[0.12em] ring-1 ring-border focus:outline-none focus:ring-2 focus:ring-primary"
+          className="min-h-12 min-w-0 flex-1 rounded-2xl bg-card px-4 font-mono text-base tracking-[0.12em] ring-1 ring-border focus:outline-hidden focus:ring-2 focus:ring-primary"
         />
         <button
           type="submit"

@@ -88,7 +88,7 @@ export function BottomSheet({
             transition={reduce ? { duration: 0.15 } : SPRING.sheet}
             style={{ willChange: "transform" }}
             className={cn(
-              "on-paper relative z-10 flex max-h-app-92 w-full max-w-md flex-col rounded-t-[1.5rem] bg-background outline-none",
+              "on-paper relative z-10 flex max-h-app-92 w-full max-w-md flex-col rounded-t-3xl bg-background outline-hidden",
               className,
             )}
           >

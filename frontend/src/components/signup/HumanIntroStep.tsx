@@ -33,7 +33,7 @@ export function HumanIntroStep({ onContinue }: { onContinue: () => void }) {
             initial={reduce ? { opacity: 0 } : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.12 + i * 0.07, duration: 0.3 }}
-            className="flex gap-3 rounded-[0.5rem] bg-paper px-4 py-3 text-ink odd:-rotate-[0.7deg] even:rotate-[0.5deg]"
+            className="flex gap-3 rounded-[0.5rem] bg-paper px-4 py-3 text-ink odd:rotate-[-0.7deg] even:rotate-[0.5deg]"
           >
             <span className="font-shout text-lg leading-6 text-primary-ink">{i + 1}</span>
             <span>
@@ -56,7 +56,7 @@ export function HumanIntroStep({ onContinue }: { onContinue: () => void }) {
           type="button"
           whileTap={{ scale: 0.98 }}
           onClick={onContinue}
-          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary py-4 text-sm font-semibold text-ink transition-[filter] hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary py-4 text-sm font-semibold text-ink transition-[filter] hover:brightness-105 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           Start the check <ArrowRight className="h-4 w-4" aria-hidden />
         </motion.button>

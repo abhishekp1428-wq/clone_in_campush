@@ -133,7 +133,7 @@ describe("GetReady", () => {
     expect(fake.retry).toHaveBeenCalled();
   });
 
-  it("draws the hold ring tall like the oval it goes round", () => {
+  it("draws the hold ring-3 tall like the oval it goes round", () => {
     // It's turned a quarter so it fills from the top; turned without swapping
     // its radii it came out wide, a second ellipse cutting across the oval.
     const rect = vi

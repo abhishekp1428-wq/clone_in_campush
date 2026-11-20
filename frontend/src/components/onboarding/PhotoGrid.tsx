@@ -175,7 +175,7 @@ export function PhotoGrid({ photos, onChange, onBusyChange, className }: PhotoGr
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.8, transition: { duration: 0.18 } }}
               transition={SPRING.card}
-              className="relative aspect-[3/4] overflow-hidden rounded-xl bg-muted ring-1 ring-border"
+              className="relative aspect-3/4 overflow-hidden rounded-xl bg-muted ring-1 ring-border"
             >
               <SafeImage src={photo.url} alt={`Photo ${i + 1}`} className="h-full w-full object-cover" />
               {/* A paper veil lifts off, like a print developing. */}
@@ -226,7 +226,7 @@ export function PhotoGrid({ photos, onChange, onBusyChange, className }: PhotoGr
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, transition: { duration: 0.15 } }}
                 transition={SPRING.card}
-                className="shimmer relative flex aspect-[3/4] items-center justify-center rounded-xl"
+                className="shimmer relative flex aspect-3/4 items-center justify-center rounded-xl"
                 role="status"
                 aria-label="Adding photo"
               >
@@ -239,7 +239,7 @@ export function PhotoGrid({ photos, onChange, onBusyChange, className }: PhotoGr
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, transition: { duration: 0.15 } }}
                 transition={SPRING.card}
-                className="relative flex aspect-[3/4] flex-col items-center justify-center gap-2 rounded-xl bg-muted px-2 text-center ring-1 ring-border"
+                className="relative flex aspect-3/4 flex-col items-center justify-center gap-2 rounded-xl bg-muted px-2 text-center ring-1 ring-border"
               >
                 <span className="text-[0.75rem] font-medium text-muted-foreground">
                   Didn't finish
@@ -270,9 +270,9 @@ export function PhotoGrid({ photos, onChange, onBusyChange, className }: PhotoGr
             onClick={() => input.current?.click()}
             whileTap={{ scale: 0.96 }}
             aria-label="Upload photos from your device"
-            className="group flex aspect-[3/4] flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border bg-card/50 text-muted-foreground transition-colors duration-200 hover:border-foreground/30 hover:text-foreground"
+            className="group flex aspect-3/4 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border bg-card/50 text-muted-foreground transition-colors duration-200 hover:border-foreground/30 hover:text-foreground"
           >
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-foreground text-background shadow-sm transition-transform duration-300 group-hover:scale-105">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-foreground text-background shadow-xs transition-transform duration-300 group-hover:scale-105">
               <ImagePlus className="h-[1.1rem] w-[1.1rem]" aria-hidden />
             </span>
             <span className="text-[0.79rem] font-semibold text-foreground/80">Upload</span>

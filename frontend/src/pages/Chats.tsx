@@ -111,7 +111,7 @@ export default function Chats() {
                 <Photo
                   src={profile.photos[0]}
                   alt=""
-                  frameClassName="h-[3.25rem] w-[3.25rem] shrink-0 rounded-full"
+                  frameClassName="h-13 w-13 shrink-0 rounded-full"
                 />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
@@ -163,7 +163,7 @@ function ChatsSkeleton() {
     <div className="mt-6 space-y-3" role="status" aria-label="Loading chats">
       {[0, 1, 2, 3].map((row) => (
         <div key={row} className="flex items-center gap-3">
-          <Skeleton className="h-[3.25rem] w-[3.25rem] shrink-0 rounded-full" />
+          <Skeleton className="h-13 w-13 shrink-0 rounded-full" />
           <div className="min-w-0 flex-1 space-y-2">
             <Skeleton className="h-3 w-28 rounded-full" />
             <Skeleton className="h-3 w-44 rounded-full" />

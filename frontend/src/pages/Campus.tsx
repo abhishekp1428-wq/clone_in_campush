@@ -275,7 +275,7 @@ export default function Campus() {
                 <Skeleton className="h-10 w-10 rounded-full" />
                 <Skeleton className="h-3.5 w-32" />
               </div>
-              <Skeleton className="aspect-[4/5] w-full rounded-none" />
+              <Skeleton className="aspect-4/5 w-full rounded-none" />
             </div>
           ))}
         </div>

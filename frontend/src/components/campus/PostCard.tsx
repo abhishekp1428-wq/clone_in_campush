@@ -227,7 +227,7 @@ export const PostCard = memo(function PostCard({
         </p>
       )}
       {caption && (
-        <p className="break-words px-3.5 pb-3.5 pt-1 text-[0.88rem] leading-snug">
+        <p className="wrap-break-word px-3.5 pb-3.5 pt-1 text-[0.88rem] leading-snug">
           <span className="font-semibold">{firstName(author.name)}</span> {caption}
         </p>
       )}

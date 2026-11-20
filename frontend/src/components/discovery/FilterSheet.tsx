@@ -108,7 +108,7 @@ export function FilterSheet({ open, onClose, countFor }: FilterSheetProps) {
         <FilterFields value={draft} onChange={setDraft} />
       ) : (
         // Tall enough that the sheet opens at its full height (no jump when the chips arrive).
-        <div className="h-[60rem]" aria-hidden />
+        <div className="h-240" aria-hidden />
       )}
     </BottomSheet>
   );

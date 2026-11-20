@@ -86,7 +86,7 @@ export function SwapPacks({ onBuy, busy, busyLabel }: SwapPacksProps) {
                 onClick={() => void buy(pack)}
                 disabled={busy}
                 className={cn(
-                  "flex min-h-[5.5rem] w-full flex-col items-center justify-center gap-1 rounded-2xl bg-card px-2 py-3 ring-1 ring-border transition",
+                  "flex min-h-22 w-full flex-col items-center justify-center gap-1 rounded-2xl bg-card px-2 py-3 ring-1 ring-border transition",
                   "disabled:opacity-60 tap hover:ring-primary/40",
                 )}
               >

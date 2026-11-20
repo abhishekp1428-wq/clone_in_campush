@@ -20,7 +20,7 @@ interface IdConfiguration {
 
 export interface GoogleButtonOptions {
   type?: "standard" | "icon";
-  theme?: "outline" | "filled_blue" | "filled_black";
+  theme?: "outline-solid" | "filled_blue" | "filled_black";
   size?: "large" | "medium" | "small";
   text?: "signin_with" | "signup_with" | "continue_with" | "signin";
   shape?: "rectangular" | "pill" | "circle" | "square";

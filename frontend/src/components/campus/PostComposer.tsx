@@ -344,7 +344,7 @@ export function PostComposer({ open, onClose, onPosted }: PostComposerProps) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-border bg-card text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+            className="flex aspect-4/3 w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-border bg-card text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
           >
             <span className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/12 text-primary-ink">
               <ImagePlus className="h-6 w-6" aria-hidden />
@@ -371,7 +371,7 @@ export function PostComposer({ open, onClose, onPosted }: PostComposerProps) {
         }}
         rows={2}
         placeholder="What's happening on campus?"
-        className="mt-1.5 w-full resize-none rounded-2xl border border-border bg-card px-4 py-3 text-[0.95rem] leading-snug outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-foreground"
+        className="mt-1.5 w-full resize-none rounded-2xl border border-border bg-card px-4 py-3 text-[0.95rem] leading-snug outline-hidden transition-colors placeholder:text-muted-foreground/70 focus:border-foreground"
       />
       {/* Renders nothing until an operator has licensed something into the
           catalogue: a music button with no music behind it is worse than no

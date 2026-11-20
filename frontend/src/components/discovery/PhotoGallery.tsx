@@ -121,7 +121,7 @@ export function PhotoGallery({ photos, name, className }: PhotoGalleryProps) {
           </div>
         ))}
       </motion.div>
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-transparent" />
+      <div className="pointer-events-none absolute inset-0 bg-linear-to-b from-black/35 via-transparent to-transparent" />
 
       {count > 1 && (
         <>

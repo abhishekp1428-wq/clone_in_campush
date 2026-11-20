@@ -209,9 +209,9 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
     >
       <div className="relative mt-4 flex flex-col items-center">
         {/* The record peeks out behind the cover while it plays. */}
-        <div className="relative h-[13.5rem] w-[13.5rem]">
+        <div className="relative h-54 w-54">
           <motion.span
-            className="absolute right-[-2.2rem] top-1/2 h-[11rem] w-[11rem] -translate-y-1/2 rounded-full bg-[#1b1420] ring-1 ring-white/10"
+            className="absolute right-[-2.2rem] top-1/2 h-44 w-44 -translate-y-1/2 rounded-full bg-[#1b1420] ring-1 ring-white/10"
             animate={{ x: playing ? 0 : -18, opacity: playing ? 1 : 0.35 }}
             transition={SPRING.soft}
             aria-hidden
@@ -233,7 +233,7 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
             {floats.map((item) => (
               <span
                 key={item.id}
-                className="animate-float-away absolute text-3xl drop-shadow"
+                className="animate-float-away absolute text-3xl drop-shadow-sm"
                 style={{ left: item.from === "me" ? "58%" : "34%" }}
               >
                 {item.emoji}

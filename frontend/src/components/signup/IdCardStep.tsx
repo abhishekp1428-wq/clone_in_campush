@@ -162,7 +162,7 @@ export function IdCardStep({ onDone }: { onDone: () => void }) {
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              className="mt-4 flex aspect-[3/2] w-full flex-col items-center justify-center gap-2.5 rounded-2xl border-2 border-dashed border-border bg-card text-muted-foreground transition-colors hover:border-primary/40"
+              className="mt-4 flex aspect-3/2 w-full flex-col items-center justify-center gap-2.5 rounded-2xl border-2 border-dashed border-border bg-card text-muted-foreground transition-colors hover:border-primary/40"
             >
               <Camera className="h-6 w-6" aria-hidden />
               <span className="text-sm font-semibold text-foreground">Take a photo of it</span>

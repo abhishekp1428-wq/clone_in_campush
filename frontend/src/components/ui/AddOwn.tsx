@@ -142,7 +142,7 @@ export function AddOwn({
               enterKeyHint="done"
               autoComplete="off"
               className={cn(
-                "min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground/70",
+                "min-w-0 flex-1 bg-transparent outline-hidden placeholder:text-muted-foreground/70",
                 // 16px: iOS zooms into a focused field set any smaller.
                 size === "sm" ? "py-1 text-base" : "py-1.5 text-base",
               )}

@@ -9,10 +9,10 @@ const STORIES: readonly SampleId[] = ["zoya", "arjun", "kavya", "harman"];
 
 function SamplePost() {
   return (
-    <div className="mx-auto w-full max-w-[21rem] rounded-[1.25rem] bg-card p-3 card-shadow ring-1 ring-border">
+    <div className="mx-auto w-full max-w-84 rounded-[1.25rem] bg-card p-3 card-shadow ring-1 ring-border">
       <ul className="flex items-center gap-2.5 px-1 pb-3 pt-1">
         {STORIES.map((person) => (
-          <li key={person} className="h-[3.25rem] w-[3.25rem] shrink-0 overflow-hidden rounded-full ring-2 ring-primary ring-offset-2 ring-offset-card">
+          <li key={person} className="h-13 w-13 shrink-0 overflow-hidden rounded-full ring-2 ring-primary ring-offset-2 ring-offset-card">
             <PaperPortrait person={person} />
           </li>
         ))}
@@ -20,7 +20,7 @@ function SamplePost() {
           <SampleTag />
         </li>
       </ul>
-      <div className="relative aspect-[4/5] overflow-hidden rounded-[0.8rem]">
+      <div className="relative aspect-4/5 overflow-hidden rounded-[0.8rem]">
         <RoofScene />
         <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-ink/80 px-2.5 py-1 text-[0.82rem] font-semibold text-paper">
           <Clock className="h-3.5 w-3.5" aria-hidden />

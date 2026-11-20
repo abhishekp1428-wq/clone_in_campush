@@ -19,7 +19,8 @@ export default defineConfig([
       tseslint.configs.recommended,
       pluginReact.configs.flat.recommended,
       pluginReact.configs.flat["jsx-runtime"],
-      pluginReactHooks.configs["recommended-latest"],
+      // Version 7 keeps its flat-config presets under `configs.flat`.
+      pluginReactHooks.configs.flat["recommended-latest"],
       pluginReactRefresh.configs.vite,
     ],
     languageOptions: {
@@ -39,6 +40,17 @@ export default defineConfig([
       "react/no-unescaped-entities": ["error", { forbid: [">", "}"] }],
       "@typescript-eslint/consistent-type-imports": "error",
       "@typescript-eslint/no-explicit-any": "error",
+      // Version 7 of react-hooks adds checks written for the React Compiler,
+      // which this app doesn't use. These five flag long-standing, working
+      // patterns (state set in an effect, a ref read while rendering, a DOM
+      // node held in state, Date.now() in render, hand-written memoization)
+      // across dozens of screens; rewriting them is its own piece of work, not
+      // a side effect of a version bump. Every other v7 check stays on.
+      "react-hooks/set-state-in-effect": "off",
+      "react-hooks/refs": "off",
+      "react-hooks/immutability": "off",
+      "react-hooks/purity": "off",
+      "react-hooks/preserve-manual-memoization": "off",
       // unused-imports reports (and auto-fixes) what no-unused-vars would.
       "@typescript-eslint/no-unused-vars": "off",
       "unused-imports/no-unused-imports": "error",

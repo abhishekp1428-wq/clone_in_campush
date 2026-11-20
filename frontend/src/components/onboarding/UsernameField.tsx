@@ -130,7 +130,7 @@ export function UsernameField({
           autoCapitalize="none"
           spellCheck={false}
           maxLength={USERNAME_LIMITS.max}
-          className="min-w-0 flex-1 bg-transparent text-lg outline-none placeholder:text-muted-foreground/60"
+          className="min-w-0 flex-1 bg-transparent text-lg outline-hidden placeholder:text-muted-foreground/60"
         />
         <AnimatePresence mode="wait" initial={false}>
           {status === "checking" && (
