@@ -21,6 +21,31 @@ export const SPRING = {
   soft: { type: "spring", stiffness: 180, damping: 25 },
 } as const satisfies Record<string, Transition>;
 
+/*
+ * The paper verbs of the games (DESIGN.md, Motion), budgeted by how often
+ * each is seen.
+ */
+
+/** Ink: a move draws itself along its path. Dozens a game, so nearly invisible. */
+export const INK_MS = 160;
+/** Ink's pen: quick to touch down, slowing into the end of the stroke. */
+export const INK_EASE = [0.3, 0.7, 0.2, 1] as const;
+
+/** Flip: Book Cricket's right page turning on the spine. Twelve a game, so it can't drag. */
+export const FLIP_MS = 320;
+/** The page lifts slowly, turns fast and comes down soft. */
+export const FLIP_EASE = [0.45, 0.05, 0.3, 1] as const;
+
+/** Unfold: a chit opening from its fold. Rare, so it's allowed a little delight. */
+export const UNFOLD_MS = 420;
+
+/**
+ * Lift: a game's drawing growing from its row into the cover, and back. It
+ * can be interrupted, so it's a spring: about 280ms to arrive (framer's
+ * visualDuration 0.28 with no bounce), just under critically damped.
+ */
+export const LIFT = { type: "spring", stiffness: 350, damping: 37 } as const satisfies Transition;
+
 /**
  * Slide between wizard steps. `custom` is the direction: >= 0 moves forward
  * (new content enters from the right), < 0 moves back.
