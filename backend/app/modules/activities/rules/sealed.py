@@ -10,6 +10,7 @@ from app.db.models import ActivityRun
 from app.modules.activities.rules.common import (
     CHOICE_KINDS,
     GUESS,
+    SEALED_ROUND_KINDS,
     SINGLE_ROUND,
     STATEMENTS,
     Answers,
@@ -23,7 +24,7 @@ from app.modules.activities.schemas import ViewerStatus
 
 def complete(run: ActivityRun, members: Sequence[uuid.UUID], answers: Answers) -> bool:
     """Every round answered by everyone it's for (activities that end on answers)."""
-    if run.kind in CHOICE_KINDS or run.kind is ActivityKind.GUESS_ME:
+    if run.kind in SEALED_ROUND_KINDS or run.kind is ActivityKind.GUESS_ME:
         return all(
             answered(answers, member, key) for member in members for key in round_keys(run, member)
         )
@@ -59,7 +60,7 @@ def status_of(
         if author_of(run) == viewer:
             return "waitingForPartner" if written else "inProgress"
         return "inProgress" if written else "waitingForPartner"
-    if run.kind in CHOICE_KINDS:
+    if run.kind in SEALED_ROUND_KINDS:
         # Rounds go one at a time: a pick the other hasn't matched yet is a wait.
         sealed = any(
             answered(answers, viewer, key) and not answered(answers, partner, key)
@@ -74,7 +75,8 @@ def keeps_moment(
     run: ActivityRun, members: Sequence[uuid.UUID], answers: Answers, first: bool
 ) -> bool:
     """Choice games keep a moment only if something matched, or it's the first of
-    its kind (BR-45); every other finished activity keeps one (BR-44)."""
+    its kind (BR-45); every other finished activity keeps one (BR-44), the
+    two sealed games with no winner included."""
     if run.kind not in CHOICE_KINDS:
         return True
     a, b = members

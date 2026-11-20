@@ -33,6 +33,7 @@ from app.modules.activities.rules.classic import (
 from app.modules.activities.rules.common import (
     CHOICE_KINDS,
     REVEAL_KINDS,
+    SEALED_ROUND_KINDS,
     SINGLE_ROUND,
     WRITTEN_KINDS,
     Answers,
@@ -55,6 +56,7 @@ from app.modules.activities.rules.views import view
 __all__ = [
     "CHOICE_KINDS",
     "REVEAL_KINDS",
+    "SEALED_ROUND_KINDS",
     "SINGLE_ROUND",
     "WRITTEN_KINDS",
     "Answers",

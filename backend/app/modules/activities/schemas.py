@@ -39,6 +39,20 @@ class ChoiceAnswer(ApiModel):
     choice: int = Field(ge=0, le=1)
 
 
+class PointAnswer(ApiModel):
+    """Who's More Likely: who the member points at."""
+
+    type: Literal["point"]
+    at: Side
+
+
+class HaveAnswer(ApiModel):
+    """Never Have I Ever: whether the member has."""
+
+    type: Literal["have"]
+    have: bool
+
+
 class GuessAnswer(ApiModel):
     """Guess Me (an option) and Two Truths (which statement isn't true)."""
 
@@ -89,6 +103,8 @@ class MovieAnswer(ApiModel):
 
 Answer = Annotated[
     ChoiceAnswer
+    | PointAnswer
+    | HaveAnswer
     | GuessAnswer
     | StatementsAnswer
     | TextAnswer
@@ -164,6 +180,48 @@ class ChoiceRunOut(RunBase):
     # The member's own picks the other hasn't matched yet.
     sealed: list[SealedChoiceOut]
     # Questions the other has picked on that the member hasn't: no pick shown.
+    partner_answered: list[str]
+
+
+class LikelyRoundOut(ApiModel):
+    question_id: str
+    mine: Side
+    theirs: Side
+
+
+class SealedLikelyOut(ApiModel):
+    question_id: str
+    mine: Side
+
+
+class LikelyRunOut(RunBase):
+    """Who's More Likely: each points at one of the two; a round reveals when both have."""
+
+    kind: Literal["who_more_likely"]
+    question_ids: list[str]
+    rounds: list[LikelyRoundOut]
+    sealed: list[SealedLikelyOut]
+    partner_answered: list[str]
+
+
+class NeverRoundOut(ApiModel):
+    question_id: str
+    mine: bool
+    theirs: bool
+
+
+class SealedNeverOut(ApiModel):
+    question_id: str
+    mine: bool
+
+
+class NeverRunOut(RunBase):
+    """Never Have I Ever: each says whether they have; a round reveals when both have."""
+
+    kind: Literal["never_have_i_ever"]
+    question_ids: list[str]
+    rounds: list[NeverRoundOut]
+    sealed: list[SealedNeverOut]
     partner_answered: list[str]
 
 
@@ -260,6 +318,8 @@ class MoviePickRunOut(RunBase):
 
 RunOut = Annotated[
     ChoiceRunOut
+    | LikelyRunOut
+    | NeverRunOut
     | TwoTruthsRunOut
     | GuessMeRunOut
     | WrittenRunOut

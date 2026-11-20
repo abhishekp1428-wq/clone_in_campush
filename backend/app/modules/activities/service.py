@@ -211,6 +211,15 @@ async def _new_content(
             CONTENT.choice_questions[kind], f"{kind.value}:{match.id}", played
         )
         return {"questions": order[: CONTENT.choice_rounds[kind]]}
+    if kind in (ActivityKind.WHO_MORE_LIKELY, ActivityKind.NEVER_HAVE_I_EVER):
+        likely = kind is ActivityKind.WHO_MORE_LIKELY
+        ids = CONTENT.likely_ids if likely else CONTENT.never_ids
+        rounds = CONTENT.likely_rounds if likely else CONTENT.never_rounds
+        played = [q for content in earlier for q in content.get("questions", [])]
+        order = rules.unplayed_first(ids, f"{kind.value}:{match.id}", played)
+        # A pick of who is stored absolute, so the run keeps both members' ids.
+        ids_of_both = [str(match.user_low_id), str(match.user_high_id)]
+        return {"questions": order[:rounds], "members": ids_of_both}
     if kind is ActivityKind.GUESS_ME:
         played = [q for content in earlier for q in content.get("questions", [])]
         members = [match.user_low_id, match.user_high_id]
@@ -382,7 +391,7 @@ async def answer(
     _touch(run, now)
     # Ids only: what was answered is never in an event.
     emit(db, ACTIVITY_CHANGED, _changed(run, "answered", viewer, body.round_key))
-    rounds_reveal = run.kind in rules.CHOICE_KINDS or run.kind is ActivityKind.MOVIE_PICK
+    rounds_reveal = run.kind in rules.SEALED_ROUND_KINDS or run.kind is ActivityKind.MOVIE_PICK
     if rounds_reveal and rules.round_revealed(answers, members, body.round_key):
         emit(db, ACTIVITY_CHANGED, _changed(run, "revealed", viewer, body.round_key))
     if rules.all_in(run, members, answers):

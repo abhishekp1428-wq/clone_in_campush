@@ -33,11 +33,18 @@ from app.modules.activities.schemas import (
     GuessMeRunOut,
     HangoutPicksOut,
     HangoutRunOut,
+    LikelyRoundOut,
+    LikelyRunOut,
     MomentOut,
     MoviePickRunOut,
     MovieRoundOut,
+    NeverRoundOut,
+    NeverRunOut,
     RunOut,
     SealedChoiceOut,
+    SealedLikelyOut,
+    SealedNeverOut,
+    Side,
     SongSwapRunOut,
     TwoTruthsRunOut,
     WrittenRunOut,
@@ -87,6 +94,52 @@ def view(
             ],
             sealed=[
                 SealedChoiceOut(question_id=key, mine=mine[key]["choice"])
+                for key in keys
+                if key in mine and key not in theirs
+            ],
+            partner_answered=[key for key in keys if key in theirs and key not in mine],
+        )
+
+    if run.kind is ActivityKind.WHO_MORE_LIKELY:
+        keys = round_keys(run, viewer)
+
+        def pointed(key: str, answer: dict[str, Any]) -> Side:
+            return side_of(uuid.UUID(str(answer["at"])), viewer)
+
+        return LikelyRunOut(
+            **base,
+            kind="who_more_likely",
+            question_ids=keys,
+            rounds=[
+                LikelyRoundOut(
+                    question_id=key,
+                    mine=pointed(key, mine[key]),
+                    theirs=pointed(key, theirs[key]),
+                )
+                for key in keys
+                if round_revealed(answers, members, key)
+            ],
+            sealed=[
+                SealedLikelyOut(question_id=key, mine=pointed(key, mine[key]))
+                for key in keys
+                if key in mine and key not in theirs
+            ],
+            partner_answered=[key for key in keys if key in theirs and key not in mine],
+        )
+
+    if run.kind is ActivityKind.NEVER_HAVE_I_EVER:
+        keys = round_keys(run, viewer)
+        return NeverRunOut(
+            **base,
+            kind="never_have_i_ever",
+            question_ids=keys,
+            rounds=[
+                NeverRoundOut(question_id=key, mine=mine[key]["have"], theirs=theirs[key]["have"])
+                for key in keys
+                if round_revealed(answers, members, key)
+            ],
+            sealed=[
+                SealedNeverOut(question_id=key, mine=mine[key]["have"])
                 for key in keys
                 if key in mine and key not in theirs
             ],

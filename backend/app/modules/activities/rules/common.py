@@ -32,6 +32,11 @@ REVEAL_KINDS: Final = frozenset(
         ActivityKind.SONG_SWAP,
     }
 )
+# Rounds a question id names, sealed until both have answered (reveal one at a time).
+SEALED_ROUND_KINDS: Final = CHOICE_KINDS | {
+    ActivityKind.WHO_MORE_LIKELY,
+    ActivityKind.NEVER_HAVE_I_EVER,
+}
 CHOICE_KIND: Final[dict[ActivityKind, Literal["this_or_that", "would_you_rather"]]] = {
     ActivityKind.THIS_OR_THAT: "this_or_that",
     ActivityKind.WOULD_YOU_RATHER: "would_you_rather",
@@ -121,7 +126,7 @@ def movie_rounds(run: ActivityRun) -> list[list[str]]:
 def round_keys(run: ActivityRun, viewer: uuid.UUID) -> list[str]:
     """The rounds ``viewer`` answers in this run, in order."""
     kind = run.kind
-    if kind in CHOICE_KINDS or kind is ActivityKind.GUESS_ME:
+    if kind in SEALED_ROUND_KINDS or kind is ActivityKind.GUESS_ME:
         return [str(q) for q in run.content["questions"]]
     if kind is ActivityKind.TWO_TRUTHS:
         return [STATEMENTS] if author_of(run) == viewer else [GUESS]

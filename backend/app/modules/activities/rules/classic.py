@@ -39,7 +39,9 @@ from app.modules.activities.schemas import (
     ChoiceAnswer,
     GuessAnswer,
     HangoutAnswer,
+    HaveAnswer,
     MovieAnswer,
+    PointAnswer,
     StatementsAnswer,
     TextAnswer,
     TrackAnswer,
@@ -135,6 +137,12 @@ def clean_answer(
     if kind in CHOICE_KINDS and isinstance(answer, ChoiceAnswer):
         return {"choice": answer.choice}
 
+    if kind is ActivityKind.WHO_MORE_LIKELY and isinstance(answer, PointAnswer):
+        return {"at": str(viewer if answer.at == "me" else _partner_of(run, viewer))}
+
+    if kind is ActivityKind.NEVER_HAVE_I_EVER and isinstance(answer, HaveAnswer):
+        return {"have": answer.have}
+
     if kind is ActivityKind.GUESS_ME and isinstance(answer, GuessAnswer):
         prompt = _prompt(run, viewer, round_key)
         if answer.guess >= len(prompt["options"]):
@@ -208,3 +216,8 @@ def clean_answer(
 def _prompt(run: ActivityRun, guesser: uuid.UUID, question: str) -> dict[str, Any]:
     rows: list[dict[str, Any]] = run.content["prompts"][str(guesser)]
     return next(row for row in rows if row["question"] == question)
+
+
+def _partner_of(run: ActivityRun, viewer: uuid.UUID) -> uuid.UUID:
+    low, high = (uuid.UUID(str(member)) for member in run.content["members"])
+    return high if viewer == low else low
