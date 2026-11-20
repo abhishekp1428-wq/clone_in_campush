@@ -104,6 +104,22 @@ class ThrowAnswer(ApiModel):
     throw: Throw
 
 
+class OpenAnswer(ApiModel):
+    """Name Place Animal Thing: opens a round, which starts the member's clock."""
+
+    type: Literal["open"]
+
+
+class NameAnswer(ApiModel):
+    """Name Place Animal Thing: a round's four words (each may be blank)."""
+
+    type: Literal["names"]
+    name: str = Field(max_length=200)
+    place: str = Field(max_length=200)
+    animal: str = Field(max_length=200)
+    thing: str = Field(max_length=200)
+
+
 class MovieAnswer(ApiModel):
     """A round of "What should we watch?"."""
 
@@ -122,7 +138,9 @@ Answer = Annotated[
     | BingoAnswer
     | TrackAnswer
     | MovieAnswer
-    | ThrowAnswer,
+    | ThrowAnswer
+    | OpenAnswer
+    | NameAnswer,
     Field(discriminator="type"),
 ]
 
@@ -352,6 +370,47 @@ class SpsRunOut(RunBase):
     winner: Side | Literal["draw"] | None
 
 
+class NameFieldOut(ApiModel):
+    mine: str
+    theirs: str
+    mine_score: int
+    theirs_score: int
+
+
+class NameFieldsOut(ApiModel):
+    name: NameFieldOut
+    place: NameFieldOut
+    animal: NameFieldOut
+    thing: NameFieldOut
+
+
+class NameRoundOut(ApiModel):
+    letter: str
+    fields: NameFieldsOut
+
+
+class NameTotalsOut(ApiModel):
+    mine: int
+    theirs: int
+
+
+class NameRunOut(RunBase):
+    """Name Place Animal Thing. ``openRound`` is the round the member has opened and
+    not answered (its ``openLetter`` and ``openedAt`` start their clock); the letter
+    of a round they haven't opened is never sent. ``sealed``: rounds they answered
+    that the other hasn't; ``partnerAnswered``: the other's that they haven't."""
+
+    kind: Literal["name_place_animal_thing"]
+    open_round: int | None
+    open_letter: str | None
+    opened_at: datetime | None
+    rounds: list[NameRoundOut]
+    sealed: list[int]
+    partner_answered: list[int]
+    totals: NameTotalsOut
+    winner: Side | Literal["draw"] | None
+
+
 RunOut = Annotated[
     ChoiceRunOut
     | LikelyRunOut
@@ -363,7 +422,8 @@ RunOut = Annotated[
     | BingoRunOut
     | SongSwapRunOut
     | MoviePickRunOut
-    | SpsRunOut,
+    | SpsRunOut
+    | NameRunOut,
     Field(discriminator="kind"),
 ]
 

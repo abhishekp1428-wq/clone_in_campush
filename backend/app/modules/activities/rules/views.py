@@ -8,7 +8,7 @@ from typing import Any, Literal
 
 from app.db.enums import ActivityKind, ActivityRunStatus
 from app.db.models import ActivityRun, DuoMoment
-from app.modules.activities.rules import sps
+from app.modules.activities.rules import npat, sps
 from app.modules.activities.rules.common import (
     CHOICE_KIND,
     CHOICE_KINDS,
@@ -39,6 +39,11 @@ from app.modules.activities.schemas import (
     MomentOut,
     MoviePickRunOut,
     MovieRoundOut,
+    NameFieldOut,
+    NameFieldsOut,
+    NameRoundOut,
+    NameRunOut,
+    NameTotalsOut,
     NeverRoundOut,
     NeverRunOut,
     RunOut,
@@ -218,6 +223,48 @@ def view(
             partner_threw=latest in theirs and latest not in mine and not ended,
             score=SpsScoreOut(mine=mine_points, theirs=their_points),
             winner=winner,
+        )
+
+    if run.kind is ActivityKind.NAME_PLACE_ANIMAL_THING:
+        pair = npat.members_of(run)
+        scored = npat.scores_of(run, pair, answers)
+        totals = npat.totals_of(run, pair, answers)
+        current = npat.open_round(viewer, answers)
+        mine_done = set(npat.answered_rounds(viewer, answers))
+        theirs_done = set(npat.answered_rounds(partner, answers))
+        if not npat.finished(pair, answers):
+            name_winner: Side | Literal["draw"] | None = None
+        elif totals[viewer] == totals[partner]:
+            name_winner = "draw"
+        else:
+            name_winner = "me" if totals[viewer] > totals[partner] else "them"
+        return NameRunOut(
+            **base,
+            kind="name_place_animal_thing",
+            open_round=current,
+            open_letter=npat.letter_of(run, current) if current else None,
+            opened_at=npat.opened_at(viewer, current, answers) if current else None,
+            rounds=[
+                NameRoundOut(
+                    letter=npat.letter_of(run, n),
+                    fields=NameFieldsOut(
+                        **{
+                            field: NameFieldOut(
+                                mine=str(mine[f"r{n}"][field]),
+                                theirs=str(theirs[f"r{n}"][field]),
+                                mine_score=scored[n][viewer][field],
+                                theirs_score=scored[n][partner][field],
+                            )
+                            for field in npat.FIELDS
+                        }
+                    ),
+                )
+                for n in sorted(scored)
+            ],
+            sealed=sorted(mine_done - theirs_done),
+            partner_answered=sorted(theirs_done - mine_done),
+            totals=NameTotalsOut(mine=totals[viewer], theirs=totals[partner]),
+            winner=name_winner,
         )
 
     if run.kind is ActivityKind.MOVIE_PICK:

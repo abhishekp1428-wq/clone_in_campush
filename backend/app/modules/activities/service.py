@@ -236,6 +236,9 @@ async def _new_content(
         return {"author": str(viewer)}
     if kind is ActivityKind.STONE_PAPER_SCISSORS:
         return {"members": [str(match.user_low_id), str(match.user_high_id)]}
+    if kind is ActivityKind.NAME_PLACE_ANIMAL_THING:
+        letters = secrets.SystemRandom().sample(CONTENT.name_letters, CONTENT.name_rounds)
+        return {"members": [str(match.user_low_id), str(match.user_high_id)], "letters": letters}
     if kind is ActivityKind.MOVIE_PICK:
         return {"rounds": [rules.movie_options(match.id, 1, [])]}
     return {}
@@ -337,6 +340,11 @@ async def _first_of_kind(db: AsyncSession, run: ActivityRun) -> bool:
     return not earlier
 
 
+def _now() -> datetime:
+    """The time an answer is taken at (a seam for tests that need a later one)."""
+    return datetime.now(UTC)
+
+
 async def answer(
     db: AsyncSession,
     cipher: FieldCipher,
@@ -350,7 +358,7 @@ async def answer(
     run = await _locked_run(db, match, run_id)
     answers = (await _answers(db, cipher, [run.id]))[run.id]
 
-    now = datetime.now(UTC)
+    now = _now()
     retry = await db.scalar(
         select(ActivityAnswer).where(
             ActivityAnswer.run_id == run.id,
@@ -396,8 +404,14 @@ async def answer(
     rounds_reveal = run.kind in rules.SEALED_ROUND_KINDS or run.kind in (
         ActivityKind.MOVIE_PICK,
         ActivityKind.STONE_PAPER_SCISSORS,
+        ActivityKind.NAME_PLACE_ANIMAL_THING,
     )
-    if rounds_reveal and rules.round_revealed(answers, members, body.round_key):
+    # Opening a round (``r<n>-open``) is never a reveal, even when both have.
+    if (
+        rounds_reveal
+        and not body.round_key.endswith("-open")
+        and rules.round_revealed(answers, members, body.round_key)
+    ):
         emit(db, ACTIVITY_CHANGED, _changed(run, "revealed", viewer, body.round_key))
     if rules.all_in(run, members, answers):
         run.status = ActivityRunStatus.READY

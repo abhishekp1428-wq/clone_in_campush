@@ -9,7 +9,7 @@ from typing import Any
 
 from app.db.enums import ActivityKind
 from app.db.models import ActivityRun
-from app.modules.activities.rules import sps
+from app.modules.activities.rules import npat, sps
 from app.modules.activities.rules.common import Answers
 
 
@@ -19,4 +19,6 @@ def outcome_of(
     """The outcome to store as ``run`` completes, or None (the run keeps what it has)."""
     if run.kind is ActivityKind.STONE_PAPER_SCISSORS:
         return sps.outcome(members, answers)
+    if run.kind is ActivityKind.NAME_PLACE_ANIMAL_THING:
+        return npat.outcome(run, members, answers)
     return None

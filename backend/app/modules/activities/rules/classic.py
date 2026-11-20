@@ -14,7 +14,7 @@ from typing import Any
 from app.db.enums import ActivityKind, SelectionCategory
 from app.db.models import ActivityRun
 from app.modules.activities.content import CONTENT, HANGOUT_CATEGORIES
-from app.modules.activities.rules import sps
+from app.modules.activities.rules import npat, sps
 from app.modules.activities.rules.common import (
     CHOICE_KINDS,
     GUESS,
@@ -132,6 +132,8 @@ def clean_answer(
     kind = run.kind
     if kind is ActivityKind.STONE_PAPER_SCISSORS:
         return sps.clean(run, viewer, round_key, answer, answers)
+    if kind is ActivityKind.NAME_PLACE_ANIMAL_THING:
+        return npat.clean(run, viewer, round_key, answer, answers, now=now)
     if round_key not in round_keys(run, viewer):
         if kind is ActivityKind.TWO_TRUTHS and round_key in (STATEMENTS, GUESS):
             raise not_your_part()
