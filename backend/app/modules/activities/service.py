@@ -239,6 +239,9 @@ async def _new_content(
     if kind is ActivityKind.NAME_PLACE_ANIMAL_THING:
         letters = secrets.SystemRandom().sample(CONTENT.name_letters, CONTENT.name_rounds)
         return {"members": [str(match.user_low_id), str(match.user_high_id)], "letters": letters}
+    if kind is ActivityKind.BOOK_CRICKET:
+        other = match.user_high_id if viewer == match.user_low_id else match.user_low_id
+        return {"order": [str(viewer), str(other)]}
     if kind is ActivityKind.MOVIE_PICK:
         return {"rounds": [rules.movie_options(match.id, 1, [])]}
     return {}

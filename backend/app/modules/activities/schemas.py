@@ -120,6 +120,12 @@ class NameAnswer(ApiModel):
     thing: str = Field(max_length=200)
 
 
+class BallAnswer(ApiModel):
+    """Book Cricket: the next ball, a page opened by the server (nothing to choose)."""
+
+    type: Literal["ball"]
+
+
 class MovieAnswer(ApiModel):
     """A round of "What should we watch?"."""
 
@@ -140,7 +146,8 @@ Answer = Annotated[
     | MovieAnswer
     | ThrowAnswer
     | OpenAnswer
-    | NameAnswer,
+    | NameAnswer
+    | BallAnswer,
     Field(discriminator="type"),
 ]
 
@@ -411,6 +418,33 @@ class NameRunOut(RunBase):
     winner: Side | Literal["draw"] | None
 
 
+class BallOut(ApiModel):
+    page: int
+    result: Literal["runs", "noBall", "out"]
+    runs: int
+
+
+class InningsOut(ApiModel):
+    batter: Side
+    balls: list[BallOut]
+    total: int
+    legal_balls: int
+    out: bool
+    done: bool
+
+
+class CricketRunOut(RunBase):
+    """Book Cricket: one or two innings, every ball visible to both at once. ``batting`` is
+    who bats now (null once it is over); ``target`` is the runs the chaser needs to win,
+    set once the second innings begins."""
+
+    kind: Literal["book_cricket"]
+    innings: list[InningsOut]
+    batting: Side | None
+    target: int | None
+    winner: Side | Literal["draw"] | None
+
+
 RunOut = Annotated[
     ChoiceRunOut
     | LikelyRunOut
@@ -423,7 +457,8 @@ RunOut = Annotated[
     | SongSwapRunOut
     | MoviePickRunOut
     | SpsRunOut
-    | NameRunOut,
+    | NameRunOut
+    | CricketRunOut,
     Field(discriminator="kind"),
 ]
 

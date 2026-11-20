@@ -8,7 +8,7 @@ from typing import Any, Literal
 
 from app.db.enums import ActivityKind, ActivityRunStatus
 from app.db.models import ActivityRun, DuoMoment
-from app.modules.activities.rules import npat, sps
+from app.modules.activities.rules import cricket, npat, sps
 from app.modules.activities.rules.common import (
     CHOICE_KIND,
     CHOICE_KINDS,
@@ -26,14 +26,17 @@ from app.modules.activities.rules.common import (
 )
 from app.modules.activities.rules.sealed import status_of
 from app.modules.activities.schemas import (
+    BallOut,
     BingoRunOut,
     ChoiceRoundOut,
     ChoiceRunOut,
+    CricketRunOut,
     GuessMePromptOut,
     GuessMeRoundOut,
     GuessMeRunOut,
     HangoutPicksOut,
     HangoutRunOut,
+    InningsOut,
     LikelyRoundOut,
     LikelyRunOut,
     MomentOut,
@@ -265,6 +268,37 @@ def view(
             partner_answered=sorted(theirs_done - mine_done),
             totals=NameTotalsOut(mine=totals[viewer], theirs=totals[partner]),
             winner=name_winner,
+        )
+
+    if run.kind is ActivityKind.BOOK_CRICKET:
+        starter, chaser = cricket.order_of(run)
+        first, second = cricket.innings(run, answers)
+        total = cricket.totals_of(run, answers)
+        who = cricket.batting(run, answers)
+        if who is not None:
+            cricket_winner: Side | Literal["draw"] | None = None
+        elif total[viewer] == total[partner]:
+            cricket_winner = "draw"
+        else:
+            cricket_winner = "me" if total[viewer] > total[partner] else "them"
+        return CricketRunOut(
+            **base,
+            kind="book_cricket",
+            innings=[
+                InningsOut(
+                    batter=side_of(batter, viewer),
+                    balls=[BallOut(page=b.page, result=b.result, runs=b.runs) for b in state.balls],
+                    total=state.total,
+                    legal_balls=state.legal_balls,
+                    out=state.out,
+                    done=state.done,
+                )
+                for batter, state in ((starter, first), (chaser, second))
+                if state is not None
+            ],
+            batting=None if who is None else side_of(who, viewer),
+            target=cricket.target_of(first) if second is not None else None,
+            winner=cricket_winner,
         )
 
     if run.kind is ActivityKind.MOVIE_PICK:

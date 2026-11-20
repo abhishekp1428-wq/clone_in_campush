@@ -9,7 +9,7 @@ from typing import Any
 
 from app.db.enums import ActivityKind
 from app.db.models import ActivityRun
-from app.modules.activities.rules import npat, sps
+from app.modules.activities.rules import cricket, npat, sps
 from app.modules.activities.rules.common import Answers
 
 
@@ -21,4 +21,6 @@ def outcome_of(
         return sps.outcome(members, answers)
     if run.kind is ActivityKind.NAME_PLACE_ANIMAL_THING:
         return npat.outcome(run, members, answers)
+    if run.kind is ActivityKind.BOOK_CRICKET:
+        return cricket.outcome(run, answers)
     return None
