@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from "framer-motion";
-import { lazy, Suspense, useRef, useState, type ComponentType } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { duoChatPath, duoPath } from "@/app/routes";
 import { ActivityShell } from "@/components/duo/activities/ActivityShell";
@@ -20,74 +20,41 @@ import { useApp } from "@/state/useApp";
 import type { ActivityKind, Duo } from "@/types";
 import { RoomLoading } from "./DuoRoom";
 
-const ThisOrThat = lazy(() =>
-  import("@/components/duo/activities/ChoiceGame").then((m) => ({ default: m.ThisOrThat })),
-);
-const WouldYouRather = lazy(() =>
-  import("@/components/duo/activities/ChoiceGame").then((m) => ({ default: m.WouldYouRather })),
-);
-const TwoTruths = lazy(() =>
-  import("@/components/duo/activities/TwoTruths").then((m) => ({ default: m.TwoTruths })),
-);
-const GuessMe = lazy(() =>
-  import("@/components/duo/activities/GuessMe").then((m) => ({ default: m.GuessMe })),
-);
-const OurQuestions = lazy(() =>
-  import("@/components/duo/activities/WrittenAnswer").then((m) => ({ default: m.OurQuestions })),
-);
-const CampusMemory = lazy(() =>
-  import("@/components/duo/activities/WrittenAnswer").then((m) => ({ default: m.CampusMemory })),
-);
-const FirstHangout = lazy(() =>
-  import("@/components/duo/activities/FirstHangout").then((m) => ({ default: m.FirstHangout })),
-);
-const CampusBingo = lazy(() =>
-  import("@/components/duo/activities/CampusBingo").then((m) => ({ default: m.CampusBingo })),
-);
-const SongSwap = lazy(() =>
-  import("@/components/duo/activities/SongSwap").then((m) => ({ default: m.SongSwap })),
-);
-const WhoMoreLikely = lazy(() =>
-  import("@/components/duo/activities/LikelyGame").then((m) => ({ default: m.LikelyGame })),
-);
-const NeverHaveIEver = lazy(() =>
-  import("@/components/duo/activities/NeverGame").then((m) => ({ default: m.NeverGame })),
-);
-const StonePaperScissors = lazy(() =>
-  import("@/components/duo/activities/StonePaperScissors").then((m) => ({ default: m.StonePaperScissors })),
-);
-const NamePlaceAnimalThing = lazy(() =>
-  import("@/components/duo/activities/NameGame").then((m) => ({ default: m.NameGame })),
-);
-const MovieRoom = lazy(() =>
-  import("@/components/duo/rooms/movie/MovieRoom").then((m) => ({ default: m.MovieRoom })),
-);
-const BookCricket = lazy(() =>
-  import("@/components/duo/activities/BookCricket").then((m) => ({ default: m.BookCricket })),
-);
+type Screen = ComponentType<ActivityScreenProps>;
 
 /**
- * Activity kind → screen. A new activity only needs an entry here (and in
- * config). A game without its screen yet still has a cover; Play on it says it
- * can't open.
+ * Activity kind → how its screen's code arrives. A new activity only needs an
+ * entry here (and in config). A game without its screen yet still has a
+ * cover; Play on it says it can't open.
  */
-const SCREENS: Readonly<Partial<Record<ActivityKind, ComponentType<ActivityScreenProps>>>> = {
-  this_or_that: ThisOrThat,
-  would_you_rather: WouldYouRather,
-  two_truths: TwoTruths,
-  guess_me: GuessMe,
-  our_questions: OurQuestions,
-  campus_memory: CampusMemory,
-  first_hangout: FirstHangout,
-  campus_bingo: CampusBingo,
-  song_swap: SongSwap,
-  movie_pick: MovieRoom,
-  who_more_likely: WhoMoreLikely,
-  never_have_i_ever: NeverHaveIEver,
-  stone_paper_scissors: StonePaperScissors,
-  name_place_animal_thing: NamePlaceAnimalThing,
-  book_cricket: BookCricket,
+const LOADERS: Readonly<Partial<Record<ActivityKind, () => Promise<{ default: Screen }>>>> = {
+  this_or_that: () => import("@/components/duo/activities/ChoiceGame").then((m) => ({ default: m.ThisOrThat })),
+  would_you_rather: () =>
+    import("@/components/duo/activities/ChoiceGame").then((m) => ({ default: m.WouldYouRather })),
+  two_truths: () => import("@/components/duo/activities/TwoTruths").then((m) => ({ default: m.TwoTruths })),
+  guess_me: () => import("@/components/duo/activities/GuessMe").then((m) => ({ default: m.GuessMe })),
+  our_questions: () =>
+    import("@/components/duo/activities/WrittenAnswer").then((m) => ({ default: m.OurQuestions })),
+  campus_memory: () =>
+    import("@/components/duo/activities/WrittenAnswer").then((m) => ({ default: m.CampusMemory })),
+  first_hangout: () =>
+    import("@/components/duo/activities/FirstHangout").then((m) => ({ default: m.FirstHangout })),
+  campus_bingo: () => import("@/components/duo/activities/CampusBingo").then((m) => ({ default: m.CampusBingo })),
+  song_swap: () => import("@/components/duo/activities/SongSwap").then((m) => ({ default: m.SongSwap })),
+  movie_pick: () => import("@/components/duo/rooms/movie/MovieRoom").then((m) => ({ default: m.MovieRoom })),
+  who_more_likely: () => import("@/components/duo/activities/LikelyGame").then((m) => ({ default: m.LikelyGame })),
+  never_have_i_ever: () => import("@/components/duo/activities/NeverGame").then((m) => ({ default: m.NeverGame })),
+  stone_paper_scissors: () =>
+    import("@/components/duo/activities/StonePaperScissors").then((m) => ({ default: m.StonePaperScissors })),
+  name_place_animal_thing: () =>
+    import("@/components/duo/activities/NameGame").then((m) => ({ default: m.NameGame })),
+  book_cricket: () => import("@/components/duo/activities/BookCricket").then((m) => ({ default: m.BookCricket })),
 };
+
+/** Activity kind → screen, its code fetched the first time it's shown (or warmed by its cover). */
+const SCREENS: Readonly<Partial<Record<ActivityKind, Screen>>> = Object.fromEntries(
+  Object.entries(LOADERS).map(([kind, load]) => [kind, lazy(load)]),
+);
 
 /** Where a game is: its cover, being played, or the finish of a run this device hasn't seen finish. */
 type Stage = { name: "cover" } | { name: "play" } | { name: "finish"; runId: string };
@@ -131,6 +98,10 @@ function ActivityPage({ activity }: { activity: string | undefined }) {
   const game = kind !== null && isGame(kind);
   // In a game, the other person sees which one ("Kavya's in Book Cricket"), cover included.
   useRoomPresence(duo.id, kind ? ACTIVITIES[kind].room : null, game ? kind : null);
+  // A game's code starts coming while its cover is read, so Start rarely waits for it.
+  useEffect(() => {
+    if (game) void LOADERS[kind]?.().catch(() => undefined);
+  }, [game, kind]);
 
   // Decided once, and then kept: the other person starting this game doesn't
   // pull you off its cover, nor off a finish you came back to.
@@ -167,14 +138,18 @@ function ActivityPage({ activity }: { activity: string | undefined }) {
 
   if (!kind) return unknown;
   const info = ACTIVITIES[kind];
+  // A game opens on its own page, ruled lines drawing while it comes. The rest
+  // (talk and hang-out activities) are still their room's screens, so they
+  // wait in their room's colours.
+  const arriving = game ? (
+    <GameShell title={info.title} kind={kind} partner={partner} presence={presence} onClose={back}>
+      <GameLoading label="Opening the game…" />
+    </GameShell>
+  ) : (
+    <RoomLoading room={info.room} onClose={back} />
+  );
 
-  if (stage === null) {
-    return (
-      <GameShell title={info.title} kind={kind} partner={partner} presence={presence} onClose={back}>
-        <GameLoading label="Opening the game…" />
-      </GameShell>
-    );
-  }
+  if (stage === null) return arriving;
 
   if (stage.name === "cover") {
     const invite = () => {
@@ -215,7 +190,7 @@ function ActivityPage({ activity }: { activity: string | undefined }) {
   const Screen = SCREENS[kind];
   if (!Screen) return unknown;
   const screen = (
-    <Suspense fallback={<RoomLoading room={info.room} onClose={back} />}>
+    <Suspense fallback={arriving}>
       <Screen
         duo={duo}
         profile={profile}

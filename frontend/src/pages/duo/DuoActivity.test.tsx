@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type * as FramerMotion from "framer-motion";
 import type * as GameMarks from "@/components/duo/games/marks";
 import type * as ActivitiesConfig from "@/config/activities";
+import { lazy } from "react";
 import { MemoryRouter, Outlet, Route, Routes, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DuoContext } from "@/components/duo/duoContext";
@@ -65,8 +66,11 @@ vi.mock("@/components/duo/games/marks", async (importOriginal) => {
 });
 
 // The screens themselves have their own tests: here, only which one opens.
+// `arriving.hold` keeps This or That's code from ever arriving, as on a slow network.
+const arriving = { hold: false };
+const NeverArrives = lazy(() => new Promise<never>(() => undefined));
 vi.mock("@/components/duo/activities/ChoiceGame", () => ({
-  ThisOrThat: () => <p>The This or That screen</p>,
+  ThisOrThat: () => (arriving.hold ? <NeverArrives /> : <p>The This or That screen</p>),
   WouldYouRather: () => <p>The Would You Rather screen</p>,
 }));
 vi.mock("@/components/duo/activities/WrittenAnswer", () => ({
@@ -144,6 +148,28 @@ const underWay: ThisOrThatRun = {
 beforeEach(() => {
   vi.clearAllMocks();
   app.sendInvitation.mockImplementation(async () => undefined);
+  arriving.hold = false;
+});
+
+describe("while a game's code is still arriving", () => {
+  it("says it's opening the game, on the game's own page, never the old Games Room", async () => {
+    arriving.hold = true;
+    open("this_or_that");
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(await screen.findByText("Opening the game…")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Opening the game…");
+    expect(screen.getByText("This or That")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Leave the game" })).toBeInTheDocument();
+    expect(screen.queryByText(/Games Room/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Play together.")).not.toBeInTheDocument();
+  });
+
+  it("says the same going straight back into a game under way", async () => {
+    arriving.hold = true;
+    open("this_or_that", fresh({ runs: [underWay] }));
+    expect(await screen.findByText("Opening the game…")).toBeInTheDocument();
+    expect(screen.queryByText(/Games Room/)).not.toBeInTheDocument();
+  });
 });
 
 describe("opening a game", () => {
