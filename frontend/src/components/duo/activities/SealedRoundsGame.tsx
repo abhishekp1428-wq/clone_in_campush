@@ -4,7 +4,7 @@ import { type KeyboardEvent, type ReactNode, useEffect, useState } from "react";
 import { GameLoading, GameShell } from "@/components/duo/games/GameShell";
 import { InkPath } from "@/components/motion/InkPath";
 import { ACTIVITIES } from "@/config/activities";
-import { EASE_OUT_QUINT, SPRING } from "@/lib/motion";
+import { DEAL_STAGGER, LIST_IN, QUESTION, SPRING, THEIR_RING_DELAY } from "@/lib/motion";
 import type { ActivityAnswer, LikelyRound, NeverRound, Participant } from "@/types";
 import { RevealCountdown } from "./ActivityShell";
 import { PEN_MINE, Problem } from "./gameParts";
@@ -222,7 +222,7 @@ export function SealedRoundsGame({
           initial={reduce ? false : { opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           exit={reduce ? { opacity: 0 } : { opacity: 0, y: -8 }}
-          transition={{ duration: reduce ? 0 : 0.3, ease: EASE_OUT_QUINT }}
+          transition={{ ...QUESTION, duration: reduce ? 0 : QUESTION.duration }}
           className="mt-6 text-center font-display text-[1.75rem] leading-tight"
         >
           {prompt}
@@ -332,7 +332,7 @@ function OptionRow({
     <motion.div
       initial={reduce ? false : { opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ ...SPRING.card, delay: reduce || phase !== "choose" ? 0 : index * 0.06 }}
+      transition={{ ...SPRING.card, delay: reduce || phase !== "choose" ? 0 : index * DEAL_STAGGER }}
       className="relative"
     >
       <button
@@ -359,7 +359,7 @@ function OptionRow({
           drawn={theirs}
           stroke={PEN_THEIRS}
           width={3}
-          delay={checked ? 0.5 : 0.3}
+          delay={checked ? THEIR_RING_DELAY.afterYours : THEIR_RING_DELAY.alone}
         />
         <InkPath d={scaledRing(RING_MINE, width, height, RING_BOARD)} drawn={checked} stroke={PEN_MINE} width={3.5} />
       </svg>
@@ -393,7 +393,7 @@ function Summary({
             key={round.questionId}
             initial={reduce ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: reduce ? 0 : 0.1 + i * 0.05 }}
+            transition={{ delay: reduce ? 0 : LIST_IN.delay + i * LIST_IN.stagger }}
             className="rounded-lg bg-paper px-4 py-3 text-ink card-shadow"
           >
             <p className="text-sm text-ink/70">{question(round.questionId)}</p>

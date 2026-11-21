@@ -7,7 +7,7 @@ import { InkPath } from "@/components/motion/InkPath";
 import { ACTIVITIES } from "@/config/activities";
 import { finishHeading } from "@/lib/games/results";
 import { THROWS, throwName, verdictLine } from "@/lib/games/sps";
-import { INK, SPRING } from "@/lib/motion";
+import { DEAL_STAGGER, INK, SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { SpsRound, Throw } from "@/types";
 import { RevealCountdown } from "./ActivityShell";
@@ -28,9 +28,6 @@ const RING_REACH = 6;
 /** Paper lies a little crooked: the three throws, then the pair once thrown. */
 const THROW_TILTS = [-2, 1, -1] as const;
 const PAIR_TILTS = [-2.5, 2] as const;
-
-/** Cards are laid down one after another, this many seconds apart. */
-const STAGGER = 0.06;
 
 const STEPS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
 
@@ -223,7 +220,7 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose }: Ac
         aria-hidden
         initial={reduce ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ ...INK, delay: reduce ? 0 : STAGGER + INK.duration }}
+        transition={{ ...INK, delay: reduce ? 0 : DEAL_STAGGER + INK.duration }}
         className="mx-5 mt-[18px] text-center font-title text-[1.125rem] leading-snug"
       >
         {verdict}
@@ -410,7 +407,7 @@ function ThrowOption({
     <motion.div
       initial={reduce ? false : { opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ ...SPRING.card, delay: reduce ? 0 : index * STAGGER, opacity: { ...INK, delay: index * STAGGER } }}
+      transition={{ ...SPRING.card, delay: reduce ? 0 : index * DEAL_STAGGER, opacity: { ...INK, delay: index * DEAL_STAGGER } }}
       style={{ rotate: THROW_TILTS[index] ?? 0 }}
     >
       <button
@@ -467,7 +464,7 @@ function Thrown({
       aria-labelledby={caption}
       initial={reduce ? false : { opacity: 0, y: 18, scale: 0.94 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ ...SPRING.card, delay: reduce ? 0 : index * STAGGER, opacity: { ...INK, delay: index * STAGGER } }}
+      transition={{ ...SPRING.card, delay: reduce ? 0 : index * DEAL_STAGGER, opacity: { ...INK, delay: index * DEAL_STAGGER } }}
       style={{ rotate: PAIR_TILTS[index] ?? 0 }}
       className="m-0 rounded-[0.5rem] bg-paper px-2 py-3 text-center text-ink soft-shadow"
     >

@@ -5,6 +5,7 @@ import { GameLoading, GameShell } from "@/components/duo/games/GameShell";
 import { ACTIVITIES } from "@/config/activities";
 import { ballLine, chaseLine, stampWord } from "@/lib/games/cricket";
 import { finishHeading } from "@/lib/games/results";
+import { LAST_BALL_HOLD_MS } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { BookCricketRun, CricketBall, CricketInnings, Participant } from "@/types";
 import { GAME_ENDED, GameFinish, PILL, Problem } from "./gameParts";
@@ -20,9 +21,6 @@ type Phase = "play" | "finish" | "ended";
  * to draw the circles still to come. The server ends an innings, not this.
  */
 const OVER = 6;
-
-/** The last ball of the game stays on the board this long, its stamp landed, before the finish. */
-const HOLD_MS = 1000;
 
 /** Every page opened so far, both innings: each new one turns the page. */
 function ballCount(run: BookCricketRun): number {
@@ -101,7 +99,7 @@ export function BookCricket({ duo, partner, presence, onClose }: ActivityScreenP
 
   useEffect(() => {
     if (!holding) return;
-    const timer = window.setTimeout(() => setHolding(false), HOLD_MS);
+    const timer = window.setTimeout(() => setHolding(false), LAST_BALL_HOLD_MS);
     return () => window.clearTimeout(timer);
   }, [holding]);
 

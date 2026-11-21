@@ -12,7 +12,7 @@ import { ACTIVITIES, isActivityKind } from "@/config/activities";
 import { CAN_GO_BACK, useBackNavigation } from "@/hooks/useBackNavigation";
 import { useRoomPresence } from "@/hooks/useRoomPresence";
 import { isGame, openRun } from "@/lib/games/catalogue";
-import { EASE_OUT_QUINT } from "@/lib/motion";
+import { GAME_IN } from "@/lib/motion";
 import { isRecord } from "@/lib/parse";
 import { describeError, isApiError } from "@/services/api";
 import { useApp } from "@/state/useApp";
@@ -217,7 +217,7 @@ function ActivityPage({ activity }: { activity: string | undefined }) {
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: reduce ? 0.15 : 0.22, ease: EASE_OUT_QUINT }}
+      transition={{ duration: reduce ? GAME_IN.reducedDuration : GAME_IN.duration, ease: GAME_IN.ease }}
     >
       {screen}
     </motion.div>
