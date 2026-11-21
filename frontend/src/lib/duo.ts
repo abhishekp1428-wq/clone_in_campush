@@ -224,14 +224,12 @@ export function activityStatusLine(duo: Duo, kind: ActivityKind, partnerName: st
   }
 }
 
-/** Something to pick back up on the Duo home ("Continue your Duo"). */
 /** The activity touched most recently. */
 export function lastActivityTitle(duo: Duo): string | null {
   const [latest] = [...duo.runs].sort((a, b) => b.updatedAt - a.updatedAt);
   return latest ? ACTIVITIES[latest.kind].title : null;
 }
 
-/** Not heard from the server (yet): offline. */
 /** Presence from a server event; a game this app doesn't know reads as none. */
 export function presenceFromEvent(event: {
   state: DuoPresence["state"];
@@ -246,6 +244,7 @@ export function presenceFromEvent(event: {
   };
 }
 
+/** Not heard from the server (yet): offline. */
 export const UNKNOWN_PRESENCE: DuoPresence = { state: "offline", room: null, activity: null };
 
 export function presenceLine(presence: DuoPresence, name: string): string {
