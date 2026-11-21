@@ -149,8 +149,9 @@ export function NameGame({ duo, partner, presence, onClose, onTalk, unseen }: Ac
   const handedIn = rounds.length + run.sealed.length;
   // The revealed sheet on screen: the first you haven't moved past, but never over your writing.
   const current = !writing && rounds.length > seen ? seen + 1 : null;
+  // Ended or finished is the server's word (`ended`), never a guess from a missing winner.
   const phase: Phase =
-    over && run.winner === null
+    over && run.ended
       ? "ended"
       : writing
         ? "writing"
@@ -249,7 +250,7 @@ export function NameGame({ duo, partner, presence, onClose, onTalk, unseen }: Ac
       <GameFinish
         kind={KIND}
         runId={run.id}
-        winner={run.winner}
+        winner={phase === "ended" ? null : run.winner}
         score={run.totals}
         at={run.completedAt ?? run.updatedAt}
         partnerName={partner.name}

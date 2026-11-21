@@ -544,7 +544,7 @@ describe("what's said as balls land", () => {
   it("says the game was ended when Kavya ends it after a ball you saw land", () => {
     const { container, rerender } = arrive(batting([two()]), batting([two(), six()]));
     expect(said(container)).toBe("Ball 2. Page 146. Six.");
-    handle.run = cricket({ status: "completed", completedAt: COMPLETED_AT, innings: [inn("me", [two(), six()])] });
+    handle.run = cricket({ status: "completed", ended: true, completedAt: COMPLETED_AT, innings: [inn("me", [two(), six()])] });
     rerender(game());
     expect(said(container)).toBe("This game was ended. It won't count.");
   });
@@ -601,7 +601,7 @@ describe("the finish", () => {
   });
 
   it("says a game that was ended won't count, and offers no End game", () => {
-    handle.run = cricket({ status: "completed", completedAt: COMPLETED_AT, innings: [inn("me", [two(), six()])] });
+    handle.run = cricket({ status: "completed", ended: true, completedAt: COMPLETED_AT, innings: [inn("me", [two(), six()])] });
     const { container } = render(game());
     expect(screen.getAllByText("This game was ended. It won't count.").length).toBeGreaterThan(0);
     expect(liveRegion(container)).toHaveTextContent("This game was ended. It won't count.");
@@ -611,6 +611,15 @@ describe("the finish", () => {
     expect(screen.queryByRole("button", { name: "Open the book" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Play again" }));
     expect(restart).toHaveBeenCalledOnce();
+  });
+
+  it("is ended when the server says so, whatever else the run carries", () => {
+    const first = inn("them", [six(), four(), out()]);
+    handle.run = { ...finished(first, inn("me", [six(), six()]), "me"), ended: true };
+    const { container } = render(game());
+    expect(liveRegion(container)).toHaveTextContent("This game was ended. It won't count.");
+    expect(screen.queryByRole("heading", { name: "You take it." })).not.toBeInTheDocument();
+    expect(screen.queryByText("You won")).not.toBeInTheDocument();
   });
 
   it("lets the last ball land and be seen before the finish", () => {
@@ -674,7 +683,7 @@ describe("ending the game", () => {
     ["watching Kavya bat", watching([two()])],
     ["in the chase", chasing(inn("them", [six(), out()]), [two()])],
     ["at the finish", finished(inn("me", [six(), out()]), inn("them", [six(), two()]), "them")],
-    ["on an ended game", cricket({ status: "completed", innings: [inn("me", [])] })],
+    ["on an ended game", cricket({ status: "completed", ended: true, innings: [inn("me", [])] })],
   ])("shows a failed call as plain text while %s", (_, run) => {
     handle.run = run;
     handle.error = "Something went wrong.";

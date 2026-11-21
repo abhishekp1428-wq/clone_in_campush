@@ -45,7 +45,7 @@ function newestPage(run: BookCricketRun): OpenedPage | null {
 
 /** The line under the balls: who bats, or what the chase needs, or (at the end) how it went. */
 function lineFor(run: BookCricketRun, partnerName: string): string {
-  if (run.status === "completed") return run.winner === null ? "" : chaseLine(run, partnerName);
+  if (run.status === "completed") return run.ended ? "" : chaseLine(run, partnerName);
   if (run.target === null && run.batting === "them") return `${partnerName} is batting.`;
   return chaseLine(run, partnerName);
 }
@@ -60,8 +60,10 @@ function landingSaid(run: BookCricketRun, partnerName: string): string {
   const ball = innings?.balls.at(-1);
   if (!innings || !ball) return "";
   const said = `Ball ${innings.balls.length}. ${ballLine(ball)}`;
-  if (run.winner !== null) return `${said} ${finishHeading(run.winner, partnerName)}`;
-  if (run.status !== "completed" && innings === run.innings[0] && innings.done) {
+  if (run.status === "completed") {
+    return run.ended || run.winner === null ? said : `${said} ${finishHeading(run.winner, partnerName)}`;
+  }
+  if (innings === run.innings[0] && innings.done) {
     return `${said} ${chaseLine(run, partnerName)}`;
   }
   return said;
@@ -142,7 +144,8 @@ export function BookCricket({ duo, partner, presence, onClose, unseen }: Activit
   const turning = landed !== null && landed.id === run.id && ballCount(run) > ballCount(landed);
   const view = turning && landed ? landed : run;
   const over = view.status === "completed";
-  const phase: Phase = !over || holding ? "play" : view.winner === null ? "ended" : "finish";
+  // Ended or finished is the server's word (`ended`), never a guess from a missing winner.
+  const phase: Phase = !over || holding ? "play" : view.ended ? "ended" : "finish";
   const page = newestPage(run);
   const canOpen = phase === "play" && !over && !turning && !busy && view.batting === "me";
 
@@ -157,7 +160,7 @@ export function BookCricket({ duo, partner, presence, onClose, unseen }: Activit
     setLanded(run);
     setLiveAt(ballCount(run));
     // Without motion there's no stamp to watch land: straight to the finish.
-    if (run.status === "completed" && run.winner !== null && !reduce) setHolding(true);
+    if (run.status === "completed" && !run.ended && !reduce) setHolding(true);
   };
 
   const openBook = async () => {
@@ -212,7 +215,7 @@ export function BookCricket({ duo, partner, presence, onClose, unseen }: Activit
         <GameFinish
           kind={KIND}
           runId={run.id}
-          winner={view.winner}
+          winner={phase === "ended" ? null : view.winner}
           score={score}
           at={view.completedAt ?? view.updatedAt}
           partnerName={partner.name}

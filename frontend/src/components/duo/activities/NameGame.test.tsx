@@ -839,7 +839,13 @@ describe("the finish", () => {
   });
 
   it("says a game that was ended won't count, and offers no End game", () => {
-    handle.run = npat({ status: "completed", completedAt: COMPLETED_AT, rounds: [M], totals: { mine: 35, theirs: 35 } });
+    handle.run = npat({
+      status: "completed",
+      ended: true,
+      completedAt: COMPLETED_AT,
+      rounds: [M],
+      totals: { mine: 35, theirs: 35 },
+    });
     render(game());
     expect(screen.getAllByText("This game was ended. It won't count.").length).toBeGreaterThan(0);
     expect(screen.queryByRole("heading", { name: /takes it/ })).not.toBeInTheDocument();
@@ -847,6 +853,14 @@ describe("the finish", () => {
     expect(screen.queryByRole("button", { name: "Game menu" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Play again" }));
     expect(restart).toHaveBeenCalledOnce();
+  });
+
+  it("is ended when the server says so, whatever else the run carries", () => {
+    handle.run = { ...done({ mine: 100, theirs: 80 }, "me"), ended: true };
+    const { container } = render(game());
+    expect(liveRegion(container)).toHaveTextContent("This game was ended. It won't count.");
+    expect(screen.queryByRole("heading", { name: "You take it." })).not.toBeInTheDocument();
+    expect(screen.queryByText("You won")).not.toBeInTheDocument();
   });
 
   it("comes after the last sheet when the game ends while you watch", async () => {
@@ -906,7 +920,7 @@ describe("ending the game, and errors", () => {
     ["sealed", () => npat({ sealed: [1] })],
     ["with all three in", () => npat({ sealed: [1, 2, 3] })],
     ["at the finish", () => done({ mine: 100, theirs: 80 }, "me")],
-    ["on an ended game", () => npat({ status: "completed", rounds: [] })],
+    ["on an ended game", () => npat({ status: "completed", ended: true, rounds: [] })],
   ])("shows a failed call as plain text while %s", (_, run) => {
     handle.run = run();
     handle.error = "Something went wrong.";

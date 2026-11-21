@@ -126,11 +126,12 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose, unse
   const over = run.status === "completed";
   const counting = waitingOn !== null && rounds.length >= waitingOn ? waitingOn : null;
   const shownRound = shown === null ? undefined : rounds[shown - 1];
+  // Ended or finished is the server's word (`ended`), never a guess from a missing winner.
   const phase: Phase =
     counting !== null
       ? "countdown"
       : over
-        ? run.winner === null
+        ? run.ended
           ? "ended"
           : "finish"
         : shownRound
@@ -154,9 +155,9 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose, unse
             : shownRound?.winner === "them"
               ? `${partner.name}'s.`
               : "Again."
-          : run.winner === null
-            ? ""
-            : finishHeading(run.winner, partner.name);
+          : phase === "finish" && run.winner !== null
+            ? finishHeading(run.winner, partner.name)
+            : "";
 
   const sub =
     phase === "choose"
@@ -238,7 +239,7 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose, unse
         <GameFinish
           kind={KIND}
           runId={run.id}
-          winner={run.winner}
+          winner={phase === "ended" ? null : run.winner}
           score={run.score}
           at={run.completedAt ?? run.updatedAt}
           partnerName={partner.name}

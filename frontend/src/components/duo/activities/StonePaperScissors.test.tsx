@@ -438,7 +438,13 @@ describe("the finish", () => {
   });
 
   it("says a game that was ended won't count, and offers no End game", () => {
-    handle.run = sps({ status: "completed", completedAt: COMPLETED_AT, rounds: [MINE], score: { mine: 1, theirs: 0 } });
+    handle.run = sps({
+      status: "completed",
+      ended: true,
+      completedAt: COMPLETED_AT,
+      rounds: [MINE],
+      score: { mine: 1, theirs: 0 },
+    });
     render(game());
     expect(screen.getAllByText("This game was ended. It won't count.").length).toBeGreaterThan(0);
     expect(screen.queryByRole("heading", { name: /takes it/ })).not.toBeInTheDocument();
@@ -446,6 +452,23 @@ describe("the finish", () => {
     expect(screen.queryByRole("button", { name: "Game menu" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Play again" }));
     expect(restart).toHaveBeenCalledOnce();
+  });
+});
+
+describe("ended or finished: the server's word", () => {
+  it("is ended when the server says so, whatever else the run carries", () => {
+    handle.run = { ...over([MINE, MINE, MINE], { mine: 3, theirs: 0 }, "me"), ended: true };
+    const { container } = render(game());
+    expect(liveRegion(container)).toHaveTextContent("This game was ended. It won't count.");
+    expect(screen.queryByRole("heading", { name: "You take it." })).not.toBeInTheDocument();
+    expect(screen.queryByText("You won")).not.toBeInTheDocument();
+  });
+
+  it("is a finish, not an ended game, on a draw", () => {
+    handle.run = over([MINE, THEIRS, TIE], { mine: 1, theirs: 1 }, "draw");
+    render(game());
+    expect(screen.getByRole("heading", { name: "Nobody takes it." })).toBeInTheDocument();
+    expect(screen.queryByText("This game was ended. It won't count.")).not.toBeInTheDocument();
   });
 });
 
@@ -482,7 +505,7 @@ describe("ending the game", () => {
     ["locked in", sps({ sealed: "paper" })],
     ["looking at a reveal", sps({ rounds: [MINE], score: { mine: 1, theirs: 0 } })],
     ["at the finish", over([MINE, MINE, MINE], { mine: 3, theirs: 0 }, "me")],
-    ["on an ended game", sps({ status: "completed", rounds: [] })],
+    ["on an ended game", sps({ status: "completed", ended: true, rounds: [] })],
   ])("shows a failed call as plain text while %s", (_, run) => {
     handle.run = run;
     handle.error = "Something went wrong.";
