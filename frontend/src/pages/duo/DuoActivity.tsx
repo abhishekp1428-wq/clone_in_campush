@@ -90,8 +90,17 @@ const SCREENS: Readonly<Partial<Record<ActivityKind, ComponentType<ActivityScree
 
 type Stage = "cover" | "play";
 
+/**
+ * A game (or activity) at /duo/:id/play/:activity. Each one is its own page:
+ * going from one game straight to another starts the next on its own cover,
+ * with nothing carried over from the last.
+ */
 export default function DuoActivity() {
   const { activity } = useParams();
+  return <ActivityPage key={activity ?? ""} activity={activity} />;
+}
+
+function ActivityPage({ activity }: { activity: string | undefined }) {
   const { duo, profile, viewer, partner, me, presence, contentLoading } = useDuoContext();
   const { sendInvitation } = useApp();
   const { toast } = useToast();

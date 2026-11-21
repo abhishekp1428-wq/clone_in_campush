@@ -31,6 +31,8 @@ export interface Lift {
    * gone. Resolves when it arrives, or at once if it never lifted.
    */
   reverse(): Promise<void>;
+  /** Stop wherever it is and stand in its own place again (a back that went nowhere). */
+  rest(): void;
 }
 
 /** A tap older than this is history: a cover that appears later just appears. */
@@ -260,6 +262,11 @@ function createLift(reduced: () => boolean): Lift {
       const now = flight ? sample(flight) : { box: boxOf(el), velocity: ZERO };
       play(now.box, source, now.velocity, true);
       return promise;
+    },
+
+    rest() {
+      halt();
+      arrive();
     },
   };
 }

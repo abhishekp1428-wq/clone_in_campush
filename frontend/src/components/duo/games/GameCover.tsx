@@ -1,6 +1,6 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { X } from "lucide-react";
-import { Fragment, type ReactNode, useCallback, useLayoutEffect, useRef } from "react";
+import { Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { useLift } from "@/components/motion/LiftFrom";
 import { ACTIVITIES, type ActivityInfo } from "@/config/activities";
 import { herePresence, latestSentInvitation } from "@/lib/duo";
@@ -21,6 +21,8 @@ const WORDS_DELAY_MS = 240;
 const WORDS_IN_MS = 200;
 const WORDS_OUT_MS = 90;
 const DESK_OUT_MS = 200;
+/** Back normally takes the cover with it well within this; still here after it, back went nowhere. */
+const BACK_GRACE_MS = 1000;
 const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
 
 const PLAYS: Readonly<Record<ActivityInfo["plays"], string>> = {
@@ -142,6 +144,8 @@ export function GameCover({
   const lifted = useRef(false);
   const entrance = useRef<(Animation | null)[]>([]);
   const leaving = useRef(false);
+  const stayed = useRef(0);
+  useEffect(() => () => window.clearTimeout(stayed.current), []);
 
   const markRef = useCallback(
     (node: HTMLDivElement | null) => {
@@ -185,12 +189,26 @@ export function GameCover({
       return fade(el, [{ opacity: from }, { opacity: 0 }], { duration: WORDS_OUT_MS, easing: "ease-in", fill: "forwards" });
     });
     entrance.current.forEach((animation) => animation?.cancel());
+    let deskOut: Animation | null = null;
     void Promise.all(out.map(settled))
       .then(() => {
-        fade(desk.current, [{ opacity: 1 }, { opacity: 0 }], { duration: DESK_OUT_MS, easing: "ease-in", fill: "forwards" });
+        deskOut = fade(desk.current, [{ opacity: 1 }, { opacity: 0 }], {
+          duration: DESK_OUT_MS,
+          easing: "ease-in",
+          fill: "forwards",
+        });
         return lift.reverse();
       })
-      .then(onClose);
+      .then(() => {
+        onClose();
+        // Unmounting clears this. If the cover is still here, back went
+        // nowhere: it comes back as it was, and × works again.
+        stayed.current = window.setTimeout(() => {
+          [...out, deskOut].forEach((animation) => animation?.cancel());
+          lift.rest();
+          leaving.current = false;
+        }, BACK_GRACE_MS);
+      });
   };
 
   const seat = seatOf(presence, partner.name, kind);

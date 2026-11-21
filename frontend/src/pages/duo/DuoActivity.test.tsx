@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type * as FramerMotion from "framer-motion";
 import type * as GameMarks from "@/components/duo/games/marks";
 import type * as ActivitiesConfig from "@/config/activities";
-import { MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Outlet, Route, Routes, useNavigate } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DuoContext } from "@/components/duo/duoContext";
 import { UNKNOWN_PRESENCE } from "@/lib/duo";
@@ -18,6 +18,11 @@ const app = {
   enterRoom: vi.fn(),
   leaveRoom: vi.fn(),
   sendInvitation: vi.fn(async () => undefined),
+  // A game screen that opens asks the server for its run: here it never answers.
+  startActivity: vi.fn(() => new Promise<never>(() => undefined)),
+  answerActivity: vi.fn(),
+  endActivity: vi.fn(),
+  setStarter: vi.fn(),
 };
 vi.mock("@/state/useApp", () => ({ useApp: () => app }));
 
@@ -73,12 +78,30 @@ function context(duo: Duo, contentLoading = false): DuoContext {
   };
 }
 
-function open(kind: string, duo: Duo = fresh(), { contentLoading = false, state = null as unknown } = {}) {
+/** Straight on to another game, as a link from inside one would. */
+function NextGame({ kind }: { kind: string }) {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => navigate(`/duo/duo-1/play/${kind}`)}>
+      {`Go to ${kind}`}
+    </button>
+  );
+}
+
+function open(kind: string, duo: Duo = fresh(), { contentLoading = false, state = null as unknown, next = "" } = {}) {
   return render(
     <MemoryRouter initialEntries={[{ pathname: `/duo/${duo.id}/play/${kind}`, state }]}>
       <Routes>
         <Route element={<Outlet context={context(duo, contentLoading)} />}>
-          <Route path="/duo/:duoId/play/:activity" element={<DuoActivity />} />
+          <Route
+            path="/duo/:duoId/play/:activity"
+            element={
+              <>
+                <DuoActivity />
+                {next && <NextGame kind={next} />}
+              </>
+            }
+          />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -154,6 +177,16 @@ describe("opening a game", () => {
   it("tells the other person which game you're in", () => {
     open("book_cricket");
     expect(app.enterRoom).toHaveBeenCalledWith("duo-1", "games", "book_cricket");
+  });
+
+  it("opens the next game on its own cover, when you go from one game straight to another", async () => {
+    open("this_or_that", fresh(), { next: "book_cricket" });
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(await screen.findByText("The This or That screen")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Go to book_cricket" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Book Cricket" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start" })).toBeInTheDocument();
+    expect(app.startActivity).not.toHaveBeenCalled();
   });
 
   it("names where back goes: the games, when it came from them", () => {
