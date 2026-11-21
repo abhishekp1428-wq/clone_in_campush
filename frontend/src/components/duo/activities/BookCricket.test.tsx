@@ -155,12 +155,12 @@ const duo: Duo = newDuo("duo-1", "p" as ProfileId, 1);
 const onClose = vi.fn();
 const onTalk = vi.fn();
 
-function props(): ActivityScreenProps {
+function props(name = "Kavya"): ActivityScreenProps {
   return {
     duo,
     profile: {} as ActivityScreenProps["profile"],
     viewer: null,
-    partner: { role: "them", name: "Kavya", photo: undefined },
+    partner: { role: "them", name, photo: undefined },
     me: { role: "me", name: "Shashank", photo: undefined },
     presence: UNKNOWN_PRESENCE,
     live: true,
@@ -169,7 +169,7 @@ function props(): ActivityScreenProps {
   };
 }
 
-const game = () => <BookCricket {...props()} />;
+const game = (name?: string) => <BookCricket {...props(name)} />;
 
 /** Opens the game on `before`, then `after` arrives while you watch. */
 function arrive(before: BookCricketRun, after: BookCricketRun) {
@@ -183,6 +183,13 @@ function arrive(before: BookCricketRun, after: BookCricketRun) {
 const openButton = () => screen.getByRole("button", { name: "Open the book" });
 const book = () => screen.getByRole("img", { name: /^(Page \d+|The book)/ });
 const liveRegion = (container: HTMLElement) => container.querySelector('p.sr-only[aria-live="polite"]');
+/** Exactly what the live region says now. */
+const said = (container: HTMLElement) => liveRegion(container)?.textContent ?? null;
+/** A scorecard label, read as one line ("Kavya · batting"), however its parts are split. */
+const label = (text: string) =>
+  within(scorecard()).getByText(
+    (_, el) => el?.tagName === "SPAN" && el.children.length > 0 && (el.textContent ?? "").replace(/\s+/g, " ") === text,
+  );
 const scorecard = () => screen.getByRole("group", { name: "Scorecard" });
 const innings = (name: string) => screen.getByRole("list", { name });
 /** The pen round the left page's last digit, while it shows. */
@@ -308,7 +315,7 @@ describe("the scorecard and the line", () => {
     render(game());
     const card = scorecard();
     expect(card).toHaveClass("bg-paper");
-    expect(within(card).getByText("You · batting")).toBeInTheDocument();
+    expect(label("You · batting")).toBeInTheDocument();
     expect(within(card).getByText("9")).toHaveClass("text-primary-ink");
     expect(within(card).getByText("2 balls")).toBeInTheDocument();
     expect(within(card).getByText("Kavya")).toBeInTheDocument();
@@ -322,17 +329,31 @@ describe("the scorecard and the line", () => {
     const card = scorecard();
     expect(within(card).getByText("Target")).toBeInTheDocument();
     expect(within(card).getByText("15")).toBeInTheDocument();
-    expect(within(card).getByText("You · batting")).toBeInTheDocument();
+    expect(label("You · batting")).toBeInTheDocument();
     expect(within(card).getByText("14")).not.toHaveClass("text-primary-ink");
     expect(screen.getByText("You need 9 to win.")).toBeInTheDocument();
     expect(openButton()).toBeEnabled();
+  });
+
+  it("keeps \"· batting\" in view beside a long name: the name gives way, never the word", () => {
+    const long = "Aishwaryalakshmi Raghunathan-Subramanian";
+    handle.run = watching([four()]);
+    render(game(long));
+    const whole = label(long + " · batting");
+    const [name, batting] = [...whole.children];
+    expect(whole).toHaveClass("flex", "min-w-0");
+    expect(name).toHaveTextContent(long);
+    expect(name).toHaveClass("min-w-0", "truncate");
+    expect(batting).toHaveTextContent("· batting");
+    expect(batting).toHaveClass("shrink-0");
+    expect(batting).not.toHaveClass("truncate");
   });
 
   it("says what Kavya needs once your innings is over, before her first ball", () => {
     handle.run = chasing(inn("me", [six(), six(), four(), two(), two(), two()]), []);
     render(game());
     expect(screen.getByText("Kavya needs 23 to win.")).toBeInTheDocument();
-    expect(within(scorecard()).getByText("Kavya · batting")).toBeInTheDocument();
+    expect(label("Kavya · batting")).toBeInTheDocument();
     expect(within(scorecard()).getByText("0 balls")).toBeInTheDocument();
   });
 });
@@ -350,6 +371,21 @@ describe("the balls row", () => {
     expect(wicket).toHaveClass("bg-ink");
     // A finished innings has no balls left to draw.
     expect(row.querySelectorAll("li[aria-hidden]")).toHaveLength(0);
+  });
+
+  it("says above the row whose innings it is, in words as well as ink", () => {
+    handle.run = watching([four()]);
+    const { rerender } = render(game());
+    const caption = screen.getByText("Kavya's innings");
+    expect(caption).not.toHaveClass("sr-only");
+    expect(caption).toHaveClass("text-muted-foreground");
+    const row = innings("Kavya's innings");
+    expect(row).toHaveAttribute("aria-labelledby", caption.id);
+    expect(caption.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    handle.run = chasing(inn("them", [four(), out()]), [six()]);
+    rerender(game());
+    expect(screen.getByText("Your innings")).not.toHaveClass("sr-only");
+    expect(innings("Your innings")).toBeInTheDocument();
   });
 
   it("leaves a circle for each legal ball still to come", () => {
@@ -461,40 +497,55 @@ describe("the book", () => {
     expect(book()).toHaveAccessibleName("Page 146. Six.");
     expect(stamp("SIX")).toBeInTheDocument();
   });
+
+  it("with reduced motion, fades the new stamp in already crooked and full size: it never turns or grows", () => {
+    arrive(batting([two()]), batting([two(), six()]));
+    const style = (stamp("SIX") as HTMLElement).style;
+    expect(style.opacity).toBe("0");
+    expect(style.transform).toBe("rotate(-6deg)");
+  });
 });
 
 describe("what's said as balls land", () => {
   it("announces each ball in a live region that was already there", () => {
     const { container, rerender } = arrive(batting([]), batting([six()]));
     const region = liveRegion(container);
-    expect(region).toHaveTextContent("Page 146. Six.");
+    expect(said(container)).toBe("Ball 1. Page 146. Six.");
 
     handle.run = batting([six(), noBall()]);
     rerender(game());
     expect(liveRegion(container)).toBe(region);
-    expect(region).toHaveTextContent("Page 58. No ball.");
+    expect(said(container)).toBe("Ball 2. Page 58. No ball.");
+  });
+
+  it("announces a second ball on the same page as a ball of its own", () => {
+    const { container, rerender } = arrive(batting([two()]), batting([two(), six()]));
+    expect(said(container)).toBe("Ball 2. Page 146. Six.");
+    handle.run = batting([two(), six(), six()]);
+    rerender(game());
+    expect(said(container)).toBe("Ball 3. Page 146. Six.");
   });
 
   it("announces the innings change with what the chaser needs", () => {
     const { container } = arrive(batting([six()]), chasing(inn("me", [six(), out()]), []));
-    expect(liveRegion(container)).toHaveTextContent("Page 140. Out. Kavya needs 7 to win.");
+    expect(said(container)).toBe("Ball 2. Page 140. Out. Kavya needs 7 to win.");
     expect(screen.getByText("Kavya needs 7 to win.")).toBeInTheDocument();
   });
 
   it("waits for the turn before saying anything", () => {
     motion.reduce = false;
     const { container } = arrive(watching([two()]), watching([two(), six()]));
-    expect(liveRegion(container)).toHaveTextContent("");
+    expect(said(container)).toBe("");
     finishTurn();
-    expect(liveRegion(container)).toHaveTextContent("Page 146. Six.");
+    expect(said(container)).toBe("Ball 2. Page 146. Six.");
   });
 
   it("says the game was ended when Kavya ends it after a ball you saw land", () => {
     const { container, rerender } = arrive(batting([two()]), batting([two(), six()]));
-    expect(liveRegion(container)).toHaveTextContent("Page 146. Six.");
+    expect(said(container)).toBe("Ball 2. Page 146. Six.");
     handle.run = cricket({ status: "completed", completedAt: COMPLETED_AT, innings: [inn("me", [two(), six()])] });
     rerender(game());
-    expect(liveRegion(container)).toHaveTextContent("This game was ended. It won't count.");
+    expect(said(container)).toBe("This game was ended. It won't count.");
   });
 
   it("says nothing about a ball that was already there when you opened the game", () => {
@@ -520,7 +571,7 @@ describe("the finish", () => {
     expect(last).toHaveAccessibleName("Page 124. Four.");
     expect(within(card).getByText("16")).toHaveClass("text-primary-ink");
     expect(within(card).getByText("12")).toBeInTheDocument();
-    const line = screen.getByText(/^Book Cricket · 16 to 12\s· /);
+    const line = screen.getByText(/^Book Cricket · 16\sto\s12\s· /);
     expect(line.closest(".bg-marigold")).not.toBeNull();
     expect(screen.queryByRole("button", { name: "Game menu" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Open the book" })).not.toBeInTheDocument();
@@ -536,7 +587,7 @@ describe("the finish", () => {
     render(game());
     expect(screen.getByRole("heading", { name: "Kavya takes it." })).toBeInTheDocument();
     expect(screen.getByText("Kavya won")).toBeInTheDocument();
-    expect(screen.getByText(/^Book Cricket · 14 to 12\s· /)).toBeInTheDocument();
+    expect(screen.getByText(/^Book Cricket · 14\sto\s12\s· /)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Game menu" })).not.toBeInTheDocument();
   });
 
@@ -545,7 +596,7 @@ describe("the finish", () => {
     render(game());
     expect(screen.getByRole("heading", { name: "Nobody takes it." })).toBeInTheDocument();
     expect(screen.getByText("A draw")).toBeInTheDocument();
-    expect(screen.getByText(/^Book Cricket · 10 to 10\s· /)).toBeInTheDocument();
+    expect(screen.getByText(/^Book Cricket · 10\sto\s10\s· /)).toBeInTheDocument();
   });
 
   it("says a game that was ended won't count, and offers no End game", () => {
@@ -570,7 +621,7 @@ describe("the finish", () => {
     finishTurn();
     expect(stamp("TWO")).toBeInTheDocument();
     expect(screen.getByText("You won, 12 to 10.")).toBeInTheDocument();
-    expect(liveRegion(container)).toHaveTextContent("Page 12. Two. You take it.");
+    expect(said(container)).toBe("Ball 3. Page 12. Two. You take it.");
     expect(screen.queryByRole("heading", { name: "You take it." })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Game menu" })).not.toBeInTheDocument();
     expect(openButton()).toBeDisabled();
@@ -578,7 +629,7 @@ describe("the finish", () => {
     act(() => vi.advanceTimersByTime(2000));
     expect(screen.getByRole("heading", { name: "You take it." })).toBeInTheDocument();
     expect(book()).toHaveAccessibleName("Page 12. Two.");
-    expect(liveRegion(container)).toHaveTextContent("Page 12. Two. You take it.");
+    expect(said(container)).toBe("Ball 3. Page 12. Two. You take it.");
   });
 
   it("with reduced motion, goes straight to the finish once the last ball is in", () => {
@@ -586,7 +637,7 @@ describe("the finish", () => {
     const { container } = arrive(chasing(first, [six()]), finished(first, inn("me", [six(), out()]), "them"));
     expect(screen.getByRole("heading", { name: "Kavya takes it." })).toBeInTheDocument();
     expect(book()).toHaveAccessibleName("Page 140. Out.");
-    expect(liveRegion(container)).toHaveTextContent("Page 140. Out. Kavya takes it.");
+    expect(said(container)).toBe("Ball 2. Page 140. Out. Kavya takes it.");
   });
 });
 

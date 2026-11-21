@@ -79,6 +79,7 @@ describe("cricketMoment", () => {
   const played = (batter: "me" | "them", total: number, balls: number): CricketInnings => ({
     ...innings(batter, total, true),
     balls: Array.from({ length: balls }, () => ball(2)),
+    legalBalls: balls,
   });
 
   it("says you took it, your runs first", () => {
@@ -92,6 +93,19 @@ describe("cricketMoment", () => {
   it("calls a tie a draw, the runs level", () => {
     const over = run({ status: "completed", batting: null, target: 23, winner: "draw", innings: [played("me", 22, 6), played("them", 22, 7)] });
     expect(cricketMoment(over, "Kavya")).toEqual({ title: "A draw, 22 to 22", detail: "13 balls" });
+  });
+  it("counts legal balls, as the scorecard does: no-balls and the out aren't", () => {
+    const noBall = { page: 58, result: "noBall" as const, runs: 1 };
+    const out = { page: 140, result: "out" as const, runs: 0 };
+    const first: CricketInnings = { ...played("me", 5, 2), balls: [ball(2), noBall, ball(2), out] };
+    const over = run({ status: "completed", batting: null, target: 6, winner: "them", innings: [first, played("them", 6, 3)] });
+    expect(cricketMoment(over, "Kavya").detail).toBe("5 balls");
+  });
+  it("says one ball as one", () => {
+    const out = { page: 140, result: "out" as const, runs: 0 };
+    const first: CricketInnings = { ...played("me", 0, 0), balls: [out], out: true };
+    const over = run({ status: "completed", batting: null, target: 1, winner: "them", innings: [first, played("them", 2, 1)] });
+    expect(cricketMoment(over, "Kavya").detail).toBe("1 ball");
   });
   it("claims no result for a game that was ended", () => {
     const ended = run({ status: "completed", innings: [played("me", 8, 3)] });

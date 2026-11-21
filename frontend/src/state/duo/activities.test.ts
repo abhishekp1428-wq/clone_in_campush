@@ -316,7 +316,7 @@ describe("server runs in a Duo", () => {
       const chased: CricketInnings = { ...chase, balls: [four, four, four], done: true, legalBalls: 3, total: 12 };
       const next = finish(over("them", chased));
       expect(next.moments).toEqual([
-        expect.objectContaining({ id: "m-bc", type: "book_cricket", room: "games", title: "Aarushi took it, 12 to 10", detail: "6 balls" }),
+        expect.objectContaining({ id: "m-bc", type: "book_cricket", room: "games", title: "Aarushi took it, 12 to 10", detail: "5 balls" }),
       ]);
       expect(next.starter).toBeNull();
     });
@@ -324,7 +324,7 @@ describe("server runs in a Duo", () => {
     it("is a draw, the runs level, when the chase ends level", () => {
       const level: CricketInnings = { ...chase, balls: [four, four, two, out], done: true, legalBalls: 3, out: true, total: 10 };
       expect(finish(over("draw", level)).moments[0]).toEqual(
-        expect.objectContaining({ title: "A draw, 10 to 10", detail: "7 balls" }),
+        expect.objectContaining({ title: "A draw, 10 to 10", detail: "5 balls" }),
       );
     });
 

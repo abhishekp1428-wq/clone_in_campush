@@ -1,25 +1,19 @@
-import { motion, useReducedMotion } from "framer-motion";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useReducedMotion } from "framer-motion";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Book, type OpenedPage } from "@/components/duo/games/boards/Book";
 import { GameLoading, GameShell } from "@/components/duo/games/GameShell";
-import { ResultStub } from "@/components/duo/games/ResultStub";
 import { ACTIVITIES } from "@/config/activities";
-import { formatShortDate } from "@/lib/date";
 import { ballLine, chaseLine, stampWord } from "@/lib/games/cricket";
-import { scoreFor } from "@/lib/games/results";
-import { INK_EASE, INK_MS } from "@/lib/motion";
+import { finishHeading } from "@/lib/games/results";
 import { cn } from "@/lib/utils";
-import type { ActivityKind, BookCricketRun, CricketBall, CricketInnings, Participant } from "@/types";
-import { Problem } from "./gameParts";
+import type { BookCricketRun, CricketBall, CricketInnings, Participant } from "@/types";
+import { GAME_ENDED, GameFinish, PILL, Problem } from "./gameParts";
 import type { ActivityScreenProps } from "./types";
 import { useRun } from "./useRun";
 
 const KIND = "book_cricket";
 
 type Phase = "play" | "finish" | "ended";
-
-/** Words arrive in one Ink (lib/motion). */
-const INK = { duration: INK_MS / 1000, ease: INK_EASE };
 
 /**
  * The legal balls in an innings, as the cover says ("Six balls each"): only
@@ -29,11 +23,6 @@ const OVER = 6;
 
 /** The last ball of the game stays on the board this long, its stamp landed, before the finish. */
 const HOLD_MS = 1000;
-
-const PILL = "flex min-h-12 w-full items-center justify-center gap-2 rounded-full font-title text-[0.969rem]";
-
-const ENDED = "This game was ended. It won't count.";
-const NBSP = " ";
 
 /** Every page opened so far, both innings: each new one turns the page. */
 function ballCount(run: BookCricketRun): number {
@@ -56,12 +45,6 @@ function newestPage(run: BookCricketRun): OpenedPage | null {
   return innings && ball ? { ball, pen: innings.batter === "me" ? "mine" : "theirs" } : null;
 }
 
-/** "You take it.", "Kavya takes it.", "Nobody takes it." */
-function finishHeading(winner: Participant | "draw", partnerName: string): string {
-  if (winner === "draw") return "Nobody takes it.";
-  return winner === "me" ? "You take it." : `${partnerName} takes it.`;
-}
-
 /** The line under the balls: who bats, or what the chase needs, or (at the end) how it went. */
 function lineFor(run: BookCricketRun, partnerName: string): string {
   if (run.status === "completed") return run.winner === null ? "" : chaseLine(run, partnerName);
@@ -69,12 +52,16 @@ function lineFor(run: BookCricketRun, partnerName: string): string {
   return chaseLine(run, partnerName);
 }
 
-/** What's said as the newest ball lands: the ball, then an innings over or a game won. */
+/**
+ * What's said as the newest ball lands: its number in the innings and the ball
+ * ("Ball 4. Page 146. Six."), then an innings over or a game won. The number
+ * makes every ball's words new, so a second ball on the same page is still read.
+ */
 function landingSaid(run: BookCricketRun, partnerName: string): string {
   const innings = latestInnings(run);
   const ball = innings?.balls.at(-1);
   if (!innings || !ball) return "";
-  const said = ballLine(ball);
+  const said = `Ball ${innings.balls.length}. ${ballLine(ball)}`;
   if (run.winner !== null) return `${said} ${finishHeading(run.winner, partnerName)}`;
   if (run.status !== "completed" && innings === run.innings[0] && innings.done) {
     return `${said} ${chaseLine(run, partnerName)}`;
@@ -163,7 +150,7 @@ export function BookCricket({ duo, partner, presence, onClose }: ActivityScreenP
 
   const announcement =
     phase === "ended"
-      ? ENDED
+      ? GAME_ENDED
       : liveAt !== null && liveAt === ballCount(view)
         ? landingSaid(view, partner.name)
         : "";
@@ -224,7 +211,7 @@ export function BookCricket({ duo, partner, presence, onClose }: ActivityScreenP
           </div>
         </>
       ) : (
-        <Finish
+        <GameFinish
           kind={KIND}
           winner={view.winner}
           score={score}
@@ -237,7 +224,7 @@ export function BookCricket({ duo, partner, presence, onClose }: ActivityScreenP
           top={<Scorecard run={view} partnerName={partner.name} />}
         >
           <Book key={run.id} page={page} flipKey={ballCount(run)} compact className="mt-4" />
-        </Finish>
+        </GameFinish>
       )}
     </div>,
     run.status === "completed" ? undefined : leave,
@@ -282,8 +269,9 @@ function Side({
   const balls = innings?.legalBalls ?? 0;
   return (
     <div className="min-w-0 px-3.5 py-2.5">
-      <span className="block truncate font-title text-[0.8125rem] text-muted-foreground">
-        {batting ? `${who} · batting` : who}
+      <span className="flex min-w-0 font-title text-[0.8125rem] text-muted-foreground">
+        <span className="min-w-0 truncate">{who}</span>
+        {batting && <span className="shrink-0 whitespace-pre">{" · batting"}</span>}
       </span>
       <span className={cn("font-shout text-[2.1rem] leading-none", mine && "text-primary-ink")}>
         {innings ? innings.total : "–"}
@@ -295,23 +283,30 @@ function Side({
   );
 }
 
-/** The innings on the book, ball by ball: legal balls as circles, no-balls as small chips, OUT dark. */
+/**
+ * The innings on the book, ball by ball, under a caption saying whose it is (the
+ * words back the pen's colour): legal balls as circles, no-balls as small
+ * chips, OUT dark.
+ */
 function BallsRow({ innings, partnerName }: { innings: CricketInnings | undefined; partnerName: string }) {
+  const caption = useId();
   if (!innings) return null;
   const mine = innings.batter === "me";
   const toCome = innings.done ? 0 : Math.max(OVER - innings.legalBalls, 0);
   return (
-    <ol
-      aria-label={mine ? "Your innings" : `${partnerName}'s innings`}
-      className="mx-4 mt-6 flex flex-wrap items-center justify-center gap-2"
-    >
-      {innings.balls.map((ball, index) => (
-        <BallMark key={index} ball={ball} mine={mine} />
-      ))}
-      {Array.from({ length: toCome }, (_, index) => (
-        <li key={`to-come-${index}`} aria-hidden className="h-9 w-9 rounded-full ring-[1.5px] ring-inset ring-border" />
-      ))}
-    </ol>
+    <>
+      <p id={caption} className="mx-5 mt-5 text-balance text-center font-title text-[0.8125rem] text-muted-foreground">
+        {mine ? "Your innings" : `${partnerName}'s innings`}
+      </p>
+      <ol aria-labelledby={caption} className="mx-4 mt-2 flex flex-wrap items-center justify-center gap-2">
+        {innings.balls.map((ball, index) => (
+          <BallMark key={index} ball={ball} mine={mine} />
+        ))}
+        {Array.from({ length: toCome }, (_, index) => (
+          <li key={`to-come-${index}`} aria-hidden className="h-9 w-9 rounded-full ring-[1.5px] ring-inset ring-border" />
+        ))}
+      </ol>
+    </>
   );
 }
 
@@ -340,89 +335,5 @@ function BallMark({ ball, mine }: { ball: CricketBall; mine: boolean }) {
       <span aria-hidden>{ball.runs}</span>
       <span className="sr-only">{`${ball.runs} runs`}</span>
     </li>
-  );
-}
-
-interface FinishProps {
-  kind: ActivityKind;
-  /** The server's result; null for a game that was ended early. */
-  winner: Participant | "draw" | null;
-  /** The runs, the viewer's first. */
-  score: { mine: number; theirs: number };
-  /** When it finished (epoch ms), for the stub's day. */
-  at: number;
-  partnerName: string;
-  error: string | null;
-  reduce: boolean;
-  onAgain: () => void;
-  onDone: () => void;
-  /** Above the heading: the final scorecard. */
-  top?: ReactNode;
-  /** Between the heading and the stub: the last page. */
-  children?: ReactNode;
-}
-
-/**
- * How the game ends: who takes it, the gold stub it leaves (the runs,
- * winner's first, and the day), Play again and Done. A game that was ended
- * early says it won't count, and leaves no stub. The screen keeps its own
- * live region.
- */
-function Finish({ kind, winner, score, at, partnerName, error, reduce, onAgain, onDone, top, children }: FinishProps) {
-  const actions = (
-    <div className="mt-auto px-4 pt-6">
-      <Problem error={error} />
-      <div className="flex flex-col gap-2">
-        <button type="button" onClick={onAgain} className={cn(PILL, "bg-primary text-ink tap")}>
-          Play again
-        </button>
-        <button
-          type="button"
-          onClick={onDone}
-          className={cn(PILL, "ring-1 ring-inset ring-border transition-colors hover:bg-card")}
-        >
-          Done
-        </button>
-      </div>
-    </div>
-  );
-
-  if (winner === null) {
-    return (
-      <>
-        {/* The screen's live region says it. */}
-        <p aria-hidden className="m-auto px-8 text-center">
-          {ENDED}
-        </p>
-        {actions}
-      </>
-    );
-  }
-
-  const heading = finishHeading(winner, partnerName);
-  // The day stays in one piece when the stub's line wraps ("21 Nov", never "21 / Nov").
-  const day = formatShortDate(at).replace(/ /g, NBSP);
-  return (
-    <>
-      {top}
-      <motion.h1
-        key={heading}
-        initial={reduce ? false : { opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={INK}
-        className="mx-5 mt-[26px] text-balance text-center font-display text-[2.3rem] leading-[1.05]"
-      >
-        {heading}
-      </motion.h1>
-      {children}
-      <div className="mt-7 flex justify-center px-4">
-        <ResultStub
-          title={winner === "draw" ? "A draw" : winner === "me" ? "You won" : `${partnerName} won`}
-          line={`${ACTIVITIES[kind].title} · ${scoreFor(kind, score, winner)}${NBSP}· ${day}`}
-          tone="gold"
-        />
-      </div>
-      {actions}
-    </>
   );
 }

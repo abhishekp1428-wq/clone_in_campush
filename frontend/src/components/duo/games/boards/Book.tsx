@@ -3,7 +3,7 @@ import { useState } from "react";
 import { InkPath } from "@/components/motion/InkPath";
 import { PageFlip } from "@/components/motion/PageFlip";
 import { ballLine, stampWord } from "@/lib/games/cricket";
-import { INK_EASE, INK_MS } from "@/lib/motion";
+import { INK, STAMP } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { CricketBall } from "@/types";
 import { THEM, YOU } from "../marks/papers";
@@ -34,11 +34,6 @@ interface BookProps {
 
 /** The pen's ring round the last digit, drawn on a 34 x 38 board (the cover drawing's ring). */
 const RING = "M6 13c2-12 22-14 25-2s-5 24-15 23-14-8-9-21";
-
-/** Words fade in one Ink (lib/motion). */
-const INK = { duration: INK_MS / 1000, ease: INK_EASE };
-/** The app's Stamp (StampCountdown's): arrives at 2.2x, slams past flat, sits crooked. */
-const STAMP = { type: "spring", stiffness: 720, damping: 30 } as const;
 
 /** A leaf of ruled exercise-book paper, lifted off the board. */
 const LEAF =
@@ -103,7 +98,10 @@ export function Book({ page, flipKey, onLanded, compact = false, className }: Bo
           <motion.span
             key={written.key}
             aria-hidden
-            initial={written.fresh ? (reduce ? { opacity: 0 } : { opacity: 0, scale: 2.2, rotate: -14 }) : false}
+            // Reduced motion: it fades in where it lies, already crooked and full size.
+            initial={
+              written.fresh ? (reduce ? { opacity: 0, scale: 1, rotate: -6 } : { opacity: 0, scale: 2.2, rotate: -14 }) : false
+            }
             animate={{ opacity: 1, scale: 1, rotate: -6 }}
             transition={reduce ? INK : { ...STAMP, opacity: INK }}
             className={cn(

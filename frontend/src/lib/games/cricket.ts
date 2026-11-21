@@ -63,13 +63,14 @@ export function chaseLine(run: BookCricketRun, partnerName: string): string {
 
 /**
  * The words of a finished game's moment, from the server's result: who took
- * it and the runs, winner's first ("Kavya took it, 23 to 22"), and how many
- * times the book was opened. A game with no result (it was ended) claims none.
+ * it and the runs, winner's first ("Kavya took it, 23 to 22"), and the legal
+ * balls bowled, as the scorecard counts them. A game with no result (it was
+ * ended) claims none.
  */
 export function cricketMoment(run: BookCricketRun, partnerName: string): MomentText {
   if (run.winner === null) return { title: "You played Book Cricket together.", detail: "Played together" };
   const score = scoreFor(run.kind, { mine: totalOf(run, "me"), theirs: totalOf(run, "them") }, run.winner);
-  const balls = run.innings.reduce((count, innings) => count + innings.balls.length, 0);
+  const balls = run.innings.reduce((count, innings) => count + innings.legalBalls, 0);
   return {
     title: run.winner === "draw" ? `A draw, ${score}` : `${run.winner === "me" ? "You" : partnerName} took it, ${score}`,
     detail: `${balls} ${balls === 1 ? "ball" : "balls"}`,

@@ -37,6 +37,13 @@ export const INK_EASE = [0.3, 0.7, 0.2, 1] as const;
  */
 export const INK = { duration: INK_MS / 1000, ease: INK_EASE } as const satisfies Transition;
 
+/**
+ * Stamp (DESIGN.md): arrives at 2.2x, slams past flat and sits crooked. The
+ * spring is about half critically damped, so it overshoots on contact: the
+ * slam. Used by the 3·2·1 count and Book Cricket's ball.
+ */
+export const STAMP = { type: "spring", stiffness: 720, damping: 30 } as const satisfies Transition;
+
 /** Flip: Book Cricket's right page turning on the spine. Twelve a game, so it can't drag. */
 export const FLIP_MS = 320;
 /** The page lifts slowly, turns fast and comes down soft. */
