@@ -111,6 +111,7 @@ function cricket(over: Partial<BookCricketRun> = {}): BookCricketRun {
     completedAt: null,
     version: 1,
     moment: null,
+    ended: false,
     batting: "me",
     innings: [inn("me", [])],
     target: null,
