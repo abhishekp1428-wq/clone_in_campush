@@ -123,6 +123,22 @@ describe("a game's cover", () => {
     expect(screen.getByRole("button", { name: "Play with Kavya" })).toBeInTheDocument();
   });
 
+  it("plays with Kavya when she's on the Games screen, picking", () => {
+    cover("book_cricket", { state: "in_activity", room: "games", activity: null });
+    expect(screen.getByText("Kavya's picking a game.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Play with Kavya" })).toBeInTheDocument();
+  });
+
+  it("offers Start and Invite when Kavya is in another room, where she won't see you start", () => {
+    const { onInvite } = cover("book_cricket", { state: "in_activity", room: "movie", activity: null });
+    expect(screen.getByText("Kavya's in the Movie Room.")).toBeInTheDocument();
+    expect(screen.getByText("Invite them over, or start and they'll play theirs later.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Play with Kavya" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Invite Kavya" }));
+    expect(onInvite).toHaveBeenCalledOnce();
+  });
+
   it("says when Kavya is in another game, and still lets you start or invite", () => {
     cover("book_cricket", presenceOf("in_activity", "stone_paper_scissors"));
     expect(screen.getByText("Kavya is in another game.")).toBeInTheDocument();

@@ -62,6 +62,16 @@ function seatOf(presence: DuoPresence, name: string, kind: ActivityKind): Seat {
       if (presence.activity) {
         return { lead: `${name} is in another game.`, rest: "Try again in a bit.", here: true, together: false };
       }
+      // Listening, watching, planning: they won't see a game start from in
+      // there, but an invitation reaches them.
+      if (presence.room && presence.room !== "games") {
+        return {
+          lead: `${herePresence(presence, name).line}.`,
+          rest: "Invite them over, or start and they'll play theirs later.",
+          here: true,
+          together: false,
+        };
+      }
       return { lead: `${herePresence(presence, name).line}.`, rest: "They'll see you start.", here: true, together: true };
     case "online":
       return { lead: `${name}'s here now.`, rest: "They'll see you start.", here: true, together: true };
