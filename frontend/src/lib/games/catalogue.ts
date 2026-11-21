@@ -1,5 +1,6 @@
 import { ACTIVITIES, type ActivityInfo } from "@/config/activities";
 import { GAME_GROUPS, type GameGroup } from "@/config/games";
+import { NAME_GAME_ROUNDS } from "@/data/duoActivities";
 import { latestRun } from "@/lib/duo";
 import { partnerMoved } from "./moves";
 import type { ActivityKind, Duo, DuoActivityRun, DuoPresence } from "@/types";
@@ -50,11 +51,38 @@ export interface GameState {
   tone: "turn" | "theirs" | "live" | "new" | "plain";
 }
 
+/**
+ * A run under way that the other person hasn't moved in, whose next move is
+ * still theirs: they're batting, they're guessing your two truths, or every
+ * sheet of yours is handed in.
+ */
+function theirsNext(run: DuoActivityRun): boolean {
+  switch (run.kind) {
+    case "book_cricket":
+      return run.batting === "them";
+    case "two_truths":
+      return run.author === "me" && run.statements !== null;
+    case "name_place_animal_thing":
+      return run.openRound === null && run.rounds.length + run.sealed.length >= NAME_GAME_ROUNDS;
+    default:
+      return false;
+  }
+}
+
+/**
+ * Where a game stands for the viewer, in a word or two: New; your turn (they
+ * moved, or it's ready to reveal); their turn; your move (a game under way
+ * where you can go on: throw, open the next letter); or, played and nothing
+ * open, how long it takes.
+ */
 export function gameState(duo: Duo, kind: ActivityKind, partnerName: string): GameState {
   const run = latestRun(duo, kind);
   if (run?.status === "waitingForPartner") return { label: `${partnerName}'s turn`, tone: "theirs" };
   if (run && (run.status === "readyToReveal" || (run.status === "inProgress" && partnerMoved(run)))) {
     return { label: "Your turn", tone: "turn" };
+  }
+  if (run?.status === "inProgress") {
+    return theirsNext(run) ? { label: `${partnerName}'s turn`, tone: "theirs" } : { label: "Your move", tone: "turn" };
   }
   if (!run && !duo.games[kind]) return { label: "New", tone: "new" };
   return { label: ACTIVITIES[kind].length, tone: "plain" };
