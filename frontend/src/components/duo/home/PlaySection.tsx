@@ -74,7 +74,7 @@ export function PlaySection({ duo, partnerName, tonight, rail, total, fresh, onP
         <div className="min-w-0">
           <h3 className="font-display text-[1.4rem] leading-[1.05]">{info.title}</h3>
           <p className="mt-[5px] text-[0.875rem] leading-[1.35] text-muted-foreground">
-            {tonight.reason} About {info.length.replace(" ", " ")}.
+            {tonight.reason} About {info.length.replace(" ", "\u00a0")}.
           </p>
           <button
             ref={playRef}
@@ -89,6 +89,7 @@ export function PlaySection({ duo, partnerName, tonight, rail, total, fresh, onP
       </div>
 
       <ul
+        role="list"
         aria-label="More games"
         className="no-scrollbar flex snap-x snap-mandatory scroll-px-5 gap-3.5 overflow-x-auto px-5 pb-2 pt-[18px]"
       >

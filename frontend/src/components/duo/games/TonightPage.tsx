@@ -36,7 +36,7 @@ export function TonightPage({ kind, reason, onPlay }: TonightPageProps) {
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-3 gap-y-1 px-3.5 pb-3.5 pt-3">
         <h2 className="font-display text-[1.55rem] leading-[1.05]">{info.title}</h2>
         <p className="col-start-1 text-[0.875rem] leading-[1.35] text-muted-foreground">
-          {reason} About {info.length.replace(" ", " ")}.
+          {reason} About {info.length.replace(" ", "\u00a0")}.
         </p>
         <button
           type="button"

@@ -179,6 +179,15 @@ export function withServerRuns(duo: Duo, runs: readonly DuoActivityRun[], partne
     .reduce((next, run) => withServerRun(next, run, partnerName), duo);
 }
 
+/**
+ * The run was ended early (End game from its menu, or two weeks quiet): it
+ * leaves no result, and has no finish to show. The server says so; a draw is
+ * a finished game, not an ended one.
+ */
+export function isEndedRun(run: DuoActivityRun): boolean {
+  return run.status === "completed" && run.ended;
+}
+
 /** The run of `kind` the viewer is playing: the open one, else the newest. */
 export function currentRun<K extends DuoActivityRun["kind"]>(
   duo: Duo,

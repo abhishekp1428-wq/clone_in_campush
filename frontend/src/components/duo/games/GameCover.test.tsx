@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type * as FramerMotion from "framer-motion";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACTIVITIES } from "@/config/activities";
 import { UNKNOWN_PRESENCE } from "@/lib/duo";
 import { newDuo } from "@/state/duo/model";
@@ -11,6 +11,15 @@ const motion = vi.hoisted(() => ({ reduce: false }));
 vi.mock("framer-motion", async (importOriginal) => ({
   ...(await importOriginal<typeof FramerMotion>()),
   useReducedMotion: () => motion.reduce,
+}));
+
+// The lift itself is the motion tests' business: here, only that the cover goes home and can come back.
+const lift = vi.hoisted(() => ({
+  reverse: vi.fn(async () => undefined),
+  rest: vi.fn(),
+}));
+vi.mock("@/components/motion/LiftFrom", () => ({
+  useLift: () => ({ capture: vi.fn(), ref: () => undefined, style: {}, reverse: lift.reverse, rest: lift.rest }),
 }));
 
 const NOW = Date.parse("2026-11-20T18:00:00Z");
@@ -142,5 +151,50 @@ describe("a game's cover", () => {
     const { onClose } = cover("book_cricket");
     fireEvent.click(screen.getByRole("button", { name: "Back to your Duo" }));
     expect(onClose).toHaveBeenCalledOnce();
+  });
+});
+
+describe("going back from a cover that lifted in", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    // The drawing is flying as the cover mounts: it lifted in from a row.
+    HTMLElement.prototype.getAnimations = () => [{} as Animation];
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    Reflect.deleteProperty(HTMLElement.prototype, "getAnimations");
+  });
+
+  it("sends the drawing home, then goes back", async () => {
+    const { onClose } = cover("book_cricket");
+    fireEvent.click(screen.getByRole("button", { name: "Back to your Duo" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(lift.reverse).toHaveBeenCalledOnce();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("comes back, and its × works again, when back went nowhere", async () => {
+    const { onClose } = cover("book_cricket");
+    const x = screen.getByRole("button", { name: "Back to your Duo" });
+    fireEvent.click(x);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(onClose).toHaveBeenCalledOnce();
+    // A second tap while it's still on its way home does nothing more.
+    fireEvent.click(x);
+    expect(lift.reverse).toHaveBeenCalledOnce();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(lift.rest).toHaveBeenCalledOnce();
+    fireEvent.click(x);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 });

@@ -1,6 +1,6 @@
 import { act, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type ClockSample, dueAt, secondsLeft, useSecondsLeft, useSheetClock } from "./nameClock";
+import { type ClockSample, dueAt, secondsLeft, serverAhead, useSecondsLeft, useSheetClock } from "./nameClock";
 import { TimerBar } from "./TimerBar";
 
 const NOW = Date.parse("2026-11-21T18:00:00Z");
@@ -41,6 +41,12 @@ describe("dueAt", () => {
   it("goes by the server's openedAt plus a minute otherwise, ignoring another round's measure", () => {
     expect(dueAt(base)).toBe(NOW + 50_000);
     expect(dueAt({ ...base, sample: { key: "run-1:2", deadline: NOW + 42_000 } })).toBe(NOW + 50_000);
+  });
+
+  it("takes off how far the server's clock is known to be ahead", () => {
+    expect(dueAt({ ...base, openedAt: NOW + 45_000, ahead: 45_000 })).toBe(NOW + 60_000);
+    expect(serverAhead(NOW + 45_000, NOW)).toBe(45_000);
+    expect(serverAhead(NOW - 10_000, NOW)).toBe(0);
   });
 
   it("has no deadline while the open is on its way, or with nothing open", () => {
@@ -127,6 +133,26 @@ describe("useSheetClock", () => {
     rerender({ ...props, held: false, sample: { key: "run-1:1", deadline: NOW + 59_000 } });
     expect(result.current).toEqual({ deadline: NOW + 59_000, seconds: 59, expired: false, mark: null });
     expect(onExpire).not.toHaveBeenCalled();
+  });
+
+  it("takes the server's lead off a reloaded round: 60 at reload, handed in 60 s later, not 105", async () => {
+    const onExpire = vi.fn(() => true);
+    // Reloaded with the server's clock 45 s ahead: it says the round opened 45 s from now.
+    const { result } = clock({ openedAt: NOW + 45_000, onExpire });
+    expect(result.current.seconds).toBe(60);
+    expect(result.current.deadline).toBe(NOW + 60_000);
+    await wait(30_000);
+    expect(result.current.seconds).toBe(30);
+    await wait(29_999);
+    expect(onExpire).not.toHaveBeenCalled();
+    await wait(1);
+    expect(result.current.expired).toBe(true);
+    expect(onExpire).toHaveBeenCalledOnce();
+  });
+
+  it("still goes by this phone's own measure when it has one, whatever the server's clock says", () => {
+    const { result } = clock({ openedAt: NOW + 45_000, sample: { key: "run-1:1", deadline: NOW + 58_000 } });
+    expect(result.current.deadline).toBe(NOW + 58_000);
   });
 
   it("marks 30 and 10 seconds only when the clock crosses them while you watch", async () => {

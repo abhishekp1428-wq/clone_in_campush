@@ -7,7 +7,7 @@ import { InkPath } from "@/components/motion/InkPath";
 import { ACTIVITIES } from "@/config/activities";
 import { finishHeading } from "@/lib/games/results";
 import { THROWS, throwName, verdictLine } from "@/lib/games/sps";
-import { INK, SPRING } from "@/lib/motion";
+import { DEAL_STAGGER, INK, SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { SpsRound, Throw } from "@/types";
 import { RevealCountdown } from "./ActivityShell";
@@ -29,9 +29,6 @@ const RING_REACH = 6;
 const THROW_TILTS = [-2, 1, -1] as const;
 const PAIR_TILTS = [-2.5, 2] as const;
 
-/** Cards are laid down one after another, this many seconds apart. */
-const STAGGER = 0.06;
-
 const STEPS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
 
 /** The score before `round` (1-based), from the server's verdicts: what the tally says while that round counts down. */
@@ -48,10 +45,10 @@ function scoreBefore(rounds: readonly SpsRound[], round: number) {
  * thrown, 3 · 2 · 1 and the two throws side by side. First to three rounds
  * takes it; the server keeps the score and says who won each round.
  */
-export function StonePaperScissors({ duo, partner, presence, live, onClose }: ActivityScreenProps) {
+export function StonePaperScissors({ duo, partner, presence, live, onClose, unseen }: ActivityScreenProps) {
   const info = ACTIVITIES[KIND];
   const reduce = useReducedMotion() === true;
-  const { run, error, limit, busy, answer, end, restart } = useRun(duo, KIND);
+  const { run, error, limit, busy, answer, end, restart } = useRun(duo, KIND, { unseen });
   const [selected, setSelected] = useState<Throw | null>(null);
   // The round you locked in, waiting for their throw: its reveal plays when it lands.
   const [awaiting, setAwaiting] = useState<number | null>(null);
@@ -223,7 +220,7 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose }: Ac
         aria-hidden
         initial={reduce ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ ...INK, delay: reduce ? 0 : STAGGER + INK.duration }}
+        transition={{ ...INK, delay: reduce ? 0 : DEAL_STAGGER + INK.duration }}
         className="mx-5 mt-[18px] text-center font-title text-[1.125rem] leading-snug"
       >
         {verdict}
@@ -240,6 +237,7 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose }: Ac
       {phase === "finish" || phase === "ended" ? (
         <GameFinish
           kind={KIND}
+          runId={run.id}
           winner={run.winner}
           score={run.score}
           at={run.completedAt ?? run.updatedAt}
@@ -410,7 +408,7 @@ function ThrowOption({
     <motion.div
       initial={reduce ? false : { opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ ...SPRING.card, delay: reduce ? 0 : index * STAGGER, opacity: { ...INK, delay: index * STAGGER } }}
+      transition={{ ...SPRING.card, delay: reduce ? 0 : index * DEAL_STAGGER, opacity: { ...INK, delay: index * DEAL_STAGGER } }}
       style={{ rotate: THROW_TILTS[index] ?? 0 }}
     >
       <button
@@ -467,7 +465,7 @@ function Thrown({
       aria-labelledby={caption}
       initial={reduce ? false : { opacity: 0, y: 18, scale: 0.94 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ ...SPRING.card, delay: reduce ? 0 : index * STAGGER, opacity: { ...INK, delay: index * STAGGER } }}
+      transition={{ ...SPRING.card, delay: reduce ? 0 : index * DEAL_STAGGER, opacity: { ...INK, delay: index * DEAL_STAGGER } }}
       style={{ rotate: PAIR_TILTS[index] ?? 0 }}
       className="m-0 rounded-[0.5rem] bg-paper px-2 py-3 text-center text-ink soft-shadow"
     >

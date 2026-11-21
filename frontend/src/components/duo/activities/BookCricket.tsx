@@ -5,6 +5,7 @@ import { GameLoading, GameShell } from "@/components/duo/games/GameShell";
 import { ACTIVITIES } from "@/config/activities";
 import { ballLine, chaseLine, stampWord } from "@/lib/games/cricket";
 import { finishHeading } from "@/lib/games/results";
+import { LAST_BALL_HOLD_MS } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { BookCricketRun, CricketBall, CricketInnings, Participant } from "@/types";
 import { GAME_ENDED, GameFinish, PILL, Problem } from "./gameParts";
@@ -20,9 +21,6 @@ type Phase = "play" | "finish" | "ended";
  * to draw the circles still to come. The server ends an innings, not this.
  */
 const OVER = 6;
-
-/** The last ball of the game stays on the board this long, its stamp landed, before the finish. */
-const HOLD_MS = 1000;
 
 /** Every page opened so far, both innings: each new one turns the page. */
 function ballCount(run: BookCricketRun): number {
@@ -75,10 +73,10 @@ function landingSaid(run: BookCricketRun, partnerName: string): string {
  * page for each ball it sees land, in the batter's pen, then stamps it. You
  * bat, then the other person chases (or the other way round).
  */
-export function BookCricket({ duo, partner, presence, onClose }: ActivityScreenProps) {
+export function BookCricket({ duo, partner, presence, onClose, unseen }: ActivityScreenProps) {
   const info = ACTIVITIES[KIND];
   const reduce = useReducedMotion() === true;
-  const { run, error, limit, busy, answer, end, restart } = useRun(duo, KIND);
+  const { run, error, limit, busy, answer, end, restart } = useRun(duo, KIND, { unseen });
   const [opened, setOpened] = useState<string | null>(null);
   // The run as it stood when the last page was written: the board shows it
   // while a newer ball's page turns, so nothing gives that ball away early.
@@ -101,7 +99,7 @@ export function BookCricket({ duo, partner, presence, onClose }: ActivityScreenP
 
   useEffect(() => {
     if (!holding) return;
-    const timer = window.setTimeout(() => setHolding(false), HOLD_MS);
+    const timer = window.setTimeout(() => setHolding(false), LAST_BALL_HOLD_MS);
     return () => window.clearTimeout(timer);
   }, [holding]);
 
@@ -213,6 +211,7 @@ export function BookCricket({ duo, partner, presence, onClose }: ActivityScreenP
       ) : (
         <GameFinish
           kind={KIND}
+          runId={run.id}
           winner={view.winner}
           score={score}
           at={view.completedAt ?? view.updatedAt}

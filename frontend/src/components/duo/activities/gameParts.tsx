@@ -3,7 +3,7 @@
  * call failed, and how a game ends.
  */
 import { motion } from "framer-motion";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import { ResultStub } from "@/components/duo/games/ResultStub";
 import { ACTIVITIES } from "@/config/activities";
 import { formatShortDate } from "@/lib/date";
@@ -11,6 +11,7 @@ import { finishHeading, scoreFor } from "@/lib/games/results";
 import { INK } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { ActivityKind, Participant } from "@/types";
+import { markFinishSeen } from "./finishSeen";
 
 /** Your pen: what you circle, in rani. */
 export const PEN_MINE = "hsl(var(--primary))";
@@ -34,6 +35,8 @@ export function Problem({ error }: { error: string | null }) {
 
 interface GameFinishProps {
   kind: ActivityKind;
+  /** The run it finishes: once it's on screen, this device has seen it (Ruling 31). */
+  runId: string;
   /** The server's result; null for a game that was ended early. */
   winner: Participant | "draw" | null;
   /** The server's score, the viewer's first. */
@@ -59,6 +62,7 @@ interface GameFinishProps {
  */
 export function GameFinish({
   kind,
+  runId,
   winner,
   score,
   at,
@@ -70,6 +74,11 @@ export function GameFinish({
   top,
   children,
 }: GameFinishProps) {
+  // An ended game has no finish to come back to.
+  useEffect(() => {
+    if (winner !== null) markFinishSeen(runId);
+  }, [runId, winner]);
+
   const actions = (
     <div className="mt-auto px-4 pt-6">
       <Problem error={error} />

@@ -1,10 +1,11 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { X } from "lucide-react";
-import { Fragment, type ReactNode, useCallback, useLayoutEffect, useRef } from "react";
+import { Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { useLift } from "@/components/motion/LiftFrom";
 import { ACTIVITIES, type ActivityInfo } from "@/config/activities";
 import { herePresence, latestSentInvitation } from "@/lib/duo";
 import { lastResultLine, playedLine } from "@/lib/games/results";
+import { COVER } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { ActivityKind, Duo, DuoParticipant, DuoPresence } from "@/types";
 import { HEADER_BUTTON } from "./GameShell";
@@ -14,14 +15,8 @@ import { GAME_TILT } from "./tilt";
 /*
  * Arriving from a row, the drawing lifts into the cover (Lift, ~280ms). The
  * words wait until it's nearly down, so it never flies across them: they
- * fade in as it lands. Going back, they go first, then it flies home.
+ * fade in as it lands. Going back, they go first, then it flies home (COVER).
  */
-const DESK_IN_MS = 200;
-const WORDS_DELAY_MS = 240;
-const WORDS_IN_MS = 200;
-const WORDS_OUT_MS = 90;
-const DESK_OUT_MS = 200;
-const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
 
 const PLAYS: Readonly<Record<ActivityInfo["plays"], string>> = {
   both: "live, or turns",
@@ -142,6 +137,8 @@ export function GameCover({
   const lifted = useRef(false);
   const entrance = useRef<(Animation | null)[]>([]);
   const leaving = useRef(false);
+  const stayed = useRef(0);
+  useEffect(() => () => window.clearTimeout(stayed.current), []);
 
   const markRef = useCallback(
     (node: HTMLDivElement | null) => {
@@ -162,9 +159,14 @@ export function GameCover({
     const flying = (mark.current?.getAnimations?.().length ?? 0) > 0;
     if (!flying) return;
     lifted.current = true;
-    const arriving = { duration: WORDS_IN_MS, delay: WORDS_DELAY_MS, easing: EASE_OUT, fill: "backwards" as const };
+    const arriving = {
+      duration: COVER.wordsInMs,
+      delay: COVER.wordsDelayMs,
+      easing: COVER.ease,
+      fill: "backwards" as const,
+    };
     const played = [
-      fade(desk.current, [{ opacity: 0 }, { opacity: 1 }], { duration: DESK_IN_MS, easing: EASE_OUT }),
+      fade(desk.current, [{ opacity: 0 }, { opacity: 1 }], { duration: COVER.deskInMs, easing: COVER.ease }),
       fade(words.current, [{ opacity: 0 }, { opacity: 1 }], arriving),
       fade(dock.current, [{ opacity: 0 }, { opacity: 1 }], arriving),
     ];
@@ -182,15 +184,29 @@ export function GameCover({
     // From wherever the words are (still arriving, perhaps) to gone.
     const out = [words.current, dock.current].map((el) => {
       const from = el ? Number(getComputedStyle(el).opacity) : 1;
-      return fade(el, [{ opacity: from }, { opacity: 0 }], { duration: WORDS_OUT_MS, easing: "ease-in", fill: "forwards" });
+      return fade(el, [{ opacity: from }, { opacity: 0 }], { duration: COVER.wordsOutMs, easing: "ease-in", fill: "forwards" });
     });
     entrance.current.forEach((animation) => animation?.cancel());
+    let deskOut: Animation | null = null;
     void Promise.all(out.map(settled))
       .then(() => {
-        fade(desk.current, [{ opacity: 1 }, { opacity: 0 }], { duration: DESK_OUT_MS, easing: "ease-in", fill: "forwards" });
+        deskOut = fade(desk.current, [{ opacity: 1 }, { opacity: 0 }], {
+          duration: COVER.deskOutMs,
+          easing: "ease-in",
+          fill: "forwards",
+        });
         return lift.reverse();
       })
-      .then(onClose);
+      .then(() => {
+        onClose();
+        // Unmounting clears this. If the cover is still here, back went
+        // nowhere: it comes back as it was, and × works again.
+        stayed.current = window.setTimeout(() => {
+          [...out, deskOut].forEach((animation) => animation?.cancel());
+          lift.rest();
+          leaving.current = false;
+        }, COVER.backGraceMs);
+      });
   };
 
   const seat = seatOf(presence, partner.name, kind);
@@ -245,7 +261,7 @@ export function GameCover({
           ))}
         </ol>
         <p className="mx-5 mt-[18px] text-[0.875rem] text-muted-foreground">
-          About {info.length.replace(" ", " ")} · {PLAYS[info.plays]}
+          About {info.length.replace(" ", "\u00a0")} · {PLAYS[info.plays]}
         </p>
         {played > 0 && (
           <p className="mx-5 mt-1 text-[0.875rem] text-muted-foreground">

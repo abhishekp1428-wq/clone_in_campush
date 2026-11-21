@@ -66,7 +66,7 @@ interface YourMoveProps {
 export function YourMove({ moves, sent, partner, onJoin, onNotNow, onOpen, onGo }: YourMoveProps) {
   const [first, ...rest] = moves;
   const lines = (rest.length > 0 || sent) && (
-    <ul className="mx-5 mt-3">
+    <ul role="list" className="mx-5 mt-3">
       {rest.map((move) => (
         <MoveLine key={`${move.kind}:${move.activity ?? move.room}`} move={move} onOpen={onOpen} />
       ))}

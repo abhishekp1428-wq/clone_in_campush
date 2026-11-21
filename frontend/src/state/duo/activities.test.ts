@@ -17,7 +17,7 @@ import type {
 } from "@/types";
 import { parseAppState, saveAppState } from "../persistence";
 import { initialSocialState } from "../social";
-import { currentRun, starterFor, withServerRun, withServerRuns } from "./activities";
+import { currentRun, isEndedRun, starterFor, withServerRun, withServerRuns } from "./activities";
 import { newDuo } from "./model";
 
 const T0 = Date.parse("2026-09-28T10:00:00Z");
@@ -417,5 +417,55 @@ describe("Duos stored on this device", () => {
     expect(first?.runs).toEqual([]);
     expect(first?.messages).toEqual([]);
     expect(first?.activity).toBeUndefined();
+  });
+});
+
+describe("isEndedRun", () => {
+  const base = {
+    id: "ended-1",
+    startedBy: "me" as const,
+    startedAt: 1,
+    updatedAt: 2,
+    completedAt: 2,
+    version: 3,
+    moment: null,
+    ended: false,
+  };
+  const sps = (over: Partial<StonePaperScissorsRun>): StonePaperScissorsRun => ({
+    ...base,
+    kind: "stone_paper_scissors",
+    status: "completed",
+    rounds: [],
+    score: { mine: 1, theirs: 0 },
+    sealed: null,
+    partnerThrew: false,
+    winner: null,
+    ...over,
+  });
+
+  it("follows the server's ended on a completed run", () => {
+    expect(isEndedRun(sps({ ended: true }))).toBe(true);
+    expect(isEndedRun(sps({ ended: false, winner: "me" }))).toBe(false);
+  });
+
+  it("never reads a draw, or a game still going, as ended", () => {
+    expect(isEndedRun(sps({ ended: false, winner: "draw" }))).toBe(false);
+    expect(isEndedRun(sps({ ended: false, winner: null }))).toBe(false);
+    expect(isEndedRun(sps({ status: "inProgress", ended: false }))).toBe(false);
+  });
+
+  it("reads an ended run of a kind without winners as ended", () => {
+    const tot: ThisOrThatRun = {
+      ...base,
+      kind: "this_or_that",
+      status: "completed",
+      questionIds: [],
+      rounds: [],
+      sealed: [],
+      partnerAnswered: [],
+      ended: true,
+    };
+    expect(isEndedRun(tot)).toBe(true);
+    expect(isEndedRun({ ...tot, ended: false })).toBe(false);
   });
 });

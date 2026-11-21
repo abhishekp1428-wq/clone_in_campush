@@ -5,6 +5,7 @@
 // rules can be reasoned about (and tested) without React. AppProvider owns the
 // timers and calls into these. Duo-level rules live in state/duo/ (model,
 // activities, rooms, scheduler); this file is their entry point.
+import { isRecord } from "@/lib/parse";
 import type { DuoMemberState, ServerMoment } from "@/services/duos/DuoService";
 import type {
   ActivitySummary,
@@ -155,7 +156,20 @@ function sameDuo(prev: Duo, next: Duo): boolean {
     prev.messages === next.messages &&
     prev.activity.runs === next.activity.runs &&
     prev.activity.readyAt === next.activity.readyAt &&
-    JSON.stringify(prev.games) === JSON.stringify(next.games)
+    sameValue(prev.games, next.games)
+  );
+}
+
+/** The same plain data (what the server sent), whatever order its keys came in. */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((item, i) => sameValue(item, b[i]));
+  }
+  if (!isRecord(a) || !isRecord(b)) return false;
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length && keys.every((key) => Object.hasOwn(b, key) && sameValue(a[key], b[key]))
   );
 }
 

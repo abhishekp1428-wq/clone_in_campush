@@ -1,7 +1,7 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { MoreHorizontal, X } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { EASE_OUT_QUINT } from "@/lib/motion";
+import { MENU_IN } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { ActivityKind, DuoParticipant, DuoPresence } from "@/types";
 
@@ -114,7 +114,7 @@ function GameMenu({ onEnd }: { onEnd: () => void }) {
           id={panelId}
           initial={{ opacity: 0, scale: reduce ? 1 : 0.96 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: reduce ? 0 : 0.14, ease: EASE_OUT_QUINT }}
+          transition={{ ...MENU_IN, duration: reduce ? 0 : MENU_IN.duration }}
           style={{ transformOrigin: "top right" }}
           onKeyDown={(event) => {
             if (event.key !== "Escape") return;

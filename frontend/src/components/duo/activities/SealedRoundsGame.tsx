@@ -1,10 +1,11 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useState } from "react";
+import { markFinishSeen } from "./finishSeen";
 import { GameLoading, GameShell } from "@/components/duo/games/GameShell";
 import { InkPath } from "@/components/motion/InkPath";
 import { ACTIVITIES } from "@/config/activities";
-import { EASE_OUT_QUINT, SPRING } from "@/lib/motion";
+import { DEAL_STAGGER, LIST_IN, QUESTION, SPRING, THEIR_RING_DELAY } from "@/lib/motion";
 import type { ActivityAnswer, LikelyRound, NeverRound, Participant } from "@/types";
 import { RevealCountdown } from "./ActivityShell";
 import { GAME_ENDED, GameFinish, PEN_MINE, Problem } from "./gameParts";
@@ -69,10 +70,11 @@ export function SealedRoundsGame({
   live,
   onClose,
   onTalk,
+  unseen,
 }: SealedRoundsGameProps) {
   const info = ACTIVITIES[kind];
   const reduce = useReducedMotion();
-  const { run, error, limit, busy, answer, end, restart } = useRun(duo, kind);
+  const { run, error, limit, busy, answer, end, restart } = useRun(duo, kind, { unseen });
   const [selected, setSelected] = useState<string | null>(null);
   // The question whose answer is locked in and waiting for the other person's.
   const [awaiting, setAwaiting] = useState<string | null>(null);
@@ -133,6 +135,7 @@ export function SealedRoundsGame({
         </p>
         <GameFinish
           kind={kind}
+          runId={run.id}
           winner={null}
           score={{ mine: 0, theirs: 0 }}
           at={run.completedAt ?? run.updatedAt}
@@ -158,6 +161,7 @@ export function SealedRoundsGame({
   if (run.status === "completed" && awaiting === null && shown === null && counting === null) {
     return shell(
       <Summary
+        runId={run.id}
         rounds={rounds}
         question={question}
         revealLine={revealLine}
@@ -246,7 +250,7 @@ export function SealedRoundsGame({
           initial={reduce ? false : { opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           exit={reduce ? { opacity: 0 } : { opacity: 0, y: -8 }}
-          transition={{ duration: reduce ? 0 : 0.3, ease: EASE_OUT_QUINT }}
+          transition={{ ...QUESTION, duration: reduce ? 0 : QUESTION.duration }}
           className="mt-6 text-center font-display text-[1.75rem] leading-tight"
         >
           {prompt}
@@ -294,7 +298,12 @@ export function SealedRoundsGame({
             <p aria-hidden className="font-display text-[1.35rem] leading-snug">
               {revealed}
             </p>
-            {note && <p className="mt-1.5 text-sm text-muted-foreground">{note}</p>}
+            {/* The live region above says it, after the reveal line. */}
+            {note && (
+              <p aria-hidden className="mt-1.5 text-sm text-muted-foreground">
+                {note}
+              </p>
+            )}
             <button
               type="button"
               onClick={goOn}
@@ -351,7 +360,7 @@ function OptionRow({
     <motion.div
       initial={reduce ? false : { opacity: 0, y: 14 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ ...SPRING.card, delay: reduce || phase !== "choose" ? 0 : index * 0.06 }}
+      transition={{ ...SPRING.card, delay: reduce || phase !== "choose" ? 0 : index * DEAL_STAGGER }}
       className="relative"
     >
       <button
@@ -378,7 +387,7 @@ function OptionRow({
           drawn={theirs}
           stroke={PEN_THEIRS}
           width={3}
-          delay={checked ? 0.5 : 0.3}
+          delay={checked ? THEIR_RING_DELAY.afterYours : THEIR_RING_DELAY.alone}
         />
         <InkPath d={scaledRing(RING_MINE, width, height, RING_BOARD)} drawn={checked} stroke={PEN_MINE} width={3.5} />
       </svg>
@@ -387,6 +396,7 @@ function OptionRow({
 }
 
 function Summary({
+  runId,
   rounds,
   question,
   revealLine,
@@ -395,6 +405,8 @@ function Summary({
   onTalk,
   reduce,
 }: {
+  /** The finished run: once its summary is on screen, this device has seen it (Ruling 31). */
+  runId: string;
   rounds: readonly SealedRound[];
   question(id: string): string;
   revealLine(round: SealedRound): string;
@@ -403,6 +415,7 @@ function Summary({
   onTalk: () => void;
   reduce: boolean;
 }) {
+  useEffect(() => markFinishSeen(runId), [runId]);
   return (
     <div className="flex flex-1 flex-col px-5">
       <h1 className="mt-6 text-center font-display text-[1.9rem] leading-tight">That's all of them.</h1>
@@ -412,7 +425,7 @@ function Summary({
             key={round.questionId}
             initial={reduce ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: reduce ? 0 : 0.1 + i * 0.05 }}
+            transition={{ delay: reduce ? 0 : LIST_IN.delay + i * LIST_IN.stagger }}
             className="rounded-lg bg-paper px-4 py-3 text-ink card-shadow"
           >
             <p className="text-sm text-ink/70">{question(round.questionId)}</p>

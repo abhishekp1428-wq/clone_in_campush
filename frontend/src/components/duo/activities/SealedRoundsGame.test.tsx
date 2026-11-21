@@ -301,6 +301,14 @@ describe("Never Have I Ever", () => {
     expect(pens(have)).toEqual(["hsl(var(--ink))"]);
   });
 
+  it("reads the starter once, after the reveal, from the live region", async () => {
+    await revealed(false, true);
+    const live = document.querySelector('p.sr-only[aria-live="polite"]');
+    expect(live).toHaveTextContent("Kavya has. You haven't. Which film is worth bunking a lab for?");
+    // The copy on screen is for the eye only, like the reveal line above it.
+    expect(screen.getByText("Which film is worth bunking a lab for?")).toHaveAttribute("aria-hidden", "true");
+  });
+
   it("has no starter when neither has", async () => {
     await revealed(false, false);
     expect(screen.getAllByText("Neither of you has.").length).toBeGreaterThan(0);

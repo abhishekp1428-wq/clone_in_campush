@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import type * as FramerMotion from "framer-motion";
-import { MemoryRouter, Outlet, Route, Routes, useLocation } from "react-router-dom";
+import { MemoryRouter, Outlet, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DuoContext } from "@/components/duo/duoContext";
 import { UNKNOWN_PRESENCE } from "@/lib/duo";
@@ -46,7 +46,21 @@ function context(duo: Duo): DuoContext {
 /** Where a game opened to, and with what in its history entry. */
 function Cover() {
   const location = useLocation();
-  return <p data-testid="cover">{JSON.stringify(location.state)}</p>;
+  const navigate = useNavigate();
+  return (
+    <>
+      <p data-testid="cover">{JSON.stringify(location.state)}</p>
+      <button type="button" onClick={() => navigate(-1)}>
+        Back from the cover
+      </button>
+    </>
+  );
+}
+
+/** The Games screen's own history entry. */
+function GamesEntry() {
+  const location = useLocation();
+  return <p data-testid="games-entry">{JSON.stringify(location.state)}</p>;
 }
 
 function open(duo: Duo) {
@@ -55,7 +69,15 @@ function open(duo: Duo) {
       <Routes>
         <Route element={<Outlet context={context(duo)} />}>
           <Route path="/duo/:duoId" element={<p>The Duo home</p>} />
-          <Route path="/duo/:duoId/room/:room" element={<DuoRoom />} />
+          <Route
+            path="/duo/:duoId/room/:room"
+            element={
+              <>
+                <DuoRoom />
+                <GamesEntry />
+              </>
+            }
+          />
           <Route path="/duo/:duoId/play/:activity" element={<Cover />} />
         </Route>
       </Routes>
@@ -85,6 +107,18 @@ describe("the games room", () => {
       from: "games",
       launched: true,
     });
+  });
+
+  it("spends `launched` on its own entry once it's back under the drawing", () => {
+    open(duo());
+    fireEvent.click(screen.getByRole("button", { name: "Book Cricket" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back from the cover" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Games" })).toBeInTheDocument();
+    // Back on Games, its entrance was skipped (the drawing lands on its row); nothing more to skip.
+    expect(JSON.parse(screen.getByTestId("games-entry").textContent ?? "null")).toEqual({ canGoBack: true });
+    // Out and back again, that's how it stays.
+    fireEvent.click(screen.getByRole("button", { name: "Book Cricket" }));
+    expect(JSON.parse(screen.getByTestId("cover").textContent ?? "null")).toMatchObject({ launched: true });
   });
 
   it("opens it plainly with reduced motion", () => {

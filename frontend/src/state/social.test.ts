@@ -70,6 +70,24 @@ describe("withServerDuo", () => {
     expect(state.duos[0]).toMatchObject({ id: DUO, status: "active", endedAt: null });
   });
 
+  it("changes nothing when the server lists the same games in another order", () => {
+    const last = { winner: "them" as const, summary: null, score: { mine: 22, theirs: 23 }, at: T0 };
+    const state = withServerDuo(
+      initialSocialState(),
+      server({ games: { book_cricket: { played: 2, last }, this_or_that: { played: 1, last: null } } }),
+    );
+    const reordered = server({
+      games: {
+        this_or_that: { last: null, played: 1 },
+        book_cricket: { last: { at: T0, score: { theirs: 23, mine: 22 }, summary: null, winner: "them" }, played: 2 },
+      },
+    });
+    expect(withServerDuo(state, reordered)).toBe(state);
+    // A real change still counts.
+    const played = server({ games: { book_cricket: { played: 3, last }, this_or_that: { played: 1, last: null } } });
+    expect(withServerDuo(state, played)).not.toBe(state);
+  });
+
   it("changes nothing when there's nothing new", () => {
     const state = withServerDuo(initialSocialState(), server());
     expect(withServerDuo(state, server())).toBe(state);

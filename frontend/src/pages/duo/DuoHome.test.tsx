@@ -224,6 +224,24 @@ describe("the Duo home", () => {
     expect(screen.queryByText(/You both picked option 1 ·/)).not.toBeInTheDocument();
   });
 
+  it("keeps its lists lists for VoiceOver, which drops an unstyled list's role", () => {
+    const moment: SharedMoment = {
+      id: "m1",
+      room: "games",
+      type: "this_or_that",
+      title: "You both picked tea.",
+      detail: "",
+      createdAt: NOW - 60_000,
+      runId: "r1",
+    };
+    const sent: DuoInvitation = { ...invitation, from: "me", room: "music", activity: null, status: "sent" };
+    const { container } = open({ ...fresh(), moments: [moment], invitations: [sent] });
+    const lists = [...container.querySelectorAll("ul, ol")].filter((list) => !list.closest('[aria-hidden="true"]'));
+    // Kept, More games and the line about your invitation.
+    expect(lists.length).toBeGreaterThanOrEqual(3);
+    for (const list of lists) expect(list).toHaveAttribute("role", "list");
+  });
+
   it("shows how your own invitation is going, and offers a way in once they join", () => {
     const mine: DuoInvitation = { ...invitation, from: "me", room: "music", activity: null };
     open({ ...fresh(), invitations: [{ ...mine, status: "sent" }] });

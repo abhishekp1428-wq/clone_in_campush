@@ -491,6 +491,25 @@ describe("useLift", () => {
     }
   });
 
+  it("lets go of the row and stands in place again when back went nowhere", async () => {
+    withAnimations();
+    const games = renderGames();
+    fireEvent.click(screen.getByTestId("row"));
+    games.open();
+    act(() => last().animation.finish());
+    let back: Promise<void> = Promise.resolve();
+    act(() => {
+      back = home().reverse();
+    });
+    const homeward = last();
+    act(() => homeward.animation.finish());
+    await back;
+    // Held on the row, until the cover is told to stay after all.
+    expect(homeward.animation.playState).toBe("finished");
+    act(() => home().rest());
+    expect(homeward.animation.playState).toBe("idle");
+  });
+
   it("keeps the cover where it was on screen when the page scrolls under it", () => {
     withAnimations();
     const games = renderGames();

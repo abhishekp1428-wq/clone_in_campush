@@ -138,7 +138,7 @@ export function GamesIndex({
 /** Your move, game by game, one tap from playing. */
 function YourTurns({ kinds, onPlay }: { kinds: readonly ActivityKind[]; onPlay: (kind: ActivityKind) => void }) {
   return (
-    <ul aria-label="Your turns" className="mx-5 mt-4">
+    <ul role="list" aria-label="Your turns" className="mx-5 mt-4">
       {kinds.map((kind) => (
         <TurnLine key={kind} kind={kind} onPlay={onPlay} />
       ))}
@@ -195,7 +195,7 @@ function Group({
           <span className="sr-only"> games</span>
         </span>
       </div>
-      <ul aria-label={group.title} className="px-5">
+      <ul role="list" aria-label={group.title} className="px-5">
         {kinds.map((kind) => (
           <GameRow key={kind} kind={kind} duo={duo} partnerName={partner.name} presence={presence} onOpen={onOpen} />
         ))}

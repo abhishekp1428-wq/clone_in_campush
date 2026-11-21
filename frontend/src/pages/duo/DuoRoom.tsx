@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ComponentType } from "react";
+import { lazy, Suspense, useEffect, type ComponentType } from "react";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { duoActivityPath, duoChatPath, duoMomentsPath, duoPath } from "@/app/routes";
 import { ActivityShell } from "@/components/duo/activities/ActivityShell";
@@ -51,6 +51,15 @@ export default function DuoRoom() {
   const location = useLocation();
   const back = useBackNavigation(duoPath(duo.id));
   useRoomPresence(duo.id, isRoomId(room) && room !== "moments" ? room : null);
+
+  // `launched` lets this page skip its entrance as it mounts, with a drawing
+  // flying home onto it (or a card opening over it). Then it's spent: left in
+  // the history entry, a later return would skip it with nothing landing.
+  useEffect(() => {
+    if (!isRecord(location.state) || location.state.launched !== true) return;
+    const { launched: _spent, ...rest } = location.state;
+    navigate(location, { replace: true, state: rest });
+  }, [location, navigate]);
 
   // The conversation replaces the room in history, so "back" from it returns to
   // wherever the room would have returned to (normally the Duo).
