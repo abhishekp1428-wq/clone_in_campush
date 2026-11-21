@@ -57,6 +57,9 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose, unse
   const [opened, setOpened] = useState<string | null>(null);
   // How many revealed rounds this screen has accounted for (shown, or counting down).
   const [seen, setSeen] = useState(0);
+  // The last round whose 3 · 2 · 1 played here: only its throws land on screen.
+  // A round revealed while you were away, or on another device, is shown as it stands.
+  const [counted, setCounted] = useState<number | null>(null);
   // A second tap on Lock in before the screen redraws must not send a second throw.
   const sending = useRef(false);
 
@@ -68,6 +71,7 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose, unse
     setSeen(run.rounds.length);
     setSelected(null);
     setAwaiting(null);
+    setCounted(null);
     setShown(run.status !== "completed" && run.sealed === null && run.rounds.length > 0 ? run.rounds.length : null);
   } else if (run && run.rounds.length > seen && !(awaiting !== null && run.rounds.length >= awaiting)) {
     // A round revealed that this screen wasn't waiting on: your throw's answer
@@ -141,7 +145,10 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose, unse
             : "choose";
 
   // The pair on the page: the round just revealed, or the last one at the finish.
-  const pair = phase === "reveal" ? shownRound : phase === "finish" ? rounds[rounds.length - 1] : undefined;
+  const pairRound = phase === "reveal" ? shown : phase === "finish" ? rounds.length : null;
+  const pair = pairRound === null ? undefined : rounds[pairRound - 1];
+  // Motion only for what was seen live: a pair whose countdown didn't play here is shown still.
+  const calm = reduce || pairRound !== counted;
   const verdict = pair ? verdictLine(pair, partner.name) : "";
 
   const heading =
@@ -215,13 +222,13 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose, unse
   );
   const thrown = pair ? (
     <>
-      <ThrownPair round={pair} partnerName={partner.name} reduce={reduce} />
+      <ThrownPair round={pair} partnerName={partner.name} reduce={calm} />
       {/* Read after the throws have landed. */}
       <motion.p
         aria-hidden
-        initial={reduce ? false : { opacity: 0 }}
+        initial={calm ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ ...INK, delay: reduce ? 0 : DEAL_STAGGER + INK.duration }}
+        transition={{ ...INK, delay: calm ? 0 : DEAL_STAGGER + INK.duration }}
         className="mx-5 mt-[18px] text-center font-title text-[1.125rem] leading-snug"
       >
         {verdict}
@@ -257,7 +264,7 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose, unse
           {tallyLine}
           <motion.h1
             key={heading}
-            initial={reduce ? false : { opacity: 0, y: 8 }}
+            initial={reduce || (phase === "reveal" && calm) ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={INK}
             className="mx-5 mt-[26px] text-balance text-center font-display text-[2.3rem] leading-[1.05]"
@@ -286,6 +293,7 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose, unse
                   <RevealCountdown
                     onDone={() => {
                       setShown(counting);
+                      setCounted(counting);
                       setSeen(rounds.length);
                       setAwaiting(null);
                     }}

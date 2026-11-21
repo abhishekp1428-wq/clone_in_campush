@@ -392,6 +392,36 @@ describe("the reveal", () => {
   });
 });
 
+describe("motion only for what you saw land", () => {
+  /** How a thrown card starts: framer writes its first frame into the style. */
+  const firstFrame = (who: string) => (screen.getByRole("figure", { name: who }) as HTMLElement).style;
+
+  it("shows a round revealed while you were away as it stands: no throw-in, no fade", () => {
+    motion.reduce = false;
+    handle.run = sps({ rounds: [THEIRS], score: { mine: 0, theirs: 1 } });
+    render(game());
+    expect(firstFrame("Kavya").opacity).not.toBe("0");
+    expect(firstFrame("You").transform).not.toContain("translateY");
+    const verdict = screen.getAllByText("Paper covers stone. Round to Kavya.").find((el) => el.tagName === "P" && !el.classList.contains("sr-only"));
+    expect((verdict as HTMLElement).style.opacity).not.toBe("0");
+  });
+
+  it("shows a finish opened later as it stands", () => {
+    motion.reduce = false;
+    handle.run = over([MINE, MINE, MINE], { mine: 3, theirs: 0 }, "me");
+    render(game());
+    expect(firstFrame("Kavya").opacity).not.toBe("0");
+  });
+
+  it("throws the pair in when its countdown played here", async () => {
+    motion.reduce = false;
+    revealLive(sps({ rounds: [MINE], score: { mine: 1, theirs: 0 } }));
+    await screen.findByRole("figure", { name: "Kavya" }, { timeout: 3000 });
+    // Still fading in when it appears (a pair shown as it stands starts at full opacity).
+    expect(Number(firstFrame("Kavya").opacity)).toBeLessThan(1);
+  });
+});
+
 describe("the finish", () => {
   it("is yours: You take it., the last pair, a gold stub, and no End game", async () => {
     const { container } = revealLive(over([MINE, THEIRS, MINE, MINE], { mine: 3, theirs: 1 }, "me"), {
