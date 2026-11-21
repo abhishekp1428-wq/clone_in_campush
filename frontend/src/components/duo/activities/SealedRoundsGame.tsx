@@ -143,6 +143,7 @@ export function SealedRoundsGame({
         question={question}
         revealLine={revealLine}
         error={error}
+        onAgain={restart}
         onClose={onClose}
         onTalk={onTalk}
         reduce={reduce === true}
@@ -383,6 +384,7 @@ function Summary({
   question,
   revealLine,
   error,
+  onAgain,
   onClose,
   onTalk,
   reduce,
@@ -393,6 +395,8 @@ function Summary({
   question(id: string): string;
   revealLine(round: SealedRound): string;
   error: string | null;
+  /** A rematch: new questions (or, for a finish you hadn't seen, the cover). */
+  onAgain: () => void;
   onClose: () => void;
   onTalk: () => void;
   reduce: boolean;
@@ -426,8 +430,15 @@ function Summary({
         </button>
         <button
           type="button"
+          onClick={onAgain}
+          className="min-h-12 rounded-full text-sm font-semibold ring-1 ring-inset ring-border transition-colors hover:bg-card"
+        >
+          Play again
+        </button>
+        <button
+          type="button"
           onClick={onClose}
-          className="min-h-12 rounded-full text-sm font-semibold ring-1 ring-border transition-colors hover:bg-card"
+          className="min-h-12 rounded-full text-sm font-semibold ring-1 ring-inset ring-border transition-colors hover:bg-card"
         >
           Back to your Duo
         </button>

@@ -215,6 +215,11 @@ describe("the sealed rounds loop", () => {
     expect(screen.getByText("You said you, Kavya said Kavya.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Talk about it" }));
     expect(onTalk).toHaveBeenCalledOnce();
+    // The same ways on as every game's finish: a rematch, and back.
+    fireEvent.click(screen.getByRole("button", { name: "Play again" }));
+    expect(restart).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "Back to your Duo" }));
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it("ends the game from the menu and leaves", async () => {
