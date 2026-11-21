@@ -34,7 +34,7 @@ import { describeError, isApiError, onUnauthorized } from "@/services/api";
 import { toast } from "@/components/ui/use-toast";
 import { indiaDay, readStored, writeStored } from "@/lib/checkIn";
 import { chatLock } from "@/state/chatLock";
-import { toRun } from "@/services/activities/HttpActivityService";
+import { runOf } from "@/services/activities/HttpActivityService";
 import {
   toInvitation,
   toPlayback,
@@ -1429,7 +1429,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
           case "activity:revealed":
           case "activity:completed":
           case "activity:updated": {
-            const run = toRun(event.run);
+            const run = runOf(event.run);
+            if (!run) return; // a kind this build doesn't know: skipped (said once), never thrown here
             const at = Date.parse(event.at);
             applyRun(
               event.duoId,

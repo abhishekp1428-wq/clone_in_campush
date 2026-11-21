@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { jsonResponse, problemResponse, sentBody, stubApi } from "@/test/http";
 import { HttpActivityService, toRun } from "./HttpActivityService";
 
@@ -265,6 +265,39 @@ describe("HttpActivityService", () => {
     const runs = await service.list(DUO, { kind: "campus_bingo", limit: 10 });
     expect(runs.map((run) => run.kind)).toEqual(["campus_bingo"]);
     expect(String(fetchMock.mock.calls[1]?.[0])).toContain("kind=campus_bingo&limit=10");
+  });
+
+  describe("a run of a kind this build doesn't know (a newer server)", () => {
+    const unknown = { ...base, kind: "tic_tac_toe", board: [] };
+    let warn: ReturnType<typeof vi.spyOn>;
+    beforeEach(() => {
+      warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    });
+    afterEach(() => warn.mockRestore());
+
+    it("is left out of the list, said once, and the rest still load", async () => {
+      stubApi({
+        [`GET /v1/duos/${DUO}/activity-runs`]: () =>
+          jsonResponse(200, {
+            items: [
+              { ...base, id: "run-a", kind: "campus_bingo", mine: null, theirs: null, partnerAnswered: false },
+              { ...unknown, id: "run-b" },
+              { ...base, id: "run-c", kind: "song_swap", mine: null, theirs: null, partnerAnswered: false },
+              { ...unknown, id: "run-d" },
+            ],
+          }),
+      });
+      const service = new HttpActivityService();
+      expect((await service.list(DUO)).map((run) => run.id)).toEqual(["run-a", "run-c"]);
+      expect((await service.list(DUO)).map((run) => run.id)).toEqual(["run-a", "run-c"]);
+      expect(warn).toHaveBeenCalledOnce();
+      expect(String(warn.mock.calls[0]?.[0])).toContain("tic_tac_toe");
+    });
+
+    it("is an error when it's the one run asked for", async () => {
+      stubApi({ [`GET /v1/duos/${DUO}/activity-runs/${RUN}`]: () => jsonResponse(200, unknown) });
+      await expect(new HttpActivityService().get(DUO, RUN)).rejects.toThrow(/tic_tac_toe/);
+    });
   });
 
   it("seals an answer under its command id, which is also its idempotency key", async () => {
