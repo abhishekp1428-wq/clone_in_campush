@@ -209,3 +209,40 @@ def test_new_copy_has_no_exclamation_marks() -> None:
     likely, never = _wave_one()
     for item in [*likely, *never]:
         assert "!" not in json.dumps(item), item["id"]
+
+
+def _starters(node: Any) -> list[str]:
+    """Every conversation starter in the package, wherever its game keeps them."""
+    if isinstance(node, dict):
+        found: list[str] = []
+        for key, value in node.items():
+            if key == "starter" and isinstance(value, str):
+                found.append(value)
+            else:
+                found.extend(_starters(value))
+        return found
+    if isinstance(node, list):
+        return [starter for item in node for starter in _starters(item)]
+    return []
+
+
+def test_no_opener_repeats_across_the_whole_package() -> None:
+    """Ruling 33: the opener rule covers every starter in the package, the older games'
+    ones too, since they're read side by side. No opening (the first two words) more
+    than twice, no lead-in ("Okay,", "Wait,") more than twice, and no exclamation marks."""
+    starters = _starters(json.loads(PACKAGE.read_text(encoding="utf-8")))
+    assert len(starters) > 100  # every game's, not two games' 54
+
+    def opening(starter: str) -> str:
+        return " ".join(re.sub(r"[^a-z' ]", "", starter.lower()).split()[:2])
+
+    repeated = {o: n for o, n in Counter(map(opening, starters)).items() if n > 2}
+    assert not repeated, repeated
+    lead_ins = Counter(
+        match.group(1).lower()
+        for starter in starters
+        if (match := re.match(r"^([A-Za-z']+)[,:]", starter))
+    )
+    assert all(n <= 2 for n in lead_ins.values()), lead_ins
+    assert sum("okay" in starter.lower() for starter in starters) <= 2
+    assert not [starter for starter in starters if "!" in starter]
