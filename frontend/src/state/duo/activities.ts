@@ -32,6 +32,7 @@ import {
   type MomentText,
 } from "@/lib/activities";
 import { ACTIVITIES } from "@/config/activities";
+import { npatMoment, npatStarter } from "@/lib/games/npat";
 import { spsMoment } from "@/lib/games/sps";
 import { movieById } from "@/lib/media";
 import type {
@@ -85,6 +86,7 @@ export function momentText(duo: Duo, run: DuoActivityRun, partnerName: string): 
     case "stone_paper_scissors":
       return spsMoment(run, partnerName);
     case "name_place_animal_thing":
+      return npatMoment(run, partnerName);
     case "book_cricket":
       // Plain for now: the game's own words come with its screen.
       return { title: ACTIVITIES[run.kind].title, detail: "Played together" };
@@ -119,9 +121,10 @@ export function starterFor(run: DuoActivityRun, partnerName: string): Conversati
       return likelyStarter(run, partnerName);
     case "never_have_i_ever":
       return neverStarter(run, partnerName);
+    case "name_place_animal_thing":
+      return npatStarter(run);
     case "movie_pick":
     case "stone_paper_scissors":
-    case "name_place_animal_thing":
     case "book_cricket":
       return null;
   }

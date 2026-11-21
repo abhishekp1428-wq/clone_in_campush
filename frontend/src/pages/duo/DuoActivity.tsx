@@ -55,6 +55,9 @@ const NeverHaveIEver = lazy(() =>
 const StonePaperScissors = lazy(() =>
   import("@/components/duo/activities/StonePaperScissors").then((m) => ({ default: m.StonePaperScissors })),
 );
+const NamePlaceAnimalThing = lazy(() =>
+  import("@/components/duo/activities/NameGame").then((m) => ({ default: m.NameGame })),
+);
 const MovieRoom = lazy(() =>
   import("@/components/duo/rooms/movie/MovieRoom").then((m) => ({ default: m.MovieRoom })),
 );
@@ -78,6 +81,7 @@ const SCREENS: Readonly<Partial<Record<ActivityKind, ComponentType<ActivityScree
   who_more_likely: WhoMoreLikely,
   never_have_i_ever: NeverHaveIEver,
   stone_paper_scissors: StonePaperScissors,
+  name_place_animal_thing: NamePlaceAnimalThing,
 };
 
 type Stage = "cover" | "play";

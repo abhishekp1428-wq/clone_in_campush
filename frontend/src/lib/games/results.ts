@@ -1,4 +1,4 @@
-import type { ActivityKind, LastResult } from "@/types";
+import type { ActivityKind, LastResult, Participant } from "@/types";
 
 /** The winner's number first: "23 to 22", or "3\u20131" for Stone Paper Scissors. A draw's numbers are level. */
 export function scoreFor(
@@ -8,6 +8,12 @@ export function scoreFor(
 ): string {
   const [first, second] = winner === "me" ? [score.mine, score.theirs] : [score.theirs, score.mine];
   return kind === "stone_paper_scissors" ? `${first}\u2013${second}` : `${first} to ${second}`;
+}
+
+/** How a finished game is called, by the server's winner: "You take it.", "Kavya takes it.", "Nobody takes it." */
+export function finishHeading(winner: Participant | "draw", partnerName: string): string {
+  if (winner === "draw") return "Nobody takes it.";
+  return winner === "me" ? "You take it." : `${partnerName} takes it.`;
 }
 
 /** "Last time: Kavya won, 23 to 22". Without a score it says only who won. */

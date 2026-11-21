@@ -4,6 +4,8 @@ import type {
   Duo,
   FirstHangoutRun,
   MoviePickRun,
+  NameGameRun,
+  NameRound,
   OurQuestionsRun,
   SongSwapRun,
   StonePaperScissorsRun,
@@ -163,6 +165,93 @@ describe("server runs in a Duo", () => {
       expect.objectContaining({ id: "m-sps", type: "stone_paper_scissors", room: "games", title: "Aarushi took it, 3\u20132", detail: "5 rounds" }),
     ]);
     expect(next.starter).toBeNull();
+  });
+
+  describe("a finished Name Place Animal Thing game", () => {
+    const field = (mine: string, mineScore: number, theirs: string, theirsScore: number) => ({
+      mine,
+      mineScore,
+      theirs,
+      theirsScore,
+    });
+    const M: NameRound = {
+      letter: "M",
+      fields: {
+        name: field("Meera", 10, "Manav", 10),
+        place: field("Mumbai", 10, "Manali", 10),
+        animal: field("Mongoose", 10, "Monkey", 10),
+        thing: field("Maggi", 5, "Maggi", 5),
+      },
+    };
+    const K: NameRound = {
+      letter: "K",
+      fields: {
+        name: field("Kabir", 10, "", 0),
+        place: field("Kochi", 10, "Kerala", 10),
+        animal: field("Koala", 10, "Kangaroo", 10),
+        thing: field("Kite", 10, "Ball", 0),
+      },
+    };
+    const playing = (rounds: NameRound[]): NameGameRun => ({
+      ...base,
+      id: "run-npat",
+      kind: "name_place_animal_thing",
+      status: "inProgress",
+      version: 6,
+      rounds: rounds.slice(0, 2),
+      sealed: [],
+      partnerAnswered: [3],
+      openRound: null,
+      openLetter: null,
+      openedAt: null,
+      totals: { mine: 0, theirs: 0 },
+      winner: null,
+    });
+    const finished = (rounds: NameRound[], totals: NameGameRun["totals"]): NameGameRun => ({
+      ...playing(rounds),
+      status: "completed",
+      version: 7,
+      completedAt: T0 + 1000,
+      updatedAt: T0 + 1000,
+      moment: { id: "m-npat", createdAt: T0 + 1000 },
+      rounds,
+      partnerAnswered: [],
+      totals,
+      winner: totals.mine > totals.theirs ? "me" : totals.mine < totals.theirs ? "them" : "draw",
+    });
+
+    it("is worded by who took it, and suggests talking about the answer you both wrote", () => {
+      const rounds = [K, M, K];
+      const next = withServerRun(
+        withServerRun(duo(), playing(rounds), "Aarushi"),
+        finished(rounds, { mine: 115, theirs: 75 }),
+        "Aarushi",
+      );
+      expect(next.moments).toEqual([
+        expect.objectContaining({
+          id: "m-npat",
+          type: "name_place_animal_thing",
+          room: "games",
+          title: "You took it, 115 to 75",
+          detail: "Letters K, M and K",
+        }),
+      ]);
+      expect(next.starter).toEqual({
+        context: "You both wrote Maggi for M.",
+        text: "We both wrote Maggi. What made you think of it?",
+      });
+    });
+
+    it("suggests no opener when nothing was the same", () => {
+      const rounds = [K, K, K];
+      const next = withServerRun(
+        withServerRun(duo(), playing(rounds), "Aarushi"),
+        finished(rounds, { mine: 120, theirs: 60 }),
+        "Aarushi",
+      );
+      expect(next.moments[0]?.title).toBe("You took it, 120 to 60");
+      expect(next.starter).toBeNull();
+    });
   });
 
   it("pins a saved first-hangout plan to the Duo", () => {

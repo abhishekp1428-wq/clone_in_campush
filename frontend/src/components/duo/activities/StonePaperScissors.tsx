@@ -3,17 +3,15 @@ import { ArrowRight } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { ThrowDrawing } from "@/components/duo/games/boards/Throws";
 import { GameLoading, GameShell } from "@/components/duo/games/GameShell";
-import { ResultStub } from "@/components/duo/games/ResultStub";
 import { InkPath } from "@/components/motion/InkPath";
 import { ACTIVITIES } from "@/config/activities";
-import { formatShortDate } from "@/lib/date";
-import { scoreFor } from "@/lib/games/results";
+import { finishHeading } from "@/lib/games/results";
 import { THROWS, throwName, verdictLine } from "@/lib/games/sps";
-import { INK_EASE, INK_MS, SPRING } from "@/lib/motion";
+import { INK, SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { SpsRound, Throw } from "@/types";
 import { RevealCountdown } from "./ActivityShell";
-import { PEN_MINE, Problem } from "./gameParts";
+import { GAME_ENDED, GameFinish, PEN_MINE, PILL, Problem } from "./gameParts";
 import { scaledRing, useSize } from "./inkRing";
 import type { ActivityScreenProps } from "./types";
 import { useRun } from "./useRun";
@@ -31,21 +29,10 @@ const RING_REACH = 6;
 const THROW_TILTS = [-2, 1, -1] as const;
 const PAIR_TILTS = [-2.5, 2] as const;
 
-/**
- * Words and paper arrive in one Ink (lib/motion): paper moves on its spring
- * but fades in this quickly, since a spring's slow tail on opacity leaves it
- * see-through for a while.
- */
-const INK = { duration: INK_MS / 1000, ease: INK_EASE };
 /** Cards are laid down one after another, this many seconds apart. */
 const STAGGER = 0.06;
 
 const STEPS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
-
-const PILL = "flex min-h-12 w-full items-center justify-center gap-2 rounded-full font-title text-[0.969rem]";
-
-const ENDED = "This game was ended. It won't count.";
-const NBSP = "\u00a0";
 
 /** The score before `round` (1-based), from the server's verdicts: what the tally says while that round counts down. */
 function scoreBefore(rounds: readonly SpsRound[], round: number) {
@@ -170,11 +157,9 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose }: Ac
             : shownRound?.winner === "them"
               ? `${partner.name}'s.`
               : "Again."
-          : run.winner === "me"
-            ? "You take it."
-            : run.winner === "them"
-              ? `${partner.name} takes it.`
-              : "Nobody takes it.";
+          : run.winner === null
+            ? ""
+            : finishHeading(run.winner, partner.name);
 
   const sub =
     phase === "choose"
@@ -192,7 +177,7 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose }: Ac
           : "";
 
   const announcement =
-    phase === "reveal" ? verdict : phase === "finish" ? `${verdict} ${heading}` : phase === "ended" ? ENDED : "";
+    phase === "reveal" ? verdict : phase === "finish" ? `${verdict} ${heading}` : phase === "ended" ? GAME_ENDED : "";
 
   // While a round counts down, the score stays where it was: it would give their throw away.
   const tally = counting === null ? run.score : scoreBefore(rounds, counting);
@@ -226,15 +211,25 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose }: Ac
     if (await end()) onClose();
   };
 
-  // The day stays in one piece when the stub's line wraps ("21 Nov", never "21 / Nov").
-  const day = formatShortDate(run.completedAt ?? run.updatedAt).replace(/ /g, NBSP);
-  const result =
-    phase === "finish" && run.winner !== null
-      ? {
-          title: run.winner === "draw" ? "A draw" : run.winner === "me" ? "You won" : `${partner.name} won`,
-          line: `${info.title} · ${scoreFor(KIND, run.score, run.winner)}${NBSP}· ${day}`,
-        }
-      : null;
+  const tallyLine = <Tally mine={tally.mine} theirs={tally.theirs} partnerName={partner.name} />;
+  const subLine = (
+    <p className="mx-5 mt-1.5 min-h-[1.375rem] text-center text-[0.906rem] text-muted-foreground">{sub}</p>
+  );
+  const thrown = pair ? (
+    <>
+      <ThrownPair round={pair} partnerName={partner.name} reduce={reduce} />
+      {/* Read after the throws have landed. */}
+      <motion.p
+        aria-hidden
+        initial={reduce ? false : { opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ ...INK, delay: reduce ? 0 : STAGGER + INK.duration }}
+        className="mx-5 mt-[18px] text-center font-title text-[1.125rem] leading-snug"
+      >
+        {verdict}
+      </motion.p>
+    </>
+  ) : null;
 
   return shell(
     <div className="flex flex-1 flex-col">
@@ -242,13 +237,25 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose }: Ac
       <p className="sr-only" aria-live="polite">
         {announcement}
       </p>
-      {phase === "ended" ? (
-        <p aria-hidden className="m-auto px-8 text-center">
-          {ENDED}
-        </p>
+      {phase === "finish" || phase === "ended" ? (
+        <GameFinish
+          kind={KIND}
+          winner={run.winner}
+          score={run.score}
+          at={run.completedAt ?? run.updatedAt}
+          partnerName={partner.name}
+          error={error}
+          reduce={reduce}
+          onAgain={restart}
+          onDone={onClose}
+          top={tallyLine}
+        >
+          {subLine}
+          {thrown}
+        </GameFinish>
       ) : (
         <>
-          <Tally mine={tally.mine} theirs={tally.theirs} partnerName={partner.name} />
+          {tallyLine}
           <motion.h1
             key={heading}
             initial={reduce ? false : { opacity: 0, y: 8 }}
@@ -258,26 +265,9 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose }: Ac
           >
             {heading}
           </motion.h1>
-          <p className="mx-5 mt-1.5 min-h-[1.375rem] text-center text-[0.906rem] text-muted-foreground">{sub}</p>
+          {subLine}
           {pair ? (
-            <>
-              <ThrownPair round={pair} partnerName={partner.name} reduce={reduce} />
-              {/* Read after the throws have landed. */}
-              <motion.p
-                aria-hidden
-                initial={reduce ? false : { opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ ...INK, delay: reduce ? 0 : STAGGER + INK.duration }}
-                className="mx-5 mt-[18px] text-center font-title text-[1.125rem] leading-snug"
-              >
-                {verdict}
-              </motion.p>
-              {result && (
-                <div className="mt-7 flex justify-center px-4">
-                  <ResultStub title={result.title} line={result.line} tone="gold" />
-                </div>
-              )}
-            </>
+            thrown
           ) : (
             <>
               <ThrowPicker
@@ -305,40 +295,26 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose }: Ac
               </div>
             </>
           )}
+          <div className="mt-auto px-4 pt-6">
+            <Problem error={error} />
+            {phase === "reveal" ? (
+              <button type="button" onClick={nextRound} className={cn(PILL, "bg-primary text-ink tap")}>
+                Next round
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={lockIn}
+                disabled={phase !== "choose" || selected === null || busy}
+                className={cn(PILL, "bg-primary text-ink tap disabled:opacity-45")}
+              >
+                Lock in
+              </button>
+            )}
+          </div>
         </>
       )}
-
-      <div className="mt-auto px-4 pt-6">
-        <Problem error={error} />
-        {phase === "reveal" ? (
-          <button type="button" onClick={nextRound} className={cn(PILL, "bg-primary text-ink tap")}>
-            Next round
-            <ArrowRight className="h-4 w-4" aria-hidden />
-          </button>
-        ) : phase === "finish" || phase === "ended" ? (
-          <div className="flex flex-col gap-2">
-            <button type="button" onClick={restart} className={cn(PILL, "bg-primary text-ink tap")}>
-              Play again
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className={cn(PILL, "ring-1 ring-inset ring-border transition-colors hover:bg-card")}
-            >
-              Done
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={lockIn}
-            disabled={phase !== "choose" || selected === null || busy}
-            className={cn(PILL, "bg-primary text-ink tap disabled:opacity-45")}
-          >
-            Lock in
-          </button>
-        )}
-      </div>
     </div>,
     { onEnd: over ? undefined : leave, aside: round === null ? undefined : `Round ${round}` },
   );

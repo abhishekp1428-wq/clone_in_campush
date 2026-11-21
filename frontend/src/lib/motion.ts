@@ -30,6 +30,12 @@ export const SPRING = {
 export const INK_MS = 160;
 /** Ink's pen: quick to touch down, slowing into the end of the stroke. */
 export const INK_EASE = [0.3, 0.7, 0.2, 1] as const;
+/**
+ * Ink as a transition: words and paper arrive in one Ink. Paper can move on
+ * its spring but fades in this quickly, since a spring's slow tail on opacity
+ * leaves it see-through for a while.
+ */
+export const INK = { duration: INK_MS / 1000, ease: INK_EASE } as const satisfies Transition;
 
 /** Flip: Book Cricket's right page turning on the spine. Twelve a game, so it can't drag. */
 export const FLIP_MS = 320;

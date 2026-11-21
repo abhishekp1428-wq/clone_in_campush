@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LastResult } from "@/types";
-import { lastResultLine, playedLine } from "./results";
+import { finishHeading, lastResultLine, playedLine } from "./results";
 
 const last = (winner: LastResult["winner"], score: LastResult["score"]): LastResult => ({
   winner,
@@ -34,5 +34,13 @@ describe("playedLine", () => {
     expect(playedLine(0)).toBe("Not played yet");
     expect(playedLine(1)).toBe("Played once");
     expect(playedLine(6)).toBe("Played 6 times");
+  });
+});
+
+describe("finishHeading", () => {
+  it("calls the game for whoever the server says took it", () => {
+    expect(finishHeading("me", "Kavya")).toBe("You take it.");
+    expect(finishHeading("them", "Kavya")).toBe("Kavya takes it.");
+    expect(finishHeading("draw", "Kavya")).toBe("Nobody takes it.");
   });
 });
