@@ -7,7 +7,11 @@ interface InkPathProps {
   d: string;
   /** Whether the move has been made. Turning true draws it; turning false takes it back at once. */
   drawn: boolean;
-  /** The pen: `var(--primary)` for you, `hsl(var(--ink))` for them. */
+  /**
+   * The pen, a whole colour: `YOU` (`hsl(var(--primary))`) or `THEM`
+   * (`hsl(var(--ink))`) from `games/marks/papers`. A bare `var(--primary)` is
+   * an HSL triple, not a colour, and draws nothing.
+   */
   stroke: string;
   /** Stroke width, in the parent `<svg>`'s units. */
   width: number;
