@@ -1,17 +1,11 @@
 import { useRef } from "react";
-import { ACTIVITIES, type ActivityInfo } from "@/config/activities";
-import { gameState } from "@/lib/games/catalogue";
+import { ACTIVITIES } from "@/config/activities";
+import { gameState, PLAYS } from "@/lib/games/catalogue";
 import { lastResultLine, playedLine } from "@/lib/games/results";
 import { cn } from "@/lib/utils";
 import type { ActivityKind, Duo } from "@/types";
 import { GAME_MARKS } from "../games/marks";
 import { SectionHead, TEXT_ACTION } from "./SectionHead";
-
-const PLAYS: Readonly<Record<ActivityInfo["plays"], string>> = {
-  live: "Live",
-  turns: "Turn by turn",
-  both: "Live or later",
-};
 
 /** Each sheet in the rail sits a little differently on the board. */
 const TILTS = [-2, 1.5, -1, 2] as const;
@@ -25,7 +19,8 @@ function gameLine(duo: Duo, kind: ActivityKind, partnerName: string): { text: st
   if (played > 0) {
     return { text: lastResultLine(kind, duo.games[kind]?.last ?? null, partnerName) ?? playedLine(played), turn: false };
   }
-  return { text: PLAYS[ACTIVITIES[kind].plays], turn: false };
+  const plays = PLAYS[ACTIVITIES[kind].plays];
+  return { text: plays.charAt(0).toUpperCase() + plays.slice(1), turn: false };
 }
 
 interface PlaySectionProps {

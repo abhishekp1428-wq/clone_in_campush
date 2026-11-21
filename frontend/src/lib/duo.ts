@@ -211,10 +211,6 @@ export function latestRun(duo: Duo, kind: ActivityKind): DuoActivityRun | undefi
   return latest;
 }
 
-export function completedCount(duo: Duo, kind: ActivityKind): number {
-  return duo.runs.filter((run) => run.kind === kind && run.status === "completed").length;
-}
-
 /** "Question 3 of 5"-style progress for runs that have steps. */
 function progressOf(run: DuoActivityRun): string | null {
   switch (run.kind) {

@@ -80,7 +80,7 @@ describe("a game's cover", () => {
 
   it("says how long it takes and how it's played", () => {
     cover("book_cricket");
-    expect(screen.getByText("About 3 min · live, or turns")).toBeInTheDocument();
+    expect(screen.getByText("About 3 min · live or later")).toBeInTheDocument();
   });
 
   it("says how often you've played it and how it went", () => {

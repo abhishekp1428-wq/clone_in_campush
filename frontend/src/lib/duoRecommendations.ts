@@ -7,6 +7,7 @@ import { ACTIVITIES } from "@/config/activities";
 import { GAME_GROUPS } from "@/config/games";
 import { ROOM_ORDER, ROOMS } from "@/config/rooms";
 import type { ActivityKind, Duo, DuoActivityRun, DuoPresence, DuoRoomId } from "@/types";
+import { isLiveCapable } from "./games/catalogue";
 import { stableHash } from "./hash";
 import { getSharedContext, type ContextTraits } from "./sharedContext";
 
@@ -54,9 +55,6 @@ export function hangoutOpen(duo: Duo): boolean {
 
 const candidateGames = (): ActivityKind[] =>
   GAME_GROUPS.flatMap((group) => group.kinds).filter((kind) => ACTIVITIES[kind].available);
-
-const isLiveCapable = (kind: ActivityKind) =>
-  ACTIVITIES[kind].plays === "live" || ACTIVITIES[kind].plays === "both";
 
 // As the server counts `games`: an ended game wasn't played.
 const hasPlayed = (duo: Duo, kind: ActivityKind) =>

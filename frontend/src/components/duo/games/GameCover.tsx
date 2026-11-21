@@ -2,8 +2,9 @@ import { motion, useReducedMotion } from "framer-motion";
 import { X } from "lucide-react";
 import { Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { useLift } from "@/components/motion/LiftFrom";
-import { ACTIVITIES, type ActivityInfo } from "@/config/activities";
+import { ACTIVITIES } from "@/config/activities";
 import { herePresence, latestSentInvitation } from "@/lib/duo";
+import { PLAYS } from "@/lib/games/catalogue";
 import { lastResultLine, playedLine } from "@/lib/games/results";
 import { COVER } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -17,12 +18,6 @@ import { GAME_TILT } from "./tilt";
  * words wait until it's nearly down, so it never flies across them: they
  * fade in as it lands. Going back, they go first, then it flies home (COVER).
  */
-
-const PLAYS: Readonly<Record<ActivityInfo["plays"], string>> = {
-  both: "live, or turns",
-  live: "live",
-  turns: "turn by turn",
-};
 
 const PILL =
   "inline-flex min-h-[46px] min-w-0 max-w-full items-center justify-center whitespace-nowrap rounded-full px-5 font-title text-[0.969rem]";

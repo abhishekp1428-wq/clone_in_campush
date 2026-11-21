@@ -11,10 +11,18 @@ export interface CatalogueGroup {
   kinds: ActivityKind[];
 }
 
-function liveCapable(kind: ActivityKind): boolean {
+/** A game the two of you can play at the same time (it may also be played in turns). */
+export function isLiveCapable(kind: ActivityKind): boolean {
   const { plays } = ACTIVITIES[kind];
   return plays === "live" || plays === "both";
 }
+
+/** How a game is played, in the words its cover and the home's rail both use. */
+export const PLAYS: Readonly<Record<ActivityInfo["plays"], string>> = {
+  both: "live or later",
+  live: "live",
+  turns: "turn by turn",
+};
 
 /** The games, grouped; with the partner around, the ones you can play right now come first. */
 export function gameCatalogue(
@@ -27,7 +35,7 @@ export function gameCatalogue(
   for (const group of groupsOf) {
     const kinds = group.kinds.filter((kind) => ACTIVITIES[kind].available);
     if (kinds.length === 0) continue;
-    if (together) kinds.sort((a, b) => Number(liveCapable(b)) - Number(liveCapable(a)));
+    if (together) kinds.sort((a, b) => Number(isLiveCapable(b)) - Number(isLiveCapable(a)));
     groups.push({ group, kinds });
   }
   return groups;
