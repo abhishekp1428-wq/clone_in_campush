@@ -270,7 +270,12 @@ export function SealedRoundsGame({
             <p aria-hidden className="font-display text-[1.35rem] leading-snug">
               {revealed}
             </p>
-            {note && <p className="mt-1.5 text-sm text-muted-foreground">{note}</p>}
+            {/* The live region above says it, after the reveal line. */}
+            {note && (
+              <p aria-hidden className="mt-1.5 text-sm text-muted-foreground">
+                {note}
+              </p>
+            )}
             <button
               type="button"
               onClick={goOn}
