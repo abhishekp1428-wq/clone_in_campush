@@ -188,6 +188,23 @@ export function isEndedRun(run: DuoActivityRun): boolean {
   return run.status === "completed" && run.ended;
 }
 
+/**
+ * Whether a run has finished, and counts (it wasn't ended), since `before`: a
+ * response or live event the viewer hadn't seen finish yet. The Duo's games
+ * summary (how often each was played, how the last went) is then out of date;
+ * the summary itself is always the server's. A second copy of the same finish
+ * finds it finished already, so one finish is one refresh.
+ */
+export function finishedSince(before: Duo | undefined, after: Duo | undefined): boolean {
+  if (!after || before?.runs === after.runs) return false;
+  return after.runs.some(
+    (run) =>
+      run.status === "completed" &&
+      !run.ended &&
+      before?.runs.find((known) => known.id === run.id)?.status !== "completed",
+  );
+}
+
 /** The run of `kind` the viewer is playing: the open one, else the newest. */
 export function currentRun<K extends DuoActivityRun["kind"]>(
   duo: Duo,

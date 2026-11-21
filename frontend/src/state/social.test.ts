@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Duo } from "@/types";
 import { newDuo } from "./duo/model";
-import { initialSocialState, withServerDuo, type ServerDuo, type SocialState } from "./social";
+import { initialSocialState, withServerDuo, withServerGames, type ServerDuo, type SocialState } from "./social";
 
 const PROFILE = "5f0d6f5e-4c3a-4b8e-9a1d-2e3f4a5b6c7d";
 const DUO = "0b7c2d1e-9f8a-4c6b-8d5e-3a2b1c0d9e8f";
@@ -92,5 +92,24 @@ describe("withServerDuo", () => {
     const state = withServerDuo(initialSocialState(), server());
     expect(withServerDuo(state, server())).toBe(state);
     expect(withServerDuo(state, server({ me: null }))).toBe(state);
+  });
+});
+
+describe("withServerGames", () => {
+  const sps = { stone_paper_scissors: { played: 1, last: { winner: "me" as const, summary: "3–1", score: { mine: 3, theirs: 1 }, at: T0 } } };
+
+  it("takes the server's games summary for the Duo, and nothing else", () => {
+    const state = withServerDuo(initialSocialState(), server());
+    const next = withServerGames(state, DUO, sps);
+    expect(next.duos[0]?.games).toEqual(sps);
+    expect({ ...next.duos[0], games: {} }).toEqual(state.duos[0]);
+  });
+
+  it("changes nothing when the summary is the same, or the Duo has ended or isn't here", () => {
+    const state = withServerGames(withServerDuo(initialSocialState(), server()), DUO, sps);
+    expect(withServerGames(state, DUO, { stone_paper_scissors: { ...sps.stone_paper_scissors } })).toBe(state);
+    expect(withServerGames(state, "duo-elsewhere", {})).toBe(state);
+    const ended = withDuos({ ...newDuo(DUO, PROFILE, T0), status: "ended" });
+    expect(withServerGames(ended, DUO, sps)).toBe(ended);
   });
 });

@@ -74,6 +74,7 @@ import type {
   ProfilePhoto,
 } from "@/types";
 import { AppContext, type AppContextValue, type SessionState } from "./app-context";
+import { finishedSince } from "./duo/activities";
 import * as rooms from "./duo/rooms";
 import {
   initialAppState,
@@ -104,6 +105,7 @@ import {
   withPartnerRead,
   withPendingMessage,
   withSavedPlan,
+  withServerGames,
   withServerMessages,
   withSharedMoments,
   withUnreadFromThem,
@@ -1015,12 +1017,51 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  // Duos whose games summary is being read again, and whether another game
+  // finished while that read was on its way (it then reads once more).
+  const gamesSync = useRef(new Map<DuoId, boolean>());
+
+  /**
+   * Reads the Duo's games summary from the server again, after a game finished.
+   * How often each game was played and how the last one went are the server's,
+   * never worked out here. One read per Duo at a time.
+   */
+  const refreshGames = useCallback(
+    (duoId: DuoId) => {
+      const sync = gamesSync.current;
+      if (sync.has(duoId)) {
+        sync.set(duoId, true);
+        return;
+      }
+      sync.set(duoId, false);
+      const read = async (): Promise<void> => {
+        try {
+          const snapshot = await duoService.get(duoId);
+          commit(withServerGames(socialRef.current, duoId, snapshot.games));
+        } catch {
+          // Offline, or the Duo is gone: opening it again reads the summary.
+        }
+        if (sync.get(duoId)) {
+          sync.set(duoId, false);
+          return read();
+        }
+        sync.delete(duoId);
+      };
+      void read();
+    },
+    [commit],
+  );
+
   /** A run as the server showed it, merged into its Duo (the higher version wins). */
   const applyRun = useCallback(
     (duoId: DuoId, run: DuoActivityRun, events: DuoEvent[] = []) => {
+      const before = findDuo(socialRef.current, duoId);
       commit(withActivityRun(socialRef.current, duoId, run, partnerNameOf(duoId)), events);
+      // A game seen finishing, by a response or a live event (whichever comes first;
+      // the other finds it finished already): its played count and last result change.
+      if (finishedSince(before, findDuo(socialRef.current, duoId))) refreshGames(duoId);
     },
-    [commit, partnerNameOf],
+    [commit, partnerNameOf, refreshGames],
   );
 
   /**
@@ -1052,9 +1093,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const loadActivities = useCallback(
     async (duoId: DuoId) => {
       const runs = await activityService.list(duoId, { limit: 100 });
+      const reload = loadedActivities.current.has(duoId);
       loadedActivities.current.add(duoId);
       const partnerName = partnerNameOf(duoId);
+      const before = findDuo(socialRef.current, duoId);
       commit(withActivityRuns(socialRef.current, duoId, runs, partnerName));
+      // Read again after a reconnect: a game that finished while the app was away
+      // changes the games summary too. (Opening the Duo reads it with the Duo.)
+      if (reload && finishedSince(before, findDuo(socialRef.current, duoId))) refreshGames(duoId);
 
       // The shared history comes next, and only after the runs: an activity's
       // moment is worded from its run, so loading it first would skip every
@@ -1068,7 +1114,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         // Opening the Duo still succeeded; the wall retries on the next visit.
       }
     },
-    [commit, partnerNameOf],
+    [commit, partnerNameOf, refreshGames],
   );
 
   const startActivity = useCallback(

@@ -145,6 +145,16 @@ export function withServerDuo(state: SocialState, server: ServerDuo): SocialStat
   return { ...state, duos: state.duos.map((existing, i) => (i === index ? duo : existing)) };
 }
 
+/**
+ * The Duo's games summary as the server has it now (read again after a game
+ * finished): how often each game was played and how the last one went.
+ */
+export function withServerGames(state: SocialState, duoId: DuoId, games: DuoGames): SocialState {
+  return updateDuo(state, duoId, (duo) =>
+    duo.status !== "active" || sameValue(duo.games, games) ? duo : { ...duo, games },
+  );
+}
+
 /** Whether `next` changes nothing withServerDuo can change. */
 function sameDuo(prev: Duo, next: Duo): boolean {
   return (

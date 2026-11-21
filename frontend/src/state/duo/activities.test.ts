@@ -17,7 +17,7 @@ import type {
 } from "@/types";
 import { parseAppState, saveAppState } from "../persistence";
 import { initialSocialState } from "../social";
-import { currentRun, isEndedRun, starterFor, withServerRun, withServerRuns } from "./activities";
+import { currentRun, finishedSince, isEndedRun, starterFor, withServerRun, withServerRuns } from "./activities";
 import { newDuo } from "./model";
 
 const T0 = Date.parse("2026-09-28T10:00:00Z");
@@ -467,5 +467,38 @@ describe("isEndedRun", () => {
     };
     expect(isEndedRun(tot)).toBe(true);
     expect(isEndedRun({ ...tot, ended: false })).toBe(false);
+  });
+});
+
+describe("finishedSince: a finish that dates the games summary", () => {
+  const open = written();
+  const done = revealed();
+  const withRuns = (...runs: OurQuestionsRun[]): Duo => ({ ...duo(), runs });
+
+  it("is true when a run the Duo had open comes back finished", () => {
+    const before = withRuns(open);
+    expect(finishedSince(before, withServerRun(before, done, "Kavya"))).toBe(true);
+  });
+
+  it("is true for a finish the Duo had never seen the run of", () => {
+    const before = withRuns();
+    expect(finishedSince(before, withServerRun(before, done, "Kavya"))).toBe(true);
+  });
+
+  it("is false for a second copy of the same finish, and for an older copy", () => {
+    const before = withRuns(done);
+    expect(finishedSince(before, withServerRun(before, done, "Kavya"))).toBe(false);
+    expect(finishedSince(before, withServerRun(before, open, "Kavya"))).toBe(false);
+  });
+
+  it("is false for a run still going, and for one that was ended (it isn't played)", () => {
+    const before = withRuns(open);
+    expect(finishedSince(before, withServerRun(before, written({ version: 4, mine: "Rain." }), "Kavya"))).toBe(false);
+    const ended = revealed({ ended: true, moment: null });
+    expect(finishedSince(before, withServerRun(before, ended, "Kavya"))).toBe(false);
+  });
+
+  it("is false when there's no Duo to change", () => {
+    expect(finishedSince(withRuns(open), undefined)).toBe(false);
   });
 });
