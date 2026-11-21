@@ -402,6 +402,10 @@
             ],
             "title": "Completedat"
           },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -494,6 +498,7 @@
           "startedAt",
           "updatedAt",
           "completedAt",
+          "ended",
           "version",
           "moment",
           "kind",
@@ -1322,6 +1327,10 @@
             ],
             "title": "Completedat"
           },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -1413,6 +1422,7 @@
           "startedAt",
           "updatedAt",
           "completedAt",
+          "ended",
           "version",
           "moment",
           "kind",
@@ -1610,6 +1620,10 @@
             ],
             "title": "Completedat"
           },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -1707,6 +1721,7 @@
           "startedAt",
           "updatedAt",
           "completedAt",
+          "ended",
           "version",
           "moment",
           "kind",
@@ -2622,6 +2637,10 @@
             ],
             "title": "Completedat"
           },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -2710,6 +2729,7 @@
           "startedAt",
           "updatedAt",
           "completedAt",
+          "ended",
           "version",
           "moment",
           "kind",
@@ -2811,6 +2831,10 @@
             ],
             "title": "Completedat"
           },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -2899,6 +2923,7 @@
           "startedAt",
           "updatedAt",
           "completedAt",
+          "ended",
           "version",
           "moment",
           "kind",
@@ -3634,6 +3659,10 @@
             ],
             "title": "Completedat"
           },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -3722,6 +3751,7 @@
           "startedAt",
           "updatedAt",
           "completedAt",
+          "ended",
           "version",
           "moment",
           "kind",
@@ -4558,6 +4588,10 @@
             ],
             "title": "Completedat"
           },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -4636,6 +4670,7 @@
           "startedAt",
           "updatedAt",
           "completedAt",
+          "ended",
           "version",
           "moment",
           "kind",
@@ -4878,6 +4913,10 @@
             ],
             "title": "Completedat"
           },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -5015,6 +5054,7 @@
           "startedAt",
           "updatedAt",
           "completedAt",
+          "ended",
           "version",
           "moment",
           "kind",
@@ -5088,6 +5128,10 @@
               }
             ],
             "title": "Completedat"
+          },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
           },
           "id": {
             "format": "uuid",
@@ -5177,6 +5221,7 @@
           "startedAt",
           "updatedAt",
           "completedAt",
+          "ended",
           "version",
           "moment",
           "kind",
@@ -7592,6 +7637,10 @@
             ],
             "title": "Completedat"
           },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -7678,6 +7727,7 @@
           "startedAt",
           "updatedAt",
           "completedAt",
+          "ended",
           "version",
           "moment",
           "kind",
@@ -7748,6 +7798,10 @@
               }
             ],
             "title": "Completedat"
+          },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
           },
           "id": {
             "format": "uuid",
@@ -7858,6 +7912,7 @@
           "startedAt",
           "updatedAt",
           "completedAt",
+          "ended",
           "version",
           "moment",
           "kind",
@@ -8317,6 +8372,10 @@
             ],
             "title": "Completedat"
           },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
           "guess": {
             "anyOf": [
               {
@@ -8413,6 +8472,7 @@
           "startedAt",
           "updatedAt",
           "completedAt",
+          "ended",
           "version",
           "moment",
           "kind",
@@ -8751,6 +8811,10 @@
             ],
             "title": "Completedat"
           },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -8844,6 +8908,7 @@
           "startedAt",
           "updatedAt",
           "completedAt",
+          "ended",
           "version",
           "moment",
           "kind",

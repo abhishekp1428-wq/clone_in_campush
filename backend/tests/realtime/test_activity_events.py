@@ -101,7 +101,7 @@ async def test_a_game_ended_after_two_weeks_quiet_reaches_both(auth: AuthHarness
             .values(updated_at=now - timedelta(days=15))
         )
         await auth.db.commit()
-        assert await service.end_idle(auth.db, now) == 1
+        assert await service.end_idle(auth.db, auth.app.state.field_cipher, now) == 1
         await auth.db.commit()
         await deliver(auth)
         for live, started_by in ((alice_live, "me"), (bob_live, "them")):

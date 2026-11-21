@@ -131,12 +131,12 @@ async def test_end_idle_after_fourteen_days(auth: AuthHarness) -> None:
                 .values(updated_at=now - timedelta(days=days))
             )
         await auth.db.commit()
-        assert await service.end_idle(auth.db, now) == 1
+        assert await service.end_idle(auth.db, auth.app.state.field_cipher, now) == 1
         await auth.db.commit()
         assert (await run_of(alice, pair.duo_id, stale["id"]))["status"] == "completed"
         assert (await run_of(alice, pair.duo_id, recent["id"]))["status"] != "completed"
         assert await _games(alice, pair.duo_id) == {}
-        assert await service.end_idle(auth.db, now) == 0
+        assert await service.end_idle(auth.db, auth.app.state.field_cipher, now) == 0
 
 
 async def test_an_idle_end_is_nobodys(auth: AuthHarness) -> None:
@@ -152,7 +152,7 @@ async def test_an_idle_end_is_nobodys(auth: AuthHarness) -> None:
         .values(updated_at=now - timedelta(days=15))
     )
     await auth.db.commit()
-    assert await service.end_idle(auth.db, now) == 1
+    assert await service.end_idle(auth.db, auth.app.state.field_cipher, now) == 1
     await auth.db.commit()
     row = (await auth.db.scalars(select(ActivityRun).where(ActivityRun.id == run["id"]))).one()
     assert row.outcome == {"ended": {"by": None}}

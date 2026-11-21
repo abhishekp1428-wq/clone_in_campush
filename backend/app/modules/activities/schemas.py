@@ -191,6 +191,8 @@ class RunBase(ApiModel):
     started_at: datetime
     updated_at: datetime
     completed_at: datetime | None
+    # Completed by End game or after two weeks quiet: no result, no moment, not played.
+    ended: bool
     # Goes up with every change: of two copies of a run, the higher is newer.
     version: int
     moment: MomentOut | None

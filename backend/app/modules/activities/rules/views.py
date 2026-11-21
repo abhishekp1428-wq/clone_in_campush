@@ -79,6 +79,7 @@ def view(
         "started_at": run.created_at,
         "updated_at": run.updated_at,
         "completed_at": run.completed_at,
+        "ended": "ended" in (run.outcome or {}),
         "version": run.version,
         "moment": (
             MomentOut(id=moment.id, kind=moment.kind, created_at=moment.created_at)
@@ -325,7 +326,9 @@ def view(
 
     key = SINGLE_ROUND[run.kind]
     own = mine.get(key)
-    other = theirs.get(key) if done else None
+    # Revealed only once both have answered: a run ended (or left two weeks) with one
+    # answer in completes too, and that answer stays sealed.
+    other = theirs.get(key) if done and own is not None else None
     answered = key in theirs
     if run.kind in WRITTEN_KINDS:
         return WrittenRunOut(

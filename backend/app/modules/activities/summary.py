@@ -18,6 +18,10 @@ from app.db.enums import ActivityKind, ActivityRunStatus
 from app.db.models import ActivityRun, Match
 from app.modules.activities.schemas import ActivitySummary, GameSummary, LastResult, LastScore
 
+# A run that wasn't ended (by End game or after two weeks quiet): only these count as
+# played, as earlier plays of a kind, or as having used their questions.
+NOT_ENDED = or_(ActivityRun.outcome.is_(None), ~ActivityRun.outcome.has_key("ended"))
+
 
 async def summaries(db: AsyncSession, matches: Sequence[Match]) -> dict[uuid.UUID, ActivitySummary]:
     ids = [match.id for match in matches]
@@ -94,7 +98,7 @@ async def games(
         .where(
             ActivityRun.match_id == match_id,
             ActivityRun.status == ActivityRunStatus.COMPLETED,
-            or_(ActivityRun.outcome.is_(None), ~ActivityRun.outcome.has_key("ended")),
+            NOT_ENDED,
         )
         .subquery()
     )
