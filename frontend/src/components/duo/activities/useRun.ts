@@ -4,6 +4,7 @@ import type { PlanLimit } from "./ActivityShell";
 import { useApp } from "@/state/useApp";
 import type { ActivityAnswer, ActivityKind, Duo, DuoActivityRun } from "@/types";
 import { answered } from "./answered";
+import type { UnseenFinish } from "./types";
 
 export type RunOf<K extends ActivityKind> = Extract<DuoActivityRun, { kind: K }>;
 
@@ -42,15 +43,18 @@ function planLimitOf(failure: unknown): PlanLimit | null {
  * The Duo's run of `kind` for an activity screen. Unless `start` is false, the
  * run is started (or the Duo's open one resumed) on the server as the screen
  * opens; the server picks the questions. It stays current with what the server
- * sends (the other person answering, a reveal).
+ * sends (the other person answering, a reveal). Given an `unseen` finish,
+ * it shows that finished run and starts nothing; restart is its Play again.
  */
 export function useRun<K extends ActivityKind>(
   duo: Duo,
   kind: K,
-  { start = true }: { start?: boolean } = {},
+  { start = true, unseen }: { start?: boolean; unseen?: UnseenFinish } = {},
 ): RunHandle<K> {
   const { startActivity, answerActivity, endActivity } = useApp();
-  const [runId, setRunId] = useState<string | null>(null);
+  const showing = unseen?.runId ?? null;
+  const onAgain = unseen?.onAgain;
+  const [runId, setRunId] = useState<string | null>(showing);
   const [error, setError] = useState<string | null>(null);
   const [limit, setLimit] = useState<PlanLimit | null>(null);
   const [busy, setBusy] = useState(false);
@@ -63,7 +67,7 @@ export function useRun<K extends ActivityKind>(
   const matches = useMemo(() => isKind(kind), [kind]);
 
   useEffect(() => {
-    if (!start) return;
+    if (!start || showing !== null) return;
     let current = true;
     startActivity(duo.id, kind).then(
       (run) => {
@@ -80,7 +84,7 @@ export function useRun<K extends ActivityKind>(
     return () => {
       current = false;
     };
-  }, [duo.id, kind, start, attempt, startActivity]);
+  }, [duo.id, kind, start, showing, attempt, startActivity]);
 
   const run = duo.runs.find((candidate): candidate is RunOf<K> => candidate.id === runId && matches(candidate));
 
@@ -167,12 +171,16 @@ export function useRun<K extends ActivityKind>(
   );
 
   const restart = useCallback(() => {
+    if (onAgain) {
+      onAgain();
+      return;
+    }
     setRunId(null);
     setError(null);
     setLimit(null);
     setLost(null);
     setAttempt((count) => count + 1);
-  }, []);
+  }, [onAgain]);
 
   return { run, error, limit, busy, answer, act, end, restart, begin };
 }

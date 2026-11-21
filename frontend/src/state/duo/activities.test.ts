@@ -16,7 +16,7 @@ import type {
 } from "@/types";
 import { parseAppState, saveAppState } from "../persistence";
 import { initialSocialState } from "../social";
-import { currentRun, withServerRun, withServerRuns } from "./activities";
+import { currentRun, isEndedRun, withServerRun, withServerRuns } from "./activities";
 import { newDuo } from "./model";
 
 const T0 = Date.parse("2026-09-28T10:00:00Z");
@@ -394,5 +394,48 @@ describe("Duos stored on this device", () => {
     expect(first?.runs).toEqual([]);
     expect(first?.messages).toEqual([]);
     expect(first?.activity).toBeUndefined();
+  });
+});
+
+describe("isEndedRun", () => {
+  const base = {
+    id: "ended-1",
+    startedBy: "me" as const,
+    startedAt: 1,
+    updatedAt: 2,
+    completedAt: 2,
+    version: 3,
+    moment: null,
+  };
+  const sps = (over: Partial<StonePaperScissorsRun>): StonePaperScissorsRun => ({
+    ...base,
+    kind: "stone_paper_scissors",
+    status: "completed",
+    rounds: [],
+    score: { mine: 1, theirs: 0 },
+    sealed: null,
+    partnerThrew: false,
+    winner: null,
+    ...over,
+  });
+
+  it("is a scored game that completed without a winner (until runs carry the server's ended)", () => {
+    expect(isEndedRun(sps({}))).toBe(true);
+    expect(isEndedRun(sps({ winner: "me" }))).toBe(false);
+    expect(isEndedRun(sps({ winner: "draw" }))).toBe(false);
+    expect(isEndedRun(sps({ status: "inProgress" }))).toBe(false);
+  });
+
+  it("reads every other kind as not ended, for now", () => {
+    const tot: ThisOrThatRun = {
+      ...base,
+      kind: "this_or_that",
+      status: "completed",
+      questionIds: [],
+      rounds: [],
+      sealed: [],
+      partnerAnswered: [],
+    };
+    expect(isEndedRun(tot)).toBe(false);
   });
 });

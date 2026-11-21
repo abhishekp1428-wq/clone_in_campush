@@ -3,12 +3,25 @@ import type * as FramerMotion from "framer-motion";
 import type * as GameMarks from "@/components/duo/games/marks";
 import type * as ActivitiesConfig from "@/config/activities";
 import { MemoryRouter, Outlet, Route, Routes, useNavigate } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DuoContext } from "@/components/duo/duoContext";
 import { UNKNOWN_PRESENCE } from "@/lib/duo";
 import { ApiError } from "@/services/api";
 import { newDuo } from "@/state/duo/model";
-import type { DiscoveryProfile, Duo, ProfileId, ThisOrThatRun } from "@/types";
+import type {
+  BookCricketRun,
+  DiscoveryProfile,
+  Duo,
+  DuoActivityRun,
+  NameFieldResult,
+  NameGameRun,
+  NameRound,
+  NeverHaveIEverRun,
+  ProfileId,
+  StonePaperScissorsRun,
+  ThisOrThatRun,
+  WhoMoreLikelyRun,
+} from "@/types";
 import DuoActivity from "./DuoActivity";
 
 const NOW = Date.parse("2026-11-20T18:00:00Z");
@@ -93,6 +106,7 @@ function open(kind: string, duo: Duo = fresh(), { contentLoading = false, state 
     <MemoryRouter initialEntries={[{ pathname: `/duo/${duo.id}/play/${kind}`, state }]}>
       <Routes>
         <Route element={<Outlet context={context(duo, contentLoading)} />}>
+          <Route path="/duo/:duoId" element={<p>The Duo home</p>} />
           <Route
             path="/duo/:duoId/play/:activity"
             element={
@@ -223,5 +237,170 @@ describe("inviting from a cover", () => {
     await waitFor(() =>
       expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Couldn't send that invitation" })),
     );
+  });
+});
+
+// --- Ruling 31: a finish you didn't see -----------------------------------------
+
+// What this device has shown is remembered for the session too, so every run here has an id of its own.
+let runs = 0;
+const runId = (kind: string) => `${kind}-${(runs += 1)}`;
+
+const done = {
+  status: "completed" as const,
+  startedBy: "them" as const,
+  startedAt: NOW - 600_000,
+  updatedAt: NOW - 60_000,
+  completedAt: NOW - 60_000,
+  version: 9,
+  moment: { id: "moment-1", createdAt: NOW - 60_000 },
+};
+
+const spsDone = (over: Partial<StonePaperScissorsRun> = {}): StonePaperScissorsRun => ({
+  ...done,
+  id: runId("sps"),
+  kind: "stone_paper_scissors",
+  rounds: [
+    { mine: "paper", theirs: "stone", winner: "me" },
+    { mine: "stone", theirs: "scissors", winner: "me" },
+    { mine: "scissors", theirs: "paper", winner: "me" },
+  ],
+  score: { mine: 3, theirs: 0 },
+  sealed: null,
+  partnerThrew: false,
+  winner: "me",
+  ...over,
+});
+
+const field = (mine: string, theirs: string): NameFieldResult => ({ mine, mineScore: 10, theirs, theirsScore: 10 });
+const sheet = (letter: string): NameRound => ({
+  letter,
+  fields: { name: field("Kavya", "Kiran"), place: field("Kochi", "Kota"), animal: field("Koel", "Kiwi"), thing: field("Kite", "Key") },
+});
+const npatDone = (): NameGameRun => ({
+  ...done,
+  id: runId("npat"),
+  kind: "name_place_animal_thing",
+  rounds: [sheet("K"), sheet("K"), sheet("K")],
+  sealed: [],
+  partnerAnswered: [],
+  openRound: null,
+  openLetter: null,
+  openedAt: null,
+  totals: { mine: 120, theirs: 120 },
+  winner: "draw",
+});
+
+const cricketDone = (): BookCricketRun => ({
+  ...done,
+  id: runId("cricket"),
+  kind: "book_cricket",
+  batting: null,
+  innings: [
+    { batter: "them", balls: [{ page: 140, result: "out", runs: 0 }], total: 0, legalBalls: 0, out: true, done: true },
+    { batter: "me", balls: [{ page: 146, result: "runs", runs: 6 }], total: 6, legalBalls: 1, out: false, done: true },
+  ],
+  target: 1,
+  winner: "me",
+});
+
+const likelyDone = (): WhoMoreLikelyRun => ({
+  ...done,
+  id: runId("wml"),
+  kind: "who_more_likely",
+  questionIds: ["wml-proxy-attendance"],
+  rounds: [{ questionId: "wml-proxy-attendance", mine: "me", theirs: "them" }],
+  sealed: [],
+  partnerAnswered: [],
+});
+
+const neverDone = (): NeverHaveIEverRun => ({
+  ...done,
+  id: runId("nhie"),
+  kind: "never_have_i_ever",
+  questionIds: ["nhie-bunked-lab-film"],
+  rounds: [{ questionId: "nhie-bunked-lab-film", mine: true, theirs: false }],
+  sealed: [],
+  partnerAnswered: [],
+});
+
+const cover = () => screen.queryByRole("button", { name: "Start" });
+
+describe("opening a game whose finish you didn't see (Ruling 31)", () => {
+  beforeEach(() => window.localStorage.clear());
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each<[string, () => DuoActivityRun, string]>([
+    ["Stone Paper Scissors", () => spsDone(), "You take it."],
+    ["Name Place Animal Thing", npatDone, "Nobody takes it."],
+    ["Book Cricket", cricketDone, "You take it."],
+    ["Who's More Likely", likelyDone, "That's all of them."],
+    ["Never Have I Ever", neverDone, "That's all of them."],
+  ])("%s lands on its finish, not a new game", async (_, make, heading) => {
+    const run = make();
+    open(run.kind, fresh({ runs: [run] }));
+    expect(await screen.findByRole("heading", { level: 1, name: heading })).toBeInTheDocument();
+    expect(cover()).not.toBeInTheDocument();
+    expect(app.startActivity).not.toHaveBeenCalled();
+  });
+
+  it("shows the result stub, Play again and Done on a scored game's finish", async () => {
+    open("stone_paper_scissors", fresh({ runs: [spsDone()] }));
+    expect(await screen.findByText("You won")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Play again" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Done" })).toBeInTheDocument();
+  });
+
+  it("opens on the cover once that finish has been on screen", async () => {
+    const duo = fresh({ runs: [spsDone()] });
+    const first = open("stone_paper_scissors", duo);
+    await screen.findByRole("heading", { level: 1, name: "You take it." });
+    first.unmount();
+    open("stone_paper_scissors", duo);
+    expect(cover()).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 1, name: "You take it." })).not.toBeInTheDocument();
+  });
+
+  it("remembers it on the device, under the run's own key", async () => {
+    const run = spsDone();
+    open("stone_paper_scissors", fresh({ runs: [run] }));
+    await screen.findByRole("heading", { level: 1, name: "You take it." });
+    expect(Number(window.localStorage.getItem(`campus_crush_finish_seen_v1:${run.id}`))).toBeGreaterThan(0);
+  });
+
+  it("goes on to the cover from Play again, and the next game starts there", async () => {
+    open("stone_paper_scissors", fresh({ runs: [spsDone()] }));
+    fireEvent.click(await screen.findByRole("button", { name: "Play again" }));
+    expect(cover()).toBeInTheDocument();
+    expect(app.startActivity).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    await waitFor(() => expect(app.startActivity).toHaveBeenCalledWith("duo-1", "stone_paper_scissors"));
+  });
+
+  it("goes back from Done", async () => {
+    open("stone_paper_scissors", fresh({ runs: [spsDone()] }));
+    fireEvent.click(await screen.findByRole("button", { name: "Done" }));
+    expect(screen.getByText("The Duo home")).toBeInTheDocument();
+  });
+
+  it("shows nothing special for a game that was ended early", () => {
+    open("stone_paper_scissors", fresh({ runs: [spsDone({ winner: null, moment: null })] }));
+    expect(cover()).toBeInTheDocument();
+  });
+
+  it("still renders, and shows the finish only once, when storage refuses", async () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("denied");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("denied");
+    });
+    const duo = fresh({ runs: [spsDone()] });
+    const first = open("stone_paper_scissors", duo);
+    expect(await screen.findByRole("heading", { level: 1, name: "You take it." })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Play again" })).toBeInTheDocument();
+    first.unmount();
+    open("stone_paper_scissors", duo);
+    expect(cover()).toBeInTheDocument();
   });
 });

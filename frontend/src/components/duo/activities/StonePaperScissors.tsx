@@ -45,10 +45,10 @@ function scoreBefore(rounds: readonly SpsRound[], round: number) {
  * thrown, 3 · 2 · 1 and the two throws side by side. First to three rounds
  * takes it; the server keeps the score and says who won each round.
  */
-export function StonePaperScissors({ duo, partner, presence, live, onClose }: ActivityScreenProps) {
+export function StonePaperScissors({ duo, partner, presence, live, onClose, unseen }: ActivityScreenProps) {
   const info = ACTIVITIES[KIND];
   const reduce = useReducedMotion() === true;
-  const { run, error, limit, busy, answer, end, restart } = useRun(duo, KIND);
+  const { run, error, limit, busy, answer, end, restart } = useRun(duo, KIND, { unseen });
   const [selected, setSelected] = useState<Throw | null>(null);
   // The round you locked in, waiting for their throw: its reveal plays when it lands.
   const [awaiting, setAwaiting] = useState<number | null>(null);
@@ -237,6 +237,7 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose }: Ac
       {phase === "finish" || phase === "ended" ? (
         <GameFinish
           kind={KIND}
+          runId={run.id}
           winner={run.winner}
           score={run.score}
           at={run.completedAt ?? run.updatedAt}

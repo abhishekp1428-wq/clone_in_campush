@@ -73,10 +73,10 @@ function landingSaid(run: BookCricketRun, partnerName: string): string {
  * page for each ball it sees land, in the batter's pen, then stamps it. You
  * bat, then the other person chases (or the other way round).
  */
-export function BookCricket({ duo, partner, presence, onClose }: ActivityScreenProps) {
+export function BookCricket({ duo, partner, presence, onClose, unseen }: ActivityScreenProps) {
   const info = ACTIVITIES[KIND];
   const reduce = useReducedMotion() === true;
-  const { run, error, limit, busy, answer, end, restart } = useRun(duo, KIND);
+  const { run, error, limit, busy, answer, end, restart } = useRun(duo, KIND, { unseen });
   const [opened, setOpened] = useState<string | null>(null);
   // The run as it stood when the last page was written: the board shows it
   // while a newer ball's page turns, so nothing gives that ball away early.
@@ -211,6 +211,7 @@ export function BookCricket({ duo, partner, presence, onClose }: ActivityScreenP
       ) : (
         <GameFinish
           kind={KIND}
+          runId={run.id}
           winner={view.winner}
           score={score}
           at={view.completedAt ?? view.updatedAt}

@@ -14,6 +14,11 @@ export const STORAGE_KEYS = {
    * the old app, whoever is signed in on it.
    */
   updateOfferedAgainAt: "campus_crush_update_offered_again_at_v1",
+  /**
+   * Finished games whose finish this device has shown (Ruling 31): one key
+   * per run, `<this>:<run id>`, holding when it was shown.
+   */
+  finishSeen: "campus_crush_finish_seen_v1",
 } as const;
 
 /**
@@ -40,7 +45,10 @@ export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];
 export type UserScopedBase = typeof STORAGE_KEYS.appState | typeof STORAGE_KEYS.seenStories;
 export type UserScopedKey = `${UserScopedBase}:${string}`;
 
-type AnyKey = StorageKey | UserScopedKey;
+/** The key recording that one run's finish was shown on this device. */
+export type FinishSeenKey = `${typeof STORAGE_KEYS.finishSeen}:${string}`;
+
+type AnyKey = StorageKey | UserScopedKey | FinishSeenKey;
 
 /** The key holding `base` for the student with server id `userId`. */
 export function userScopedKey(base: UserScopedBase, userId: string): UserScopedKey {
@@ -80,19 +88,33 @@ export function removeStored(key: AnyKey): void {
   }
 }
 
-/** Every stored key for `base`, across all students who used this browser. */
-export function userScopedKeys(base: UserScopedBase): UserScopedKey[] {
+/** Every stored key starting `<base>:`. */
+function keysUnder<T extends string>(base: string): T[] {
   const prefix = `${base}:`;
-  const keys: UserScopedKey[] = [];
+  const keys: T[] = [];
   try {
     for (let i = 0; i < window.localStorage.length; i++) {
       const key = window.localStorage.key(i);
-      if (key?.startsWith(prefix)) keys.push(key as UserScopedKey);
+      if (key?.startsWith(prefix)) keys.push(key as T);
     }
   } catch {
     // Storage unavailable: nothing stored.
   }
   return keys;
+}
+
+/** Every stored key for `base`, across all students who used this browser. */
+export function userScopedKeys(base: UserScopedBase): UserScopedKey[] {
+  return keysUnder<UserScopedKey>(base);
+}
+
+export function finishSeenKey(runId: string): FinishSeenKey {
+  return `${STORAGE_KEYS.finishSeen}:${runId}`;
+}
+
+/** Every run whose finish this device has recorded as shown. */
+export function finishSeenKeys(): FinishSeenKey[] {
+  return keysUnder<FinishSeenKey>(STORAGE_KEYS.finishSeen);
 }
 
 /** Removes data earlier builds kept on the device (see RETIRED_KEYS). */
@@ -114,4 +136,5 @@ export function removeAllStudentData(): void {
   for (const base of [STORAGE_KEYS.appState, STORAGE_KEYS.seenStories] as const) {
     for (const key of userScopedKeys(base)) removeStored(key);
   }
+  for (const key of finishSeenKeys()) removeStored(key);
 }

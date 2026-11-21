@@ -39,11 +39,11 @@ const CAPTION = "mt-3 text-center font-title text-[0.8125rem] tabular-nums text-
  * You can play ahead: sheets that come back while you write wait until you
  * hand yours in.
  */
-export function NameGame({ duo, partner, presence, onClose, onTalk }: ActivityScreenProps) {
+export function NameGame({ duo, partner, presence, onClose, onTalk, unseen }: ActivityScreenProps) {
   const info = ACTIVITIES[KIND];
   const reduce = useReducedMotion() === true;
   const { setStarter } = useApp();
-  const { run, error, limit, busy, answer, end, restart } = useRun(duo, KIND);
+  const { run, error, limit, busy, answer, end, restart } = useRun(duo, KIND, { unseen });
   const [opened, setOpened] = useState<string | null>(null);
   // Revealed sheets this screen has moved past; the next one is on screen once you're not writing.
   const [seen, setSeen] = useState(0);
@@ -248,6 +248,7 @@ export function NameGame({ duo, partner, presence, onClose, onTalk }: ActivitySc
     body = (
       <GameFinish
         kind={KIND}
+        runId={run.id}
         winner={run.winner}
         score={run.totals}
         at={run.completedAt ?? run.updatedAt}

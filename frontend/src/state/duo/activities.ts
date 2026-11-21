@@ -178,6 +178,27 @@ export function withServerRuns(duo: Duo, runs: readonly DuoActivityRun[], partne
     .reduce((next, run) => withServerRun(next, run, partnerName), duo);
 }
 
+/**
+ * The run was ended early (End game from its menu, or two weeks quiet): it
+ * leaves no result, and has no finish to show.
+ *
+ * TEMPORARY RULE, until the run view carries the server's own `ended` (the
+ * backend sweep adds `ended: boolean` to every run): a scored game that
+ * completed without a winner; every other kind reads as not ended. Switch
+ * this to `run.ended` when that lands.
+ */
+export function isEndedRun(run: DuoActivityRun): boolean {
+  if (run.status !== "completed") return false;
+  switch (run.kind) {
+    case "stone_paper_scissors":
+    case "name_place_animal_thing":
+    case "book_cricket":
+      return run.winner === null;
+    default:
+      return false;
+  }
+}
+
 /** The run of `kind` the viewer is playing: the open one, else the newest. */
 export function currentRun<K extends DuoActivityRun["kind"]>(
   duo: Duo,

@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useState } from "react";
+import { markFinishSeen } from "./finishSeen";
 import { GameLoading, GameShell } from "@/components/duo/games/GameShell";
 import { InkPath } from "@/components/motion/InkPath";
 import { ACTIVITIES } from "@/config/activities";
@@ -69,10 +70,11 @@ export function SealedRoundsGame({
   live,
   onClose,
   onTalk,
+  unseen,
 }: SealedRoundsGameProps) {
   const info = ACTIVITIES[kind];
   const reduce = useReducedMotion();
-  const { run, error, limit, busy, answer, end, restart } = useRun(duo, kind);
+  const { run, error, limit, busy, answer, end, restart } = useRun(duo, kind, { unseen });
   const [selected, setSelected] = useState<string | null>(null);
   // The question whose answer is locked in and waiting for the other person's.
   const [awaiting, setAwaiting] = useState<string | null>(null);
@@ -134,6 +136,7 @@ export function SealedRoundsGame({
   if (run.status === "completed" && awaiting === null && shown === null && counting === null) {
     return shell(
       <Summary
+        runId={run.id}
         rounds={rounds}
         question={question}
         revealLine={revealLine}
@@ -368,6 +371,7 @@ function OptionRow({
 }
 
 function Summary({
+  runId,
   rounds,
   question,
   revealLine,
@@ -376,6 +380,8 @@ function Summary({
   onTalk,
   reduce,
 }: {
+  /** The finished run: once its summary is on screen, this device has seen it (Ruling 31). */
+  runId: string;
   rounds: readonly SealedRound[];
   question(id: string): string;
   revealLine(round: SealedRound): string;
@@ -384,6 +390,7 @@ function Summary({
   onTalk: () => void;
   reduce: boolean;
 }) {
+  useEffect(() => markFinishSeen(runId), [runId]);
   return (
     <div className="flex flex-1 flex-col px-5">
       <h1 className="mt-6 text-center font-display text-[1.9rem] leading-tight">That's all of them.</h1>

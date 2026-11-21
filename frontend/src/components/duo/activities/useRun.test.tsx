@@ -73,6 +73,30 @@ describe("useRun end", () => {
   });
 });
 
+describe("useRun on a finish you didn't see", () => {
+  const finished: NeverHaveIEverRun = { ...run, id: "run-done", status: "completed", version: 5 };
+  const withFinished: Duo = { ...duo, runs: [finished] };
+
+  it("shows that finished run, and starts nothing", () => {
+    const onAgain = vi.fn();
+    const { result } = renderHook(() =>
+      useRun(withFinished, "never_have_i_ever", { unseen: { runId: "run-done", onAgain } }),
+    );
+    expect(result.current.run).toBe(finished);
+    expect(app.startActivity).not.toHaveBeenCalled();
+  });
+
+  it("hands Play again to the page, which goes on to the cover", () => {
+    const onAgain = vi.fn();
+    const { result } = renderHook(() =>
+      useRun(withFinished, "never_have_i_ever", { unseen: { runId: "run-done", onAgain } }),
+    );
+    act(() => result.current.restart());
+    expect(onAgain).toHaveBeenCalledOnce();
+    expect(app.startActivity).not.toHaveBeenCalled();
+  });
+});
+
 /** A call whose answer reached the server, but whose response never came back. */
 const lostCall = (title: string) => new ApiError({ kind: "http", status: 409, code: "answer_not_sent", title });
 

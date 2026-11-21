@@ -3,6 +3,7 @@ import { lazy, Suspense, useRef, useState, type ComponentType } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { duoChatPath, duoPath } from "@/app/routes";
 import { ActivityShell } from "@/components/duo/activities/ActivityShell";
+import { unseenFinish } from "@/components/duo/activities/finishSeen";
 import type { ActivityScreenProps } from "@/components/duo/activities/types";
 import { useDuoContext } from "@/components/duo/duoContext";
 import { GameCover } from "@/components/duo/games/GameCover";
@@ -16,7 +17,7 @@ import { GAME_IN } from "@/lib/motion";
 import { isRecord } from "@/lib/parse";
 import { describeError, isApiError } from "@/services/api";
 import { useApp } from "@/state/useApp";
-import type { ActivityKind } from "@/types";
+import type { ActivityKind, Duo } from "@/types";
 import { RoomLoading } from "./DuoRoom";
 
 const ThisOrThat = lazy(() =>
@@ -88,7 +89,25 @@ const SCREENS: Readonly<Partial<Record<ActivityKind, ComponentType<ActivityScree
   book_cricket: BookCricket,
 };
 
-type Stage = "cover" | "play";
+/** Where a game is: its cover, being played, or the finish of a run this device hasn't seen finish. */
+type Stage = { name: "cover" } | { name: "play" } | { name: "finish"; runId: string };
+
+const COVER: Stage = { name: "cover" };
+const PLAY: Stage = { name: "play" };
+
+/**
+ * How a game opens, once the Duo's games have arrived (null before): straight
+ * back in if it's under way; on the finish of its latest run if that finished
+ * without this device showing it (Ruling 31); otherwise on its cover. What
+ * isn't a game opens straight in.
+ */
+function opening(duo: Duo, kind: ActivityKind | null, contentLoading: boolean): Stage | null {
+  if (kind === null || !isGame(kind)) return PLAY;
+  if (contentLoading) return null;
+  if (openRun(duo, kind)) return PLAY;
+  const unseen = unseenFinish(duo, kind);
+  return unseen ? { name: "finish", runId: unseen.id } : COVER;
+}
 
 /**
  * A game (or activity) at /duo/:id/play/:activity. Each one is its own page:
@@ -113,11 +132,10 @@ function ActivityPage({ activity }: { activity: string | undefined }) {
   // In a game, the other person sees which one ("Kavya's in Book Cricket"), cover included.
   useRoomPresence(duo.id, kind ? ACTIVITIES[kind].room : null, game ? kind : null);
 
-  // A game opens on its cover, unless it's already under way: then straight back
-  // in. That's decided once the Duo's games have arrived, and then kept, so the
-  // other person starting this game doesn't pull you off its cover.
-  const auto: Stage | null = !game ? "play" : contentLoading ? null : openRun(duo, kind) ? "play" : "cover";
-  const [chosen, setChosen] = useState<Stage | null>(auto);
+  // Decided once, and then kept: the other person starting this game doesn't
+  // pull you off its cover, nor off a finish you came back to.
+  const [chosen, setChosen] = useState<Stage | null>(() => opening(duo, kind, contentLoading));
+  const auto = chosen === null ? opening(duo, kind, contentLoading) : null;
   if (chosen === null && auto !== null) setChosen(auto);
   const stage = chosen ?? auto;
   const [playedFromCover, setPlayedFromCover] = useState(false);
@@ -158,7 +176,7 @@ function ActivityPage({ activity }: { activity: string | undefined }) {
     );
   }
 
-  if (stage === "cover") {
+  if (stage.name === "cover") {
     const invite = () => {
       if (inviting.current) return;
       inviting.current = true;
@@ -185,7 +203,7 @@ function ActivityPage({ activity }: { activity: string | undefined }) {
         presence={presence}
         onPlay={() => {
           setPlayedFromCover(true);
-          setChosen("play");
+          setChosen(PLAY);
         }}
         onInvite={invite}
         onClose={back}
@@ -209,11 +227,16 @@ function ActivityPage({ activity }: { activity: string | undefined }) {
         live={presence.state === "in_activity" && (game ? presence.activity === kind : presence.room === info.room)}
         onClose={back}
         onTalk={talk}
+        // Play again from a finish you came back to goes on to the cover, and the next game starts there.
+        unseen={stage.name === "finish" ? { runId: stage.runId, onAgain: () => setChosen(COVER) } : undefined}
       />
     </Suspense>
   );
-  // From the cover, the game comes in over it rather than cutting.
-  return playedFromCover ? (
+  // From the cover, the game comes in over it rather than cutting. So does a
+  // finish opened from a Games row: the page skipped its own entrance for a
+  // lift onto the cover, and there's no cover for it to land on.
+  const fadeIn = playedFromCover || (stage.name === "finish" && state.launched === true);
+  return fadeIn ? (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
