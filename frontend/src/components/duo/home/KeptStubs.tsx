@@ -48,7 +48,7 @@ export function KeptStubs({ moments, seenAt, onOpen, onAll }: KeptStubsProps) {
         // covers card-shadow's reach (14px down + 30px blur − 12px spread, 18px to
         // each side) plus a corner dropped by the 2.5° tilt; the margins give the
         // room back so the page keeps its rhythm.
-        <ul className="no-scrollbar -mb-7 -mt-1 flex gap-3 overflow-x-auto px-5 pb-9 pt-2">
+        <ul role="list" className="no-scrollbar -mb-7 -mt-1 flex gap-3 overflow-x-auto px-5 pb-9 pt-2">
           {latest.map((moment, i) => {
             const isNew = moment.createdAt > seenAt;
             return (

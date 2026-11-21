@@ -164,6 +164,13 @@ describe("the Games screen", () => {
     expect(onOpen).toHaveBeenCalledWith("stone_paper_scissors", false);
   });
 
+  it("keeps its lists lists for VoiceOver, which drops an unstyled list's role", () => {
+    open(fresh({ runs: [sps({ partnerThrew: true })] }));
+    const lists = [...document.body.querySelectorAll("ul, ol")].filter((list) => !list.closest('[aria-hidden="true"]'));
+    expect(lists.length).toBeGreaterThan(1);
+    for (const list of lists) expect(list).toHaveAttribute("role", "list");
+  });
+
   it("keeps their turn quiet: it isn't yours", () => {
     open(fresh({ runs: [sps({ status: "waitingForPartner", sealed: "stone" })] }));
     const status = within(row("Stone Paper Scissors")).getByText("Kavya's turn");
