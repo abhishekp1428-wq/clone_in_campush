@@ -8,9 +8,10 @@ import { LikelyGame } from "./LikelyGame";
 import { NeverGame } from "./NeverGame";
 import type { ActivityScreenProps } from "./types";
 
+const motion = vi.hoisted(() => ({ reduce: true }));
 vi.mock("framer-motion", async (importOriginal) => ({
   ...(await importOriginal<typeof FramerMotion>()),
-  useReducedMotion: () => true,
+  useReducedMotion: () => motion.reduce,
 }));
 
 const answer = vi.fn();
@@ -81,6 +82,7 @@ function pens(option: HTMLElement): string[] {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  motion.reduce = true;
   answer.mockResolvedValue({});
   end.mockResolvedValue({});
   handle.run = undefined;
@@ -125,6 +127,26 @@ describe("the sealed rounds loop", () => {
     const kavya = screen.getByRole("radio", { name: /Kavya/ });
     expect(pens(you)).toEqual(["hsl(var(--primary))"]);
     expect(pens(kavya)).toEqual(["hsl(var(--ink))"]);
+  });
+
+  it("counts down in a clipped band below the options, never over their labels (Ruling 21)", () => {
+    motion.reduce = false;
+    handle.run = likelyRun({ sealed: [{ questionId: "wml-proxy-attendance", mine: "me" }] });
+    const { rerender } = render(<LikelyGame {...props(true)} />);
+    handle.run = likelyRun({ rounds: [{ questionId: "wml-proxy-attendance", mine: "me", theirs: "them" }] });
+    rerender(<LikelyGame {...props(true)} />);
+
+    const status = screen.getByText("Revealing").closest('[role="status"]') as HTMLElement;
+    const group = screen.getByRole("radiogroup");
+    expect(within(status).getByText("3")).toHaveClass("text-marigold");
+    // Outside the options and after them: no digit lands on "You" or on Kavya's name.
+    expect(group.contains(status)).toBe(false);
+    expect(group.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const option of screen.getAllByRole("radio")) expect(option.contains(status)).toBe(false);
+    // The stamp arrives at 2.2x: the band clips it, and is taller than the landed 7rem digit.
+    const band = status.parentElement as HTMLElement;
+    expect(band).toHaveClass("relative", "overflow-hidden", "min-h-40");
+    expect(band.contains(group)).toBe(false);
   });
 
   it("circles both pens on one option when you agree", async () => {

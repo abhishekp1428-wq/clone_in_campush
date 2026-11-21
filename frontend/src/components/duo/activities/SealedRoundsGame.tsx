@@ -260,22 +260,29 @@ export function SealedRoundsGame({
         {`Question ${Math.min(total, index + 1)} of ${total}`}
       </p>
 
-      <div className="relative mt-7">
-        <div className="flex flex-col gap-4" role="radiogroup" aria-label={prompt} onKeyDown={onKeys}>
-          {options.map((option, i) => (
-            <OptionRow
-              key={`${currentId}-${option.value}`}
-              option={option}
-              index={i}
-              phase={phase}
-              reduce={reduce === true}
-              checked={minePick === option.value}
-              theirs={theirPick === option.value}
-              tabStop={tabStop === option.value}
-              onPick={() => setSelected(option.value)}
-            />
-          ))}
-        </div>
+      <div className="mt-7 flex flex-col gap-4" role="radiogroup" aria-label={prompt} onKeyDown={onKeys}>
+        {options.map((option, i) => (
+          <OptionRow
+            key={`${currentId}-${option.value}`}
+            option={option}
+            index={i}
+            phase={phase}
+            reduce={reduce === true}
+            checked={minePick === option.value}
+            theirs={theirPick === option.value}
+            tabStop={tabStop === option.value}
+            onPick={() => setSelected(option.value)}
+          />
+        ))}
+      </div>
+
+      {/*
+        The empty band under the options (Ruling 21): the countdown lands here,
+        clear of the answers and the partner's name. It starts below the rings
+        round the options, is taller than a landed digit, and clips the 2.2x
+        stamp-in, so no frame of it paints over a label, however short the screen.
+      */}
+      <div className="relative mt-4 min-h-40 flex-1 overflow-hidden">
         {phase === "countdown" && (
           <RevealCountdown
             onDone={() => {
@@ -286,7 +293,7 @@ export function SealedRoundsGame({
         )}
       </div>
 
-      <div className="mt-auto pt-6">
+      <div className="pt-6">
         {/* Stays mounted through every phase, so the reveal is announced when it arrives. */}
         <p className="sr-only" aria-live="polite">
           {revealed}
