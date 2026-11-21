@@ -368,9 +368,135 @@ describe("the clock", () => {
     await wait(750);
     expect(barScale(container)).toBeCloseTo(29 / 60);
   });
+
+  it("holds the clock while its open is on its way, even when the round arrives first", async () => {
+    let resolveOpen: (run: NameGameRun) => void = () => {};
+    answer.mockImplementation((key: string) =>
+      key === "r1-open"
+        ? new Promise<NameGameRun>((resolve) => {
+            resolveOpen = resolve;
+          })
+        : new Promise(() => {}),
+    );
+    handle.run = npat();
+    const { container, rerender } = render(game());
+    fireEvent.click(screen.getByRole("button", { name: "Show the letter" }));
+    // The live event lands before the open's answer, from a server whose clock is two minutes behind.
+    const opened = writing(1, "M", NOW - 120_000);
+    handle.run = opened;
+    rerender(game());
+    expect(screen.getByRole("heading", { name: "The letter is M" })).toBeInTheDocument();
+    expect(screen.getByRole("timer")).toHaveTextContent("60");
+    expect(barScale(container)).toBe(1);
+    await wait(2000);
+    // No blank sheet went in on the server's clock.
+    expect(answer).toHaveBeenCalledOnce();
+    expect(screen.getByRole("timer")).toHaveTextContent("60");
+
+    await act(async () => {
+      resolveOpen(opened);
+    });
+    // Sent at 0 and answered at 2 s: due at 61 s on this phone's clock.
+    expect(screen.getByRole("timer")).toHaveTextContent("59");
+    await wait(29_000);
+    expect(liveRegion(container)).toHaveTextContent("30 seconds left.");
+    expect(answer).toHaveBeenCalledOnce();
+  });
+
+  it("says time's up once: not again when Kavya's sheet lands later", async () => {
+    answer.mockImplementation(async () => {
+      handle.run = npat({ sealed: [1] });
+      return handle.run;
+    });
+    handle.run = writing(1, "M", NOW);
+    const { container, rerender } = render(game());
+    await wait(60_000);
+    expect(liveRegion(container)).toHaveTextContent("Time's up. Your sheet is in.");
+
+    await wait(120_000);
+    handle.run = npat({ rounds: [M], totals: { mine: 35, theirs: 35 } });
+    rerender(game());
+    expect(liveRegion(container)).toHaveTextContent("Round 1. Level. And you both wrote Maggi.");
+    expect(liveRegion(container)).not.toHaveTextContent("Time's up");
+  });
+
+  it("says time's up with the sheet when the hand-in brings it back revealed", async () => {
+    answer.mockImplementation(async () => {
+      handle.run = npat({ rounds: [M], totals: { mine: 35, theirs: 35 } });
+      return handle.run;
+    });
+    handle.run = writing(1, "M", NOW);
+    const { container } = render(game());
+    await wait(60_000);
+    expect(liveRegion(container)).toHaveTextContent(
+      "Time's up. Your sheet is in. Round 1. Level. And you both wrote Maggi.",
+    );
+  });
+
+  it("freezes the sheet at zero, and Hand it in sends it again as it stood, saying plainly when it didn't go", async () => {
+    answer.mockImplementation(async () => {
+      handle.error = "Couldn't reach Campus Crush.";
+      return null;
+    });
+    handle.run = writing(1, "M", NOW);
+    const { rerender } = render(game());
+    type("Thing", "Maggi");
+    await wait(60_000);
+    rerender(game());
+    expect(answer).toHaveBeenCalledOnce();
+    expect(answer).toHaveBeenCalledWith("r1", { ...blank, thing: "Maggi" });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Time's up, but your sheet didn't go in. Couldn't reach Campus Crush.",
+    );
+    for (const label of ["Name", "Place", "Animal", "Thing"]) expect(field(label)).toHaveAttribute("readonly");
+    // Too late to add to it.
+    type("Name", "Meera");
+    expect(field("Name")).toHaveValue("");
+
+    fireEvent.click(screen.getByRole("button", { name: "Hand it in" }));
+    await settle();
+    rerender(game());
+    expect(answer).toHaveBeenCalledTimes(2);
+    expect(answer).toHaveBeenLastCalledWith("r1", { ...blank, thing: "Maggi" });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Time's up, but your sheet didn't go in. Couldn't reach Campus Crush.",
+    );
+  });
+
+  it("hands in once when the clock runs out with your own hand-in on its way", async () => {
+    answer.mockReturnValue(new Promise(() => {}));
+    handle.run = writing(1, "M", NOW);
+    render(game());
+    type("Name", "Meera");
+    await wait(59_500);
+    fireEvent.click(screen.getByRole("button", { name: "Hand it in" }));
+    expect(answer).toHaveBeenCalledOnce();
+    await wait(1000);
+    expect(answer).toHaveBeenCalledOnce();
+    expect(answer).toHaveBeenCalledWith("r1", { ...blank, name: "Meera" });
+  });
+
+  it("hands in once when it comes back to a round already past its deadline, StrictMode and all", async () => {
+    answer.mockReturnValue(new Promise(() => {}));
+    handle.run = writing(1, "M", NOW - 120_000);
+    render(<StrictMode>{game()}</StrictMode>);
+    await settle();
+    expect(answer).toHaveBeenCalledOnce();
+    expect(answer).toHaveBeenCalledWith("r1", blank);
+  });
 });
 
 describe("writing", () => {
+  it("doesn't hand in from Enter on the last field while a call is on its way", () => {
+    handle.busy = true;
+    handle.run = writing(1, "M", Date.now());
+    render(game());
+    type("Thing", "Maggi");
+    fireEvent.keyDown(field("Thing"), { key: "Enter" });
+    expect(answer).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Hand it in" })).toBeDisabled();
+  });
+
   it("gives you four labelled paper fields that type at 16px and don't correct you", () => {
     handle.run = writing(1, "M", Date.now());
     render(game());
@@ -591,6 +717,54 @@ describe("the sheet", () => {
     expect(onTalk).toHaveBeenCalledOnce();
   });
 
+  it("marks every row you both wrote, not only the first", () => {
+    const twice: NameRound = {
+      letter: "S",
+      fields: {
+        name: cell("Sita", 5, "Sita", 5),
+        place: cell("Surat", 5, "surat", 5),
+        animal: cell("Snake", 10, "Swan", 10),
+        thing: cell("Spoon", 10, "Sofa", 10),
+      },
+    };
+    handle.run = npat({ rounds: [twice], totals: { mine: 30, theirs: 30 } });
+    render(game());
+    expect(row("Name").querySelector(".bg-marigold")).not.toBeNull();
+    expect(row("Place").querySelector(".bg-marigold")).not.toBeNull();
+    expect(within(row("Place")).getByText(/the same/)).toBeInTheDocument();
+    expect(row("Animal").querySelector(".bg-marigold")).toBeNull();
+    expect(row("Thing").querySelector(".bg-marigold")).toBeNull();
+    // The line and the talk still name the first.
+    expect(totalsLine("Level. And you both wrote Sita.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Talk about Sita" })).toBeInTheDocument();
+  });
+
+  it("names the round in what it announces, so two sheets that read alike are both heard", async () => {
+    const level = (letter: string): NameRound => ({
+      letter,
+      fields: {
+        name: cell(`${letter}a`, 10, `${letter}e`, 10),
+        place: cell(`${letter}i`, 10, `${letter}o`, 10),
+        animal: cell(`${letter}u`, 10, `${letter}y`, 10),
+        thing: cell(`${letter}aa`, 10, `${letter}ee`, 10),
+      },
+    });
+    const at = Date.now();
+    handle.run = writing(3, "S", at, { sealed: [1, 2] });
+    const { container, rerender } = render(game());
+    answer.mockImplementation(async () => {
+      handle.run = npat({ rounds: [level("K"), level("P")], sealed: [3], totals: { mine: 80, theirs: 80 } });
+      return handle.run;
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Hand it in" }));
+    await settle();
+    rerender(game());
+    // Both read "Level.": the round tells them apart, so the second is heard too.
+    expect(liveRegion(container)?.textContent).toBe("Round 1. Level.");
+    fireEvent.click(screen.getByRole("button", { name: "See round 2" }));
+    expect(liveRegion(container)?.textContent).toBe("Round 2. Level.");
+  });
+
   it("offers no talk when nothing was the same", () => {
     handle.run = npat({ rounds: [K], totals: { mine: 40, theirs: 20 } });
     render(game());
@@ -636,7 +810,7 @@ describe("the finish", () => {
     const line = screen.getByText(/^Name Place Animal Thing · 100\sto\s80\s· /);
     expect(line.closest(".bg-marigold")).not.toBeNull();
     // The score never breaks across the stub's two lines.
-    expect(line.textContent).toContain("100 to 80");
+    expect(line.textContent).toContain("100\u00a0to\u00a080");
     expect(liveRegion(container)).toHaveTextContent("You take it.");
     expect(screen.queryByRole("button", { name: "Game menu" })).not.toBeInTheDocument();
     expect(screen.queryByText(/^Round \d of 3$/)).not.toBeInTheDocument();

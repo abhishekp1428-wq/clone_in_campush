@@ -1,5 +1,5 @@
 import type { MomentText } from "@/lib/activities";
-import type { ConversationStarter, NameField, NameGameRun, NameRound } from "@/types";
+import type { ConversationStarter, NameField, NameFieldResult, NameGameRun, NameRound } from "@/types";
 import { scoreFor } from "./results";
 
 /** The four columns of the sheet, in the order they're written. */
@@ -27,12 +27,17 @@ export interface SameAnswer {
 }
 
 /**
- * The first row, top to bottom, you both wrote the same. The server decides:
- * only a row it scored 5 for each of you counts, so two matching words that
- * don't start with the letter (0 each) aren't the same answer.
+ * Whether you both wrote the same answer for a field. The server decides: only
+ * a field it scored 5 for each of you counts, so two matching words that don't
+ * start with the letter (0 each) aren't the same answer.
  */
+export function isSame(result: NameFieldResult): boolean {
+  return result.mineScore === SAME && result.theirsScore === SAME;
+}
+
+/** The first row, top to bottom, you both wrote the same: for the line under the totals, the talk and the opener. */
 export function sameAnswer(round: NameRound): SameAnswer | null {
-  const field = NAME_FIELDS.find((f) => round.fields[f].mineScore === SAME && round.fields[f].theirsScore === SAME);
+  const field = NAME_FIELDS.find((f) => isSame(round.fields[f]));
   return field ? { field, answer: round.fields[field].mine } : null;
 }
 

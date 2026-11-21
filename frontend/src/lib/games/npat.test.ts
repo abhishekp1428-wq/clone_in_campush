@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { NameFieldResult, NameGameRun, NameRound } from "@/types";
-import { fold, leadLine, npatMoment, npatStarter, roundStarter, sameAnswer, talkLabel, totalsAfter } from "./npat";
+import { fold, isSame, leadLine, npatMoment, npatStarter, roundStarter, sameAnswer, talkLabel, totalsAfter } from "./npat";
 
 describe("fold", () => {
   it("strips accents, lowercases and trims", () => {
@@ -72,6 +72,14 @@ function game(over: Partial<NameGameRun> = {}): NameGameRun {
     ...over,
   };
 }
+
+describe("isSame", () => {
+  it("is a field the server scored 5 for both of you", () => {
+    expect(isSame(cell("Maggi", 5, "maggi", 5))).toBe(true);
+    expect(isSame(cell("Kite", 10, "Kettle", 10))).toBe(false);
+    expect(isSame(cell("Ball", 0, "Ball", 0))).toBe(false);
+  });
+});
 
 describe("sameAnswer", () => {
   it("is the row the server scored 5 for both of you, in your words", () => {

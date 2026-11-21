@@ -138,4 +138,18 @@ describe("the palette is calibrated to WCAG AA", () => {
   it.each(onPaper)("%s on %s, on a paper sheet", (text, surface) => {
     expect(contrast(paper[text] ?? "", paper[surface] ?? "")).toBeGreaterThanOrEqual(AA);
   });
+
+  // A field's placeholder can carry information (Name Place Animal Thing shows the
+  // round's letter in every empty field), so it reads like any other words on paper.
+  const fieldPaper = between("@utility field-paper {", "@layer components");
+  const placeholders = [...fieldPaper.matchAll(/placeholder \{\s*color: hsl\((\d+ \d+% \d+%)\)/g)].map(
+    (match) => match[1] ?? "",
+  );
+
+  it("reads every placeholder colour of a paper field, on that field's paper", () => {
+    expect(placeholders).toHaveLength(3);
+    for (const colour of placeholders) {
+      expect(contrast(colour, board.paper ?? "")).toBeGreaterThanOrEqual(AA);
+    }
+  });
 });

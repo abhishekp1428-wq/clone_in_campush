@@ -21,7 +21,7 @@ export const PILL = "flex min-h-12 w-full items-center justify-center gap-2 roun
 /** What a game ended early says: it leaves no result. */
 export const GAME_ENDED = "This game was ended. It won't count.";
 
-const NBSP = " ";
+const NBSP = "\u00a0";
 
 /** The message from a call that failed: plain centred text beside the action it belongs to. */
 export function Problem({ error }: { error: string | null }) {

@@ -1,31 +1,23 @@
 import { motion, useReducedMotion } from "framer-motion";
-import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useRef, useState } from "react";
 import { GameLoading, GameShell } from "@/components/duo/games/GameShell";
 import { ACTIVITIES } from "@/config/activities";
-import { NAME_GAME_FIELD_MAX, NAME_GAME_ROUNDS, NAME_GAME_SECONDS } from "@/data/duoActivities";
-import {
-  FIELD_LABELS,
-  NAME_FIELDS,
-  type SameAnswer,
-  leadLine,
-  roundStarter,
-  sameAnswer,
-  talkLabel,
-  totalsAfter,
-} from "@/lib/games/npat";
+import { NAME_GAME_ROUNDS } from "@/data/duoActivities";
+import { leadLine, roundStarter, sameAnswer, talkLabel, totalsAfter } from "@/lib/games/npat";
 import { finishHeading } from "@/lib/games/results";
 import { INK, LIFT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useApp } from "@/state/useApp";
-import type { NameField, NameFieldResult, NameRound } from "@/types";
+import type { NameField, NameRound } from "@/types";
 import { GAME_ENDED, GameFinish, PILL, Problem } from "./gameParts";
+import { type ClockSample, TIME_MS, useSheetClock } from "./nameClock";
+import { NameFields } from "./NameFields";
+import { NameSheet, Totals } from "./NameSheet";
+import { TimerBar } from "./TimerBar";
 import type { ActivityScreenProps } from "./types";
 import { useRun } from "./useRun";
 
 const KIND = "name_place_animal_thing";
-
-/** The time to write a sheet, from the moment the letter shows. */
-const TIME_MS = NAME_GAME_SECONDS * 1000;
 
 type Draft = Record<NameField, string>;
 const EMPTY: Draft = { name: "", place: "", animal: "", thing: "" };
@@ -38,43 +30,6 @@ type Phase = "ready" | "writing" | "reveal" | "sealed" | "allIn" | "finish" | "e
 const DISC = "mx-auto grid h-[92px] w-[92px] shrink-0 place-items-center rounded-full bg-paper card-shadow";
 const DISC_LETTER = "mt-1.5 font-display text-[3.2rem] leading-none";
 const CAPTION = "mt-3 text-center font-title text-[0.8125rem] tabular-nums text-muted-foreground";
-
-/** The label column of every sheet, with the margin line down its right edge. */
-const MARGIN = "w-[5.25rem]";
-const COLUMNS = "grid grid-cols-[5.25rem_minmax(0,1fr)_minmax(0,1fr)]";
-
-/** Milliseconds left before `deadline`, never below 0 or above the time a sheet gets. */
-function msLeft(deadline: number, now: number): number {
-  return Math.min(Math.max(deadline - now, 0), TIME_MS);
-}
-
-/**
- * Whole seconds left before `deadline`, always read from the clock (never
- * counted in ticks), so a tab that was in the background is right the moment
- * it's back. It looks four times a second, and again as the page comes back
- * into view; the screen redraws only when the second changes.
- */
-function useSecondsLeft(deadline: number | null): number {
-  const seconds = (now: number) => (deadline === null ? NAME_GAME_SECONDS : Math.ceil(msLeft(deadline, now) / 1000));
-  const [left, setLeft] = useState(() => ({ deadline, seconds: seconds(Date.now()) }));
-  useEffect(() => {
-    if (deadline === null) return;
-    const tick = () =>
-      setLeft((was) => {
-        const now = Math.ceil(msLeft(deadline, Date.now()) / 1000);
-        return was.deadline === deadline && was.seconds === now ? was : { deadline, seconds: now };
-      });
-    tick();
-    const timer = window.setInterval(tick, 250);
-    document.addEventListener("visibilitychange", tick);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", tick);
-    };
-  }, [deadline]);
-  // A new deadline is read straight from the clock until its first tick.
-  return left.deadline === deadline ? left.seconds : seconds(Date.now());
-}
 
 /**
  * Name Place Animal Thing: three letters. You open each one yourself, and from
@@ -95,17 +50,18 @@ export function NameGame({ duo, partner, presence, onClose, onTalk }: ActivitySc
   // What was already there when the run was first seen: shown as it stands, never played in.
   const [found, setFound] = useState<{ sheet: number | null; letter: string | null }>({ sheet: null, letter: null });
   // When this phone opened the round: the deadline it measured itself (Ruling 20).
-  const [sample, setSample] = useState<{ key: string; deadline: number } | null>(null);
+  const [sample, setSample] = useState<ClockSample | null>(null);
+  // The round whose open is on its way: its clock waits for that measure.
+  const [opening, setOpening] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ key: string | null; values: Draft }>({ key: null, values: EMPTY });
-  // The seconds left when a round's clock was first seen, so only the marks it then crosses are said.
-  const [clock, setClock] = useState<{ key: string; from: number } | null>(null);
-  // The last sheet went in because time ran out.
-  const [timeUp, setTimeUp] = useState(false);
+  // The clock handed the last sheet in: said once, in the view that follows (true until that view is known).
+  const [timeUp, setTimeUp] = useState<boolean | string>(false);
+  // The round whose sheet didn't go in after its time was up.
+  const [stuck, setStuck] = useState<string | null>(null);
   // An open or a sheet on its way: a second tap before the screen redraws sends nothing.
   const sending = useRef(false);
-  // Rounds whose open has been sent, and the one the clock has handed in.
+  // Rounds whose open has been sent.
   const tried = useRef(new Set<string>());
-  const autoFor = useRef<string | null>(null);
 
   if (run && run.id !== opened) {
     const over = run.status === "completed";
@@ -118,51 +74,43 @@ export function NameGame({ duo, partner, presence, onClose, onTalk }: ActivitySc
     });
     setSample(null);
     setTimeUp(false);
+    setStuck(null);
   }
 
   const over = run?.status === "completed";
   const writing = run !== undefined && !over && run.openRound !== null;
   const key = writing ? `${run.id}:${run.openRound}` : null;
-  // Measured here when this phone sent the open; otherwise the server's time, clamped to a minute.
-  const deadline =
-    key === null || !run
-      ? null
-      : sample?.key === key
-        ? sample.deadline
-        : run.openedAt === null
-          ? null
-          : run.openedAt + TIME_MS;
-  const seconds = useSecondsLeft(deadline);
-  const expired = deadline !== null && seconds === 0;
+  const clock = useSheetClock({
+    sheet: key,
+    openedAt: run?.openedAt ?? null,
+    sample,
+    held: key !== null && opening === key,
+    busy,
+    onExpire: () => handIn(true),
+  });
 
   if (key !== null && draft.key !== key) setDraft({ key, values: EMPTY });
-  if (key !== null && clock?.key !== key) setClock({ key, from: seconds });
   const values = draft.key === key ? draft.values : EMPTY;
 
-  const handIn = async (auto: boolean) => {
-    if (!run || key === null || run.openRound === null || sending.current) return;
-    if (auto) {
-      if (autoFor.current === key) return;
-      autoFor.current = key;
-    }
+  /** Sends the sheet as it stands, unless something is already on its way. Says whether it went. */
+  function handIn(auto: boolean): boolean {
+    if (!run || key === null || run.openRound === null || sending.current || (!auto && busy)) return false;
+    const sheet = key;
+    const late = auto || clock.expired;
     sending.current = true;
-    try {
-      const next = await answer(`r${run.openRound}`, { type: "names", ...values });
-      if (next && auto) setTimeUp(true);
-    } finally {
-      sending.current = false;
-    }
-  };
+    void answer(`r${run.openRound}`, { type: "names", ...values })
+      .then((next) => {
+        if (next && auto) setTimeUp(true);
+        if (!next && late) setStuck(sheet);
+      })
+      .finally(() => {
+        sending.current = false;
+      });
+    return true;
+  }
 
-  // At zero the sheet goes in as it is, once; if it couldn't go then (something else on its way), as soon as it can.
-  const latestHandIn = useRef(handIn);
-  latestHandIn.current = handIn;
-  useEffect(() => {
-    if (expired) void latestHandIn.current(true);
-  }, [expired, key, busy]);
-
-  // The round goes under the letter, not in the header's aside: beside this long a name it would wrap.
   const shell = (children: ReactNode, onEnd?: () => void) => (
+    // The round goes under the letter, not in the header's aside: beside this long a name it would wrap.
     <GameShell
       title={info.title}
       kind={KIND}
@@ -216,26 +164,26 @@ export function NameGame({ duo, partner, presence, onClose, onTalk }: ActivitySc
                 : "sealed"
               : "ready";
 
+  // "Time's up" belongs to the first view after the clock handed the sheet in, and to no later one.
+  const view = `${phase}:${current ?? ""}:${handedIn}:${rounds.length}`;
+  if (timeUp === true && phase !== "writing") setTimeUp(view);
+  const sayTimeUp = phase !== "writing" && (timeUp === true || timeUp === view);
+
   const shownRound = current === null ? undefined : rounds[current - 1];
   const same = shownRound ? sameAnswer(shownRound) : null;
   const shownTotals = current === null ? run.totals : totalsAfter(run, current);
-  const sheetLine = shownRound ? `${leadLine(shownTotals, partner.name)}${same ? ` And you both wrote ${same.answer}.` : ""}` : "";
-
-  const from = clock?.key === key ? clock.from : seconds;
-  const clockLine =
-    seconds <= 10 && from > 10
-      ? "10 seconds left."
-      : seconds <= 30 && from > 30
-        ? "30 seconds left."
-        : `The letter is ${run.openLetter ?? ""}.`;
+  // The round leads, so two sheets that read alike are each heard.
+  const sheetLine = shownRound
+    ? `Round ${current}. ${leadLine(shownTotals, partner.name)}${same ? ` And you both wrote ${same.answer}.` : ""}`
+    : "";
 
   const announcement =
     phase === "writing"
-      ? clockLine
+      ? (clock.mark ?? `The letter is ${run.openLetter ?? ""}.`)
       : phase === "reveal"
-        ? `${timeUp ? `${TIME_UP} ` : ""}${sheetLine}`
+        ? `${sayTimeUp ? `${TIME_UP} ` : ""}${sheetLine}`
         : phase === "sealed" || phase === "allIn"
-          ? timeUp
+          ? sayTimeUp
             ? TIME_UP
             : ""
           : phase === "finish" && run.winner !== null
@@ -253,6 +201,7 @@ export function NameGame({ duo, partner, presence, onClose, onTalk }: ActivitySc
     tried.current.add(roundKey);
     const past = current;
     sending.current = true;
+    setOpening(roundKey);
     const sent = Date.now();
     try {
       const next = await answer(`r${n}-open`, { type: "open" });
@@ -263,6 +212,7 @@ export function NameGame({ duo, partner, presence, onClose, onTalk }: ActivitySc
       setTimeUp(false);
     } finally {
       sending.current = false;
+      setOpening(null);
     }
   };
 
@@ -313,8 +263,10 @@ export function NameGame({ duo, partner, presence, onClose, onTalk }: ActivitySc
   } else if (phase === "writing") {
     const submit = (event: FormEvent) => {
       event.preventDefault();
-      void handIn(false);
+      handIn(false);
     };
+    // Past zero the sheet stays as it stood, and Hand it in sends it again.
+    const problem = clock.expired && stuck === key && error ? `Time's up, but your sheet didn't go in. ${error}` : error;
     body = (
       // A new round is a new sheet: the letter lands, the clock starts, the first field takes focus.
       <form key={key} onSubmit={submit} className="flex flex-1 flex-col">
@@ -328,17 +280,18 @@ export function NameGame({ duo, partner, presence, onClose, onTalk }: ActivitySc
           <span className={cn(DISC_LETTER, "text-primary-ink")}>{run.openLetter}</span>
         </motion.h1>
         <p className={CAPTION}>{`Round ${run.openRound} of ${NAME_GAME_ROUNDS}`}</p>
-        <TimerBar key={String(deadline)} deadline={deadline} seconds={seconds} reduce={reduce} />
+        <TimerBar key={String(clock.deadline)} deadline={clock.deadline} seconds={clock.seconds} reduce={reduce} />
         <NameFields
           letter={run.openLetter ?? ""}
           values={values}
-          readOnly={busy}
-          onChange={(field, value) =>
-            setDraft((was) => ({ key, values: { ...(was.key === key ? was.values : EMPTY), [field]: value } }))
-          }
-          onDone={() => void handIn(false)}
+          readOnly={busy || clock.expired}
+          onChange={(field, value) => {
+            if (clock.expired) return;
+            setDraft((was) => ({ key, values: { ...(was.key === key ? was.values : EMPTY), [field]: value } }));
+          }}
+          onDone={() => handIn(false)}
         />
-        <Actions error={error}>
+        <Actions error={problem}>
           <button type="submit" disabled={busy} className={cn(PILL, "bg-primary text-ink tap disabled:opacity-45")}>
             Hand it in
           </button>
@@ -358,7 +311,6 @@ export function NameGame({ duo, partner, presence, onClose, onTalk }: ActivitySc
         <NameSheet
           key={`${run.id}:${current}`}
           round={shownRound}
-          same={same}
           partnerName={partner.name}
           calm={reduce || found.sheet === current}
         />
@@ -446,249 +398,6 @@ function Actions({ error, children }: { error: string | null; children?: ReactNo
     <div className="mt-auto px-4 pt-6">
       <Problem error={error} />
       <div className="flex flex-col gap-2.5">{children}</div>
-    </div>
-  );
-}
-
-/**
- * The time left, as a thin mor bar running down to nothing and the seconds
- * beside it. The bar is one linear run from where the clock stands to zero
- * (redrawn from the clock when the page comes back into view); under reduced
- * motion it steps once a second. Screen readers get the time from the screen's
- * live region at 30 and 10 seconds, not from this.
- */
-function TimerBar({ deadline, seconds, reduce }: { deadline: number | null; seconds: number; reduce: boolean }) {
-  const [drawn, setDrawn] = useState(0);
-  useEffect(() => {
-    if (reduce) return;
-    const redraw = () => {
-      if (document.visibilityState === "visible") setDrawn((count) => count + 1);
-    };
-    document.addEventListener("visibilitychange", redraw);
-    return () => document.removeEventListener("visibilitychange", redraw);
-  }, [reduce]);
-  const left = deadline === null ? TIME_MS : msLeft(deadline, Date.now());
-  const bar = "absolute inset-0 origin-left bg-[hsl(var(--mor))]";
-  return (
-    <div className="mx-5 mt-5 flex items-center gap-3">
-      <div aria-hidden className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-        {reduce ? (
-          <div data-timer-bar className={bar} style={{ transform: `scaleX(${seconds / NAME_GAME_SECONDS})` }} />
-        ) : (
-          <motion.div
-            key={drawn}
-            data-timer-bar
-            className={bar}
-            initial={{ scaleX: left / TIME_MS }}
-            animate={{ scaleX: 0 }}
-            transition={{ duration: left / 1000, ease: "linear" }}
-          />
-        )}
-      </div>
-      <p role="timer" className="w-9 shrink-0 text-right font-shout text-[1.25rem] leading-none tabular-nums">
-        {seconds}
-        <span className="sr-only">{seconds === 1 ? " second left" : " seconds left"}</span>
-      </p>
-    </div>
-  );
-}
-
-/**
- * Four strips of paper to write on, each with its label in the margin. Enter
- * moves down to the next; on the last it hands the sheet in. The first takes
- * focus as the letter appears.
- */
-function NameFields({
-  letter,
-  values,
-  readOnly,
-  onChange,
-  onDone,
-}: {
-  /** The round's letter: each empty field shows it, so it's in view with the keyboard up. */
-  letter: string;
-  values: Draft;
-  readOnly: boolean;
-  onChange: (field: NameField, value: string) => void;
-  onDone: () => void;
-}) {
-  const id = useId();
-  const inputs = useRef<(HTMLInputElement | null)[]>([]);
-  useEffect(() => {
-    inputs.current[0]?.focus();
-  }, []);
-
-  const onKey = (index: number) => (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-    event.preventDefault();
-    if (index < NAME_FIELDS.length - 1) inputs.current[index + 1]?.focus();
-    else onDone();
-  };
-
-  return (
-    <div className="mx-4 mt-5 flex flex-col gap-2.5">
-      {NAME_FIELDS.map((field, index) => (
-        <div key={field} className="field-paper flex min-h-12 items-stretch rounded-[0.9rem]">
-          <label
-            htmlFor={`${id}-${field}`}
-            className={cn(
-              MARGIN,
-              "flex shrink-0 items-center border-r-[1.5px] border-primary/45 pl-4 font-title text-[0.875rem] text-muted-foreground",
-            )}
-          >
-            {FIELD_LABELS[field]}
-          </label>
-          <input
-            ref={(element) => {
-              inputs.current[index] = element;
-            }}
-            id={`${id}-${field}`}
-            value={values[field]}
-            onChange={(event) => onChange(field, event.target.value)}
-            onKeyDown={onKey(index)}
-            placeholder={`${letter}…`}
-            readOnly={readOnly}
-            maxLength={NAME_GAME_FIELD_MAX}
-            autoComplete="off"
-            autoCapitalize="words"
-            autoCorrect="off"
-            spellCheck={false}
-            enterKeyHint={index < NAME_FIELDS.length - 1 ? "next" : "done"}
-            className="min-w-0 flex-1 bg-transparent px-3 text-[1rem] font-semibold text-primary-ink outline-none"
-          />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/**
- * Both sheets side by side on ruled paper with a margin line: yours in your
- * pen, theirs in ink, each answer with its points. The row you both wrote the
- * same (as the server scored it) is marked over in marigold.
- */
-function NameSheet({
-  round,
-  same,
-  partnerName,
-  calm,
-}: {
-  round: NameRound;
-  same: SameAnswer | null;
-  partnerName: string;
-  /** Shown as it stands: already there, or reduced motion. */
-  calm: boolean;
-}) {
-  return (
-    <motion.div
-      data-sheet
-      // It rises less than the gap below it, so it never reaches the totals.
-      initial={calm ? false : { opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ ...LIFT, opacity: INK }}
-      className="relative mx-3.5 mt-5 overflow-hidden rounded-[0.5rem] bg-paper text-ink card-shadow"
-    >
-      {/* The margin line is printed on the paper; a row marked over covers it. */}
-      <span aria-hidden className="absolute inset-y-0 left-[5.25rem] border-l-[1.5px] border-primary/45" />
-      <div role="table" aria-label={`Your sheet and ${partnerName}'s`} className="relative">
-        <div role="row" className={cn(COLUMNS, "min-h-9 items-center border-b border-border")}>
-          <span role="columnheader">
-            <span className="sr-only">Field</span>
-          </span>
-          <span role="columnheader" className="truncate px-2.5 font-title text-[0.8125rem] text-primary-ink">
-            You
-          </span>
-          <span role="columnheader" className="truncate px-2.5 font-title text-[0.8125rem] text-muted-foreground">
-            {partnerName}
-          </span>
-        </div>
-        {NAME_FIELDS.map((field) => (
-          <SheetRow key={field} field={field} result={round.fields[field]} same={same?.field === field} calm={calm} />
-        ))}
-      </div>
-    </motion.div>
-  );
-}
-
-function SheetRow({
-  field,
-  result,
-  same,
-  calm,
-}: {
-  field: NameField;
-  result: NameFieldResult;
-  same: boolean;
-  calm: boolean;
-}) {
-  return (
-    <div role="row" className={cn(COLUMNS, "relative min-h-11 items-center border-b border-border last:border-b-0")}>
-      {same && (
-        // Marked over like a highlighter, once the sheet has landed.
-        <motion.span
-          aria-hidden
-          className="absolute inset-0 bg-marigold"
-          initial={calm ? false : { clipPath: "inset(0 100% 0 0)" }}
-          animate={{ clipPath: "inset(0 0% 0 0)" }}
-          transition={{ ...INK, delay: calm ? 0 : INK.duration }}
-        />
-      )}
-      <span
-        role="rowheader"
-        className={cn("relative px-2.5 font-title text-[0.8125rem]", same ? "text-ink" : "text-muted-foreground")}
-      >
-        {FIELD_LABELS[field]}
-        {same && <span className="sr-only">, the same</span>}
-      </span>
-      <Answer text={result.mine} points={result.mineScore} pen={same ? "same" : "mine"} />
-      <Answer text={result.theirs} points={result.theirsScore} pen={same ? "same" : "theirs"} />
-    </div>
-  );
-}
-
-/** One answer and its points: yours in rani, theirs in ink, both in ink on a marigold row. */
-function Answer({ text, points, pen }: { text: string; points: number; pen: "mine" | "theirs" | "same" }) {
-  return (
-    <span
-      role="cell"
-      className={cn(
-        "relative px-2.5 py-2 text-[0.9375rem] leading-snug [overflow-wrap:anywhere]",
-        pen === "same" ? "font-bold text-ink" : "font-semibold",
-        pen === "mine" && "text-primary-ink",
-        pen === "theirs" && "text-ink",
-      )}
-    >
-      {text === "" ? (
-        <>
-          <span aria-hidden className="text-muted-foreground">
-            —
-          </span>
-          <span className="sr-only">Nothing</span>
-        </>
-      ) : (
-        text
-      )}
-      <span className={cn("ml-1.5 text-[0.75rem] font-semibold", pen === "same" ? "text-ink" : "text-muted-foreground")}>
-        {points}
-        <span className="sr-only"> points</span>
-      </span>
-    </span>
-  );
-}
-
-/** Where the game stands: your total in your pen, theirs beside it. */
-function Totals({ totals, partnerName }: { totals: { mine: number; theirs: number }; partnerName: string }) {
-  const label = "block truncate text-[0.8125rem] font-semibold [font-stretch:100%] text-muted-foreground";
-  return (
-    <div className="mx-[22px] mt-4 flex justify-between gap-4 font-shout text-[1.3rem] leading-tight">
-      <p className="text-primary-ink">
-        {totals.mine}
-        <small className={label}>You</small>
-      </p>
-      <p className="min-w-0 text-right">
-        {totals.theirs}
-        <small className={label}>{partnerName}</small>
-      </p>
     </div>
   );
 }
