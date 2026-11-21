@@ -1,4 +1,6 @@
-import type { BookCricketRun, CricketResult, Participant } from "@/types";
+import type { MomentText } from "@/lib/activities";
+import type { BookCricketRun, CricketBall, CricketResult, Participant } from "@/types";
+import { scoreFor } from "./results";
 
 export interface Ball {
   result: CricketResult;
@@ -24,6 +26,19 @@ export function stampWord(ball: Ball): StampWord {
   return "TWO";
 }
 
+const SAID: Readonly<Record<StampWord, string>> = {
+  TWO: "Two",
+  FOUR: "Four",
+  SIX: "Six",
+  "NO BALL": "No ball",
+  OUT: "Out",
+};
+
+/** A ball as it's said aloud: "Page 146. Six." From the server's result, never the page's digit. */
+export function ballLine(ball: CricketBall): string {
+  return `Page ${ball.page}. ${SAID[stampWord(ball)]}.`;
+}
+
 function totalOf(run: BookCricketRun, who: Participant): number {
   return run.innings.find((innings) => innings.batter === who)?.total ?? 0;
 }
@@ -44,4 +59,19 @@ export function chaseLine(run: BookCricketRun, partnerName: string): string {
   if (chaser === null) return "The chase is on.";
   const need = Math.max(run.target - totalOf(run, chaser), 0);
   return chaser === "me" ? `You need ${need} to win.` : `${partnerName} needs ${need} to win.`;
+}
+
+/**
+ * The words of a finished game's moment, from the server's result: who took
+ * it and the runs, winner's first ("Kavya took it, 23 to 22"), and how many
+ * times the book was opened. A game with no result (it was ended) claims none.
+ */
+export function cricketMoment(run: BookCricketRun, partnerName: string): MomentText {
+  if (run.winner === null) return { title: "You played Book Cricket together.", detail: "Played together" };
+  const score = scoreFor(run.kind, { mine: totalOf(run, "me"), theirs: totalOf(run, "them") }, run.winner);
+  const balls = run.innings.reduce((count, innings) => count + innings.balls.length, 0);
+  return {
+    title: run.winner === "draw" ? `A draw, ${score}` : `${run.winner === "me" ? "You" : partnerName} took it, ${score}`,
+    detail: `${balls} ${balls === 1 ? "ball" : "balls"}`,
+  };
 }

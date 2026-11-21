@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { parseDuo } from "@/lib/parseDuo";
 import type {
+  BookCricketRun,
+  CricketBall,
+  CricketInnings,
   Duo,
   FirstHangoutRun,
   MoviePickRun,
@@ -276,6 +279,61 @@ describe("server runs in a Duo", () => {
     const state = withServerRuns(duo(), [done, open], "Aarushi");
     expect(currentRun(state, "our_questions")?.id).toBe("open");
     expect(currentRun(withServerRuns(duo(), [done], "Aarushi"), "our_questions")?.id).toBe("old");
+  });
+
+  describe("a finished Book Cricket game", () => {
+    const six: CricketBall = { page: 146, result: "runs", runs: 6 };
+    const four: CricketBall = { page: 124, result: "runs", runs: 4 };
+    const two: CricketBall = { page: 12, result: "runs", runs: 2 };
+    const out: CricketBall = { page: 140, result: "out", runs: 0 };
+    const first: CricketInnings = { batter: "me", balls: [six, four, out], done: true, legalBalls: 2, out: true, total: 10 };
+    const chase: CricketInnings = { batter: "them", balls: [four, four], done: false, legalBalls: 2, out: false, total: 8 };
+    const chasing: BookCricketRun = {
+      ...base,
+      id: "run-bc",
+      kind: "book_cricket",
+      status: "inProgress",
+      version: 8,
+      batting: "them",
+      innings: [first, chase],
+      target: 11,
+      winner: null,
+    };
+    const over = (winner: BookCricketRun["winner"], last: CricketInnings): BookCricketRun => ({
+      ...chasing,
+      status: "completed",
+      version: 9,
+      completedAt: T0 + 1000,
+      updatedAt: T0 + 1000,
+      moment: { id: "m-bc", createdAt: T0 + 1000 },
+      batting: null,
+      innings: [first, last],
+      winner,
+    });
+    const finish = (run: BookCricketRun) => withServerRun(withServerRun(duo(), chasing, "Aarushi"), run, "Aarushi");
+
+    it("is worded by who took it, the winner's runs first, and suggests no opener", () => {
+      const chased: CricketInnings = { ...chase, balls: [four, four, four], done: true, legalBalls: 3, total: 12 };
+      const next = finish(over("them", chased));
+      expect(next.moments).toEqual([
+        expect.objectContaining({ id: "m-bc", type: "book_cricket", room: "games", title: "Aarushi took it, 12 to 10", detail: "6 balls" }),
+      ]);
+      expect(next.starter).toBeNull();
+    });
+
+    it("is a draw, the runs level, when the chase ends level", () => {
+      const level: CricketInnings = { ...chase, balls: [four, four, two, out], done: true, legalBalls: 3, out: true, total: 10 };
+      expect(finish(over("draw", level)).moments[0]).toEqual(
+        expect.objectContaining({ title: "A draw, 10 to 10", detail: "7 balls" }),
+      );
+    });
+
+    it("claims no winner for a game that was ended", () => {
+      const ended: BookCricketRun = { ...over(null, chase), batting: "them" };
+      expect(finish(ended).moments[0]).toEqual(
+        expect.objectContaining({ title: "You played Book Cricket together.", detail: "Played together" }),
+      );
+    });
   });
 });
 

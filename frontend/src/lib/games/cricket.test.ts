@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BookCricketRun, CricketInnings } from "@/types";
-import { ballOf, chaseLine, stampWord } from "./cricket";
+import { ballLine, ballOf, chaseLine, cricketMoment, stampWord } from "./cricket";
 
 describe("ballOf", () => {
   it("reads the last digit of the page like the server", () => {
@@ -58,5 +58,43 @@ describe("chaseLine", () => {
     expect(chaseLine(run({ batting: null, innings: mine, target: 23, winner: "me" }), "Kavya")).toBe("You won, 25 to 22.");
     const tie = [innings("me", 22, true), innings("them", 22, true)];
     expect(chaseLine(run({ batting: null, innings: tie, target: 23, winner: "draw" }), "Kavya")).toBe("A draw, 22 all.");
+  });
+});
+
+describe("ballLine", () => {
+  it("says the page and what the server made of it", () => {
+    expect(ballLine({ page: 146, result: "runs", runs: 6 })).toBe("Page 146. Six.");
+    expect(ballLine({ page: 124, result: "runs", runs: 4 })).toBe("Page 124. Four.");
+    expect(ballLine({ page: 12, result: "runs", runs: 2 })).toBe("Page 12. Two.");
+    expect(ballLine({ page: 58, result: "noBall", runs: 1 })).toBe("Page 58. No ball.");
+    expect(ballLine({ page: 140, result: "out", runs: 0 })).toBe("Page 140. Out.");
+  });
+  it("goes by the server's result, not the page's last digit", () => {
+    expect(ballLine({ page: 146, result: "out", runs: 0 })).toBe("Page 146. Out.");
+  });
+});
+
+describe("cricketMoment", () => {
+  const ball = (runs: number) => ({ page: 100 + runs, result: "runs" as const, runs });
+  const played = (batter: "me" | "them", total: number, balls: number): CricketInnings => ({
+    ...innings(batter, total, true),
+    balls: Array.from({ length: balls }, () => ball(2)),
+  });
+
+  it("says you took it, your runs first", () => {
+    const over = run({ status: "completed", batting: null, target: 23, winner: "me", innings: [played("them", 22, 6), played("me", 25, 5)] });
+    expect(cricketMoment(over, "Kavya")).toEqual({ title: "You took it, 25 to 22", detail: "11 balls" });
+  });
+  it("says Kavya took it, her runs first", () => {
+    const over = run({ status: "completed", batting: null, target: 23, winner: "them", innings: [played("me", 22, 6), played("them", 23, 4)] });
+    expect(cricketMoment(over, "Kavya")).toEqual({ title: "Kavya took it, 23 to 22", detail: "10 balls" });
+  });
+  it("calls a tie a draw, the runs level", () => {
+    const over = run({ status: "completed", batting: null, target: 23, winner: "draw", innings: [played("me", 22, 6), played("them", 22, 7)] });
+    expect(cricketMoment(over, "Kavya")).toEqual({ title: "A draw, 22 to 22", detail: "13 balls" });
+  });
+  it("claims no result for a game that was ended", () => {
+    const ended = run({ status: "completed", innings: [played("me", 8, 3)] });
+    expect(cricketMoment(ended, "Kavya")).toEqual({ title: "You played Book Cricket together.", detail: "Played together" });
   });
 });

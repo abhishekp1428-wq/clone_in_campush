@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type * as FramerMotion from "framer-motion";
+import type * as GameMarks from "@/components/duo/games/marks";
+import type * as ActivitiesConfig from "@/config/activities";
 import { MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DuoContext } from "@/components/duo/duoContext";
@@ -26,6 +28,23 @@ vi.mock("framer-motion", async (importOriginal) => ({
   ...(await importOriginal<typeof FramerMotion>()),
   useReducedMotion: () => true,
 }));
+
+// Every game in the catalogue has its screen now. So the fallback for one that
+// hasn't stays covered, the config (and the cover's drawings) learn one more
+// game, Ludo, which no screen plays.
+vi.mock("@/config/activities", async (importOriginal) => {
+  const actual = await importOriginal<typeof ActivitiesConfig>();
+  const ACTIVITIES = { ...actual.ACTIVITIES, ludo: { ...actual.ACTIVITIES.book_cricket, kind: "ludo", title: "Ludo" } };
+  return {
+    ...actual,
+    ACTIVITIES,
+    isActivityKind: (value: string | undefined) => value !== undefined && Object.hasOwn(ACTIVITIES, value),
+  };
+});
+vi.mock("@/components/duo/games/marks", async (importOriginal) => {
+  const actual = await importOriginal<typeof GameMarks>();
+  return { ...actual, GAME_MARKS: { ...actual.GAME_MARKS, ludo: actual.GAME_MARKS.book_cricket } };
+});
 
 // The screens themselves have their own tests: here, only which one opens.
 vi.mock("@/components/duo/activities/ChoiceGame", () => ({
@@ -110,7 +129,8 @@ describe("opening a game", () => {
   });
 
   it("keeps a game without its screen yet on the cover, and says so when played", () => {
-    open("book_cricket");
+    open("ludo");
+    expect(screen.getByRole("heading", { level: 1, name: "Ludo" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
     expect(screen.getByText("Couldn't open this activity.")).toBeInTheDocument();
   });

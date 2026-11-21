@@ -61,6 +61,9 @@ const NamePlaceAnimalThing = lazy(() =>
 const MovieRoom = lazy(() =>
   import("@/components/duo/rooms/movie/MovieRoom").then((m) => ({ default: m.MovieRoom })),
 );
+const BookCricket = lazy(() =>
+  import("@/components/duo/activities/BookCricket").then((m) => ({ default: m.BookCricket })),
+);
 
 /**
  * Activity kind → screen. A new activity only needs an entry here (and in
@@ -82,6 +85,7 @@ const SCREENS: Readonly<Partial<Record<ActivityKind, ComponentType<ActivityScree
   never_have_i_ever: NeverHaveIEver,
   stone_paper_scissors: StonePaperScissors,
   name_place_animal_thing: NamePlaceAnimalThing,
+  book_cricket: BookCricket,
 };
 
 type Stage = "cover" | "play";
