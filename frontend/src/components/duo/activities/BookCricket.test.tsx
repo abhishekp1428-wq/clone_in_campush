@@ -674,6 +674,18 @@ describe("the finish", () => {
     expect(said(container)).toBe("Ball 3. Page 12. Two. You take it.");
   });
 
+  it("leaves no timer behind when the game closes while the last ball is held", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    motion.reduce = false;
+    const first = inn("them", [six(), four(), out()]);
+    const { unmount } = arrive(chasing(first, [six(), four()]), finished(first, inn("me", [six(), four(), two()]), "me"));
+    const before = vi.getTimerCount();
+    finishTurn();
+    expect(vi.getTimerCount()).toBe(before + 1);
+    unmount();
+    expect(vi.getTimerCount()).toBe(before);
+  });
+
   it("with reduced motion, goes straight to the finish once the last ball is in", () => {
     const first = inn("them", [six(), four(), out()]);
     const { container } = arrive(chasing(first, [six()]), finished(first, inn("me", [six(), out()]), "them"));

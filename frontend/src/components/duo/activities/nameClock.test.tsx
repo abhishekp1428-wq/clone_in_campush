@@ -74,6 +74,35 @@ describe("useSecondsLeft", () => {
     const { result } = renderHook(() => useSecondsLeft(null));
     expect(result.current).toBe(60);
   });
+
+  it("leaves no timer or listener behind once it's gone", () => {
+    const before = vi.getTimerCount();
+    const add = vi.spyOn(document, "addEventListener");
+    const remove = vi.spyOn(document, "removeEventListener");
+    const { unmount } = renderHook(() => useSecondsLeft(NOW + 30_000));
+    expect(vi.getTimerCount()).toBe(before + 1);
+    const listened = add.mock.calls.filter(([type]) => type === "visibilitychange").map(([, fn]) => fn);
+    expect(listened).toHaveLength(1);
+    unmount();
+    expect(vi.getTimerCount()).toBe(before);
+    expect(remove.mock.calls.filter(([type]) => type === "visibilitychange").map(([, fn]) => fn)).toEqual(listened);
+    add.mockRestore();
+    remove.mockRestore();
+  });
+});
+
+describe("TimerBar", () => {
+  it("stops listening for the page coming back once it's gone", () => {
+    const add = vi.spyOn(document, "addEventListener");
+    const remove = vi.spyOn(document, "removeEventListener");
+    const { unmount } = render(<TimerBar deadline={NOW + 30_000} seconds={30} reduce={false} />);
+    const listened = add.mock.calls.filter(([type]) => type === "visibilitychange").map(([, fn]) => fn);
+    expect(listened).toHaveLength(1);
+    unmount();
+    expect(remove.mock.calls.filter(([type]) => type === "visibilitychange").map(([, fn]) => fn)).toEqual(listened);
+    add.mockRestore();
+    remove.mockRestore();
+  });
 });
 
 interface Props {
