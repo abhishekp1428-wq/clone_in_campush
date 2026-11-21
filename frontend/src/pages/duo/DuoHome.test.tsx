@@ -1,13 +1,22 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { MemoryRouter, Outlet, Route, Routes, useNavigate } from "react-router-dom";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Outlet, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as FramerMotion from "framer-motion";
-import { duoActivityPath } from "@/app/routes";
+import { duoActivityPath, duoRoomPath } from "@/app/routes";
 import type { DuoContext } from "@/components/duo/duoContext";
 import { UNKNOWN_PRESENCE } from "@/lib/duo";
+import { ApiError } from "@/services/api";
 import { describeSignal, type SharedSignal } from "@/lib/sharedContext";
 import { newDuo } from "@/state/duo/model";
-import type { DiscoveryProfile, Duo, DuoInvitation, ProfileId, SharedMoment, SongSwapRun } from "@/types";
+import type {
+  DiscoveryProfile,
+  Duo,
+  DuoInvitation,
+  DuoPresence,
+  ProfileId,
+  SharedMoment,
+  SongSwapRun,
+} from "@/types";
 import DuoHome from "./DuoHome";
 
 const NOW = Date.parse("2026-11-20T18:00:00Z");
@@ -71,7 +80,12 @@ const signal = (kind: SharedSignal["kind"], values: string[]): SharedSignal => {
   return found;
 };
 
-function context(duo: Duo, signals: readonly SharedSignal[], contentLoading: boolean): DuoContext {
+function context(
+  duo: Duo,
+  signals: readonly SharedSignal[],
+  contentLoading: boolean,
+  presence: DuoPresence,
+): DuoContext {
   return {
     duo,
     profile: kavya,
@@ -79,7 +93,7 @@ function context(duo: Duo, signals: readonly SharedSignal[], contentLoading: boo
     viewer: null,
     partner: { role: "them", name: "Kavya", photo: kavya.photos[0] },
     me: { role: "me", name: "Shashank", photo: undefined },
-    presence: UNKNOWN_PRESENCE,
+    presence,
     playback: {} as DuoContext["playback"],
     contentLoading,
     openRoom,
@@ -96,21 +110,31 @@ function ChatStub() {
   );
 }
 
+/** Anywhere else in the Duo: where it went. */
+function Elsewhere() {
+  return <p>{`At ${useLocation().pathname}`}</p>;
+}
+
 interface Opening {
   signals?: readonly SharedSignal[];
   /** The history entry's state, as Discover or Matches leave it. */
   state?: unknown;
   contentLoading?: boolean;
+  presence?: DuoPresence;
 }
 
-function open(duo: Duo, { signals = [], state = null, contentLoading = false }: Opening = {}) {
+function open(
+  duo: Duo,
+  { signals = [], state = null, contentLoading = false, presence = UNKNOWN_PRESENCE }: Opening = {},
+) {
   return render(
     <MemoryRouter initialEntries={["/matches", { pathname: `/duo/${duo.id}`, state }]} initialIndex={1}>
       <Routes>
         <Route path="/matches" element={<p>The Matches tab</p>} />
-        <Route element={<Outlet context={context(duo, signals, contentLoading)} />}>
+        <Route element={<Outlet context={context(duo, signals, contentLoading, presence)} />}>
           <Route path="/duo/:duoId" element={<DuoHome />} />
           <Route path="/duo/:duoId/chat" element={<ChatStub />} />
+          <Route path="/duo/:duoId/*" element={<Elsewhere />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -355,5 +379,106 @@ describe("the Duo home", () => {
       description: "Kavya will see you'll join another time.",
     });
     expect(openRoom).not.toHaveBeenCalled();
+  });
+});
+
+describe("inviting Kavya to listen or watch together", () => {
+  const mine = (over: Partial<DuoInvitation> = {}): DuoInvitation => ({
+    ...invitation,
+    id: "inv-2",
+    from: "me",
+    room: "music",
+    activity: null,
+    status: "sent",
+    ...over,
+  });
+  const inviteTo = (room: string) => screen.queryByRole("button", { name: `Invite Kavya to the ${room}` });
+
+  it("invites Kavya into the Music Room from its tile, and says so", async () => {
+    open(fresh());
+    const button = inviteTo("Music Room");
+    expect(button).toHaveTextContent("Invite Kavya");
+    fireEvent.click(button!);
+    expect(app.sendInvitation).toHaveBeenCalledWith("duo-1", "music", null);
+    await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: "Invited Kavya to the Music Room" }));
+  });
+
+  it("invites Kavya into the Movie Room the same way", async () => {
+    open(fresh());
+    fireEvent.click(inviteTo("Movie Room")!);
+    expect(app.sendInvitation).toHaveBeenCalledWith("duo-1", "movie", null);
+    await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: "Invited Kavya to the Movie Room" }));
+  });
+
+  it("sends one invitation for a double tap", () => {
+    app.sendInvitation.mockImplementation(() => new Promise<undefined>(() => undefined));
+    open(fresh());
+    fireEvent.click(inviteTo("Music Room")!);
+    fireEvent.click(inviteTo("Music Room")!);
+    expect(app.sendInvitation).toHaveBeenCalledOnce();
+  });
+
+  it("says so when Kavya has already invited you there", async () => {
+    app.sendInvitation.mockImplementation(async () => {
+      throw new ApiError({ kind: "http", status: 409, code: "invitation_waiting", title: "They invited you first." });
+    });
+    open(fresh());
+    fireEvent.click(inviteTo("Music Room")!);
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith({ title: "Kavya already invited you there", description: undefined }),
+    );
+  });
+
+  it("shows yours as Invited while it waits, and how it's going up top", () => {
+    const { unmount } = open({ ...fresh(), invitations: [mine()] });
+    expect(inviteTo("Music Room")).not.toBeInTheDocument();
+    expect(screen.getByText("Invited")).toBeInTheDocument();
+    expect(screen.getByText("Invitation to the Music Room sent")).toBeInTheDocument();
+    // Still free to ask them to a film.
+    expect(inviteTo("Movie Room")).toBeInTheDocument();
+    unmount();
+
+    open({ ...fresh(), invitations: [mine({ status: "pending" })] });
+    expect(screen.getByText("Invited")).toBeInTheDocument();
+    expect(screen.getByText("Waiting for Kavya…")).toBeInTheDocument();
+  });
+
+  it("offers it again once Kavya said not now, or it ran out, and says which", () => {
+    const { unmount } = open({
+      ...fresh(),
+      invitations: [mine({ status: "declined", respondedAt: NOW - 60_000 })],
+    });
+    expect(inviteTo("Music Room")).toBeInTheDocument();
+    expect(screen.getByText("Kavya can't right now. Maybe later.")).toBeInTheDocument();
+    unmount();
+
+    open({ ...fresh(), invitations: [mine({ status: "expired" })] });
+    expect(inviteTo("Music Room")).toBeInTheDocument();
+    expect(screen.getByText("Your invitation to the Music Room expired")).toBeInTheDocument();
+  });
+
+  it("offers no invitation into the room Kavya's in, and says she's there", () => {
+    open(fresh(), { presence: { state: "in_activity", room: "music", activity: null } });
+    expect(inviteTo("Music Room")).not.toBeInTheDocument();
+    expect(within(screen.getByRole("button", { name: /^Music/ })).getByText("Kavya's here now")).toBeInTheDocument();
+    expect(inviteTo("Movie Room")).toBeInTheDocument();
+  });
+
+  it("leaves Kavya's own invitation to Join, and Join takes you into the room", () => {
+    const hers: DuoInvitation = { ...invitation, room: "music", activity: null };
+    open({ ...fresh(), invitations: [hers] });
+    expect(inviteTo("Music Room")).not.toBeInTheDocument();
+    const move = screen.getByRole("group", { name: "Your move" });
+    expect(within(move).getByText("Kavya invited you to the Music Room.")).toBeInTheDocument();
+    fireEvent.click(within(move).getByRole("button", { name: "Join Kavya" }));
+    expect(app.respondToInvitation).toHaveBeenCalledWith("duo-1", "inv-1", true);
+    expect(openRoom).toHaveBeenCalledWith("music", null, duoRoomPath("duo-1", "music"));
+  });
+
+  it("goes into the room once Kavya has joined you there", () => {
+    open({ ...fresh(), invitations: [mine({ status: "accepted", respondedAt: NOW - 60_000 })] });
+    expect(screen.getByText("Kavya joined you in the Music Room")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Go" }));
+    expect(openRoom).toHaveBeenCalledWith("music", null, duoRoomPath("duo-1", "music"));
   });
 });

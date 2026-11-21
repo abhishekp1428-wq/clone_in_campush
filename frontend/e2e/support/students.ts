@@ -102,24 +102,3 @@ export async function blockByApi(page: Page, profileId: string): Promise<void> {
   expect(status).toBe(204);
 }
 
-/** Invites the other member of a Duo to a room (or a game in it) straight through the API. */
-export async function inviteByApi(
-  page: Page,
-  duoId: string,
-  room: string,
-  activity: string | null = null,
-): Promise<void> {
-  const status = await page.evaluate(
-    async ([id, body]) => {
-      const response = await fetch(`/v1/duos/${encodeURIComponent(id)}/invitations`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
-        body: JSON.stringify(body),
-      });
-      return response.status;
-    },
-    [duoId, { room, activity }] as const,
-  );
-  expect(status, `invitation answered ${status}`).toBeLessThan(300);
-}

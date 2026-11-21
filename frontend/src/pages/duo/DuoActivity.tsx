@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from "framer-motion";
-import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from "react";
+import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { duoChatPath, duoPath } from "@/app/routes";
 import { ActivityShell } from "@/components/duo/activities/ActivityShell";
@@ -8,15 +8,13 @@ import type { ActivityScreenProps } from "@/components/duo/activities/types";
 import { useDuoContext } from "@/components/duo/duoContext";
 import { GameCover } from "@/components/duo/games/GameCover";
 import { GameLoading, GameShell } from "@/components/duo/games/GameShell";
-import { useToast } from "@/components/ui/use-toast";
 import { ACTIVITIES, isActivityKind } from "@/config/activities";
 import { CAN_GO_BACK, useBackNavigation } from "@/hooks/useBackNavigation";
 import { useRoomPresence } from "@/hooks/useRoomPresence";
+import { useSendInvitation } from "@/hooks/useSendInvitation";
 import { isGame, openRun } from "@/lib/games/catalogue";
 import { GAME_IN } from "@/lib/motion";
 import { isRecord } from "@/lib/parse";
-import { describeError, isApiError } from "@/services/api";
-import { useApp } from "@/state/useApp";
 import type { ActivityKind, Duo } from "@/types";
 import { RoomLoading } from "./DuoRoom";
 
@@ -88,8 +86,6 @@ export default function DuoActivity() {
 
 function ActivityPage({ activity }: { activity: string | undefined }) {
   const { duo, profile, viewer, partner, me, presence, contentLoading } = useDuoContext();
-  const { sendInvitation } = useApp();
-  const { toast } = useToast();
   const reduce = useReducedMotion();
   const navigate = useNavigate();
   const location = useLocation();
@@ -110,7 +106,7 @@ function ActivityPage({ activity }: { activity: string | undefined }) {
   if (chosen === null && auto !== null) setChosen(auto);
   const stage = chosen ?? auto;
   const [playedFromCover, setPlayedFromCover] = useState(false);
-  const inviting = useRef(false);
+  const invite = useSendInvitation(duo.id, partner.name);
 
   const state = isRecord(location.state) ? location.state : {};
   // The conversation replaces the activity in history, so "back" from it returns
@@ -152,24 +148,6 @@ function ActivityPage({ activity }: { activity: string | undefined }) {
   if (stage === null) return arriving;
 
   if (stage.name === "cover") {
-    const invite = () => {
-      if (inviting.current) return;
-      inviting.current = true;
-      sendInvitation(duo.id, info.room, kind)
-        .then(
-          () => toast({ title: `Invited ${partner.name} to ${info.title}` }),
-          (error: unknown) => {
-            const waiting = isApiError(error) && error.code === "invitation_waiting";
-            toast({
-              title: waiting ? `${partner.name} already invited you there` : "Couldn't send that invitation",
-              description: waiting ? undefined : describeError(error),
-            });
-          },
-        )
-        .finally(() => {
-          inviting.current = false;
-        });
-    };
     return (
       <GameCover
         kind={kind}
@@ -180,7 +158,7 @@ function ActivityPage({ activity }: { activity: string | undefined }) {
           setPlayedFromCover(true);
           setChosen(PLAY);
         }}
-        onInvite={invite}
+        onInvite={() => invite(info.room, kind)}
         onClose={back}
         closeLabel={state.canGoBack === true && state.from === "games" ? "Back to games" : "Back to your Duo"}
       />

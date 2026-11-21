@@ -20,6 +20,7 @@ import { ACTIVITIES } from "@/config/activities";
 import { CAN_GO_BACK, useBackNavigation } from "@/hooks/useBackNavigation";
 import { useOverlayParam } from "@/hooks/useOverlayParam";
 import { useScrolledPast } from "@/hooks/useScrolledPast";
+import { useSendInvitation } from "@/hooks/useSendInvitation";
 import { hangoutOverlap, planHighlights } from "@/lib/activities";
 import { latestSentInvitation, sentInvitationLine, yourMoves, type YourMove as Move } from "@/lib/duo";
 import { hangoutOpen, tonightsGame } from "@/lib/duoRecommendations";
@@ -57,6 +58,7 @@ export default function DuoHome() {
   const [moment, setMoment] = useState<SharedMoment | null>(null);
   const [view, openView, closeView] = useOverlayParam("view");
   const back = useBackNavigation(ROUTES.matches);
+  const invite = useSendInvitation(duo.id, partner.name);
   const [topSentinel, scrolled] = useScrolledPast<HTMLDivElement>();
 
   // The Match Moment hands over with `fromMatch` in this history entry. It's read
@@ -218,7 +220,10 @@ export default function DuoHome() {
               open={warmedUp}
               plan={plan}
               partnerName={partner.name}
+              presence={presence}
+              now={clock}
               onOpen={(room, from) => openPlace(room, null, from)}
+              onInvite={(room) => invite(room, null)}
             />
             <TalkSection
               duo={duo}

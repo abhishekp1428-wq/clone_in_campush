@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
+import { ROOMS } from "@/config/rooms";
+import { roomInvite, type RoomInvite } from "@/lib/duo";
 import { movieById } from "@/lib/media";
-import type { Duo, DuoRoomId } from "@/types";
+import { cn } from "@/lib/utils";
+import type { Duo, DuoPresence, DuoRoomId } from "@/types";
 import { SectionHead } from "./SectionHead";
 
 /** A record's grooves, from the label out: tokens only, so it sits on the board as the board does. */
@@ -28,6 +31,9 @@ function movieLine(duo: Duo): string {
   return (duo.movie.movieId && movieById(duo.movie.movieId)?.title) || "Choose together";
 }
 
+/** The rooms you can listen or watch in together, and so invite them into. */
+type SharedRoom = "music" | "movie";
+
 interface HangOutProps {
   duo: Duo;
   /** Plan a hangout opens once the two of you have done something together. */
@@ -35,16 +41,35 @@ interface HangOutProps {
   /** The plan you saved, in a few words, if there is one. */
   plan: string | null;
   partnerName: string;
+  /** Where they are: in a room already, there's nobody to invite. */
+  presence: DuoPresence;
+  now: number;
   onOpen: (room: DuoRoomId, from: HTMLElement | null) => void;
+  onInvite: (room: SharedRoom) => void;
 }
 
-/** Hang out: music, a film, and a plan, each drawn as the thing it is. */
-export function HangOut({ duo, open, plan, partnerName, onOpen }: HangOutProps) {
+/**
+ * Hang out: music, a film, and a plan, each drawn as the thing it is. Music and
+ * Movie offer to invite them in, unless they're in there already.
+ */
+export function HangOut({ duo, open, plan, partnerName, presence, now, onOpen, onInvite }: HangOutProps) {
+  const music = roomInvite(duo, "music", presence, now);
+  const movie = roomInvite(duo, "movie", presence, now);
+  const here = `${partnerName}'s here now`;
+  const invite = (room: SharedRoom, state: RoomInvite) => (
+    <Invite room={room} state={state} partnerName={partnerName} onInvite={onInvite} />
+  );
   return (
     <section>
       <SectionHead title="Hang out" />
       <div className="mx-4 grid grid-cols-3 gap-3">
-        <Thing title="Music" line={musicLine(duo)} onOpen={(from) => onOpen("music", from)}>
+        <Thing
+          title="Music"
+          line={music === "here" ? here : musicLine(duo)}
+          live={music === "here"}
+          onOpen={(from) => onOpen("music", from)}
+          invite={invite("music", music)}
+        >
           {/* On a narrow phone the record slides further into its sleeve rather than into Movie. */}
           <span
             className="absolute left-[min(34px,calc(100%-64px))] top-3 z-[1] block h-16 w-16 rounded-full soft-shadow"
@@ -57,7 +82,13 @@ export function HangOut({ duo, open, plan, partnerName, onOpen }: HangOutProps) 
           </span>
         </Thing>
 
-        <Thing title="Movie" line={movieLine(duo)} onOpen={(from) => onOpen("movie", from)}>
+        <Thing
+          title="Movie"
+          line={movie === "here" ? here : movieLine(duo)}
+          live={movie === "here"}
+          onOpen={(from) => onOpen("movie", from)}
+          invite={invite("movie", movie)}
+        >
           <span className="stub absolute left-0 top-3.5 flex h-[66px] w-full -rotate-3 flex-col items-center justify-center bg-paper text-ink [--notch-y:50%]">
             <span className="whitespace-nowrap font-shout text-[1.19rem] leading-none">ADMIT 2</span>
             <span className="mt-1.5 whitespace-nowrap border-t-[1.5px] border-dashed border-border pt-[3px] text-[0.75rem] font-semibold text-muted-foreground">
@@ -93,16 +124,54 @@ export function HangOut({ duo, open, plan, partnerName, onOpen }: HangOutProps) 
   );
 }
 
-/** One thing to do together: a drawing, its name, and how it stands. Closed things aren't buttons. */
+/**
+ * Under a room: "Invite Kavya", or that your invitation is out. Nothing when
+ * they're already in there, or have invited you there (Your move has Join).
+ */
+function Invite({
+  room,
+  state,
+  partnerName,
+  onInvite,
+}: {
+  room: SharedRoom;
+  state: RoomInvite;
+  partnerName: string;
+  onInvite: (room: SharedRoom) => void;
+}) {
+  const line = "flex min-h-11 items-center text-left text-[0.8125rem] leading-[1.25] [overflow-wrap:anywhere]";
+  if (state === "sent") return <p className={cn(line, "font-semibold text-muted-foreground")}>Invited</p>;
+  if (state !== "open") return null;
+  return (
+    <button
+      type="button"
+      onClick={() => onInvite(room)}
+      aria-label={`Invite ${partnerName} to the ${ROOMS[room].title}`}
+      className={cn(line, "font-bold text-primary-ink")}
+    >
+      Invite {partnerName}
+    </button>
+  );
+}
+
+/**
+ * One thing to do together: a drawing, its name, and how it stands (in mor
+ * while they're in it). Closed things aren't buttons. Under it, maybe a way to
+ * invite them.
+ */
 function Thing({
   title,
   line,
+  live = false,
   onOpen,
+  invite,
   children,
 }: {
   title: string;
   line: string;
+  live?: boolean;
   onOpen: ((from: HTMLElement) => void) | null;
+  invite?: ReactNode;
   children: ReactNode;
 }) {
   const body = (
@@ -111,18 +180,22 @@ function Thing({
         {children}
       </span>
       <span className="mt-[9px] block font-title text-[0.906rem] leading-[1.2]">{title}</span>
-      <span className="block text-[0.8125rem] leading-[1.3] text-muted-foreground">{line}</span>
+      <span className={cn("block text-[0.8125rem] leading-[1.3]", live ? "font-semibold text-success" : "text-muted-foreground")}>
+        {line}
+      </span>
     </>
   );
-  // Top-aligned: a button stretched by the grid would centre its contents and drop the label.
-  if (!onOpen) return <div className="min-w-0 self-start">{body}</div>;
+  // Top-aligned: a cell stretched by the grid would centre its contents and drop the label.
   return (
-    <button
-      type="button"
-      onClick={(event) => onOpen(event.currentTarget)}
-      className="block min-w-0 self-start text-left"
-    >
-      {body}
-    </button>
+    <div className="min-w-0 self-start">
+      {onOpen ? (
+        <button type="button" onClick={(event) => onOpen(event.currentTarget)} className="block w-full min-w-0 text-left">
+          {body}
+        </button>
+      ) : (
+        body
+      )}
+      {invite}
+    </div>
   );
 }

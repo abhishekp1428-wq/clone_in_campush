@@ -88,6 +88,26 @@ export function sentInvitationLine(
   }
 }
 
+/**
+ * Whether a room's tile on the Duo home offers to invite them in:
+ * - `here`: they're in it now (open it and you're together);
+ * - `theirs`: they've invited you there, waiting on your answer (Your move has Join);
+ * - `sent`: yours is out, not yet answered or run out;
+ * - `open`: invite them.
+ */
+export type RoomInvite = "here" | "theirs" | "sent" | "open";
+
+export function roomInvite(duo: Duo, room: DuoRoomId, presence: DuoPresence, now: number): RoomInvite {
+  if (presence.state === "in_activity" && presence.room === room && !presence.reconnecting) return "here";
+  const waiting = (invitation: DuoInvitation) =>
+    invitation.room === room &&
+    (invitation.status === "sent" || invitation.status === "pending") &&
+    invitation.expiresAt > now;
+  if (duo.invitations.some((invitation) => invitation.from === "them" && waiting(invitation))) return "theirs";
+  if (duo.invitations.some((invitation) => invitation.from === "me" && waiting(invitation))) return "sent";
+  return "open";
+}
+
 export function duoAttention(duo: Duo): DuoAttention {
   const seen = duo.lastSeenAt;
   const active = duo.status === "active";

@@ -4,11 +4,12 @@ import type {
   Duo,
   DuoActivityRun,
   DuoInvitation,
+  DuoPresence,
   DuoRoomId,
   OurQuestionsRun,
   StonePaperScissorsRun,
 } from "@/types";
-import { andYouSince, duoSummary, sentInvitationLine, yourMoves } from "./duo";
+import { andYouSince, duoSummary, roomInvite, sentInvitationLine, yourMoves } from "./duo";
 
 const NOW = 10 * 60_000;
 const base = { startedBy: "me", startedAt: 1, updatedAt: 1, completedAt: null, ended: false, version: 1, moment: null } as const;
@@ -156,6 +157,34 @@ describe("sentInvitationLine", () => {
     expect(sentInvitationLine(game({ status: "expired" }), "Kavya", NOW)?.text).toBe(
       "Your invitation to Book Cricket expired",
     );
+  });
+});
+
+describe("roomInvite", () => {
+  const away: DuoPresence = { state: "offline", room: null, activity: null };
+  const inMusic: DuoPresence = { state: "in_activity", room: "music", activity: null };
+  const mine = (over: Partial<DuoInvitation> = {}) => invite({ from: "me", room: "music", activity: null, status: "sent", ...over });
+  it("offers an invitation when they're not in the room and nothing is out", () => {
+    expect(roomInvite(duo(), "music", away, NOW)).toBe("open");
+    expect(roomInvite(duo(), "music", { state: "in_activity", room: "movie", activity: null }, NOW)).toBe("open");
+  });
+  it("offers none while they're in the room", () => {
+    expect(roomInvite(duo(), "music", inMusic, NOW)).toBe("here");
+    expect(roomInvite(duo(), "music", { ...inMusic, reconnecting: true }, NOW)).toBe("open");
+  });
+  it("says yours is out while it waits, seen or not", () => {
+    expect(roomInvite(duo([], [mine()]), "music", away, NOW)).toBe("sent");
+    expect(roomInvite(duo([], [mine({ status: "pending" })]), "music", away, NOW)).toBe("sent");
+    expect(roomInvite(duo([], [mine()]), "movie", away, NOW)).toBe("open");
+  });
+  it("offers it again once yours is answered or has run out", () => {
+    for (const status of ["accepted", "declined", "expired"] as const) {
+      expect(roomInvite(duo([], [mine({ status })]), "music", away, NOW)).toBe("open");
+    }
+    expect(roomInvite(duo([], [mine({ expiresAt: NOW - 1 })]), "music", away, NOW)).toBe("open");
+  });
+  it("leaves it to Join when they've invited you there", () => {
+    expect(roomInvite(duo([], [invite({ room: "music", activity: null })]), "music", away, NOW)).toBe("theirs");
   });
 });
 
