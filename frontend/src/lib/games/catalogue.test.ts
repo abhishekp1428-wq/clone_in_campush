@@ -43,7 +43,7 @@ describe("gameCatalogue", () => {
 function sps(over: Partial<StonePaperScissorsRun>): StonePaperScissorsRun {
   return {
     id: "r", kind: "stone_paper_scissors", status: "inProgress", startedBy: "me", startedAt: 1, updatedAt: 1,
-    completedAt: null, version: 1, moment: null, rounds: [], score: { mine: 0, theirs: 0 }, sealed: null,
+    completedAt: null, ended: false, version: 1, moment: null, rounds: [], score: { mine: 0, theirs: 0 }, sealed: null,
     partnerThrew: false, winner: null, ...over,
   };
 }
@@ -78,7 +78,7 @@ describe("gameState", () => {
   it("is your turn in Book Cricket only when you are batting", () => {
     const cricket = (batting: BookCricketRun["batting"]): BookCricketRun => ({
       id: "c", kind: "book_cricket", status: "inProgress", startedBy: "me", startedAt: 1, updatedAt: 1,
-      completedAt: null, version: 1, moment: null, batting, innings: [], target: null, winner: null,
+      completedAt: null, ended: false, version: 1, moment: null, batting, innings: [], target: null, winner: null,
     });
     expect(gameState(duo({ runs: [cricket("me")] }), "book_cricket", "Kavya").label).toBe("Your turn");
     expect(gameState(duo({ runs: [cricket("them")] }), "book_cricket", "Kavya").label).toBe("3 min");
@@ -86,7 +86,7 @@ describe("gameState", () => {
   it("is your turn in Two Truths only when they wrote the statements", () => {
     const truths = (author: TwoTruthsRun["author"]): TwoTruthsRun => ({
       id: "t", kind: "two_truths", status: "inProgress", startedBy: author, startedAt: 1, updatedAt: 1,
-      completedAt: null, version: 1, moment: null, author, statements: null, lieIndex: null, guess: null,
+      completedAt: null, ended: false, version: 1, moment: null, author, statements: null, lieIndex: null, guess: null,
     });
     expect(gameState(duo({ runs: [truths("them")] }), "two_truths", "Kavya").label).toBe("Your turn");
     expect(gameState(duo({ runs: [truths("me")] }), "two_truths", "Kavya").label).toBe("1 min");

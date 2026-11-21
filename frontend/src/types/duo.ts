@@ -133,6 +133,11 @@ interface RunBase {
   startedAt: number;
   updatedAt: number;
   completedAt: number | null;
+  /**
+   * Completed without being played out: either of you chose End game, or it sat two
+   * weeks untouched. It has no result and no moment, and doesn't count as played.
+   */
+  ended: boolean;
   /** The server's version: of two copies of a run, the higher is newer. */
   version: number;
   /** The moment it left in the Duo, once done (worded from the run). */

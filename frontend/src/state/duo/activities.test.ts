@@ -6,6 +6,7 @@ import type {
   MoviePickRun,
   NameGameRun,
   NameRound,
+  NeverHaveIEverRun,
   OurQuestionsRun,
   SongSwapRun,
   StonePaperScissorsRun,
@@ -13,7 +14,7 @@ import type {
 } from "@/types";
 import { parseAppState, saveAppState } from "../persistence";
 import { initialSocialState } from "../social";
-import { currentRun, withServerRun, withServerRuns } from "./activities";
+import { currentRun, starterFor, withServerRun, withServerRuns } from "./activities";
 import { newDuo } from "./model";
 
 const T0 = Date.parse("2026-09-28T10:00:00Z");
@@ -24,6 +25,7 @@ const base = {
   startedAt: T0,
   updatedAt: T0,
   completedAt: null,
+  ended: false,
   moment: null,
 };
 
@@ -54,6 +56,27 @@ const revealed = (overrides: Partial<OurQuestionsRun> = {}) =>
   });
 
 describe("server runs in a Duo", () => {
+  it("suggests no opener for a game that was ended, even with a round to talk about", () => {
+    const never = (over: Partial<NeverHaveIEverRun> = {}): NeverHaveIEverRun => ({
+      ...base,
+      id: "run-nhie",
+      kind: "never_have_i_ever",
+      status: "inProgress",
+      version: 2,
+      questionIds: ["nhie-bunked-lab-film", "nhie-library-nap"],
+      rounds: [{ questionId: "nhie-bunked-lab-film", mine: true, theirs: true }],
+      sealed: [],
+      partnerAnswered: [],
+      ...over,
+    });
+    const ended = never({ status: "completed", ended: true, version: 3, completedAt: T0 + 1000, updatedAt: T0 + 1000 });
+    expect(starterFor(ended, "Aarushi")).toBeNull();
+    // Seen ending live, it leaves no opener in the chat.
+    expect(withServerRun(withServerRun(duo(), never(), "Aarushi"), ended, "Aarushi").starter).toBeNull();
+    // Played out, the same rounds would have suggested one.
+    expect(starterFor({ ...ended, ended: false }, "Aarushi")).not.toBeNull();
+  });
+
   it("keeps the newest version of a run and ignores an older copy", () => {
     const next = withServerRun(withServerRun(duo(), revealed(), "Aarushi"), written(), "Aarushi");
     expect(next.runs).toHaveLength(1);

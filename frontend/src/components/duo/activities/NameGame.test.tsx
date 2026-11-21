@@ -40,6 +40,7 @@ function npat(over: Partial<NameGameRun> = {}): NameGameRun {
     startedAt: 1,
     updatedAt: 1,
     completedAt: null,
+    ended: false,
     version: 1,
     moment: null,
     rounds: [],

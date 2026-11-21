@@ -7,7 +7,7 @@ import { ACTIVITIES } from "@/config/activities";
 import { EASE_OUT_QUINT, SPRING } from "@/lib/motion";
 import type { ActivityAnswer, LikelyRound, NeverRound, Participant } from "@/types";
 import { RevealCountdown } from "./ActivityShell";
-import { PEN_MINE, Problem } from "./gameParts";
+import { GAME_ENDED, GameFinish, PEN_MINE, Problem } from "./gameParts";
 import { scaledRing, useSize } from "./inkRing";
 import type { ActivityScreenProps } from "./types";
 import { useRun } from "./useRun";
@@ -78,8 +78,9 @@ export function SealedRoundsGame({
   const [awaiting, setAwaiting] = useState<string | null>(null);
   const [shown, setShown] = useState<string | null>(null);
 
-  // Coming back to an answer that's still waiting: it waits on screen.
-  const sealed: readonly { questionId: string; mine: SealedPick }[] = run?.sealed ?? [];
+  // Coming back to an answer that's still waiting: it waits on screen (never on a finished game).
+  const sealed: readonly { questionId: string; mine: SealedPick }[] =
+    run && run.status !== "completed" ? run.sealed : [];
   const sealedId = sealed[0]?.questionId ?? null;
   const waitingOn = awaiting ?? (shown ? null : sealedId);
   useEffect(() => {
@@ -119,6 +120,29 @@ export function SealedRoundsGame({
       ) : (
         <GameLoading label="Opening the game…" />
       ),
+    );
+  }
+
+  // Ended (by either of you, or after two weeks quiet): whatever was on screen, it says
+  // so and offers the way on. Nothing is left to end, so there's no menu.
+  if (run.ended) {
+    return shell(
+      <div className="flex flex-1 flex-col">
+        <p className="sr-only" aria-live="polite">
+          {GAME_ENDED}
+        </p>
+        <GameFinish
+          kind={kind}
+          winner={null}
+          score={{ mine: 0, theirs: 0 }}
+          at={run.completedAt ?? run.updatedAt}
+          partnerName={partner.name}
+          error={error}
+          reduce={reduce === true}
+          onAgain={restart}
+          onDone={onClose}
+        />
+      </div>,
     );
   }
 

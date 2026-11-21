@@ -2117,6 +2117,8 @@ export interface components {
         BingoRunOut: {
             /** Completedat */
             completedAt: string | null;
+            /** Ended */
+            ended: boolean;
             /**
              * Id
              * Format: uuid
@@ -2486,6 +2488,8 @@ export interface components {
         ChoiceRunOut: {
             /** Completedat */
             completedAt: string | null;
+            /** Ended */
+            ended: boolean;
             /**
              * Id
              * Format: uuid
@@ -2604,6 +2608,8 @@ export interface components {
             batting: ("me" | "them") | null;
             /** Completedat */
             completedAt: string | null;
+            /** Ended */
+            ended: boolean;
             /**
              * Id
              * Format: uuid
@@ -3056,6 +3062,8 @@ export interface components {
         GuessMeRunOut: {
             /** Completedat */
             completedAt: string | null;
+            /** Ended */
+            ended: boolean;
             /**
              * Id
              * Format: uuid
@@ -3125,6 +3133,8 @@ export interface components {
         HangoutRunOut: {
             /** Completedat */
             completedAt: string | null;
+            /** Ended */
+            ended: boolean;
             /**
              * Id
              * Format: uuid
@@ -3460,6 +3470,8 @@ export interface components {
         LikelyRunOut: {
             /** Completedat */
             completedAt: string | null;
+            /** Ended */
+            ended: boolean;
             /**
              * Id
              * Format: uuid
@@ -3838,6 +3850,8 @@ export interface components {
             chosenId: string | null;
             /** Completedat */
             completedAt: string | null;
+            /** Ended */
+            ended: boolean;
             /**
              * Id
              * Format: uuid
@@ -3969,6 +3983,8 @@ export interface components {
         NameRunOut: {
             /** Completedat */
             completedAt: string | null;
+            /** Ended */
+            ended: boolean;
             /**
              * Id
              * Format: uuid
@@ -4041,6 +4057,8 @@ export interface components {
         NeverRunOut: {
             /** Completedat */
             completedAt: string | null;
+            /** Ended */
+            ended: boolean;
             /**
              * Id
              * Format: uuid
@@ -4960,6 +4978,8 @@ export interface components {
         SongSwapRunOut: {
             /** Completedat */
             completedAt: string | null;
+            /** Ended */
+            ended: boolean;
             /**
              * Id
              * Format: uuid
@@ -5023,6 +5043,8 @@ export interface components {
         SpsRunOut: {
             /** Completedat */
             completedAt: string | null;
+            /** Ended */
+            ended: boolean;
             /**
              * Id
              * Format: uuid
@@ -5253,6 +5275,8 @@ export interface components {
             author: "me" | "them";
             /** Completedat */
             completedAt: string | null;
+            /** Ended */
+            ended: boolean;
             /** Guess */
             guess: number | null;
             /**
@@ -5409,6 +5433,8 @@ export interface components {
         WrittenRunOut: {
             /** Completedat */
             completedAt: string | null;
+            /** Ended */
+            ended: boolean;
             /**
              * Id
              * Format: uuid

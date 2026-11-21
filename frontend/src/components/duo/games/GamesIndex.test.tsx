@@ -51,6 +51,7 @@ function sps(over: Partial<StonePaperScissorsRun> = {}): StonePaperScissorsRun {
     startedAt: NOW - 60_000,
     updatedAt: NOW - 30_000,
     completedAt: null,
+    ended: false,
     version: 2,
     moment: null,
     rounds: [],

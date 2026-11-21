@@ -93,8 +93,9 @@ export function momentText(duo: Duo, run: DuoActivityRun, partnerName: string): 
   }
 }
 
-/** The opener a finished run suggests (never sent on its own). */
+/** The opener a finished run suggests (never sent on its own); an ended run, which you didn't play out, suggests none. */
 export function starterFor(run: DuoActivityRun, partnerName: string): ConversationStarter | null {
+  if (run.ended) return null;
   switch (run.kind) {
     case "this_or_that":
     case "would_you_rather":

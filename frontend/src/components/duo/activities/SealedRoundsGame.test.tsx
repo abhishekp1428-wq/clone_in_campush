@@ -31,6 +31,7 @@ const base = {
   startedAt: 1,
   updatedAt: 1,
   completedAt: null,
+  ended: false,
   version: 1,
   moment: null,
   partnerAnswered: [] as string[],
@@ -305,5 +306,67 @@ describe("Never Have I Ever", () => {
     expect(screen.getAllByText("Neither of you has.").length).toBeGreaterThan(0);
     expect(screen.queryByText("Which film is worth bunking a lab for?")).not.toBeInTheDocument();
     expect(within(screen.getByRole("radiogroup")).getAllByRole("radio")).toHaveLength(2);
+  });
+});
+
+describe("a game that was ended", () => {
+  const ENDED = "This game was ended. It won't count.";
+  const endedBy = <T extends WhoMoreLikelyRun | NeverHaveIEverRun>(run: T): T => ({
+    ...run,
+    status: "completed",
+    ended: true,
+    completedAt: 5,
+    updatedAt: 5,
+    version: 9,
+  });
+
+  /** Says it in the live region too, and offers Play again and Done, with no menu. */
+  function expectEndedScreen() {
+    const lines = screen.getAllByText(ENDED);
+    expect(lines.some((line) => line.getAttribute("aria-live") === "polite")).toBe(true);
+    expect(screen.queryByRole("button", { name: "Game menu" })).not.toBeInTheDocument();
+    expect(screen.queryByText("That's all of them.")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Lock/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Play again" }));
+    expect(restart).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  }
+
+  it("says so when Kavya ends it while your answer waits for hers", async () => {
+    handle.run = neverRun();
+    const { rerender } = render(<NeverGame {...props(true)} />);
+    fireEvent.click(screen.getByRole("radio", { name: "I have" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lock in" }));
+    await screen.findByRole("button", { name: "Locked in" });
+    // The server still lists your sealed answer on the ended run.
+    handle.run = endedBy(neverRun({ sealed: [{ questionId: "nhie-bunked-lab-film", mine: true }] }));
+    rerender(<NeverGame {...props(true)} />);
+    expect(screen.queryByText("Kavya is choosing…")).not.toBeInTheDocument();
+    expectEndedScreen();
+  });
+
+  it("says so when it's opened with your answer still sealed", () => {
+    handle.run = endedBy(likelyRun({ sealed: [{ questionId: "wml-proxy-attendance", mine: "me" }] }));
+    render(<LikelyGame {...props()} />);
+    expectEndedScreen();
+  });
+
+  it("says so, not that it's all done, when nothing was answered", () => {
+    handle.run = endedBy(likelyRun());
+    render(<LikelyGame {...props()} />);
+    expectEndedScreen();
+  });
+
+  it("says so after some rounds were revealed", () => {
+    handle.run = endedBy(
+      neverRun({
+        questionIds: ["nhie-bunked-lab-film", "nhie-library-nap"],
+        rounds: [{ questionId: "nhie-bunked-lab-film", mine: true, theirs: true }],
+      }),
+    );
+    render(<NeverGame {...props()} />);
+    expectEndedScreen();
+    expect(screen.queryByText("Which film is worth bunking a lab for?")).not.toBeInTheDocument();
   });
 });

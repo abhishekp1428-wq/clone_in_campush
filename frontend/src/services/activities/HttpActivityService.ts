@@ -39,6 +39,7 @@ export function toRun(dto: RunDto): DuoActivityRun {
     startedAt: Date.parse(dto.startedAt),
     updatedAt: Date.parse(dto.updatedAt),
     completedAt: time(dto.completedAt),
+    ended: dto.ended,
     version: dto.version,
     moment: dto.moment ? { id: dto.moment.id, createdAt: Date.parse(dto.moment.createdAt) } : null,
   };

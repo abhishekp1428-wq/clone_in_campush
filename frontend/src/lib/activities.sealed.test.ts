@@ -8,6 +8,7 @@ const base = {
   startedAt: 1,
   updatedAt: 1,
   completedAt: 2,
+  ended: false,
   version: 3,
   moment: null,
   sealed: [],

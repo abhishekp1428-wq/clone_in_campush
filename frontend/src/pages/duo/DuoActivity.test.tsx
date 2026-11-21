@@ -76,6 +76,7 @@ const underWay: ThisOrThatRun = {
   startedAt: NOW - 60_000,
   updatedAt: NOW - 30_000,
   completedAt: null,
+  ended: false,
   version: 2,
   moment: null,
   questionIds: ["a", "b", "c", "d", "e"],
