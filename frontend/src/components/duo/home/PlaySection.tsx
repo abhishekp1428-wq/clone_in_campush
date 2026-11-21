@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { type Ref, useRef } from "react";
 import { ACTIVITIES } from "@/config/activities";
 import { gameState, PLAYS } from "@/lib/games/catalogue";
 import { lastResultLine, playedLine } from "@/lib/games/results";
@@ -36,10 +36,22 @@ interface PlaySectionProps {
   fresh: boolean;
   onPlay: (kind: ActivityKind, from: HTMLElement | null) => void;
   onAllGames: (from: HTMLElement | null) => void;
+  /** The section's heading, to take focus when Your move above it goes. */
+  headingRef?: Ref<HTMLHeadingElement>;
 }
 
 /** Play: tonight's page, a rail of the next few, and the way to all of them. */
-export function PlaySection({ duo, partnerName, tonight, rail, total, fresh, onPlay, onAllGames }: PlaySectionProps) {
+export function PlaySection({
+  duo,
+  partnerName,
+  tonight,
+  rail,
+  total,
+  fresh,
+  onPlay,
+  onAllGames,
+  headingRef,
+}: PlaySectionProps) {
   const playRef = useRef<HTMLButtonElement>(null);
   const allRef = useRef<HTMLButtonElement>(null);
   const info = ACTIVITIES[tonight.kind];
@@ -48,6 +60,7 @@ export function PlaySection({ duo, partnerName, tonight, rail, total, fresh, onP
     <section>
       <SectionHead
         title={fresh ? "Start with a game" : "Play"}
+        headingRef={headingRef}
         action={
           fresh ? undefined : (
             <button

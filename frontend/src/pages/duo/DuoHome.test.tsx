@@ -16,6 +16,7 @@ import type {
   ProfileId,
   SharedMoment,
   SongSwapRun,
+  StonePaperScissorsRun,
 } from "@/types";
 import DuoHome from "./DuoHome";
 
@@ -516,5 +517,67 @@ describe("Do it again, from a kept stub", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Music Room/ }));
     fireEvent.click(screen.getByRole("button", { name: /Do it again/ }));
     expect(openRoom).toHaveBeenCalledWith("music", null, duoRoomPath("duo-1", "music"));
+  });
+});
+
+describe("Not now, from the keyboard", () => {
+  /** The home, re-rendered as the Duo changes (the answer landing), in one router. */
+  function home(duo: Duo) {
+    return (
+      <MemoryRouter initialEntries={[`/duo/${duo.id}`]}>
+        <Routes>
+          <Route element={<Outlet context={context(duo, [], false, UNKNOWN_PRESENCE)} />}>
+            <Route path="/duo/:duoId" element={<DuoHome />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+  }
+  const declined: DuoInvitation = { ...invitation, status: "declined", respondedAt: NOW };
+  const sps: StonePaperScissorsRun = {
+    id: "sps-1",
+    kind: "stone_paper_scissors",
+    status: "inProgress",
+    startedBy: "them",
+    startedAt: NOW - 60_000,
+    updatedAt: NOW - 30_000,
+    completedAt: null,
+    ended: false,
+    version: 2,
+    moment: null,
+    rounds: [],
+    score: { mine: 0, theirs: 0 },
+    sealed: null,
+    partnerThrew: true,
+    winner: null,
+  };
+
+  it("moves focus to what's waiting next once the invitation goes", () => {
+    const view = render(home({ ...fresh(), invitations: [invitation], runs: [sps] }));
+    const notNow = screen.getByRole("button", { name: "Not now" });
+    notNow.focus();
+    fireEvent.click(notNow);
+    view.rerender(home({ ...fresh(), invitations: [declined], runs: [sps] }));
+    const move = screen.getByRole("group", { name: "Your move" });
+    expect(within(move).getByRole("button", { name: "Play" })).toHaveFocus();
+  });
+
+  it("moves focus to the next section once nothing is left waiting", () => {
+    const view = render(home({ ...fresh(), invitations: [invitation] }));
+    const notNow = screen.getByRole("button", { name: "Not now" });
+    notNow.focus();
+    fireEvent.click(notNow);
+    view.rerender(home({ ...fresh(), invitations: [declined] }));
+    expect(screen.queryByRole("group", { name: "Your move" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Start with a game" })).toHaveFocus();
+  });
+
+  it("leaves focus alone if it has moved on meanwhile", () => {
+    const view = render(home({ ...fresh(), invitations: [invitation] }));
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    const write = screen.getByRole("button", { name: "Write to Kavya…" });
+    write.focus();
+    view.rerender(home({ ...fresh(), invitations: [declined] }));
+    expect(write).toHaveFocus();
   });
 });

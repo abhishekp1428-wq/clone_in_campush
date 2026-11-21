@@ -1,4 +1,4 @@
-import { useId, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import { ACTIVITIES } from "@/config/activities";
 import { ROOMS } from "@/config/rooms";
 import type { YourMove as Move } from "@/lib/duo";
@@ -62,14 +62,35 @@ interface YourMoveProps {
   onOpen: (move: Move, from: HTMLElement | null) => void;
   /** Into the room they joined you in. */
   onGo: () => void;
+  /** Not now left nothing here to hold focus: the page puts it somewhere next. */
+  onFocusAway?: () => void;
 }
 
 /**
  * What's waiting for you, only when something is: the most pressing as a note
  * on paper, up to two more as lines. Your own invitation's progress is a line too.
  */
-export function YourMove({ moves, sent, partner, onJoin, onNotNow, onOpen, onGo }: YourMoveProps) {
+export function YourMove({ moves, sent, partner, onJoin, onNotNow, onOpen, onGo, onFocusAway }: YourMoveProps) {
   const [first, ...rest] = moves;
+  const root = useRef<HTMLDivElement>(null);
+  // Not now takes the note away, and the pressed button with it, once the
+  // answer lands. Focus goes on to what's next here (or, with nothing left,
+  // where the page says), not to the top of the page; never if it's moved on.
+  const left = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const from = left.current;
+    if (!from || from.isConnected) return;
+    left.current = null;
+    const focused = document.activeElement;
+    if (focused !== null && focused !== document.body) return;
+    const next = root.current?.querySelector<HTMLElement>("button");
+    if (next) next.focus();
+    else onFocusAway?.();
+  });
+  const notNow = (move: Move, button: HTMLElement) => {
+    left.current = button;
+    onNotNow(move);
+  };
   const lines = (rest.length > 0 || sent) && (
     <ul role="list" className="mx-5 mt-3">
       {rest.map((move) => (
@@ -89,10 +110,10 @@ export function YourMove({ moves, sent, partner, onJoin, onNotNow, onOpen, onGo 
       )}
     </ul>
   );
-  if (!first) return lines || null;
+  if (!first && !lines) return null;
   return (
-    <div role="group" aria-label="Your move">
-      <Note move={first} partner={partner} onJoin={onJoin} onNotNow={onNotNow} onOpen={onOpen} />
+    <div ref={root} {...(first ? { role: "group", "aria-label": "Your move" } : {})}>
+      {first && <Note move={first} partner={partner} onJoin={onJoin} onNotNow={notNow} onOpen={onOpen} />}
       {lines}
     </div>
   );
@@ -108,7 +129,7 @@ function Note({
   move: Move;
   partner: DuoParticipant;
   onJoin: (move: Move) => void;
-  onNotNow: (move: Move) => void;
+  onNotNow: (move: Move, button: HTMLElement) => void;
   onOpen: (move: Move, from: HTMLElement | null) => void;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
@@ -132,7 +153,7 @@ function Note({
             </button>
             <button
               type="button"
-              onClick={() => onNotNow(move)}
+              onClick={(event) => onNotNow(move, event.currentTarget)}
               className={cn(pill, "text-ink ring-[1.5px] ring-inset ring-border")}
             >
               Not now

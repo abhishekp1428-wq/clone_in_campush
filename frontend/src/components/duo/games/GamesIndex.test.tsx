@@ -290,6 +290,18 @@ describe("the chit bowl", () => {
     expect(kinds).toContain(picked);
   });
 
+  it("keeps focus on Another as it draws a new chit, for a keyboard or switch", () => {
+    render(<ChitBowl kinds={kinds} onPick={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Pick a chit at random" }));
+    const first = screen.getByRole("button", { name: "Another" });
+    first.focus();
+    fireEvent.click(first);
+    const next = screen.getByRole("button", { name: "Another" });
+    // A new chit, with a new Another on it: the old one went with its chit.
+    expect(first).not.toBeInTheDocument();
+    expect(next).toHaveFocus();
+  });
+
   it("offers no Another when there's only one game in the bowl", () => {
     render(<ChitBowl kinds={["book_cricket"]} onPick={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Pick a chit at random" }));

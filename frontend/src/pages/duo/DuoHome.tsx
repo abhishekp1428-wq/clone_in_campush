@@ -1,5 +1,5 @@
 import { useReducedMotion } from "framer-motion";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { duoActivityPath, duoChatPath, duoMomentsPath, duoRoomPath, ROUTES } from "@/app/routes";
 import { ProfileDetail } from "@/components/discovery/ProfileDetail";
@@ -65,6 +65,7 @@ export default function DuoHome() {
   const [view, openView, closeView] = useOverlayParam("view");
   const back = useBackNavigation(ROUTES.matches);
   const invite = useSendInvitation(duo.id, partner.name);
+  const playHead = useRef<HTMLHeadingElement>(null);
   const [topSentinel, scrolled] = useScrolledPast<HTMLDivElement>();
 
   // The Match Moment hands over with `fromMatch` in this history entry. It's read
@@ -210,6 +211,7 @@ export default function DuoHome() {
               onNotNow={notNow}
               onOpen={(move, from) => openPlace(move.room, move.activity, from)}
               onGo={() => sentTo && openPlace(sentTo.room, sentTo.activity, null)}
+              onFocusAway={() => playHead.current?.focus()}
             />
             <PlaySection
               duo={duo}
@@ -220,6 +222,7 @@ export default function DuoHome() {
               fresh={fresh}
               onPlay={openGame}
               onAllGames={(from) => openRoom("games", from, duoRoomPath(duo.id, "games"))}
+              headingRef={playHead}
             />
             <HangOut
               duo={duo}
