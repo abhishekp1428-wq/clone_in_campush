@@ -193,6 +193,18 @@ describe("server runs in a Duo", () => {
     expect(next.starter).toBeNull();
   });
 
+  it("words nothing while the other person's name isn't known, then words it once it is", () => {
+    const opened = withServerRun(duo(), written(), null);
+    const finished = withServerRun(opened, revealed(), null);
+    // Kept, but no "them took it": the words wait for the name, and so does no-one's starter.
+    expect(finished.runs.map((run) => run.status)).toEqual(["completed"]);
+    expect(finished.moments).toEqual([]);
+    expect(finished.starter).toBeNull();
+    const worded = withServerRuns(finished, finished.runs, "Aarushi");
+    expect(worded.moments).toEqual([expect.objectContaining({ id: "moment-server-1", runId: "run-oq" })]);
+    expect(worded.runs).toEqual(finished.runs);
+  });
+
   describe("a finished Name Place Animal Thing game", () => {
     const field = (mine: string, mineScore: number, theirs: string, theirsScore: number) => ({
       mine,

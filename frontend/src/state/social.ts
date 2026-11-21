@@ -442,7 +442,7 @@ export function withActivityRuns(
   state: SocialState,
   duoId: DuoId,
   runs: readonly DuoActivityRun[],
-  partnerName: string,
+  partnerName: string | null,
 ): SocialState {
   return updateDuo(state, duoId, (duo) =>
     duo.status === "active" ? withServerRuns(duo, runs, partnerName) : duo,
@@ -454,7 +454,7 @@ export function withSharedMoments(
   state: SocialState,
   duoId: DuoId,
   moments: readonly ServerMoment[],
-  partnerName: string,
+  partnerName: string | null,
 ): SocialState {
   return updateDuo(state, duoId, (duo) =>
     duo.status === "active" ? withServerMoments(duo, moments, partnerName) : duo,
@@ -466,7 +466,7 @@ export function withActivityRun(
   state: SocialState,
   duoId: DuoId,
   run: DuoActivityRun,
-  partnerName: string,
+  partnerName: string | null,
 ): SocialState {
   return updateDuo(state, duoId, (duo) =>
     duo.status === "active" ? withServerRun(duo, run, partnerName) : duo,

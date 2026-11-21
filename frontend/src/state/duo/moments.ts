@@ -25,7 +25,7 @@ function runIdOf(moment: ServerMoment): string | null {
   return kind === "run:" ? rest : null;
 }
 
-function worded(duo: Duo, moment: ServerMoment, partnerName: string): SharedMoment | null {
+function worded(duo: Duo, moment: ServerMoment, partnerName: string | null): SharedMoment | null {
   if (moment.kind === "song_loved") {
     const track = trackById(moment.sourceKey.replace(/^song:/, ""));
     if (!track) return null;
@@ -51,8 +51,9 @@ function worded(duo: Duo, moment: ServerMoment, partnerName: string): SharedMome
       detail: `${movie.title} · Movie Room`,
     };
   }
-  // An activity's moment: its words come from the run.
-  if (!isActivityKind(moment.kind)) return null;
+  // An activity's moment: its words come from the run, and often start with the
+  // other person's name; without it, it waits (withServerRun words it later).
+  if (!isActivityKind(moment.kind) || partnerName === null) return null;
   const runId = runIdOf(moment);
   const run = runId === null ? undefined : duo.runs.find((known) => known.id === runId);
   if (!run) return null;
@@ -79,7 +80,8 @@ function worded(duo: Duo, moment: ServerMoment, partnerName: string): SharedMome
 export function withServerMoments(
   duo: Duo,
   moments: readonly ServerMoment[],
-  partnerName: string,
+  /** Null while the other person's profile isn't known: their activity moments wait. */
+  partnerName: string | null,
 ): Duo {
   const fromServer = [...moments]
     .sort((a, b) => a.createdAt - b.createdAt)

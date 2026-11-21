@@ -1,9 +1,10 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GameRow } from "@/components/duo/games/GameRow";
 import { ACTIVITIES } from "@/config/activities";
 import { UNKNOWN_PRESENCE } from "@/lib/duo";
 import type * as Services from "@/services";
+import { profileCache } from "@/services";
 import { AppProvider } from "@/state/AppProvider";
 import { useApp } from "@/state/useApp";
 import { MITS, ownProfile, publicProfile } from "@/test/fixtures";
@@ -146,7 +147,7 @@ function stub() {
 
 /** The Games row for Stone Paper Scissors, and a throw sent the way the game sends it. */
 function GamesScreen() {
-  const { duos, answerActivity } = useApp();
+  const { duos, answerActivity, syncDuo } = useApp();
   const duo = duos.find((candidate) => candidate.id === DUO);
   if (!duo) return <p>No Duo yet</p>;
   return (
@@ -160,6 +161,14 @@ function GamesScreen() {
       >
         Throw
       </button>
+      <button type="button" onClick={() => void syncDuo(DUO)}>
+        Open the Duo
+      </button>
+      <ul aria-label="Moments">
+        {duo.moments.map((moment) => (
+          <li key={moment.id}>{moment.title}</li>
+        ))}
+      </ul>
     </>
   );
 }
@@ -242,5 +251,24 @@ describe("the games summary after a game finishes", () => {
     expect(screen.getByText(ACTIVITIES.stone_paper_scissors.tagline)).toBeInTheDocument();
     expect(snapshotReads(fetchMock)).toBe(0);
     warn.mockRestore();
+  });
+});
+
+describe("words that start with the other person's name", () => {
+  it("wait for their profile, rather than read \"them took it\"", async () => {
+    await openGames();
+    played = 1;
+    // A live finish before this session knows who the other person is.
+    profileCache.clear();
+    const lost = won({ score: { mine: 1, theirs: 3 }, winner: "them", moment: { id: "m-sps", kind: "stone_paper_scissors", createdAt: AT } });
+    act(() => live.send(event("activity:completed", lost)));
+    await screen.findByText(/^Played once/);
+    expect(within(screen.getByRole("list", { name: "Moments" })).queryAllByRole("listitem")).toHaveLength(0);
+    expect(screen.queryByText(/took it/)).not.toBeInTheDocument();
+
+    // The Duo's snapshot brings their profile: the moment is worded with their name.
+    fireEvent.click(screen.getByRole("button", { name: "Open the Duo" }));
+    expect(await screen.findByText("Kabir took it, 3–1")).toBeInTheDocument();
+    expect(screen.queryByText(/^them /)).not.toBeInTheDocument();
   });
 });

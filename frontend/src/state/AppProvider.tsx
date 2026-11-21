@@ -593,6 +593,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timer);
   }, [periodEnd]);
 
+  // Duos with a finished run whose words waited for the other person's name
+  // (their profile wasn't known when the run arrived).
+  const unworded = useRef(new Set<DuoId>());
+
+  /** Their profile is known now: words what waited for it, from the runs already here. */
+  const wordWaiting = useCallback((state: SocialState): SocialState => {
+    let next = state;
+    for (const duoId of [...unworded.current]) {
+      const duo = findDuo(next, duoId);
+      const name = duo ? profileCache.get(duo.profileId)?.name : undefined;
+      if (!duo || !name) continue;
+      unworded.current.delete(duoId);
+      next = withActivityRuns(next, duoId, duo.runs, name);
+    }
+    return next;
+  }, []);
+
   /**
    * The server's Duos are this device's: each has its Duo here (under the server's
    * id, with the student's seen and mute state), and Duos the server no longer has
@@ -622,8 +639,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         state = applyUnmatch(state, duo.id, now);
       }
     }
-    commit(state);
-  }, [commit]);
+    commit(wordWaiting(state));
+  }, [commit, wordWaiting]);
   useEffect(() => {
     if (profileLoaded) refreshMatches().catch(() => undefined);
   }, [profileLoaded, owner, refreshMatches]);
@@ -727,10 +744,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
           games: snapshot.games,
         });
         commit(
-          withSavedPlan(
-            withConversation(state, duoId, snapshot.conversation),
-            duoId,
-            snapshot.savedPlanRunId,
+          wordWaiting(
+            withSavedPlan(withConversation(state, duoId, snapshot.conversation), duoId, snapshot.savedPlanRunId),
           ),
         );
       } catch (error) {
@@ -740,7 +755,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         // Offline or a server problem: the Duo stays as this device has it.
       }
     },
-    [commit, refreshMatches],
+    [commit, refreshMatches, wordWaiting],
   );
 
   const markDuoSeen = useCallback(
@@ -1011,11 +1026,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // ---------------------------------------------------------- activities
 
-  /** The other person's first name, for the words of a moment or starter. */
-  const partnerNameOf = useCallback(
-    (duoId: DuoId) => duoProfile(socialRef.current, duoId)?.name ?? "them",
-    [],
-  );
+  /**
+   * The other person's first name, for the words of a moment or starter; null
+   * while their profile isn't known (a live event before the matches arrive).
+   * Those words start with the name, so they wait for it rather than read
+   * "them took it" (wordWaiting words them once it's here).
+   */
+  const partnerNameOf = useCallback((duoId: DuoId): string | null => {
+    const name = duoProfile(socialRef.current, duoId)?.name ?? null;
+    if (name === null) unworded.current.add(duoId);
+    return name;
+  }, []);
 
   // Duos whose games summary is being read again, and whether another game
   // finished while that read was on its way (it then reads once more).

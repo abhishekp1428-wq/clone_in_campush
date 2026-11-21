@@ -134,8 +134,13 @@ export function starterFor(run: DuoActivityRun, partnerName: string): Conversati
  * One run as the server showed it (a response, or a live event). An older copy
  * than the one kept is ignored. When the viewer sees a run finish, it leaves the
  * moment's words (keyed by the server's moment) and its starter.
+ *
+ * `partnerName` is null while the other person's profile isn't known yet: the
+ * run is kept, but nothing is worded, since the words start with their name
+ * ("Kavya took it, 3–1"). The moment is worded the next time the run is seen
+ * with the name (withServerRuns over the Duo's own runs does that at once).
  */
-export function withServerRun(duo: Duo, run: DuoActivityRun, partnerName: string): Duo {
+export function withServerRun(duo: Duo, run: DuoActivityRun, partnerName: string | null): Duo {
   const existing = duo.runs.find((known) => known.id === run.id);
   if (existing && existing.version > run.version) return duo;
   let next: Duo = {
@@ -148,6 +153,8 @@ export function withServerRun(duo: Duo, run: DuoActivityRun, partnerName: string
     else if (next.savedPlanRunId === run.id) next = { ...next, savedPlanRunId: null };
   }
   if (run.status !== "completed") return next;
+
+  if (partnerName === null) return next;
 
   const firstSight = run.moment !== null && !duo.moments.some((moment) => moment.runId === run.id);
   if (run.moment && firstSight) {
@@ -172,7 +179,7 @@ export function withServerRun(duo: Duo, run: DuoActivityRun, partnerName: string
 }
 
 /** The Duo's runs as the server listed them (when the Duo opens). */
-export function withServerRuns(duo: Duo, runs: readonly DuoActivityRun[], partnerName: string): Duo {
+export function withServerRuns(duo: Duo, runs: readonly DuoActivityRun[], partnerName: string | null): Duo {
   // Oldest first, so a moment's words can count the runs before it.
   return [...runs]
     .sort((a, b) => a.updatedAt - b.updatedAt)
