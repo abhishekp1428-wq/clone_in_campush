@@ -1,8 +1,20 @@
-import { act, renderHook, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import type * as FramerMotion from "framer-motion";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { UNKNOWN_PRESENCE } from "@/lib/duo";
+import { ApiError } from "@/services/api";
 import { newDuo } from "@/state/duo/model";
-import type { Duo, NeverHaveIEverRun, ProfileId } from "@/types";
+import type { Duo, DuoActivityRun, NameGameRun, NeverHaveIEverRun, ProfileId, StonePaperScissorsRun } from "@/types";
+import { answered } from "./answered";
+import { NameGame } from "./NameGame";
+import { StonePaperScissors } from "./StonePaperScissors";
+import type { ActivityScreenProps } from "./types";
 import { useRun } from "./useRun";
+
+vi.mock("framer-motion", async (importOriginal) => ({
+  ...(await importOriginal<typeof FramerMotion>()),
+  useReducedMotion: () => true,
+}));
 
 const run: NeverHaveIEverRun = {
   id: "run-1",
@@ -22,13 +34,19 @@ const run: NeverHaveIEverRun = {
 const ended: NeverHaveIEverRun = { ...run, status: "completed", version: 2 };
 
 const app = {
-  startActivity: vi.fn(async () => run),
+  startActivity: vi.fn(async (): Promise<DuoActivityRun> => run),
   answerActivity: vi.fn(),
   endActivity: vi.fn(async () => ended),
+  setStarter: vi.fn(),
 };
 vi.mock("@/state/useApp", () => ({ useApp: () => app }));
 
 const duo: Duo = { ...newDuo("duo-1", "p" as ProfileId, 1), runs: [run] };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  app.startActivity.mockResolvedValue(run);
+});
 
 describe("useRun end", () => {
   it("ends the run through the app and gives back the ended run", async () => {
@@ -52,5 +70,189 @@ describe("useRun end", () => {
     });
     expect(got).toBeNull();
     expect(result.current.error).not.toBeNull();
+  });
+});
+
+/** A call whose answer reached the server, but whose response never came back. */
+const lostCall = (title: string) => new ApiError({ kind: "http", status: 409, code: "answer_not_sent", title });
+
+function screenProps(on: Duo): ActivityScreenProps {
+  return {
+    duo: on,
+    profile: {} as ActivityScreenProps["profile"],
+    viewer: null,
+    partner: { role: "them", name: "Kavya", photo: undefined },
+    me: { role: "me", name: "Shashank", photo: undefined },
+    presence: UNKNOWN_PRESENCE,
+    live: false,
+    onClose: vi.fn(),
+    onTalk: vi.fn(),
+  };
+}
+
+const sps = (over: Partial<StonePaperScissorsRun> = {}): StonePaperScissorsRun => ({
+  id: "sps-1",
+  kind: "stone_paper_scissors",
+  status: "inProgress",
+  startedBy: "me",
+  startedAt: 1,
+  updatedAt: 1,
+  completedAt: null,
+  version: 1,
+  moment: null,
+  rounds: [],
+  score: { mine: 0, theirs: 0 },
+  sealed: null,
+  partnerThrew: false,
+  winner: null,
+  ...over,
+});
+
+const npat = (over: Partial<NameGameRun> = {}): NameGameRun => ({
+  id: "npat-1",
+  kind: "name_place_animal_thing",
+  status: "inProgress",
+  startedBy: "me",
+  startedAt: 1,
+  updatedAt: 1,
+  completedAt: null,
+  version: 1,
+  moment: null,
+  rounds: [],
+  sealed: [],
+  partnerAnswered: [],
+  openRound: null,
+  openLetter: null,
+  openedAt: null,
+  totals: { mine: 0, theirs: 0 },
+  winner: null,
+  ...over,
+});
+
+const withRun = (one: DuoActivityRun): Duo => ({ ...newDuo("duo-1", "p" as ProfileId, 1), runs: [one] });
+
+const THROW_LOST = "Couldn't send your throw.";
+
+describe("useRun after a lost answer", () => {
+  it("Stone Paper Scissors: a lost throw, then its reveal, clears the error", async () => {
+    const before = sps({ partnerThrew: true });
+    app.startActivity.mockResolvedValue(before);
+    app.answerActivity.mockRejectedValueOnce(lostCall(THROW_LOST));
+    const view = render(<StonePaperScissors {...screenProps(withRun(before))} />);
+    fireEvent.click(await screen.findByRole("radio", { name: "Paper" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lock in" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(THROW_LOST);
+
+    // The server took it after all: the next copy of the run has the round revealed.
+    const after = sps({
+      version: 2,
+      rounds: [{ mine: "paper", theirs: "stone", winner: "me" }],
+      score: { mine: 1, theirs: 0 },
+    });
+    view.rerender(<StonePaperScissors {...screenProps(withRun(after))} />);
+    expect(screen.getByRole("heading", { name: "Yours." })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+
+  it("Name Place Animal Thing: a lost open, then the run showing it open, clears the error", async () => {
+    const before = npat();
+    app.startActivity.mockResolvedValue(before);
+    app.answerActivity.mockRejectedValueOnce(lostCall("Couldn't open the next round."));
+    const view = render(<NameGame {...screenProps(withRun(before))} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Show the letter" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't open the next round.");
+
+    const after = npat({ version: 2, openRound: 1, openLetter: "K", openedAt: Date.now() });
+    view.rerender(<NameGame {...screenProps(withRun(after))} />);
+    expect(screen.getByRole("button", { name: "Hand it in" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+
+  it("keeps the error while newer copies of the run don't show the answer", async () => {
+    const before = sps();
+    app.startActivity.mockResolvedValue(before);
+    app.answerActivity.mockRejectedValueOnce(lostCall(THROW_LOST));
+    const view = render(<StonePaperScissors {...screenProps(withRun(before))} />);
+    fireEvent.click(await screen.findByRole("radio", { name: "Paper" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lock in" }));
+    await screen.findByRole("alert");
+    // Only their throw arrived; yours isn't in.
+    view.rerender(<StonePaperScissors {...screenProps(withRun(sps({ version: 2, partnerThrew: true })))} />);
+    expect(screen.getByRole("alert")).toHaveTextContent(THROW_LOST);
+  });
+
+  it("clears it at once when the answer showed up before the call failed", async () => {
+    const before = sps();
+    app.startActivity.mockResolvedValue(before);
+    let fail: (failure: unknown) => void = () => undefined;
+    app.answerActivity.mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          fail = reject;
+        }),
+    );
+    const { result, rerender } = renderHook(({ on }) => useRun(on, "stone_paper_scissors"), {
+      initialProps: { on: withRun(before) },
+    });
+    await waitFor(() => expect(result.current.run?.id).toBe("sps-1"));
+    let sent: Promise<unknown> = Promise.resolve();
+    act(() => {
+      sent = result.current.answer("r1", { type: "throw", throw: "paper" });
+    });
+    // The live event lands first; then the response is lost.
+    rerender({ on: withRun(sps({ version: 2, sealed: "paper" })) });
+    await act(async () => {
+      fail(lostCall(THROW_LOST));
+      await sent;
+    });
+    await waitFor(() => expect(result.current.error).toBeNull());
+  });
+
+  it("sends a fresh command once the lost answer is shown in", async () => {
+    const before = sps();
+    app.startActivity.mockResolvedValue(before);
+    app.answerActivity.mockRejectedValueOnce(lostCall(THROW_LOST));
+    const { result, rerender } = renderHook(({ on }) => useRun(on, "stone_paper_scissors"), {
+      initialProps: { on: withRun(before) },
+    });
+    await waitFor(() => expect(result.current.run?.id).toBe("sps-1"));
+    await act(async () => {
+      await result.current.answer("r1", { type: "throw", throw: "paper" });
+    });
+    expect(result.current.error).toBe(THROW_LOST);
+    const firstCommand: unknown = app.answerActivity.mock.calls[0]?.[4];
+    rerender({ on: withRun(sps({ version: 2, sealed: "paper" })) });
+    await waitFor(() => expect(result.current.error).toBeNull());
+    app.answerActivity.mockResolvedValueOnce(sps({ version: 3, sealed: "paper" }));
+    await act(async () => {
+      await result.current.answer("r1", { type: "throw", throw: "paper" });
+    });
+    expect(app.answerActivity.mock.calls[1]?.[4]).not.toBe(firstCommand);
+  });
+});
+
+describe("answered", () => {
+  const revealed = { mine: "paper", theirs: "stone", winner: "me" } as const;
+
+  it("has a throw in once it's sealed or revealed, and every round once the run is done", () => {
+    expect(answered(sps(), "r1")).toBe(false);
+    expect(answered(sps({ sealed: "stone" }), "r1")).toBe(true);
+    expect(answered(sps({ rounds: [revealed] }), "r1")).toBe(true);
+    expect(answered(sps({ rounds: [revealed] }), "r2")).toBe(false);
+    expect(answered(sps({ status: "completed" }), "r4")).toBe(true);
+  });
+
+  it("has a letter open while it's being written, and a sheet once handed in", () => {
+    expect(answered(npat(), "r1-open")).toBe(false);
+    expect(answered(npat({ openRound: 1 }), "r1-open")).toBe(true);
+    expect(answered(npat({ openRound: 1 }), "r1")).toBe(false);
+    expect(answered(npat({ sealed: [1] }), "r1")).toBe(true);
+    expect(answered(npat({ sealed: [1] }), "r1-open")).toBe(true);
+    expect(answered(npat({ sealed: [1] }), "r2-open")).toBe(false);
+  });
+
+  it("has a sealed game's answer by its question", () => {
+    expect(answered({ ...run, sealed: [{ questionId: "a", mine: true }] }, "a")).toBe(true);
+    expect(answered(run, "a")).toBe(false);
   });
 });

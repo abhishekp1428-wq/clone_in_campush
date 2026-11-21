@@ -3,6 +3,7 @@ import { describeError, isApiError } from "@/services/api";
 import type { PlanLimit } from "./ActivityShell";
 import { useApp } from "@/state/useApp";
 import type { ActivityAnswer, ActivityKind, Duo, DuoActivityRun } from "@/types";
+import { answered } from "./answered";
 
 export type RunOf<K extends ActivityKind> = Extract<DuoActivityRun, { kind: K }>;
 
@@ -31,18 +32,18 @@ export interface RunHandle<K extends ActivityKind> {
   begin(): Promise<RunOf<K> | null>;
 }
 
-/**
- * The Duo's run of `kind` for an activity screen. Unless `start` is false, the
- * run is started (or the Duo's open one resumed) on the server as the screen
- * opens; the server picks the questions. It stays current with what the server
- * sends (the other person answering, a reveal).
- */
 /** The server's 402 for a spent allowance, in its own words. */
 function planLimitOf(failure: unknown): PlanLimit | null {
   if (!isApiError(failure) || failure.code !== "feature_limit_reached") return null;
   return { title: failure.message, detail: failure.detail ?? "" };
 }
 
+/**
+ * The Duo's run of `kind` for an activity screen. Unless `start` is false, the
+ * run is started (or the Duo's open one resumed) on the server as the screen
+ * opens; the server picks the questions. It stays current with what the server
+ * sends (the other person answering, a reveal).
+ */
 export function useRun<K extends ActivityKind>(
   duo: Duo,
   kind: K,
@@ -56,6 +57,9 @@ export function useRun<K extends ActivityKind>(
   const [attempt, setAttempt] = useState(0);
   // The answer on its way: sent again (after a failure) under the same command id.
   const pending = useRef<{ key: string; commandId: string } | null>(null);
+  // The answer whose call failed, and the copy of its run it was sent against:
+  // its error stands until a newer copy shows the answer landed after all.
+  const [lost, setLost] = useState<{ runId: string; roundKey: string; version: number } | null>(null);
   const matches = useMemo(() => isKind(kind), [kind]);
 
   useEffect(() => {
@@ -80,23 +84,41 @@ export function useRun<K extends ActivityKind>(
 
   const run = duo.runs.find((candidate): candidate is RunOf<K> => candidate.id === runId && matches(candidate));
 
+  // A live event or a later response showing the lost answer in: its error was
+  // stale, and the next try is a new answer, under a new command id.
+  const lostRun = lost ? duo.runs.find((candidate) => candidate.id === lost.runId) : undefined;
+  useEffect(() => {
+    if (!lost || !lostRun || lostRun.version <= lost.version || !answered(lostRun, lost.roundKey)) return;
+    setLost(null);
+    setError(null);
+    setLimit(null);
+    pending.current = null;
+  }, [lost, lostRun]);
+
+  /** One call with the busy and error handling: the run it gave back, or null if it failed. */
+  const send = useCallback(async (call: () => Promise<DuoActivityRun>): Promise<DuoActivityRun | null> => {
+    setBusy(true);
+    setError(null);
+    setLost(null);
+    try {
+      const next = await call();
+      setRunId(next.id);
+      return next;
+    } catch (failure) {
+      setError(describeError(failure));
+      setLimit(planLimitOf(failure));
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
   const guarded = useCallback(
     async (call: () => Promise<DuoActivityRun>): Promise<RunOf<K> | null> => {
-      setBusy(true);
-      setError(null);
-      try {
-        const next = await call();
-        setRunId(next.id);
-        return matches(next) ? next : null;
-      } catch (failure) {
-        setError(describeError(failure));
-        setLimit(planLimitOf(failure));
-        return null;
-      } finally {
-        setBusy(false);
-      }
+      const next = await send(call);
+      return next && matches(next) ? next : null;
     },
-    [matches],
+    [send, matches],
   );
 
   const begin = useCallback(
@@ -111,7 +133,8 @@ export function useRun<K extends ActivityKind>(
       const key = `${id}:${roundKey}:${JSON.stringify(value)}`;
       if (pending.current?.key !== key) pending.current = { key, commandId: crypto.randomUUID() };
       const commandId = pending.current.commandId;
-      const result = await guarded(async () => {
+      const version = duo.runs.find((candidate) => candidate.id === id)?.version ?? 0;
+      const next = await send(async () => {
         try {
           return await answerActivity(duo.id, id, roundKey, value, commandId);
         } catch (failure) {
@@ -122,10 +145,14 @@ export function useRun<K extends ActivityKind>(
           throw failure;
         }
       });
-      if (result) pending.current = null;
-      return result;
+      if (!next) {
+        setLost({ runId: id, roundKey, version });
+        return null;
+      }
+      pending.current = null;
+      return matches(next) ? next : null;
     },
-    [runId, guarded, answerActivity, startActivity, duo.id, kind],
+    [runId, send, matches, answerActivity, startActivity, duo.id, duo.runs, kind],
   );
 
   const act = useCallback(
@@ -143,6 +170,7 @@ export function useRun<K extends ActivityKind>(
     setRunId(null);
     setError(null);
     setLimit(null);
+    setLost(null);
     setAttempt((count) => count + 1);
   }, []);
 
