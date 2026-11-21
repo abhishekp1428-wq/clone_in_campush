@@ -116,7 +116,7 @@ async def test_cricket_innings_ends_on_out_then_chase(auth: AuthHarness, digits:
                 {"page": 100, "result": "out", "runs": 0},
             ],
             "total": 10,
-            "legalBalls": 2,
+            "legalBalls": 3,  # the out ball is a ball, as on the scorecard
             "out": True,
             "done": True,
         }
@@ -189,6 +189,19 @@ async def test_cricket_no_ball_does_not_count_and_cap_16(
         assert first["balls"][0] == {"page": 108, "result": "noBall", "runs": 1}
         assert shown["batting"] == "them"
         await _ball(bob, pair.duo_id, rid, 1)
+
+
+def test_the_out_ball_is_a_legal_ball_and_a_no_ball_is_not() -> None:
+    """A wicket uses up a ball, as in cricket; only a no-ball doesn't. It changes what the
+    scorecard counts, never when an innings ends: an out ends it either way."""
+    state = cricket.innings_of([104, 108, 106, 100], legal=6, max_balls=16, target=None)
+    assert (state.legal_balls, state.total, state.out, state.done) == (3, 11, True, True)
+    # Out on what would be the sixth ball: done, six balls bowled.
+    state = cricket.innings_of([102] * 5 + [100], legal=6, max_balls=16, target=None)
+    assert (state.legal_balls, state.out, state.done) == (6, True, True)
+    # The cap still counts every page, no-balls included.
+    state = cricket.innings_of([108] * 16, legal=6, max_balls=16, target=None)
+    assert (state.legal_balls, state.total, state.done) == (0, 16, True)
 
 
 async def test_cricket_innings_ends_after_six_legal_balls(

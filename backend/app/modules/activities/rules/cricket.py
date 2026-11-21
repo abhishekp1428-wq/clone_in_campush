@@ -1,5 +1,6 @@
 """Book Cricket: open a book anywhere; the last digit of the left page is the ball
-(0 out, 2/4/6 runs, 8 a no-ball worth 1 that isn't a legal ball). The starter bats
+(0 out, 2/4/6 runs, 8 a no-ball worth 1 that isn't a legal ball; the out ball is a
+legal ball, as in cricket). The starter bats
 first, the other chases. A member's balls are rounds ``b1``, ``b2``… of their own;
 the server opens the page (``page = 2 * rand(199) + 2``) and stores ``{"page": n}``.
 Nothing is sealed: both see every ball at once."""
@@ -37,7 +38,7 @@ class Ball:
 class InningsState:
     balls: list[Ball]
     total: int
-    legal_balls: int
+    legal_balls: int  # every ball but a no-ball, the out ball included
     out: bool
     done: bool
 
@@ -69,7 +70,7 @@ def innings_of(
         total += runs
         if result == "out":
             out = True
-        elif result == "runs":
+        if result != "noBall":
             legal_balls += 1
         done = (
             out

@@ -3,7 +3,8 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Book, type OpenedPage } from "@/components/duo/games/boards/Book";
 import { GameLoading, GameShell } from "@/components/duo/games/GameShell";
 import { ACTIVITIES } from "@/config/activities";
-import { ballLine, chaseLine, stampWord } from "@/lib/games/cricket";
+import { BOOK_CRICKET_LEGAL_BALLS } from "@/data/duoActivities";
+import { ballSaid, chaseLine, stampWord } from "@/lib/games/cricket";
 import { finishHeading } from "@/lib/games/results";
 import { LAST_BALL_HOLD_MS } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -15,12 +16,6 @@ import { useRun } from "./useRun";
 const KIND = "book_cricket";
 
 type Phase = "play" | "finish" | "ended";
-
-/**
- * The legal balls in an innings, as the cover says ("Six balls each"): only
- * to draw the circles still to come. The server ends an innings, not this.
- */
-const OVER = 6;
 
 /** Every page opened so far, both innings: each new one turns the page. */
 function ballCount(run: BookCricketRun): number {
@@ -51,15 +46,22 @@ function lineFor(run: BookCricketRun, partnerName: string): string {
 }
 
 /**
- * What's said as the newest ball lands: its number in the innings and the ball
- * ("Ball 4. Page 146. Six."), then an innings over or a game won. The number
- * makes every ball's words new, so a second ball on the same page is still read.
+ * What's said as the page lands: each ball of the innings that came in with
+ * this turn (several can, in one), numbered as the scorecard counts them
+ * ("Ball 4. Page 146. Six."; a no-ball takes no number: "Page 58. No ball.
+ * Total 9."), then an innings over or a game won. `saidUpTo` is how many balls
+ * of the game were in at the last landing.
  */
-function landingSaid(run: BookCricketRun, partnerName: string): string {
+function landingSaid(run: BookCricketRun, partnerName: string, saidUpTo: number): string {
   const innings = latestInnings(run);
-  const ball = innings?.balls.at(-1);
-  if (!innings || !ball) return "";
-  const said = `Ball ${innings.balls.length}. ${ballLine(ball)}`;
+  const last = (innings?.balls.length ?? 0) - 1;
+  if (!innings || last < 0) return "";
+  const earlier = ballCount(run) - innings.balls.length;
+  const first = Math.min(Math.max(saidUpTo - earlier, 0), last);
+  const said = innings.balls
+    .slice(first)
+    .map((_, i) => ballSaid(innings, first + i))
+    .join(" ");
   if (run.status === "completed") {
     return run.ended || run.winner === null ? said : `${said} ${finishHeading(run.winner, partnerName)}`;
   }
@@ -85,6 +87,8 @@ export function BookCricket({ duo, partner, presence, onClose, unseen }: Activit
   const [landed, setLanded] = useState<BookCricketRun | null>(null);
   // How many balls were in when the last one landed in front of you; null if none has.
   const [liveAt, setLiveAt] = useState<number | null>(null);
+  // How many were in at the landing before that: the balls in between are the ones to say.
+  const [saidUpTo, setSaidUpTo] = useState(0);
   // The last ball has just landed: the board keeps it a moment before the finish.
   const [holding, setHolding] = useState(false);
   // A second tap before the screen redraws must not open the book twice.
@@ -153,10 +157,11 @@ export function BookCricket({ duo, partner, presence, onClose, unseen }: Activit
     phase === "ended"
       ? GAME_ENDED
       : liveAt !== null && liveAt === ballCount(view)
-        ? landingSaid(view, partner.name)
+        ? landingSaid(view, partner.name, saidUpTo)
         : "";
 
   const onLanded = () => {
+    setSaidUpTo(landed && landed.id === run.id ? ballCount(landed) : 0);
     setLanded(run);
     setLiveAt(ballCount(run));
     // Without motion there's no stamp to watch land: straight to the finish.
@@ -294,7 +299,7 @@ function BallsRow({ innings, partnerName }: { innings: CricketInnings | undefine
   const caption = useId();
   if (!innings) return null;
   const mine = innings.batter === "me";
-  const toCome = innings.done ? 0 : Math.max(OVER - innings.legalBalls, 0);
+  const toCome = innings.done ? 0 : Math.max(BOOK_CRICKET_LEGAL_BALLS - innings.legalBalls, 0);
   return (
     <>
       <p id={caption} className="mx-5 mt-5 text-balance text-center font-title text-[0.8125rem] text-muted-foreground">

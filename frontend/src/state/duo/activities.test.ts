@@ -309,7 +309,8 @@ describe("server runs in a Duo", () => {
     const four: CricketBall = { page: 124, result: "runs", runs: 4 };
     const two: CricketBall = { page: 12, result: "runs", runs: 2 };
     const out: CricketBall = { page: 140, result: "out", runs: 0 };
-    const first: CricketInnings = { batter: "me", balls: [six, four, out], done: true, legalBalls: 2, out: true, total: 10 };
+    // Every ball but a no-ball is legal, the out ball too (as the server counts).
+    const first: CricketInnings = { batter: "me", balls: [six, four, out], done: true, legalBalls: 3, out: true, total: 10 };
     const chase: CricketInnings = { batter: "them", balls: [four, four], done: false, legalBalls: 2, out: false, total: 8 };
     const chasing: BookCricketRun = {
       ...base,
@@ -339,15 +340,15 @@ describe("server runs in a Duo", () => {
       const chased: CricketInnings = { ...chase, balls: [four, four, four], done: true, legalBalls: 3, total: 12 };
       const next = finish(over("them", chased));
       expect(next.moments).toEqual([
-        expect.objectContaining({ id: "m-bc", type: "book_cricket", room: "games", title: "Aarushi took it, 12 to 10", detail: "5 balls" }),
+        expect.objectContaining({ id: "m-bc", type: "book_cricket", room: "games", title: "Aarushi took it, 12 to 10", detail: "6 balls" }),
       ]);
       expect(next.starter).toBeNull();
     });
 
     it("is a draw, the runs level, when the chase ends level", () => {
-      const level: CricketInnings = { ...chase, balls: [four, four, two, out], done: true, legalBalls: 3, out: true, total: 10 };
+      const level: CricketInnings = { ...chase, balls: [four, four, two, out], done: true, legalBalls: 4, out: true, total: 10 };
       expect(finish(over("draw", level)).moments[0]).toEqual(
-        expect.objectContaining({ title: "A draw, 10 to 10", detail: "5 balls" }),
+        expect.objectContaining({ title: "A draw, 10 to 10", detail: "7 balls" }),
       );
     });
 

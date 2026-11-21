@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BookCricketRun, CricketInnings } from "@/types";
-import { ballLine, ballOf, chaseLine, cricketMoment, stampWord } from "./cricket";
+import { ballLine, ballOf, ballSaid, chaseLine, cricketMoment, stampWord } from "./cricket";
 
 describe("ballOf", () => {
   it("reads the last digit of the page like the server", () => {
@@ -19,6 +19,56 @@ describe("stampWord", () => {
     expect(stampWord(ballOf(6))).toBe("SIX");
     expect(stampWord(ballOf(8))).toBe("NO BALL");
     expect(stampWord(ballOf(20))).toBe("OUT");
+  });
+});
+
+describe("ballSaid", () => {
+  const page = (n: number) => ({ page: n, ...ballOf(n) });
+  /** An innings of these pages, as the server counts it: every ball but a no-ball is legal. */
+  const of = (...pages: number[]): CricketInnings => {
+    const balls = pages.map(page);
+    return {
+      batter: "me",
+      balls,
+      done: false,
+      legalBalls: balls.filter((ball) => ball.result !== "noBall").length,
+      out: false,
+      total: balls.reduce((sum, ball) => sum + ball.runs, 0),
+    };
+  };
+
+  it("numbers legal balls only, as the scorecard counts them", () => {
+    const after = of(12, 58, 124); // 2, no-ball, 4
+    expect(ballSaid(after)).toBe("Ball 2. Page 124. Four.");
+    expect(after.legalBalls).toBe(2);
+  });
+
+  it("says a no-ball as a no-ball, with no number, and the total after it", () => {
+    expect(ballSaid(of(12, 58))).toBe("Page 58. No ball. Total 3.");
+    expect(ballSaid(of(58))).toBe("Page 58. No ball. Total 1.");
+  });
+
+  it("counts the out ball, as cricket does", () => {
+    const after = of(104, 106, 100);
+    expect(ballSaid(after)).toBe("Ball 3. Page 100. Out.");
+    expect(after.legalBalls).toBe(3);
+  });
+
+  it("never says the same words twice in a row, even on the same page", () => {
+    const pages = [58, 58, 146, 146, 58, 146, 58, 58, 100];
+    const said = pages.map((_, i) => ballSaid(of(...pages.slice(0, i + 1))));
+    for (let i = 1; i < said.length; i++) expect(said[i]).not.toBe(said[i - 1]);
+    expect(said.slice(0, 4)).toEqual([
+      "Page 58. No ball. Total 1.",
+      "Page 58. No ball. Total 2.",
+      "Ball 1. Page 146. Six.",
+      "Ball 2. Page 146. Six.",
+    ]);
+  });
+
+  it("can say an earlier ball of the innings", () => {
+    expect(ballSaid(of(12, 58, 124), 1)).toBe("Page 58. No ball. Total 3.");
+    expect(ballSaid(of(12, 58, 124), 0)).toBe("Ball 1. Page 12. Two.");
   });
 });
 

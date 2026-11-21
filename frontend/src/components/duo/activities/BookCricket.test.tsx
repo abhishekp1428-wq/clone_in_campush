@@ -92,9 +92,9 @@ const six = (page = 146): CricketBall => ({ page, result: "runs", runs: 6 });
 const noBall = (page = 58): CricketBall => ({ page, result: "noBall", runs: 1 });
 const out = (page = 140): CricketBall => ({ page, result: "out", runs: 0 });
 
-/** An innings as the server counts it: an out, or six legal balls, ends it. */
+/** An innings as the server counts it: every ball but a no-ball is legal (the out too); an out, or six legal balls, ends it. */
 function inn(batter: Participant, balls: CricketBall[], over: Partial<CricketInnings> = {}): CricketInnings {
-  const legalBalls = balls.filter((ball) => ball.result === "runs").length;
+  const legalBalls = balls.filter((ball) => ball.result !== "noBall").length;
   const isOut = balls.some((ball) => ball.result === "out");
   const total = balls.reduce((sum, ball) => sum + ball.runs, 0);
   return { batter, balls, total, legalBalls, out: isOut, done: isOut || legalBalls >= 6, ...over };
@@ -516,7 +516,39 @@ describe("what's said as balls land", () => {
     handle.run = batting([six(), noBall()]);
     rerender(game());
     expect(liveRegion(container)).toBe(region);
-    expect(said(container)).toBe("Ball 2. Page 58. No ball.");
+    // A no-ball isn't a ball: no number, and the total it moved on.
+    expect(said(container)).toBe("Page 58. No ball. Total 7.");
+  });
+
+  it("numbers the balls as the scorecard counts them: a no-ball takes no number", () => {
+    const { container, rerender } = arrive(batting([two()]), batting([two(), noBall()]));
+    expect(said(container)).toBe("Page 58. No ball. Total 3.");
+    handle.run = batting([two(), noBall(), four()]);
+    rerender(game());
+    expect(said(container)).toBe("Ball 2. Page 124. Four.");
+    expect(within(scorecard()).getByText("2 balls")).toBeInTheDocument();
+  });
+
+  it("reads a second no-ball on the same page as a ball of its own", () => {
+    const { container, rerender } = arrive(batting([two()]), batting([two(), noBall()]));
+    expect(said(container)).toBe("Page 58. No ball. Total 3.");
+    handle.run = batting([two(), noBall(), noBall()]);
+    rerender(game());
+    expect(said(container)).toBe("Page 58. No ball. Total 4.");
+  });
+
+  it("counts the out ball, as the scorecard does", () => {
+    const { container } = arrive(batting([four(), six()]), chasing(inn("me", [four(), six(), out()]), []));
+    expect(said(container)).toBe("Ball 3. Page 140. Out. Kavya needs 11 to win.");
+    expect(within(scorecard()).getByText("3 balls")).toBeInTheDocument();
+  });
+
+  it("says every ball that came in with one turn of the page, oldest first", () => {
+    motion.reduce = false;
+    const { container } = arrive(batting([two()]), batting([two(), noBall(), four()]));
+    expect(flips.turns).toHaveLength(1);
+    finishTurn();
+    expect(said(container)).toBe("Page 58. No ball. Total 3. Ball 2. Page 124. Four.");
   });
 
   it("announces a second ball on the same page as a ball of its own", () => {
