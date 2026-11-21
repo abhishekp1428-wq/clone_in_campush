@@ -10,7 +10,7 @@ import type {
 import { andYouSince, sentInvitationLine, yourMoves } from "./duo";
 
 const NOW = 10 * 60_000;
-const base = { startedBy: "me", startedAt: 1, updatedAt: 1, completedAt: null, version: 1, moment: null } as const;
+const base = { startedBy: "me", startedAt: 1, updatedAt: 1, completedAt: null, ended: false, version: 1, moment: null } as const;
 const spsRun = (id: string, over: Partial<StonePaperScissorsRun> = {}): StonePaperScissorsRun => ({
   ...base, id, kind: "stone_paper_scissors", status: "inProgress", rounds: [], score: { mine: 0, theirs: 0 },
   sealed: null, partnerThrew: false, winner: null, ...over,

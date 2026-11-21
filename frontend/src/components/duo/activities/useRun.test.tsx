@@ -12,6 +12,7 @@ const run: NeverHaveIEverRun = {
   startedAt: 1,
   updatedAt: 1,
   completedAt: null,
+  ended: false,
   version: 1,
   moment: null,
   questionIds: ["a"],

@@ -5,9 +5,14 @@ from __future__ import annotations
 import json
 import re
 import string
+from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
-from app.modules.activities.content import CONTENT, PACKAGE
+import pytest
+
+from app.modules.activities.content import CONTENT, PACKAGE, load
 from app.modules.rooms.catalogue import CATALOGUE
 
 FRONTEND = Path(__file__).resolve().parents[3] / "frontend" / "src" / "data"
@@ -91,3 +96,116 @@ def test_new_lines_complete_their_sentence() -> None:
     ]
     assert all(s == s.strip() and s for s in starters)
     assert len(set(starters)) == len(starters)
+
+
+# --- the package is checked as it loads ------------------------------------------------------
+
+
+def _likely_rounds_past_its_questions(raw: dict[str, Any]) -> None:
+    raw["whoMoreLikely"]["rounds"] = len(raw["whoMoreLikely"]["questions"]) + 1
+
+
+def _never_down_to_five_statements(raw: dict[str, Any]) -> None:
+    raw["neverHaveIEver"]["statements"] = raw["neverHaveIEver"]["statements"][:5]
+
+
+def _this_or_that_one_question_many_times(raw: dict[str, Any]) -> None:
+    # As many entries as before, but one question: repeats don't make rounds.
+    questions = raw["thisOrThat"]["questions"]
+    raw["thisOrThat"]["questions"] = [questions[0]] * len(questions)
+
+
+def _guess_me_no_rounds(raw: dict[str, Any]) -> None:
+    raw["guessMe"]["rounds"] = 0
+
+
+def _name_game_two_letters(raw: dict[str, Any]) -> None:
+    raw["nameGame"]["letters"] = "AB"
+
+
+BAD_PACKAGES: dict[str, tuple[str, Callable[[dict[str, Any]], None]]] = {
+    "more rounds than questions": ("whoMoreLikely", _likely_rounds_past_its_questions),
+    "fewer statements than rounds": ("neverHaveIEver", _never_down_to_five_statements),
+    "one question repeated": ("thisOrThat", _this_or_that_one_question_many_times),
+    "no rounds at all": ("guessMe", _guess_me_no_rounds),
+    "fewer letters than rounds": ("nameGame", _name_game_two_letters),
+}
+
+
+@pytest.mark.parametrize("case", list(BAD_PACKAGES))
+def test_a_package_with_too_few_questions_for_its_rounds_is_refused(
+    tmp_path: Path, case: str
+) -> None:
+    game, spoil = BAD_PACKAGES[case]
+    raw = json.loads(PACKAGE.read_text(encoding="utf-8"))
+    spoil(raw)
+    bad = tmp_path / "content.json"
+    bad.write_text(json.dumps(raw), encoding="utf-8")
+    with pytest.raises(ValueError, match=game):
+        load(bad)
+
+
+def test_the_real_package_loads_as_it_is() -> None:
+    assert load(PACKAGE) == CONTENT
+
+
+# --- Who's More Likely and Never Have I Ever copy --------------------------------------------
+
+
+def _wave_one() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    raw = json.loads(PACKAGE.read_text(encoding="utf-8"))
+    return raw["whoMoreLikely"]["questions"], raw["neverHaveIEver"]["statements"]
+
+
+def test_starters_open_in_different_ways() -> None:
+    """No opening (a starter's first two words) more than twice across the two games,
+    and the tics that crept in ("Okay,", "Be honest", "Which song?") at most twice in
+    the whole package."""
+    likely, never = _wave_one()
+    starters = [item["starter"] for item in [*likely, *never]]
+
+    def opening(starter: str) -> str:
+        return " ".join(re.sub(r"[^a-z' ]", "", starter.lower()).split()[:2])
+
+    repeated = {o: n for o, n in Counter(map(opening, starters)).items() if n > 2}
+    assert not repeated, repeated
+    assert sum("okay" in s.lower() for s in starters) <= 2
+    package = PACKAGE.read_text(encoding="utf-8").lower()
+    for tic in ("be honest", "which song"):
+        assert package.count(tic) <= 2, tic
+
+
+THEMES = ("8 am", "fest", "dance", "chai", "rain", "song")
+
+
+def test_each_game_asks_about_an_idea_once() -> None:
+    """The ideas that came up again and again (an 8 AM, the fest, dancing, chai, rain,
+    a song) each turn up in one question of a game at most, starter included."""
+    likely, never = _wave_one()
+    for items, line in ((likely, "prompt"), (never, "text")):
+        for theme in THEMES:
+            pattern = re.compile(rf"\b{theme}\b")
+            hits = [
+                item["id"]
+                for item in items
+                if pattern.search(f"{item[line]} {item['starter']}".lower())
+            ]
+            assert len(hits) <= 1, (theme, hits)
+
+
+def test_never_starters_hold_whoever_has() -> None:
+    """A Never Have I Ever starter shows when either of you has (or both), and either
+    of you may send it, so it never asks the reader about a time they did it; and it
+    never reads against its statement."""
+    _, never = _wave_one()
+    presumes = re.compile(r"\b(?:did|were|was) (?:you|it)\b|\bwas worth\b")
+    for item in never:
+        assert not presumes.search(item["starter"].lower()), item["id"]
+    on_time = next(item for item in never if item["id"] == "nhie-library-book-on-time")
+    assert "overdue" not in on_time["starter"].lower()
+
+
+def test_new_copy_has_no_exclamation_marks() -> None:
+    likely, never = _wave_one()
+    for item in [*likely, *never]:
+        assert "!" not in json.dumps(item), item["id"]

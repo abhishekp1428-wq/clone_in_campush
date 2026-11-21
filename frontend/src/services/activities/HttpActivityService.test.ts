@@ -13,6 +13,7 @@ const base = {
   startedAt: AT,
   updatedAt: AT,
   completedAt: null,
+  ended: false,
   version: 3,
   moment: null,
 };
@@ -23,6 +24,23 @@ const keyOf = (init: RequestInit | undefined) =>
 describe("HttpActivityService", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it("keeps whether a run was ended, played out or not", () => {
+    const ended = toRun({
+      ...base,
+      status: "completed",
+      completedAt: AT,
+      ended: true,
+      kind: "who_more_likely",
+      questionIds: ["wml-a"],
+      rounds: [],
+      sealed: [],
+      partnerAnswered: [],
+    });
+    expect(ended.ended).toBe(true);
+    expect(ended.status).toBe("completed");
+    expect(toRun({ ...base, kind: "song_swap", mine: null, theirs: null, partnerAnswered: false }).ended).toBe(false);
   });
 
   it("reads a choice game as the viewer may see it: revealed rounds, own sealed picks, theirs only as answered", () => {

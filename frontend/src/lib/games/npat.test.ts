@@ -59,6 +59,7 @@ function game(over: Partial<NameGameRun> = {}): NameGameRun {
     startedAt: 1,
     updatedAt: 2,
     completedAt: 2,
+    ended: false,
     version: 9,
     moment: null,
     rounds: [],

@@ -28,7 +28,7 @@ function innings(batter: "me" | "them", total: number, done: boolean): CricketIn
 function run(over: Partial<BookCricketRun>): BookCricketRun {
   return {
     id: "r", kind: "book_cricket", status: "inProgress", startedBy: "me", startedAt: 0, updatedAt: 0,
-    completedAt: null, version: 1, moment: null, batting: "me", innings: [], target: null, winner: null,
+    completedAt: null, ended: false, version: 1, moment: null, batting: "me", innings: [], target: null, winner: null,
     ...over,
   };
 }

@@ -33,7 +33,7 @@ describe("throwName", () => {
 function match(over: Partial<StonePaperScissorsRun>): StonePaperScissorsRun {
   return {
     id: "r", kind: "stone_paper_scissors", status: "completed", startedBy: "me", startedAt: 1, updatedAt: 2,
-    completedAt: 2, version: 9, moment: null, rounds: [], score: { mine: 0, theirs: 0 }, sealed: null,
+    completedAt: 2, ended: false, version: 9, moment: null, rounds: [], score: { mine: 0, theirs: 0 }, sealed: null,
     partnerThrew: false, winner: null, ...over,
   };
 }

@@ -8,6 +8,7 @@ const base = {
   startedAt: 1,
   updatedAt: 1,
   completedAt: 2,
+  ended: false,
   version: 3,
   moment: null,
   sealed: [],
@@ -85,7 +86,7 @@ describe("Never Have I Ever words", () => {
     const one = never([{ questionId: "nhie-bunked-lab-film", mine: false, theirs: true }]);
     expect(neverStarter(one, "Kavya")).toEqual({
       context: "Kavya has bunked a lab to watch a film.",
-      text: "Which film was worth bunking a lab for?",
+      text: "Which film is worth bunking a lab for?",
     });
   });
   it("states no outcome without rounds, or when unknown statements were dropped", () => {

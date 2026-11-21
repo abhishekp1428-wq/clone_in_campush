@@ -205,7 +205,8 @@ def register(
     async def activity_changed(message: OutboxMessage) -> None:
         payload = message.payload
         change = str(payload["change"])
-        actor = uuid.UUID(str(payload["by"]))
+        # Nobody, for a game the housekeeping job ended after two weeks quiet.
+        actor = None if payload.get("by") is None else uuid.UUID(str(payload["by"]))
         async with database.session() as db:
             run = await db.get(ActivityRun, uuid.UUID(str(payload["runId"])))
             match = await db.get(Match, run.match_id) if run else None

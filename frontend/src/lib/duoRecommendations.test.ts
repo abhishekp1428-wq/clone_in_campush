@@ -33,6 +33,10 @@ describe("hangoutOpen", () => {
     expect(hangoutOpen(duo({ runs: [done] }))).toBe(true);
     expect(hangoutOpen(duo({ roomVisits: { campus: 5 } }))).toBe(true);
   });
+  it("stays closed after a game that was ended: it wasn't played", () => {
+    const ended = { ...done, ended: true } as DuoActivityRun;
+    expect(hangoutOpen(duo({ runs: [ended] }))).toBe(false);
+  });
 });
 
 describe("tonightsGame", () => {

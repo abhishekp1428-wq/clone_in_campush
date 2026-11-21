@@ -55,3 +55,34 @@ async def test_unknown_activity_is_a_protocol_violation(auth: AuthHarness) -> No
         await alice.next("duo:joined")
         await alice.send(type="room:enter", duoId=pair.duo_id, room="games", activity="nope")
         assert await alice.closed() == 1008
+
+
+async def test_a_game_from_another_room_is_a_protocol_violation(auth: AuthHarness) -> None:
+    await subscribed(auth.app)
+    pair = await matched_pair(auth)
+    async with ready(auth.app, pair.b.student.cookies) as bob:
+        await bob.send(type="duo:join", duoId=pair.duo_id)
+        await bob.next("duo:joined")
+        await bob.presence(pair.duo_id)
+        async with ready(auth.app, pair.a.student.cookies) as alice:
+            assert (await bob.presence(pair.duo_id))["state"] == "online"
+            await alice.send(type="duo:join", duoId=pair.duo_id)
+            await alice.next("duo:joined")
+            # A game in its own room is fine, whichever room that is.
+            await alice.send(
+                type="room:enter", duoId=pair.duo_id, room="music", activity="song_swap"
+            )
+            update = await bob.presence(pair.duo_id)
+            assert (update["state"], update["room"], update["activity"]) == (
+                "in_activity",
+                "music",
+                "song_swap",
+            )
+            # Book Cricket is in the Games Room, so it can't be played in the Music Room.
+            await alice.send(
+                type="room:enter", duoId=pair.duo_id, room="music", activity="book_cricket"
+            )
+            assert await alice.closed() == 1008
+            # Bob never hears of Alice in Book Cricket: she just goes.
+            gone = await bob.presence(pair.duo_id)
+            assert (gone["state"], gone["activity"]) == ("offline", None)

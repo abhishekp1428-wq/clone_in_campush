@@ -40,6 +40,7 @@ from app.infra.outbox import emit
 from app.modules.activities import rules
 from app.modules.activities.content import CONTENT
 from app.modules.activities.schemas import AnswerIn, RunOut, RunsPage
+from app.modules.activities.summary import NOT_ENDED
 from app.modules.duos import moments
 from app.modules.duos.lifecycle import partner_of
 from app.modules.duos.service import member_duo
@@ -55,6 +56,9 @@ ANSWER_PURPOSE = "activity-answer"
 START_LIMIT = Limit("activity-start", max_hits=60, window_seconds=60)
 ANSWER_LIMIT = Limit("activity-answer", max_hits=120, window_seconds=60)
 IDLE_AFTER = timedelta(days=14)
+# The most idle runs one transaction of the sweep ends; the job takes batches until
+# the backlog is gone.
+IDLE_BATCH = 200
 PAGE_DEFAULT = 50
 PAGE_MAX = 100
 
@@ -132,14 +136,16 @@ async def view_for(
 
 
 def _changed(
-    run: ActivityRun, change: str, by: uuid.UUID, round_key: str | None = None
+    run: ActivityRun, change: str, by: uuid.UUID | None, round_key: str | None = None
 ) -> dict[str, Any]:
+    """The outbox payload of a change. ``by`` is who made it: None when nobody did
+    (the housekeeping job ending a game left quiet for two weeks)."""
     return {
         "duoId": str(run.match_id),
         "runId": str(run.id),
         "kind": run.kind.value,
         "change": change,
-        "by": str(by),
+        "by": None if by is None else str(by),
         "roundKey": round_key,
     }
 
@@ -196,12 +202,12 @@ async def _new_content(
     db: AsyncSession, match: Match, kind: ActivityKind, viewer: uuid.UUID
 ) -> dict[str, Any]:
     """What the server picks for a new run: unplayed questions first, from a
-    starting point of the Duo's own."""
+    starting point of the Duo's own. An ended run played nothing."""
     earlier = list(
         (
             await db.scalars(
                 select(ActivityRun.content).where(
-                    ActivityRun.match_id == match.id, ActivityRun.kind == kind
+                    ActivityRun.match_id == match.id, ActivityRun.kind == kind, NOT_ENDED
                 )
             )
         ).all()
@@ -331,6 +337,7 @@ async def _room_effects(
 
 
 async def _first_of_kind(db: AsyncSession, run: ActivityRun) -> bool:
+    """No earlier play of this kind finished (an ended one wasn't played)."""
     earlier = await db.scalar(
         select(func.count())
         .select_from(ActivityRun)
@@ -338,6 +345,7 @@ async def _first_of_kind(db: AsyncSession, run: ActivityRun) -> bool:
             ActivityRun.match_id == run.match_id,
             ActivityRun.kind == run.kind,
             ActivityRun.status == ActivityRunStatus.COMPLETED,
+            NOT_ENDED,
             ActivityRun.id != run.id,
         )
     )
@@ -438,6 +446,28 @@ async def answer(
 # --- AC3: reveal -------------------------------------------------------------------------------
 
 
+async def _reveal_ready(
+    db: AsyncSession,
+    cipher: FieldCipher,
+    run: ActivityRun,
+    members: Sequence[uuid.UUID],
+    by: uuid.UUID | None,
+    now: datetime,
+) -> None:
+    """Completes a READY run (both answers in) with its result: the outcome, the
+    moment and what it changes in the rooms. A reveal, End game on a ready run, and
+    the idle sweep all finish one this way, so a shared result is never thrown away."""
+    run.status = ActivityRunStatus.COMPLETED
+    run.completed_at = now
+    answers = (await _answers(db, cipher, [run.id]))[run.id]
+    if (outcome := rules.outcome_of(run, members, answers)) is not None:
+        run.outcome = outcome
+    _touch(run, now)
+    await _keep_moment(db, run, now)
+    await _room_effects(db, cipher, run, members)
+    emit(db, ACTIVITY_CHANGED, _changed(run, "revealed", by))
+
+
 async def reveal(
     db: AsyncSession, cipher: FieldCipher, viewer: uuid.UUID, duo_id: uuid.UUID, run_id: uuid.UUID
 ) -> RunOut:
@@ -448,16 +478,7 @@ async def reveal(
     if run.status is ActivityRunStatus.OPEN:
         raise rules.not_ready()
     if run.status is ActivityRunStatus.READY:
-        now = datetime.now(UTC)
-        run.status = ActivityRunStatus.COMPLETED
-        run.completed_at = now
-        answers = (await _answers(db, cipher, [run.id]))[run.id]
-        if (outcome := rules.outcome_of(run, (viewer, partner), answers)) is not None:
-            run.outcome = outcome
-        _touch(run, now)
-        await _keep_moment(db, run, now)
-        await _room_effects(db, cipher, run, (viewer, partner))
-        emit(db, ACTIVITY_CHANGED, _changed(run, "revealed", viewer))
+        await _reveal_ready(db, cipher, run, (viewer, partner), viewer, datetime.now(UTC))
     await db.commit()
     await db.refresh(run)
     return (await views(db, cipher, viewer, partner, [run]))[0]
@@ -476,6 +497,8 @@ async def save_plan(
         raise unprocessable("not_a_plan", "Only a first hangout can be saved as your plan.")
     if run.status is not ActivityRunStatus.COMPLETED:
         raise rules.not_ready()
+    if "ended" in (run.outcome or {}):
+        raise conflict("plan_ended", "That hangout was ended before you both picked.")
     if run.saved_at is None:
         now = datetime.now(UTC)
         await db.execute(
@@ -590,24 +613,33 @@ def _end_run(db: AsyncSession, run: ActivityRun, by: uuid.UUID | None, now: date
     run.completed_at = now
     run.outcome = {"ended": {"by": None if by is None else str(by)}}
     _touch(run, now)
-    emit(db, ACTIVITY_CHANGED, _changed(run, "completed", by or run.started_by_id))
+    # An idle end is nobody's: it isn't credited to whoever started the game.
+    emit(db, ACTIVITY_CHANGED, _changed(run, "completed", by))
 
 
 async def end(
     db: AsyncSession, cipher: FieldCipher, viewer: uuid.UUID, duo_id: uuid.UUID, run_id: uuid.UUID
 ) -> RunOut:
-    """Either member ends an unfinished run; a finished one is returned as is."""
+    """Either member ends an unfinished run; a finished one is returned as is. A run
+    with both answers in (ready to reveal) is revealed instead: ending never throws
+    away a result you both made, or shows one answer without the other."""
     match, partner = await member_duo(db, viewer, duo_id)
     run = await _locked_run(db, match, run_id)
-    if run.status is not ActivityRunStatus.COMPLETED:
-        _end_run(db, run, viewer, datetime.now(UTC))
+    now = datetime.now(UTC)
+    if run.status is ActivityRunStatus.READY:
+        await _reveal_ready(db, cipher, run, (viewer, partner), viewer, now)
+    elif run.status is not ActivityRunStatus.COMPLETED:
+        _end_run(db, run, viewer, now)
     await db.commit()
     await db.refresh(run)
     return (await views(db, cipher, viewer, partner, [run]))[0]
 
 
-async def end_idle(db: AsyncSession, now: datetime) -> int:
-    """The housekeeping job: ends every unfinished run nobody touched for 14 days.
+async def end_idle(
+    db: AsyncSession, cipher: FieldCipher, now: datetime, *, limit: int = IDLE_BATCH
+) -> int:
+    """The housekeeping job's batch: ends up to ``limit`` unfinished runs nobody touched
+    for 14 days, the longest-quiet first (a ready one is revealed, as End game does).
     The caller commits. Returns how many."""
     runs = (
         await db.scalars(
@@ -616,18 +648,34 @@ async def end_idle(db: AsyncSession, now: datetime) -> int:
                 ActivityRun.status != ActivityRunStatus.COMPLETED,
                 ActivityRun.updated_at < now - IDLE_AFTER,
             )
+            .order_by(ActivityRun.updated_at, ActivityRun.id)
+            .limit(limit)
             .with_for_update(skip_locked=True)
         )
     ).all()
     for run in runs:
-        _end_run(db, run, None, now)
+        if run.status is ActivityRunStatus.READY:
+            match = await db.get(Match, run.match_id)
+            assert match is not None
+            members = (match.user_low_id, match.user_high_id)
+            await _reveal_ready(db, cipher, run, members, None, now)
+        else:
+            _end_run(db, run, None, now)
     return len(runs)
 
 
-async def end_idle_job(db: AsyncSession) -> int:
-    ended = await end_idle(db, datetime.now(UTC))
-    await db.commit()
-    return ended
+async def end_idle_job(db: AsyncSession, cipher: FieldCipher) -> int:
+    """Ends every idle run, a batch per transaction, so a backlog never holds one
+    long lock: a batch that came back full means there may be more."""
+    now = datetime.now(UTC)
+    batch = IDLE_BATCH
+    total = 0
+    while True:
+        ended = await end_idle(db, cipher, now, limit=batch)
+        await db.commit()
+        total += ended
+        if ended < batch:
+            return total
 
 
 # --- AC5: reading ------------------------------------------------------------------------------

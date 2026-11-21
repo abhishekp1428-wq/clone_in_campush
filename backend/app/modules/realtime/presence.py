@@ -29,6 +29,7 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from app.core.logging import get_logger
+from app.db.enums import ActivityKind
 from app.modules.realtime.protocol import PresenceState
 
 log = get_logger(__name__)
@@ -42,7 +43,7 @@ class ConnectionPresence:
     visible: bool
     duo_id: uuid.UUID | None = None
     room: str | None = None
-    activity: str | None = None
+    activity: ActivityKind | None = None
 
 
 @dataclass(frozen=True)
@@ -73,7 +74,7 @@ class PresenceStore:
                 "visible": state.visible,
                 "duo": str(state.duo_id) if state.duo_id else None,
                 "room": state.room,
-                "activity": state.activity,
+                "activity": state.activity.value if state.activity else None,
             }
         )
         try:

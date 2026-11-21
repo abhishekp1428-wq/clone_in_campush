@@ -1,11 +1,13 @@
-"""The Duo games' kinds can be stored, and an invitation to one lands in the games room."""
+"""The Duo games' kinds can be stored (and nothing else can), and an invitation to one
+lands in the games room."""
 
 from __future__ import annotations
 
 import uuid
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
 
 from app.db.enums import ActivityKind, MomentKind
 from app.db.models import ActivityRun, DuoMoment
@@ -55,3 +57,45 @@ async def test_invitation_to_new_game_is_in_games_room(auth: AuthHarness, activi
         assert sent.status_code == 201, sent.text
         elsewhere = await invite(alice, pair.duo_id, "music", activity)
         assert elsewhere.status_code == 422, elsewhere.text
+
+
+# Each column's CHECK, written out (a kind of a later wave, short enough for the column,
+# so only the CHECK can refuse it).
+UNKNOWN_KIND = (
+    (
+        "UPDATE activity_runs SET kind = 'carrom' WHERE id = :id",
+        "ck_activity_runs_activity_kind",
+    ),
+    (
+        "UPDATE duo_moments SET kind = 'carrom' WHERE id = :id",
+        "ck_duo_moments_moment_kind",
+    ),
+    (
+        "UPDATE duo_invitations SET activity = 'carrom' WHERE id = :id",
+        "ck_duo_invitations_invitation_activity_kind",
+    ),
+)
+
+
+async def test_the_database_refuses_a_kind_it_does_not_know(auth: AuthHarness) -> None:
+    pair = await matched_pair(auth)
+    match_id = uuid.UUID(pair.duo_id)
+    run = ActivityRun(
+        match_id=match_id, kind=ActivityKind.BOOK_CRICKET, started_by_id=pair.a.student.user_id
+    )
+    moment = DuoMoment(match_id=match_id, kind=MomentKind.BOOK_CRICKET, source_key="test:check")
+    auth.db.add_all([run, moment])
+    await auth.db.flush()
+    run_id, moment_id = run.id, moment.id
+    await auth.db.commit()
+    async with client_of(auth, pair.a) as alice:
+        sent = await invite(alice, pair.duo_id, "games", "book_cricket")
+    assert sent.status_code == 201, sent.text
+    invitation_id = uuid.UUID(sent.json()["id"])
+
+    for (statement, constraint), row_id in zip(
+        UNKNOWN_KIND, (run_id, moment_id, invitation_id), strict=True
+    ):
+        with pytest.raises(IntegrityError, match=constraint):
+            await auth.db.execute(text(statement), {"id": row_id})
+        await auth.db.rollback()

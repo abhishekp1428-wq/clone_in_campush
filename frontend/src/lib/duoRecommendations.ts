@@ -41,10 +41,10 @@ export function roomReasons(
   return reasons;
 }
 
-/** Whether Plan a hangout is open: a completed run, or a visit to a non-starter room. */
+/** Whether Plan a hangout is open: a run played to the end (an ended one wasn't), or a visit to a non-starter room. */
 export function hangoutOpen(duo: Duo): boolean {
   return (
-    duo.runs.some((run) => run.status === "completed") ||
+    duo.runs.some((run) => run.status === "completed" && !run.ended) ||
     ROOM_ORDER.some((room) => !ROOMS[room].starter && duo.roomVisits[room] !== undefined)
   );
 }

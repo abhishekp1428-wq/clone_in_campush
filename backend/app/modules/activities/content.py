@@ -78,12 +78,35 @@ _GUESS_ME_FIELDS: Final[dict[str, SelectionCategory | None]] = {
 }
 
 
+# The games that draw their rounds from a list, and the list (Name Place Animal
+# Thing draws a letter a round).
+_ROUNDS_FROM: Final = (
+    ("thisOrThat", "questions"),
+    ("wouldYouRather", "questions"),
+    ("guessMe", "questions"),
+    ("whoMoreLikely", "questions"),
+    ("neverHaveIEver", "statements"),
+)
+
+
 def _ids(items: list[dict[str, Any]]) -> tuple[str, ...]:
     return tuple(str(item["id"]) for item in items)
 
 
+def _check_rounds(raw: dict[str, Any]) -> None:
+    """A game can't play more rounds than it has questions (letters, for the name
+    game): a run would come up short and never finish."""
+    pools = {game: {str(item["id"]) for item in raw[game][key]} for game, key in _ROUNDS_FROM}
+    pools["nameGame"] = set(str(raw["nameGame"]["letters"]))
+    for game, pool in pools.items():
+        rounds = int(raw[game]["rounds"])
+        if not 1 <= rounds <= len(pool):
+            raise ValueError(f"{game} plays {rounds} rounds from {len(pool)} different questions")
+
+
 def load(path: Path = PACKAGE) -> Content:
     raw = json.loads(path.read_text(encoding="utf-8"))
+    _check_rounds(raw)
     written = (raw["ourQuestions"], raw["campusMemory"])
     if len({(w["answerMin"], w["answerMax"]) for w in written}) != 1:
         raise ValueError("Our Questions and Campus Memories share their answer limits")
