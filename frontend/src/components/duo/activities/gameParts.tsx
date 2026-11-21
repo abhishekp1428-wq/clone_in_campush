@@ -1,9 +1,11 @@
 /*
  * Small parts the Duo's game screens share: your pen, the line that says a
- * call failed, and how a game ends.
+ * call failed, the screen while a game opens, leaving, a tap that sends once,
+ * the arrow keys of a radio group, and how a game ends.
  */
 import { motion } from "framer-motion";
 import { type ReactNode, useEffect } from "react";
+import { GameLoading } from "@/components/duo/games/GameShell";
 import { ResultStub } from "@/components/duo/games/ResultStub";
 import { ACTIVITIES } from "@/config/activities";
 import { formatShortDate } from "@/lib/date";
@@ -11,6 +13,7 @@ import { finishHeading, scoreFor } from "@/lib/games/results";
 import { INK } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { ActivityKind, Participant } from "@/types";
+import type { PlanLimit } from "./ActivityShell";
 import { markFinishSeen } from "./finishSeen";
 
 /** Your pen: what you circle, in rani. */
@@ -31,6 +34,38 @@ export function Problem({ error }: { error: string | null }) {
       {error}
     </p>
   ) : null;
+}
+
+/**
+ * The board before the run is there: opening it, or why it couldn't open. A
+ * spent plan allowance is said in the server's words, with no retry (it can't
+ * help until the week turns over); anything else offers Try again.
+ */
+export function RunOpening({
+  error,
+  limit,
+  onRetry,
+}: {
+  error: string | null;
+  limit: PlanLimit | null;
+  onRetry: () => void;
+}) {
+  if (!error) return <GameLoading label="Opening the game…" />;
+  return (
+    <div className="m-auto flex flex-col items-center px-8 text-center">
+      <p role="alert">{limit ? limit.title : error}</p>
+      {limit?.detail && <p className="mt-1 text-sm text-muted-foreground">{limit.detail}</p>}
+      {!limit && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className="mt-4 min-h-11 rounded-full px-5 text-sm font-semibold ring-1 ring-inset ring-border"
+        >
+          Try again
+        </button>
+      )}
+    </div>
+  );
 }
 
 interface GameFinishProps {

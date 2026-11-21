@@ -1,7 +1,7 @@
 import { useReducedMotion } from "framer-motion";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { Book, type OpenedPage } from "@/components/duo/games/boards/Book";
-import { GameLoading, GameShell } from "@/components/duo/games/GameShell";
+import { GameShell } from "@/components/duo/games/GameShell";
 import { ACTIVITIES } from "@/config/activities";
 import { BOOK_CRICKET_LEGAL_BALLS } from "@/data/duoActivities";
 import { ballSaid, chaseLine, stampWord } from "@/lib/games/cricket";
@@ -9,7 +9,8 @@ import { finishHeading } from "@/lib/games/results";
 import { LAST_BALL_HOLD_MS } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { BookCricketRun, CricketBall, CricketInnings, Participant } from "@/types";
-import { GAME_ENDED, GameFinish, PILL, Problem } from "./gameParts";
+import { useLeave, useOneAtATime } from "./gameHooks";
+import { GAME_ENDED, GameFinish, PILL, Problem, RunOpening } from "./gameParts";
 import type { ActivityScreenProps } from "./types";
 import { useRun } from "./useRun";
 
@@ -92,7 +93,8 @@ export function BookCricket({ duo, partner, presence, onClose, unseen }: Activit
   // The last ball has just landed: the board keeps it a moment before the finish.
   const [holding, setHolding] = useState(false);
   // A second tap before the screen redraws must not open the book twice.
-  const sending = useRef(false);
+  const once = useOneAtATime();
+  const leave = useLeave(end, onClose);
 
   // A run seen for the first time (opening the game, or the next after Play
   // again) is shown as it stands: balls already in don't turn the page.
@@ -122,27 +124,7 @@ export function BookCricket({ duo, partner, presence, onClose, unseen }: Activit
     </GameShell>
   );
 
-  if (!run) {
-    return shell(
-      error ? (
-        <div className="m-auto flex flex-col items-center px-8 text-center">
-          <p role="alert">{limit ? limit.title : error}</p>
-          {limit?.detail && <p className="mt-1 text-sm text-muted-foreground">{limit.detail}</p>}
-          {!limit && (
-            <button
-              type="button"
-              onClick={restart}
-              className="mt-4 min-h-11 rounded-full px-5 text-sm font-semibold ring-1 ring-inset ring-border"
-            >
-              Try again
-            </button>
-          )}
-        </div>
-      ) : (
-        <GameLoading label="Opening the game…" />
-      ),
-    );
-  }
+  if (!run) return shell(<RunOpening error={error} limit={limit} onRetry={restart} />);
 
   // Newer balls than the board shows: the page is turning to the newest.
   const turning = landed !== null && landed.id === run.id && ballCount(run) > ballCount(landed);
@@ -168,22 +150,14 @@ export function BookCricket({ duo, partner, presence, onClose, unseen }: Activit
     if (run.status === "completed" && !run.ended && !reduce) setHolding(true);
   };
 
-  const openBook = async () => {
-    if (!canOpen || sending.current) return;
-    sending.current = true;
-    // Your balls are numbered on their own: b1, b2… A failed one is sent again
-    // under the same number, and the server never opens a second page for it.
-    const next = (inningsOf(run, "me")?.balls.length ?? 0) + 1;
-    try {
+  const openBook = () =>
+    once(async () => {
+      if (!canOpen) return;
+      // Your balls are numbered on their own: b1, b2… A failed one is sent again
+      // under the same number, and the server never opens a second page for it.
+      const next = (inningsOf(run, "me")?.balls.length ?? 0) + 1;
       await answer(`b${next}`, { type: "ball" });
-    } finally {
-      sending.current = false;
-    }
-  };
-
-  const leave = async () => {
-    if (await end()) onClose();
-  };
+    });
 
   const score = {
     mine: inningsOf(view, "me")?.total ?? 0,

@@ -1,8 +1,8 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
 import { ThrowDrawing } from "@/components/duo/games/boards/Throws";
-import { GameLoading, GameShell } from "@/components/duo/games/GameShell";
+import { GameShell } from "@/components/duo/games/GameShell";
 import { InkPath } from "@/components/motion/InkPath";
 import { ACTIVITIES } from "@/config/activities";
 import { finishHeading } from "@/lib/games/results";
@@ -11,7 +11,8 @@ import { DEAL_STAGGER, INK, SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { SpsRound, Throw } from "@/types";
 import { RevealCountdown } from "./ActivityShell";
-import { GAME_ENDED, GameFinish, PEN_MINE, PILL, Problem } from "./gameParts";
+import { moveRadio, useHoldSealed, useLeave, useOneAtATime } from "./gameHooks";
+import { GAME_ENDED, GameFinish, PEN_MINE, PILL, Problem, RunOpening } from "./gameParts";
 import { scaledRing, useSize } from "./inkRing";
 import type { ActivityScreenProps } from "./types";
 import { useRun } from "./useRun";
@@ -28,8 +29,6 @@ const RING_REACH = 6;
 /** Paper lies a little crooked: the three throws, then the pair once thrown. */
 const THROW_TILTS = [-2, 1, -1] as const;
 const PAIR_TILTS = [-2.5, 2] as const;
-
-const STEPS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
 
 /** The score before `round` (1-based), from the server's verdicts: what the tally says while that round counts down. */
 function scoreBefore(rounds: readonly SpsRound[], round: number) {
@@ -61,7 +60,8 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose, unse
   // A round revealed while you were away, or on another device, is shown as it stands.
   const [counted, setCounted] = useState<number | null>(null);
   // A second tap on Lock in before the screen redraws must not send a second throw.
-  const sending = useRef(false);
+  const once = useOneAtATime();
+  const leave = useLeave(end, onClose);
 
   // A run seen for the first time (opening the game, or the next after Play
   // again) starts clean. A round already revealed by then is shown as it
@@ -85,10 +85,7 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose, unse
   // Coming back to a throw that's still waiting: it waits on screen.
   const sealedRound = run && run.status !== "completed" && run.sealed !== null ? run.rounds.length + 1 : null;
   const waitingOn = awaiting ?? (shown === null ? sealedRound : null);
-  useEffect(() => {
-    // Hold on to it, so its reveal still plays once their throw arrives.
-    if (sealedRound !== null && awaiting === null && shown === null) setAwaiting(sealedRound);
-  }, [sealedRound, awaiting, shown]);
+  useHoldSealed(sealedRound, awaiting, shown, setAwaiting);
 
   const shell = (children: ReactNode, { onEnd, aside }: { onEnd?: () => void; aside?: string } = {}) => (
     <GameShell
@@ -104,27 +101,7 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose, unse
     </GameShell>
   );
 
-  if (!run) {
-    return shell(
-      error ? (
-        <div className="m-auto flex flex-col items-center px-8 text-center">
-          <p role="alert">{limit ? limit.title : error}</p>
-          {limit?.detail && <p className="mt-1 text-sm text-muted-foreground">{limit.detail}</p>}
-          {!limit && (
-            <button
-              type="button"
-              onClick={restart}
-              className="mt-4 min-h-11 rounded-full px-5 text-sm font-semibold ring-1 ring-border"
-            >
-              Try again
-            </button>
-          )}
-        </div>
-      ) : (
-        <GameLoading label="Opening the game…" />
-      ),
-    );
-  }
+  if (!run) return shell(<RunOpening error={error} limit={limit} onRetry={restart} />);
 
   const rounds = run.rounds;
   const over = run.status === "completed";
@@ -195,25 +172,17 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose, unse
         ? (run.sealed ?? selected)
         : selected;
 
-  const lockIn = async () => {
-    if (selected === null || busy || phase !== "choose" || sending.current) return;
-    sending.current = true;
-    const next = rounds.length + 1;
-    setAwaiting(next);
-    try {
+  const lockIn = () =>
+    once(async () => {
+      if (selected === null || busy || phase !== "choose") return;
+      const next = rounds.length + 1;
+      setAwaiting(next);
       if (!(await answer(`r${next}`, { type: "throw", throw: selected }))) setAwaiting(null);
-    } finally {
-      sending.current = false;
-    }
-  };
+    });
 
   const nextRound = () => {
     setShown(null);
     setSelected(null);
-  };
-
-  const leave = async () => {
-    if (await end()) onClose();
   };
 
   const tallyLine = <Tally mine={tally.mine} theirs={tally.theirs} partnerName={partner.name} />;
@@ -358,15 +327,7 @@ function ThrowPicker({
 
   // Arrow keys move the pick, as in any radio group; only the checked one (or the first) is a tab stop.
   const onKeys = (event: KeyboardEvent<HTMLDivElement>) => {
-    const step = STEPS[event.key];
-    if (!enabled || step === undefined) return;
-    event.preventDefault();
-    const at = picked === null ? -1 : THROWS.indexOf(picked);
-    const to = at < 0 ? 0 : (at + step + THROWS.length) % THROWS.length;
-    const next = THROWS[to];
-    if (!next) return;
-    onPick(next);
-    event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[to]?.focus();
+    if (enabled) moveRadio(event, THROWS, picked, onPick);
   };
 
   return (

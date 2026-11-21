@@ -2,13 +2,14 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useState } from "react";
 import { markFinishSeen } from "./finishSeen";
-import { GameLoading, GameShell } from "@/components/duo/games/GameShell";
+import { GameShell } from "@/components/duo/games/GameShell";
 import { InkPath } from "@/components/motion/InkPath";
 import { ACTIVITIES } from "@/config/activities";
 import { DEAL_STAGGER, LIST_IN, QUESTION, SPRING, THEIR_RING_DELAY } from "@/lib/motion";
 import type { ActivityAnswer, LikelyRound, NeverRound, Participant } from "@/types";
 import { RevealCountdown } from "./ActivityShell";
-import { GAME_ENDED, GameFinish, PEN_MINE, Problem } from "./gameParts";
+import { moveRadio, useHoldSealed, useLeave, useOneAtATime } from "./gameHooks";
+import { GAME_ENDED, GameFinish, PEN_MINE, Problem, RunOpening } from "./gameParts";
 import { scaledRing, useSize } from "./inkRing";
 import type { ActivityScreenProps } from "./types";
 import { useRun } from "./useRun";
@@ -85,10 +86,10 @@ export function SealedRoundsGame({
     run && run.status !== "completed" ? run.sealed : [];
   const sealedId = sealed[0]?.questionId ?? null;
   const waitingOn = awaiting ?? (shown ? null : sealedId);
-  useEffect(() => {
-    // Hold on to it, so its reveal still plays once their answer arrives.
-    if (sealedId && awaiting === null && shown === null) setAwaiting(sealedId);
-  }, [sealedId, awaiting, shown]);
+  useHoldSealed(sealedId, awaiting, shown, setAwaiting);
+  const leave = useLeave(end, onClose);
+  // A second tap on Lock in before the screen redraws must not seal twice.
+  const once = useOneAtATime();
 
   const shell = (children: ReactNode, onEnd?: () => void) => (
     <GameShell
@@ -103,27 +104,7 @@ export function SealedRoundsGame({
     </GameShell>
   );
 
-  if (!run) {
-    return shell(
-      error ? (
-        <div className="m-auto flex flex-col items-center px-8 text-center">
-          <p role="alert">{limit ? limit.title : error}</p>
-          {limit?.detail && <p className="mt-1 text-sm text-muted-foreground">{limit.detail}</p>}
-          {!limit && (
-            <button
-              type="button"
-              onClick={restart}
-              className="mt-4 min-h-11 rounded-full px-5 text-sm font-semibold ring-1 ring-border"
-            >
-              Try again
-            </button>
-          )}
-        </div>
-      ) : (
-        <GameLoading label="Opening the game…" />
-      ),
-    );
-  }
+  if (!run) return shell(<RunOpening error={error} limit={limit} onRetry={restart} />);
 
   // Ended (by either of you, or after two weeks quiet): whatever was on screen, it says
   // so and offers the way on. Nothing is left to end, so there's no menu.
@@ -148,10 +129,6 @@ export function SealedRoundsGame({
       </div>,
     );
   }
-
-  const leave = async () => {
-    if (await end()) onClose();
-  };
 
   const rounds: readonly SealedRound[] = run.rounds;
   const revealedIds = rounds.map((round) => round.questionId);
@@ -205,23 +182,21 @@ export function SealedRoundsGame({
   // Arrow keys move the pick, as in any radio group; only the checked one (or the first) is a tab stop.
   const onKeys = (event: KeyboardEvent<HTMLDivElement>) => {
     if (phase !== "choose") return;
-    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
-    if (step === undefined) return;
-    event.preventDefault();
-    const at = options.findIndex((option) => option.value === selected);
-    const to = at < 0 ? 0 : (at + step + options.length) % options.length;
-    const next = options[to];
-    if (!next) return;
-    setSelected(next.value);
-    event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[to]?.focus();
+    moveRadio(
+      event,
+      options.map((option) => option.value),
+      selected,
+      setSelected,
+    );
   };
 
-  const lockIn = async () => {
-    if (selected === null || busy) return;
-    setAwaiting(currentId);
-    const next = await answer(currentId, answerFor(selected));
-    if (!next) setAwaiting(null);
-  };
+  const lockIn = () =>
+    once(async () => {
+      if (selected === null || busy) return;
+      setAwaiting(currentId);
+      const next = await answer(currentId, answerFor(selected));
+      if (!next) setAwaiting(null);
+    });
 
   const goOn = () => {
     setShown(null);

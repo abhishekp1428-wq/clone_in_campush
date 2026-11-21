@@ -1,6 +1,6 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
-import { GameLoading, GameShell } from "@/components/duo/games/GameShell";
+import { GameShell } from "@/components/duo/games/GameShell";
 import { ACTIVITIES } from "@/config/activities";
 import { NAME_GAME_ROUNDS } from "@/data/duoActivities";
 import { leadLine, roundStarter, sameAnswer, talkLabel, totalsAfter } from "@/lib/games/npat";
@@ -9,7 +9,8 @@ import { INK, LIFT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useApp } from "@/state/useApp";
 import type { NameField, NameRound } from "@/types";
-import { GAME_ENDED, GameFinish, PILL, Problem } from "./gameParts";
+import { useLeave } from "./gameHooks";
+import { GAME_ENDED, GameFinish, PILL, Problem, RunOpening } from "./gameParts";
 import { type ClockSample, TIME_MS, useSheetClock } from "./nameClock";
 import { NameFields } from "./NameFields";
 import { NameSheet, Totals } from "./NameSheet";
@@ -62,6 +63,7 @@ export function NameGame({ duo, partner, presence, onClose, onTalk, unseen }: Ac
   const sending = useRef(false);
   // Rounds whose open has been sent.
   const tried = useRef(new Set<string>());
+  const leave = useLeave(end, onClose);
 
   if (run && run.id !== opened) {
     const over = run.status === "completed";
@@ -123,27 +125,7 @@ export function NameGame({ duo, partner, presence, onClose, onTalk, unseen }: Ac
     </GameShell>
   );
 
-  if (!run) {
-    return shell(
-      error ? (
-        <div className="m-auto flex flex-col items-center px-8 text-center">
-          <p role="alert">{limit ? limit.title : error}</p>
-          {limit?.detail && <p className="mt-1 text-sm text-muted-foreground">{limit.detail}</p>}
-          {!limit && (
-            <button
-              type="button"
-              onClick={restart}
-              className="mt-4 min-h-11 rounded-full px-5 text-sm font-semibold ring-1 ring-border"
-            >
-              Try again
-            </button>
-          )}
-        </div>
-      ) : (
-        <GameLoading label="Opening the game…" />
-      ),
-    );
-  }
+  if (!run) return shell(<RunOpening error={error} limit={limit} onRetry={restart} />);
 
   const rounds = run.rounds;
   const handedIn = rounds.length + run.sealed.length;
@@ -227,10 +209,6 @@ export function NameGame({ duo, partner, presence, onClose, onTalk, unseen }: Ac
     const starter = roundStarter(round);
     if (starter) setStarter(duo.id, starter);
     onTalk();
-  };
-
-  const leave = async () => {
-    if (await end()) onClose();
   };
 
   const nextLetter = (label: string) => (

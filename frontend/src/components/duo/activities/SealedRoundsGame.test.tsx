@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type * as FramerMotion from "framer-motion";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { UNKNOWN_PRESENCE } from "@/lib/duo";
 import { newDuo } from "@/state/duo/model";
 import type { Duo, NeverHaveIEverRun, ProfileId, WhoMoreLikelyRun } from "@/types";
+import type { PlanLimit } from "./ActivityShell";
 import { LikelyGame } from "./LikelyGame";
 import { NeverGame } from "./NeverGame";
 import type { ActivityScreenProps } from "./types";
@@ -20,7 +21,7 @@ const restart = vi.fn();
 const handle: {
   run: WhoMoreLikelyRun | NeverHaveIEverRun | undefined;
   error: string | null;
-  limit: null;
+  limit: PlanLimit | null;
   busy: boolean;
 } = { run: undefined, error: null, limit: null, busy: false };
 vi.mock("./useRun", () => ({ useRun: () => ({ ...handle, answer, end, restart }) }));
@@ -87,6 +88,7 @@ beforeEach(() => {
   end.mockResolvedValue({});
   handle.run = undefined;
   handle.error = null;
+  handle.limit = null;
   handle.busy = false;
 });
 
@@ -103,6 +105,37 @@ describe("the sealed rounds loop", () => {
     expect(pens(screen.getByRole("radio", { name: /Kavya/ }))).toEqual(["hsl(var(--primary))"]);
     fireEvent.click(lock);
     expect(answer).toHaveBeenCalledWith("wml-proxy-attendance", { type: "point", at: "them" });
+  });
+
+  it("seals one answer for a double tap on Lock in", () => {
+    answer.mockReturnValue(new Promise(() => {}));
+    handle.run = likelyRun();
+    render(<LikelyGame {...props()} />);
+    fireEvent.click(screen.getByRole("radio", { name: /Kavya/ }));
+    const lock = screen.getByRole("button", { name: "Lock in" });
+    // Both taps land before the screen redraws.
+    act(() => {
+      lock.click();
+      lock.click();
+    });
+    expect(answer).toHaveBeenCalledOnce();
+  });
+
+  it("opens on the error, with Try again, when the game couldn't start", () => {
+    handle.error = "Couldn't open the game.";
+    render(<LikelyGame {...props()} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't open the game.");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(restart).toHaveBeenCalledOnce();
+  });
+
+  it("says the plan's allowance is spent in the server's words, with no retry", () => {
+    handle.error = "That's this week's games.";
+    handle.limit = { title: "That's this week's games.", detail: "Crush+ plays as many as you like." };
+    render(<LikelyGame {...props()} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("That's this week's games.");
+    expect(screen.getByText("Crush+ plays as many as you like.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 
   it("words the wait by whether Kavya is here now", () => {
