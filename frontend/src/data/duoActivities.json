@@ -654,7 +654,7 @@
       {
         "id": "wml-canteen-uncle",
         "prompt": "know the canteen uncle by name",
-        "starter": "What does the canteen uncle start making when he sees you?"
+        "starter": "What's your usual at the canteen?"
       },
       {
         "id": "wml-8am-alarm",
@@ -694,12 +694,12 @@
       {
         "id": "wml-auto-bhaiya",
         "prompt": "end up chatting with the auto bhaiya the whole ride",
-        "starter": "Okay, best conversation you've ever had in an auto?"
+        "starter": "Has an auto bhaiya ever told you his whole life story?"
       },
       {
         "id": "wml-cancelled-class",
         "prompt": "know a class is cancelled before anyone else",
-        "starter": "Who's your source? Asking for every future 8 AM."
+        "starter": "Who in your batch always hears things first?"
       },
       {
         "id": "wml-two-hour-chai",
@@ -714,12 +714,12 @@
       {
         "id": "wml-lost-id-card",
         "prompt": "lose their ID card in the first week",
-        "starter": "Be honest: how many ID cards have you gone through?"
+        "starter": "Still on your first ID card?"
       },
       {
         "id": "wml-trip-that-never-happens",
         "prompt": "plan a group trip that never actually happens",
-        "starter": "Okay, which never-happened trip are we finally doing?"
+        "starter": "Where's the trip your group keeps planning?"
       },
       {
         "id": "wml-movie-tears",
@@ -734,12 +734,12 @@
       {
         "id": "wml-first-rain",
         "prompt": "run out into the first rain of the year",
-        "starter": "First rain of the year: chai, pakode or both?"
+        "starter": "What do you do first when it starts to rain?"
       },
       {
         "id": "wml-mass-bunk",
         "prompt": "get the whole class to bunk the last lecture",
-        "starter": "Best thing a mass bunk ever turned into?"
+        "starter": "Where did your best mass bunk end up?"
       },
       {
         "id": "wml-campus-dog-name",
@@ -769,7 +769,7 @@
       {
         "id": "nhie-bunked-lab-film",
         "text": "bunked a lab to watch a film",
-        "starter": "Which film was worth bunking a lab for?"
+        "starter": "Which film is worth bunking a lab for?"
       },
       {
         "id": "nhie-library-nap",
@@ -779,47 +779,47 @@
       {
         "id": "nhie-maggi-three-nights",
         "text": "had Maggi for dinner three nights running",
-        "starter": "Three nights running? What was the mess serving?"
+        "starter": "Which mess dinner would you skip for a Maggi?"
       },
       {
         "id": "nhie-wrong-classroom",
         "text": "sat through a whole lecture in the wrong classroom",
-        "starter": "Wait, how far in did you realise?"
+        "starter": "How long before you'd notice you were in the wrong lecture?"
       },
       {
-        "id": "nhie-answered-present",
-        "text": "answered present for a friend who wasn't there",
-        "starter": "Did you do the voice too?"
+        "id": "nhie-long-way-round",
+        "text": "taken the long way to class just to walk past someone",
+        "starter": "Which bit of campus is worth taking the long way for?"
       },
       {
         "id": "nhie-midnight-order",
         "text": "ordered food to the hostel gate after midnight",
-        "starter": "What's the best thing to order after midnight around here?"
+        "starter": "What's worth ordering after midnight around here?"
       },
       {
         "id": "nhie-fest-stage",
         "text": "gone up on stage at the fest",
-        "starter": "Okay, what did you do up there? Details, please."
+        "starter": "Who's the best act you've seen on the fest stage?"
       },
       {
         "id": "nhie-one-minute-to-spare",
         "text": "submitted an assignment with one minute to spare",
-        "starter": "What was the assignment? I want the full countdown."
+        "starter": "Which deadline this semester is going to be a close one?"
       },
       {
         "id": "nhie-unseen-slide",
         "text": "presented a group-project slide I'd never seen before",
-        "starter": "How did you get through it? Teach me."
+        "starter": "Who in your project group actually makes the slides?"
       },
       {
         "id": "nhie-five-chais",
         "text": "had five cups of chai in one day",
-        "starter": "Okay, which of the five was the best one?"
+        "starter": "How do you take your chai: adrak, elaichi or plain?"
       },
       {
-        "id": "nhie-rain-walk",
-        "text": "walked back in the rain without an umbrella on purpose",
-        "starter": "Where's the best walk on campus when it rains?"
+        "id": "nhie-saved-seat",
+        "text": "saved a seat for someone who never turned up",
+        "starter": "Who would you save a seat for?"
       },
       {
         "id": "nhie-mess-rating",
@@ -829,92 +829,92 @@
       {
         "id": "nhie-library-book-on-time",
         "text": "returned a library book on time",
-        "starter": "Okay, which book is overdue right now?"
+        "starter": "What's the best book you've found in the college library?"
       },
       {
         "id": "nhie-wrong-group-chat",
         "text": "sent a message to the wrong group chat",
-        "starter": "How bad was it? Scale of one to ten."
+        "starter": "Which group chat would be the worst one to get wrong?"
       },
       {
         "id": "nhie-fake-call",
-        "text": "pretended to be on a call to avoid someone on campus",
-        "starter": "Who were you avoiding? No names, just the story."
+        "text": "pretended to be on a call to get out of small talk",
+        "starter": "Which small talk would you do anything to skip?"
       },
       {
         "id": "nhie-wrong-auto",
         "text": "got into the wrong auto and ended up across town",
-        "starter": "How far across town are we talking?"
+        "starter": "Which part of town do you still get lost in?"
       },
       {
-        "id": "nhie-fest-dance-practice",
-        "text": "practised a fest dance in my room",
-        "starter": "Which song? I need to see the step."
+        "id": "nhie-professor-selfie",
+        "text": "taken a selfie with a professor",
+        "starter": "Which professor would you want a selfie with?"
       },
       {
         "id": "nhie-song-on-loop",
         "text": "played one song on loop for a whole day",
-        "starter": "Which song? Send it over."
+        "starter": "What would you put on loop right now?"
       },
       {
-        "id": "nhie-cancelled-8am",
-        "text": "got ready for an 8 AM that turned out to be cancelled",
-        "starter": "What did you do with the free morning?"
+        "id": "nhie-one-club-meeting",
+        "text": "joined a club and gone to just one meeting",
+        "starter": "Which club on campus would you actually stick with?"
       },
       {
         "id": "nhie-kettle-chef",
         "text": "made something other than tea in a hostel kettle",
-        "starter": "What's the most ambitious thing you've made in a kettle?"
+        "starter": "If a kettle was all you had, what would you cook?"
       },
       {
         "id": "nhie-lent-notes",
         "text": "lent my notes to someone and not seen them since",
-        "starter": "Which subject's notes are still out there somewhere?"
+        "starter": "Whose notes would you trust before an exam?"
       },
       {
         "id": "nhie-waved-back",
         "text": "waved back at someone who was waving at the person behind me",
-        "starter": "How did you style it out?"
+        "starter": "How would you style that one out?"
       },
       {
         "id": "nhie-forgot-name",
         "text": "forgotten someone's name right after they told me",
-        "starter": "What's your trick for getting it back without asking?"
+        "starter": "How do you get a name back without asking again?"
       },
       {
         "id": "nhie-dog-snack",
         "text": "shared my canteen snack with a campus dog",
-        "starter": "Which dog, and what did it get?"
+        "starter": "Which canteen snack is worth the queue?"
       },
       {
         "id": "nhie-first-day-first-show",
         "text": "watched a film first day, first show",
-        "starter": "Okay, which one, and was it worth it?"
+        "starter": "Single screen or multiplex for a big release?"
       },
       {
         "id": "nhie-library-laugh",
         "text": "laughed so hard in the library that someone shushed me",
-        "starter": "What was so funny? I need it."
+        "starter": "Who can make you laugh when you're meant to be quiet?"
       },
       {
         "id": "nhie-talked-till-sunrise",
         "text": "stayed up talking till sunrise",
-        "starter": "What do you end up talking about at 4 AM?"
+        "starter": "What's worth staying up till sunrise to talk about?"
       },
       {
         "id": "nhie-corridor-cricket",
         "text": "played cricket in the hostel corridor",
-        "starter": "Okay, what are the corridor rules for a six?"
+        "starter": "What should count as a six in a corridor?"
       },
       {
         "id": "nhie-book-cricket-in-class",
         "text": "played book cricket in the middle of a lecture",
-        "starter": "What's your highest score? I'm about to beat it."
+        "starter": "Book Cricket next? I'll bat first."
       },
       {
         "id": "nhie-stone-paper-scissors",
         "text": "settled an argument with stone paper scissors",
-        "starter": "What's your opening throw? Be honest."
+        "starter": "Stone, paper or scissors: what do you open with?"
       }
     ]
   },

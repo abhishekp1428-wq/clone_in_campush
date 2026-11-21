@@ -293,7 +293,7 @@ describe("Never Have I Ever", () => {
   it("asks for the story only when someone has", async () => {
     await revealed(false, true);
     expect(screen.getAllByText("Kavya has. You haven't.").length).toBeGreaterThan(0);
-    expect(screen.getByText("Which film was worth bunking a lab for?")).toBeInTheDocument();
+    expect(screen.getByText("Which film is worth bunking a lab for?")).toBeInTheDocument();
     const never = screen.getByRole("radio", { name: "Never" });
     const have = screen.getByRole("radio", { name: "I have" });
     expect(pens(never)).toEqual(["hsl(var(--primary))"]);
@@ -303,7 +303,7 @@ describe("Never Have I Ever", () => {
   it("has no starter when neither has", async () => {
     await revealed(false, false);
     expect(screen.getAllByText("Neither of you has.").length).toBeGreaterThan(0);
-    expect(screen.queryByText("Which film was worth bunking a lab for?")).not.toBeInTheDocument();
+    expect(screen.queryByText("Which film is worth bunking a lab for?")).not.toBeInTheDocument();
     expect(within(screen.getByRole("radiogroup")).getAllByRole("radio")).toHaveLength(2);
   });
 });
