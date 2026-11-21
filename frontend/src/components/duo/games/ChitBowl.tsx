@@ -17,11 +17,11 @@ const PILL = "inline-flex min-h-11 items-center justify-center rounded-full px-5
 const FOLD = "hsl(var(--ink) / 0.2)";
 /*
  * The bowl is the one thing here that isn't paper: glazed clay, in the
- * approved drawing's plum (no token carries it; the Music sleeve is its
- * darker cousin), with a lighter line where the glaze catches the light.
+ * approved drawing's plum, with a lighter line where the glaze catches the
+ * light (`--clay`, `--glaze`).
  */
-const CLAY = "hsl(331 58% 23%)";
-const GLAZE = "hsl(332 49% 32%)";
+const CLAY = "hsl(var(--clay))";
+const GLAZE = "hsl(var(--glaze))";
 
 /** The bowl and the chits in it: drawn here, in the app's own paper and pens. */
 function Bowl() {

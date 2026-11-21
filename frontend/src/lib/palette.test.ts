@@ -70,6 +70,22 @@ describe("nothing is set light on light", () => {
   });
 });
 
+describe("the Duo's games and home paint in tokens", () => {
+  it("has no literal colour in a drawing, so a token change reaches all of them", () => {
+    const literal = /hsl\(\s*\d/;
+    for (const dir of ["src/components/duo/games", "src/components/duo/home"]) {
+      for (const [path, source] of sources(resolve(process.cwd(), dir))) {
+        expect(literal.test(source), path).toBe(false);
+      }
+    }
+  });
+
+  it("keeps the chit bowl's clay and glaze on the board", () => {
+    expect(board.clay).toBe("331 58% 23%");
+    expect(board.glaze).toBe("332 49% 32%");
+  });
+});
+
 describe("the palette is calibrated to WCAG AA", () => {
   it("reads the tokens", () => {
     expect(Object.keys(board).length).toBeGreaterThan(20);

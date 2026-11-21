@@ -612,6 +612,11 @@
     --plum: 289 51% 85%;
     /* Lilac desk under paper; never redefined on paper surfaces. */
     --desk: 289 51% 85%;
+    /* The chit bowl's glazed clay, and the line where its glaze catches the
+       light: the one thing on the Games screen that isn't paper. Never
+       redefined on paper surfaces. */
+    --clay: 331 58% 23%;
+    --glaze: 332 49% 32%;
     /* The aubergine of the board, for words on bright paper, and the blush sheet
        anything gets read or written on. */
     --ink: 311 63% 8%;
