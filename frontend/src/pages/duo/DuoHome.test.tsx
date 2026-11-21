@@ -4,11 +4,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as FramerMotion from "framer-motion";
 import { duoActivityPath, duoRoomPath } from "@/app/routes";
 import type { DuoContext } from "@/components/duo/duoContext";
+import { GAME_TILT } from "@/components/duo/games/tilt";
+import { ACTIVITIES } from "@/config/activities";
 import { UNKNOWN_PRESENCE } from "@/lib/duo";
 import { ApiError } from "@/services/api";
 import { describeSignal, type SharedSignal } from "@/lib/sharedContext";
 import { newDuo } from "@/state/duo/model";
 import type {
+  ActivityKind,
   DiscoveryProfile,
   Duo,
   DuoInvitation,
@@ -45,6 +48,12 @@ const motion = { reduce: false };
 vi.mock("framer-motion", async (importOriginal) => ({
   ...(await importOriginal<typeof FramerMotion>()),
   useReducedMotion: () => motion.reduce,
+}));
+
+// The Lift itself has its own tests: here, only what it's handed.
+const lift = { capture: vi.fn() };
+vi.mock("@/components/motion/LiftFrom", () => ({
+  useLift: () => ({ capture: lift.capture, ref: () => undefined, style: {}, reverse: async () => undefined, rest: vi.fn() }),
 }));
 
 const openRoom = vi.fn();
@@ -111,9 +120,24 @@ function ChatStub() {
   );
 }
 
+/** The home's own history entry, as it stands. */
+function HomeEntry() {
+  return <p data-testid="home-entry">{JSON.stringify(useLocation().state)}</p>;
+}
+
 /** Anywhere else in the Duo: where it went. */
 function Elsewhere() {
-  return <p>{`At ${useLocation().pathname}`}</p>;
+  const location = useLocation();
+  const navigate = useNavigate();
+  return (
+    <>
+      <p>{`At ${location.pathname}`}</p>
+      <p data-testid="arrived-with">{JSON.stringify(location.state)}</p>
+      <button type="button" onClick={() => navigate(-1)}>
+        Back from there
+      </button>
+    </>
+  );
 }
 
 interface Opening {
@@ -133,7 +157,15 @@ function open(
       <Routes>
         <Route path="/matches" element={<p>The Matches tab</p>} />
         <Route element={<Outlet context={context(duo, signals, contentLoading, presence)} />}>
-          <Route path="/duo/:duoId" element={<DuoHome />} />
+          <Route
+            path="/duo/:duoId"
+            element={
+              <>
+                <DuoHome />
+                <HomeEntry />
+              </>
+            }
+          />
           <Route path="/duo/:duoId/chat" element={<ChatStub />} />
           <Route path="/duo/:duoId/*" element={<Elsewhere />} />
         </Route>
@@ -368,7 +400,8 @@ describe("the Duo home", () => {
     open({ ...fresh(), invitations: [invitation] });
     fireEvent.click(screen.getByRole("button", { name: "Join Kavya" }));
     expect(app.respondToInvitation).toHaveBeenCalledWith("duo-1", "inv-1", true);
-    expect(openRoom).toHaveBeenCalledWith("games", null, duoActivityPath("duo-1", "book_cricket"));
+    expect(screen.getByText("At /duo/duo-1/play/book_cricket")).toBeInTheDocument();
+    expect(openRoom).not.toHaveBeenCalled();
   });
 
   it("says Not now kindly: answers no, stays here", () => {
@@ -502,14 +535,14 @@ describe("Do it again, from a kept stub", () => {
     open({ ...fresh(), moments: [kept("book_cricket", "games", "Kavya won by 12 runs.")] });
     fireEvent.click(screen.getByRole("button", { name: /^Book Cricket/ }));
     fireEvent.click(screen.getByRole("button", { name: /Do it again/ }));
-    expect(openRoom).toHaveBeenCalledWith("games", null, duoActivityPath("duo-1", "book_cricket"));
+    expect(screen.getByText("At /duo/duo-1/play/book_cricket")).toBeInTheDocument();
   });
 
   it("opens Campus Bingo itself, not the Campus room nothing links to", () => {
     open({ ...fresh(), moments: [kept("campus_bingo", "campus", "You both marked the canteen.")] });
     fireEvent.click(screen.getByRole("button", { name: /^Campus Bingo/ }));
     fireEvent.click(screen.getByRole("button", { name: /Do it again/ }));
-    expect(openRoom).toHaveBeenCalledWith("campus", null, duoActivityPath("duo-1", "campus_bingo"));
+    expect(screen.getByText("At /duo/duo-1/play/campus_bingo")).toBeInTheDocument();
   });
 
   it("opens the room for a song you both loved", () => {
@@ -579,5 +612,83 @@ describe("Not now, from the keyboard", () => {
     write.focus();
     view.rerender(home({ ...fresh(), invitations: [declined] }));
     expect(write).toHaveFocus();
+  });
+});
+
+describe("opening a game from the home", () => {
+  const arrivedWith = () => JSON.parse(screen.getByTestId("arrived-with").textContent ?? "null") as unknown;
+
+  it("lifts tonight's drawing into the game's cover, as Games does", () => {
+    open(fresh());
+    fireEvent.click(screen.getByRole("button", { name: "Play This or That" }));
+    expect(screen.getByText("At /duo/duo-1/play/this_or_that")).toBeInTheDocument();
+    expect(arrivedWith()).toEqual({ canGoBack: true, launched: true });
+    // The drawing's own square, not the Play button, and no room overlay.
+    expect(lift.capture).toHaveBeenCalledOnce();
+    expect(lift.capture.mock.calls[0]?.[0]).toBeInstanceOf(HTMLSpanElement);
+    expect(openRoom).not.toHaveBeenCalled();
+  });
+
+  it("lifts a rail game's drawing, held at its game's own crook", () => {
+    open(fresh());
+    const rail = screen.getByRole("list", { name: "More games" });
+    const [first] = within(rail).getAllByRole("listitem");
+    const button = within(first!).getByRole("button");
+    const sheet = button.querySelector<HTMLElement>("span > span");
+    const kind = Object.keys(GAME_TILT).find((k) => button.textContent?.startsWith(ACTIVITIES[k as ActivityKind].title));
+    expect(kind).toBeDefined();
+    expect(sheet?.style.rotate).toBe(`${GAME_TILT[kind as ActivityKind]}deg`);
+    fireEvent.click(button);
+    expect(lift.capture).toHaveBeenCalledWith(button.firstElementChild);
+    expect(arrivedWith()).toEqual({ canGoBack: true, launched: true });
+  });
+
+  it("spends the hand-over once Back has come home, so a later return fades in as usual", () => {
+    open(fresh(), { state: { canGoBack: true } });
+    fireEvent.click(screen.getByRole("button", { name: "Play This or That" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back from there" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Kavya" })).toBeInTheDocument();
+    expect(JSON.parse(screen.getByTestId("home-entry").textContent ?? "null")).toEqual({ canGoBack: true });
+  });
+
+  it("goes straight into a game under way, with nothing to lift", () => {
+    const sps: StonePaperScissorsRun = {
+      id: "sps-1",
+      kind: "stone_paper_scissors",
+      status: "inProgress",
+      startedBy: "me",
+      startedAt: NOW - 60_000,
+      updatedAt: NOW - 30_000,
+      completedAt: null,
+      ended: false,
+      version: 2,
+      moment: null,
+      rounds: [],
+      score: { mine: 0, theirs: 0 },
+      sealed: null,
+      partnerThrew: false,
+      winner: null,
+    };
+    open({ ...fresh(), runs: [sps] });
+    const move = screen.getByRole("group", { name: "Your move" });
+    fireEvent.click(within(move).getByRole("button", { name: "Continue" }));
+    expect(screen.getByText("At /duo/duo-1/play/stone_paper_scissors")).toBeInTheDocument();
+    expect(arrivedWith()).toEqual({ canGoBack: true });
+    expect(lift.capture).not.toHaveBeenCalled();
+  });
+
+  it("doesn't lift with reduced motion", () => {
+    motion.reduce = true;
+    open(fresh());
+    fireEvent.click(screen.getByRole("button", { name: "Play This or That" }));
+    expect(screen.getByText("At /duo/duo-1/play/this_or_that")).toBeInTheDocument();
+    expect(arrivedWith()).toEqual({ canGoBack: true });
+    expect(lift.capture).not.toHaveBeenCalled();
+  });
+
+  it("still opens tonight's question over its room: it's not a game", () => {
+    open(fresh());
+    fireEvent.click(screen.getByRole("button", { name: "Answer tonight's question" }));
+    expect(openRoom).toHaveBeenCalledWith("questions", expect.any(HTMLElement), duoActivityPath("duo-1", "our_questions"));
   });
 });

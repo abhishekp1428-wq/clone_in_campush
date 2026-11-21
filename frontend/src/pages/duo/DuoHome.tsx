@@ -14,6 +14,7 @@ import { TalkSection } from "@/components/duo/home/TalkSection";
 import { WelcomeIntro } from "@/components/duo/home/WelcomeIntro";
 import { YourMove } from "@/components/duo/home/YourMove";
 import { MomentDetailSheet } from "@/components/duo/moments/MomentDetailSheet";
+import { useLift } from "@/components/motion/LiftFrom";
 import { Skeleton } from "@/components/ui/Feedback";
 import { useToast } from "@/components/ui/use-toast";
 import { ACTIVITIES } from "@/config/activities";
@@ -30,7 +31,7 @@ import {
   type YourMove as Move,
 } from "@/lib/duo";
 import { hangoutOpen, tonightsGame } from "@/lib/duoRecommendations";
-import { gameCatalogue, gameState } from "@/lib/games/catalogue";
+import { gameCatalogue, gameState, isGame, openRun } from "@/lib/games/catalogue";
 import { isRecord } from "@/lib/parse";
 import { duoService } from "@/services";
 import { describeError, isApiError } from "@/services/api";
@@ -49,7 +50,8 @@ const RAIL = 4;
  * with, what's waiting for you (only when something is), then everything else
  * by what it's for: Play, Hang out, Talk, and what you've Kept. The sections
  * are simply there; the only motion is the Match Moment's photos arriving and,
- * on that first visit, the staple landing on them.
+ * on that first visit, the staple landing on them, and a game's drawing
+ * lifting off the page into its cover.
  */
 export default function DuoHome() {
   const { duo, profile, signals, viewer, partner, me, presence, contentLoading, openRoom } =
@@ -66,16 +68,21 @@ export default function DuoHome() {
   const back = useBackNavigation(ROUTES.matches);
   const invite = useSendInvitation(duo.id, partner.name);
   const playHead = useRef<HTMLHeadingElement>(null);
+  const lift = useLift();
   const [topSentinel, scrolled] = useScrolledPast<HTMLDivElement>();
 
   // The Match Moment hands over with `fromMatch` in this history entry. It's read
   // once, then taken out of the entry, so coming Back here later (from the chat, a
   // game) is an ordinary visit: no staple landing again, no skipped loading.
+  // `launched` (set as a game's drawing lifted off this page, so Back from its
+  // cover finds the page already here) is spent the same way.
   const [fromMatch] = useState(() => isRecord(location.state) && location.state.fromMatch === true);
   useEffect(() => {
-    if (!isRecord(location.state) || location.state.fromMatch !== true) return;
+    if (!isRecord(location.state)) return;
+    if (location.state.fromMatch !== true && location.state.launched !== true) return;
     const rest: Record<string, unknown> = { ...location.state };
     delete rest.fromMatch;
+    delete rest.launched;
     navigate(
       { pathname: location.pathname, search: location.search, hash: location.hash },
       { replace: true, state: Object.keys(rest).length > 0 ? rest : null },
@@ -137,14 +144,38 @@ export default function DuoHome() {
       ? planHighlights(hangoutOverlap(savedPlan.mine, savedPlan.theirs)).join(" · ") || null
       : null;
 
-  const openGame = (kind: ActivityKind, from: HTMLElement | null) =>
-    openRoom(ACTIVITIES[kind].room, from, duoActivityPath(duo.id, kind));
+  /**
+   * A game opens as it does from Games: on its cover, its drawing lifting from
+   * `mark` into it (or, under way, straight into play). Talk and hang-out
+   * activities are still their rooms' screens, and open over the room's colours.
+   */
+  const openActivity = (kind: ActivityKind, mark: HTMLElement | null) => {
+    if (!isGame(kind)) {
+      openRoom(ACTIVITIES[kind].room, mark, duoActivityPath(duo.id, kind));
+      return;
+    }
+    const lifting = reduce !== true && mark !== null && openRun(duo, kind) === undefined;
+    if (lifting) {
+      lift.capture(mark);
+      // Back from the cover, its drawing lands here: this page has to be
+      // there already, not fading in under it (DuoLayout skips the entrance
+      // of a page that "launched").
+      const here = isRecord(location.state) ? location.state : {};
+      navigate(location, { replace: true, state: { ...here, launched: true } });
+    }
+    navigate(duoActivityPath(duo.id, kind), { state: { ...CAN_GO_BACK, ...(lifting ? { launched: true } : {}) } });
+  };
   const openPlace = (room: DuoRoomId, activity: ActivityKind | null, from: HTMLElement | null) => {
+    if (activity) {
+      // From a line or a button, not a drawing: a game opens without a lift.
+      openActivity(activity, isGame(activity) ? null : from);
+      return;
+    }
     if (room === "moments") {
       navigate(duoMomentsPath(duo.id), { state: CAN_GO_BACK });
       return;
     }
-    openRoom(room, from, activity ? duoActivityPath(duo.id, activity) : duoRoomPath(duo.id, room));
+    openRoom(room, from, duoRoomPath(duo.id, room));
   };
   const openChat = () => navigate(duoChatPath(duo.id), { state: CAN_GO_BACK });
 
@@ -220,7 +251,7 @@ export default function DuoHome() {
               rail={rail}
               total={games.length}
               fresh={fresh}
-              onPlay={openGame}
+              onPlay={openActivity}
               onAllGames={(from) => openRoom("games", from, duoRoomPath(duo.id, "games"))}
               headingRef={playHead}
             />
@@ -241,8 +272,8 @@ export default function DuoHome() {
               now={clock}
               memories={warmedUp}
               onOpenChat={openChat}
-              onQuestion={(from) => openGame("our_questions", from)}
-              onMemory={(from) => openGame("campus_memory", from)}
+              onQuestion={(from) => openActivity("our_questions", from)}
+              onMemory={(from) => openActivity("campus_memory", from)}
             />
             <KeptStubs
               moments={duo.moments}
