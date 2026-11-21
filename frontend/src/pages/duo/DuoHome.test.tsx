@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Outlet, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as FramerMotion from "framer-motion";
 import { duoActivityPath, duoRoomPath } from "@/app/routes";
 import type { DuoContext } from "@/components/duo/duoContext";
@@ -708,5 +708,50 @@ describe("Hang out at a phone's 200% text", () => {
         expect(el.getAttribute("class") ?? "").not.toMatch(remSized);
       }
     }
+  });
+});
+
+describe("the first Duo's welcome", () => {
+  function home(duo: Duo, contentLoading: boolean) {
+    return (
+      <MemoryRouter initialEntries={[`/duo/${duo.id}`]}>
+        <Routes>
+          <Route element={<Outlet context={context(duo, [], contentLoading, UNKNOWN_PRESENCE)} />}>
+            <Route path="/duo/:duoId" element={<DuoHome />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+  }
+  const played: SharedMoment = {
+    id: "m1",
+    room: "games",
+    type: "this_or_that",
+    title: "You both picked tea.",
+    detail: "",
+    createdAt: NOW - 60_000,
+    runId: "r1",
+  };
+
+  beforeEach(() => {
+    app.flags.firstDuoWelcomeSeen = false;
+    motion.reduce = true; // the welcome comes at once
+  });
+  afterEach(() => {
+    app.flags.firstDuoWelcomeSeen = true;
+  });
+
+  it("welcomes a Duo that's new once its history is here", async () => {
+    const view = render(home(fresh(), true));
+    view.rerender(home(fresh(), false));
+    expect(await screen.findByRole("dialog", { name: "Welcome to your Duo." })).toBeInTheDocument();
+  });
+
+  it("doesn't welcome a Duo whose history turns out to have games in it", async () => {
+    // While it loads the Duo looks empty; then its moments arrive.
+    const view = render(home(fresh(), true));
+    view.rerender(home({ ...fresh(), moments: [played] }, false));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByRole("dialog", { name: "Welcome to your Duo." })).not.toBeInTheDocument();
   });
 });

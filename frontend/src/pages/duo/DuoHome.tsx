@@ -95,8 +95,13 @@ export default function DuoHome() {
   // The staple lands once, on the visit the Match Moment hands over; after that it's simply there.
   const [staple] = useState(() => fromMatch && !reduce);
 
-  // The very first Duo introduces itself once; no tutorial, no tooltips.
-  const [welcomeWanted, setWelcomeWanted] = useState(() => fresh && !flags.firstDuoWelcomeSeen);
+  // The very first Duo introduces itself once; no tutorial, no tooltips. Whether
+  // it's new is decided once its history is here (until then a Duo with games
+  // behind it looks empty), and then kept.
+  const [welcomeWanted, setWelcomeWanted] = useState<boolean | null>(() =>
+    loading ? null : fresh && !flags.firstDuoWelcomeSeen,
+  );
+  if (welcomeWanted === null && !loading) setWelcomeWanted(fresh && !flags.firstDuoWelcomeSeen);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   // It waits for a sheet opened first, rather than landing underneath it.
   useEffect(() => {
