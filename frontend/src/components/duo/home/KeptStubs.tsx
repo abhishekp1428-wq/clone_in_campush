@@ -33,7 +33,8 @@ export function KeptStubs({ moments, seenAt, onOpen, onAll }: KeptStubsProps) {
         title="Kept"
         action={
           moments.length > 0 ? (
-            <button type="button" onClick={onAll} className={cn(TEXT_ACTION, "text-[0.906rem]")}>
+            // "All 3" is short: 44px wide, its words at the right edge with the other heads' actions.
+            <button type="button" onClick={onAll} className={cn(TEXT_ACTION, "min-w-11 justify-end text-[0.906rem]")}>
               All {moments.length}
             </button>
           ) : undefined

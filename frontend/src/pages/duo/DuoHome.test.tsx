@@ -300,7 +300,8 @@ describe("the Duo home", () => {
       runId: `r${i}`,
     });
     open({ ...fresh(), moments: [1, 2, 3, 4].map(moment) });
-    expect(screen.getByRole("button", { name: "All 4" })).toBeInTheDocument();
+    // A short word, given its 44px.
+    expect(screen.getByRole("button", { name: "All 4" })).toHaveClass("min-w-11");
     expect(screen.getAllByRole("button", { name: /^This or That/ })).toHaveLength(3);
     expect(screen.getByText(/You both picked option 4 ·/)).toBeInTheDocument();
     expect(screen.queryByText(/You both picked option 1 ·/)).not.toBeInTheDocument();
