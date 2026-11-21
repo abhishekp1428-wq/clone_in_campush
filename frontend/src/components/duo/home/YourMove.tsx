@@ -7,6 +7,9 @@ import type { ActivityKind, DuoParticipant } from "@/types";
 import { GAME_MARKS } from "../games/marks";
 import { TEXT_ACTION } from "./SectionHead";
 
+/** A line's one word ("Go", "Join"): 44px each way, as the line has room for it. */
+const LINE_ACTION = "min-h-11 min-w-11 justify-center";
+
 /** The one word for doing what's waiting, by kind of move (and, when it's owed, by game). */
 const OWED_ACTION: Readonly<Partial<Record<ActivityKind, string>>> = {
   campus_memory: "Write",
@@ -78,7 +81,7 @@ export function YourMove({ moves, sent, partner, onJoin, onNotNow, onOpen, onGo 
             {sent.text}
           </span>
           {sent.joined && (
-            <button type="button" onClick={onGo} className={cn(TEXT_ACTION, "min-h-11")}>
+            <button type="button" onClick={onGo} className={cn(TEXT_ACTION, LINE_ACTION)}>
               Go
             </button>
           )}
@@ -163,7 +166,7 @@ function MoveLine({ move, onOpen }: { move: Move; onOpen: (move: Move, from: HTM
         type="button"
         onClick={() => onOpen(move, ref.current)}
         aria-describedby={id}
-        className={cn(TEXT_ACTION, "min-h-11")}
+        className={cn(TEXT_ACTION, LINE_ACTION)}
       >
         {actionFor(move)}
       </button>

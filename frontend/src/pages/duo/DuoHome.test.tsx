@@ -478,7 +478,10 @@ describe("inviting Kavya to listen or watch together", () => {
   it("goes into the room once Kavya has joined you there", () => {
     open({ ...fresh(), invitations: [mine({ status: "accepted", respondedAt: NOW - 60_000 })] });
     expect(screen.getByText("Kavya joined you in the Music Room")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Go" }));
+    const go = screen.getByRole("button", { name: "Go" });
+    // A two-letter word, given its 44px each way.
+    expect(go).toHaveClass("min-h-11", "min-w-11");
+    fireEvent.click(go);
     expect(openRoom).toHaveBeenCalledWith("music", null, duoRoomPath("duo-1", "music"));
   });
 });

@@ -161,7 +161,10 @@ describe("the Games screen", () => {
     // …and leads the screen with it, one tap from playing.
     const turns = screen.getByRole("list", { name: "Your turns" });
     expect(within(turns).getByText("Stone Paper Scissors · your move")).toBeInTheDocument();
-    fireEvent.click(within(turns).getByRole("button", { name: "Play" }));
+    const play = within(turns).getByRole("button", { name: "Play" });
+    // A short word with the row's room to spare: 44px each way.
+    expect(play).toHaveClass("min-h-11", "min-w-11");
+    fireEvent.click(play);
     expect(onOpen).toHaveBeenCalledWith("stone_paper_scissors", false);
   });
 

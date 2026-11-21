@@ -161,7 +161,7 @@ function TurnLine({ kind, onPlay }: { kind: ActivityKind; onPlay: (kind: Activit
         type="button"
         onClick={() => onPlay(kind)}
         aria-describedby={lineId}
-        className="inline-flex min-h-11 items-center px-1 font-bold text-primary-ink"
+        className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 font-bold text-primary-ink"
       >
         Play
       </button>
