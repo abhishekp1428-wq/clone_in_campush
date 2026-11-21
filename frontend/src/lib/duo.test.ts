@@ -4,6 +4,7 @@ import type {
   Duo,
   DuoActivityRun,
   DuoInvitation,
+  DuoRoomId,
   OurQuestionsRun,
   StonePaperScissorsRun,
 } from "@/types";
@@ -89,6 +90,27 @@ describe("yourMoves", () => {
     const runs = [cricket("c"), spsRun("a", { partnerThrew: true }), sealed("b", { partnerAnswered: true })];
     expect(yourMoves(duo(runs, [invite()]), "Kavya", NOW).map((m) => m.kind)).toEqual(["invitation", "turn", "owed"]);
     expect(yourMoves(duo(runs), "Kavya", NOW).map((m) => m.kind)).toEqual(["turn", "owed", "resume"]);
+  });
+  it("lists a game you've both answered, waiting to be revealed, in each game's own words", () => {
+    // What Matches badges as "Kavya answered": the Duo home says it too.
+    const ready = (kind: DuoActivityRun["kind"]) =>
+      ({ ...sealed("r", { partnerAnswered: true }), kind, status: "readyToReveal" }) as unknown as DuoActivityRun;
+    const cases: [DuoActivityRun["kind"], string, string, DuoRoomId][] = [
+      ["song_swap", "Kavya picked a song for you too", "Reveal both songs together", "music"],
+      ["first_hangout", "Kavya made their hangout picks too", "Reveal them to see where you meet", "hangout"],
+      ["campus_bingo", "Kavya marked their Campus Bingo too", "Reveal both cards to compare", "campus"],
+      ["campus_memory", "Kavya shared a campus memory too", "Reveal both memories together", "campus"],
+      ["our_questions", "Kavya answered tonight's question too", "Reveal both answers together", "questions"],
+    ];
+    for (const [kind, title, detail, room] of cases) {
+      expect(yourMoves(duo([ready(kind)]), "Kavya", NOW)).toEqual([{ kind: "reveal", title, detail, room, activity: kind }]);
+    }
+  });
+  it("puts a reveal with the games the other person has moved in, by when it happened", () => {
+    const reveal = { ...sealed("r"), kind: "song_swap", status: "readyToReveal", updatedAt: 5 } as unknown as DuoActivityRun;
+    const runs = [cricket("c"), spsRun("a", { partnerThrew: true, updatedAt: 3 }), reveal];
+    expect(yourMoves(duo(runs), "Kavya", NOW).map((m) => m.kind)).toEqual(["reveal", "turn", "resume"]);
+    expect(yourMoves(duo(runs, [invite()]), "Kavya", NOW).map((m) => m.kind)).toEqual(["invitation", "reveal", "turn"]);
   });
   it("skips runs that are not in progress", () => {
     const d = duo([spsRun("a", { status: "waitingForPartner", partnerThrew: true }), spsRun("b", { status: "completed" })]);

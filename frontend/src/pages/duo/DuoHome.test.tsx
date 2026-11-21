@@ -7,7 +7,7 @@ import type { DuoContext } from "@/components/duo/duoContext";
 import { UNKNOWN_PRESENCE } from "@/lib/duo";
 import { describeSignal, type SharedSignal } from "@/lib/sharedContext";
 import { newDuo } from "@/state/duo/model";
-import type { DiscoveryProfile, Duo, DuoInvitation, ProfileId, SharedMoment } from "@/types";
+import type { DiscoveryProfile, Duo, DuoInvitation, ProfileId, SharedMoment, SongSwapRun } from "@/types";
 import DuoHome from "./DuoHome";
 
 const NOW = Date.parse("2026-11-20T18:00:00Z");
@@ -150,6 +150,31 @@ describe("the Duo home", () => {
     expect(within(move).getByText("Kavya invited you to Book Cricket.")).toBeInTheDocument();
     expect(within(move).getByRole("button", { name: "Join Kavya" })).toBeInTheDocument();
     expect(within(move).getByRole("button", { name: "Not now" })).toBeInTheDocument();
+  });
+
+  it("puts a song swap you've both picked in Your move, and Reveal opens it", () => {
+    // Matches badges this as "Kavya answered"; the home says what's waiting.
+    const swap: SongSwapRun = {
+      id: "swap-1",
+      kind: "song_swap",
+      status: "readyToReveal",
+      startedBy: "them",
+      startedAt: NOW - 60 * 60_000,
+      updatedAt: NOW - 5 * 60_000,
+      completedAt: null,
+      ended: false,
+      version: 3,
+      moment: null,
+      mine: "track-1",
+      theirs: null,
+      partnerAnswered: true,
+    };
+    open({ ...fresh(), runs: [swap] });
+    const move = screen.getByRole("group", { name: "Your move" });
+    expect(within(move).getByText("Kavya picked a song for you too")).toBeInTheDocument();
+    expect(within(move).getByText("Reveal both songs together")).toBeInTheDocument();
+    fireEvent.click(within(move).getByRole("button", { name: "Reveal" }));
+    expect(openRoom).toHaveBeenCalledWith("music", expect.any(HTMLElement), duoActivityPath("duo-1", "song_swap"));
   });
 
   it("says plainly that nothing has been kept yet", () => {

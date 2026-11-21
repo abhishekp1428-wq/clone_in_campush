@@ -23,6 +23,8 @@ function actionFor(move: Move): string {
       return "Play";
     case "owed":
       return (move.activity && OWED_ACTION[move.activity]) ?? "Answer";
+    case "reveal":
+      return "Reveal";
     case "resume":
       return "Continue";
   }

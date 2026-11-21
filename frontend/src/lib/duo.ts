@@ -296,7 +296,8 @@ export function momentSource(moment: SharedMoment): string {
 }
 
 export interface YourMove {
-  kind: "invitation" | "turn" | "owed" | "resume";
+  /** `reveal`: both of you have answered a game revealed together, and it's waiting for one of you to reveal it. */
+  kind: "invitation" | "turn" | "owed" | "reveal" | "resume";
   title: string;
   detail: string;
   room: DuoRoomId;
@@ -313,11 +314,25 @@ const OWED: Readonly<Partial<Record<ActivityKind, (name: string) => { title: str
   song_swap: (name) => ({ title: `${name} picked a song for you`, detail: "Pick one for them to swap" }),
 };
 
+/**
+ * The same games once both have answered: ready, until one of you taps Reveal
+ * (Matches says "<name> answered" meanwhile). Said as each game's own ready
+ * screen says it.
+ */
+const READY: Readonly<Partial<Record<ActivityKind, (name: string) => { title: string; detail: string }>>> = {
+  our_questions: (name) => ({ title: `${name} answered tonight's question too`, detail: "Reveal both answers together" }),
+  campus_memory: (name) => ({ title: `${name} shared a campus memory too`, detail: "Reveal both memories together" }),
+  first_hangout: (name) => ({ title: `${name} made their hangout picks too`, detail: "Reveal them to see where you meet" }),
+  campus_bingo: (name) => ({ title: `${name} marked their Campus Bingo too`, detail: "Reveal both cards to compare" }),
+  song_swap: (name) => ({ title: `${name} picked a song for you too`, detail: "Reveal both songs together" }),
+};
+
 const MAX_MOVES = 3;
 
 /**
  * What's waiting on the viewer, most pressing first: an invitation, then games
- * the other person has moved in, then the viewer's own games part-way through.
+ * the other person has moved in (or answered too, waiting to be revealed),
+ * then the viewer's own games part-way through.
  */
 export function yourMoves(duo: Duo, partnerName: string, now: number): YourMove[] {
   const moves: YourMove[] = [];
@@ -336,10 +351,16 @@ export function yourMoves(duo: Duo, partnerName: string, now: number): YourMove[
     });
   }
   const open = [...duo.runs]
-    .filter((run) => run.status === "inProgress")
+    .filter((run) => run.status === "inProgress" || run.status === "readyToReveal")
     .sort((a, b) => b.updatedAt - a.updatedAt);
-  for (const run of open.filter(partnerMoved)) {
+  const ready = (run: DuoActivityRun) => run.status === "readyToReveal";
+  for (const run of open.filter((candidate) => ready(candidate) || partnerMoved(candidate))) {
     const info = ACTIVITIES[run.kind];
+    if (ready(run)) {
+      const words = READY[run.kind]?.(partnerName) ?? { title: `${partnerName} is in too`, detail: "Reveal them together" };
+      moves.push({ kind: "reveal", ...words, room: info.room, activity: run.kind });
+      continue;
+    }
     const owed = OWED[run.kind]?.(partnerName);
     moves.push(
       owed
@@ -347,7 +368,7 @@ export function yourMoves(duo: Duo, partnerName: string, now: number): YourMove[
         : { kind: "turn", title: `Your turn in ${info.title}`, detail: "", room: info.room, activity: run.kind },
     );
   }
-  for (const run of open.filter((candidate) => !partnerMoved(candidate))) {
+  for (const run of open.filter((candidate) => !ready(candidate) && !partnerMoved(candidate))) {
     const info = ACTIVITIES[run.kind];
     moves.push({ kind: "resume", title: `${info.title} · in progress`, detail: "", room: info.room, activity: run.kind });
   }
