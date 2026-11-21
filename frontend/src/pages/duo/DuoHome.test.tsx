@@ -270,7 +270,7 @@ describe("the Duo home", () => {
   it("shows how your own invitation is going, and offers a way in once they join", () => {
     const mine: DuoInvitation = { ...invitation, from: "me", room: "music", activity: null };
     open({ ...fresh(), invitations: [{ ...mine, status: "sent" }] });
-    expect(screen.getByText("Invitation to Music Room sent")).toBeInTheDocument();
+    expect(screen.getByText("Invitation to the Music Room sent")).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Your move" })).not.toBeInTheDocument();
   });
 
@@ -284,7 +284,7 @@ describe("the Duo home", () => {
       respondedAt: NOW - 60_000,
     };
     open({ ...fresh(), invitations: [joined] });
-    expect(screen.getByText("Kavya joined you in Music Room")).toBeInTheDocument();
+    expect(screen.getByText("Kavya joined you in the Music Room")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Go" })).toBeInTheDocument();
   });
 

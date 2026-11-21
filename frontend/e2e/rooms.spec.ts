@@ -43,14 +43,14 @@ test("an invitation to the Music Room, and play and pause shared between two stu
   // home shows how it's going.
   await inviteByApi(page, duoId, "music");
   await openDuo(page, duoId);
-  await expect(page.getByText("Invitation to Music Room sent", { exact: true })).toBeVisible();
+  await expect(page.getByText("Invitation to the Music Room sent", { exact: true })).toBeVisible();
 
   // Bob sees it (and Alice sees that he has), then joins.
   await openDuo(bob, duoId);
-  await expect(bob.getByText("Alice Rao invited you to Music Room.", { exact: true })).toBeVisible();
+  await expect(bob.getByText("Alice Rao invited you to the Music Room.", { exact: true })).toBeVisible();
   await expect(page.getByText("Waiting for Bob Kapoor…", { exact: true })).toBeVisible();
   await bob.getByRole("button", { name: "Join Alice Rao", exact: true }).click();
-  await expect(page.getByText("Bob Kapoor joined you in Music Room", { exact: true })).toBeVisible();
+  await expect(page.getByText("Bob Kapoor joined you in the Music Room", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Go", exact: true }).click();
 
   // The same song on both.

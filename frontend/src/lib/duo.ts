@@ -54,6 +54,14 @@ export function latestSentInvitation(duo: Duo): DuoInvitation | null {
 const OUTCOME_VISIBLE_MS = 10 * 60 * 1000;
 
 /**
+ * What an invitation is to, as a sentence says it: the game ("Book Cricket"),
+ * or the room ("the Music Room"). Never "Games Room": games invite to themselves.
+ */
+export function invitedTo(invitation: Pick<DuoInvitation, "room" | "activity">): string {
+  return invitation.activity ? ACTIVITIES[invitation.activity].title : `the ${ROOMS[invitation.room].title}`;
+}
+
+/**
  * How the viewer's latest invitation is going, as one line: sent, seen, joined
  * (with a way in), not now, expired. Null once an outcome is old news.
  */
@@ -65,7 +73,7 @@ export function sentInvitationLine(
   if (!invitation) return null;
   const waiting = invitation.status === "sent" || invitation.status === "pending";
   if (!waiting && now - (invitation.respondedAt ?? invitation.createdAt) >= OUTCOME_VISIBLE_MS) return null;
-  const where = ROOMS[invitation.room].title;
+  const where = invitedTo(invitation);
   switch (invitation.status) {
     case "sent":
       return { text: `Invitation to ${where} sent`, joined: false };
@@ -159,7 +167,8 @@ export function matchSections(duos: readonly Duo[]): MatchSections {
 export function duoSummary(duo: Duo, partnerName: string): { text: string; flag: boolean } {
   const attention = duoAttention(duo);
   if (attention.invitation) {
-    return { text: `${ROOMS[attention.invitation.room].title} invitation`, flag: true };
+    const { room, activity } = attention.invitation;
+    return { text: `${activity ? ACTIVITIES[activity].title : ROOMS[room].title} invitation`, flag: true };
   }
   if (attention.unreadMessages > 0) return { text: "New message", flag: true };
   if (attention.activityReady) return { text: `${partnerName} answered`, flag: true };
@@ -338,12 +347,11 @@ export function yourMoves(duo: Duo, partnerName: string, now: number): YourMove[
   const moves: YourMove[] = [];
   const invitation = pendingInvitation(duo);
   if (invitation) {
-    const what = invitation.activity ? ACTIVITIES[invitation.activity].title : ROOMS[invitation.room].title;
     const ago = formatTimeAgo(invitation.createdAt, now);
-    const where = invitation.activity ? "the game" : ROOMS[invitation.room].title;
+    const where = invitation.activity ? "the game" : invitedTo(invitation);
     moves.push({
       kind: "invitation",
-      title: `${partnerName} invited you to ${what}.`,
+      title: `${partnerName} invited you to ${invitedTo(invitation)}.`,
       detail: `${ago === "Just now" ? ago : `${ago} ago`} · waiting in ${where}`,
       room: invitation.room,
       activity: invitation.activity,

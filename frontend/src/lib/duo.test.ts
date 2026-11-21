@@ -8,7 +8,7 @@ import type {
   OurQuestionsRun,
   StonePaperScissorsRun,
 } from "@/types";
-import { andYouSince, sentInvitationLine, yourMoves } from "./duo";
+import { andYouSince, duoSummary, sentInvitationLine, yourMoves } from "./duo";
 
 const NOW = 10 * 60_000;
 const base = { startedBy: "me", startedAt: 1, updatedAt: 1, completedAt: null, ended: false, version: 1, moment: null } as const;
@@ -47,7 +47,7 @@ describe("yourMoves", () => {
   });
   it("names the room when the invitation has no game", () => {
     const [first] = yourMoves(duo([], [invite({ room: "music", activity: null })]), "Kavya", NOW);
-    expect(first?.title).toBe("Kavya invited you to Music Room.");
+    expect(first?.title).toBe("Kavya invited you to the Music Room.");
     expect(first?.activity).toBeNull();
   });
   it("ignores invitations the viewer sent", () => {
@@ -77,7 +77,7 @@ describe("yourMoves", () => {
   });
   it("says where a room-only invitation waits, and never 'Just now ago'", () => {
     const [room] = yourMoves(duo([], [invite({ room: "music", activity: null })]), "Kavya", NOW);
-    expect(room?.detail).toBe("4m ago · waiting in Music Room");
+    expect(room?.detail).toBe("4m ago · waiting in the Music Room");
     const [fresh] = yourMoves(duo([], [invite({ createdAt: NOW })]), "Kavya", NOW);
     expect(fresh?.detail).toBe("Just now · waiting in the game");
   });
@@ -124,12 +124,12 @@ describe("sentInvitationLine", () => {
     expect(sentInvitationLine(null, "Kavya", NOW)).toBeNull();
   });
   it("says it's sent, then that it's waiting on them once they've seen it", () => {
-    expect(sentInvitationLine(mine({ status: "sent" }), "Kavya", NOW)).toEqual({ text: "Invitation to Music Room sent", joined: false });
+    expect(sentInvitationLine(mine({ status: "sent" }), "Kavya", NOW)).toEqual({ text: "Invitation to the Music Room sent", joined: false });
     expect(sentInvitationLine(mine({ status: "pending" }), "Kavya", NOW)).toEqual({ text: "Waiting for Kavya…", joined: false });
   });
   it("says they joined, with a way in", () => {
     expect(sentInvitationLine(mine({ status: "accepted", respondedAt: NOW - 60_000 }), "Kavya", NOW)).toEqual({
-      text: "Kavya joined you in Music Room",
+      text: "Kavya joined you in the Music Room",
       joined: true,
     });
   });
@@ -138,6 +138,41 @@ describe("sentInvitationLine", () => {
     expect(sentInvitationLine(mine({ status: "pending", createdAt: NOW - 60 * 60_000 }), "Kavya", NOW)?.text).toBe(
       "Waiting for Kavya…",
     );
+  });
+  it("says no and expired plainly", () => {
+    expect(sentInvitationLine(mine({ status: "declined", respondedAt: NOW - 60_000 }), "Kavya", NOW)?.text).toBe(
+      "Kavya can't right now. Maybe later.",
+    );
+    expect(sentInvitationLine(mine({ status: "expired" }), "Kavya", NOW)?.text).toBe(
+      "Your invitation to the Music Room expired",
+    );
+  });
+  it("names the game a game invitation is to, never the Games Room", () => {
+    const game = (over: Partial<DuoInvitation>) => invite({ from: "me", room: "games", activity: "book_cricket", ...over });
+    expect(sentInvitationLine(game({ status: "sent" }), "Kavya", NOW)?.text).toBe("Invitation to Book Cricket sent");
+    expect(sentInvitationLine(game({ status: "accepted", respondedAt: NOW - 60_000 }), "Kavya", NOW)?.text).toBe(
+      "Kavya joined you in Book Cricket",
+    );
+    expect(sentInvitationLine(game({ status: "expired" }), "Kavya", NOW)?.text).toBe(
+      "Your invitation to Book Cricket expired",
+    );
+  });
+});
+
+describe("duoSummary", () => {
+  const active = (invitations: DuoInvitation[]): Duo =>
+    ({
+      status: "active",
+      lastSeenAt: 1,
+      runs: [],
+      moments: [],
+      invitations,
+      conversation: { unread: 0 },
+      activity: { readyAt: null },
+    }) as unknown as Duo;
+  it("names a game invitation by its game, and a room's by its room", () => {
+    expect(duoSummary(active([invite()]), "Kavya").text).toBe("Book Cricket invitation");
+    expect(duoSummary(active([invite({ room: "movie", activity: null })]), "Kavya").text).toBe("Movie Room invitation");
   });
 });
 
