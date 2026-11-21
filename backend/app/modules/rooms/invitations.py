@@ -159,12 +159,17 @@ async def send(
     now = datetime.now(UTC)
     await expire_due(db, match.id, now)
     await allowances.spend(db, viewer, "feature_use", now)
+    # Under the row lock ``respond`` takes: a Join landing first leaves nothing pending
+    # here (Postgres re-checks the status after the wait), so an accepted invitation
+    # is never moved to another game.
     pending = await db.scalar(
-        select(DuoInvitation).where(
+        select(DuoInvitation)
+        .where(
             DuoInvitation.match_id == match.id,
             DuoInvitation.room == body.room,
             DuoInvitation.status == InvitationStatus.PENDING,
         )
+        .with_for_update()
     )
     if pending is not None:
         if pending.from_user_id != viewer:

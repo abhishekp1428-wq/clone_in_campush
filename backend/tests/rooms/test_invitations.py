@@ -3,13 +3,16 @@ seen, expired by the housekeeping job."""
 
 from __future__ import annotations
 
+import asyncio
 import re
+import time
+import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from sqlalchemy import select, update
+from sqlalchemy import select, text, update
 
-from app.db.enums import ActivityKind
+from app.db.enums import ActivityKind, InvitationStatus
 from app.db.models import DuoInvitation, OutboxEvent
 from app.modules.rooms.invitations import ACTIVITY_ROOM
 from tests.auth.conftest import AuthHarness
@@ -178,3 +181,58 @@ async def test_reinvite_to_another_game_replaces_own_pending(auth: AuthHarness) 
         )
     ).all()
     assert [c["change"] for c in changes if c["invitationId"] == first["id"]] == ["new", "updated"]
+
+
+async def _waiting_for_locks(auth: AuthHarness, count: int) -> None:
+    """Returns once ``count`` sessions on the test database wait for a lock."""
+    deadline = time.monotonic() + 10
+    async with auth.app.state.db.session() as watcher:
+        while True:
+            waiting = await watcher.scalar(
+                text(
+                    "SELECT count(*) FROM pg_stat_activity "
+                    "WHERE datname = current_database() AND wait_event_type = 'Lock'"
+                )
+            )
+            await watcher.rollback()  # pg_stat_activity is read once per transaction
+            if (waiting or 0) >= count:
+                return
+            assert time.monotonic() < deadline, f"{waiting} of {count} waiting for a lock"
+            await asyncio.sleep(0.05)
+
+
+async def test_moving_an_invitation_never_rewrites_one_just_joined(auth: AuthHarness) -> None:
+    """Bob taps Join on Book Cricket just as Alice moves her invitation to Stone Paper
+    Scissors. The row is held while Bob's Join and then Alice's move queue for it, so
+    Bob's lands first: what he joined stays Book Cricket, and Alice's move becomes a
+    new invitation instead of rewriting the accepted one."""
+    pair = await matched_pair(auth)
+    async with client_of(auth, pair.a) as alice, client_of(auth, pair.b) as bob:
+        sent = (await invite(alice, pair.duo_id, "games", "book_cricket")).json()
+        async with auth.app.state.db.session() as holder:
+            await holder.execute(
+                text("SELECT id FROM duo_invitations WHERE id = :id FOR UPDATE"),
+                {"id": sent["id"]},
+            )
+            joining = asyncio.create_task(
+                bob.post(
+                    f"/v1/duos/{pair.duo_id}/invitations/{sent['id']}/response",
+                    json={"accept": True},
+                )
+            )
+            await _waiting_for_locks(auth, 1)
+            moving = asyncio.create_task(
+                invite(alice, pair.duo_id, "games", "stone_paper_scissors")
+            )
+            await _waiting_for_locks(auth, 2)
+            await holder.rollback()
+        joined, moved = await joining, await moving
+    assert joined.status_code == 200, joined.text
+    assert (joined.json()["status"], joined.json()["activity"]) == ("accepted", "book_cricket")
+    auth.db.expire_all()
+    row = await auth.db.get(DuoInvitation, uuid.UUID(sent["id"]))
+    assert row is not None
+    assert (row.status, row.activity) == (InvitationStatus.ACCEPTED, ActivityKind.BOOK_CRICKET)
+    assert moved.status_code == 201, moved.text
+    assert moved.json()["id"] != sent["id"]
+    assert moved.json()["activity"] == "stone_paper_scissors"
