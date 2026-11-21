@@ -80,6 +80,7 @@ from app.modules.realtime.protocol import (
     event,
 )
 from app.modules.rooms import service as rooms_service
+from app.modules.rooms.invitations import ACTIVITY_ROOM
 from app.modules.rooms.schemas import MediaCommand
 
 log = get_logger(__name__)
@@ -334,6 +335,10 @@ class _Session:
         self, duo_id: uuid.UUID, room: str, activity: ActivityKind | None = None
     ) -> None:
         conn = self.connection
+        if activity is not None and ACTIVITY_ROOM[activity].value != room:
+            # A game from another room is not the protocol, like an unknown game.
+            conn.close(CLOSE_POLICY)
+            return
         if duo_id not in conn.duos:
             conn.send(
                 event("error", code="duo_not_joined", command="room:enter", duoId=str(duo_id))
@@ -343,7 +348,7 @@ class _Session:
             return
         before = conn.room
         conn.room = (duo_id, room)
-        conn.activity = activity.value if activity else None
+        conn.activity = activity
         await self._store_presence()
         affected = [duo_id]
         if before is not None and before[0] != duo_id:

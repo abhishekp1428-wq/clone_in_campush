@@ -37,6 +37,7 @@ from redis.exceptions import RedisError
 
 from app.core.config import Settings
 from app.core.logging import get_logger
+from app.db.enums import ActivityKind
 from app.modules.realtime.protocol import (
     CLOSE_GOING_AWAY,
     CLOSE_TRY_LATER,
@@ -96,7 +97,8 @@ class Connection:
     )
     duos: set[uuid.UUID] = field(default_factory=set)
     room: tuple[uuid.UUID, str] | None = None
-    activity: str | None = None
+    # The game it's in, in that room (always one of that room's).
+    activity: ActivityKind | None = None
     visible: bool = True
     close_code: int | None = None
     closing: asyncio.Event = field(default_factory=asyncio.Event)
