@@ -31,15 +31,16 @@ export interface ClockSample {
  * phone took when it sent the open (the midpoint of that request plus a
  * minute) cancels any skew between the phone and the server, so it wins;
  * without one (a reload, an open sent elsewhere) it's the server's `openedAt`
- * plus a minute. While this phone's open is still on its way there's no
- * deadline yet: the round may already be on screen from a live event, but its
- * measure is the one to trust.
+ * plus a minute, less how far the server's clock is known to be `ahead`. While
+ * this phone's open is still on its way there's no deadline yet: the round may
+ * already be on screen from a live event, but its measure is the one to trust.
  */
 export function dueAt({
   sheet,
   openedAt,
   sample,
   held,
+  ahead = 0,
 }: {
   /** The round being written (`<run id>:<round>`); null when none is open. */
   sheet: string | null;
@@ -47,10 +48,21 @@ export function dueAt({
   sample: ClockSample | null;
   /** This round's open is still on its way. */
   held: boolean;
+  /** How far ahead of this phone the server's clock is known to be, in ms. */
+  ahead?: number;
 }): number | null {
   if (sheet === null || held) return null;
   if (sample?.key === sheet) return sample.deadline;
-  return openedAt === null ? null : openedAt + TIME_MS;
+  return openedAt === null ? null : openedAt + TIME_MS - ahead;
+}
+
+/**
+ * How far ahead of this phone the server's clock must be, judged from a round
+ * opened at `openedAt` and first seen at `now`: a round can't have opened
+ * later than it's seen, so anything past now is the server running fast.
+ */
+export function serverAhead(openedAt: number, now: number): number {
+  return Math.max(0, openedAt - now);
 }
 
 /**
@@ -117,7 +129,14 @@ export function useSheetClock({
   /** Hands the sheet in as it stands. False when it couldn't go yet. */
   onExpire: () => boolean;
 }): SheetClock {
-  const deadline = dueAt({ sheet, openedAt, sample, held });
+  // Without this phone's own measure (a reload), the server's clock running
+  // ahead would hold the timer at a full minute for that long. It's judged
+  // once, when the round is first seen here, and taken off.
+  const [ahead, setAhead] = useState<{ sheet: string; ms: number } | null>(null);
+  const judged = sheet !== null && openedAt !== null && !held && sample?.key !== sheet;
+  if (judged && ahead?.sheet !== sheet) setAhead({ sheet, ms: serverAhead(openedAt, Date.now()) });
+  const skew = ahead?.sheet === sheet ? ahead.ms : judged ? serverAhead(openedAt, Date.now()) : 0;
+  const deadline = dueAt({ sheet, openedAt, sample, held, ahead: skew });
   const seconds = useSecondsLeft(deadline);
   const expired = deadline !== null && seconds === 0;
 
