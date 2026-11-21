@@ -6,7 +6,7 @@
 import { ACTIVITIES } from "@/config/activities";
 import { GAME_GROUPS } from "@/config/games";
 import { ROOM_ORDER, ROOMS } from "@/config/rooms";
-import type { ActivityKind, Duo, DuoPresence, DuoRoomId } from "@/types";
+import type { ActivityKind, Duo, DuoActivityRun, DuoPresence, DuoRoomId } from "@/types";
 import { stableHash } from "./hash";
 import { getSharedContext, type ContextTraits } from "./sharedContext";
 
@@ -41,10 +41,13 @@ export function roomReasons(
   return reasons;
 }
 
+/** Played to the end: completed, and not ended early (End game, or two weeks untouched). */
+const playedOut = (run: DuoActivityRun) => run.status === "completed" && !run.ended;
+
 /** Whether Plan a hangout is open: a run played to the end (an ended one wasn't), or a visit to a non-starter room. */
 export function hangoutOpen(duo: Duo): boolean {
   return (
-    duo.runs.some((run) => run.status === "completed" && !run.ended) ||
+    duo.runs.some(playedOut) ||
     ROOM_ORDER.some((room) => !ROOMS[room].starter && duo.roomVisits[room] !== undefined)
   );
 }
@@ -55,9 +58,9 @@ const candidateGames = (): ActivityKind[] =>
 const isLiveCapable = (kind: ActivityKind) =>
   ACTIVITIES[kind].plays === "live" || ACTIVITIES[kind].plays === "both";
 
+// As the server counts `games`: an ended game wasn't played.
 const hasPlayed = (duo: Duo, kind: ActivityKind) =>
-  (duo.games[kind]?.played ?? 0) > 0 ||
-  duo.runs.some((run) => run.kind === kind && run.status === "completed");
+  (duo.games[kind]?.played ?? 0) > 0 || duo.runs.some((run) => run.kind === kind && playedOut(run));
 
 /**
  * The game to suggest tonight, and why in a plain sentence. A new Duo starts
@@ -76,7 +79,7 @@ export function tonightsGame(
   const unplayed = games.filter((kind) => !hasPlayed(duo, kind));
   const day = Math.floor(now / DAY_MS) + stableHash(duo.id);
 
-  if (unplayed.length === games.length && !duo.runs.some((run) => run.status === "completed")) {
+  if (unplayed.length === games.length && !duo.runs.some(playedOut)) {
     const shared = getSharedContext(viewer, partner).signals[0];
     return {
       kind: "this_or_that",
