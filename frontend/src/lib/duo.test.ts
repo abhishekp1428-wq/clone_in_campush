@@ -7,9 +7,10 @@ import type {
   DuoPresence,
   DuoRoomId,
   OurQuestionsRun,
+  SharedMoment,
   StonePaperScissorsRun,
 } from "@/types";
-import { andYouSince, duoSummary, roomInvite, sentInvitationLine, yourMoves } from "./duo";
+import { andYouSince, duoSummary, momentPlace, roomInvite, sentInvitationLine, yourMoves } from "./duo";
 
 const NOW = 10 * 60_000;
 const base = { startedBy: "me", startedAt: 1, updatedAt: 1, completedAt: null, ended: false, version: 1, moment: null } as const;
@@ -157,6 +158,22 @@ describe("sentInvitationLine", () => {
     expect(sentInvitationLine(game({ status: "expired" }), "Kavya", NOW)?.text).toBe(
       "Your invitation to Book Cricket expired",
     );
+  });
+});
+
+describe("momentPlace", () => {
+  const moment = (type: SharedMoment["type"], room: SharedMoment["room"]): SharedMoment => ({
+    id: "m", room, type, title: "", detail: "", createdAt: 1, runId: "r",
+  });
+  it("goes back to the game a moment came from, not its room", () => {
+    expect(momentPlace(moment("book_cricket", "games"))).toEqual({ room: "games", activity: "book_cricket" });
+    expect(momentPlace(moment("stone_paper_scissors", "games"))).toEqual({ room: "games", activity: "stone_paper_scissors" });
+    expect(momentPlace(moment("campus_bingo", "campus"))).toEqual({ room: "campus", activity: "campus_bingo" });
+    expect(momentPlace(moment("campus_memory", "campus"))).toEqual({ room: "campus", activity: "campus_memory" });
+  });
+  it("goes to the room for what no game made", () => {
+    expect(momentPlace(moment("song_loved", "music"))).toEqual({ room: "music", activity: null });
+    expect(momentPlace(moment("movie_night", "movie"))).toEqual({ room: "movie", activity: null });
   });
 });
 

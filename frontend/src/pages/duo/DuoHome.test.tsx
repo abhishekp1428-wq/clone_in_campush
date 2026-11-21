@@ -482,3 +482,36 @@ describe("inviting Kavya to listen or watch together", () => {
     expect(openRoom).toHaveBeenCalledWith("music", null, duoRoomPath("duo-1", "music"));
   });
 });
+
+describe("Do it again, from a kept stub", () => {
+  const kept = (type: SharedMoment["type"], room: SharedMoment["room"], title: string): SharedMoment => ({
+    id: `m-${type}`,
+    room,
+    type,
+    title,
+    detail: "",
+    createdAt: NOW - 60_000,
+    runId: `r-${type}`,
+  });
+
+  it("opens the game the stub came from, not the Games list", () => {
+    open({ ...fresh(), moments: [kept("book_cricket", "games", "Kavya won by 12 runs.")] });
+    fireEvent.click(screen.getByRole("button", { name: /^Book Cricket/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Do it again/ }));
+    expect(openRoom).toHaveBeenCalledWith("games", null, duoActivityPath("duo-1", "book_cricket"));
+  });
+
+  it("opens Campus Bingo itself, not the Campus room nothing links to", () => {
+    open({ ...fresh(), moments: [kept("campus_bingo", "campus", "You both marked the canteen.")] });
+    fireEvent.click(screen.getByRole("button", { name: /^Campus Bingo/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Do it again/ }));
+    expect(openRoom).toHaveBeenCalledWith("campus", null, duoActivityPath("duo-1", "campus_bingo"));
+  });
+
+  it("opens the room for a song you both loved", () => {
+    open({ ...fresh(), moments: [kept("song_loved", "music", "You both loved Monsoon Letters.")] });
+    fireEvent.click(screen.getByRole("button", { name: /^Music Room/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Do it again/ }));
+    expect(openRoom).toHaveBeenCalledWith("music", null, duoRoomPath("duo-1", "music"));
+  });
+});

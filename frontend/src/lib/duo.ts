@@ -324,6 +324,17 @@ export function momentSource(moment: SharedMoment): string {
   return isActivityKind(moment.type) ? ACTIVITIES[moment.type].title : ROOMS[moment.room].title;
 }
 
+/**
+ * Where a moment's "Do it again" goes: the game or activity it came from (a
+ * Book Cricket stub opens Book Cricket, not the Games list or a room nothing
+ * links to), else the room (a song you both loved, a movie night).
+ */
+export function momentPlace(moment: SharedMoment): { room: DuoRoomId; activity: ActivityKind | null } {
+  return isActivityKind(moment.type)
+    ? { room: ACTIVITIES[moment.type].room, activity: moment.type }
+    : { room: moment.room, activity: null };
+}
+
 export interface YourMove {
   /** `reveal`: both of you have answered a game revealed together, and it's waiting for one of you to reveal it. */
   kind: "invitation" | "turn" | "owed" | "reveal" | "resume";

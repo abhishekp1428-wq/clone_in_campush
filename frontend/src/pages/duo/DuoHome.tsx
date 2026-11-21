@@ -22,7 +22,13 @@ import { useOverlayParam } from "@/hooks/useOverlayParam";
 import { useScrolledPast } from "@/hooks/useScrolledPast";
 import { useSendInvitation } from "@/hooks/useSendInvitation";
 import { hangoutOverlap, planHighlights } from "@/lib/activities";
-import { latestSentInvitation, sentInvitationLine, yourMoves, type YourMove as Move } from "@/lib/duo";
+import {
+  latestSentInvitation,
+  momentPlace,
+  sentInvitationLine,
+  yourMoves,
+  type YourMove as Move,
+} from "@/lib/duo";
 import { hangoutOpen, tonightsGame } from "@/lib/duoRecommendations";
 import { gameCatalogue, gameState } from "@/lib/games/catalogue";
 import { isRecord } from "@/lib/parse";
@@ -289,7 +295,8 @@ export default function DuoHome() {
         onClose={() => setMoment(null)}
         onRevisit={(item) => {
           setMoment(null);
-          openPlace(item.room, null, null);
+          const place = momentPlace(item);
+          openPlace(place.room, place.activity, null);
         }}
       />
 
