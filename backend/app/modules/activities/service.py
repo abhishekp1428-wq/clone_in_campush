@@ -132,14 +132,16 @@ async def view_for(
 
 
 def _changed(
-    run: ActivityRun, change: str, by: uuid.UUID, round_key: str | None = None
+    run: ActivityRun, change: str, by: uuid.UUID | None, round_key: str | None = None
 ) -> dict[str, Any]:
+    """The outbox payload of a change. ``by`` is who made it: None when nobody did
+    (the housekeeping job ending a game left quiet for two weeks)."""
     return {
         "duoId": str(run.match_id),
         "runId": str(run.id),
         "kind": run.kind.value,
         "change": change,
-        "by": str(by),
+        "by": None if by is None else str(by),
         "roundKey": round_key,
     }
 
@@ -590,7 +592,8 @@ def _end_run(db: AsyncSession, run: ActivityRun, by: uuid.UUID | None, now: date
     run.completed_at = now
     run.outcome = {"ended": {"by": None if by is None else str(by)}}
     _touch(run, now)
-    emit(db, ACTIVITY_CHANGED, _changed(run, "completed", by or run.started_by_id))
+    # An idle end is nobody's: it isn't credited to whoever started the game.
+    emit(db, ACTIVITY_CHANGED, _changed(run, "completed", by))
 
 
 async def end(

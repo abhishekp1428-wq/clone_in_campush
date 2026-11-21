@@ -137,3 +137,30 @@ async def test_end_idle_after_fourteen_days(auth: AuthHarness) -> None:
         assert (await run_of(alice, pair.duo_id, recent["id"]))["status"] != "completed"
         assert await _games(alice, pair.duo_id) == {}
         assert await service.end_idle(auth.db, now) == 0
+
+
+async def test_an_idle_end_is_nobodys(auth: AuthHarness) -> None:
+    """Two weeks quiet ends a game by itself: neither the run nor its event credits
+    the member who started it."""
+    pair = await matched_pair(auth)
+    now = datetime.now(UTC)
+    async with client_of(auth, pair.a) as alice:
+        run = await start(alice, pair.duo_id, "never_have_i_ever")
+    await auth.db.execute(
+        update(ActivityRun)
+        .where(ActivityRun.id == run["id"])
+        .values(updated_at=now - timedelta(days=15))
+    )
+    await auth.db.commit()
+    assert await service.end_idle(auth.db, now) == 1
+    await auth.db.commit()
+    row = (await auth.db.scalars(select(ActivityRun).where(ActivityRun.id == run["id"]))).one()
+    assert row.outcome == {"ended": {"by": None}}
+    payloads = (
+        await auth.db.scalars(
+            select(OutboxEvent.payload).where(OutboxEvent.topic == "activity.changed")
+        )
+    ).all()
+    done = [p for p in payloads if p["runId"] == run["id"] and p["change"] == "completed"]
+    assert len(done) == 1
+    assert done[0]["by"] is None

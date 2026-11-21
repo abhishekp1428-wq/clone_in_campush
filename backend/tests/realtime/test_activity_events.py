@@ -2,6 +2,12 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import update
+
+from app.db.models import ActivityRun
+from app.modules.activities import service
 from tests.activities.conftest import answered, choice, reveal, start, text
 from tests.auth.conftest import AuthHarness
 from tests.chat.conftest import client_of
@@ -73,3 +79,33 @@ async def test_choice_rounds_reveal_live_and_the_game_completes(auth: AuthHarnes
         done = await alice_live.next("activity:completed")
         assert done["run"]["status"] == "completed"
         assert done["run"]["moment"] is not None
+
+
+async def test_a_game_ended_after_two_weeks_quiet_reaches_both(auth: AuthHarness) -> None:
+    """The housekeeping job's end has nobody behind it, and still goes out live."""
+    await subscribed(auth.app)
+    pair = await matched_pair(auth)
+    async with (
+        ready(auth.app, pair.a.student.cookies) as alice_live,
+        ready(auth.app, pair.b.student.cookies) as bob_live,
+        client_of(auth, pair.a) as alice,
+    ):
+        run = await start(alice, pair.duo_id, "never_have_i_ever")
+        await deliver(auth)
+        await alice_live.next("activity:started")
+        await bob_live.next("activity:started")
+        now = datetime.now(UTC)
+        await auth.db.execute(
+            update(ActivityRun)
+            .where(ActivityRun.id == run["id"])
+            .values(updated_at=now - timedelta(days=15))
+        )
+        await auth.db.commit()
+        assert await service.end_idle(auth.db, now) == 1
+        await auth.db.commit()
+        await deliver(auth)
+        for live, started_by in ((alice_live, "me"), (bob_live, "them")):
+            done = await live.next("activity:completed")
+            assert done["duoId"] == pair.duo_id
+            assert (done["run"]["id"], done["run"]["status"]) == (run["id"], "completed")
+            assert done["run"]["startedBy"] == started_by
