@@ -261,7 +261,7 @@ export function GameCover({
           ))}
         </ol>
         <p className="mx-5 mt-[18px] text-[0.875rem] text-muted-foreground">
-          About {info.length.replace(" ", " ")} · {PLAYS[info.plays]}
+          About {info.length.replace(" ", "\u00a0")} · {PLAYS[info.plays]}
         </p>
         {played > 0 && (
           <p className="mx-5 mt-1 text-[0.875rem] text-muted-foreground">
