@@ -50,7 +50,10 @@ interface HangOutProps {
 
 /**
  * Hang out: music, a film, and a plan, each drawn as the thing it is. Music and
- * Movie offer to invite them in, unless they're in there already.
+ * Movie offer to invite them in, unless they're in there already. The drawings
+ * are pictures, sized in px with their 92px box: at a phone's 200% text the
+ * names under them grow, and the drawings stay out of their way. With that
+ * little room (under 15rem) the three sit two across, so no name splits.
  */
 export function HangOut({ duo, open, plan, partnerName, presence, now, onOpen, onInvite }: HangOutProps) {
   const music = roomInvite(duo, "music", presence, now);
@@ -62,58 +65,60 @@ export function HangOut({ duo, open, plan, partnerName, presence, now, onOpen, o
   return (
     <section>
       <SectionHead title="Hang out" />
-      <div className="mx-4 grid grid-cols-3 gap-3">
-        <Thing
-          title="Music"
-          line={music === "here" ? here : musicLine(duo)}
-          live={music === "here"}
-          onOpen={(from) => onOpen("music", from)}
-          invite={invite("music", music)}
-        >
-          {/* On a narrow phone the record slides further into its sleeve rather than into Movie. */}
-          <span
-            className="absolute left-[min(34px,calc(100%-64px))] top-3 z-[1] block h-16 w-16 rounded-full soft-shadow"
-            style={{ background: `radial-gradient(circle, ${VINYL})` }}
+      <div className="@container/hangout mx-4">
+        <div className="grid grid-cols-3 gap-3 @max-[15rem]/hangout:grid-cols-2">
+          <Thing
+            title="Music"
+            line={music === "here" ? here : musicLine(duo)}
+            live={music === "here"}
+            onOpen={(from) => onOpen("music", from)}
+            invite={invite("music", music)}
           >
-            <span className="absolute inset-0 rounded-full ring-1 ring-inset ring-border" />
-          </span>
-          <span className="absolute left-0 top-2 block h-[74px] w-[74px] overflow-hidden rounded-[3px] room-music soft-shadow">
-            <span className="absolute inset-x-2.5 bottom-2.5 block h-[3px] rounded-[2px] bg-gold" />
-          </span>
-        </Thing>
-
-        <Thing
-          title="Movie"
-          line={movie === "here" ? here : movieLine(duo)}
-          live={movie === "here"}
-          onOpen={(from) => onOpen("movie", from)}
-          invite={invite("movie", movie)}
-        >
-          <span className="stub absolute left-0 top-3.5 flex h-[66px] w-full -rotate-3 flex-col items-center justify-center bg-paper text-ink [--notch-y:50%]">
-            <span className="whitespace-nowrap font-shout text-[1.19rem] leading-none">ADMIT 2</span>
-            <span className="mt-1.5 whitespace-nowrap border-t-[1.5px] border-dashed border-border pt-[3px] text-[0.75rem] font-semibold text-muted-foreground">
-              pick a film
+            {/* On a narrow phone the record slides further into its sleeve rather than into Movie. */}
+            <span
+              className="absolute left-[min(34px,calc(100%-64px))] top-[12px] z-[1] block h-[64px] w-[64px] rounded-full soft-shadow"
+              style={{ background: `radial-gradient(circle, ${VINYL})` }}
+            >
+              <span className="absolute inset-0 rounded-full ring-1 ring-inset ring-border" />
             </span>
-          </span>
-        </Thing>
+            <span className="absolute left-0 top-[8px] block h-[74px] w-[74px] overflow-hidden rounded-[3px] room-music soft-shadow">
+              <span className="absolute inset-x-[10px] bottom-[10px] block h-[3px] rounded-[2px] bg-gold" />
+            </span>
+          </Thing>
 
-        <Thing
-          title="Plan a hangout"
-          line={open ? (plan ? "Your plan is set" : "See where you meet") : "Opens once you've done something together"}
-          onOpen={open ? (from) => onOpen("hangout", from) : null}
-        >
-          <span className="absolute left-1 top-1.5 block h-20 w-[88%] rotate-[2.5deg] bg-plum soft-shadow [clip-path:polygon(0_0,78%_0,100%_24%,100%_100%,0_100%)]">
-            <span className="absolute right-0 top-0 block h-[24%] w-[22%] bg-ink/15" />
-            {/* Nothing is written on the note until there's something to plan. */}
-            {/* Shrikhand at its 1.2rem floor fits from a 320px phone up; on a narrower
-                column (under 84px) "walk?" wouldn't, so the note is written in Anek there. */}
-            {open && (
-              <span className="absolute left-2.5 right-[22px] top-3 font-display text-[1.2rem] leading-[1.05] text-ink [overflow-wrap:normal] @max-[84px]:font-title @max-[84px]:text-[0.9375rem]">
-                chai or a walk?
+          <Thing
+            title="Movie"
+            line={movie === "here" ? here : movieLine(duo)}
+            live={movie === "here"}
+            onOpen={(from) => onOpen("movie", from)}
+            invite={invite("movie", movie)}
+          >
+            <span className="stub absolute left-0 top-[14px] flex h-[66px] w-full -rotate-3 flex-col items-center justify-center bg-paper text-ink [--notch-y:50%]">
+              <span className="whitespace-nowrap font-shout text-[19px] leading-none">ADMIT 2</span>
+              <span className="mt-[6px] whitespace-nowrap border-t-[1.5px] border-dashed border-border pt-[3px] text-[12px] font-semibold text-muted-foreground">
+                pick a film
               </span>
-            )}
-          </span>
-        </Thing>
+            </span>
+          </Thing>
+
+          <Thing
+            title="Plan a hangout"
+            line={open ? (plan ? "Your plan is set" : "See where you meet") : "Opens once you've done something together"}
+            onOpen={open ? (from) => onOpen("hangout", from) : null}
+          >
+            <span className="absolute left-[4px] top-[6px] block h-[80px] w-[88%] rotate-[2.5deg] bg-plum soft-shadow [clip-path:polygon(0_0,78%_0,100%_24%,100%_100%,0_100%)]">
+              <span className="absolute right-0 top-0 block h-[24%] w-[22%] bg-ink/15" />
+              {/* Nothing is written on the note until there's something to plan. */}
+              {/* Shrikhand at its 19.2px floor fits from a 320px phone up; on a narrower
+                  column (under 84px) "walk?" wouldn't, so the note is written in Anek there. */}
+              {open && (
+                <span className="absolute left-[10px] right-[22px] top-[12px] font-display text-[19.2px] leading-[1.05] text-ink [overflow-wrap:normal] @max-[84px]:font-title @max-[84px]:text-[15px]">
+                  chai or a walk?
+                </span>
+              )}
+            </span>
+          </Thing>
+        </div>
       </div>
       {plan && (
         <p className="mx-5 mt-4 text-[0.9375rem] leading-[1.42] text-muted-foreground">

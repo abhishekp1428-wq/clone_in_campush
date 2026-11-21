@@ -693,3 +693,20 @@ describe("opening a game from the home", () => {
     expect(openRoom).toHaveBeenCalledWith("questions", expect.any(HTMLElement), duoActivityPath("duo-1", "our_questions"));
   });
 });
+
+describe("Hang out at a phone's 200% text", () => {
+  it("sizes its drawings in px, with their px box, so they never grow onto the names under them", () => {
+    open({ ...fresh(), roomVisits: { hangout: NOW - 1000 } });
+    const section = screen.getByRole("heading", { level: 2, name: "Hang out" }).closest("section")!;
+    const boxes = section.querySelectorAll<HTMLElement>("[aria-hidden='true'].relative");
+    expect(boxes).toHaveLength(3);
+    // rem units, and Tailwind's spacing scale (h-16, top-3…), grow with the root's text.
+    const remSized = /(^|\s)(-?(top|left|right|bottom|inset|inset-x|inset-y|h|w|mt|pt|size)-(?!0(\s|$))\d|[^\s]*\d(\.\d+)?rem)/;
+    for (const box of boxes) {
+      expect(box.className).toMatch(/h-\[92px\]/);
+      for (const el of box.querySelectorAll<HTMLElement>("*")) {
+        expect(el.getAttribute("class") ?? "").not.toMatch(remSized);
+      }
+    }
+  });
+});
