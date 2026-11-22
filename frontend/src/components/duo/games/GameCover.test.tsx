@@ -17,9 +17,17 @@ vi.mock("framer-motion", async (importOriginal) => ({
 const lift = vi.hoisted(() => ({
   reverse: vi.fn(async () => undefined),
   rest: vi.fn(),
+  flying: false,
 }));
 vi.mock("@/components/motion/LiftFrom", () => ({
-  useLift: () => ({ capture: vi.fn(), ref: () => undefined, style: {}, reverse: lift.reverse, rest: lift.rest }),
+  useLift: () => ({
+    capture: vi.fn(),
+    ref: () => undefined,
+    style: {},
+    reverse: lift.reverse,
+    rest: lift.rest,
+    flying: () => lift.flying,
+  }),
 }));
 
 const NOW = Date.parse("2026-11-20T18:00:00Z");
@@ -175,12 +183,12 @@ describe("going back from a cover that lifted in", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     // The drawing is flying as the cover mounts: it lifted in from a row.
-    HTMLElement.prototype.getAnimations = () => [{} as Animation];
+    lift.flying = true;
   });
 
   afterEach(() => {
     vi.useRealTimers();
-    Reflect.deleteProperty(HTMLElement.prototype, "getAnimations");
+    lift.flying = false;
   });
 
   it("sends the drawing home, then goes back", async () => {

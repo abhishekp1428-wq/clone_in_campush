@@ -151,14 +151,17 @@ export function GameCover({
   // The dock (whether they're here, and the way in) stays in thumb reach while
   // it's small. At large text it can grow to half the screen; past 30% it sits
   // at the end of the page instead, so it never covers the name and rules.
+  // Measured by a ResizeObserver, whose first call comes after the page's own
+  // layout: reading the height here, as the cover mounts, would force a second
+  // style and layout pass right after the Lift starts.
   const [pinned, setPinned] = useState(true);
-  useLayoutEffect(() => {
+  useEffect(() => {
     const el = dock.current;
     if (!el) return;
     const measure = () => setPinned(el.offsetHeight <= window.innerHeight * DOCK_MAX_SHARE);
-    measure();
     const observer = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
-    observer?.observe(el);
+    if (observer) observer.observe(el);
+    else measure();
     window.addEventListener("resize", measure);
     return () => {
       observer?.disconnect();
@@ -182,8 +185,7 @@ export function GameCover({
   // The lift starts as the drawing mounts (its ref, above). If it's flying,
   // the desk and the words come in behind it, before anything is painted.
   useLayoutEffect(() => {
-    const flying = (mark.current?.getAnimations?.().length ?? 0) > 0;
-    if (!flying) return;
+    if (!lift.flying()) return;
     lifted.current = true;
     const arriving = {
       duration: COVER.wordsInMs,
@@ -198,7 +200,7 @@ export function GameCover({
     ];
     entrance.current = played;
     return () => played.forEach((animation) => animation?.cancel());
-  }, []);
+  }, [lift]);
 
   const close = () => {
     if (leaving.current) return;
