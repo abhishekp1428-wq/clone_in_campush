@@ -4,7 +4,8 @@ import { DocSection, DocumentPage } from "@/components/layout/DocumentPage";
 import { PLANS } from "@/config/plans";
 import { CONTACT_EMAIL, LEGAL_UPDATED, OPERATOR } from "@/config/legal";
 
-const linkClass = "font-semibold text-primary-ink underline underline-offset-2";
+// An email address is one long word: at large text it breaks rather than running off the screen.
+const linkClass = "font-semibold text-primary-ink underline underline-offset-2 [overflow-wrap:anywhere]";
 
 /** Cancellation, refunds and delivery, for the plans Campus Crush sells. */
 export default function Refunds() {
