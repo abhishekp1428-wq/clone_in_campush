@@ -83,6 +83,10 @@ const handle: { run: BookCricketRun | undefined; error: string | null; limit: nu
 };
 vi.mock("./useRun", () => ({ useRun: () => ({ ...handle, answer, end, restart }) }));
 
+// Talk about it puts the game's starter in the chat draft.
+const setStarter = vi.fn();
+vi.mock("@/state/useApp", () => ({ useApp: () => ({ setStarter }) }));
+
 const COMPLETED_AT = Date.parse("2026-11-21T18:00:00Z");
 
 // Balls as the server sends them: the page it opened, and what it made of it.
@@ -609,9 +613,9 @@ describe("the finish", () => {
     expect(screen.queryByRole("button", { name: "Game menu" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Open the book" })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Play again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rematch" }));
     expect(restart).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to games" }));
     expect(onClose).toHaveBeenCalledOnce();
   });
 
@@ -641,7 +645,7 @@ describe("the finish", () => {
     expect(screen.queryByText("You won")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Game menu" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Open the book" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Play again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rematch" }));
     expect(restart).toHaveBeenCalledOnce();
   });
 

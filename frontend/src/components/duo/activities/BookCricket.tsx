@@ -8,8 +8,9 @@ import { ballSaid, chaseLine, stampWord } from "@/lib/games/cricket";
 import { finishHeading } from "@/lib/games/results";
 import { LAST_BALL_HOLD_MS } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { starterFor } from "@/state/duo/activities";
 import type { BookCricketRun, CricketBall, CricketInnings, Participant } from "@/types";
-import { useLeave, useOneAtATime } from "./gameHooks";
+import { useLeave, useOneAtATime, useTalk } from "./gameHooks";
 import { GAME_ENDED, GameFinish, PILL, Problem, RunOpening } from "./gameParts";
 import type { ActivityScreenProps } from "./types";
 import { useRun } from "./useRun";
@@ -78,7 +79,7 @@ function landingSaid(run: BookCricketRun, partnerName: string, saidUpTo: number)
  * page for each ball it sees land, in the batter's pen, then stamps it. You
  * bat, then the other person chases (or the other way round).
  */
-export function BookCricket({ duo, partner, presence, onClose, unseen }: ActivityScreenProps) {
+export function BookCricket({ duo, partner, presence, onClose, onTalk, unseen }: ActivityScreenProps) {
   const info = ACTIVITIES[KIND];
   const reduce = useReducedMotion() === true;
   const { run, error, limit, busy, answer, end, restart } = useRun(duo, KIND, { unseen });
@@ -95,6 +96,7 @@ export function BookCricket({ duo, partner, presence, onClose, unseen }: Activit
   // A second tap before the screen redraws must not open the book twice.
   const once = useOneAtATime();
   const leave = useLeave(end, onClose);
+  const talk = useTalk(duo.id, onTalk);
 
   // A run seen for the first time (opening the game, or the next after Play
   // again) is shown as it stands: balls already in don't turn the page.
@@ -201,6 +203,7 @@ export function BookCricket({ duo, partner, presence, onClose, unseen }: Activit
           error={error}
           reduce={reduce}
           onAgain={restart}
+          onTalk={() => talk(starterFor(run, partner.name))}
           onDone={onClose}
           top={<Scorecard run={view} partnerName={partner.name} />}
         >

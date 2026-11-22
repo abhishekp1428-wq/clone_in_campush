@@ -24,6 +24,10 @@ const handle: { run: StonePaperScissorsRun | undefined; error: string | null; li
 };
 vi.mock("./useRun", () => ({ useRun: () => ({ ...handle, answer, end, restart }) }));
 
+// Talk about it puts the game's starter in the chat draft.
+const setStarter = vi.fn();
+vi.mock("@/state/useApp", () => ({ useApp: () => ({ setStarter }) }));
+
 const COMPLETED_AT = Date.parse("2026-11-21T18:00:00Z");
 
 function sps(over: Partial<StonePaperScissorsRun> = {}): StonePaperScissorsRun {
@@ -433,7 +437,9 @@ describe("the finish", () => {
     expect(within(screen.getByRole("figure", { name: "You" })).getByRole("img", { name: "Paper" })).toBeInTheDocument();
     expect(within(screen.getByRole("figure", { name: "Kavya" })).getByRole("img", { name: "Stone" })).toBeInTheDocument();
     expect(screen.getAllByText("Paper covers stone. Round to you.").length).toBeGreaterThan(0);
-    expect(screen.getByText("You won")).toBeInTheDocument();
+    // The stub comes a render after the heading.
+    expect(await screen.findByText("You won")).toBeInTheDocument();
+    expect(screen.getByText("Kept in your Duo.")).toBeInTheDocument();
     const line = screen.getByText(/^Stone Paper Scissors · 3\u20131\s· /);
     expect(line.closest(".bg-marigold")).not.toBeNull();
     expect(tally("You")).toHaveTextContent("You 3");
@@ -441,9 +447,16 @@ describe("the finish", () => {
     expect(screen.queryByRole("button", { name: "Game menu" })).not.toBeInTheDocument();
     expect(screen.queryByText(/^Round \d/)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Play again" }));
+    // Ruling 34: Rematch, Talk about it, Back to games.
+    const actions = screen.getAllByRole("button").map((button) => button.textContent);
+    expect(actions.slice(-3)).toEqual(["Rematch", "Talk about it", "Back to games"]);
+    fireEvent.click(screen.getByRole("button", { name: "Rematch" }));
     expect(restart).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    // Stone Paper Scissors has no starter: Talk about it just opens the chat.
+    fireEvent.click(screen.getByRole("button", { name: "Talk about it" }));
+    expect(setStarter).not.toHaveBeenCalled();
+    expect(onTalk).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "Back to games" }));
     expect(onClose).toHaveBeenCalledOnce();
   });
 
@@ -479,8 +492,10 @@ describe("the finish", () => {
     expect(screen.getAllByText("This game was ended. It won't count.").length).toBeGreaterThan(0);
     expect(screen.queryByRole("heading", { name: /takes it/ })).not.toBeInTheDocument();
     expect(screen.queryByText("You won")).not.toBeInTheDocument();
+    // No stub, so nothing was kept.
+    expect(screen.queryByText("Kept in your Duo.")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Game menu" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Play again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rematch" }));
     expect(restart).toHaveBeenCalledOnce();
   });
 });

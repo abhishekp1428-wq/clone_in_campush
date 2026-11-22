@@ -9,10 +9,11 @@ import { finishHeading } from "@/lib/games/results";
 import { THROWS, throwName, verdictLine } from "@/lib/games/sps";
 import { DEAL_STAGGER, INK, SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { starterFor } from "@/state/duo/activities";
 import type { SpsRound, Throw } from "@/types";
 import { RevealCountdown } from "./ActivityShell";
-import { moveRadio, useHoldSealed, useLeave, useOneAtATime } from "./gameHooks";
-import { GAME_ENDED, GameFinish, PEN_MINE, PILL, Problem, RunOpening } from "./gameParts";
+import { moveRadio, useHoldSealed, useLeave, useOneAtATime, useTalk } from "./gameHooks";
+import { GAME_ENDED, GameFinish, PEN_MINE, PILL, Problem, RunOpening, WRAP_WORDS } from "./gameParts";
 import { scaledRing, useSize } from "./inkRing";
 import type { ActivityScreenProps } from "./types";
 import { useRun } from "./useRun";
@@ -44,7 +45,7 @@ function scoreBefore(rounds: readonly SpsRound[], round: number) {
  * thrown, 3 · 2 · 1 and the two throws side by side. First to three rounds
  * takes it; the server keeps the score and says who won each round.
  */
-export function StonePaperScissors({ duo, partner, presence, live, onClose, unseen }: ActivityScreenProps) {
+export function StonePaperScissors({ duo, partner, presence, live, onClose, onTalk, unseen }: ActivityScreenProps) {
   const info = ACTIVITIES[KIND];
   const reduce = useReducedMotion() === true;
   const { run, error, limit, busy, answer, end, restart } = useRun(duo, KIND, { unseen });
@@ -62,6 +63,7 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose, unse
   // A second tap on Lock in before the screen redraws must not send a second throw.
   const once = useOneAtATime();
   const leave = useLeave(end, onClose);
+  const talk = useTalk(duo.id, onTalk);
 
   // A run seen for the first time (opening the game, or the next after Play
   // again) starts clean. A round already revealed by then is shown as it
@@ -222,6 +224,7 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose, unse
           error={error}
           reduce={reduce}
           onAgain={restart}
+          onTalk={() => talk(starterFor(run, partner.name))}
           onDone={onClose}
           top={tallyLine}
         >
@@ -392,7 +395,8 @@ function ThrowOption({
         className="relative flex w-full flex-col items-center rounded-[0.5rem] bg-paper px-1.5 py-2.5 text-ink soft-shadow tap disabled:cursor-default"
       >
         <ThrowDrawing value={value} className="block h-[68px] w-[68px]" />
-        <span className="mt-1 font-title text-[0.9375rem]">{throwName(value)}</span>
+        {/* Capped so the longest name ("Scissors") stays whole on its card at any text size. */}
+        <span className={cn("mt-1 font-title text-[clamp(12px,4.4vw,0.9375rem)]", WRAP_WORDS)}>{throwName(value)}</span>
         <svg
           aria-hidden
           viewBox={`0 0 ${ringWidth} ${ringHeight}`}

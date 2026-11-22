@@ -7,9 +7,9 @@ import { leadLine, roundStarter, sameAnswer, talkLabel, totalsAfter } from "@/li
 import { finishHeading } from "@/lib/games/results";
 import { INK, LIFT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { useApp } from "@/state/useApp";
+import { starterFor } from "@/state/duo/activities";
 import type { NameField, NameRound } from "@/types";
-import { useLeave } from "./gameHooks";
+import { useLeave, useTalk } from "./gameHooks";
 import { GAME_ENDED, GameFinish, PILL, Problem, RunOpening } from "./gameParts";
 import { type ClockSample, TIME_MS, useSheetClock } from "./nameClock";
 import { NameFields } from "./NameFields";
@@ -43,7 +43,7 @@ const CAPTION = "mt-3 text-center font-title text-[0.8125rem] tabular-nums text-
 export function NameGame({ duo, partner, presence, onClose, onTalk, unseen }: ActivityScreenProps) {
   const info = ACTIVITIES[KIND];
   const reduce = useReducedMotion() === true;
-  const { setStarter } = useApp();
+  const talkWith = useTalk(duo.id, onTalk);
   const { run, error, limit, busy, answer, end, restart } = useRun(duo, KIND, { unseen });
   const [opened, setOpened] = useState<string | null>(null);
   // Revealed sheets this screen has moved past; the next one is on screen once you're not writing.
@@ -205,11 +205,7 @@ export function NameGame({ duo, partner, presence, onClose, onTalk, unseen }: Ac
     setTimeUp(false);
   };
 
-  const talk = (round: NameRound) => {
-    const starter = roundStarter(round);
-    if (starter) setStarter(duo.id, starter);
-    onTalk();
-  };
+  const talk = (round: NameRound) => talkWith(roundStarter(round));
 
   const nextLetter = (label: string) => (
     <button
@@ -235,6 +231,7 @@ export function NameGame({ duo, partner, presence, onClose, onTalk, unseen }: Ac
         error={error}
         reduce={reduce}
         onAgain={restart}
+        onTalk={() => talkWith(starterFor(run, partner.name))}
         onDone={onClose}
       >
         <Totals totals={run.totals} partnerName={partner.name} />

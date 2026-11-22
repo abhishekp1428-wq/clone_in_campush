@@ -4,6 +4,24 @@
  * arrow keys of a radio group.
  */
 import { type KeyboardEvent, useCallback, useEffect, useRef } from "react";
+import { useApp } from "@/state/useApp";
+import type { ConversationStarter, DuoId } from "@/types";
+
+/**
+ * Talk about it: the chat opens with the game's conversation starter in the
+ * draft when it has one (as Name Place Animal Thing's "Talk about …" does), or
+ * simply opens.
+ */
+export function useTalk(duoId: DuoId, onTalk: () => void): (starter: ConversationStarter | null) => void {
+  const { setStarter } = useApp();
+  return useCallback(
+    (starter: ConversationStarter | null) => {
+      if (starter) setStarter(duoId, starter);
+      onTalk();
+    },
+    [duoId, onTalk, setStarter],
+  );
+}
 
 /** End game from the menu: the game ends on the server, then the screen closes (it stays if ending failed). */
 export function useLeave(end: () => Promise<unknown>, onClose: () => void): () => Promise<void> {

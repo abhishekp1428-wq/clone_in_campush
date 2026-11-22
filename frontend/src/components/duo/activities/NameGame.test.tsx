@@ -816,9 +816,14 @@ describe("the finish", () => {
     expect(screen.queryByRole("button", { name: "Game menu" })).not.toBeInTheDocument();
     expect(screen.queryByText(/^Round \d of 3$/)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Play again" }));
+    expect(screen.getByText("Kept in your Duo.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Rematch" }));
     expect(restart).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    // Talk about it opens the chat with the game's starter: a row you both wrote the same.
+    fireEvent.click(screen.getByRole("button", { name: "Talk about it" }));
+    expect(setStarter).toHaveBeenCalledWith("duo-1", expect.objectContaining({ text: expect.any(String) }));
+    expect(onTalk).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "Back to games" }));
     expect(onClose).toHaveBeenCalledOnce();
   });
 
@@ -851,7 +856,7 @@ describe("the finish", () => {
     expect(screen.queryByRole("heading", { name: /takes it/ })).not.toBeInTheDocument();
     expect(screen.queryByText("You won")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Game menu" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Play again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rematch" }));
     expect(restart).toHaveBeenCalledOnce();
   });
 
