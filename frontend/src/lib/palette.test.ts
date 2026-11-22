@@ -19,7 +19,8 @@ function tokens(block: string): Record<string, string> {
 
 const between = (from: string, to: string) => css.slice(css.indexOf(from), css.indexOf(to, css.indexOf(from)));
 const board = tokens(between(":root {", "@layer base {\n  * {"));
-const paper = { ...board, ...tokens(between(".on-paper {", "}")) };
+const paperSheet = tokens(between("@utility on-paper {", "}"));
+const paper = { ...board, ...paperSheet };
 
 function rgb(triple: string): [number, number, number] {
   const [h = 0, s = 0, l = 0] = triple.split(" ").map((part) => parseFloat(part));
@@ -90,6 +91,9 @@ describe("the palette is calibrated to WCAG AA", () => {
   it("reads the tokens", () => {
     expect(Object.keys(board).length).toBeGreaterThan(20);
     expect(Object.keys(paper).length).toBeGreaterThan(Object.keys(board).length - 1);
+    // The sheet's own values, read from `on-paper` itself: paper is light where the board is dark.
+    expect(Object.keys(paperSheet).length).toBeGreaterThan(10);
+    expect(paper.background).not.toBe(board.background);
   });
 
   const onTheBoard: readonly [string, string][] = [
@@ -153,6 +157,25 @@ describe("the palette is calibrated to WCAG AA", () => {
 
   it.each(onPaper)("%s on %s, on a paper sheet", (text, surface) => {
     expect(contrast(paper[text] ?? "", paper[surface] ?? "")).toBeGreaterThanOrEqual(AA);
+  });
+
+  // What the games set on a sheet (`bg-paper` re-scopes the same word tokens), each
+  // named for where it is, so a token that drifts says what it broke.
+  const gamesOnPaper: readonly [string, string, string][] = [
+    ["ink words on paper: their answers, the cards", "ink", "background"],
+    ["rani words on paper: your answers, your column", "primary-ink", "background"],
+    ["ink words on a marigold row: an answer you both wrote", "ink", "gold"],
+    ["muted words on paper: labels, their column head, points", "muted-foreground", "background"],
+  ];
+
+  it.each(gamesOnPaper)("%s", (_where, text, surface) => {
+    expect(contrast(paper[text] ?? "", paper[surface] ?? "")).toBeGreaterThanOrEqual(AA);
+  });
+
+  // Rani itself is your pen on paper (the ring round your pick, your strokes), never
+  // words there: a graphic, so WCAG's 3:1 for non-text applies, not 4.5:1.
+  it("rani's pen on paper", () => {
+    expect(contrast(paper.primary ?? "", paper.background ?? "")).toBeGreaterThanOrEqual(3);
   });
 
   // A field's placeholder can carry information (Name Place Animal Thing shows the
