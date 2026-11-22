@@ -253,11 +253,19 @@ function Content({
   const chips = sharedChips(signals, 4);
   return (
     <div className={cn("mx-auto max-w-md px-5 pt-5", bottomPadding ? "pb-36" : "pb-12")}>
-      <h2 className="flex items-baseline gap-2">
-        <span className="font-display text-[2rem] leading-tight">{profile.name},</span>
-        <span className="text-2xl text-foreground/80">{profile.age}</span>
-        {profile.verified && <Verified size={20} className="self-center" />}
-      </h2>
+      {/*
+        A name is up to 40 letters, maybe one word. It breaks to fit rather than
+        push the age and badge off screen; and once large text leaves the row
+        under 16rem, the age and badge may drop to the next line, so the name
+        has the whole row and ordinary words stay whole.
+      */}
+      <div className="@container">
+        <h2 className="flex items-baseline gap-2 @max-[16rem]:flex-wrap">
+          <span className="min-w-0 font-display text-[2rem] leading-tight [overflow-wrap:anywhere]">{profile.name},</span>
+          <span className="text-2xl text-foreground/80">{profile.age}</span>
+          {profile.verified && <Verified size={20} className="self-center" />}
+        </h2>
+      </div>
       <p className="text-sm text-muted-foreground">@{profile.username}</p>
       {/* Branch and year are not shown to other students anywhere: on one
           campus they narrow someone to a handful of people before they have
