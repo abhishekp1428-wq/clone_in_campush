@@ -161,7 +161,10 @@ describe("the Games screen", () => {
     // …and leads the screen with it, one tap from playing.
     const turns = screen.getByRole("list", { name: "Your turns" });
     expect(within(turns).getByText("Stone Paper Scissors · your move")).toBeInTheDocument();
-    fireEvent.click(within(turns).getByRole("button", { name: "Play" }));
+    const play = within(turns).getByRole("button", { name: "Play" });
+    // A short word with the row's room to spare: 44px each way.
+    expect(play).toHaveClass("min-h-11", "min-w-11");
+    fireEvent.click(play);
     expect(onOpen).toHaveBeenCalledWith("stone_paper_scissors", false);
   });
 
@@ -285,6 +288,18 @@ describe("the chit bowl", () => {
     const picked = onPick.mock.calls[0]?.[0] as ActivityKind;
     expect(picked).not.toBe("this_or_that");
     expect(kinds).toContain(picked);
+  });
+
+  it("keeps focus on Another as it draws a new chit, for a keyboard or switch", () => {
+    render(<ChitBowl kinds={kinds} onPick={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Pick a chit at random" }));
+    const first = screen.getByRole("button", { name: "Another" });
+    first.focus();
+    fireEvent.click(first);
+    const next = screen.getByRole("button", { name: "Another" });
+    // A new chit, with a new Another on it: the old one went with its chit.
+    expect(first).not.toBeInTheDocument();
+    expect(next).toHaveFocus();
   });
 
   it("offers no Another when there's only one game in the bowl", () => {

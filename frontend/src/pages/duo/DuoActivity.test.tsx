@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type * as FramerMotion from "framer-motion";
 import type * as GameMarks from "@/components/duo/games/marks";
 import type * as ActivitiesConfig from "@/config/activities";
+import { lazy } from "react";
 import { MemoryRouter, Outlet, Route, Routes, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DuoContext } from "@/components/duo/duoContext";
@@ -65,8 +66,11 @@ vi.mock("@/components/duo/games/marks", async (importOriginal) => {
 });
 
 // The screens themselves have their own tests: here, only which one opens.
+// `arriving.hold` keeps This or That's code from ever arriving, as on a slow network.
+const arriving = { hold: false };
+const NeverArrives = lazy(() => new Promise<never>(() => undefined));
 vi.mock("@/components/duo/activities/ChoiceGame", () => ({
-  ThisOrThat: () => <p>The This or That screen</p>,
+  ThisOrThat: () => (arriving.hold ? <NeverArrives /> : <p>The This or That screen</p>),
   WouldYouRather: () => <p>The Would You Rather screen</p>,
 }));
 vi.mock("@/components/duo/activities/WrittenAnswer", () => ({
@@ -144,6 +148,28 @@ const underWay: ThisOrThatRun = {
 beforeEach(() => {
   vi.clearAllMocks();
   app.sendInvitation.mockImplementation(async () => undefined);
+  arriving.hold = false;
+});
+
+describe("while a game's code is still arriving", () => {
+  it("says it's opening the game, on the game's own page, never the old Games Room", async () => {
+    arriving.hold = true;
+    open("this_or_that");
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(await screen.findByText("Opening the game…")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Opening the game…");
+    expect(screen.getByText("This or That")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Leave the game" })).toBeInTheDocument();
+    expect(screen.queryByText(/Games Room/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Play together.")).not.toBeInTheDocument();
+  });
+
+  it("says the same going straight back into a game under way", async () => {
+    arriving.hold = true;
+    open("this_or_that", fresh({ runs: [underWay] }));
+    expect(await screen.findByText("Opening the game…")).toBeInTheDocument();
+    expect(screen.queryByText(/Games Room/)).not.toBeInTheDocument();
+  });
 });
 
 describe("opening a game", () => {
@@ -170,7 +196,7 @@ describe("opening a game", () => {
     open("ludo");
     expect(screen.getByRole("heading", { level: 1, name: "Ludo" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
-    expect(screen.getByText("Couldn't open this activity.")).toBeInTheDocument();
+    expect(screen.getByText("Couldn't open this game.")).toBeInTheDocument();
   });
 
   it("waits for the Duo's games before choosing the cover or the game", () => {
@@ -184,9 +210,17 @@ describe("opening a game", () => {
     expect(await screen.findByText("The Questions screen")).toBeInTheDocument();
   });
 
-  it("says it can't open what isn't an activity", () => {
+  it("says plainly, on a game's page, that it can't open what it doesn't know", () => {
     open("not_a_game");
-    expect(screen.getByText("Couldn't open this activity.")).toBeInTheDocument();
+    const error = screen.getByRole("alert");
+    expect(error).toHaveTextContent("Couldn't open this game.");
+    expect(error).toHaveTextContent("Nothing in your Duo was lost.");
+    expect(within(error).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Leave the game" })).toBeInTheDocument();
+    // No room board, and no "ACTIVITY" kicker over it.
+    expect(screen.queryByText("Activity")).not.toBeInTheDocument();
+    fireEvent.click(within(error).getByRole("button", { name: "Back to your Duo" }));
+    expect(screen.getByText("The Duo home")).toBeInTheDocument();
   });
 
   it("tells the other person which game you're in", () => {
@@ -328,7 +362,11 @@ const neverDone = (): NeverHaveIEverRun => ({
 
 const cover = () => screen.queryByRole("button", { name: "Start" });
 
-describe("opening a game whose finish you didn't see (Ruling 31)", () => {
+// These open the real game screens, each its own lazily loaded module: on a busy machine the first
+// can take more than findBy's default second to arrive.
+const REAL_SCREEN = { timeout: 5000 };
+
+describe("opening a game whose finish you didn't see (Ruling 31)", { timeout: 15_000 }, () => {
   beforeEach(() => window.localStorage.clear());
   afterEach(() => vi.restoreAllMocks());
 
@@ -341,14 +379,14 @@ describe("opening a game whose finish you didn't see (Ruling 31)", () => {
   ])("%s lands on its finish, not a new game", async (_, make, heading) => {
     const run = make();
     open(run.kind, fresh({ runs: [run] }));
-    expect(await screen.findByRole("heading", { level: 1, name: heading })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: heading }, REAL_SCREEN)).toBeInTheDocument();
     expect(cover()).not.toBeInTheDocument();
     expect(app.startActivity).not.toHaveBeenCalled();
   });
 
-  it("shows the result stub, Play again and Done on a scored game's finish", async () => {
+  it("shows the result stub, Rematch and Back to games on a scored game's finish", async () => {
     open("stone_paper_scissors", fresh({ runs: [spsDone()] }));
-    expect(await screen.findByText("You won")).toBeInTheDocument();
+    expect(await screen.findByText("You won", {}, REAL_SCREEN)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Rematch" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Back to games" })).toBeInTheDocument();
   });
@@ -356,7 +394,7 @@ describe("opening a game whose finish you didn't see (Ruling 31)", () => {
   it("opens on the cover once that finish has been on screen", async () => {
     const duo = fresh({ runs: [spsDone()] });
     const first = open("stone_paper_scissors", duo);
-    await screen.findByRole("heading", { level: 1, name: "You take it." });
+    await screen.findByRole("heading", { level: 1, name: "You take it." }, REAL_SCREEN);
     first.unmount();
     open("stone_paper_scissors", duo);
     expect(cover()).toBeInTheDocument();
@@ -366,22 +404,22 @@ describe("opening a game whose finish you didn't see (Ruling 31)", () => {
   it("remembers it on the device, under the run's own key", async () => {
     const run = spsDone();
     open("stone_paper_scissors", fresh({ runs: [run] }));
-    await screen.findByRole("heading", { level: 1, name: "You take it." });
+    await screen.findByRole("heading", { level: 1, name: "You take it." }, REAL_SCREEN);
     expect(Number(window.localStorage.getItem(`campus_crush_finish_seen_v1:${run.id}`))).toBeGreaterThan(0);
   });
 
-  it("goes on to the cover from Play again, and the next game starts there", async () => {
+  it("goes on to the cover from Rematch, and the next game starts there", async () => {
     open("stone_paper_scissors", fresh({ runs: [spsDone()] }));
-    fireEvent.click(await screen.findByRole("button", { name: "Rematch" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Rematch" }, REAL_SCREEN));
     expect(cover()).toBeInTheDocument();
     expect(app.startActivity).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
     await waitFor(() => expect(app.startActivity).toHaveBeenCalledWith("duo-1", "stone_paper_scissors"));
   });
 
-  it("goes back from Done", async () => {
+  it("goes back from Back to games", async () => {
     open("stone_paper_scissors", fresh({ runs: [spsDone()] }));
-    fireEvent.click(await screen.findByRole("button", { name: "Back to games" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Back to games" }, REAL_SCREEN));
     expect(screen.getByText("The Duo home")).toBeInTheDocument();
   });
 
@@ -399,7 +437,7 @@ describe("opening a game whose finish you didn't see (Ruling 31)", () => {
     });
     const duo = fresh({ runs: [spsDone()] });
     const first = open("stone_paper_scissors", duo);
-    expect(await screen.findByRole("heading", { level: 1, name: "You take it." })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "You take it." }, REAL_SCREEN)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Rematch" })).toBeInTheDocument();
     first.unmount();
     open("stone_paper_scissors", duo);

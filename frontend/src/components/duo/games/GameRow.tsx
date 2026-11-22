@@ -45,13 +45,14 @@ export function GameRow({ kind, duo, partnerName, presence, onOpen }: GameRowPro
   const state: GameState = theyreIn ? { label: "Live", tone: "live" } : gameState(duo, kind, firstName);
   const line = theyreIn ? `${partnerName}'s in it now` : lineOf(duo, kind, partnerName);
   return (
-    <li className="border-t border-border last:border-b">
+    // With little room (large text on a narrow phone) the status goes under the name.
+    <li className="@container/row border-t border-border last:border-b">
       <button
         type="button"
         aria-label={info.title}
         aria-describedby={`${id}-line ${id}-state`}
         onClick={() => onOpen(kind, mark.current)}
-        className="grid min-h-20 w-full grid-cols-[58px_minmax(0,1fr)_auto] items-center gap-3.5 py-2.5 text-left transition-colors active:bg-card"
+        className="grid min-h-20 w-full grid-cols-[58px_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1 py-2.5 text-left transition-colors active:bg-card @max-[17rem]/row:grid-cols-[58px_minmax(0,1fr)]"
       >
         {/* The lift measures this square; the drawing's crook sits inside it. */}
         <span ref={mark} className="block h-[58px] w-[58px]">
@@ -69,7 +70,10 @@ export function GameRow({ kind, duo, partnerName, presence, onOpen }: GameRowPro
           </span>
         </span>
         {/* A long name wraps here rather than squeezing the game's own line. */}
-        <span id={`${id}-state`} className={cn("max-w-[6.5rem] text-right text-[0.8125rem] font-bold leading-[1.25]", TONES[state.tone])}>
+        <span id={`${id}-state`} className={cn(
+            "max-w-[6.5rem] text-right text-[0.8125rem] font-bold leading-[1.25] @max-[17rem]/row:col-start-2 @max-[17rem]/row:max-w-none @max-[17rem]/row:text-left",
+            TONES[state.tone],
+          )}>
           {state.label}
         </span>
       </button>

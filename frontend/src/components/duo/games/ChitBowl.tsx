@@ -66,10 +66,19 @@ export function ChitBowl({ kinds, onPick }: ChitBowlProps) {
     if (kind) setChit({ kind, draw: (chit?.draw ?? 0) + 1 });
   };
 
+  // Another takes a new chit, and the button that was pressed goes with the
+  // old one: focus moves to the new chit's Another, not back to the page's top.
+  const another = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
+
   // A chit drawn near the bottom of the screen comes up into view.
   const draws = chit?.draw ?? 0;
   useEffect(() => {
     if (draws > 0) drawn.current?.scrollIntoView?.({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+    if (!refocus.current) return;
+    refocus.current = false;
+    const focused = document.activeElement;
+    if (focused === null || focused === document.body) another.current?.focus({ preventScroll: true });
   }, [draws, reduce]);
 
   const info = chit ? ACTIVITIES[chit.kind] : null;
@@ -109,7 +118,15 @@ export function ChitBowl({ kinds, onPick }: ChitBowlProps) {
                 Play
               </button>
               {kinds.length > 1 && (
-                <button type="button" onClick={draw} className={`${PILL} text-foreground ring-[1.5px] ring-inset ring-border`}>
+                <button
+                  ref={another}
+                  type="button"
+                  onClick={() => {
+                    refocus.current = true;
+                    draw();
+                  }}
+                  className={`${PILL} text-foreground ring-[1.5px] ring-inset ring-border`}
+                >
                   Another
                 </button>
               )}

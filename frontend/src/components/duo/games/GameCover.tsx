@@ -1,9 +1,10 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { X } from "lucide-react";
-import { Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLift } from "@/components/motion/LiftFrom";
-import { ACTIVITIES, type ActivityInfo } from "@/config/activities";
+import { ACTIVITIES } from "@/config/activities";
 import { herePresence, latestSentInvitation } from "@/lib/duo";
+import { PLAYS } from "@/lib/games/catalogue";
 import { lastResultLine, playedLine } from "@/lib/games/results";
 import { COVER } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -18,11 +19,8 @@ import { GAME_TILT } from "./tilt";
  * fade in as it lands. Going back, they go first, then it flies home (COVER).
  */
 
-const PLAYS: Readonly<Record<ActivityInfo["plays"], string>> = {
-  both: "live, or turns",
-  live: "live",
-  turns: "turn by turn",
-};
+/** Past this share of the screen, the dock stops following the scroll. */
+const DOCK_MAX_SHARE = 0.3;
 
 const PILL =
   "inline-flex min-h-[46px] min-w-0 max-w-full items-center justify-center whitespace-nowrap rounded-full px-5 font-title text-[0.969rem]";
@@ -61,6 +59,16 @@ function seatOf(presence: DuoPresence, name: string, kind: ActivityKind): Seat {
       }
       if (presence.activity) {
         return { lead: `${name} is in another game.`, rest: "Try again in a bit.", here: true, together: false };
+      }
+      // Listening, watching, planning: they won't see a game start from in
+      // there, but an invitation reaches them.
+      if (presence.room && presence.room !== "games") {
+        return {
+          lead: `${herePresence(presence, name).line}.`,
+          rest: "Invite them over, or start and they'll play theirs later.",
+          here: true,
+          together: false,
+        };
       }
       return { lead: `${herePresence(presence, name).line}.`, rest: "They'll see you start.", here: true, together: true };
     case "online":
@@ -140,6 +148,27 @@ export function GameCover({
   const stayed = useRef(0);
   useEffect(() => () => window.clearTimeout(stayed.current), []);
 
+  // The dock (whether they're here, and the way in) stays in thumb reach while
+  // it's small. At large text it can grow to half the screen; past 30% it sits
+  // at the end of the page instead, so it never covers the name and rules.
+  // Measured by a ResizeObserver, whose first call comes after the page's own
+  // layout: reading the height here, as the cover mounts, would force a second
+  // style and layout pass right after the Lift starts.
+  const [pinned, setPinned] = useState(true);
+  useEffect(() => {
+    const el = dock.current;
+    if (!el) return;
+    const measure = () => setPinned(el.offsetHeight <= window.innerHeight * DOCK_MAX_SHARE);
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
+    if (observer) observer.observe(el);
+    else measure();
+    window.addEventListener("resize", measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
+
   const markRef = useCallback(
     (node: HTMLDivElement | null) => {
       if (!node) return;
@@ -156,8 +185,7 @@ export function GameCover({
   // The lift starts as the drawing mounts (its ref, above). If it's flying,
   // the desk and the words come in behind it, before anything is painted.
   useLayoutEffect(() => {
-    const flying = (mark.current?.getAnimations?.().length ?? 0) > 0;
-    if (!flying) return;
+    if (!lift.flying()) return;
     lifted.current = true;
     const arriving = {
       duration: COVER.wordsInMs,
@@ -172,7 +200,7 @@ export function GameCover({
     ];
     entrance.current = played;
     return () => played.forEach((animation) => animation?.cancel());
-  }, []);
+  }, [lift]);
 
   const close = () => {
     if (leaving.current) return;
@@ -219,7 +247,7 @@ export function GameCover({
     <div className="mx-auto flex min-h-app w-full max-w-md flex-col">
       <div className="flex min-h-[52px] items-center px-3.5 pt-[max(0.25rem,env(safe-area-inset-top))]">
         <button type="button" onClick={close} aria-label={closeLabel} className={cn(HEADER_BUTTON, "ring-1 ring-border")}>
-          <X className="h-5 w-5" aria-hidden />
+          <X className="h-[20px] w-[20px]" aria-hidden />
         </button>
       </div>
 
@@ -244,7 +272,8 @@ export function GameCover({
       </div>
 
       <div ref={words} className="flex-1 pb-7">
-        <h1 className="mx-5 mt-[26px] font-display text-[2.55rem] leading-none">{info.title}</h1>
+        {/* Grows with large text, but stops at 52px, where "Scissors" still fits a 320px phone whole. */}
+        <h1 className="mx-5 mt-[26px] font-display text-[min(2.55rem,52px)] leading-none">{info.title}</h1>
         <p className="mx-5 mt-2 text-[1.031rem] leading-[1.4] text-muted-foreground">{sentence(info.tagline)}</p>
         <ol
           role="list"
@@ -272,7 +301,10 @@ export function GameCover({
 
       <div
         ref={dock}
-        className="sticky bottom-0 z-10 border-t border-border px-4 pb-[max(18px,env(safe-area-inset-bottom))] pt-3.5 duo-atmosphere"
+        className={cn(
+          "z-10 border-t border-border px-4 pb-[max(18px,env(safe-area-inset-bottom))] pt-3.5 duo-atmosphere",
+          pinned ? "sticky bottom-0" : "relative",
+        )}
       >
         <p className="mx-1 mb-2.5 flex items-baseline gap-2 text-[0.875rem] leading-[1.4] text-muted-foreground" aria-live="polite">
           <span

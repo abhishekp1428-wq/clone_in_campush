@@ -33,6 +33,11 @@ export interface Lift {
   reverse(): Promise<void>;
   /** Stop wherever it is and stand in its own place again (a back that went nowhere). */
   rest(): void;
+  /**
+   * Whether it's on its way in from a captured row right now. Ask this rather
+   * than the element's getAnimations(), which flushes style mid-commit.
+   */
+  flying(): boolean;
 }
 
 /** A tap older than this is history: a cover that appears later just appears. */
@@ -267,6 +272,10 @@ function createLift(reduced: () => boolean): Lift {
     rest() {
       halt();
       arrive();
+    },
+
+    flying() {
+      return flight !== null && !flight.home;
     },
   };
 }

@@ -647,12 +647,15 @@
     text-rendering: optimizeLegibility;
   }
   ::selection { background: hsl(var(--gold)); color: hsl(var(--ink)); }
-  /* Big type breaks inside a word only when the word alone is wider than the
-     screen, which happens when a phone's font size is turned up (Android scales
-     every font in the app with it, to 200%). Without this one long word widens its
-     whole column past the screen, and the buttons in that column go with it. At
-     normal sizes every word fits, so nothing moves. */
-  h1, h2, h3, .font-display, .font-shout, .font-title { overflow-wrap: anywhere; }
+  /* Big type breaks inside a word only when the word alone is wider than its
+     line, which happens when a phone's font size is turned up (Android scales
+     every font in the app with it, to 200%): a last resort for one long token.
+     break-word, not anywhere: anywhere also lets a heading's box shrink below its
+     longest word, so a pill or a row squeezed it and split words that had room
+     ("End gam/e"). Large type that has to fit a narrow space caps its size
+     (clamp/min) or reflows instead. Checked against horizontal overflow on the
+     reading, sign-in and Duo screens at 320 and 390px, 100 to 200% text. */
+  h1, h2, h3, .font-display, .font-shout, .font-title { overflow-wrap: break-word; }
   input, textarea { caret-color: hsl(var(--primary)); }
   * { scrollbar-color: hsl(var(--border)) transparent; scrollbar-width: thin; }
 }

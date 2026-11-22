@@ -48,6 +48,10 @@ describe("the game shell", () => {
     fireEvent.click(screen.getByRole("button", { name: "End game" }));
     expect(onEnd).not.toHaveBeenCalled();
     expect(screen.getByText("End this game? It won't count.")).toBeInTheDocument();
+    // Side by side while both fit whole; at large text one goes under the other, never "End gam/e".
+    const answers = screen.getByRole("button", { name: "Keep playing" });
+    expect(answers.parentElement).toHaveClass("flex-wrap");
+    expect(answers).toHaveClass("whitespace-nowrap");
     fireEvent.click(screen.getByRole("button", { name: "End game" }));
     expect(onEnd).toHaveBeenCalledOnce();
     expect(screen.queryByText("End this game? It won't count.")).not.toBeInTheDocument();
@@ -75,15 +79,23 @@ describe("the game shell", () => {
     expect(screen.queryByRole("button", { name: "Game menu" })).not.toBeInTheDocument();
   });
 
-  it("says where the game stands at the right, and keeps the title in the middle of three", () => {
+  it("says where the game stands, on one line, and keeps the title in the middle of three", () => {
     shell({ aside: "Round 3" });
-    const header = screen.getByRole("banner");
-    // Leave | the game's name | where it stands and the menu: the two sides share the width.
-    expect(header.children).toHaveLength(3);
-    const [, title, right] = [...header.children];
-    expect(title).toHaveTextContent("Book Cricket");
-    expect(right).toHaveTextContent("Round 3");
-    expect(right).toContainElement(screen.getByRole("button", { name: "Game menu" }));
+    const grid = screen.getByRole("banner").firstElementChild as HTMLElement;
+    // Leave | the game's name | the menu, the two sides sharing the width.
+    expect(grid).toHaveClass("grid-cols-[1fr_minmax(0,max-content)_1fr]");
+    expect(screen.getByText("Book Cricket")).toHaveClass("truncate");
+    // One "Round 3", never wrapped: at the right with room, under the name without (a container query).
+    const aside = screen.getByText("Round 3");
+    expect(aside).toHaveClass("whitespace-nowrap", "[grid-area:aside]", "@min-[19rem]/shell:[grid-area:side]");
+    expect(grid.className).toContain("'close_title_side'_'close_aside_side'");
+    expect(grid).toContainElement(screen.getByRole("button", { name: "Game menu" }));
+  });
+
+  it("keeps one row when there's nothing to say beside the name", () => {
+    shell();
+    const grid = screen.getByRole("banner").firstElementChild as HTMLElement;
+    expect(grid.className).not.toContain("close_aside_side");
   });
 
   it("shows when the other person is in the game with you", () => {

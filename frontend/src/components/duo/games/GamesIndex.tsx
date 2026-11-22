@@ -100,11 +100,11 @@ export function GamesIndex({
     <div className="mx-auto max-w-md pb-[max(2.5rem,env(safe-area-inset-bottom))]">
       <div className="flex min-h-[52px] items-center px-3.5 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <button type="button" onClick={onBack} aria-label="Back to your Duo" className={cn(HEADER_BUTTON, "ring-1 ring-border")}>
-          <ArrowLeft className="h-5 w-5" aria-hidden />
+          <ArrowLeft className="h-[20px] w-[20px]" aria-hidden />
         </button>
       </div>
 
-      <h1 className="mx-5 mt-1.5 font-display text-[2.4rem] leading-none">Games</h1>
+      <h1 className="mx-5 mt-1.5 font-display text-[min(2.4rem,52px)] leading-none">Games</h1>
       <p className="mx-5 mt-3 flex items-baseline gap-2 text-[0.9375rem] leading-[1.4] text-muted-foreground" aria-live="polite">
         <span
           aria-hidden
@@ -161,7 +161,7 @@ function TurnLine({ kind, onPlay }: { kind: ActivityKind; onPlay: (kind: Activit
         type="button"
         onClick={() => onPlay(kind)}
         aria-describedby={lineId}
-        className="inline-flex min-h-11 items-center px-1 font-bold text-primary-ink"
+        className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 font-bold text-primary-ink"
       >
         Play
       </button>

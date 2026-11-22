@@ -49,6 +49,16 @@ describe("tonightsGame", () => {
     expect(pick.kind).toBe("this_or_that");
     expect(pick.reason).toBe("You're both funny.");
   });
+  it("still starts with This or That after a game that was only ended: it wasn't played", () => {
+    const ended = { kind: "stone_paper_scissors", status: "completed", ended: true } as unknown as DuoActivityRun;
+    const pick = tonightsGame(me, them, duo({ runs: [ended] }), presence("online"), 0, "Kavya");
+    expect(pick).toEqual({ kind: "this_or_that", reason: "You're both funny." });
+  });
+  it("still counts an ended game as one you haven't played", () => {
+    const ended = { kind: "would_you_rather", status: "completed", ended: true } as unknown as DuoActivityRun;
+    const pick = tonightsGame(me, them, duo({ runs: [done, ended], games: played("this_or_that") }), presence("online"), 0, "Kavya");
+    expect(pick.kind).toBe("would_you_rather");
+  });
   it("falls back to a plain reason when nothing is shared", () => {
     const pick = tonightsGame(null, them, duo(), presence("offline"), 0, "Kavya");
     expect(pick).toEqual({ kind: "this_or_that", reason: "An easy way to start." });

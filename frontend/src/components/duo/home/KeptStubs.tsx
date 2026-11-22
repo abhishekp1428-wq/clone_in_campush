@@ -33,7 +33,8 @@ export function KeptStubs({ moments, seenAt, onOpen, onAll }: KeptStubsProps) {
         title="Kept"
         action={
           moments.length > 0 ? (
-            <button type="button" onClick={onAll} className={cn(TEXT_ACTION, "text-[0.906rem]")}>
+            // "All 3" is short: 44px wide, its words at the right edge with the other heads' actions.
+            <button type="button" onClick={onAll} className={cn(TEXT_ACTION, "min-w-11 justify-end text-[0.906rem]")}>
               All {moments.length}
             </button>
           ) : undefined
@@ -63,7 +64,8 @@ export function KeptStubs({ moments, seenAt, onOpen, onAll }: KeptStubsProps) {
                     i % 2 === 0 ? "bg-marigold" : "bg-paper",
                   )}
                 >
-                  <span className="block font-shout text-[1.55rem] uppercase leading-[0.95]">{momentSource(moment)}</span>
+                  {/* Stops growing at 32px: the stub is 168px, and "CAMPUS" stays whole on it at 200% text. */}
+                  <span className="block font-shout text-[min(1.55rem,32px)] uppercase leading-[0.95]">{momentSource(moment)}</span>
                   <span className="mt-3 block border-t-2 border-dashed border-ink/30 pt-2 text-[0.844rem] font-semibold leading-[1.25]">
                     {isNew && <span className="font-bold">New · </span>}
                     {stubLine(moment)}

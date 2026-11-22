@@ -19,7 +19,10 @@ interface TalkSectionProps {
   onMemory: (from: HTMLElement | null) => void;
 }
 
-/** Talk: the last thing said, somewhere to write, and tonight's question. */
+/**
+ * Talk: the last thing said, somewhere to write, and tonight's question. Its
+ * links are sentences, and wrap like them at large text (TEXT_ACTION doesn't).
+ */
 export function TalkSection({ duo, partner, typing, now, memories, onOpenChat, onQuestion, onMemory }: TalkSectionProps) {
   const last = lastMessageOf(duo);
   const unread = duo.conversation.unread;
@@ -102,7 +105,7 @@ function TonightsQuestion({
   const run = openQuestion(duo);
   const question = run ? ourQuestion(run.questionId) : undefined;
   const link = (label: ReactNode) => (
-    <button ref={ref} type="button" onClick={() => onQuestion(ref.current)} className={TEXT_ACTION}>
+    <button ref={ref} type="button" onClick={() => onQuestion(ref.current)} className={cn(TEXT_ACTION, "whitespace-normal")}>
       {label}
     </button>
   );
@@ -146,7 +149,7 @@ function TonightsQuestion({
 function MemoryLine({ onMemory }: { onMemory: (from: HTMLElement | null) => void }) {
   return (
     <p className="mt-3 text-[0.875rem]">
-      <button type="button" onClick={(event) => onMemory(event.currentTarget)} className={TEXT_ACTION}>
+      <button type="button" onClick={(event) => onMemory(event.currentTarget)} className={cn(TEXT_ACTION, "whitespace-normal")}>
         Share a campus memory <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden />
       </button>
     </p>

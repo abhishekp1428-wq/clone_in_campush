@@ -54,6 +54,14 @@ export function latestSentInvitation(duo: Duo): DuoInvitation | null {
 const OUTCOME_VISIBLE_MS = 10 * 60 * 1000;
 
 /**
+ * What an invitation is to, as a sentence says it: the game ("Book Cricket"),
+ * or the room ("the Music Room"). Never "Games Room": games invite to themselves.
+ */
+export function invitedTo(invitation: Pick<DuoInvitation, "room" | "activity">): string {
+  return invitation.activity ? ACTIVITIES[invitation.activity].title : `the ${ROOMS[invitation.room].title}`;
+}
+
+/**
  * How the viewer's latest invitation is going, as one line: sent, seen, joined
  * (with a way in), not now, expired. Null once an outcome is old news.
  */
@@ -65,7 +73,7 @@ export function sentInvitationLine(
   if (!invitation) return null;
   const waiting = invitation.status === "sent" || invitation.status === "pending";
   if (!waiting && now - (invitation.respondedAt ?? invitation.createdAt) >= OUTCOME_VISIBLE_MS) return null;
-  const where = ROOMS[invitation.room].title;
+  const where = invitedTo(invitation);
   switch (invitation.status) {
     case "sent":
       return { text: `Invitation to ${where} sent`, joined: false };
@@ -78,6 +86,26 @@ export function sentInvitationLine(
     case "expired":
       return { text: `Your invitation to ${where} expired`, joined: false };
   }
+}
+
+/**
+ * Whether a room's tile on the Duo home offers to invite them in:
+ * - `here`: they're in it now (open it and you're together);
+ * - `theirs`: they've invited you there, waiting on your answer (Your move has Join);
+ * - `sent`: yours is out, not yet answered or run out;
+ * - `open`: invite them.
+ */
+export type RoomInvite = "here" | "theirs" | "sent" | "open";
+
+export function roomInvite(duo: Duo, room: DuoRoomId, presence: DuoPresence, now: number): RoomInvite {
+  if (presence.state === "in_activity" && presence.room === room && !presence.reconnecting) return "here";
+  const waiting = (invitation: DuoInvitation) =>
+    invitation.room === room &&
+    (invitation.status === "sent" || invitation.status === "pending") &&
+    invitation.expiresAt > now;
+  if (duo.invitations.some((invitation) => invitation.from === "them" && waiting(invitation))) return "theirs";
+  if (duo.invitations.some((invitation) => invitation.from === "me" && waiting(invitation))) return "sent";
+  return "open";
 }
 
 export function duoAttention(duo: Duo): DuoAttention {
@@ -159,7 +187,8 @@ export function matchSections(duos: readonly Duo[]): MatchSections {
 export function duoSummary(duo: Duo, partnerName: string): { text: string; flag: boolean } {
   const attention = duoAttention(duo);
   if (attention.invitation) {
-    return { text: `${ROOMS[attention.invitation.room].title} invitation`, flag: true };
+    const { room, activity } = attention.invitation;
+    return { text: `${activity ? ACTIVITIES[activity].title : ROOMS[room].title} invitation`, flag: true };
   }
   if (attention.unreadMessages > 0) return { text: "New message", flag: true };
   if (attention.activityReady) return { text: `${partnerName} answered`, flag: true };
@@ -180,10 +209,6 @@ export function latestRun(duo: Duo, kind: ActivityKind): DuoActivityRun | undefi
     if (run.kind === kind && (!latest || run.startedAt >= latest.startedAt)) latest = run;
   }
   return latest;
-}
-
-export function completedCount(duo: Duo, kind: ActivityKind): number {
-  return duo.runs.filter((run) => run.kind === kind && run.status === "completed").length;
 }
 
 /** "Question 3 of 5"-style progress for runs that have steps. */
@@ -295,8 +320,20 @@ export function momentSource(moment: SharedMoment): string {
   return isActivityKind(moment.type) ? ACTIVITIES[moment.type].title : ROOMS[moment.room].title;
 }
 
+/**
+ * Where a moment's "Do it again" goes: the game or activity it came from (a
+ * Book Cricket stub opens Book Cricket, not the Games list or a room nothing
+ * links to), else the room (a song you both loved, a movie night).
+ */
+export function momentPlace(moment: SharedMoment): { room: DuoRoomId; activity: ActivityKind | null } {
+  return isActivityKind(moment.type)
+    ? { room: ACTIVITIES[moment.type].room, activity: moment.type }
+    : { room: moment.room, activity: null };
+}
+
 export interface YourMove {
-  kind: "invitation" | "turn" | "owed" | "resume";
+  /** `reveal`: both of you have answered a game revealed together, and it's waiting for one of you to reveal it. */
+  kind: "invitation" | "turn" | "owed" | "reveal" | "resume";
   title: string;
   detail: string;
   room: DuoRoomId;
@@ -313,22 +350,35 @@ const OWED: Readonly<Partial<Record<ActivityKind, (name: string) => { title: str
   song_swap: (name) => ({ title: `${name} picked a song for you`, detail: "Pick one for them to swap" }),
 };
 
+/**
+ * The same games once both have answered: ready, until one of you taps Reveal
+ * (Matches says "<name> answered" meanwhile). Said as each game's own ready
+ * screen says it.
+ */
+const READY: Readonly<Partial<Record<ActivityKind, (name: string) => { title: string; detail: string }>>> = {
+  our_questions: (name) => ({ title: `${name} answered tonight's question too`, detail: "Reveal both answers together" }),
+  campus_memory: (name) => ({ title: `${name} shared a campus memory too`, detail: "Reveal both memories together" }),
+  first_hangout: (name) => ({ title: `${name} made their hangout picks too`, detail: "Reveal them to see where you meet" }),
+  campus_bingo: (name) => ({ title: `${name} marked their Campus Bingo too`, detail: "Reveal both cards to compare" }),
+  song_swap: (name) => ({ title: `${name} picked a song for you too`, detail: "Reveal both songs together" }),
+};
+
 const MAX_MOVES = 3;
 
 /**
  * What's waiting on the viewer, most pressing first: an invitation, then games
- * the other person has moved in, then the viewer's own games part-way through.
+ * the other person has moved in (or answered too, waiting to be revealed),
+ * then the viewer's own games part-way through.
  */
 export function yourMoves(duo: Duo, partnerName: string, now: number): YourMove[] {
   const moves: YourMove[] = [];
   const invitation = pendingInvitation(duo);
   if (invitation) {
-    const what = invitation.activity ? ACTIVITIES[invitation.activity].title : ROOMS[invitation.room].title;
     const ago = formatTimeAgo(invitation.createdAt, now);
-    const where = invitation.activity ? "the game" : ROOMS[invitation.room].title;
+    const where = invitation.activity ? "the game" : invitedTo(invitation);
     moves.push({
       kind: "invitation",
-      title: `${partnerName} invited you to ${what}.`,
+      title: `${partnerName} invited you to ${invitedTo(invitation)}.`,
       detail: `${ago === "Just now" ? ago : `${ago} ago`} · waiting in ${where}`,
       room: invitation.room,
       activity: invitation.activity,
@@ -336,10 +386,16 @@ export function yourMoves(duo: Duo, partnerName: string, now: number): YourMove[
     });
   }
   const open = [...duo.runs]
-    .filter((run) => run.status === "inProgress")
+    .filter((run) => run.status === "inProgress" || run.status === "readyToReveal")
     .sort((a, b) => b.updatedAt - a.updatedAt);
-  for (const run of open.filter(partnerMoved)) {
+  const ready = (run: DuoActivityRun) => run.status === "readyToReveal";
+  for (const run of open.filter((candidate) => ready(candidate) || partnerMoved(candidate))) {
     const info = ACTIVITIES[run.kind];
+    if (ready(run)) {
+      const words = READY[run.kind]?.(partnerName) ?? { title: `${partnerName} is in too`, detail: "Reveal them together" };
+      moves.push({ kind: "reveal", ...words, room: info.room, activity: run.kind });
+      continue;
+    }
     const owed = OWED[run.kind]?.(partnerName);
     moves.push(
       owed
@@ -347,7 +403,7 @@ export function yourMoves(duo: Duo, partnerName: string, now: number): YourMove[
         : { kind: "turn", title: `Your turn in ${info.title}`, detail: "", room: info.room, activity: run.kind },
     );
   }
-  for (const run of open.filter((candidate) => !partnerMoved(candidate))) {
+  for (const run of open.filter((candidate) => !ready(candidate) && !partnerMoved(candidate))) {
     const info = ACTIVITIES[run.kind];
     moves.push({ kind: "resume", title: `${info.title} · in progress`, detail: "", room: info.room, activity: run.kind });
   }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GameGroup } from "@/config/games";
-import type { BookCricketRun, Duo, DuoPresence, StonePaperScissorsRun, TwoTruthsRun } from "@/types";
+import { NAME_GAME_ROUNDS } from "@/data/duoActivities";
+import type { BookCricketRun, Duo, DuoPresence, NameGameRun, StonePaperScissorsRun, TwoTruthsRun } from "@/types";
 import { gameCatalogue, gameState, isGame, openRun } from "./catalogue";
 
 function duo(over: Partial<Duo> = {}): Duo {
@@ -75,25 +76,45 @@ describe("gameState", () => {
     });
     expect(gameState(d, "stone_paper_scissors", "Kavya")).toEqual({ label: "2 min", tone: "plain" });
   });
-  it("is your turn in Book Cricket only when you are batting", () => {
+  it("is your turn in Book Cricket when you are batting, and theirs when they are", () => {
     const cricket = (batting: BookCricketRun["batting"]): BookCricketRun => ({
       id: "c", kind: "book_cricket", status: "inProgress", startedBy: "me", startedAt: 1, updatedAt: 1,
       completedAt: null, ended: false, version: 1, moment: null, batting, innings: [], target: null, winner: null,
     });
     expect(gameState(duo({ runs: [cricket("me")] }), "book_cricket", "Kavya").label).toBe("Your turn");
-    expect(gameState(duo({ runs: [cricket("them")] }), "book_cricket", "Kavya").label).toBe("3 min");
+    expect(gameState(duo({ runs: [cricket("them")] }), "book_cricket", "Kavya")).toEqual({ label: "Kavya's turn", tone: "theirs" });
   });
-  it("is your turn in Two Truths only when they wrote the statements", () => {
+  it("is your turn in Two Truths when they wrote the statements, your move to write yours, theirs to guess them", () => {
     const truths = (author: TwoTruthsRun["author"]): TwoTruthsRun => ({
       id: "t", kind: "two_truths", status: "inProgress", startedBy: author, startedAt: 1, updatedAt: 1,
       completedAt: null, ended: false, version: 1, moment: null, author, statements: null, lieIndex: null, guess: null,
     });
     expect(gameState(duo({ runs: [truths("them")] }), "two_truths", "Kavya").label).toBe("Your turn");
-    expect(gameState(duo({ runs: [truths("me")] }), "two_truths", "Kavya").label).toBe("1 min");
+    expect(gameState(duo({ runs: [truths("me")] }), "two_truths", "Kavya")).toEqual({ label: "Your move", tone: "turn" });
+    const written = { ...truths("me"), statements: ["a", "b", "c"] } as TwoTruthsRun;
+    expect(gameState(duo({ runs: [written] }), "two_truths", "Kavya")).toEqual({ label: "Kavya's turn", tone: "theirs" });
   });
-  it("shows the length when the open run has no move waiting", () => {
-    const d = duo({ runs: [sps({})] });
-    expect(gameState(d, "stone_paper_scissors", "Kavya").tone).toBe("plain");
+  it("says a game under way is your move, never just its length, when you can go on", () => {
+    // Started, and the other person hasn't thrown yet: still yours to throw.
+    const d = duo({ runs: [sps({})], games: { stone_paper_scissors: { played: 2, last: null } } });
+    expect(gameState(d, "stone_paper_scissors", "Kavya")).toEqual({ label: "Your move", tone: "turn" });
+  });
+  it("is your move in Name Place Animal Thing with a letter still to open, theirs once every sheet is in", () => {
+    const npat = (over: Partial<NameGameRun>): NameGameRun => ({
+      id: "n", kind: "name_place_animal_thing", status: "inProgress", startedBy: "me", startedAt: 1, updatedAt: 1,
+      completedAt: null, ended: false, version: 1, moment: null, rounds: [], sealed: [], partnerAnswered: [],
+      openRound: null, openLetter: null, openedAt: null, totals: { mine: 0, theirs: 0 }, winner: null, ...over,
+    });
+    // Round 1's sheet sealed: the next letter is yours to open (the live check saw "3 min" here).
+    expect(gameState(duo({ runs: [npat({ sealed: [1] })] }), "name_place_animal_thing", "Kavya")).toEqual({
+      label: "Your move",
+      tone: "turn",
+    });
+    const all = Array.from({ length: NAME_GAME_ROUNDS }, (_, i) => i + 1);
+    expect(gameState(duo({ runs: [npat({ sealed: all })] }), "name_place_animal_thing", "Kavya")).toEqual({
+      label: "Kavya's turn",
+      tone: "theirs",
+    });
   });
 });
 

@@ -4,10 +4,13 @@ import type {
   Duo,
   DuoActivityRun,
   DuoInvitation,
+  DuoPresence,
+  DuoRoomId,
   OurQuestionsRun,
+  SharedMoment,
   StonePaperScissorsRun,
 } from "@/types";
-import { andYouSince, sentInvitationLine, yourMoves } from "./duo";
+import { andYouSince, duoSummary, momentPlace, roomInvite, sentInvitationLine, yourMoves } from "./duo";
 
 const NOW = 10 * 60_000;
 const base = { startedBy: "me", startedAt: 1, updatedAt: 1, completedAt: null, ended: false, version: 1, moment: null } as const;
@@ -46,7 +49,7 @@ describe("yourMoves", () => {
   });
   it("names the room when the invitation has no game", () => {
     const [first] = yourMoves(duo([], [invite({ room: "music", activity: null })]), "Kavya", NOW);
-    expect(first?.title).toBe("Kavya invited you to Music Room.");
+    expect(first?.title).toBe("Kavya invited you to the Music Room.");
     expect(first?.activity).toBeNull();
   });
   it("ignores invitations the viewer sent", () => {
@@ -76,7 +79,7 @@ describe("yourMoves", () => {
   });
   it("says where a room-only invitation waits, and never 'Just now ago'", () => {
     const [room] = yourMoves(duo([], [invite({ room: "music", activity: null })]), "Kavya", NOW);
-    expect(room?.detail).toBe("4m ago · waiting in Music Room");
+    expect(room?.detail).toBe("4m ago · waiting in the Music Room");
     const [fresh] = yourMoves(duo([], [invite({ createdAt: NOW })]), "Kavya", NOW);
     expect(fresh?.detail).toBe("Just now · waiting in the game");
   });
@@ -90,6 +93,27 @@ describe("yourMoves", () => {
     expect(yourMoves(duo(runs, [invite()]), "Kavya", NOW).map((m) => m.kind)).toEqual(["invitation", "turn", "owed"]);
     expect(yourMoves(duo(runs), "Kavya", NOW).map((m) => m.kind)).toEqual(["turn", "owed", "resume"]);
   });
+  it("lists a game you've both answered, waiting to be revealed, in each game's own words", () => {
+    // What Matches badges as "Kavya answered": the Duo home says it too.
+    const ready = (kind: DuoActivityRun["kind"]) =>
+      ({ ...sealed("r", { partnerAnswered: true }), kind, status: "readyToReveal" }) as unknown as DuoActivityRun;
+    const cases: [DuoActivityRun["kind"], string, string, DuoRoomId][] = [
+      ["song_swap", "Kavya picked a song for you too", "Reveal both songs together", "music"],
+      ["first_hangout", "Kavya made their hangout picks too", "Reveal them to see where you meet", "hangout"],
+      ["campus_bingo", "Kavya marked their Campus Bingo too", "Reveal both cards to compare", "campus"],
+      ["campus_memory", "Kavya shared a campus memory too", "Reveal both memories together", "campus"],
+      ["our_questions", "Kavya answered tonight's question too", "Reveal both answers together", "questions"],
+    ];
+    for (const [kind, title, detail, room] of cases) {
+      expect(yourMoves(duo([ready(kind)]), "Kavya", NOW)).toEqual([{ kind: "reveal", title, detail, room, activity: kind }]);
+    }
+  });
+  it("puts a reveal with the games the other person has moved in, by when it happened", () => {
+    const reveal = { ...sealed("r"), kind: "song_swap", status: "readyToReveal", updatedAt: 5 } as unknown as DuoActivityRun;
+    const runs = [cricket("c"), spsRun("a", { partnerThrew: true, updatedAt: 3 }), reveal];
+    expect(yourMoves(duo(runs), "Kavya", NOW).map((m) => m.kind)).toEqual(["reveal", "turn", "resume"]);
+    expect(yourMoves(duo(runs, [invite()]), "Kavya", NOW).map((m) => m.kind)).toEqual(["invitation", "reveal", "turn"]);
+  });
   it("skips runs that are not in progress", () => {
     const d = duo([spsRun("a", { status: "waitingForPartner", partnerThrew: true }), spsRun("b", { status: "completed" })]);
     expect(yourMoves(d, "Kavya", NOW)).toEqual([]);
@@ -102,12 +126,12 @@ describe("sentInvitationLine", () => {
     expect(sentInvitationLine(null, "Kavya", NOW)).toBeNull();
   });
   it("says it's sent, then that it's waiting on them once they've seen it", () => {
-    expect(sentInvitationLine(mine({ status: "sent" }), "Kavya", NOW)).toEqual({ text: "Invitation to Music Room sent", joined: false });
+    expect(sentInvitationLine(mine({ status: "sent" }), "Kavya", NOW)).toEqual({ text: "Invitation to the Music Room sent", joined: false });
     expect(sentInvitationLine(mine({ status: "pending" }), "Kavya", NOW)).toEqual({ text: "Waiting for Kavya…", joined: false });
   });
   it("says they joined, with a way in", () => {
     expect(sentInvitationLine(mine({ status: "accepted", respondedAt: NOW - 60_000 }), "Kavya", NOW)).toEqual({
-      text: "Kavya joined you in Music Room",
+      text: "Kavya joined you in the Music Room",
       joined: true,
     });
   });
@@ -116,6 +140,85 @@ describe("sentInvitationLine", () => {
     expect(sentInvitationLine(mine({ status: "pending", createdAt: NOW - 60 * 60_000 }), "Kavya", NOW)?.text).toBe(
       "Waiting for Kavya…",
     );
+  });
+  it("says no and expired plainly", () => {
+    expect(sentInvitationLine(mine({ status: "declined", respondedAt: NOW - 60_000 }), "Kavya", NOW)?.text).toBe(
+      "Kavya can't right now. Maybe later.",
+    );
+    expect(sentInvitationLine(mine({ status: "expired" }), "Kavya", NOW)?.text).toBe(
+      "Your invitation to the Music Room expired",
+    );
+  });
+  it("names the game a game invitation is to, never the Games Room", () => {
+    const game = (over: Partial<DuoInvitation>) => invite({ from: "me", room: "games", activity: "book_cricket", ...over });
+    expect(sentInvitationLine(game({ status: "sent" }), "Kavya", NOW)?.text).toBe("Invitation to Book Cricket sent");
+    expect(sentInvitationLine(game({ status: "accepted", respondedAt: NOW - 60_000 }), "Kavya", NOW)?.text).toBe(
+      "Kavya joined you in Book Cricket",
+    );
+    expect(sentInvitationLine(game({ status: "expired" }), "Kavya", NOW)?.text).toBe(
+      "Your invitation to Book Cricket expired",
+    );
+  });
+});
+
+describe("momentPlace", () => {
+  const moment = (type: SharedMoment["type"], room: SharedMoment["room"]): SharedMoment => ({
+    id: "m", room, type, title: "", detail: "", createdAt: 1, runId: "r",
+  });
+  it("goes back to the game a moment came from, not its room", () => {
+    expect(momentPlace(moment("book_cricket", "games"))).toEqual({ room: "games", activity: "book_cricket" });
+    expect(momentPlace(moment("stone_paper_scissors", "games"))).toEqual({ room: "games", activity: "stone_paper_scissors" });
+    expect(momentPlace(moment("campus_bingo", "campus"))).toEqual({ room: "campus", activity: "campus_bingo" });
+    expect(momentPlace(moment("campus_memory", "campus"))).toEqual({ room: "campus", activity: "campus_memory" });
+  });
+  it("goes to the room for what no game made", () => {
+    expect(momentPlace(moment("song_loved", "music"))).toEqual({ room: "music", activity: null });
+    expect(momentPlace(moment("movie_night", "movie"))).toEqual({ room: "movie", activity: null });
+  });
+});
+
+describe("roomInvite", () => {
+  const away: DuoPresence = { state: "offline", room: null, activity: null };
+  const inMusic: DuoPresence = { state: "in_activity", room: "music", activity: null };
+  const mine = (over: Partial<DuoInvitation> = {}) => invite({ from: "me", room: "music", activity: null, status: "sent", ...over });
+  it("offers an invitation when they're not in the room and nothing is out", () => {
+    expect(roomInvite(duo(), "music", away, NOW)).toBe("open");
+    expect(roomInvite(duo(), "music", { state: "in_activity", room: "movie", activity: null }, NOW)).toBe("open");
+  });
+  it("offers none while they're in the room", () => {
+    expect(roomInvite(duo(), "music", inMusic, NOW)).toBe("here");
+    expect(roomInvite(duo(), "music", { ...inMusic, reconnecting: true }, NOW)).toBe("open");
+  });
+  it("says yours is out while it waits, seen or not", () => {
+    expect(roomInvite(duo([], [mine()]), "music", away, NOW)).toBe("sent");
+    expect(roomInvite(duo([], [mine({ status: "pending" })]), "music", away, NOW)).toBe("sent");
+    expect(roomInvite(duo([], [mine()]), "movie", away, NOW)).toBe("open");
+  });
+  it("offers it again once yours is answered or has run out", () => {
+    for (const status of ["accepted", "declined", "expired"] as const) {
+      expect(roomInvite(duo([], [mine({ status })]), "music", away, NOW)).toBe("open");
+    }
+    expect(roomInvite(duo([], [mine({ expiresAt: NOW - 1 })]), "music", away, NOW)).toBe("open");
+  });
+  it("leaves it to Join when they've invited you there", () => {
+    expect(roomInvite(duo([], [invite({ room: "music", activity: null })]), "music", away, NOW)).toBe("theirs");
+  });
+});
+
+describe("duoSummary", () => {
+  const active = (invitations: DuoInvitation[]): Duo =>
+    ({
+      status: "active",
+      lastSeenAt: 1,
+      runs: [],
+      moments: [],
+      invitations,
+      conversation: { unread: 0 },
+      activity: { readyAt: null },
+    }) as unknown as Duo;
+  it("names a game invitation by its game, and a room's by its room", () => {
+    expect(duoSummary(active([invite()]), "Kavya").text).toBe("Book Cricket invitation");
+    expect(duoSummary(active([invite({ room: "movie", activity: null })]), "Kavya").text).toBe("Movie Room invitation");
   });
 });
 

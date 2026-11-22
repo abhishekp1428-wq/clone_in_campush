@@ -17,9 +17,17 @@ vi.mock("framer-motion", async (importOriginal) => ({
 const lift = vi.hoisted(() => ({
   reverse: vi.fn(async () => undefined),
   rest: vi.fn(),
+  flying: false,
 }));
 vi.mock("@/components/motion/LiftFrom", () => ({
-  useLift: () => ({ capture: vi.fn(), ref: () => undefined, style: {}, reverse: lift.reverse, rest: lift.rest }),
+  useLift: () => ({
+    capture: vi.fn(),
+    ref: () => undefined,
+    style: {},
+    reverse: lift.reverse,
+    rest: lift.rest,
+    flying: () => lift.flying,
+  }),
 }));
 
 const NOW = Date.parse("2026-11-20T18:00:00Z");
@@ -61,7 +69,8 @@ beforeEach(() => {
 describe("a game's cover", () => {
   it("names the game and says what it is", () => {
     cover("book_cricket");
-    expect(screen.getByRole("heading", { level: 1, name: "Book Cricket" })).toBeInTheDocument();
+    // Its name grows with large text, to a point where one word still fits a 320px phone.
+    expect(screen.getByRole("heading", { level: 1, name: "Book Cricket" })).toHaveClass("text-[min(2.55rem,52px)]");
     expect(screen.getByText("Cricket at the back of a notebook.")).toBeInTheDocument();
   });
 
@@ -80,7 +89,7 @@ describe("a game's cover", () => {
 
   it("says how long it takes and how it's played", () => {
     cover("book_cricket");
-    expect(screen.getByText("About 3 min · live, or turns")).toBeInTheDocument();
+    expect(screen.getByText("About 3 min · live or later")).toBeInTheDocument();
   });
 
   it("says how often you've played it and how it went", () => {
@@ -123,6 +132,22 @@ describe("a game's cover", () => {
     expect(screen.getByRole("button", { name: "Play with Kavya" })).toBeInTheDocument();
   });
 
+  it("plays with Kavya when she's on the Games screen, picking", () => {
+    cover("book_cricket", { state: "in_activity", room: "games", activity: null });
+    expect(screen.getByText("Kavya's picking a game.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Play with Kavya" })).toBeInTheDocument();
+  });
+
+  it("offers Start and Invite when Kavya is in another room, where she won't see you start", () => {
+    const { onInvite } = cover("book_cricket", { state: "in_activity", room: "movie", activity: null });
+    expect(screen.getByText("Kavya's in the Movie Room.")).toBeInTheDocument();
+    expect(screen.getByText("Invite them over, or start and they'll play theirs later.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Play with Kavya" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Invite Kavya" }));
+    expect(onInvite).toHaveBeenCalledOnce();
+  });
+
   it("says when Kavya is in another game, and still lets you start or invite", () => {
     cover("book_cricket", presenceOf("in_activity", "stone_paper_scissors"));
     expect(screen.getByText("Kavya is in another game.")).toBeInTheDocument();
@@ -158,12 +183,12 @@ describe("going back from a cover that lifted in", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     // The drawing is flying as the cover mounts: it lifted in from a row.
-    HTMLElement.prototype.getAnimations = () => [{} as Animation];
+    lift.flying = true;
   });
 
   afterEach(() => {
     vi.useRealTimers();
-    Reflect.deleteProperty(HTMLElement.prototype, "getAnimations");
+    lift.flying = false;
   });
 
   it("sends the drawing home, then goes back", async () => {
@@ -196,5 +221,26 @@ describe("going back from a cover that lifted in", () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("the cover's dock at large text", () => {
+  const dockOf = () => screen.getByRole("button", { name: "Start" }).closest("div.duo-atmosphere") as HTMLElement;
+  const heightOf = (dock: number) =>
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("duo-atmosphere") ? dock : 0;
+    });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("stays in thumb reach while it's small", () => {
+    heightOf(150); // of 768 (jsdom's window): 20%
+    cover("book_cricket", presenceOf("offline"));
+    expect(dockOf()).toHaveClass("sticky", "bottom-0");
+  });
+
+  it("sits at the end of the page once it's taller than 30% of the screen, never over the rules", () => {
+    heightOf(376); // 200% text: the live check measured 376px, 45% of an 844px phone
+    cover("book_cricket", presenceOf("offline"));
+    expect(dockOf()).not.toHaveClass("sticky");
   });
 });
