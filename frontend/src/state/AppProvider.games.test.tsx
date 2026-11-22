@@ -264,7 +264,7 @@ describe("the games summary after a game finishes", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const fetchMock = await openGames();
     expect(() =>
-      act(() => live.send(event("activity:completed", { ...won(), id: "run-new", kind: "tic_tac_toe" }))),
+      act(() => live.send(event("activity:completed", { ...won(), id: "run-new", kind: "not_a_real_game" }))),
     ).not.toThrow();
     expect(screen.getByText(ACTIVITIES.stone_paper_scissors.tagline)).toBeInTheDocument();
     expect(snapshotReads(fetchMock)).toBe(0);
