@@ -215,3 +215,24 @@ describe("going back from a cover that lifted in", () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("the cover's dock at large text", () => {
+  const dockOf = () => screen.getByRole("button", { name: "Start" }).closest("div.duo-atmosphere") as HTMLElement;
+  const heightOf = (dock: number) =>
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("duo-atmosphere") ? dock : 0;
+    });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("stays in thumb reach while it's small", () => {
+    heightOf(150); // of 768 (jsdom's window): 20%
+    cover("book_cricket", presenceOf("offline"));
+    expect(dockOf()).toHaveClass("sticky", "bottom-0");
+  });
+
+  it("sits at the end of the page once it's taller than 30% of the screen, never over the rules", () => {
+    heightOf(376); // 200% text: the live check measured 376px, 45% of an 844px phone
+    cover("book_cricket", presenceOf("offline"));
+    expect(dockOf()).not.toHaveClass("sticky");
+  });
+});

@@ -1,6 +1,6 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { X } from "lucide-react";
-import { Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import { Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLift } from "@/components/motion/LiftFrom";
 import { ACTIVITIES } from "@/config/activities";
 import { herePresence, latestSentInvitation } from "@/lib/duo";
@@ -18,6 +18,9 @@ import { GAME_TILT } from "./tilt";
  * words wait until it's nearly down, so it never flies across them: they
  * fade in as it lands. Going back, they go first, then it flies home (COVER).
  */
+
+/** Past this share of the screen, the dock stops following the scroll. */
+const DOCK_MAX_SHARE = 0.3;
 
 const PILL =
   "inline-flex min-h-[46px] min-w-0 max-w-full items-center justify-center whitespace-nowrap rounded-full px-5 font-title text-[0.969rem]";
@@ -144,6 +147,24 @@ export function GameCover({
   const leaving = useRef(false);
   const stayed = useRef(0);
   useEffect(() => () => window.clearTimeout(stayed.current), []);
+
+  // The dock (whether they're here, and the way in) stays in thumb reach while
+  // it's small. At large text it can grow to half the screen; past 30% it sits
+  // at the end of the page instead, so it never covers the name and rules.
+  const [pinned, setPinned] = useState(true);
+  useLayoutEffect(() => {
+    const el = dock.current;
+    if (!el) return;
+    const measure = () => setPinned(el.offsetHeight <= window.innerHeight * DOCK_MAX_SHARE);
+    measure();
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
+    observer?.observe(el);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
 
   const markRef = useCallback(
     (node: HTMLDivElement | null) => {
@@ -278,7 +299,10 @@ export function GameCover({
 
       <div
         ref={dock}
-        className="sticky bottom-0 z-10 border-t border-border px-4 pb-[max(18px,env(safe-area-inset-bottom))] pt-3.5 duo-atmosphere"
+        className={cn(
+          "z-10 border-t border-border px-4 pb-[max(18px,env(safe-area-inset-bottom))] pt-3.5 duo-atmosphere",
+          pinned ? "sticky bottom-0" : "relative",
+        )}
       >
         <p className="mx-1 mb-2.5 flex items-baseline gap-2 text-[0.875rem] leading-[1.4] text-muted-foreground" aria-live="polite">
           <span
