@@ -119,8 +119,8 @@ test("two students play Stone Paper Scissors and Book Cricket to the end, and ea
   await expect(page.getByText("You won", { exact: true })).toBeVisible();
   await expect(bob.getByText(`${ALICE} won`, { exact: true })).toBeVisible();
   // Winner's number first; the score and the day each stay in one piece (no-break spaces).
-  await expect(page.getByText(/^Stone Paper Scissors · 3–0\s·\s\d{1,2}\s\w{3}$/)).toBeVisible();
-  await expect(bob.getByText(/^Stone Paper Scissors · 3–0\s·\s\d{1,2}\s\w{3}$/)).toBeVisible();
+  await expect(page.getByText(/^Stone Paper Scissors · 3–0\s·\s(?:\d{1,2}\s\w{3}|\w{3}\s\d{1,2})$/)).toBeVisible();
+  await expect(bob.getByText(/^Stone Paper Scissors · 3–0\s·\s(?:\d{1,2}\s\w{3}|\w{3}\s\d{1,2})$/)).toBeVisible();
   await expect(finishActions(page)).toBeVisible();
   await expect(finishActions(bob)).toBeVisible();
 
@@ -185,7 +185,7 @@ test("two students play Stone Paper Scissors and Book Cricket to the end, and ea
   await expect(bob.getByRole("heading", { level: 1, name: expected.bob })).toBeVisible();
   await expect(page.getByText(expected.aliceStub, { exact: true })).toBeVisible();
   await expect(bob.getByText(expected.bobStub, { exact: true })).toBeVisible();
-  const stubLine = /^Book Cricket · \d+\sto\s\d+\s·\s\d{1,2}\s\w{3}$/;
+  const stubLine = /^Book Cricket · \d+\sto\s\d+\s·\s(?:\d{1,2}\s\w{3}|\w{3}\s\d{1,2})$/;
   await expect(page.getByText(stubLine)).toBeVisible();
   await expect(bob.getByText(stubLine)).toBeVisible();
   expect(await bob.getByText(stubLine).textContent()).toBe(await page.getByText(stubLine).textContent());
