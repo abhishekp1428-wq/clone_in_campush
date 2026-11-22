@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { duoActivityPath, duoChatPath, duoMomentsPath, duoRoomPath, ROUTES } from "@/app/routes";
 import { ProfileDetail } from "@/components/discovery/ProfileDetail";
+import { opensOnCover } from "@/components/duo/activities/finishSeen";
 import { DuoHeader } from "@/components/duo/DuoHeader";
 import { DuoSettingsSheet } from "@/components/duo/DuoSettingsSheet";
 import { useDuoContext } from "@/components/duo/duoContext";
@@ -31,7 +32,7 @@ import {
   type YourMove as Move,
 } from "@/lib/duo";
 import { hangoutOpen, tonightsGame } from "@/lib/duoRecommendations";
-import { gameCatalogue, gameState, isGame, openRun } from "@/lib/games/catalogue";
+import { gameCatalogue, gameState, isGame } from "@/lib/games/catalogue";
 import { isRecord } from "@/lib/parse";
 import { duoService } from "@/services";
 import { describeError, isApiError } from "@/services/api";
@@ -151,15 +152,16 @@ export default function DuoHome() {
 
   /**
    * A game opens as it does from Games: on its cover, its drawing lifting from
-   * `mark` into it (or, under way, straight into play). Talk and hang-out
-   * activities are still their rooms' screens, and open over the room's colours.
+   * `mark` into it (or, under way or on a finish you haven't seen, straight in,
+   * with no cover to land on). Talk and hang-out activities are still their
+   * rooms' screens, and open over the room's colours.
    */
   const openActivity = (kind: ActivityKind, mark: HTMLElement | null) => {
     if (!isGame(kind)) {
       openRoom(ACTIVITIES[kind].room, mark, duoActivityPath(duo.id, kind));
       return;
     }
-    const lifting = reduce !== true && mark !== null && openRun(duo, kind) === undefined;
+    const lifting = reduce !== true && mark !== null && opensOnCover(duo, kind);
     if (lifting) {
       lift.capture(mark);
       // Back from the cover, its drawing lands here: this page has to be

@@ -6,6 +6,7 @@
  * the server's.
  */
 import { latestRun } from "@/lib/duo";
+import { openRun } from "@/lib/games/catalogue";
 import {
   finishSeenKey,
   finishSeenKeys,
@@ -64,4 +65,13 @@ export function markFinishSeen(runId: string, now: number = Date.now()): void {
 export function unseenFinish(duo: Duo, kind: ActivityKind): DuoActivityRun | undefined {
   const run = latestRun(duo, kind);
   return run && hasFinish(run) && !finishSeen(run.id) ? run : undefined;
+}
+
+/**
+ * Whether opening game `kind` now lands on its cover: nothing under way (that
+ * opens straight into play) and no finish waiting to be seen (that opens on
+ * the finish). Only a cover has a place for a drawing lifted from a row.
+ */
+export function opensOnCover(duo: Duo, kind: ActivityKind): boolean {
+  return openRun(duo, kind) === undefined && unseenFinish(duo, kind) === undefined;
 }

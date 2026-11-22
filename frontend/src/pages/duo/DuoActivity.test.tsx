@@ -3,7 +3,7 @@ import type * as FramerMotion from "framer-motion";
 import type * as GameMarks from "@/components/duo/games/marks";
 import type * as ActivitiesConfig from "@/config/activities";
 import { lazy } from "react";
-import { MemoryRouter, Outlet, Route, Routes, useNavigate } from "react-router-dom";
+import { MemoryRouter, Outlet, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DuoContext } from "@/components/duo/duoContext";
 import { UNKNOWN_PRESENCE } from "@/lib/duo";
@@ -105,7 +105,16 @@ function NextGame({ kind }: { kind: string }) {
   );
 }
 
-function open(kind: string, duo: Duo = fresh(), { contentLoading = false, state = null as unknown, next = "" } = {}) {
+/** The game's own history entry, as it stands. */
+function GameEntry() {
+  return <p data-testid="game-entry">{JSON.stringify(useLocation().state)}</p>;
+}
+
+function open(
+  kind: string,
+  duo: Duo = fresh(),
+  { contentLoading = false, state = null as unknown, next = "", entry = false } = {},
+) {
   return render(
     <MemoryRouter initialEntries={[{ pathname: `/duo/${duo.id}/play/${kind}`, state }]}>
       <Routes>
@@ -117,6 +126,7 @@ function open(kind: string, duo: Duo = fresh(), { contentLoading = false, state 
               <>
                 <DuoActivity />
                 {next && <NextGame kind={next} />}
+                {entry && <GameEntry />}
               </>
             }
           />
@@ -241,6 +251,15 @@ describe("opening a game", () => {
   it("names where back goes: the games, when it came from them", () => {
     open("book_cricket", fresh(), { state: { canGoBack: true, from: "games" } });
     expect(screen.getByRole("button", { name: "Back to games" })).toBeInTheDocument();
+  });
+
+  it("spends `launched` on its own entry once it's open, so Forward back to it has an entrance", async () => {
+    open("book_cricket", fresh(), { state: { canGoBack: true, from: "games", launched: true }, entry: true });
+    const entry = () => JSON.parse(screen.getByTestId("game-entry").textContent ?? "null") as unknown;
+    await waitFor(() => expect(entry()).toEqual({ canGoBack: true, from: "games" }));
+    // The rest of the entry stays: back still knows where it goes.
+    expect(screen.getByRole("button", { name: "Back to games" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Book Cricket" })).toBeInTheDocument();
   });
 });
 

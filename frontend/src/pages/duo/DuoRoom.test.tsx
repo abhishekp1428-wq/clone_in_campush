@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DuoContext } from "@/components/duo/duoContext";
 import { UNKNOWN_PRESENCE } from "@/lib/duo";
 import { newDuo } from "@/state/duo/model";
-import type { DiscoveryProfile, Duo, ProfileId } from "@/types";
+import type { DiscoveryProfile, Duo, ProfileId, StonePaperScissorsRun } from "@/types";
 import DuoRoom from "./DuoRoom";
 
 const NOW = Date.parse("2026-11-20T18:00:00Z");
@@ -119,6 +119,35 @@ describe("the games room", () => {
     // Out and back again, that's how it stays.
     fireEvent.click(screen.getByRole("button", { name: "Book Cricket" }));
     expect(JSON.parse(screen.getByTestId("cover").textContent ?? "null")).toMatchObject({ launched: true });
+  });
+
+  it("opens a finish you haven't seen plainly: no lift, so neither entry is marked launched", () => {
+    const finished: StonePaperScissorsRun = {
+      id: "sps-room-missed",
+      kind: "stone_paper_scissors",
+      status: "completed",
+      startedBy: "them",
+      startedAt: NOW - 600_000,
+      updatedAt: NOW - 60_000,
+      completedAt: NOW - 60_000,
+      ended: false,
+      version: 9,
+      moment: null,
+      rounds: [],
+      score: { mine: 3, theirs: 0 },
+      sealed: null,
+      partnerThrew: false,
+      winner: "me",
+    };
+    open({ ...duo(), runs: [finished] });
+    fireEvent.click(screen.getByRole("button", { name: "Stone Paper Scissors" }));
+    // The finish page has its own entrance: nothing flies in, and nothing will fly home.
+    expect(JSON.parse(screen.getByTestId("cover").textContent ?? "null")).toEqual({
+      canGoBack: true,
+      from: "games",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Back from the cover" }));
+    expect(JSON.parse(screen.getByTestId("games-entry").textContent ?? "null")).toEqual({ canGoBack: true });
   });
 
   it("opens it plainly with reduced motion", () => {

@@ -102,6 +102,16 @@ function ActivityPage({ activity }: { activity: string | undefined }) {
     if (game) void LOADERS[kind]?.().catch(() => undefined);
   }, [game, kind]);
 
+  // `launched` let this page skip its entrance as it mounted, its drawing
+  // lifting in from a row. Then it's spent, as Games spends its own: left in
+  // this history entry, Forward (or a reload) back here would skip the
+  // entrance with nothing landing.
+  useEffect(() => {
+    if (!isRecord(location.state) || location.state.launched !== true) return;
+    const { launched: _spent, ...rest } = location.state;
+    navigate(location, { replace: true, state: rest });
+  }, [location, navigate]);
+
   // Decided once, and then kept: the other person starting this game doesn't
   // pull you off its cover, nor off a finish you came back to.
   const [chosen, setChosen] = useState<Stage | null>(() => opening(duo, kind, contentLoading));
@@ -203,11 +213,9 @@ function ActivityPage({ activity }: { activity: string | undefined }) {
       />
     </Suspense>
   );
-  // From the cover, the game comes in over it rather than cutting. So does a
-  // finish opened from a Games row: the page skipped its own entrance for a
-  // lift onto the cover, and there's no cover for it to land on.
-  const fadeIn = playedFromCover || (stage.name === "finish" && state.launched === true);
-  return fadeIn ? (
+  // From the cover, the game comes in over it rather than cutting. (A finish
+  // you haven't seen is never lifted into, so its page has its own entrance.)
+  return playedFromCover ? (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}

@@ -14,6 +14,7 @@ import type {
   ProfileId,
   StonePaperScissorsRun,
 } from "@/types";
+import { markFinishSeen } from "@/components/duo/activities/finishSeen";
 import { ChitBowl } from "./ChitBowl";
 import { GamesIndex } from "./GamesIndex";
 
@@ -206,6 +207,23 @@ describe("the Games screen", () => {
     const { onOpen } = open(fresh());
     fireEvent.click(row("Book Cricket"));
     expect(onOpen).toHaveBeenCalledWith("book_cricket", false);
+  });
+
+  describe("a game whose finish you haven't seen (Ruling 31)", () => {
+    const finished = (id: string) => sps({ id, status: "completed", winner: "me", score: { mine: 3, theirs: 0 } });
+
+    it("opens on that finish without a lift: there's no cover to land on", () => {
+      const { onOpen } = open(fresh({ runs: [finished("sps-missed")] }));
+      fireEvent.click(row("Stone Paper Scissors"));
+      expect(onOpen).toHaveBeenCalledWith("stone_paper_scissors", false);
+    });
+
+    it("lifts again once that finish has been on screen, opening on the cover", () => {
+      markFinishSeen("sps-seen");
+      const { onOpen } = open(fresh({ runs: [finished("sps-seen")] }));
+      fireEvent.click(row("Stone Paper Scissors"));
+      expect(onOpen).toHaveBeenCalledWith("stone_paper_scissors", true);
+    });
   });
 
   it("leads with whether they're here", () => {

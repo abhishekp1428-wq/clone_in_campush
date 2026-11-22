@@ -1,11 +1,12 @@
 import { useReducedMotion } from "framer-motion";
 import { ArrowLeft } from "lucide-react";
 import { useId, useMemo } from "react";
+import { opensOnCover } from "@/components/duo/activities/finishSeen";
 import { useLift } from "@/components/motion/LiftFrom";
 import { ACTIVITIES } from "@/config/activities";
 import { herePresence, latestRun } from "@/lib/duo";
 import { tonightsGame } from "@/lib/duoRecommendations";
-import { gameCatalogue, gameState, openRun, type CatalogueGroup } from "@/lib/games/catalogue";
+import { gameCatalogue, gameState, type CatalogueGroup } from "@/lib/games/catalogue";
 import type { ContextTraits } from "@/lib/sharedContext";
 import { cn } from "@/lib/utils";
 import type { ActivityKind, Duo, DuoParticipant, DuoPresence } from "@/types";
@@ -88,10 +89,11 @@ export function GamesIndex({
   );
   const words = presenceWords(presence, partner.name);
 
-  // A game opening on its cover takes its drawing with it; one under way opens
-  // straight into play, so there's no cover for the drawing to land on.
+  // A game opening on its cover takes its drawing with it. One under way opens
+  // straight into play, and one with a finish you haven't seen opens on that
+  // finish: neither has a cover for the drawing to land on, so it just opens.
   const open = (kind: ActivityKind, mark: HTMLElement | null) => {
-    const lifting = reduce !== true && mark !== null && openRun(duo, kind) === undefined;
+    const lifting = reduce !== true && mark !== null && opensOnCover(duo, kind);
     if (lifting) lift.capture(mark);
     onOpen(kind, lifting);
   };

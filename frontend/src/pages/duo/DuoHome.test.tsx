@@ -20,6 +20,7 @@ import type {
   SharedMoment,
   SongSwapRun,
   StonePaperScissorsRun,
+  WhoMoreLikelyRun,
 } from "@/types";
 import DuoHome from "./DuoHome";
 
@@ -684,6 +685,35 @@ describe("opening a game from the home", () => {
     open(fresh());
     fireEvent.click(screen.getByRole("button", { name: "Play This or That" }));
     expect(screen.getByText("At /duo/duo-1/play/this_or_that")).toBeInTheDocument();
+    expect(arrivedWith()).toEqual({ canGoBack: true });
+    expect(lift.capture).not.toHaveBeenCalled();
+  });
+
+  it("doesn't lift into a finish you haven't seen: it opens on that finish, with no cover to land on", () => {
+    const likely: WhoMoreLikelyRun = {
+      id: "wml-home-missed",
+      kind: "who_more_likely",
+      status: "completed",
+      startedBy: "them",
+      startedAt: NOW - 600_000,
+      updatedAt: NOW - 60_000,
+      completedAt: NOW - 60_000,
+      ended: false,
+      version: 9,
+      moment: null,
+      questionIds: ["wml-proxy-attendance"],
+      rounds: [{ questionId: "wml-proxy-attendance", mine: "me", theirs: "them" }],
+      sealed: [],
+      partnerAnswered: [],
+    };
+    open({ ...fresh(), runs: [likely] });
+    const rail = screen.getByRole("list", { name: "More games" });
+    const drawing = within(rail)
+      .getAllByRole("button")
+      .find((button) => button.textContent?.startsWith(ACTIVITIES.who_more_likely.title));
+    expect(drawing).toBeDefined();
+    fireEvent.click(drawing as HTMLElement);
+    expect(screen.getByText("At /duo/duo-1/play/who_more_likely")).toBeInTheDocument();
     expect(arrivedWith()).toEqual({ canGoBack: true });
     expect(lift.capture).not.toHaveBeenCalled();
   });
