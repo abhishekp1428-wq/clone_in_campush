@@ -213,6 +213,20 @@ describe("PageFlip", () => {
     expect((turn.el as HTMLElement).style.transform).toBe("");
   });
 
+  it("turns a page with a plain paper back: the writing hides past vertical, the paper doesn't", () => {
+    withAnimations();
+    const onTurned = vi.fn();
+    const { rerender } = render(<Book ball={0} onTurned={onTurned} />);
+    rerender(<Book ball={1} onTurned={onTurned} />);
+    const leaf = last().el as HTMLElement;
+    // The leaf keeps its paper on both sides, in 3D, so its back is seen as it comes down.
+    expect(leaf).toHaveClass("[transform-style:preserve-3d]", "[background:inherit]");
+    expect(leaf).not.toHaveClass("backface-hidden");
+    const front = screen.getByText("Page 3").closest("[data-front]");
+    expect(front?.parentElement).toBe(leaf);
+    expect(front).toHaveClass("backface-hidden");
+  });
+
   it("a new ball mid-turn starts the turn again and calls back once", () => {
     withAnimations();
     const onTurned = vi.fn();

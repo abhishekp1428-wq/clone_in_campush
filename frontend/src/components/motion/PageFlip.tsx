@@ -22,8 +22,9 @@ interface PageFlipProps {
 /*
  * The page turns on its left edge, the spine, with the perspective drawn from
  * there. It stops 2° short of flat so it never lies in the left page's plane.
- * Past the vertical its back faces you and is hidden, as in a real book whose
- * next page you haven't read yet.
+ * Past the vertical its back faces you: plain paper, the writing being on the
+ * front, so the second half of the turn is the same page coming down over
+ * the left one, not a blank wait.
  */
 const TURN: Keyframe[] = [
   { transform: "perspective(900px) rotateY(0deg)" },
@@ -34,9 +35,10 @@ const EASING = cubicBezierAsString(FLIP_EASE);
 /**
  * Flip: the right page of a book turning on its spine, as when Book Cricket
  * opens the book. The page carries its writing away with it and shows blank
- * paper beneath; `onTurned` is the moment to write the next page, which then
- * appears with the page lying flat again, in the same frame. With reduced
- * motion, `onTurned` is called straight away.
+ * paper beneath; past vertical its plain back comes down over the left page.
+ * `onTurned` is the moment to write the next page, which then appears with
+ * the page lying flat again, in the same frame. With reduced motion,
+ * `onTurned` is called straight away.
  */
 export function PageFlip({ flipKey, onTurned, className, children }: PageFlipProps) {
   const reduce = useReducedMotion();
@@ -91,8 +93,12 @@ export function PageFlip({ flipKey, onTurned, className, children }: PageFlipPro
 
   return (
     <div className={cn("relative", className)}>
-      <div ref={leaf} className="relative h-full origin-left rounded-[inherit] [background:inherit] backface-hidden">
-        {children}
+      {/* The leaf: its own paper is both its faces, so its back shows once it's past vertical. */}
+      <div ref={leaf} className="relative h-full origin-left rounded-[inherit] [background:inherit] [transform-style:preserve-3d]">
+        {/* The front, with the writing, a hair above the paper: hidden while the back faces you. */}
+        <div data-front className="absolute inset-0 rounded-[inherit] [background:inherit] backface-hidden [transform:translateZ(0.1px)]">
+          {children}
+        </div>
       </div>
     </div>
   );
