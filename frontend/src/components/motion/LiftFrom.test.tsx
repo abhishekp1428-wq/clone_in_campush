@@ -1,6 +1,6 @@
 import { renderHook } from "@testing-library/react";
 import type * as FramerMotion from "framer-motion";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as LiftModule from "./LiftFrom";
 
 vi.mock("framer-motion", async (importOriginal) => ({
@@ -21,11 +21,9 @@ function laidOut(box: { x: number; y: number; w: number; h: number }): HTMLEleme
 // The Lift keeps its one capture for the whole app (one finger, one tap): each test gets a fresh one.
 let useLift: typeof LiftModule.useLift;
 beforeEach(async () => {
-  vi.useFakeTimers();
   vi.resetModules();
   ({ useLift } = await import("./LiftFrom"));
 });
-afterEach(() => vi.useRealTimers());
 
 describe("the Lift", () => {
   it("says it's flying while a drawing lifts in from its row, so a cover needn't ask the element", () => {
