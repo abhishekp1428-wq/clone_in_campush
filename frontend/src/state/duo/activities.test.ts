@@ -193,6 +193,14 @@ describe("server runs in a Duo", () => {
     expect(next.starter).toBeNull();
   });
 
+  it("changes nothing for a second copy of the same version (the live event and the answer's response)", () => {
+    const once = withServerRun(withServerRun(duo(), written(), "Aarushi"), revealed(), "Aarushi");
+    // A copy, not the same object: the event and the response are parsed apart.
+    const again = withServerRun(once, { ...revealed() }, "Aarushi");
+    expect(again).toBe(once);
+    expect(withServerRun(once, written({ version: 4, mine: "Rain." }), "Aarushi")).toBe(once);
+  });
+
   it("words nothing while the other person's name isn't known, then words it once it is", () => {
     const opened = withServerRun(duo(), written(), null);
     const finished = withServerRun(opened, revealed(), null);

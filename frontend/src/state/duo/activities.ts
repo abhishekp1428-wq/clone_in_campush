@@ -143,12 +143,18 @@ export function starterFor(run: DuoActivityRun, partnerName: string): Conversati
 export function withServerRun(duo: Duo, run: DuoActivityRun, partnerName: string | null): Duo {
   const existing = duo.runs.find((known) => known.id === run.id);
   if (existing && existing.version > run.version) return duo;
-  let next: Duo = {
-    ...duo,
-    runs: existing ? duo.runs.map((known) => (known.id === run.id ? run : known)) : [...duo.runs, run],
-    lastActivityAt: Math.max(duo.lastActivityAt, run.updatedAt),
-  };
-  if (run.kind === "first_hangout") {
+  // The same version is the same change seen twice (its live event and the answer's
+  // response): the copy already here stays, so nothing re-renders for it, unless a
+  // moment that waited for the partner's name can be worded now.
+  const again = existing !== undefined && existing.version === run.version;
+  let next: Duo = again
+    ? duo
+    : {
+        ...duo,
+        runs: existing ? duo.runs.map((known) => (known.id === run.id ? run : known)) : [...duo.runs, run],
+        lastActivityAt: Math.max(duo.lastActivityAt, run.updatedAt),
+      };
+  if (!again && run.kind === "first_hangout") {
     if (run.saved) next = { ...next, savedPlanRunId: run.id };
     else if (next.savedPlanRunId === run.id) next = { ...next, savedPlanRunId: null };
   }
