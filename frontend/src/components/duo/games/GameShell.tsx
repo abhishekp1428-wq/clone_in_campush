@@ -13,7 +13,8 @@ const PILL = "inline-flex min-h-11 flex-1 items-center justify-center rounded-fu
 
 interface GameShellProps {
   title: string;
-  kind: ActivityKind;
+  /** The game, for whether they're in it too; none for a game this app doesn't know. */
+  kind?: ActivityKind;
   partner: DuoParticipant;
   presence: DuoPresence;
   /** The ×: leave the game (it's saved). */
@@ -31,7 +32,8 @@ interface GameShellProps {
  * that can end it. The board is the game's own.
  */
 export function GameShell({ title, kind, partner, presence, onClose, menu, aside, children }: GameShellProps) {
-  const together = presence.state === "in_activity" && presence.activity === kind && !presence.reconnecting;
+  const together =
+    kind !== undefined && presence.state === "in_activity" && presence.activity === kind && !presence.reconnecting;
   return (
     <div className="mx-auto flex min-h-app w-full max-w-md flex-col">
       {/* Three columns, the two sides sharing the width: the name stays in the middle whatever sits at the right. */}

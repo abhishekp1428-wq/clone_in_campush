@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type * as FramerMotion from "framer-motion";
 import type * as GameMarks from "@/components/duo/games/marks";
 import type * as ActivitiesConfig from "@/config/activities";
@@ -196,7 +196,7 @@ describe("opening a game", () => {
     open("ludo");
     expect(screen.getByRole("heading", { level: 1, name: "Ludo" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
-    expect(screen.getByText("Couldn't open this activity.")).toBeInTheDocument();
+    expect(screen.getByText("Couldn't open this game.")).toBeInTheDocument();
   });
 
   it("waits for the Duo's games before choosing the cover or the game", () => {
@@ -210,9 +210,17 @@ describe("opening a game", () => {
     expect(await screen.findByText("The Questions screen")).toBeInTheDocument();
   });
 
-  it("says it can't open what isn't an activity", () => {
+  it("says plainly, on a game's page, that it can't open what it doesn't know", () => {
     open("not_a_game");
-    expect(screen.getByText("Couldn't open this activity.")).toBeInTheDocument();
+    const error = screen.getByRole("alert");
+    expect(error).toHaveTextContent("Couldn't open this game.");
+    expect(error).toHaveTextContent("Nothing in your Duo was lost.");
+    expect(within(error).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Leave the game" })).toBeInTheDocument();
+    // No room board, and no "ACTIVITY" kicker over it.
+    expect(screen.queryByText("Activity")).not.toBeInTheDocument();
+    fireEvent.click(within(error).getByRole("button", { name: "Back to your Duo" }));
+    expect(screen.getByText("The Duo home")).toBeInTheDocument();
   });
 
   it("tells the other person which game you're in", () => {

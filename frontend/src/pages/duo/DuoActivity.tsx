@@ -2,7 +2,6 @@ import { motion, useReducedMotion } from "framer-motion";
 import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { duoChatPath, duoPath } from "@/app/routes";
-import { ActivityShell } from "@/components/duo/activities/ActivityShell";
 import { unseenFinish } from "@/components/duo/activities/finishSeen";
 import type { ActivityScreenProps } from "@/components/duo/activities/types";
 import { useDuoContext } from "@/components/duo/duoContext";
@@ -15,10 +14,14 @@ import { useSendInvitation } from "@/hooks/useSendInvitation";
 import { isGame, openRun } from "@/lib/games/catalogue";
 import { GAME_IN } from "@/lib/motion";
 import { isRecord } from "@/lib/parse";
+import { cn } from "@/lib/utils";
 import type { ActivityKind, Duo } from "@/types";
 import { RoomLoading } from "./DuoRoom";
 
 type Screen = ComponentType<ActivityScreenProps>;
+
+/** The error's two ways on, as pills a thumb finds. */
+const PILL = "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full px-5 font-title text-[0.969rem]";
 
 /**
  * Activity kind → how its screen's code arrives. A new activity only needs an
@@ -117,19 +120,34 @@ function ActivityPage({ activity }: { activity: string | undefined }) {
       state: state.canGoBack ? CAN_GO_BACK : undefined,
     });
 
+  // A link to a game this copy of the app doesn't know (most likely one added
+  // since it loaded): said plainly, on a game's page. Trying again loads the
+  // app afresh, which may know it.
   const unknown = (
-    <ActivityShell title="Activity" onClose={back}>
-      <div className="m-auto text-center">
-        <p className="font-display text-2xl">Couldn't open this activity.</p>
-        <button
-          type="button"
-          onClick={back}
-          className="mt-6 min-h-12 rounded-full bg-paper px-6 text-sm font-semibold text-ink"
-        >
-          Back to your Duo
-        </button>
+    <GameShell
+      title={kind ? ACTIVITIES[kind].title : "Game"}
+      kind={kind ?? undefined}
+      partner={partner}
+      presence={presence}
+      onClose={back}
+    >
+      <div role="alert" className="m-auto px-8 py-10 text-center">
+        <p className="font-title text-[1.125rem] leading-[1.3]">Couldn't open this game.</p>
+        <p className="mt-1.5 text-[0.9375rem] leading-[1.45] text-muted-foreground">Nothing in your Duo was lost.</p>
+        <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+          <button type="button" onClick={() => window.location.reload()} className={cn(PILL, "bg-primary text-ink")}>
+            Try again
+          </button>
+          <button
+            type="button"
+            onClick={back}
+            className={cn(PILL, "text-foreground ring-[1.5px] ring-inset ring-border")}
+          >
+            Back to your Duo
+          </button>
+        </div>
       </div>
-    </ActivityShell>
+    </GameShell>
   );
 
   if (!kind) return unknown;
