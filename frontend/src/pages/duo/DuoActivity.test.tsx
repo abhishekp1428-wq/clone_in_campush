@@ -401,6 +401,21 @@ describe("opening a game whose finish you didn't see (Ruling 31)", { timeout: 15
     expect(screen.queryByRole("heading", { level: 1, name: "You take it." })).not.toBeInTheDocument();
   });
 
+  // The sealed games' finish is their own summary, not GameFinish: it records itself.
+  it.each<[string, () => DuoActivityRun]>([
+    ["Who's More Likely", likelyDone],
+    ["Never Have I Ever", neverDone],
+  ])("%s shows a missed summary once, then the cover", async (_, make) => {
+    const run = make();
+    const duo = fresh({ runs: [run] });
+    const first = open(run.kind, duo);
+    await screen.findByRole("heading", { level: 1, name: "That's all of them." }, REAL_SCREEN);
+    first.unmount();
+    open(run.kind, duo);
+    expect(cover()).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 1, name: "That's all of them." })).not.toBeInTheDocument();
+  });
+
   it("remembers it on the device, under the run's own key", async () => {
     const run = spsDone();
     open("stone_paper_scissors", fresh({ runs: [run] }));

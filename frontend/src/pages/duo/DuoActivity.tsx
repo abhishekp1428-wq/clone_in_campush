@@ -198,7 +198,7 @@ function ActivityPage({ activity }: { activity: string | undefined }) {
         live={presence.state === "in_activity" && (game ? presence.activity === kind : presence.room === info.room)}
         onClose={back}
         onTalk={talk}
-        // Play again from a finish you came back to goes on to the cover, and the next game starts there.
+        // Rematch from a finish you came back to goes on to the cover, and the next game starts there.
         unseen={stage.name === "finish" ? { runId: stage.runId, onAgain: () => setChosen(COVER) } : undefined}
       />
     </Suspense>

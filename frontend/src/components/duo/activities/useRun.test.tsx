@@ -87,7 +87,7 @@ describe("useRun on a finish you didn't see", () => {
     expect(app.startActivity).not.toHaveBeenCalled();
   });
 
-  it("hands Play again to the page, which goes on to the cover", () => {
+  it("hands Rematch to the page, which goes on to the cover", () => {
     const onAgain = vi.fn();
     const { result } = renderHook(() =>
       useRun(withFinished, "never_have_i_ever", { unseen: { runId: "run-done", onAgain } }),

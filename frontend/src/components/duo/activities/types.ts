@@ -12,7 +12,7 @@ import type {
  */
 export interface UnseenFinish {
   runId: string;
-  /** Play again: on to the game's cover, where the next one starts. */
+  /** Rematch: on to the game's cover, where the next one starts. */
   onAgain: () => void;
 }
 

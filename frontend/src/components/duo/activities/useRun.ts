@@ -46,7 +46,7 @@ function planLimitOf(failure: unknown): PlanLimit | null {
  * run is started (or the Duo's open one resumed) on the server as the screen
  * opens; the server picks the questions. It stays current with what the server
  * sends (the other person answering, a reveal). Given an `unseen` finish,
- * it shows that finished run and starts nothing; restart is its Play again.
+ * it shows that finished run and starts nothing; restart is its Rematch.
  */
 export function useRun<K extends ActivityKind>(
   duo: Duo,

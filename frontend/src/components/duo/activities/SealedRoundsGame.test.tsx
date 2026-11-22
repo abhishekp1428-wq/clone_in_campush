@@ -427,13 +427,14 @@ describe("a game that was ended", () => {
     version: 9,
   });
 
-  /** Says it in the live region too, and offers Play again and Done, with no menu. */
+  /** Says it in the live region too, and offers Rematch, Talk about it and Back to games, with no menu. */
   function expectEndedScreen() {
     const lines = screen.getAllByText(ENDED);
     expect(lines.some((line) => line.getAttribute("aria-live") === "polite")).toBe(true);
     expect(screen.queryByRole("button", { name: "Game menu" })).not.toBeInTheDocument();
     expect(screen.queryByText("That's all of them.")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Lock/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Talk about it" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Rematch" }));
     expect(restart).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Back to games" }));
