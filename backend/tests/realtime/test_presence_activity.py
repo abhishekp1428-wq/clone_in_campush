@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import pytest
+
+from app.db.enums import ActivityKind
+from app.modules.rooms.invitations import ACTIVITY_ROOM
 from tests.auth.conftest import AuthHarness
 from tests.duos.conftest import matched_pair
 from tests.realtime.conftest import ready, subscribed
@@ -86,3 +90,19 @@ async def test_a_game_from_another_room_is_a_protocol_violation(auth: AuthHarnes
             # Bob never hears of Alice in Book Cricket: she just goes.
             gone = await bob.presence(pair.duo_id)
             assert (gone["state"], gone["activity"]) == ("offline", None)
+
+
+async def test_a_game_with_no_room_is_a_protocol_violation(
+    auth: AuthHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A kind left out of the map is closed like a game from another room, not a crash.
+    monkeypatch.delitem(ACTIVITY_ROOM, ActivityKind.BOOK_CRICKET)
+    await subscribed(auth.app)
+    pair = await matched_pair(auth)
+    async with ready(auth.app, pair.a.student.cookies) as alice:
+        await alice.send(type="duo:join", duoId=pair.duo_id)
+        await alice.next("duo:joined")
+        await alice.send(
+            type="room:enter", duoId=pair.duo_id, room="games", activity="book_cricket"
+        )
+        assert await alice.closed() == 1008

@@ -119,10 +119,29 @@ async def views(
     viewer: uuid.UUID,
     partner: uuid.UUID,
     runs: Sequence[ActivityRun],
+    *,
+    listed: bool = False,
 ) -> list[RunOut]:
+    """Each run as ``viewer`` sees it. ``listed``: the Duo's run list, where a run whose
+    view can't be built is left out (logged by id and kind, never with an answer), so one
+    bad run can't hide every other game. Anywhere else that run is an error."""
     ids = [run.id for run in runs]
     answers = await _answers(db, cipher, ids)
     moments = await _moments(db, ids)
+    if listed:
+        built: list[RunOut] = []
+        for run in runs:
+            try:
+                built.append(rules.view(run, viewer, partner, answers[run.id], moments.get(run.id)))
+            except Exception as exc:
+                # The type only: an exception's message can quote an answer.
+                log.warning(
+                    "activity_run_view_failed",
+                    run_id=str(run.id),
+                    kind=run.kind.value,
+                    error_type=type(exc).__name__,
+                )
+        return built
     return [rules.view(run, viewer, partner, answers[run.id], moments.get(run.id)) for run in runs]
 
 
@@ -702,7 +721,8 @@ async def list_runs(
     runs = (
         await db.scalars(query.order_by(ActivityRun.updated_at.desc(), ActivityRun.id).limit(limit))
     ).all()
-    return RunsPage(items=await views(db, cipher, viewer, partner, runs))
+    # A run left out shortens the page; the page is still these ``limit`` runs.
+    return RunsPage(items=await views(db, cipher, viewer, partner, runs, listed=True))
 
 
 async def get_run(

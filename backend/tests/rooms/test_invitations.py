@@ -10,6 +10,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import pytest
 from sqlalchemy import select, text, update
 
 from app.db.enums import ActivityKind, InvitationStatus
@@ -28,6 +29,19 @@ def test_each_activitys_room_is_the_apps() -> None:
     rooms = dict(re.findall(r'kind: "([a-z_]+)",\s*room: "([a-z]+)"', source))
     assert rooms == {kind.value: room.value for kind, room in ACTIVITY_ROOM.items()}
     assert set(ACTIVITY_ROOM) == set(ActivityKind)
+
+
+async def test_an_activity_with_no_room_is_refused_cleanly(
+    auth: AuthHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A kind left out of the map is in no room, so it's in the wrong one: a 422, not a 500.
+    monkeypatch.delitem(ACTIVITY_ROOM, ActivityKind.BOOK_CRICKET)
+    pair = await matched_pair(auth)
+    async with client_of(auth, pair.a) as alice:
+        sent = await invite(alice, pair.duo_id, "games", "book_cricket")
+        assert (sent.status_code, sent.json()["code"]) == (422, "invitation_invalid")
+        assert sent.json()["fields"] == {"activity": "wrong_room"}
+        assert (await rooms_of(alice, pair.duo_id))["invitations"] == []
 
 
 async def test_an_invitation_is_sent_seen_and_answered(auth: AuthHarness) -> None:

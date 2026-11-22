@@ -335,8 +335,10 @@ class _Session:
         self, duo_id: uuid.UUID, room: str, activity: ActivityKind | None = None
     ) -> None:
         conn = self.connection
-        if activity is not None and ACTIVITY_ROOM[activity].value != room:
-            # A game from another room is not the protocol, like an unknown game.
+        if activity is not None and (
+            activity not in ACTIVITY_ROOM or ACTIVITY_ROOM[activity].value != room
+        ):
+            # A game from another room (or in none) is not the protocol, like an unknown game.
             conn.close(CLOSE_POLICY)
             return
         if duo_id not in conn.duos:
