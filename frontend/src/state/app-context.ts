@@ -145,6 +145,8 @@ export interface AppContextValue {
   loadActivities(duoId: DuoId): Promise<void>;
   /** Starts an activity, or resumes the Duo's open run of it (the server picks the questions). */
   startActivity(duoId: DuoId, kind: ActivityKind): Promise<DuoActivityRun>;
+  /** One run read again from the server, as the viewer sees it now. Starts nothing. */
+  refreshActivity(duoId: DuoId, runId: string): Promise<DuoActivityRun>;
   /**
    * Seals one answer. `commandId` names it: retrying with the same id never
    * answers twice.

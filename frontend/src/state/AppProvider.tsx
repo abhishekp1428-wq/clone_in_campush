@@ -1151,6 +1151,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [activityCall],
   );
 
+  const refreshActivity = useCallback(
+    (duoId: DuoId, runId: string) => activityCall(duoId, () => activityService.get(duoId, runId)),
+    [activityCall],
+  );
+
   const answerActivity = useCallback(
     (duoId: DuoId, runId: string, roundKey: string, answer: ActivityAnswer, commandId: string) =>
       activityCall(
@@ -1709,6 +1714,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       reactToMessage,
       loadActivities,
       startActivity,
+      refreshActivity,
       answerActivity,
       endActivity,
       revealRun,
@@ -1781,6 +1787,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       reactToMessage,
       loadActivities,
       startActivity,
+      refreshActivity,
       answerActivity,
       endActivity,
       revealRun,
