@@ -1,5 +1,5 @@
 // Phase 15 milestone: a Duo's rooms are shared. Alice invites Bob to the Music
-// Room; he sees it, which she sees too, and joins. In the room they hear the same
+// Room from its tile in Hang out; he sees it on his Duo home, which she sees too, and joins. In the room they hear the same
 // song: she presses play, he listens along, and her pause pauses it for him.
 import type { Page } from "@playwright/test";
 import { createProfile } from "./support/auth";
@@ -37,18 +37,19 @@ test("an invitation to the Music Room, and play and pause shared between two stu
   await likeByApi(bob, aliceId);
   const duoId = (await likeByApi(page, bobId)).matchId ?? "";
 
-  // Alice invites Bob to the Music Room.
+  // Alice invites Bob to the Music Room from its tile in Hang out, and her home
+  // shows how it's going: the tile says Invited, the line up top that it's sent.
   await openDuo(page, duoId);
-  await page.getByRole("button", { name: "Invite Bob Kapoor to something" }).click();
-  await page.getByRole("button", { name: "Music Room Listen together.", exact: true }).click();
-  await expect(page.getByText("Invitation to Music Room sent", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Invite Bob Kapoor to the Music Room", exact: true }).click();
+  await expect(page.getByText("Invitation to the Music Room sent", { exact: true })).toBeVisible();
+  await expect(page.getByText("Invited", { exact: true })).toBeVisible();
 
   // Bob sees it (and Alice sees that he has), then joins.
   await openDuo(bob, duoId);
-  await expect(bob.getByText("invited you to Music Room.")).toBeVisible();
+  await expect(bob.getByText("Alice Rao invited you to the Music Room.", { exact: true })).toBeVisible();
   await expect(page.getByText("Waiting for Bob Kapoor…", { exact: true })).toBeVisible();
-  await bob.getByRole("button", { name: "Join", exact: true }).click();
-  await expect(page.getByText("Bob Kapoor joined you in Music Room", { exact: true })).toBeVisible();
+  await bob.getByRole("button", { name: "Join Alice Rao", exact: true }).click();
+  await expect(page.getByText("Bob Kapoor joined you in the Music Room", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Go", exact: true }).click();
 
   // The same song on both.

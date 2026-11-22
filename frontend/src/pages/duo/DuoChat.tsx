@@ -57,7 +57,7 @@ function openersFor(signals: readonly SharedSignal[]): string[] {
   for (const signal of signals) {
     const [value = ""] = signal.values;
     if (signal.kind === "hangout") lines.push(`${value} — where would we go first?`);
-    if (signal.kind === "interests") lines.push(`Okay, how did you get into ${value.toLowerCase()}?`);
+    if (signal.kind === "interests") lines.push(`How did you get into ${value.toLowerCase()}?`);
     if (signal.kind === "rhythm") lines.push("What's your favourite spot on campus right now?");
   }
   lines.push("What's been the best part of your week?");

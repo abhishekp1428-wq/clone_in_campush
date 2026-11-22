@@ -33,13 +33,20 @@ export default function WebReading() {
   return (
     <GetAppProvider>
       <div className="web-reading min-h-screen bg-background text-foreground">
-        <header className="mx-auto flex h-16 w-full max-w-176 items-center justify-between px-4 pt-[env(safe-area-inset-top)]">
+        <header className="mx-auto flex h-16 w-full max-w-176 items-center justify-between gap-2 px-4 pt-[env(safe-area-inset-top)]">
           <Link
             to={ROUTES.root}
             aria-label="Campus Crush home"
-            className="rounded-xl outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            className="min-w-0 flex-1 rounded-xl outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <Logo markClass="h-8 w-8" />
+            {/* As on the landing page's nav: Get app always fits, and the wordmark
+                takes what's left. When a phone's large text leaves it too little, it
+                wraps onto a line out of sight and only the mark stays: never half a
+                word, never Get app pushed off the screen. */}
+            <Logo
+              markClass="h-8 w-8 shrink-0"
+              className="flex h-9 w-full flex-wrap content-start gap-x-2.5 gap-y-4 overflow-hidden [&>span:last-child]:whitespace-nowrap [&>span:last-child]:leading-9"
+            />
           </Link>
           <GetAppButton tone="paper" className="shrink-0 whitespace-nowrap px-4">
             Get app

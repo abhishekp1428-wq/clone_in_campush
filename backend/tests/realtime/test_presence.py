@@ -60,7 +60,14 @@ async def test_each_member_sees_where_the_other_is(auth: AuthHarness) -> None:
             await alice.silent("presence:update")
         update = await bob.presence(pair.duo_id)
         assert update["state"] == "offline"
-        assert set(update) == {"type", "duoId", "state", "room", "at"}  # no ids, no names
+        assert set(update) == {
+            "type",
+            "duoId",
+            "state",
+            "room",
+            "activity",
+            "at",
+        }  # no ids, no names
 
 
 async def test_presence_counts_every_open_app(auth: AuthHarness) -> None:

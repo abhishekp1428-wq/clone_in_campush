@@ -101,3 +101,4 @@ export async function blockByApi(page: Page, profileId: string): Promise<void> {
   }, profileId);
   expect(status).toBe(204);
 }
+

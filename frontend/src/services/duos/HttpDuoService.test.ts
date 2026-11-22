@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { publicProfile } from "@/test/fixtures";
 import { jsonResponse, problemResponse, sentBody, stubApi } from "@/test/http";
-import { HttpDuoService } from "./HttpDuoService";
+import { HttpDuoService, toGames } from "./HttpDuoService";
 
 const DUO = "0b7c2d1e-9f8a-4c6b-8d5e-3a2b1c0d9e8f";
 const MEMBER = { lastSeenAt: "2026-09-26T10:00:00Z", momentsSeenAt: null, muted: false };
@@ -23,6 +23,22 @@ describe("HttpDuoService", () => {
           conversation: { lastSeq: 0, last: null, unread: 0, partnerReadUpTo: null },
           activity: { runs: 2, readyAt: "2026-09-26T09:00:00Z" },
           savedPlanRunId: "run-plan",
+          games: {
+            stone_paper_scissors: {
+              played: 3,
+              last: {
+                winner: "draw",
+                summary: "2 – 2",
+                score: { mine: 2, theirs: 2 },
+                at: "2026-09-27T12:00:00Z",
+              },
+            },
+            this_or_that: {
+              played: 1,
+              last: { winner: null, summary: null, score: null, at: "2026-09-27T12:00:00Z" },
+            },
+            book_cricket: { played: 1, last: null },
+          },
         }),
     });
     const duo = await new HttpDuoService().get(DUO);
@@ -37,6 +53,48 @@ describe("HttpDuoService", () => {
     });
     expect(duo.activity).toEqual({ runs: 2, readyAt: Date.parse("2026-09-26T09:00:00Z") });
     expect(duo.savedPlanRunId).toBe("run-plan");
+    expect(duo.games).toEqual({
+      stone_paper_scissors: {
+        played: 3,
+        last: {
+          winner: "draw",
+          summary: "2 – 2",
+          score: { mine: 2, theirs: 2 },
+          at: Date.parse("2026-09-27T12:00:00Z"),
+        },
+      },
+      this_or_that: {
+        played: 1,
+        last: { winner: null, summary: null, score: null, at: Date.parse("2026-09-27T12:00:00Z") },
+      },
+      book_cricket: { played: 1, last: null },
+    });
+  });
+
+  it("skips a game kind this app doesn't know", () => {
+    expect(
+      toGames({
+        book_cricket: { played: 2, last: null },
+        chess_by_post: { played: 9, last: null },
+      }),
+    ).toEqual({ book_cricket: { played: 2, last: null } });
+  });
+
+  it("reads a Duo with no games played as having none", async () => {
+    stubApi({
+      [`GET /v1/duos/${DUO}`]: () =>
+        jsonResponse(200, {
+          id: DUO,
+          createdAt: "2026-09-24T08:30:00Z",
+          version: 1,
+          partner: { profile: publicProfile(), signals: [] },
+          me: MEMBER,
+          conversation: { lastSeq: 0, last: null, unread: 0, partnerReadUpTo: null },
+          activity: { runs: 0, readyAt: null },
+          savedPlanRunId: null,
+        }),
+    });
+    expect((await new HttpDuoService().get(DUO)).games).toEqual({});
   });
 
   it("says when a Duo has ended or isn't theirs", async () => {

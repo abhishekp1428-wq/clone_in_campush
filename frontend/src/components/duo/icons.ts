@@ -2,14 +2,19 @@ import type { LucideIcon } from "lucide-react";
 import {
   ArrowLeftRight,
   BookHeart,
+  BookOpen,
   CalendarHeart,
   Clapperboard,
   Dices,
   Disc3,
   Drama,
   Grid3x3,
+  Hand,
   Headphones,
   Heart,
+  Pointer,
+  PenLine,
+  ShieldQuestion,
   Landmark,
   Lightbulb,
   MessageCircleQuestion,
@@ -40,6 +45,11 @@ export const ACTIVITY_ICONS: Readonly<Record<ActivityKind, LucideIcon>> = {
   campus_memory: Landmark,
   song_swap: Disc3,
   movie_pick: Clapperboard,
+  who_more_likely: Pointer,
+  never_have_i_ever: ShieldQuestion,
+  stone_paper_scissors: Hand,
+  name_place_animal_thing: PenLine,
+  book_cricket: BookOpen,
 };
 
 export const MOMENT_ICONS: Readonly<Record<MomentKind, LucideIcon>> = {

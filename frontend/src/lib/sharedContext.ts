@@ -211,15 +211,40 @@ export function getSharedContext(a: ContextTraits | null, b: ContextTraits): Sha
  */
 export function sharedChips(signals: readonly SharedSignal[], max = 4): string[] {
   const chips: string[] = [];
+  const keys = new Set<string>();
   const depth = Math.max(0, ...signals.map((signal) => signal.values.length));
   for (let round = 0; round < depth; round++) {
     for (const signal of signals) {
       const value = signal.values[round];
-      if (value !== undefined && !chips.includes(value)) chips.push(value);
+      if (value !== undefined && !keys.has(chipKey(value))) {
+        keys.add(chipKey(value));
+        chips.push(value);
+      }
       if (chips.length >= max) return chips;
     }
   }
   return chips;
+}
+
+/**
+ * Words the onboarding lists spell two ways for one thing: campus rhythm says
+ * "Café & conversations" where first hangouts say "Coffee & conversation".
+ */
+const SAME_WORD: Readonly<Record<string, string>> = { cafe: "coffee" };
+
+/** One key per thing: no accents, case, edge spaces or plural, and one spelling per word. */
+function chipKey(label: string): string {
+  return label
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .trim()
+    .split(/\s+/)
+    .map((word) => {
+      const singular = word.length > 3 ? word.replace(/s$/, "") : word;
+      return SAME_WORD[singular] ?? singular;
+    })
+    .join(" ");
 }
 
 /** Shown when two people have nothing obvious in common yet. */

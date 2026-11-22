@@ -193,3 +193,20 @@ async def post_choose(
 ) -> RunOut:
     await limiter.hit(service.ANSWER_LIMIT, str(student.user.id))
     return await service.choose_movie(db, cipher, student.user.id, duo_id, run_id, body.movie_id)
+
+
+@router.post(
+    "/{run_id}/end",
+    response_model=RunOut,
+    summary="End an unfinished game; it frees the slot and counts as not played",
+)
+async def post_end(
+    duo_id: uuid.UUID,
+    run_id: uuid.UUID,
+    student: CurrentStudentDep,
+    db: SessionDep,
+    cipher: FieldCipherDep,
+    limiter: RateLimiterDep,
+) -> RunOut:
+    await limiter.hit(service.ANSWER_LIMIT, str(student.user.id))
+    return await service.end(db, cipher, student.user.id, duo_id, run_id)

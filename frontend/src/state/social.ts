@@ -5,6 +5,7 @@
 // rules can be reasoned about (and tested) without React. AppProvider owns the
 // timers and calls into these. Duo-level rules live in state/duo/ (model,
 // activities, rooms, scheduler); this file is their entry point.
+import { isRecord } from "@/lib/parse";
 import type { DuoMemberState, ServerMoment } from "@/services/duos/DuoService";
 import type {
   ActivitySummary,
@@ -13,6 +14,7 @@ import type {
   Duo,
   DuoActivityRun,
   DuoEvent,
+  DuoGames,
   DuoId,
   Message,
   MessageReactionEmoji,
@@ -103,6 +105,8 @@ export interface ServerDuo {
   me: DuoMemberState | null;
   /** Its activities at a glance; null when the answer didn't include it (a like). */
   activity: ActivitySummary | null;
+  /** What it has played of each game; absent when the answer didn't include it. */
+  games?: DuoGames;
 }
 
 /** How Duos were keyed on this device before the server had them. */
@@ -135,9 +139,20 @@ export function withServerDuo(state: SocialState, server: ServerDuo): SocialStat
     };
   }
   if (server.activity) duo = { ...duo, activity: server.activity };
+  if (server.games) duo = { ...duo, games: server.games };
   if (found && sameDuo(found, duo)) return state;
   if (index === -1) return { ...state, duos: [duo, ...state.duos] };
   return { ...state, duos: state.duos.map((existing, i) => (i === index ? duo : existing)) };
+}
+
+/**
+ * The Duo's games summary as the server has it now (read again after a game
+ * finished): how often each game was played and how the last one went.
+ */
+export function withServerGames(state: SocialState, duoId: DuoId, games: DuoGames): SocialState {
+  return updateDuo(state, duoId, (duo) =>
+    duo.status !== "active" || sameValue(duo.games, games) ? duo : { ...duo, games },
+  );
 }
 
 /** Whether `next` changes nothing withServerDuo can change. */
@@ -150,7 +165,21 @@ function sameDuo(prev: Duo, next: Duo): boolean {
     prev.momentsSeenAt === next.momentsSeenAt &&
     prev.messages === next.messages &&
     prev.activity.runs === next.activity.runs &&
-    prev.activity.readyAt === next.activity.readyAt
+    prev.activity.readyAt === next.activity.readyAt &&
+    sameValue(prev.games, next.games)
+  );
+}
+
+/** The same plain data (what the server sent), whatever order its keys came in. */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((item, i) => sameValue(item, b[i]));
+  }
+  if (!isRecord(a) || !isRecord(b)) return false;
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length && keys.every((key) => Object.hasOwn(b, key) && sameValue(a[key], b[key]))
   );
 }
 
@@ -175,6 +204,7 @@ export function applyUnmatch(state: SocialState, duoId: DuoId, now: number): Soc
     conversation: EMPTY_CONVERSATION,
     runs: [],
     activity: EMPTY_ACTIVITY,
+    games: {},
     moments: [],
     starter: null,
     savedPlanRunId: null,
@@ -412,7 +442,7 @@ export function withActivityRuns(
   state: SocialState,
   duoId: DuoId,
   runs: readonly DuoActivityRun[],
-  partnerName: string,
+  partnerName: string | null,
 ): SocialState {
   return updateDuo(state, duoId, (duo) =>
     duo.status === "active" ? withServerRuns(duo, runs, partnerName) : duo,
@@ -424,7 +454,7 @@ export function withSharedMoments(
   state: SocialState,
   duoId: DuoId,
   moments: readonly ServerMoment[],
-  partnerName: string,
+  partnerName: string | null,
 ): SocialState {
   return updateDuo(state, duoId, (duo) =>
     duo.status === "active" ? withServerMoments(duo, moments, partnerName) : duo,
@@ -436,7 +466,7 @@ export function withActivityRun(
   state: SocialState,
   duoId: DuoId,
   run: DuoActivityRun,
-  partnerName: string,
+  partnerName: string | null,
 ): SocialState {
   return updateDuo(state, duoId, (duo) =>
     duo.status === "active" ? withServerRun(duo, run, partnerName) : duo,

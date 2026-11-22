@@ -2,15 +2,18 @@ import { AnimatePresence, motion, useReducedMotion, type TargetAndTransition } f
 import { TearStub } from "@/components/motion/paper";
 import { ArrowRight } from "lucide-react";
 import { useRef, useState } from "react";
-import { HERO_AVATAR_SIZE, heroAvatarCenter } from "@/components/duo/duoHeaderGeometry";
+import { MAST_PAD_X, mastNameSize, PASSPORTS, passportCentre } from "@/components/duo/duoHeaderGeometry";
+import { MAST_NAME, MAST_SUB } from "@/components/duo/home/Masthead";
 import { Photo } from "@/components/ui/Photo";
 import { useScrollLock } from "@/hooks/useScrollLock";
+import { andYouSince } from "@/lib/duo";
 import { EASE_OUT_QUINT, SPRING } from "@/lib/motion";
 import { sharedChips, type SharedSignal } from "@/lib/sharedContext";
 import type { DiscoveryProfile } from "@/types";
 
-/** Photo diameter in the Match Moment (px). */
+/** Photo diameter in the Match Moment (px), and its white ring (`ring-4`). */
 const PHOTO_SIZE = 104;
+const RING = 4;
 /** How long the hand-off into the Duo takes (ms). */
 const LEAVE_MS = 520;
 const PARTICLES = 8;
@@ -49,6 +52,7 @@ function Moment({
   useScrollLock(true);
   const rootRef = useRef<HTMLDivElement>(null);
   const probeRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLDivElement>(null);
   const photoRefs = [useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null)] as const;
   const [targets, setTargets] = useState<[TargetAndTransition, TargetAndTransition] | null>(
     null,
@@ -62,15 +66,22 @@ function Moment({
     if (leaving) return;
     const root = rootRef.current?.getBoundingClientRect();
     const topPad = probeRef.current?.offsetHeight ?? 12;
-    const scale = HERO_AVATAR_SIZE / PHOTO_SIZE;
+    // Where the masthead's photos sit depends on how many lines the name takes.
+    const titleHeight = titleRef.current?.offsetHeight ?? 0;
     const moveTo = (index: 0 | 1): TargetAndTransition => {
       const rect = photoRefs[index].current?.getBoundingClientRect();
       if (!root || !rect || reduce) return { opacity: 0 };
-      const target = heroAvatarCenter(index, topPad, root.width);
+      const target = passportCentre(index, topPad, root.width, titleHeight);
+      const passport = PASSPORTS[index];
       return {
         x: root.left + target.x - (rect.left + rect.width / 2),
         y: root.top + target.y - (rect.top + rect.height / 2),
-        scale,
+        // The white ring becomes the passport photo's paper border.
+        scale: passport.width / (PHOTO_SIZE + 2 * RING),
+        rotate: passport.rotate,
+        // Stated, or framer returns a value left out of `animate` to `initial` (0)
+        // and the photos fade away mid-flight instead of arriving.
+        opacity: 1,
         transition: { duration: LEAVE_MS / 1000, ease: EASE_OUT_QUINT },
       };
     };
@@ -90,7 +101,8 @@ function Moment({
           transition: { ...SPRING.soft, delay: 0.12 },
         }
       }
-      className="relative z-10 rounded-full"
+      // The partner's photo lands in front, as their passport photo sits on the Duo home.
+      className={index === 0 ? "relative z-11 rounded-full" : "relative z-10 rounded-full"}
       style={{ width: PHOTO_SIZE, height: PHOTO_SIZE }}
     >
       <Photo
@@ -113,6 +125,19 @@ function Moment({
       className="fixed inset-0 z-60 overflow-hidden"
     >
       <div ref={probeRef} className="pointer-events-none absolute h-[max(0.75rem,env(safe-area-inset-top))]" aria-hidden />
+      {/* The Duo home's name and the line under it, set unseen at the same width, to measure. */}
+      <div
+        ref={titleRef}
+        className="pointer-events-none invisible absolute inset-x-0 top-0 mx-auto max-w-md @container"
+        style={{ paddingInline: MAST_PAD_X }}
+        aria-hidden
+      >
+        <p className={MAST_NAME} style={{ fontSize: mastNameSize(profile.name) }}>
+          {profile.name}
+        </p>
+        {/* A match made just now was made today. */}
+        <p className={MAST_SUB}>{andYouSince(0, 0)}</p>
+      </div>
       {/* The rani field opens out of the Like button, down where the thumb is. */}
       <motion.div
         className="absolute inset-0 bg-primary"

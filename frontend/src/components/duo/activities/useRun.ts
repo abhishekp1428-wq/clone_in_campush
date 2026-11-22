@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { formatShortDate } from "@/lib/date";
+import { whenSettled } from "@/lib/idle";
 import { describeError, isApiError } from "@/services/api";
 import type { PlanLimit } from "./ActivityShell";
 import { useApp } from "@/state/useApp";
 import type { ActivityAnswer, ActivityKind, Duo, DuoActivityRun } from "@/types";
+import { answered } from "./answered";
+import type { UnseenFinish } from "./types";
 
 export type RunOf<K extends ActivityKind> = Extract<DuoActivityRun, { kind: K }>;
 
@@ -23,41 +27,54 @@ export interface RunHandle<K extends ActivityKind> {
   answer(roundKey: string, value: ActivityAnswer, runId?: string): Promise<RunOf<K> | null>;
   /** Runs one more call (a reveal, a plan saved…) with the same busy and error handling. */
   act(call: (runId: string) => Promise<DuoActivityRun>): Promise<RunOf<K> | null>;
+  /** Ends the game early (it won't count). Gives back the ended run, or null if it couldn't. */
+  end(): Promise<RunOf<K> | null>;
   /** Starts again: after a finished run, the next one (new questions); after an error, a retry. */
   restart(): void;
   /** The screen starts the run itself (`start: false`): starts or resumes it now. */
   begin(): Promise<RunOf<K> | null>;
 }
 
-/**
- * The Duo's run of `kind` for an activity screen. Unless `start` is false, the
- * run is started (or the Duo's open one resumed) on the server as the screen
- * opens; the server picks the questions. It stays current with what the server
- * sends (the other person answering, a reveal).
- */
 /** The server's 402 for a spent allowance, in its own words. */
 function planLimitOf(failure: unknown): PlanLimit | null {
   if (!isApiError(failure) || failure.code !== "feature_limit_reached") return null;
   return { title: failure.message, detail: failure.detail ?? "" };
 }
 
+/**
+ * The Duo's run of `kind` for an activity screen. Unless `start` is false, the
+ * run is started (or the Duo's open one resumed) on the server as the screen
+ * opens; the server picks the questions. It stays current with what the server
+ * sends (the other person answering, a reveal). Given an `unseen` finish,
+ * it shows that finished run and starts nothing; restart is its Rematch.
+ */
 export function useRun<K extends ActivityKind>(
   duo: Duo,
   kind: K,
-  { start = true }: { start?: boolean } = {},
+  { start = true, unseen }: { start?: boolean; unseen?: UnseenFinish } = {},
 ): RunHandle<K> {
-  const { startActivity, answerActivity } = useApp();
-  const [runId, setRunId] = useState<string | null>(null);
+  const { startActivity, answerActivity, endActivity } = useApp();
+  const showing = unseen?.runId ?? null;
+  const onAgain = unseen?.onAgain;
+  const [runId, setRunId] = useState<string | null>(showing);
   const [error, setError] = useState<string | null>(null);
   const [limit, setLimit] = useState<PlanLimit | null>(null);
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
   // The answer on its way: sent again (after a failure) under the same command id.
   const pending = useRef<{ key: string; commandId: string } | null>(null);
+  // The answer whose call failed: its error stands until the run shows the
+  // answer landed after all.
+  const [lost, setLost] = useState<{ runId: string; roundKey: string } | null>(null);
   const matches = useMemo(() => isKind(kind), [kind]);
 
+  // A finish words its day on the stub, and the first date format a page makes
+  // is costly (most of the finish's render, at 4x CPU): make it once the screen
+  // has settled, not in the frame the game ends.
+  useEffect(() => whenSettled(() => void formatShortDate(0)), []);
+
   useEffect(() => {
-    if (!start) return;
+    if (!start || showing !== null) return;
     let current = true;
     startActivity(duo.id, kind).then(
       (run) => {
@@ -74,27 +91,46 @@ export function useRun<K extends ActivityKind>(
     return () => {
       current = false;
     };
-  }, [duo.id, kind, start, attempt, startActivity]);
+  }, [duo.id, kind, start, showing, attempt, startActivity]);
 
   const run = duo.runs.find((candidate): candidate is RunOf<K> => candidate.id === runId && matches(candidate));
 
+  // The run showing the lost answer in (a live event, a later response, or the
+  // copy it was sent against already): its error is stale, and the next try is
+  // a new answer, under a new command id.
+  const lostRun = lost ? duo.runs.find((candidate) => candidate.id === lost.runId) : undefined;
+  useEffect(() => {
+    if (!lost || !lostRun || !answered(lostRun, lost.roundKey)) return;
+    setLost(null);
+    setError(null);
+    setLimit(null);
+    pending.current = null;
+  }, [lost, lostRun]);
+
+  /** One call with the busy and error handling: the run it gave back, or null if it failed. */
+  const send = useCallback(async (call: () => Promise<DuoActivityRun>): Promise<DuoActivityRun | null> => {
+    setBusy(true);
+    setError(null);
+    setLost(null);
+    try {
+      const next = await call();
+      setRunId(next.id);
+      return next;
+    } catch (failure) {
+      setError(describeError(failure));
+      setLimit(planLimitOf(failure));
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
   const guarded = useCallback(
     async (call: () => Promise<DuoActivityRun>): Promise<RunOf<K> | null> => {
-      setBusy(true);
-      setError(null);
-      try {
-        const next = await call();
-        setRunId(next.id);
-        return matches(next) ? next : null;
-      } catch (failure) {
-        setError(describeError(failure));
-        setLimit(planLimitOf(failure));
-        return null;
-      } finally {
-        setBusy(false);
-      }
+      const next = await send(call);
+      return next && matches(next) ? next : null;
     },
-    [matches],
+    [send, matches],
   );
 
   const begin = useCallback(
@@ -109,7 +145,7 @@ export function useRun<K extends ActivityKind>(
       const key = `${id}:${roundKey}:${JSON.stringify(value)}`;
       if (pending.current?.key !== key) pending.current = { key, commandId: crypto.randomUUID() };
       const commandId = pending.current.commandId;
-      const result = await guarded(async () => {
+      const next = await send(async () => {
         try {
           return await answerActivity(duo.id, id, roundKey, value, commandId);
         } catch (failure) {
@@ -120,10 +156,14 @@ export function useRun<K extends ActivityKind>(
           throw failure;
         }
       });
-      if (result) pending.current = null;
-      return result;
+      if (!next) {
+        setLost({ runId: id, roundKey });
+        return null;
+      }
+      pending.current = null;
+      return matches(next) ? next : null;
     },
-    [runId, guarded, answerActivity, startActivity, duo.id, kind],
+    [runId, send, matches, answerActivity, startActivity, duo.id, kind],
   );
 
   const act = useCallback(
@@ -132,12 +172,22 @@ export function useRun<K extends ActivityKind>(
     [runId, guarded],
   );
 
+  const end = useCallback(
+    () => act((id) => endActivity(duo.id, id)),
+    [act, endActivity, duo.id],
+  );
+
   const restart = useCallback(() => {
+    if (onAgain) {
+      onAgain();
+      return;
+    }
     setRunId(null);
     setError(null);
     setLimit(null);
+    setLost(null);
     setAttempt((count) => count + 1);
-  }, []);
+  }, [onAgain]);
 
-  return { run, error, limit, busy, answer, act, restart, begin };
+  return { run, error, limit, busy, answer, act, end, restart, begin };
 }

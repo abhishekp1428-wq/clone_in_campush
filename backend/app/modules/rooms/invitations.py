@@ -2,7 +2,8 @@
 
 - At most one pending invitation per Duo and room (a partial unique index).
   Inviting again to a room you already invited them to returns that
-  invitation; if they invited you there first, you're told (409
+  invitation (in ``games``, to another game, it moves to that game and its
+  time starts again); if they invited you there first, you're told (409
   ``invitation_waiting``), so two invitations never cross.
 - Only the invited member answers: join (accepted) or later (declined). An
   answer after the invitation expired is 410 ``invitation_expired``.
@@ -49,6 +50,11 @@ ACTIVITY_ROOM: Final[dict[ActivityKind, DuoRoom]] = {
     ActivityKind.CAMPUS_MEMORY: DuoRoom.CAMPUS,
     ActivityKind.SONG_SWAP: DuoRoom.MUSIC,
     ActivityKind.MOVIE_PICK: DuoRoom.MOVIE,
+    ActivityKind.WHO_MORE_LIKELY: DuoRoom.GAMES,
+    ActivityKind.NEVER_HAVE_I_EVER: DuoRoom.GAMES,
+    ActivityKind.STONE_PAPER_SCISSORS: DuoRoom.GAMES,
+    ActivityKind.NAME_PLACE_ANIMAL_THING: DuoRoom.GAMES,
+    ActivityKind.BOOK_CRICKET: DuoRoom.GAMES,
 }
 
 
@@ -153,17 +159,29 @@ async def send(
     now = datetime.now(UTC)
     await expire_due(db, match.id, now)
     await allowances.spend(db, viewer, "feature_use", now)
+    # Under the row lock ``respond`` takes: a Join landing first leaves nothing pending
+    # here (Postgres re-checks the status after the wait), so an accepted invitation
+    # is never moved to another game.
     pending = await db.scalar(
-        select(DuoInvitation).where(
+        select(DuoInvitation)
+        .where(
             DuoInvitation.match_id == match.id,
             DuoInvitation.room == body.room,
             DuoInvitation.status == InvitationStatus.PENDING,
         )
+        .with_for_update()
     )
     if pending is not None:
         if pending.from_user_id != viewer:
             await db.commit()
             raise conflict("invitation_waiting", "They've already invited you there.")
+        if body.room is DuoRoom.GAMES and body.activity != pending.activity:
+            # Their own invitation to another game: it moves to that game and starts afresh.
+            pending.activity = body.activity
+            pending.created_at = now
+            pending.expires_at = now + TTL
+            pending.seen_at = None
+            _changed(db, pending, "updated")
         await db.commit()
         return view(pending, viewer, now), False
     invitation = DuoInvitation(

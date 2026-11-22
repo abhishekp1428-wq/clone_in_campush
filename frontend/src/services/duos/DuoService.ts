@@ -1,5 +1,5 @@
 import type { DiscoveryCard, ReportReason } from "@/services/discovery/DiscoveryService";
-import type { ActivitySummary, ConversationSummary, DuoId, MomentKind } from "@/types";
+import type { ActivitySummary, ConversationSummary, DuoGames, DuoId, MomentKind } from "@/types";
 
 /** The student's own state in a Duo (never shown to the other person). */
 export interface DuoMemberState {
@@ -20,6 +20,8 @@ export interface DuoSnapshot {
   me: DuoMemberState;
   conversation: ConversationSummary;
   activity: ActivitySummary;
+  /** What the Duo has played of each game; a game not played is absent. */
+  games: DuoGames;
   /** The first-hangout run pinned as "our plan", if any. */
   savedPlanRunId: string | null;
 }

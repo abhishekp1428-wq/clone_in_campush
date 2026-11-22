@@ -1,16 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { parseDuo } from "@/lib/parseDuo";
 import type {
+  BookCricketRun,
+  CricketBall,
+  CricketInnings,
   Duo,
   FirstHangoutRun,
   MoviePickRun,
+  NameGameRun,
+  NameRound,
+  NeverHaveIEverRun,
   OurQuestionsRun,
   SongSwapRun,
+  StonePaperScissorsRun,
   ThisOrThatRun,
 } from "@/types";
 import { parseAppState, saveAppState } from "../persistence";
 import { initialSocialState } from "../social";
-import { currentRun, withServerRun, withServerRuns } from "./activities";
+import { currentRun, finishedSince, isEndedRun, starterFor, withServerRun, withServerRuns } from "./activities";
 import { newDuo } from "./model";
 
 const T0 = Date.parse("2026-09-28T10:00:00Z");
@@ -21,6 +28,7 @@ const base = {
   startedAt: T0,
   updatedAt: T0,
   completedAt: null,
+  ended: false,
   moment: null,
 };
 
@@ -51,6 +59,27 @@ const revealed = (overrides: Partial<OurQuestionsRun> = {}) =>
   });
 
 describe("server runs in a Duo", () => {
+  it("suggests no opener for a game that was ended, even with a round to talk about", () => {
+    const never = (over: Partial<NeverHaveIEverRun> = {}): NeverHaveIEverRun => ({
+      ...base,
+      id: "run-nhie",
+      kind: "never_have_i_ever",
+      status: "inProgress",
+      version: 2,
+      questionIds: ["nhie-bunked-lab-film", "nhie-library-nap"],
+      rounds: [{ questionId: "nhie-bunked-lab-film", mine: true, theirs: true }],
+      sealed: [],
+      partnerAnswered: [],
+      ...over,
+    });
+    const ended = never({ status: "completed", ended: true, version: 3, completedAt: T0 + 1000, updatedAt: T0 + 1000 });
+    expect(starterFor(ended, "Aarushi")).toBeNull();
+    // Seen ending live, it leaves no opener in the chat.
+    expect(withServerRun(withServerRun(duo(), never(), "Aarushi"), ended, "Aarushi").starter).toBeNull();
+    // Played out, the same rounds would have suggested one.
+    expect(starterFor({ ...ended, ended: false }, "Aarushi")).not.toBeNull();
+  });
+
   it("keeps the newest version of a run and ignores an older copy", () => {
     const next = withServerRun(withServerRun(duo(), revealed(), "Aarushi"), written(), "Aarushi");
     expect(next.runs).toHaveLength(1);
@@ -127,6 +156,150 @@ describe("server runs in a Duo", () => {
     expect(next.movie.movieId).toBeNull();
   });
 
+  it("words a finished Stone Paper Scissors match by who took it, and suggests no opener", () => {
+    const playing: StonePaperScissorsRun = {
+      ...base,
+      id: "run-sps",
+      kind: "stone_paper_scissors",
+      status: "inProgress",
+      version: 4,
+      rounds: [
+        { mine: "stone", theirs: "paper", winner: "them" },
+        { mine: "paper", theirs: "stone", winner: "me" },
+        { mine: "scissors", theirs: "stone", winner: "them" },
+        { mine: "scissors", theirs: "paper", winner: "me" },
+      ],
+      score: { mine: 2, theirs: 2 },
+      sealed: "stone",
+      partnerThrew: false,
+      winner: null,
+    };
+    const over: StonePaperScissorsRun = {
+      ...playing,
+      status: "completed",
+      version: 5,
+      completedAt: T0 + 1000,
+      updatedAt: T0 + 1000,
+      moment: { id: "m-sps", createdAt: T0 + 1000 },
+      rounds: [...playing.rounds, { mine: "stone", theirs: "paper", winner: "them" }],
+      score: { mine: 2, theirs: 3 },
+      sealed: null,
+      winner: "them",
+    };
+    const next = withServerRun(withServerRun(duo(), playing, "Aarushi"), over, "Aarushi");
+    expect(next.moments).toEqual([
+      expect.objectContaining({ id: "m-sps", type: "stone_paper_scissors", room: "games", title: "Aarushi took it, 3\u20132", detail: "5 rounds" }),
+    ]);
+    expect(next.starter).toBeNull();
+  });
+
+  it("changes nothing for a second copy of the same version (the live event and the answer's response)", () => {
+    const once = withServerRun(withServerRun(duo(), written(), "Aarushi"), revealed(), "Aarushi");
+    // A copy, not the same object: the event and the response are parsed apart.
+    const again = withServerRun(once, { ...revealed() }, "Aarushi");
+    expect(again).toBe(once);
+    expect(withServerRun(once, written({ version: 4, mine: "Rain." }), "Aarushi")).toBe(once);
+  });
+
+  it("words nothing while the other person's name isn't known, then words it once it is", () => {
+    const opened = withServerRun(duo(), written(), null);
+    const finished = withServerRun(opened, revealed(), null);
+    // Kept, but no "them took it": the words wait for the name, and so does no-one's starter.
+    expect(finished.runs.map((run) => run.status)).toEqual(["completed"]);
+    expect(finished.moments).toEqual([]);
+    expect(finished.starter).toBeNull();
+    const worded = withServerRuns(finished, finished.runs, "Aarushi");
+    expect(worded.moments).toEqual([expect.objectContaining({ id: "moment-server-1", runId: "run-oq" })]);
+    expect(worded.runs).toEqual(finished.runs);
+  });
+
+  describe("a finished Name Place Animal Thing game", () => {
+    const field = (mine: string, mineScore: number, theirs: string, theirsScore: number) => ({
+      mine,
+      mineScore,
+      theirs,
+      theirsScore,
+    });
+    const M: NameRound = {
+      letter: "M",
+      fields: {
+        name: field("Meera", 10, "Manav", 10),
+        place: field("Mumbai", 10, "Manali", 10),
+        animal: field("Mongoose", 10, "Monkey", 10),
+        thing: field("Maggi", 5, "Maggi", 5),
+      },
+    };
+    const K: NameRound = {
+      letter: "K",
+      fields: {
+        name: field("Kabir", 10, "", 0),
+        place: field("Kochi", 10, "Kerala", 10),
+        animal: field("Koala", 10, "Kangaroo", 10),
+        thing: field("Kite", 10, "Ball", 0),
+      },
+    };
+    const playing = (rounds: NameRound[]): NameGameRun => ({
+      ...base,
+      id: "run-npat",
+      kind: "name_place_animal_thing",
+      status: "inProgress",
+      version: 6,
+      rounds: rounds.slice(0, 2),
+      sealed: [],
+      partnerAnswered: [3],
+      openRound: null,
+      openLetter: null,
+      openedAt: null,
+      totals: { mine: 0, theirs: 0 },
+      winner: null,
+    });
+    const finished = (rounds: NameRound[], totals: NameGameRun["totals"]): NameGameRun => ({
+      ...playing(rounds),
+      status: "completed",
+      version: 7,
+      completedAt: T0 + 1000,
+      updatedAt: T0 + 1000,
+      moment: { id: "m-npat", createdAt: T0 + 1000 },
+      rounds,
+      partnerAnswered: [],
+      totals,
+      winner: totals.mine > totals.theirs ? "me" : totals.mine < totals.theirs ? "them" : "draw",
+    });
+
+    it("is worded by who took it, and suggests talking about the answer you both wrote", () => {
+      const rounds = [K, M, K];
+      const next = withServerRun(
+        withServerRun(duo(), playing(rounds), "Aarushi"),
+        finished(rounds, { mine: 115, theirs: 75 }),
+        "Aarushi",
+      );
+      expect(next.moments).toEqual([
+        expect.objectContaining({
+          id: "m-npat",
+          type: "name_place_animal_thing",
+          room: "games",
+          title: "You took it, 115 to 75",
+          detail: "Letters K, M and K",
+        }),
+      ]);
+      expect(next.starter).toEqual({
+        context: "You both wrote Maggi for M.",
+        text: "We both wrote Maggi. What made you think of it?",
+      });
+    });
+
+    it("suggests no opener when nothing was the same", () => {
+      const rounds = [K, K, K];
+      const next = withServerRun(
+        withServerRun(duo(), playing(rounds), "Aarushi"),
+        finished(rounds, { mine: 120, theirs: 60 }),
+        "Aarushi",
+      );
+      expect(next.moments[0]?.title).toBe("You took it, 120 to 60");
+      expect(next.starter).toBeNull();
+    });
+  });
+
   it("pins a saved first-hangout plan to the Duo", () => {
     const plan: FirstHangoutRun = {
       ...base,
@@ -149,6 +322,62 @@ describe("server runs in a Duo", () => {
     const state = withServerRuns(duo(), [done, open], "Aarushi");
     expect(currentRun(state, "our_questions")?.id).toBe("open");
     expect(currentRun(withServerRuns(duo(), [done], "Aarushi"), "our_questions")?.id).toBe("old");
+  });
+
+  describe("a finished Book Cricket game", () => {
+    const six: CricketBall = { page: 146, result: "runs", runs: 6 };
+    const four: CricketBall = { page: 124, result: "runs", runs: 4 };
+    const two: CricketBall = { page: 12, result: "runs", runs: 2 };
+    const out: CricketBall = { page: 140, result: "out", runs: 0 };
+    // Every ball but a no-ball is legal, the out ball too (as the server counts).
+    const first: CricketInnings = { batter: "me", balls: [six, four, out], done: true, legalBalls: 3, out: true, total: 10 };
+    const chase: CricketInnings = { batter: "them", balls: [four, four], done: false, legalBalls: 2, out: false, total: 8 };
+    const chasing: BookCricketRun = {
+      ...base,
+      id: "run-bc",
+      kind: "book_cricket",
+      status: "inProgress",
+      version: 8,
+      batting: "them",
+      innings: [first, chase],
+      target: 11,
+      winner: null,
+    };
+    const over = (winner: BookCricketRun["winner"], last: CricketInnings): BookCricketRun => ({
+      ...chasing,
+      status: "completed",
+      version: 9,
+      completedAt: T0 + 1000,
+      updatedAt: T0 + 1000,
+      moment: { id: "m-bc", createdAt: T0 + 1000 },
+      batting: null,
+      innings: [first, last],
+      winner,
+    });
+    const finish = (run: BookCricketRun) => withServerRun(withServerRun(duo(), chasing, "Aarushi"), run, "Aarushi");
+
+    it("is worded by who took it, the winner's runs first, and suggests no opener", () => {
+      const chased: CricketInnings = { ...chase, balls: [four, four, four], done: true, legalBalls: 3, total: 12 };
+      const next = finish(over("them", chased));
+      expect(next.moments).toEqual([
+        expect.objectContaining({ id: "m-bc", type: "book_cricket", room: "games", title: "Aarushi took it, 12 to 10", detail: "6 balls" }),
+      ]);
+      expect(next.starter).toBeNull();
+    });
+
+    it("is a draw, the runs level, when the chase ends level", () => {
+      const level: CricketInnings = { ...chase, balls: [four, four, two, out], done: true, legalBalls: 4, out: true, total: 10 };
+      expect(finish(over("draw", level)).moments[0]).toEqual(
+        expect.objectContaining({ title: "A draw, 10 to 10", detail: "7 balls" }),
+      );
+    });
+
+    it("claims no winner for a game that was ended", () => {
+      const ended: BookCricketRun = { ...over(null, chase), batting: "them" };
+      expect(finish(ended).moments[0]).toEqual(
+        expect.objectContaining({ title: "You played Book Cricket together.", detail: "Played together" }),
+      );
+    });
   });
 });
 
@@ -209,5 +438,88 @@ describe("Duos stored on this device", () => {
     expect(first?.runs).toEqual([]);
     expect(first?.messages).toEqual([]);
     expect(first?.activity).toBeUndefined();
+  });
+});
+
+describe("isEndedRun", () => {
+  const base = {
+    id: "ended-1",
+    startedBy: "me" as const,
+    startedAt: 1,
+    updatedAt: 2,
+    completedAt: 2,
+    version: 3,
+    moment: null,
+    ended: false,
+  };
+  const sps = (over: Partial<StonePaperScissorsRun>): StonePaperScissorsRun => ({
+    ...base,
+    kind: "stone_paper_scissors",
+    status: "completed",
+    rounds: [],
+    score: { mine: 1, theirs: 0 },
+    sealed: null,
+    partnerThrew: false,
+    winner: null,
+    ...over,
+  });
+
+  it("follows the server's ended on a completed run", () => {
+    expect(isEndedRun(sps({ ended: true }))).toBe(true);
+    expect(isEndedRun(sps({ ended: false, winner: "me" }))).toBe(false);
+  });
+
+  it("never reads a draw, or a game still going, as ended", () => {
+    expect(isEndedRun(sps({ ended: false, winner: "draw" }))).toBe(false);
+    expect(isEndedRun(sps({ ended: false, winner: null }))).toBe(false);
+    expect(isEndedRun(sps({ status: "inProgress", ended: false }))).toBe(false);
+  });
+
+  it("reads an ended run of a kind without winners as ended", () => {
+    const tot: ThisOrThatRun = {
+      ...base,
+      kind: "this_or_that",
+      status: "completed",
+      questionIds: [],
+      rounds: [],
+      sealed: [],
+      partnerAnswered: [],
+      ended: true,
+    };
+    expect(isEndedRun(tot)).toBe(true);
+    expect(isEndedRun({ ...tot, ended: false })).toBe(false);
+  });
+});
+
+describe("finishedSince: a finish that dates the games summary", () => {
+  const open = written();
+  const done = revealed();
+  const withRuns = (...runs: OurQuestionsRun[]): Duo => ({ ...duo(), runs });
+
+  it("is true when a run the Duo had open comes back finished", () => {
+    const before = withRuns(open);
+    expect(finishedSince(before, withServerRun(before, done, "Kavya"))).toBe(true);
+  });
+
+  it("is true for a finish the Duo had never seen the run of", () => {
+    const before = withRuns();
+    expect(finishedSince(before, withServerRun(before, done, "Kavya"))).toBe(true);
+  });
+
+  it("is false for a second copy of the same finish, and for an older copy", () => {
+    const before = withRuns(done);
+    expect(finishedSince(before, withServerRun(before, done, "Kavya"))).toBe(false);
+    expect(finishedSince(before, withServerRun(before, open, "Kavya"))).toBe(false);
+  });
+
+  it("is false for a run still going, and for one that was ended (it isn't played)", () => {
+    const before = withRuns(open);
+    expect(finishedSince(before, withServerRun(before, written({ version: 4, mine: "Rain." }), "Kavya"))).toBe(false);
+    const ended = revealed({ ended: true, moment: null });
+    expect(finishedSince(before, withServerRun(before, ended, "Kavya"))).toBe(false);
+  });
+
+  it("is false when there's no Duo to change", () => {
+    expect(finishedSince(withRuns(open), undefined)).toBe(false);
   });
 });

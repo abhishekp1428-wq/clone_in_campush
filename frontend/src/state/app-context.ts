@@ -156,6 +156,8 @@ export interface AppContextValue {
     answer: ActivityAnswer,
     commandId: string,
   ): Promise<DuoActivityRun>;
+  /** Ends a game early (it won't count): the run as the server leaves it. */
+  endActivity(duoId: DuoId, runId: string): Promise<DuoActivityRun>;
   /** Both answers, once both are in; completes the run and keeps its moment. */
   revealRun(duoId: DuoId, runId: string): Promise<DuoActivityRun>;
   savePlan(duoId: DuoId, runId: string): Promise<DuoActivityRun>;
@@ -168,7 +170,8 @@ export interface AppContextValue {
   // film, play/pause/seek) reaches the other person live.
   /** Everything shared in a Duo's rooms, from the server (the Duo opened). */
   loadRooms(duoId: DuoId): Promise<void>;
-  enterRoom(duoId: DuoId, room: DuoRoomId): void;
+  /** In a room (and in which game there, for a game: the other person sees which). */
+  enterRoom(duoId: DuoId, room: DuoRoomId, activity?: ActivityKind | null): void;
   leaveRoom(duoId: DuoId, room: DuoRoomId): void;
   /** Play, pause, seek, select, next or clear, for both of you (shown here at once). */
   mediaCommand(duoId: DuoId, media: "music" | "movie", command: MediaCommand): void;

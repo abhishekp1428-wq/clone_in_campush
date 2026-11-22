@@ -2,12 +2,13 @@ import { motion } from "framer-motion";
 import { ArrowLeft, BookHeart } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { duoPath, duoRoomPath } from "@/app/routes";
+import { duoActivityPath, duoPath, duoRoomPath } from "@/app/routes";
 import { useDuoContext } from "@/components/duo/duoContext";
 import { MomentCard } from "@/components/duo/moments/MomentCard";
 import { MomentDetailSheet } from "@/components/duo/moments/MomentDetailSheet";
 import { CAN_GO_BACK, useBackNavigation } from "@/hooks/useBackNavigation";
 import { formatShortDate } from "@/lib/date";
+import { momentPlace } from "@/lib/duo";
 import { SPRING } from "@/lib/motion";
 import type { SharedMoment } from "@/types";
 
@@ -29,7 +30,7 @@ export default function DuoMoments() {
           type="button"
           onClick={back}
           aria-label="Back to your Duo"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-card/80 ring-1 ring-border transition hover:bg-card tap"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-card/80 ring-1 ring-border transition hover:bg-card tap"
         >
           <ArrowLeft className="h-[1.1rem] w-[1.1rem]" />
         </button>
@@ -89,7 +90,8 @@ export default function DuoMoments() {
         onClose={() => setSelected(null)}
         onRevisit={(item) => {
           setSelected(null);
-          navigate(duoRoomPath(duo.id, item.room), { state: CAN_GO_BACK });
+          const { room, activity } = momentPlace(item);
+          navigate(activity ? duoActivityPath(duo.id, activity) : duoRoomPath(duo.id, room), { state: CAN_GO_BACK });
         }}
       />
     </div>

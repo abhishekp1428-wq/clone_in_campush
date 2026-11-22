@@ -21,6 +21,86 @@ export const SPRING = {
   soft: { type: "spring", stiffness: 180, damping: 25 },
 } as const satisfies Record<string, Transition>;
 
+/*
+ * The paper verbs of the games (DESIGN.md, Motion), budgeted by how often
+ * each is seen.
+ */
+
+/** Ink: a move draws itself along its path. Dozens a game, so nearly invisible. */
+export const INK_MS = 160;
+/** Ink's pen: quick to touch down, slowing into the end of the stroke. */
+export const INK_EASE = [0.3, 0.7, 0.2, 1] as const;
+/**
+ * Ink as a transition: words and paper arrive in one Ink. Paper can move on
+ * its spring but fades in this quickly, since a spring's slow tail on opacity
+ * leaves it see-through for a while.
+ */
+export const INK = { duration: INK_MS / 1000, ease: INK_EASE } as const satisfies Transition;
+
+/**
+ * Stamp (DESIGN.md): arrives at 2.2x, slams past flat and sits crooked. The
+ * spring is about half critically damped, so it overshoots on contact: the
+ * slam. Used by the 3·2·1 count and Book Cricket's ball.
+ */
+export const STAMP = { type: "spring", stiffness: 720, damping: 30 } as const satisfies Transition;
+
+/** Flip: Book Cricket's right page turning on the spine. Twelve a game, so it can't drag. */
+export const FLIP_MS = 320;
+/** The page lifts slowly, turns fast and comes down soft. */
+export const FLIP_EASE = [0.45, 0.05, 0.3, 1] as const;
+
+/** Unfold: a chit opening from its fold. Rare, so it's allowed a little delight. */
+export const UNFOLD_MS = 420;
+
+/**
+ * Lift: a game's drawing growing from its row into the cover, and back. It
+ * can be interrupted, so it's a spring: about 280ms to arrive (framer's
+ * visualDuration 0.28 with no bounce), just under critically damped.
+ */
+export const LIFT = { type: "spring", stiffness: 350, damping: 37 } as const satisfies Transition;
+
+/*
+ * The games' other timings, named so every screen plays to the same clock.
+ */
+
+/** Paper dealt one after another (a question's options, the three throws, a thrown pair): this many seconds apart. */
+export const DEAL_STAGGER = 0.06;
+
+/** A sealed game's question coming in, and the one before it going. */
+export const QUESTION = { duration: 0.3, ease: EASE_OUT_QUINT } as const satisfies Transition;
+
+/** Their ring round an option, drawn after yours: later when it goes round your pick too, so the two don't overlap. */
+export const THEIR_RING_DELAY = { afterYours: 0.5, alone: 0.3 } as const;
+
+/** A finished game's list (a sealed game's summary) arriving line by line, in seconds. */
+export const LIST_IN = { delay: 0.1, stagger: 0.05 } as const;
+
+/** Book Cricket's last ball stays on the board this long, its stamp landed, before the finish. */
+export const LAST_BALL_HOLD_MS = 1000;
+
+/** A game's menu opening from its ⋯. */
+export const MENU_IN = { duration: 0.14, ease: EASE_OUT_QUINT } as const satisfies Transition;
+
+/** A game coming in over its cover after Start: a plain, quicker fade with reduced motion. */
+export const GAME_IN = { duration: 0.22, reducedDuration: 0.15, ease: EASE_OUT_QUINT } as const;
+
+/**
+ * A cover around its Lift, in ms (WAAPI): the desk fades in under the flying
+ * drawing, and the words wait until it's nearly down, so it never flies across
+ * them. Going back, the words go first, then the desk, then it flies home.
+ */
+export const COVER = {
+  deskInMs: 200,
+  wordsDelayMs: 240,
+  wordsInMs: 200,
+  wordsOutMs: 90,
+  deskOutMs: 200,
+  /** Back normally takes the cover with it well within this; still there after it, back went nowhere. */
+  backGraceMs: 1000,
+  /** EASE_OUT_QUINT, as CSS. */
+  ease: "cubic-bezier(0.22, 1, 0.36, 1)",
+} as const;
+
 /**
  * Slide between wizard steps. `custom` is the direction: >= 0 moves forward
  * (new content enters from the right), < 0 moves back.

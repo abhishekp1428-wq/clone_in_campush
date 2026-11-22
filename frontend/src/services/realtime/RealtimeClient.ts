@@ -37,6 +37,8 @@ export type ServerEvent =
       duoId: DuoId;
       state: DuoPresenceState;
       room: DuoRoomId | null;
+      /** The game they're in, when it's one. */
+      activity?: ActivityKind | null;
       at: string;
     }
   | { type: "match:new"; duoId: DuoId; at: string }
@@ -112,7 +114,8 @@ type Command =
   | { type: "visibility"; visible: boolean }
   | { type: "duo:join"; duoId: DuoId }
   | { type: "duo:leave"; duoId: DuoId }
-  | { type: "room:enter"; duoId: DuoId; room: DuoRoomId }
+  // A game says which one: the other person sees "Kavya's in Book Cricket".
+  | { type: "room:enter"; duoId: DuoId; room: DuoRoomId; activity?: ActivityKind }
   | { type: "room:leave"; duoId: DuoId; room: DuoRoomId }
   | { type: "typing" | "typing:stop"; duoId: DuoId }
   | { type: "movie:reaction"; duoId: DuoId; emoji: MovieEmoji }
@@ -212,7 +215,7 @@ export class RealtimeClient {
   private readonly eventListeners = new Set<(event: ServerEvent) => void>();
   // What the app asked for, said again after every reconnect.
   private readonly duos = new Set<DuoId>();
-  private room: { duoId: DuoId; room: DuoRoomId } | null = null;
+  private room: { duoId: DuoId; room: DuoRoomId; activity?: ActivityKind } | null = null;
   private visible = true;
   private readonly typedAt = new Map<DuoId, number>();
 
@@ -286,9 +289,10 @@ export class RealtimeClient {
     this.send({ type: "duo:leave", duoId });
   }
 
-  enterRoom(duoId: DuoId, room: DuoRoomId): void {
-    this.room = { duoId, room };
-    this.send({ type: "room:enter", duoId, room });
+  /** In a room, and in which game there, if it's one. */
+  enterRoom(duoId: DuoId, room: DuoRoomId, activity: ActivityKind | null = null): void {
+    this.room = activity ? { duoId, room, activity } : { duoId, room };
+    this.send({ type: "room:enter", ...this.room });
   }
 
   leaveRoom(duoId: DuoId, room: DuoRoomId): void {

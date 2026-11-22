@@ -112,7 +112,7 @@ describe("invitations, newest first", () => {
       first,
       invitation("new", { from: "them", status: "pending", room: "movie", createdAt: T0 + 60_000 }),
     );
-    expect(pendingInvitation(second)?.id).toBe("new");
+    expect(pendingInvitation(second, T0 + 120_000)?.id).toBe("new");
   });
 });
 

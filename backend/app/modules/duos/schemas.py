@@ -8,9 +8,9 @@ from datetime import datetime
 from pydantic import model_validator
 
 from app.core.schemas import ApiModel
-from app.db.enums import MomentKind
+from app.db.enums import ActivityKind, MomentKind
 from app.db.models import DuoMember, DuoMoment
-from app.modules.activities.schemas import ActivitySummary
+from app.modules.activities.schemas import ActivitySummary, GameSummary
 from app.modules.chat.schemas import ConversationSummary
 from app.modules.discovery.schemas import DiscoveryCard
 
@@ -45,6 +45,8 @@ class DuoSnapshot(ApiModel):
     me: DuoMemberState
     conversation: ConversationSummary
     activity: ActivitySummary
+    # Per game: times played and the last result. A game never played is missing.
+    games: dict[ActivityKind, GameSummary]
     # The first-hangout run pinned as "our plan" (AC4), if any.
     saved_plan_run_id: uuid.UUID | None
 

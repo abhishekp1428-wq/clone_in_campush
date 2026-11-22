@@ -10,7 +10,7 @@
           {
             "label": "Movie night",
             "phrase": "movie night",
-            "starter": "Okay, what are we watching?"
+            "starter": "Movie night it is. What are we watching?"
           },
           {
             "label": "Campus walk",
@@ -29,7 +29,7 @@
           },
           {
             "label": "Calls",
-            "starter": "Okay, how long was your longest call ever?"
+            "starter": "Longest call you've ever been on?"
           }
         ]
       },
@@ -45,7 +45,7 @@
           {
             "label": "Hang out",
             "phrase": "hanging out",
-            "starter": "Okay, where are we hanging out?"
+            "starter": "Where are we hanging out?"
           }
         ]
       },
@@ -55,11 +55,11 @@
         "options": [
           {
             "label": "Late-night chai",
-            "starter": "Okay, where's your favourite chai spot?"
+            "starter": "Which chai spot is your favourite?"
           },
           {
             "label": "Morning coffee",
-            "starter": "Okay, what's your coffee order?"
+            "starter": "Black, or with milk and sugar?"
           }
         ]
       },
@@ -116,7 +116,7 @@
           {
             "label": "Plan everything",
             "phrase": "planning everything",
-            "starter": "Okay, planner. What's on this week's list?"
+            "starter": "What's on this week's list, planner?"
           },
           {
             "label": "Go with the flow",
@@ -135,7 +135,7 @@
           },
           {
             "label": "Voice notes",
-            "starter": "What's the longest voice note you've ever sent?"
+            "starter": "How long was your longest voice note?"
           }
         ]
       },
@@ -265,7 +265,7 @@
           {
             "label": "Front bench",
             "phrase": "the front bench",
-            "starter": "Okay, front-bencher. Which class do you actually enjoy?"
+            "starter": "Which class is worth the front bench?"
           },
           {
             "label": "Back bench",
@@ -286,7 +286,7 @@
           {
             "label": "Skip the 9 AM",
             "phrase": "skipping the 9 AM",
-            "starter": "Okay, what's the best thing you've ever skipped a 9 AM for?"
+            "starter": "Best reason to skip a 9 AM?"
           },
           {
             "label": "Stay up till 3",
@@ -307,7 +307,7 @@
           {
             "label": "No classes for a day",
             "phrase": "a day off classes",
-            "starter": "Okay, a free day. What's the plan?"
+            "starter": "A free day. What's the plan?"
           }
         ]
       },
@@ -318,7 +318,7 @@
           {
             "label": "Canteen date",
             "phrase": "a canteen date",
-            "starter": "What are we ordering at the canteen?"
+            "starter": "Which canteen order are we sharing?"
           },
           {
             "label": "Coffee date",
@@ -366,7 +366,7 @@
           {
             "label": "Lead it",
             "phrase": "leading the project",
-            "starter": "Okay, leader. What's your style?"
+            "starter": "What kind of group leader are you?"
           },
           {
             "label": "Save it at 2 AM",
@@ -382,7 +382,7 @@
           {
             "label": "Room with a view",
             "phrase": "the room with a view",
-            "starter": "What would you want to see from your window?"
+            "starter": "Which view would you wake up to?"
           },
           {
             "label": "Next to the canteen",
@@ -436,7 +436,7 @@
       {
         "id": "oq-small-thing",
         "text": "What's something small that instantly makes your day better?",
-        "starter": "Okay, I need to know more about that."
+        "starter": "I'd like to hear more about that."
       },
       {
         "id": "oq-campus-spot",
@@ -446,7 +446,7 @@
       {
         "id": "oq-hours",
         "text": "What could you talk about for hours?",
-        "starter": "Okay, I want the long version of that."
+        "starter": "I want the long version of that."
       },
       {
         "id": "oq-weekend",
@@ -466,7 +466,7 @@
       {
         "id": "oq-free-afternoon",
         "text": "What's a perfect free afternoon for you?",
-        "starter": "Okay, let's plan one of those."
+        "starter": "Let's plan one of those."
       },
       {
         "id": "oq-excited",
@@ -482,7 +482,7 @@
       {
         "id": "cm-never-forget",
         "text": "What's one campus moment you'll never forget?",
-        "starter": "Okay, I need the full story."
+        "starter": "I need the full story."
       },
       {
         "id": "cm-first-day",
@@ -497,7 +497,7 @@
       {
         "id": "cm-snack",
         "text": "What's the best snack on campus, and where do you get it?",
-        "starter": "Okay, we're getting that together."
+        "starter": "We're getting that together sometime."
       },
       {
         "id": "cm-chaos",
@@ -531,7 +531,7 @@
           {
             "value": "Movie",
             "phrase": "a movie",
-            "starter": "Which movie are we watching?"
+            "starter": "Got a film in mind for us?"
           },
           {
             "value": "Food hunt",
@@ -600,7 +600,7 @@
       {
         "id": "bingo-fest",
         "text": "Went to the college fest",
-        "starter": "Okay, what happened at the fest?"
+        "starter": "What happened at the fest?"
       },
       {
         "id": "bingo-missed",
@@ -630,12 +630,307 @@
       {
         "id": "bingo-quiet-spot",
         "text": "Found a secret quiet spot",
-        "starter": "Okay, where's the secret spot?"
+        "starter": "Whose secret spot is better?"
       }
     ]
   },
   "moviePick": {
     "options": 4,
     "maxRounds": 5
+  },
+  "whoMoreLikely": {
+    "rounds": 6,
+    "questions": [
+      {
+        "id": "wml-proxy-attendance",
+        "prompt": "mark a proxy for the other",
+        "starter": "Whose roll number do you know by heart?"
+      },
+      {
+        "id": "wml-2am-maggi",
+        "prompt": "finish a whole Maggi at 2 AM",
+        "starter": "Plain masala or the full upgrade: how do you make yours?"
+      },
+      {
+        "id": "wml-canteen-uncle",
+        "prompt": "know the canteen uncle by name",
+        "starter": "What's your usual at the canteen?"
+      },
+      {
+        "id": "wml-8am-alarm",
+        "prompt": "sleep through the alarm for an 8 AM",
+        "starter": "How many snoozes before you're actually up?"
+      },
+      {
+        "id": "wml-night-before",
+        "prompt": "start the assignment the night before it's due",
+        "starter": "Latest you've ever hit submit? Exact time, please."
+      },
+      {
+        "id": "wml-viva-charm",
+        "prompt": "charm their way through a viva",
+        "starter": "Best answer you've ever made up on the spot?"
+      },
+      {
+        "id": "wml-library-new-friend",
+        "prompt": "go to the library to study and come back with a new friend",
+        "starter": "Who's the best person you've met by accident on campus?"
+      },
+      {
+        "id": "wml-fest-dance-floor",
+        "prompt": "be first on the dance floor at the fest",
+        "starter": "Which song gets you dancing, no matter what?"
+      },
+      {
+        "id": "wml-curfew-sprint",
+        "prompt": "sprint back to make the hostel curfew",
+        "starter": "Closest you've ever cut it to curfew? In minutes."
+      },
+      {
+        "id": "wml-group-chat-name",
+        "prompt": "name the project group chat something dramatic",
+        "starter": "Best group chat name you've ever been added to?"
+      },
+      {
+        "id": "wml-auto-bhaiya",
+        "prompt": "end up chatting with the auto bhaiya the whole ride",
+        "starter": "Has an auto bhaiya ever told you his whole life story?"
+      },
+      {
+        "id": "wml-cancelled-class",
+        "prompt": "know a class is cancelled before anyone else",
+        "starter": "Who in your batch always hears things first?"
+      },
+      {
+        "id": "wml-two-hour-chai",
+        "prompt": "turn one quick chai into a two-hour chat",
+        "starter": "Which chai spot is worth two hours?"
+      },
+      {
+        "id": "wml-question-at-the-bell",
+        "prompt": "ask a question just as class is about to end",
+        "starter": "Which class do you actually ask questions in?"
+      },
+      {
+        "id": "wml-lost-id-card",
+        "prompt": "lose their ID card in the first week",
+        "starter": "Still on your first ID card?"
+      },
+      {
+        "id": "wml-trip-that-never-happens",
+        "prompt": "plan a group trip that never actually happens",
+        "starter": "Where's the trip your group keeps planning?"
+      },
+      {
+        "id": "wml-movie-tears",
+        "prompt": "tear up at a movie and blame the dust",
+        "starter": "Which movie got you? No judgement."
+      },
+      {
+        "id": "wml-birthdays",
+        "prompt": "remember everyone's birthday",
+        "starter": "When's yours? I'm writing it down."
+      },
+      {
+        "id": "wml-first-rain",
+        "prompt": "run out into the first rain of the year",
+        "starter": "What do you do first when it starts to rain?"
+      },
+      {
+        "id": "wml-mass-bunk",
+        "prompt": "get the whole class to bunk the last lecture",
+        "starter": "Where did your best mass bunk end up?"
+      },
+      {
+        "id": "wml-campus-dog-name",
+        "prompt": "name a campus dog and get the whole batch to use it",
+        "starter": "Which campus dog is your favourite, and what do you call it?"
+      },
+      {
+        "id": "wml-five-minutes",
+        "prompt": "say five minutes and turn up in thirty",
+        "starter": "When you say five minutes, what's the real number?"
+      },
+      {
+        "id": "wml-steal-a-bite",
+        "prompt": "steal a bite from the other's plate",
+        "starter": "What's the one thing on your plate that's off-limits?"
+      },
+      {
+        "id": "wml-lend-every-pen",
+        "prompt": "bring three pens to an exam and lend them all away",
+        "starter": "How many pens have you lent and never got back?"
+      }
+    ]
+  },
+  "neverHaveIEver": {
+    "rounds": 6,
+    "statements": [
+      {
+        "id": "nhie-bunked-lab-film",
+        "text": "bunked a lab to watch a film",
+        "starter": "Which film is worth bunking a lab for?"
+      },
+      {
+        "id": "nhie-library-nap",
+        "text": "slept in the library",
+        "starter": "Which library corner is the best for a nap?"
+      },
+      {
+        "id": "nhie-maggi-three-nights",
+        "text": "had Maggi for dinner three nights running",
+        "starter": "Which mess dinner would you skip for a Maggi?"
+      },
+      {
+        "id": "nhie-wrong-classroom",
+        "text": "sat through a whole lecture in the wrong classroom",
+        "starter": "How long before you'd notice you were in the wrong lecture?"
+      },
+      {
+        "id": "nhie-long-way-round",
+        "text": "taken the long way to class just to walk past someone",
+        "starter": "Which bit of campus is worth taking the long way for?"
+      },
+      {
+        "id": "nhie-midnight-order",
+        "text": "ordered food to the hostel gate after midnight",
+        "starter": "What's worth ordering after midnight around here?"
+      },
+      {
+        "id": "nhie-fest-stage",
+        "text": "gone up on stage at the fest",
+        "starter": "Who's the best act you've seen on the fest stage?"
+      },
+      {
+        "id": "nhie-one-minute-to-spare",
+        "text": "submitted an assignment with one minute to spare",
+        "starter": "Which deadline this semester is going to be a close one?"
+      },
+      {
+        "id": "nhie-unseen-slide",
+        "text": "presented a group-project slide I'd never seen before",
+        "starter": "Who in your project group actually makes the slides?"
+      },
+      {
+        "id": "nhie-five-chais",
+        "text": "had five cups of chai in one day",
+        "starter": "How do you take your chai: adrak, elaichi or plain?"
+      },
+      {
+        "id": "nhie-saved-seat",
+        "text": "saved a seat for someone who never turned up",
+        "starter": "Who would you save a seat for?"
+      },
+      {
+        "id": "nhie-mess-rating",
+        "text": "rated the mess food out of ten in the group chat",
+        "starter": "What would you give today's mess food?"
+      },
+      {
+        "id": "nhie-library-book-on-time",
+        "text": "returned a library book on time",
+        "starter": "What's the best book you've found in the college library?"
+      },
+      {
+        "id": "nhie-wrong-group-chat",
+        "text": "sent a message to the wrong group chat",
+        "starter": "Which group chat would be the worst one to get wrong?"
+      },
+      {
+        "id": "nhie-fake-call",
+        "text": "pretended to be on a call to get out of small talk",
+        "starter": "Which small talk would you do anything to skip?"
+      },
+      {
+        "id": "nhie-wrong-auto",
+        "text": "got into the wrong auto and ended up across town",
+        "starter": "Which part of town do you still get lost in?"
+      },
+      {
+        "id": "nhie-professor-selfie",
+        "text": "taken a selfie with a professor",
+        "starter": "Which professor would you want a selfie with?"
+      },
+      {
+        "id": "nhie-song-on-loop",
+        "text": "played one song on loop for a whole day",
+        "starter": "What would you put on loop right now?"
+      },
+      {
+        "id": "nhie-one-club-meeting",
+        "text": "joined a club and gone to just one meeting",
+        "starter": "Which club on campus would you actually stick with?"
+      },
+      {
+        "id": "nhie-kettle-chef",
+        "text": "made something other than tea in a hostel kettle",
+        "starter": "If a kettle was all you had, what would you cook?"
+      },
+      {
+        "id": "nhie-lent-notes",
+        "text": "lent my notes to someone and not seen them since",
+        "starter": "Whose notes would you trust before an exam?"
+      },
+      {
+        "id": "nhie-waved-back",
+        "text": "waved back at someone who was waving at the person behind me",
+        "starter": "How would you style that one out?"
+      },
+      {
+        "id": "nhie-forgot-name",
+        "text": "forgotten someone's name right after they told me",
+        "starter": "How do you get a name back without asking again?"
+      },
+      {
+        "id": "nhie-dog-snack",
+        "text": "shared my canteen snack with a campus dog",
+        "starter": "Which canteen snack is worth the queue?"
+      },
+      {
+        "id": "nhie-first-day-first-show",
+        "text": "watched a film first day, first show",
+        "starter": "Single screen or multiplex for a big release?"
+      },
+      {
+        "id": "nhie-library-laugh",
+        "text": "laughed so hard in the library that someone shushed me",
+        "starter": "Who can make you laugh when you're meant to be quiet?"
+      },
+      {
+        "id": "nhie-talked-till-sunrise",
+        "text": "stayed up talking till sunrise",
+        "starter": "What's worth staying up till sunrise to talk about?"
+      },
+      {
+        "id": "nhie-corridor-cricket",
+        "text": "played cricket in the hostel corridor",
+        "starter": "What should count as a six in a corridor?"
+      },
+      {
+        "id": "nhie-book-cricket-in-class",
+        "text": "played book cricket in the middle of a lecture",
+        "starter": "Book Cricket next? I'll bat first."
+      },
+      {
+        "id": "nhie-stone-paper-scissors",
+        "text": "settled an argument with stone paper scissors",
+        "starter": "Stone, paper or scissors: what do you open with?"
+      }
+    ]
+  },
+  "nameGame": {
+    "rounds": 3,
+    "fieldMax": 40,
+    "secondsToAnswer": 60,
+    "graceSeconds": 30,
+    "letters": "ABCDEFGHIJKLMNOPRSTUVWY"
+  },
+  "stonePaperScissors": {
+    "winsNeeded": 3,
+    "maxRounds": 9
+  },
+  "bookCricket": {
+    "legalBalls": 6,
+    "maxBalls": 16
   }
 }

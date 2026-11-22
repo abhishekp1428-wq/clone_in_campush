@@ -121,6 +121,48 @@ export const TWO_TRUTHS_STATEMENTS = content.twoTruths.statements;
 export const TWO_TRUTHS_STATEMENT_MIN = content.twoTruths.statementMin;
 export const TWO_TRUTHS_STATEMENT_MAX = content.twoTruths.statementMax;
 
+/** Who's More Likely: each of you points at yourself or the other. */
+export interface LikelyQuestion {
+  id: string;
+  /** The rest of "Who's more likely to …": lower case, no full stop. */
+  prompt: string;
+  /** Opener suggested after the reveal. */
+  starter: string;
+}
+
+export const WHO_MORE_LIKELY_ROUNDS = content.whoMoreLikely.rounds;
+export const WHO_MORE_LIKELY_QUESTIONS: readonly LikelyQuestion[] =
+  content.whoMoreLikely.questions;
+
+/** Never Have I Ever: each of you says whether you have. */
+export interface NeverStatement {
+  id: string;
+  /** The rest of "Never have I ever …": lower case, no full stop. */
+  text: string;
+  /** Opener suggested after the reveal. */
+  starter: string;
+}
+
+export const NEVER_HAVE_I_EVER_ROUNDS = content.neverHaveIEver.rounds;
+export const NEVER_HAVE_I_EVER_STATEMENTS: readonly NeverStatement[] =
+  content.neverHaveIEver.statements;
+
+/**
+ * Name Place Animal Thing: rounds, the longest answer per field (characters) and
+ * the timer (seconds). The server draws the letters and allows its own grace.
+ */
+export const NAME_GAME_ROUNDS = content.nameGame.rounds;
+export const NAME_GAME_FIELD_MAX = content.nameGame.fieldMax;
+export const NAME_GAME_SECONDS = content.nameGame.secondsToAnswer;
+
+/** Stone Paper Scissors: round wins that take it, and the most rounds played. */
+export const STONE_PAPER_SCISSORS_WINS = content.stonePaperScissors.winsNeeded;
+export const STONE_PAPER_SCISSORS_MAX_ROUNDS = content.stonePaperScissors.maxRounds;
+
+/** Book Cricket: legal balls in an innings, and the most balls (no-balls included). */
+export const BOOK_CRICKET_LEGAL_BALLS = content.bookCricket.legalBalls;
+export const BOOK_CRICKET_MAX_BALLS = content.bookCricket.maxBalls;
+
 // ------------------------------------------------------------ Campus room
 
 export interface BingoItem {

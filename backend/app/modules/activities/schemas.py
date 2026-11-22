@@ -39,6 +39,20 @@ class ChoiceAnswer(ApiModel):
     choice: int = Field(ge=0, le=1)
 
 
+class PointAnswer(ApiModel):
+    """Who's More Likely: who the member points at."""
+
+    type: Literal["point"]
+    at: Side
+
+
+class HaveAnswer(ApiModel):
+    """Never Have I Ever: whether the member has."""
+
+    type: Literal["have"]
+    have: bool
+
+
 class GuessAnswer(ApiModel):
     """Guess Me (an option) and Two Truths (which statement isn't true)."""
 
@@ -80,6 +94,38 @@ class TrackAnswer(ApiModel):
     track_id: str = Field(max_length=80)
 
 
+Throw = Literal["stone", "paper", "scissors"]
+
+
+class ThrowAnswer(ApiModel):
+    """Stone Paper Scissors: the throw for the round."""
+
+    type: Literal["throw"]
+    throw: Throw
+
+
+class OpenAnswer(ApiModel):
+    """Name Place Animal Thing: opens a round, which starts the member's clock."""
+
+    type: Literal["open"]
+
+
+class NameAnswer(ApiModel):
+    """Name Place Animal Thing: a round's four words (each may be blank)."""
+
+    type: Literal["names"]
+    name: str = Field(max_length=200)
+    place: str = Field(max_length=200)
+    animal: str = Field(max_length=200)
+    thing: str = Field(max_length=200)
+
+
+class BallAnswer(ApiModel):
+    """Book Cricket: the next ball, a page opened by the server (nothing to choose)."""
+
+    type: Literal["ball"]
+
+
 class MovieAnswer(ApiModel):
     """A round of "What should we watch?"."""
 
@@ -89,13 +135,19 @@ class MovieAnswer(ApiModel):
 
 Answer = Annotated[
     ChoiceAnswer
+    | PointAnswer
+    | HaveAnswer
     | GuessAnswer
     | StatementsAnswer
     | TextAnswer
     | HangoutAnswer
     | BingoAnswer
     | TrackAnswer
-    | MovieAnswer,
+    | MovieAnswer
+    | ThrowAnswer
+    | OpenAnswer
+    | NameAnswer
+    | BallAnswer,
     Field(discriminator="type"),
 ]
 
@@ -139,6 +191,8 @@ class RunBase(ApiModel):
     started_at: datetime
     updated_at: datetime
     completed_at: datetime | None
+    # Completed by End game or after two weeks quiet: no result, no moment, not played.
+    ended: bool
     # Goes up with every change: of two copies of a run, the higher is newer.
     version: int
     moment: MomentOut | None
@@ -164,6 +218,48 @@ class ChoiceRunOut(RunBase):
     # The member's own picks the other hasn't matched yet.
     sealed: list[SealedChoiceOut]
     # Questions the other has picked on that the member hasn't: no pick shown.
+    partner_answered: list[str]
+
+
+class LikelyRoundOut(ApiModel):
+    question_id: str
+    mine: Side
+    theirs: Side
+
+
+class SealedLikelyOut(ApiModel):
+    question_id: str
+    mine: Side
+
+
+class LikelyRunOut(RunBase):
+    """Who's More Likely: each points at one of the two; a round reveals when both have."""
+
+    kind: Literal["who_more_likely"]
+    question_ids: list[str]
+    rounds: list[LikelyRoundOut]
+    sealed: list[SealedLikelyOut]
+    partner_answered: list[str]
+
+
+class NeverRoundOut(ApiModel):
+    question_id: str
+    mine: bool
+    theirs: bool
+
+
+class SealedNeverOut(ApiModel):
+    question_id: str
+    mine: bool
+
+
+class NeverRunOut(RunBase):
+    """Never Have I Ever: each says whether they have; a round reveals when both have."""
+
+    kind: Literal["never_have_i_ever"]
+    question_ids: list[str]
+    rounds: list[NeverRoundOut]
+    sealed: list[SealedNeverOut]
     partner_answered: list[str]
 
 
@@ -258,15 +354,113 @@ class MoviePickRunOut(RunBase):
     together: bool | None
 
 
+class SpsRoundOut(ApiModel):
+    mine: Throw
+    theirs: Throw
+    # Who took the round; null for a tie.
+    winner: Side | None
+
+
+class SpsScoreOut(ApiModel):
+    mine: int
+    theirs: int
+
+
+class SpsRunOut(RunBase):
+    """Rounds of Stone Paper Scissors, one at a time; a round reveals once both have
+    thrown. ``sealed`` is the member's own throw the other hasn't matched yet."""
+
+    kind: Literal["stone_paper_scissors"]
+    rounds: list[SpsRoundOut]
+    sealed: Throw | None
+    partner_threw: bool
+    score: SpsScoreOut
+    # Null while it is being played; "draw" when it ends level.
+    winner: Side | Literal["draw"] | None
+
+
+class NameFieldOut(ApiModel):
+    mine: str
+    theirs: str
+    mine_score: int
+    theirs_score: int
+
+
+class NameFieldsOut(ApiModel):
+    name: NameFieldOut
+    place: NameFieldOut
+    animal: NameFieldOut
+    thing: NameFieldOut
+
+
+class NameRoundOut(ApiModel):
+    letter: str
+    fields: NameFieldsOut
+
+
+class NameTotalsOut(ApiModel):
+    mine: int
+    theirs: int
+
+
+class NameRunOut(RunBase):
+    """Name Place Animal Thing. ``openRound`` is the round the member has opened and
+    not answered (its ``openLetter`` and ``openedAt`` start their clock); the letter
+    of a round they haven't opened is never sent. ``sealed``: rounds they answered
+    that the other hasn't; ``partnerAnswered``: the other's that they haven't."""
+
+    kind: Literal["name_place_animal_thing"]
+    open_round: int | None
+    open_letter: str | None
+    opened_at: datetime | None
+    rounds: list[NameRoundOut]
+    sealed: list[int]
+    partner_answered: list[int]
+    totals: NameTotalsOut
+    winner: Side | Literal["draw"] | None
+
+
+class BallOut(ApiModel):
+    page: int
+    result: Literal["runs", "noBall", "out"]
+    runs: int
+
+
+class InningsOut(ApiModel):
+    batter: Side
+    balls: list[BallOut]
+    total: int
+    legal_balls: int
+    out: bool
+    done: bool
+
+
+class CricketRunOut(RunBase):
+    """Book Cricket: one or two innings, every ball visible to both at once. ``batting`` is
+    who bats now (null once it is over); ``target`` is the runs the chaser needs to win,
+    set once the second innings begins."""
+
+    kind: Literal["book_cricket"]
+    innings: list[InningsOut]
+    batting: Side | None
+    target: int | None
+    winner: Side | Literal["draw"] | None
+
+
 RunOut = Annotated[
     ChoiceRunOut
+    | LikelyRunOut
+    | NeverRunOut
     | TwoTruthsRunOut
     | GuessMeRunOut
     | WrittenRunOut
     | HangoutRunOut
     | BingoRunOut
     | SongSwapRunOut
-    | MoviePickRunOut,
+    | MoviePickRunOut
+    | SpsRunOut
+    | NameRunOut
+    | CricketRunOut,
     Field(discriminator="kind"),
 ]
 
@@ -284,3 +478,28 @@ class ActivitySummary(ApiModel):
     runs: int
     # When a run last became ready to reveal and is still waiting for it; null if none.
     ready_at: datetime | None
+
+
+class LastScore(ApiModel):
+    """A finished game's score, the viewer's side first."""
+
+    mine: int
+    theirs: int
+
+
+class LastResult(ApiModel):
+    """How the last finished run of a game went, from the viewer's side. Never a record."""
+
+    winner: Literal["me", "them", "draw"] | None
+    # A short neutral line, e.g. "23 to 22"; null for games without a result.
+    summary: str | None
+    # The same score as numbers, the viewer's first; null for games without a result.
+    score: LastScore | None
+    at: datetime
+
+
+class GameSummary(ApiModel):
+    """How often the Duo has played a game, and the last result."""
+
+    played: int
+    last: LastResult | None

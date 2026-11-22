@@ -118,6 +118,21 @@ describe("RealtimeClient", () => {
     expect(statuses).toEqual(["connecting", "open", "reconnecting", "open"]);
   });
 
+  it("says which game it's in, and says it again after a reconnect", () => {
+    client.start();
+    latest().ready();
+    client.joinDuo(DUO);
+    client.enterRoom(DUO, "games", "book_cricket");
+    expect(latest().sent.at(-1)).toEqual({ type: "room:enter", duoId: DUO, room: "games", activity: "book_cricket" });
+    latest().drop(1006);
+    vi.advanceTimersByTime(1_000);
+    latest().ready();
+    expect(latest().sent).toEqual([
+      { type: "duo:join", duoId: DUO },
+      { type: "room:enter", duoId: DUO, room: "games", activity: "book_cricket" },
+    ]);
+  });
+
   it("says which room it's in again once the Duo is joined", () => {
     client.start();
     latest().ready();

@@ -71,8 +71,8 @@ export const SAMPLE_ROUNDS = [
   {
     prompt: "Late-night chai or morning coffee?",
     options: [
-      { label: "Late-night chai", starter: "Okay, where's your favourite chai spot?" },
-      { label: "Morning coffee", starter: "Okay, what's your coffee order?" },
+      { label: "Late-night chai", starter: "Which chai spot is your favourite?" },
+      { label: "Morning coffee", starter: "Black, or with milk and sugar?" },
     ],
     /** The sample person's own answer. */
     theirs: 0,
@@ -80,7 +80,7 @@ export const SAMPLE_ROUNDS = [
   {
     prompt: "Movie night or campus walk?",
     options: [
-      { label: "Movie night", starter: "Okay, what are we watching?" },
+      { label: "Movie night", starter: "Movie night it is. What are we watching?" },
       { label: "Campus walk", starter: "Which route are we taking?" },
     ],
     theirs: 1,

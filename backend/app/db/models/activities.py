@@ -57,7 +57,7 @@ class ActivityRun(Base):
         UUID(as_uuid=True), ForeignKey("matches.id", ondelete="CASCADE"), nullable=False
     )
     kind: Mapped[ActivityKind] = mapped_column(
-        str_enum(ActivityKind, "activity_kind"), nullable=False
+        str_enum(ActivityKind, "activity_kind", length=40), nullable=False
     )
     status: Mapped[ActivityRunStatus] = mapped_column(
         str_enum(ActivityRunStatus, "activity_run_status"),
@@ -116,7 +116,9 @@ class DuoMoment(Base):
     match_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("matches.id", ondelete="CASCADE"), nullable=False
     )
-    kind: Mapped[MomentKind] = mapped_column(str_enum(MomentKind, "moment_kind"), nullable=False)
+    kind: Mapped[MomentKind] = mapped_column(
+        str_enum(MomentKind, "moment_kind", length=40), nullable=False
+    )
     # Where it came from ("run:<id>"); one moment per source.
     source_key: Mapped[str] = mapped_column(String(80), nullable=False)
     run_id: Mapped[uuid.UUID | None] = mapped_column(

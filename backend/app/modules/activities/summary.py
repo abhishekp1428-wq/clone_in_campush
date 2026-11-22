@@ -8,13 +8,19 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
+from datetime import datetime
+from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.enums import ActivityRunStatus
+from app.db.enums import ActivityKind, ActivityRunStatus
 from app.db.models import ActivityRun, Match
-from app.modules.activities.schemas import ActivitySummary
+from app.modules.activities.schemas import ActivitySummary, GameSummary, LastResult, LastScore
+
+# A run that wasn't ended (by End game or after two weeks quiet): only these count as
+# played, as earlier plays of a kind, or as having used their questions.
+NOT_ENDED = or_(ActivityRun.outcome.is_(None), ~ActivityRun.outcome.has_key("ended"))
 
 
 async def summaries(db: AsyncSession, matches: Sequence[Match]) -> dict[uuid.UUID, ActivitySummary]:
@@ -43,3 +49,62 @@ async def saved_plan(db: AsyncSession, match_id: uuid.UUID) -> uuid.UUID | None:
         )
     )
     return result
+
+
+def _line(kind: ActivityKind, mine: int, theirs: int) -> str:
+    """The score as a short neutral line, the viewer's first."""
+    if kind is ActivityKind.STONE_PAPER_SCISSORS:
+        return f"{mine}\u2013{theirs}"
+    return f"{mine} to {theirs}"
+
+
+def _last_result(
+    kind: ActivityKind, outcome: dict[str, Any] | None, viewer: uuid.UUID, at: datetime
+) -> LastResult:
+    """The stored outcome as the viewer sees it; no outcome means a date only."""
+    if not outcome or "winner" not in outcome or "score" not in outcome:
+        return LastResult(winner=None, summary=None, score=None, at=at)
+    winner = outcome["winner"]
+    score: dict[str, int] = outcome["score"]
+    mine = score.get(str(viewer), 0)
+    theirs = next((n for who, n in score.items() if who != str(viewer)), 0)
+    return LastResult(
+        winner="draw" if winner is None else ("me" if winner == str(viewer) else "them"),
+        summary=_line(kind, mine, theirs),
+        score=LastScore(mine=mine, theirs=theirs),
+        at=at,
+    )
+
+
+async def games(
+    db: AsyncSession, match_id: uuid.UUID, viewer: uuid.UUID
+) -> dict[ActivityKind, GameSummary]:
+    """Per game the Duo has finished (an ended run doesn't count): how many times,
+    and the last result as ``viewer`` sees it. One query."""
+    counted = (
+        select(
+            ActivityRun.kind,
+            ActivityRun.outcome,
+            ActivityRun.completed_at,
+            ActivityRun.updated_at,
+            func.count().over(partition_by=ActivityRun.kind).label("played"),
+            func.row_number()
+            .over(
+                partition_by=ActivityRun.kind,
+                order_by=(ActivityRun.completed_at.desc().nulls_last(), ActivityRun.id),
+            )
+            .label("rank"),
+        )
+        .where(
+            ActivityRun.match_id == match_id,
+            ActivityRun.status == ActivityRunStatus.COMPLETED,
+            NOT_ENDED,
+        )
+        .subquery()
+    )
+    rows = await db.execute(select(counted).where(counted.c.rank == 1))
+    found: dict[ActivityKind, GameSummary] = {}
+    for kind, outcome, completed_at, updated_at, played, _rank in rows.tuples().all():
+        last = _last_result(kind, outcome, viewer, completed_at or updated_at)
+        found[kind] = GameSummary(played=played, last=last)
+    return found

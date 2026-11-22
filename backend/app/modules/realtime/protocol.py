@@ -7,7 +7,8 @@ Every frame is one JSON object with a ``type``. The app sends commands:
 - ``{"type": "duo:join", "duoId": …}`` / ``{"type": "duo:leave", "duoId": …}``: the
   Duo screen opened or closed. Joining is authorised like ``GET /v1/duos/{id}``.
 - ``{"type": "room:enter", "duoId": …, "room": "music"}`` / ``room:leave``: which room
-  of a joined Duo the student is in.
+  of a joined Duo the student is in, and optionally ``activity``, the game there. A
+  game that isn't that room's (or isn't a game) breaks the protocol (closes 1008).
 - ``{"type": "typing", "duoId": …}``: the student is typing in a joined Duo's chat
   (sent at most every 3 s; passed on to the other member, never stored).
 - ``{"type": "typing:stop", "duoId": …}``: the student stopped (emptied the box,
@@ -40,6 +41,7 @@ from typing import Annotated, Any, Literal
 from pydantic import Field, TypeAdapter
 
 from app.core.schemas import ApiModel
+from app.db.enums import ActivityKind
 
 MAX_FRAME_BYTES = 4096
 RATE_WINDOW_SECONDS = 10.0
@@ -90,6 +92,7 @@ class RoomEnter(ApiModel):
     type: Literal["room:enter"]
     duo_id: uuid.UUID
     room: RoomId
+    activity: ActivityKind | None = None
 
 
 class RoomLeave(ApiModel):

@@ -33,6 +33,11 @@ export type ActivityKind =
   | "would_you_rather"
   | "two_truths"
   | "guess_me"
+  | "who_more_likely"
+  | "never_have_i_ever"
+  | "stone_paper_scissors"
+  | "name_place_animal_thing"
+  | "book_cricket"
   // Questions room
   | "our_questions"
   // First hangout room
@@ -128,6 +133,11 @@ interface RunBase {
   startedAt: number;
   updatedAt: number;
   completedAt: number | null;
+  /**
+   * Completed without being played out: either of you chose End game, or it sat two
+   * weeks untouched. It has no result and no moment, and doesn't count as played.
+   */
+  ended: boolean;
   /** The server's version: of two copies of a run, the higher is newer. */
   version: number;
   /** The moment it left in the Duo, once done (worded from the run). */
@@ -256,6 +266,132 @@ export interface MoviePickRun extends RunBase {
   together: boolean | null;
 }
 
+/** Who's More Likely: one of the two of you. */
+export interface LikelyRound {
+  questionId: string;
+  mine: Participant;
+  theirs: Participant;
+}
+
+/** The viewer's own point on a question the other person hasn't answered yet. */
+export interface SealedLikely {
+  questionId: string;
+  mine: Participant;
+}
+
+/** Never Have I Ever: whether each of you has. */
+export interface NeverRound {
+  questionId: string;
+  mine: boolean;
+  theirs: boolean;
+}
+
+export interface SealedNever {
+  questionId: string;
+  mine: boolean;
+}
+
+export interface WhoMoreLikelyRun extends RunBase {
+  kind: "who_more_likely";
+  questionIds: string[];
+  /** Revealed rounds: both pointed. */
+  rounds: LikelyRound[];
+  sealed: SealedLikely[];
+  partnerAnswered: string[];
+}
+
+export interface NeverHaveIEverRun extends RunBase {
+  kind: "never_have_i_ever";
+  questionIds: string[];
+  /** Revealed rounds: both answered. */
+  rounds: NeverRound[];
+  sealed: SealedNever[];
+  partnerAnswered: string[];
+}
+
+export type Throw = "stone" | "paper" | "scissors";
+
+/** One thrown round of Stone Paper Scissors; `winner` is null on a draw. */
+export interface SpsRound {
+  mine: Throw;
+  theirs: Throw;
+  winner: Participant | null;
+}
+
+export interface StonePaperScissorsRun extends RunBase {
+  kind: "stone_paper_scissors";
+  rounds: SpsRound[];
+  score: { mine: number; theirs: number };
+  /** The viewer's throw this round, hidden from the other person until both have thrown. */
+  sealed: Throw | null;
+  partnerThrew: boolean;
+  /** Set once the match is over. */
+  winner: Participant | "draw" | null;
+}
+
+export type NameField = "name" | "place" | "animal" | "thing";
+
+/** What each wrote for one field, and what it scored. */
+export interface NameFieldResult {
+  mine: string;
+  mineScore: number;
+  theirs: string;
+  theirsScore: number;
+}
+
+export interface NameRound {
+  letter: string;
+  fields: Record<NameField, NameFieldResult>;
+}
+
+export interface NameGameRun extends RunBase {
+  kind: "name_place_animal_thing";
+  /** Revealed rounds: both answered. */
+  rounds: NameRound[];
+  /** Round numbers the viewer answered that the other person hasn't. */
+  sealed: number[];
+  /** Round numbers the other person answered that the viewer hasn't. */
+  partnerAnswered: number[];
+  /** The round the viewer has opened and not answered; null when none. */
+  openRound: number | null;
+  /** Its letter; shown only to the viewer who opened it. */
+  openLetter: string | null;
+  /** Epoch ms when they opened it: their clock starts here. */
+  openedAt: number | null;
+  /** Points over the revealed rounds. */
+  totals: { mine: number; theirs: number };
+  /** Set once the game is over. */
+  winner: Participant | "draw" | null;
+}
+
+export type CricketResult = "runs" | "noBall" | "out";
+
+/** One ball: the page opened and what it scored. */
+export interface CricketBall {
+  page: number;
+  result: CricketResult;
+  runs: number;
+}
+
+export interface CricketInnings {
+  batter: Participant;
+  balls: CricketBall[];
+  done: boolean;
+  legalBalls: number;
+  out: boolean;
+  total: number;
+}
+
+export interface BookCricketRun extends RunBase {
+  kind: "book_cricket";
+  /** Who bats now; null once it's over. */
+  batting: Participant | null;
+  innings: CricketInnings[];
+  /** The runs the chaser needs, once the second innings begins. */
+  target: number | null;
+  winner: Participant | "draw" | null;
+}
+
 export type DuoActivityRun =
   | ThisOrThatRun
   | WouldYouRatherRun
@@ -266,7 +402,12 @@ export type DuoActivityRun =
   | FirstHangoutRun
   | CampusBingoRun
   | SongSwapRun
-  | MoviePickRun;
+  | MoviePickRun
+  | WhoMoreLikelyRun
+  | NeverHaveIEverRun
+  | StonePaperScissorsRun
+  | NameGameRun
+  | BookCricketRun;
 
 /** An answer, as the app sends it: what it is depends on the activity. */
 export type ActivityAnswer =
@@ -277,7 +418,13 @@ export type ActivityAnswer =
   | ({ type: "hangout" } & HangoutPicks)
   | { type: "bingo"; marks: string[] }
   | { type: "track"; trackId: string }
-  | { type: "movie"; movieId: string };
+  | { type: "movie"; movieId: string }
+  | { type: "point"; at: Participant }
+  | { type: "have"; have: boolean }
+  | { type: "throw"; throw: Throw }
+  | { type: "open" }
+  | { type: "names"; name: string; place: string; animal: string; thing: string }
+  | { type: "ball" };
 
 /** A Duo's activities at a glance, as the server last said (Matches, the Duo home). */
 export interface ActivitySummary {
@@ -286,6 +433,20 @@ export interface ActivitySummary {
   /** When a run last became ready to reveal and is still waiting; null if none. */
   readyAt: number | null;
 }
+
+/** How a Duo's last play of a game ended. */
+export interface LastResult {
+  winner: Participant | "draw" | null;
+  summary: string | null;
+  /** The score as numbers, the viewer's first; null for games without one. */
+  score: { mine: number; theirs: number } | null;
+  at: number;
+}
+
+/** What the Duo has played of each game; a kind that's absent hasn't been played. */
+export type DuoGames = Partial<
+  Record<ActivityKind, { played: number; last: LastResult | null }>
+>;
 
 // ------------------------------------------------------------------ moments
 
@@ -394,6 +555,8 @@ export interface DuoPresence {
   state: DuoPresenceState;
   /** The room they're in, when in an activity. */
   room: DuoRoomId | null;
+  /** The game they're in, when it's one. */
+  activity: ActivityKind | null;
   /** This app's connection is down: the state above may be out of date. */
   reconnecting?: boolean;
 }
@@ -429,6 +592,8 @@ export interface Duo {
   conversation: ConversationSummary;
   /** The server's summary of the activities (the runs themselves load with the Duo). */
   activity: ActivitySummary;
+  /** What the Duo has played of each game (the server's). */
+  games: DuoGames;
   music: DuoMusicState;
   movie: DuoMovieState;
   invitations: DuoInvitation[];

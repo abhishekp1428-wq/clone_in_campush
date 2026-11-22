@@ -3,7 +3,8 @@ import { ROUTES } from "@/app/routes";
 import { DocSection, DocumentPage } from "@/components/layout/DocumentPage";
 import { CONTACT_EMAIL, LEGAL_UPDATED, OPERATOR } from "@/config/legal";
 
-const linkClass = "font-semibold text-primary-ink underline underline-offset-2";
+// An email address is one long word: at large text it breaks rather than running off the screen.
+const linkClass = "font-semibold text-primary-ink underline underline-offset-2 [overflow-wrap:anywhere]";
 
 /**
  * What Campus Crush does with a student's information, stated exactly. When

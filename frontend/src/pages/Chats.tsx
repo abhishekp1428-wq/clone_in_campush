@@ -33,7 +33,7 @@ interface Conversation {
  */
 export default function Chats() {
   const navigate = useNavigate();
-  const { duos, refreshMatches } = useApp();
+  const { duos, refreshMatches, clock } = useApp();
 
   // Having no conversations is an answer, not a wait. Treating an empty list
   // as "still loading" left anyone without chats watching four grey bars
@@ -65,12 +65,12 @@ export default function Chats() {
             duo,
             profile,
             last,
-            unread: duoAttention(duo).unreadMessages > 0 && !duo.muted,
+            unread: duoAttention(duo, clock).unreadMessages > 0 && !duo.muted,
           },
         ];
       })
       .sort((a, b) => (b.last?.time ?? 0) - (a.last?.time ?? 0));
-  }, [duos]);
+  }, [duos, clock]);
 
   const waiting = !asked && duos.length === 0;
 

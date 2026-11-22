@@ -14,6 +14,7 @@ Colour carries meaning. Don't pick one because it looks nice; pick the job.
 | **Blush paper** `#fff0eb` | `paper` | Anything read or written on: inputs, sheets, printed posts, captions. |
 | **Aubergine** `#21071c` | `background`, `ink` | The board. Never black. Also the words on bright paper. |
 | **Lilac** | `plum` | The fourth sheet, for variety on the wall. |
+| **Clay** | `clay`, `glaze` | The chit bowl on the Games screen: the one thing there that isn't paper. |
 
 Rani carries **aubergine words, never white**: 5.1:1 against 3.5:1. Surfaces are calibrated in OKLCH at hue 335 (lightness 0.185, 0.232, 0.279), so steps look even. `src/lib/palette.test.ts` measures every text pairing against the real tokens and fails the build below 4.5:1.
 

@@ -6,6 +6,8 @@ import {
   CAMPUS_BINGO,
   CAMPUS_MEMORY_PROMPTS,
   GUESS_ME_QUESTIONS,
+  NEVER_HAVE_I_EVER_STATEMENTS,
+  WHO_MORE_LIKELY_QUESTIONS,
   HANGOUT_STEPS,
   OUR_QUESTIONS,
   THIS_OR_THAT_QUESTIONS,
@@ -14,6 +16,8 @@ import {
   type ChoiceQuestion,
   type GuessMeQuestion,
   type HangoutOption,
+  type LikelyQuestion,
+  type NeverStatement,
   type OurQuestion,
   type ThisOrThatOption,
 } from "@/data/duoActivities";
@@ -27,11 +31,15 @@ import type {
   HangoutPicks,
   Movie,
   MusicTrack,
+  NeverHaveIEverRun,
+  NeverRound,
   SongSwapRun,
   ThisOrThatRun,
   TwoTruthsRun,
+  WhoMoreLikelyRun,
   WouldYouRatherRun,
 } from "@/types";
+import { likelyLine } from "./games/likely";
 import { trackById } from "./media";
 import { listPhrase } from "./sharedContext";
 
@@ -127,7 +135,7 @@ export function choiceStarter(run: ChoiceRun, partnerName: string): Conversation
   if (!first) return null;
   return {
     context: `You picked ${first.minePhrase}. ${partnerName} picked ${first.theirsPhrase}.`,
-    text: `Okay, make your case for ${first.theirsPhrase}.`,
+    text: `Make your case for ${first.theirsPhrase}.`,
   };
 }
 
@@ -180,7 +188,7 @@ export function guessMeStarter(run: GuessMeRun, partnerName: string): Conversati
   const answer = round?.options[round.answer];
   if (!answer) return null;
   return missed
-    ? { context: `${partnerName} picked ${answer}.`, text: `Okay, I didn't see ${answer} coming. Why that?` }
+    ? { context: `${partnerName} picked ${answer}.`, text: `I didn't see ${answer} coming. Why that?` }
     : { context: `You guessed ${partnerName} right.`, text: "Am I that easy to read, or are you?" };
 }
 
@@ -267,7 +275,7 @@ export function hangoutStarter(overlap: HangoutPicks): ConversationStarter {
         context: `You both picked ${listPhrase(highlights.map((h) => h.toLowerCase()))}.`,
         text: "So where are we going?",
       }
-    : { context: "You had different ideas for a first hangout.", text: "Okay, pitch me yours." };
+    : { context: "You had different ideas for a first hangout.", text: "Go on, pitch me yours." };
 }
 
 export function bingoOverlap(run: CampusBingoRun): BingoItem[] {
@@ -341,4 +349,95 @@ export function sceneStarter(movie: Movie): ConversationStarter {
 
 function lowerFirst(text: string): string {
   return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
+// ------------------------------------------- Who's More Likely / Never Have I Ever
+
+export function likelyQuestion(id: string): LikelyQuestion | undefined {
+  return WHO_MORE_LIKELY_QUESTIONS.find((question) => question.id === id);
+}
+
+export function neverStatement(id: string): NeverStatement | undefined {
+  return NEVER_HAVE_I_EVER_STATEMENTS.find((statement) => statement.id === id);
+}
+
+/** The rounds whose question is still in the content (the server's ids may outlive it). */
+function knownLikely(run: WhoMoreLikelyRun) {
+  return run.rounds.flatMap((round) => {
+    const question = likelyQuestion(round.questionId);
+    return question ? [{ round, question }] : [];
+  });
+}
+
+function knownNever(run: NeverHaveIEverRun) {
+  return run.rounds.flatMap((round) => {
+    const statement = neverStatement(round.questionId);
+    return statement ? [{ round, statement }] : [];
+  });
+}
+
+export function likelyMoment(run: WhoMoreLikelyRun, partnerName: string): MomentText {
+  const rounds = knownLikely(run);
+  const same = rounds.filter(({ round }) => round.mine === round.theirs);
+  const lead = same[0] ?? rounds[0];
+  if (!lead) return { title: "You played Who's More Likely together.", detail: "Played together" };
+  return {
+    title: likelyLine(lead.round, partnerName),
+    detail: `Who's more likely to ${lead.question.prompt} \u00b7 ${same.length} of ${rounds.length} the same`,
+  };
+}
+
+export function likelyStarter(run: WhoMoreLikelyRun, partnerName: string): ConversationStarter | null {
+  const rounds = knownLikely(run);
+  const lead = rounds.find(({ round }) => round.mine === round.theirs) ?? rounds[0];
+  return lead ? { context: likelyLine(lead.round, partnerName), text: lead.question.starter } : null;
+}
+
+/** Who has done it, by name: "You both have", "You have", "Kavya has". */
+export function haveSubject(round: NeverRound, partnerName: string): string | null {
+  if (round.mine && round.theirs) return "You both have";
+  if (round.mine) return "You have";
+  if (round.theirs) return `${partnerName} has`;
+  return null;
+}
+
+/** What a revealed round says, in names: "You both have.", "Kavya has. You haven't." */
+export function neverLine(round: NeverRound, partnerName: string): string {
+  if (round.mine && round.theirs) return "You both have.";
+  if (round.mine) return `You have. ${partnerName} hasn't.`;
+  if (round.theirs) return `${partnerName} has. You haven't.`;
+  return "Neither of you has.";
+}
+
+export function neverMoment(run: NeverHaveIEverRun, partnerName: string): MomentText {
+  const rounds = knownNever(run);
+  const both = rounds.filter(({ round }) => round.mine && round.theirs);
+  const lead = both[0] ?? rounds.find(({ round }) => round.mine || round.theirs);
+  if (!lead) {
+    // "Neither" only when every round was read and none had a have.
+    if (rounds.length === 0 || rounds.length < run.rounds.length) {
+      return { title: "You played Never Have I Ever together.", detail: "Played together" };
+    }
+    return {
+      title: "Neither of you has done any of it.",
+      detail:
+        rounds.length === 1 ? "Neither of you has done that" : `Neither of you has done any of these ${rounds.length}`,
+    };
+  }
+  return {
+    title: `${haveSubject(lead.round, partnerName)} ${lead.statement.text}.`,
+    detail: `You've both done ${both.length} of ${rounds.length}`,
+  };
+}
+
+/** The statement's starter asks for the story, so only a statement someone has done gets one. */
+export function neverStarter(run: NeverHaveIEverRun, partnerName: string): ConversationStarter | null {
+  const rounds = knownNever(run);
+  const lead =
+    rounds.find(({ round }) => round.mine && round.theirs) ?? rounds.find(({ round }) => round.mine || round.theirs);
+  if (!lead) return null;
+  return {
+    context: `${haveSubject(lead.round, partnerName)} ${lead.statement.text}.`,
+    text: lead.statement.starter,
+  };
 }

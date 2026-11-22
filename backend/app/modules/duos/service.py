@@ -92,6 +92,7 @@ async def snapshot(
         me=DuoMemberState.of(member),
         conversation=conversation,
         activity=(await activity_summary.summaries(db, [match]))[match.id],
+        games=await activity_summary.games(db, match.id, viewer.user_id),
         saved_plan_run_id=await activity_summary.saved_plan(db, match.id),
     )
 

@@ -2,7 +2,8 @@ import { Link } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { DocSection, DocumentPage } from "@/components/layout/DocumentPage";
 
-const linkClass = "font-semibold text-primary-ink underline underline-offset-2";
+// An email address is one long word: at large text it breaks rather than running off the screen.
+const linkClass = "font-semibold text-primary-ink underline underline-offset-2 [overflow-wrap:anywhere]";
 
 /** How everyone on Campus Crush is expected to treat each other. */
 export default function Guidelines() {

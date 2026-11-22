@@ -1,5 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
+import { STAMP } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 interface StampCountdownProps {
@@ -65,7 +66,7 @@ export function StampCountdown({
             initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 2.2, rotate: -10 }}
             animate={reduce ? { opacity: 1 } : { opacity: 1, scale: 1, rotate: -3 }}
             exit={{ opacity: 0, transition: { duration: 0.09 } }}
-            transition={reduce ? { duration: 0.12 } : { type: "spring", stiffness: 720, damping: 30 }}
+            transition={reduce ? { duration: 0.12 } : STAMP}
             className={cn("font-display leading-none", className)}
           >
             {count}

@@ -70,6 +70,22 @@ describe("nothing is set light on light", () => {
   });
 });
 
+describe("the Duo's games and home paint in tokens", () => {
+  it("has no literal colour in a drawing, so a token change reaches all of them", () => {
+    const literal = /hsl\(\s*\d/;
+    for (const dir of ["src/components/duo/games", "src/components/duo/home"]) {
+      for (const [path, source] of sources(resolve(process.cwd(), dir))) {
+        expect(literal.test(source), path).toBe(false);
+      }
+    }
+  });
+
+  it("keeps the chit bowl's clay and glaze on the board", () => {
+    expect(board.clay).toBe("331 58% 23%");
+    expect(board.glaze).toBe("332 49% 32%");
+  });
+});
+
 describe("the palette is calibrated to WCAG AA", () => {
   it("reads the tokens", () => {
     expect(Object.keys(board).length).toBeGreaterThan(20);
@@ -96,12 +112,31 @@ describe("the palette is calibrated to WCAG AA", () => {
     ["ink", "gold"],
     ["ink", "mor"],
     ["ink", "plum"],
+    ["ink", "desk"],
     ["ink", "paper"],
+    // The Duo home's Talk: their last message on a muted bubble, yours as the chat shows it.
+    ["foreground", "muted"],
+    ["background", "foreground"],
   ];
 
   it.each(onTheBoard)("%s on %s", (text, surface) => {
     expect(contrast(board[text] ?? "", board[surface] ?? "")).toBeGreaterThanOrEqual(AA);
   });
+
+  // Inside a Duo the board is a shade warmer (`duo-atmosphere`), and the Duo home
+  // sets its words straight on it: presence, the shared sentence, section heads, links.
+  const duoBoard = /@utility duo-atmosphere \{[^}]*hsl\((\d+ \d+% \d+%)\)/.exec(css)?.[1] ?? "";
+
+  it("reads the Duo's board", () => {
+    expect(duoBoard).not.toBe("");
+  });
+
+  it.each(["foreground", "muted-foreground", "primary-ink", "gold-ink", "success"])(
+    "%s on the Duo's board",
+    (text) => {
+      expect(contrast(board[text] ?? "", duoBoard)).toBeGreaterThanOrEqual(AA);
+    },
+  );
 
   const onPaper: readonly [string, string][] = [
     ["foreground", "background"],
@@ -118,5 +153,19 @@ describe("the palette is calibrated to WCAG AA", () => {
 
   it.each(onPaper)("%s on %s, on a paper sheet", (text, surface) => {
     expect(contrast(paper[text] ?? "", paper[surface] ?? "")).toBeGreaterThanOrEqual(AA);
+  });
+
+  // A field's placeholder can carry information (Name Place Animal Thing shows the
+  // round's letter in every empty field), so it reads like any other words on paper.
+  const fieldPaper = between("@utility field-paper {", "@layer components");
+  const placeholders = [...fieldPaper.matchAll(/placeholder \{\s*color: hsl\((\d+ \d+% \d+%)\)/g)].map(
+    (match) => match[1] ?? "",
+  );
+
+  it("reads every placeholder colour of a paper field, on that field's paper", () => {
+    expect(placeholders).toHaveLength(3);
+    for (const colour of placeholders) {
+      expect(contrast(colour, board.paper ?? "")).toBeGreaterThanOrEqual(AA);
+    }
   });
 });

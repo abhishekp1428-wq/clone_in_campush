@@ -610,6 +610,13 @@
     --success: 180 65% 60%;
     /* Lilac paper, the fourth sheet. */
     --plum: 289 51% 85%;
+    /* Lilac desk under paper; never redefined on paper surfaces. */
+    --desk: 289 51% 85%;
+    /* The chit bowl's glazed clay, and the line where its glaze catches the
+       light: the one thing on the Games screen that isn't paper. Never
+       redefined on paper surfaces. */
+    --clay: 331 58% 23%;
+    --glaze: 332 49% 32%;
     /* The aubergine of the board, for words on bright paper, and the blush sheet
        anything gets read or written on. */
     --ink: 311 63% 8%;
@@ -640,12 +647,15 @@
     text-rendering: optimizeLegibility;
   }
   ::selection { background: hsl(var(--gold)); color: hsl(var(--ink)); }
-  /* Big type breaks inside a word only when the word alone is wider than the
-     screen, which happens when a phone's font size is turned up (Android scales
-     every font in the app with it, to 200%). Without this one long word widens its
-     whole column past the screen, and the buttons in that column go with it. At
-     normal sizes every word fits, so nothing moves. */
-  h1, h2, h3, .font-display, .font-shout, .font-title { overflow-wrap: anywhere; }
+  /* Big type breaks inside a word only when the word alone is wider than its
+     line, which happens when a phone's font size is turned up (Android scales
+     every font in the app with it, to 200%): a last resort for one long token.
+     break-word, not anywhere: anywhere also lets a heading's box shrink below its
+     longest word, so a pill or a row squeezed it and split words that had room
+     ("End gam/e"). Large type that has to fit a narrow space caps its size
+     (clamp/min) or reflows instead. Checked against horizontal overflow on the
+     reading, sign-in and Duo screens at 320 and 390px, 100 to 200% text. */
+  h1, h2, h3, .font-display, .font-shout, .font-title { overflow-wrap: break-word; }
   input, textarea { caret-color: hsl(var(--primary)); }
   * { scrollbar-color: hsl(var(--border)) transparent; scrollbar-width: thin; }
 }
@@ -744,8 +754,6 @@
 @keyframes aurora-c { from { transform: translate3d(-4%, 10%, 0) scale(.9); } to { transform: translate3d(8%, -6%, 0) scale(1.14); } }
 @keyframes twinkle { 0%, 100% { opacity: .12; transform: scale(.55); } 50% { opacity: .95; transform: scale(1); } }
 @keyframes breathe { 0%, 100% { transform: scale(1); opacity: .8; } 50% { transform: scale(1.08); opacity: 1; } }
-/* A glint travelling along the Duo's connection line, then resting a while. */
-@keyframes glint { 0% { transform: translateX(-16px); opacity: 0; } 8% { opacity: .9; } 40% { transform: translateX(64px); opacity: 0; } 100% { transform: translateX(64px); opacity: 0; } }
 /* Equaliser bars for "listening" and a slow spin for the record under the cover. */
 @keyframes eq { 0%, 100% { transform: scaleY(.35); } 50% { transform: scaleY(1); } }
 @keyframes spin-slow { to { transform: rotate(360deg); } }
@@ -758,6 +766,9 @@
 .animate-match-pulse { animation: match-pulse 2.2s ease-in-out infinite; }
 .animate-drift { animation: drift 6s ease-in-out infinite; }
 .animate-fill-x { transform-origin: left; animation: fill-x .55s cubic-bezier(.22,1,.36,1) .12s both; }
+/* A game opening: a fresh sheet being ruled, one line after another, over and over. */
+@keyframes rule-line { 0% { transform: scaleX(0); opacity: 1; } 60% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+.animate-rule { transform-origin: left; animation: rule-line 1.4s cubic-bezier(.22,1,.36,1) infinite; }
 .animate-unfill-x { transform-origin: left; animation: unfill-x .4s cubic-bezier(.22,1,.36,1) both; }
 .animate-sheen { animation: sheen 1s cubic-bezier(.4,0,.2,1) both; }
 .animate-develop { animation: develop .9s ease-out both; }
@@ -766,7 +777,6 @@
 .animate-aurora-c { animation: aurora-c 13s ease-in-out infinite alternate; }
 .animate-twinkle { animation: twinkle 2.8s ease-in-out infinite both; }
 .animate-breathe { animation: breathe 3.2s ease-in-out infinite; }
-.duo-glint { animation: glint 4.5s ease-in-out 1.2s infinite both; }
 .animate-eq { transform-origin: bottom; animation: eq .9s ease-in-out infinite; }
 .animate-spin-slow { animation: spin-slow 9s linear infinite; }
 .animate-float-away { animation: float-away 1.8s cubic-bezier(.22,1,.36,1) both; }

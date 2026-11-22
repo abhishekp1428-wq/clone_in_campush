@@ -5,7 +5,8 @@ import { APK_CERTIFICATE_SHA256 } from "@/config/app";
 import { COLLEGE_EMAIL_DOMAIN, COLLEGE_NAME } from "@/config/campus";
 import { PLANS } from "@/config/plans";
 
-const linkClass = "font-semibold text-primary-ink underline underline-offset-2";
+// An email address is one long word: at large text it breaks rather than running off the screen.
+const linkClass = "font-semibold text-primary-ink underline underline-offset-2 [overflow-wrap:anywhere]";
 
 /** How Campus Crush works, in plain answers — each one describes what the app actually does. */
 export default function Help() {
