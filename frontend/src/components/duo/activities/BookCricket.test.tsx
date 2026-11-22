@@ -363,6 +363,27 @@ describe("the scorecard and the line", () => {
   });
 });
 
+describe("at large text", () => {
+  it("keeps \"n balls\" whole, and stacks the scorecard when it's too narrow for three columns", () => {
+    handle.run = chasing(inn("them", [six(), four(), four(), out()]), [six()]);
+    render(game());
+    const card = scorecard();
+    expect(within(card).getByText("1 ball")).toHaveClass("whitespace-nowrap");
+    // The card's own width decides, at any text size.
+    expect(card.parentElement).toHaveClass("@container");
+    expect(card.className).toContain("@max-[17rem]:grid-cols-1");
+  });
+
+  it("sizes what's written on the book with the book, so the finish's OUT stays off the page number", () => {
+    const first = inn("me", [six(), out()]);
+    handle.run = finished(first, inn("them", [six(), out()]), "draw");
+    render(game());
+    const stamp = within(book()).getByText("OUT");
+    expect(stamp).toHaveClass("text-[34px]");
+    expect(stamp.className).not.toMatch(/rem\]/);
+  });
+});
+
 describe("the balls row", () => {
   it("draws legal balls as circles, a no-ball as a small chip, and OUT dark", () => {
     handle.run = chasing(inn("me", [two(), noBall(), six(), out()]), []);

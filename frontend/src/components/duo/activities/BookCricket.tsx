@@ -215,26 +215,33 @@ export function BookCricket({ duo, partner, presence, onClose, onTalk, unseen }:
   );
 }
 
-/** The paper scorecard: you, then them, then the target once there's a chase. */
+/**
+ * The paper scorecard: you, then them, then the target once there's a chase.
+ * Side by side; stacked, one under the other, when the card is too narrow for
+ * that (large text), so a name, "· batting" and the target never run together.
+ */
 function Scorecard({ run, partnerName }: { run: BookCricketRun; partnerName: string }) {
   return (
-    <div
-      role="group"
-      aria-label="Scorecard"
-      className={cn(
-        "mx-4 mt-1.5 grid overflow-hidden rounded-[0.5rem] bg-paper text-ink soft-shadow",
-        "[&>*+*]:border-l-[1.5px] [&>*+*]:border-dashed [&>*+*]:border-border",
-        run.target === null ? "grid-cols-2" : "grid-cols-[1fr_1fr_auto]",
-      )}
-    >
-      <Side who="You" innings={inningsOf(run, "me")} batting={run.batting === "me"} mine />
-      <Side who={partnerName} innings={inningsOf(run, "them")} batting={run.batting === "them"} mine={false} />
-      {run.target !== null && (
-        <div className="px-3.5 py-2.5">
-          <span className="block font-title text-[0.8125rem] text-muted-foreground">Target</span>
-          <span className="font-shout text-[2.1rem] leading-none">{run.target}</span>
-        </div>
-      )}
+    <div className="@container mx-4 mt-1.5">
+      <div
+        role="group"
+        aria-label="Scorecard"
+        className={cn(
+          "grid overflow-hidden rounded-[0.5rem] bg-paper text-ink soft-shadow",
+          "[&>*+*]:border-dashed [&>*+*]:border-border",
+          "[&>*+*]:border-l-[1.5px] @max-[17rem]:grid-cols-1 @max-[17rem]:[&>*+*]:border-l-0 @max-[17rem]:[&>*+*]:border-t-[1.5px]",
+          run.target === null ? "grid-cols-2" : "grid-cols-[1fr_1fr_auto]",
+        )}
+      >
+        <Side who="You" innings={inningsOf(run, "me")} batting={run.batting === "me"} mine />
+        <Side who={partnerName} innings={inningsOf(run, "them")} batting={run.batting === "them"} mine={false} />
+        {run.target !== null && (
+          <div className="px-3.5 py-2.5">
+            <span className="block font-title text-[0.8125rem] text-muted-foreground">Target</span>
+            <span className="font-shout text-[2.1rem] leading-none">{run.target}</span>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -259,7 +266,7 @@ function Side({
       </span>
       <span className={cn("font-shout text-[2.1rem] leading-none", mine && "text-primary-ink")}>
         {innings ? innings.total : "–"}
-        <span className="ml-1 font-body text-[0.8125rem] font-semibold text-muted-foreground [font-stretch:100%]">
+        <span className="ml-1 whitespace-nowrap font-body text-[0.8125rem] font-semibold text-muted-foreground [font-stretch:100%]">
           {innings ? `${balls} ${balls === 1 ? "ball" : "balls"}` : "bats next"}
         </span>
       </span>
