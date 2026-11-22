@@ -40,3 +40,20 @@ describe("the first Duo's welcome", () => {
     }
   });
 });
+
+describe("the welcome at large text", () => {
+  it("opens at its heading: focus goes to Let's start without scrolling to it", () => {
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+    render(<WelcomeIntro open onStart={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Let's start" })).toHaveFocus();
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    focus.mockRestore();
+  });
+
+  it("scrolls as a whole when it's taller than the screen, and wraps its drawings rather than running off it", () => {
+    render(<WelcomeIntro open onStart={vi.fn()} />);
+    expect(screen.getByRole("dialog")).toHaveClass("overflow-y-auto", "flex-col");
+    expect(sheet()).toHaveClass("mt-auto");
+    expect(sheet()?.querySelector("ul")?.className).toContain("repeat(auto-fit");
+  });
+});
