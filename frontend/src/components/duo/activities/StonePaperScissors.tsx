@@ -400,8 +400,8 @@ function ThrowOption({
         <svg
           aria-hidden
           viewBox={`0 0 ${ringWidth} ${ringHeight}`}
-          className="pointer-events-none absolute -left-1.5 -top-1.5 overflow-visible"
-          style={{ width: ringWidth, height: ringHeight }}
+          className="pointer-events-none absolute overflow-visible"
+          style={{ left: -RING_REACH, top: -RING_REACH, width: ringWidth, height: ringHeight }}
         >
           <InkPath d={scaledRing(RING, ringWidth, ringHeight, RING_BOARD)} drawn={checked} stroke={PEN_MINE} width={3} />
         </svg>

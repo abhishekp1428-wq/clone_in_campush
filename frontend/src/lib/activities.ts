@@ -135,7 +135,7 @@ export function choiceStarter(run: ChoiceRun, partnerName: string): Conversation
   if (!first) return null;
   return {
     context: `You picked ${first.minePhrase}. ${partnerName} picked ${first.theirsPhrase}.`,
-    text: `Okay, make your case for ${first.theirsPhrase}.`,
+    text: `Make your case for ${first.theirsPhrase}.`,
   };
 }
 
@@ -188,7 +188,7 @@ export function guessMeStarter(run: GuessMeRun, partnerName: string): Conversati
   const answer = round?.options[round.answer];
   if (!answer) return null;
   return missed
-    ? { context: `${partnerName} picked ${answer}.`, text: `Okay, I didn't see ${answer} coming. Why that?` }
+    ? { context: `${partnerName} picked ${answer}.`, text: `I didn't see ${answer} coming. Why that?` }
     : { context: `You guessed ${partnerName} right.`, text: "Am I that easy to read, or are you?" };
 }
 
@@ -275,7 +275,7 @@ export function hangoutStarter(overlap: HangoutPicks): ConversationStarter {
         context: `You both picked ${listPhrase(highlights.map((h) => h.toLowerCase()))}.`,
         text: "So where are we going?",
       }
-    : { context: "You had different ideas for a first hangout.", text: "Okay, pitch me yours." };
+    : { context: "You had different ideas for a first hangout.", text: "Go on, pitch me yours." };
 }
 
 export function bingoOverlap(run: CampusBingoRun): BingoItem[] {

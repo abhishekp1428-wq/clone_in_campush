@@ -114,7 +114,9 @@ describe("the sealed rounds loop", () => {
     const kavya = screen.getByRole("radio", { name: /Kavya/ });
     const ring = (kavya.parentElement as HTMLElement).querySelector("svg[data-ring]") as SVGSVGElement;
     // The card measures 300 x 80 before layout; the ring's box is 6px bigger all round, and sits 6px out.
-    expect(ring).toHaveClass("-left-1.5", "-top-1.5");
+    // In px, like its size, so it stays 6px out at any text size.
+    expect(ring.style.left).toBe("-6px");
+    expect(ring.style.top).toBe("-6px");
     expect(ring.style.width).toBe("312px");
     expect(ring.style.height).toBe("92px");
     for (const path of ring.querySelectorAll("path")) {

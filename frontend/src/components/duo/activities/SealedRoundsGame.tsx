@@ -380,8 +380,8 @@ function OptionRow({
         aria-hidden
         data-ring
         viewBox={`0 0 ${ringWidth} ${ringHeight}`}
-        className="pointer-events-none absolute -left-1.5 -top-1.5 overflow-visible"
-        style={{ width: ringWidth, height: ringHeight }}
+        className="pointer-events-none absolute overflow-visible"
+        style={{ left: -RING_REACH, top: -RING_REACH, width: ringWidth, height: ringHeight }}
       >
         <InkPath
           d={scaledRing(RING_THEIRS, ringWidth, ringHeight, RING_BOARD)}
