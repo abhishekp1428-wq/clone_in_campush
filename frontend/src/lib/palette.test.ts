@@ -178,6 +178,29 @@ describe("the palette is calibrated to WCAG AA", () => {
     expect(contrast(paper.primary ?? "", paper.background ?? "")).toBeGreaterThanOrEqual(3);
   });
 
+  // Never use: rani's pen on muted paper (`bg-muted`, `bg-secondary` or `bg-accent`
+  // inside `on-paper`, all 12 65% 90%) is under the 3:1 floor for graphics. No game
+  // draws it today; this pins the reason, so a board can't quietly start. If the
+  // tokens change and this passes, the pairing is fine and this note can go.
+  it("keeps rani off muted paper: its pen there is under 3:1", () => {
+    expect(contrast(paper.primary ?? "", paper.muted ?? "")).toBeLessThan(3);
+  });
+
+  // The games' sheets are `bg-paper`, whose block in index.css re-scopes the words on
+  // its own; every pair above reads `on-paper`. So each token `bg-paper` sets must
+  // have `on-paper`'s value, or these checks measure a sheet nobody sees.
+  const bgPaper = tokens(between('[class~="bg-paper"] {', "}"));
+  // A token the two may set differently, and why. None today.
+  const differsOnPurpose: Readonly<Record<string, string>> = {};
+
+  it("gives bg-paper the same tokens as on-paper", () => {
+    expect(Object.keys(bgPaper).length).toBeGreaterThan(5);
+    for (const [name, value] of Object.entries(bgPaper)) {
+      if (name in differsOnPurpose) continue;
+      expect(paperSheet[name], `--${name}`).toBe(value);
+    }
+  });
+
   // A field's placeholder can carry information (Name Place Animal Thing shows the
   // round's letter in every empty field), so it reads like any other words on paper.
   const fieldPaper = between("@utility field-paper {", "@layer components");
