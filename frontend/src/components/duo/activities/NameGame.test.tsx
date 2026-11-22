@@ -646,6 +646,23 @@ describe("playing ahead", () => {
 });
 
 describe("the sheet", () => {
+  it("stacks each row when the sheet is narrow: the field on top, then you and them", () => {
+    handle.run = npat({ rounds: [K], totals: { mine: 40, theirs: 20 } });
+    render(game());
+    const sheet = screen.getByRole("table").closest("[data-sheet]") as HTMLElement;
+    // The sheet is the container its rows ask about, so its own width decides, at any text size.
+    expect(sheet).toHaveClass("@container");
+    const name = row("Name");
+    expect(name.className).toContain("@max-[18rem]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]");
+    expect(within(name).getByRole("rowheader").className).toContain("@max-[18rem]:col-span-2");
+    expect(sheet.querySelector("[data-margin]")?.className).toContain("@max-[18rem]:hidden");
+    // Answers wrap between words, never every few letters.
+    for (const cellEl of within(name).getAllByRole("cell")) {
+      expect(cellEl.className).toContain("[overflow-wrap:break-word]");
+      expect(cellEl.className).not.toContain("anywhere");
+    }
+  });
+
   it("lays the two sheets side by side: yours in your pen, Kavya's in ink, each with its points", () => {
     handle.run = npat({ rounds: [K], totals: { mine: 40, theirs: 20 } });
     render(game());
@@ -657,12 +674,13 @@ describe("the sheet", () => {
     expect(kavya).not.toHaveClass("text-primary-ink");
 
     const [mine, theirs] = within(row("Name")).getAllByRole("cell");
-    expect(mine).toHaveTextContent("Kabir10 points");
+    // Heard as one run each: the answer, then its points.
+    expect(mine).toHaveAccessibleName("Kabir, 10 points");
     expect(mine).toHaveClass("text-primary-ink");
     // Kavya left it blank.
-    expect(theirs).toHaveTextContent("Nothing0 points");
+    expect(theirs).toHaveAccessibleName("Nothing, 0 points");
     expect(theirs).toHaveClass("text-ink");
-    expect(within(row("Place")).getAllByRole("cell")[1]).toHaveTextContent("Kerala10 points");
+    expect(within(row("Place")).getAllByRole("cell")[1]).toHaveAccessibleName("Kerala, 10 points");
     expect(table.querySelector(".bg-marigold")).toBeNull();
   });
 
@@ -671,7 +689,7 @@ describe("the sheet", () => {
     const { unmount } = render(game());
     const thing = row("Thing");
     expect(thing.querySelector(".bg-marigold")).not.toBeNull();
-    expect(within(thing).getByText(/the same/)).toBeInTheDocument();
+    expect(within(thing).getByRole("rowheader")).toHaveAccessibleName("Thing, the same");
     for (const cellEl of within(thing).getAllByRole("cell")) {
       expect(cellEl).toHaveClass("text-ink");
       expect(cellEl).not.toHaveClass("text-primary-ink");

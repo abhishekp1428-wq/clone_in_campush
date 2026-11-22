@@ -4,8 +4,17 @@ import { INK, LIFT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { NameField, NameFieldResult, NameRound } from "@/types";
 
-/** The label column, the margin line down its right edge, then the two of you. */
-const COLUMNS = "grid grid-cols-[5.25rem_minmax(0,1fr)_minmax(0,1fr)]";
+/**
+ * The label column, the margin line down its right edge, then the two of you.
+ * When the sheet is too narrow for that (a small phone at large text: the
+ * answers would get a few letters a line), each row stacks instead: the field
+ * on top, then you and them side by side under it. The sheet is the
+ * container, so it's the sheet's width that decides, at any text size.
+ */
+const COLUMNS =
+  "grid grid-cols-[5.25rem_minmax(0,1fr)_minmax(0,1fr)] @max-[18rem]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]";
+/** Stacked, the field label spans the row, above the answers. */
+const LABEL_STACKED = "@max-[18rem]:col-span-2 @max-[18rem]:pb-0 @max-[18rem]:pt-2";
 
 /**
  * Both sheets side by side on ruled paper with a margin line: yours in your
@@ -29,13 +38,17 @@ export function NameSheet({
       initial={calm ? false : { opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ ...LIFT, opacity: INK }}
-      className="relative mx-3.5 mt-5 overflow-hidden rounded-[0.5rem] bg-paper text-ink card-shadow"
+      className="@container relative mx-3.5 mt-5 overflow-hidden rounded-[0.5rem] bg-paper text-ink card-shadow"
     >
-      {/* The margin line is printed on the paper; a row marked over covers it. */}
-      <span aria-hidden className="absolute inset-y-0 left-[5.25rem] border-l-[1.5px] border-primary/45" />
+      {/* The margin line is printed on the paper; a row marked over covers it. Stacked, there's no label column to rule off. */}
+      <span
+        aria-hidden
+        data-margin
+        className="absolute inset-y-0 left-[5.25rem] border-l-[1.5px] border-primary/45 @max-[18rem]:hidden"
+      />
       <div role="table" aria-label={`Your sheet and ${partnerName}'s`} className="relative">
         <div role="row" className={cn(COLUMNS, "min-h-9 items-center border-b border-border")}>
-          <span role="columnheader">
+          <span role="columnheader" className="@max-[18rem]:hidden">
             <span className="sr-only">Field</span>
           </span>
           <span role="columnheader" className="truncate px-2.5 font-title text-[0.8125rem] text-primary-ink">
@@ -78,10 +91,17 @@ function SheetRow({
       )}
       <span
         role="rowheader"
-        className={cn("relative px-2.5 font-title text-[0.8125rem]", same ? "text-ink" : "text-muted-foreground")}
+        className={cn("relative px-2.5 font-title text-[0.8125rem]", LABEL_STACKED, same ? "text-ink" : "text-muted-foreground")}
       >
-        {FIELD_LABELS[field]}
-        {same && <span className="sr-only">, the same</span>}
+        {same ? (
+          <>
+            {/* One text run for screen readers: "Name, the same". */}
+            <span aria-hidden>{FIELD_LABELS[field]}</span>
+            <span className="sr-only">{`${FIELD_LABELS[field]}, the same`}</span>
+          </>
+        ) : (
+          FIELD_LABELS[field]
+        )}
       </span>
       <Answer text={result.mine} points={result.mineScore} pen={same ? "same" : "mine"} />
       <Answer text={result.theirs} points={result.theirsScore} pen={same ? "same" : "theirs"} />
@@ -95,26 +115,26 @@ function Answer({ text, points, pen }: { text: string; points: number; pen: "min
     <span
       role="cell"
       className={cn(
-        "relative px-2.5 py-2 text-[0.9375rem] leading-snug [overflow-wrap:anywhere]",
+        // Words wrap between words; only a single word too long for the column breaks.
+        "relative min-w-0 px-2.5 py-2 text-[0.9375rem] leading-snug [overflow-wrap:break-word]",
         pen === "same" ? "font-bold text-ink" : "font-semibold",
         pen === "mine" && "text-primary-ink",
         pen === "theirs" && "text-ink",
       )}
     >
-      {text === "" ? (
-        <>
-          <span aria-hidden className="text-muted-foreground">
-            —
-          </span>
-          <span className="sr-only">Nothing</span>
-        </>
-      ) : (
-        text
-      )}
-      <span className={cn("ml-1.5 text-[0.75rem] font-semibold", pen === "same" ? "text-ink" : "text-muted-foreground")}>
-        {points}
-        <span className="sr-only"> points</span>
+      {/* Seen: the answer (or a dash) and its points. Heard, in one run: "Peela, 5 points". */}
+      <span aria-hidden>
+        {text === "" ? <span className="text-muted-foreground">—</span> : text}
+        <span
+          className={cn(
+            "ml-1.5 whitespace-nowrap text-[0.75rem] font-semibold",
+            pen === "same" ? "text-ink" : "text-muted-foreground",
+          )}
+        >
+          {points}
+        </span>
       </span>
+      <span className="sr-only">{`${text === "" ? "Nothing" : text}, ${points} ${points === 1 ? "point" : "points"}`}</span>
     </span>
   );
 }
