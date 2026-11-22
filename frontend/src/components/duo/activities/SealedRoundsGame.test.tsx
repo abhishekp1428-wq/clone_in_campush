@@ -208,7 +208,7 @@ describe("the sealed rounds loop", () => {
     for (const option of screen.getAllByRole("radio")) expect(option.contains(status)).toBe(false);
     // The stamp arrives at 2.2x: the band clips it, and is taller than the landed 7rem digit.
     const band = status.parentElement as HTMLElement;
-    expect(band).toHaveClass("relative", "overflow-hidden", "min-h-40");
+    expect(band).toHaveClass("relative", "overflow-hidden", "min-h-[7.5rem]");
     expect(band.contains(group)).toBe(false);
   });
 

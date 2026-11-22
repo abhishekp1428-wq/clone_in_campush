@@ -266,10 +266,11 @@ export function SealedRoundsGame({
       {/*
         The empty band under the options (Ruling 21): the countdown lands here,
         clear of the answers and the partner's name. It starts below the rings
-        round the options, is taller than a landed digit, and clips the 2.2x
+        round the options, is taller than a landed 7rem digit (7.5rem, so the screen
+        still fits 390x667 with Lock in in view), and clips the 2.2x
         stamp-in, so no frame of it paints over a label, however short the screen.
       */}
-      <div className="relative mt-4 min-h-40 flex-1 overflow-hidden">
+      <div className="relative mt-2 min-h-[7.5rem] flex-1 overflow-hidden">
         {phase === "countdown" && (
           <RevealCountdown
             onDone={() => {
@@ -280,7 +281,7 @@ export function SealedRoundsGame({
         )}
       </div>
 
-      <div className="pt-6">
+      <div className="pt-3">
         {/* Stays mounted through every phase, so the reveal is announced when it arrives. */}
         <p className="sr-only" aria-live="polite">
           {revealed}
