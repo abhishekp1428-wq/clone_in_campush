@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import { Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLift } from "@/components/motion/LiftFrom";
 import { ACTIVITIES } from "@/config/activities";
-import { herePresence, latestSentInvitation } from "@/lib/duo";
+import { herePresence, invitedToGame } from "@/lib/duo";
 import { PLAYS } from "@/lib/games/catalogue";
 import { lastResultLine, playedLine } from "@/lib/games/results";
 import { COVER } from "@/lib/motion";
@@ -107,6 +107,8 @@ interface GameCoverProps {
   duo: Duo;
   partner: DuoParticipant;
   presence: DuoPresence;
+  /** The app's clock: an invitation run out by then no longer holds Invite off. */
+  now: number;
   /** Start (or join) the game. */
   onPlay: () => void;
   /** Send the other person an invitation to it. */
@@ -127,6 +129,7 @@ export function GameCover({
   duo,
   partner,
   presence,
+  now,
   onPlay,
   onInvite,
   onClose,
@@ -238,8 +241,8 @@ export function GameCover({
   };
 
   const seat = seatOf(presence, partner.name, kind);
-  const sent = latestSentInvitation(duo);
-  const invited = sent?.activity === kind && (sent.status === "sent" || sent.status === "pending");
+  // Any of yours to this game still waiting, not just the newest you sent (that may be to a room).
+  const invited = invitedToGame(duo, kind, now);
   const played = duo.games[kind]?.played ?? 0;
   const last = lastResultLine(kind, duo.games[kind]?.last ?? null, partner.name);
 

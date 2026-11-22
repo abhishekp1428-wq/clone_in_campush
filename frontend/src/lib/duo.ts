@@ -40,9 +40,22 @@ export function activeDuoWith(duos: readonly Duo[], profileId: ProfileId): Duo |
   return duos.find((duo) => duo.profileId === profileId && duo.status === "active");
 }
 
-/** Invitations are kept newest first, as the server sends them. */
-export function pendingInvitation(duo: Duo): DuoInvitation | null {
-  return duo.invitations.find((inv) => inv.from === "them" && inv.status === "pending") ?? null;
+/**
+ * Still out: not answered, and not run out by `now` (the app's clock, the
+ * same for every screen that asks, so none offers what another has let go).
+ */
+function waiting(invitation: DuoInvitation, now: number): boolean {
+  return (invitation.status === "sent" || invitation.status === "pending") && invitation.expiresAt > now;
+}
+
+/** Their invitation waiting on your answer. Invitations are kept newest first, as the server sends them. */
+export function pendingInvitation(duo: Duo, now: number): DuoInvitation | null {
+  return duo.invitations.find((inv) => inv.from === "them" && waiting(inv, now)) ?? null;
+}
+
+/** Whether one of your invitations to game `kind` is still waiting on them, whatever you've sent since. */
+export function invitedToGame(duo: Duo, kind: ActivityKind, now: number): boolean {
+  return duo.invitations.some((inv) => inv.from === "me" && inv.activity === kind && waiting(inv, now));
 }
 
 /** The invitation the viewer sent last: the one whose outcome they're waiting on. */
@@ -99,23 +112,21 @@ export type RoomInvite = "here" | "theirs" | "sent" | "open";
 
 export function roomInvite(duo: Duo, room: DuoRoomId, presence: DuoPresence, now: number): RoomInvite {
   if (presence.state === "in_activity" && presence.room === room && !presence.reconnecting) return "here";
-  const waiting = (invitation: DuoInvitation) =>
-    invitation.room === room &&
-    (invitation.status === "sent" || invitation.status === "pending") &&
-    invitation.expiresAt > now;
-  if (duo.invitations.some((invitation) => invitation.from === "them" && waiting(invitation))) return "theirs";
-  if (duo.invitations.some((invitation) => invitation.from === "me" && waiting(invitation))) return "sent";
+  const here = (invitation: DuoInvitation) => invitation.room === room && waiting(invitation, now);
+  if (duo.invitations.some((invitation) => invitation.from === "them" && here(invitation))) return "theirs";
+  if (duo.invitations.some((invitation) => invitation.from === "me" && here(invitation))) return "sent";
   return "open";
 }
 
-export function duoAttention(duo: Duo): DuoAttention {
+/** What needs the viewer's attention as of `now`, the app's clock (an invitation can run out). */
+export function duoAttention(duo: Duo, now: number): DuoAttention {
   const seen = duo.lastSeenAt;
   const active = duo.status === "active";
   const isNew = active && seen === 0;
   // The server counts them (messages from the other person after the viewer's read point).
   const unreadMessages = active ? duo.conversation.unread : 0;
   const activityReady = active && (readyAt(duo) ?? 0) > seen;
-  const invitation = active ? pendingInvitation(duo) : null;
+  const invitation = active ? pendingInvitation(duo, now) : null;
   return {
     isNew,
     unreadMessages,
@@ -138,8 +149,8 @@ function readyAt(duo: Duo): number | null {
 }
 
 /** Duos that should badge the Matches tab: active, not muted, with something new. */
-export function matchesBadgeCount(duos: readonly Duo[]): number {
-  return duos.filter((duo) => !duo.muted && duoAttention(duo).any).length;
+export function matchesBadgeCount(duos: readonly Duo[], now: number): number {
+  return duos.filter((duo) => !duo.muted && duoAttention(duo, now).any).length;
 }
 
 export interface MatchSections {
@@ -184,8 +195,8 @@ export function matchSections(duos: readonly Duo[]): MatchSections {
 }
 
 /** One line for a Duo in Matches: the freshest thing, then its history. */
-export function duoSummary(duo: Duo, partnerName: string): { text: string; flag: boolean } {
-  const attention = duoAttention(duo);
+export function duoSummary(duo: Duo, partnerName: string, now: number): { text: string; flag: boolean } {
+  const attention = duoAttention(duo, now);
   if (attention.invitation) {
     const { room, activity } = attention.invitation;
     return { text: `${activity ? ACTIVITIES[activity].title : ROOMS[room].title} invitation`, flag: true };
@@ -372,7 +383,8 @@ const MAX_MOVES = 3;
  */
 export function yourMoves(duo: Duo, partnerName: string, now: number): YourMove[] {
   const moves: YourMove[] = [];
-  const invitation = pendingInvitation(duo);
+  // Run out, it's gone from here as it is from Hang out's tile (roomInvite), on the same clock.
+  const invitation = pendingInvitation(duo, now);
   if (invitation) {
     const ago = formatTimeAgo(invitation.createdAt, now);
     const where = invitation.activity ? "the game" : invitedTo(invitation);

@@ -56,6 +56,7 @@ export default function Matches() {
     likeProfile,
     refreshMatches,
     blockProfile,
+    clock,
   } = useApp();
   const likes = useLikesReceived();
   const loading = likes.status === "loading";
@@ -176,7 +177,12 @@ export default function Matches() {
                     transition={{ delay: i * 0.05 }}
                     className="shrink-0"
                   >
-                    <NewMatchCard item={item} insight={topSentence(currentUser, item.profile)} onOpen={open} />
+                    <NewMatchCard
+                      item={item}
+                      insight={topSentence(currentUser, item.profile)}
+                      now={clock}
+                      onOpen={open}
+                    />
                   </motion.li>
                 ))}
               </ul>
@@ -191,6 +197,7 @@ export default function Matches() {
                     <ActiveDuoCard
                       item={item}
                       viewerPhoto={currentUser?.photos[0]}
+                      now={clock}
                       onOpen={open}
                     />
                   </li>
@@ -204,7 +211,7 @@ export default function Matches() {
               <ul className="-mx-2">
                 {sections.conversations.map((item) => (
                   <li key={item.duo.id}>
-                    <ConversationRow item={item} onOpen={open} />
+                    <ConversationRow item={item} now={clock} onOpen={open} />
                   </li>
                 ))}
               </ul>
@@ -358,13 +365,16 @@ function Section({ title, count, children }: { title: string; count: number; chi
 function NewMatchCard({
   item: { duo, profile },
   insight,
+  now,
   onOpen,
 }: {
   item: DuoItem;
   insight: string;
+  /** The app's clock, for what's still waiting on the viewer. */
+  now: number;
   onOpen: (duo: Duo) => void;
 }) {
-  const { isNew } = duoAttention(duo);
+  const { isNew } = duoAttention(duo, now);
   return (
     <button
       type="button"
@@ -397,13 +407,16 @@ function NewMatchCard({
 function ActiveDuoCard({
   item: { duo, profile },
   viewerPhoto,
+  now,
   onOpen,
 }: {
   item: DuoItem;
   viewerPhoto: string | undefined;
+  /** The app's clock: an invitation that has run out isn't news. */
+  now: number;
   onOpen: (duo: Duo) => void;
 }) {
-  const summary = duoSummary(duo, profile.name);
+  const summary = duoSummary(duo, profile.name, now);
   const last = lastActivityTitle(duo);
   return (
     <button
@@ -446,13 +459,16 @@ function ActiveDuoCard({
 
 function ConversationRow({
   item: { duo, profile },
+  now,
   onOpen,
 }: {
   item: DuoItem;
+  /** The app's clock, for what's still waiting on the viewer. */
+  now: number;
   onOpen: (duo: Duo) => void;
 }) {
   const last = lastMessageOf(duo);
-  const unread = duoAttention(duo).unreadMessages > 0 && !duo.muted;
+  const unread = duoAttention(duo, now).unreadMessages > 0 && !duo.muted;
   return (
     <button
       type="button"

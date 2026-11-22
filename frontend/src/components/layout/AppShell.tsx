@@ -123,8 +123,8 @@ function TravellingPill({ index }: { index: number }) {
 /** Layout for the signed-in tabs: animated page content plus the floating bottom nav. */
 export function AppShell() {
   const location = useLocation();
-  const { duos } = useApp();
-  const matchesBadge = matchesBadgeCount(duos);
+  const { duos, clock } = useApp();
+  const matchesBadge = matchesBadgeCount(duos, clock);
 
   const isActive = (item: NavItemConfig) =>
     location.pathname.startsWith(item.to) ||

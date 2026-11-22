@@ -54,6 +54,7 @@ function cover(kind: ActivityKind, presence: DuoPresence = UNKNOWN_PRESENCE, duo
       duo={duo}
       partner={partner}
       presence={presence}
+      now={NOW}
       onPlay={onPlay}
       onInvite={onInvite}
       onClose={onClose}
@@ -170,6 +171,37 @@ describe("a game's cover", () => {
     cover("book_cricket", presenceOf("offline"), fresh({ invitations: [sent] }));
     expect(screen.queryByRole("button", { name: "Invite Kavya" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Invited" })).toBeDisabled();
+  });
+
+  describe("your invitation to this game", () => {
+    const mine = (over: Partial<DuoInvitation>): DuoInvitation => ({
+      id: "inv-cricket",
+      from: "me",
+      room: "games",
+      activity: "book_cricket",
+      createdAt: NOW - 120_000,
+      status: "pending",
+      respondedAt: null,
+      expiresAt: NOW + 3_600_000,
+      ...over,
+    });
+
+    it("still counts after you've invited them to the Music Room since", () => {
+      // Newest first, as the server sends them: the Music invite is the latest you sent.
+      const music = mine({ id: "inv-music", room: "music", activity: null, createdAt: NOW - 30_000, status: "sent" });
+      cover("book_cricket", presenceOf("offline"), fresh({ invitations: [music, mine({})] }));
+      expect(screen.getByRole("button", { name: "Invited" })).toBeDisabled();
+    });
+
+    it("lets you invite again once it has run out", () => {
+      cover("book_cricket", presenceOf("offline"), fresh({ invitations: [mine({ expiresAt: NOW - 1 })] }));
+      expect(screen.getByRole("button", { name: "Invite Kavya" })).toBeEnabled();
+    });
+
+    it("isn't one to another game", () => {
+      cover("book_cricket", presenceOf("offline"), fresh({ invitations: [mine({ activity: "stone_paper_scissors" })] }));
+      expect(screen.getByRole("button", { name: "Invite Kavya" })).toBeEnabled();
+    });
   });
 
   it("goes back from its ×", () => {

@@ -15,6 +15,7 @@ import { isGame, openRun } from "@/lib/games/catalogue";
 import { GAME_IN } from "@/lib/motion";
 import { isRecord } from "@/lib/parse";
 import { cn } from "@/lib/utils";
+import { useApp } from "@/state/useApp";
 import type { ActivityKind, Duo } from "@/types";
 import { RoomLoading } from "./DuoRoom";
 
@@ -89,6 +90,7 @@ export default function DuoActivity() {
 
 function ActivityPage({ activity }: { activity: string | undefined }) {
   const { duo, profile, viewer, partner, me, presence, contentLoading } = useDuoContext();
+  const { clock } = useApp();
   const reduce = useReducedMotion();
   const navigate = useNavigate();
   const location = useLocation();
@@ -182,6 +184,7 @@ function ActivityPage({ activity }: { activity: string | undefined }) {
         duo={duo}
         partner={partner}
         presence={presence}
+        now={clock}
         onPlay={() => {
           setPlayedFromCover(true);
           setChosen(PLAY);

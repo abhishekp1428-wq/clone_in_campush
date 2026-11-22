@@ -512,6 +512,16 @@ describe("inviting Kavya to listen or watch together", () => {
     expect(openRoom).toHaveBeenCalledWith("music", null, duoRoomPath("duo-1", "music"));
   });
 
+  it("offers no Join on Kavya's invitation once it has run out, and the tile offers Invite", () => {
+    // The server still calls it pending; by the app's clock it ran out a minute ago.
+    const hers: DuoInvitation = { ...invitation, room: "music", activity: null, expiresAt: NOW - 60_000 };
+    open({ ...fresh(), invitations: [hers] });
+    expect(screen.queryByRole("group", { name: "Your move" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Join Kavya" })).not.toBeInTheDocument();
+    expect(inviteTo("Music Room")).toBeInTheDocument();
+    expect(app.seeInvitation).not.toHaveBeenCalled();
+  });
+
   it("goes into the room once Kavya has joined you there", () => {
     open({ ...fresh(), invitations: [mine({ status: "accepted", respondedAt: NOW - 60_000 })] });
     expect(screen.getByText("Kavya joined you in the Music Room")).toBeInTheDocument();

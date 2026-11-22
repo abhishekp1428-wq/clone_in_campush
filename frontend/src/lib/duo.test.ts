@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { newDuo } from "@/state/duo/model";
 import type {
   BookCricketRun,
   Duo,
@@ -7,10 +8,20 @@ import type {
   DuoPresence,
   DuoRoomId,
   OurQuestionsRun,
+  ProfileId,
   SharedMoment,
   StonePaperScissorsRun,
 } from "@/types";
-import { andYouSince, duoSummary, momentPlace, roomInvite, sentInvitationLine, yourMoves } from "./duo";
+import {
+  andYouSince,
+  duoAttention,
+  duoSummary,
+  invitedToGame,
+  momentPlace,
+  roomInvite,
+  sentInvitationLine,
+  yourMoves,
+} from "./duo";
 
 const NOW = 10 * 60_000;
 const base = { startedBy: "me", startedAt: 1, updatedAt: 1, completedAt: null, ended: false, version: 1, moment: null } as const;
@@ -205,6 +216,55 @@ describe("roomInvite", () => {
   });
 });
 
+describe("an invitation from them that has run out", () => {
+  const away: DuoPresence = { state: "offline", room: null, activity: null };
+  const theirs = (expiresAt: number) => invite({ room: "music", activity: null, expiresAt });
+
+  it("is no move of yours: Your move offers no Join, just as the tile offers Invite", () => {
+    for (const expiresAt of [NOW - 1, NOW]) {
+      const d = duo([], [theirs(expiresAt)]);
+      expect(yourMoves(d, "Kavya", NOW)).toEqual([]);
+      expect(roomInvite(d, "music", away, NOW)).toBe("open");
+    }
+  });
+
+  it("is a move until then, and both say so", () => {
+    const d = duo([], [theirs(NOW + 1)]);
+    expect(yourMoves(d, "Kavya", NOW)[0]?.kind).toBe("invitation");
+    expect(roomInvite(d, "music", away, NOW)).toBe("theirs");
+  });
+
+  it("no longer flags the Duo in Matches", () => {
+    const d: Duo = { ...newDuo("duo-1", "p" as ProfileId, 1), lastSeenAt: 1, invitations: [invite({ expiresAt: NOW - 1 })] };
+    expect(duoAttention(d, NOW).invitation).toBeNull();
+    expect(duoAttention(d, NOW).any).toBe(false);
+    expect(duoSummary(d, "Kavya", NOW)).toEqual({ text: "Your Duo · just getting started", flag: false });
+  });
+});
+
+describe("invitedToGame", () => {
+  const mine = (over: Partial<DuoInvitation> = {}) => invite({ from: "me", status: "sent", ...over });
+
+  it("finds yours to this game while it waits, seen or not", () => {
+    expect(invitedToGame(duo([], [mine()]), "book_cricket", NOW)).toBe(true);
+    expect(invitedToGame(duo([], [mine({ status: "pending" })]), "book_cricket", NOW)).toBe(true);
+  });
+
+  it("finds it behind a later invitation of yours somewhere else", () => {
+    const music = mine({ id: "inv2", room: "music", activity: null, createdAt: NOW - 60_000 });
+    expect(invitedToGame(duo([], [music, mine()]), "book_cricket", NOW)).toBe(true);
+  });
+
+  it("lets it go once it's answered or has run out, and never counts theirs or another game's", () => {
+    for (const status of ["accepted", "declined", "expired"] as const) {
+      expect(invitedToGame(duo([], [mine({ status })]), "book_cricket", NOW)).toBe(false);
+    }
+    expect(invitedToGame(duo([], [mine({ expiresAt: NOW })]), "book_cricket", NOW)).toBe(false);
+    expect(invitedToGame(duo([], [invite()]), "book_cricket", NOW)).toBe(false);
+    expect(invitedToGame(duo([], [mine({ activity: "stone_paper_scissors" })]), "book_cricket", NOW)).toBe(false);
+  });
+});
+
 describe("duoSummary", () => {
   const active = (invitations: DuoInvitation[]): Duo =>
     ({
@@ -217,8 +277,10 @@ describe("duoSummary", () => {
       activity: { readyAt: null },
     }) as unknown as Duo;
   it("names a game invitation by its game, and a room's by its room", () => {
-    expect(duoSummary(active([invite()]), "Kavya").text).toBe("Book Cricket invitation");
-    expect(duoSummary(active([invite({ room: "movie", activity: null })]), "Kavya").text).toBe("Movie Room invitation");
+    expect(duoSummary(active([invite()]), "Kavya", NOW).text).toBe("Book Cricket invitation");
+    expect(duoSummary(active([invite({ room: "movie", activity: null })]), "Kavya", NOW).text).toBe(
+      "Movie Room invitation",
+    );
   });
 });
 
