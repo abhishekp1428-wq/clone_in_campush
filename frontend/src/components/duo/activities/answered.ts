@@ -9,7 +9,7 @@ function roundNumber(roundKey: string, prefix: string, suffix = ""): number | nu
 /**
  * Whether the server's run shows the viewer's answer under `roundKey` (the key
  * the screen sent it with) as landed: kept, revealed, or the run moved past it.
- * useRun asks this of a newer copy of a run after an answer's response was lost,
+ * useRun asks this of each copy of a run after an answer's response was lost,
  * so a stale "couldn't send" isn't left beside the answer it was about.
  */
 export function answered(run: DuoActivityRun, roundKey: string): boolean {

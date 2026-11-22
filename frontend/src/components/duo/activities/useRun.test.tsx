@@ -235,6 +235,19 @@ describe("useRun after a lost answer", () => {
     await waitFor(() => expect(result.current.error).toBeNull());
   });
 
+  it("leaves no error beside an answer the run already showed in when it was sent", async () => {
+    // A retry of a throw that had landed: the copy it went out against already has it sealed.
+    const landed = sps({ version: 2, sealed: "paper" });
+    app.startActivity.mockResolvedValue(landed);
+    app.answerActivity.mockRejectedValueOnce(lostCall(THROW_LOST));
+    const { result } = renderHook(() => useRun(withRun(landed), "stone_paper_scissors"));
+    await waitFor(() => expect(result.current.run?.id).toBe("sps-1"));
+    await act(async () => {
+      await result.current.answer("r1", { type: "throw", throw: "paper" });
+    });
+    await waitFor(() => expect(result.current.error).toBeNull());
+  });
+
   it("sends a fresh command once the lost answer is shown in", async () => {
     const before = sps();
     app.startActivity.mockResolvedValue(before);
