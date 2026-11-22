@@ -21,7 +21,7 @@ import { RoomLoading } from "./DuoRoom";
 type Screen = ComponentType<ActivityScreenProps>;
 
 /** The error's two ways on, as pills a thumb finds. */
-const PILL = "inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full px-5 font-title text-[0.969rem]";
+const PILL = "inline-flex min-h-11 max-w-full items-center justify-center rounded-full px-5 font-title text-[0.969rem]";
 
 /**
  * Activity kind → how its screen's code arrives. A new activity only needs an
@@ -131,7 +131,7 @@ function ActivityPage({ activity }: { activity: string | undefined }) {
       presence={presence}
       onClose={back}
     >
-      <div role="alert" className="m-auto px-8 py-10 text-center">
+      <div role="alert" className="m-auto w-full px-6 py-10 text-center">
         <p className="font-title text-[1.125rem] leading-[1.3]">Couldn't open this game.</p>
         <p className="mt-1.5 text-[0.9375rem] leading-[1.45] text-muted-foreground">Nothing in your Duo was lost.</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2.5">

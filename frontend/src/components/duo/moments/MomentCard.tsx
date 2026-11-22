@@ -31,7 +31,7 @@ export function MomentCard({
         <Icon className="h-[16px] w-[16px]" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2 text-[0.85rem] font-semibold text-ink/75">
+        <span className="flex flex-wrap items-center gap-x-2 text-[0.85rem] font-semibold text-ink/75">
           {formatShortDate(moment.createdAt)} · {momentSource(moment)}
           {isNew && (
             <span className="rounded-full bg-ink px-2 py-px text-[0.75rem] text-paper">

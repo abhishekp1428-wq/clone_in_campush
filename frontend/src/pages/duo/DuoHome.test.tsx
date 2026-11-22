@@ -281,7 +281,8 @@ describe("the Duo home", () => {
   it("offers tonight's question when none is open", () => {
     open(fresh());
     expect(screen.getByText("One real question, answered by both of you")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Answer tonight's question" })).toBeInTheDocument();
+    // A sentence, so it wraps like one at large text rather than running off the screen.
+    expect(screen.getByRole("button", { name: "Answer tonight's question" })).toHaveClass("whitespace-normal");
   });
 
   it("ends by saying who can see it", () => {
