@@ -653,9 +653,13 @@ describe("the sheet", () => {
     // The sheet is the container its rows ask about, so its own width decides, at any text size.
     expect(sheet).toHaveClass("@container");
     const name = row("Name");
-    expect(name.className).toContain("@max-[18rem]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]");
-    expect(within(name).getByRole("rowheader").className).toContain("@max-[18rem]:col-span-2");
+    expect(name.className).toContain("@max-[18rem]:grid-cols-1");
     expect(sheet.querySelector("[data-margin]")?.className).toContain("@max-[18rem]:hidden");
+    // Stacked, each answer is named above it; the column heads stay for screen readers only.
+    const [mine, theirs] = within(name).getAllByRole("cell");
+    expect(within(mine as HTMLElement).getByText("You")).toHaveClass("hidden", "@max-[18rem]:block");
+    expect(within(theirs as HTMLElement).getByText("Kavya")).toHaveAttribute("aria-hidden", "true");
+    expect(within(screen.getByRole("table")).getAllByRole("row")[0]?.className).toContain("@max-[18rem]:sr-only");
     // Answers wrap between words, never every few letters.
     for (const cellEl of within(name).getAllByRole("cell")) {
       expect(cellEl.className).toContain("[overflow-wrap:break-word]");

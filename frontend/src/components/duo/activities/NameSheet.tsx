@@ -8,13 +8,15 @@ import type { NameField, NameFieldResult, NameRound } from "@/types";
  * The label column, the margin line down its right edge, then the two of you.
  * When the sheet is too narrow for that (a small phone at large text: the
  * answers would get a few letters a line), each row stacks instead: the field
- * on top, then you and them side by side under it. The sheet is the
- * container, so it's the sheet's width that decides, at any text size.
+ * on top, then your answer, then theirs, each the sheet's full width and
+ * named. The sheet is the container, so it's the sheet's width that decides,
+ * at any text size.
  */
-const COLUMNS =
-  "grid grid-cols-[5.25rem_minmax(0,1fr)_minmax(0,1fr)] @max-[18rem]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]";
-/** Stacked, the field label spans the row, above the answers. */
-const LABEL_STACKED = "@max-[18rem]:col-span-2 @max-[18rem]:pb-0 @max-[18rem]:pt-2";
+const COLUMNS = "grid grid-cols-[5.25rem_minmax(0,1fr)_minmax(0,1fr)] @max-[18rem]:grid-cols-1";
+/** Stacked: the field label sits above the answers. */
+const LABEL_STACKED = "@max-[18rem]:pb-0 @max-[18rem]:pt-2";
+/** Stacked, the column heads go (each answer is named instead), but screen readers keep them. */
+const HEAD_STACKED = "@max-[18rem]:sr-only";
 
 /**
  * Both sheets side by side on ruled paper with a margin line: yours in your
@@ -47,8 +49,8 @@ export function NameSheet({
         className="absolute inset-y-0 left-[5.25rem] border-l-[1.5px] border-primary/45 @max-[18rem]:hidden"
       />
       <div role="table" aria-label={`Your sheet and ${partnerName}'s`} className="relative">
-        <div role="row" className={cn(COLUMNS, "min-h-9 items-center border-b border-border")}>
-          <span role="columnheader" className="@max-[18rem]:hidden">
+        <div role="row" className={cn(COLUMNS, "min-h-9 items-center border-b border-border", HEAD_STACKED)}>
+          <span role="columnheader">
             <span className="sr-only">Field</span>
           </span>
           <span role="columnheader" className="truncate px-2.5 font-title text-[0.8125rem] text-primary-ink">
@@ -59,7 +61,14 @@ export function NameSheet({
           </span>
         </div>
         {NAME_FIELDS.map((field) => (
-          <SheetRow key={field} field={field} result={round.fields[field]} same={isSame(round.fields[field])} calm={calm} />
+          <SheetRow
+            key={field}
+            field={field}
+            result={round.fields[field]}
+            same={isSame(round.fields[field])}
+            calm={calm}
+            partnerName={partnerName}
+          />
         ))}
       </div>
     </motion.div>
@@ -71,11 +80,13 @@ function SheetRow({
   result,
   same,
   calm,
+  partnerName,
 }: {
   field: NameField;
   result: NameFieldResult;
   same: boolean;
   calm: boolean;
+  partnerName: string;
 }) {
   return (
     <div role="row" className={cn(COLUMNS, "relative min-h-11 items-center border-b border-border last:border-b-0")}>
@@ -103,25 +114,39 @@ function SheetRow({
           FIELD_LABELS[field]
         )}
       </span>
-      <Answer text={result.mine} points={result.mineScore} pen={same ? "same" : "mine"} />
-      <Answer text={result.theirs} points={result.theirsScore} pen={same ? "same" : "theirs"} />
+      <Answer who="You" text={result.mine} points={result.mineScore} pen={same ? "same" : "mine"} />
+      <Answer who={partnerName} text={result.theirs} points={result.theirsScore} pen={same ? "same" : "theirs"} />
     </div>
   );
 }
 
 /** One answer and its points: yours in rani, theirs in ink, both in ink on a marigold row. */
-function Answer({ text, points, pen }: { text: string; points: number; pen: "mine" | "theirs" | "same" }) {
+function Answer({
+  who,
+  text,
+  points,
+  pen,
+}: {
+  /** Whose it is, said above it when the row stacks (the column head is gone then). */
+  who: string;
+  text: string;
+  points: number;
+  pen: "mine" | "theirs" | "same";
+}) {
   return (
     <span
       role="cell"
       className={cn(
         // Words wrap between words; only a single word too long for the column breaks.
-        "relative min-w-0 px-2.5 py-2 text-[0.9375rem] leading-snug [overflow-wrap:break-word]",
+        "relative min-w-0 px-2.5 py-2 text-[0.9375rem] leading-snug [overflow-wrap:break-word] @max-[18rem]:pt-1",
         pen === "same" ? "font-bold text-ink" : "font-semibold",
         pen === "mine" && "text-primary-ink",
         pen === "theirs" && "text-ink",
       )}
     >
+      <span aria-hidden className="hidden truncate font-title text-[0.75rem] font-semibold text-muted-foreground @max-[18rem]:block">
+        {who}
+      </span>
       {/* Seen: the answer (or a dash) and its points. Heard, in one run: "Peela, 5 points". */}
       <span aria-hidden>
         {text === "" ? <span className="text-muted-foreground">—</span> : text}
