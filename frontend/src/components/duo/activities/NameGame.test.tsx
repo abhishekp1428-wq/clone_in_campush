@@ -907,6 +907,24 @@ describe("the finish", () => {
     fireEvent.click(screen.getByRole("button", { name: "See how it went" }));
     expect(screen.getByRole("heading", { name: "You take it." })).toBeInTheDocument();
     expect(liveRegion(container)).toHaveTextContent("You take it.");
+    // That sheet was just on screen: the finish doesn't show it again.
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("shows the last sheet under the heading when the game finished before you saw it", () => {
+    motion.reduce = false;
+    handle.run = done({ mine: 100, theirs: 80 }, "me");
+    render(game());
+    const heading = screen.getByRole("heading", { name: "You take it." });
+    const table = screen.getByRole("table", { name: "Your sheet and Kavya's" });
+    // Round 3's sheet (S: you both wrote Sita), between the heading and the totals.
+    expect(within(row("Name")).getByRole("rowheader")).toHaveAccessibleName("Name, the same");
+    expect(within(row("Animal")).getAllByRole("cell")[1]).toHaveAccessibleName("Swan, 10 points");
+    expect(heading.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const totals = screen.getByText((_, el) => el?.tagName === "P" && el.textContent === "100You");
+    expect(table.compareDocumentPosition(totals) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // It wasn't seen live, so it's shown as it stands, never played in.
+    expect(table.closest("[data-sheet]")).not.toHaveStyle({ opacity: "0" });
   });
 });
 

@@ -49,7 +49,12 @@ export function NameGame({ duo, partner, presence, onClose, onTalk, unseen }: Ac
   // Revealed sheets this screen has moved past; the next one is on screen once you're not writing.
   const [seen, setSeen] = useState(0);
   // What was already there when the run was first seen: shown as it stands, never played in.
-  const [found, setFound] = useState<{ sheet: number | null; letter: string | null }>({ sheet: null, letter: null });
+  // `finished`: the game was over by then, so its last sheet was never on this screen.
+  const [found, setFound] = useState<{ sheet: number | null; letter: string | null; finished: boolean }>({
+    sheet: null,
+    letter: null,
+    finished: false,
+  });
   // When this phone opened the round: the deadline it measured itself (Ruling 20).
   const [sample, setSample] = useState<ClockSample | null>(null);
   // The round whose open is on its way: its clock waits for that measure.
@@ -73,6 +78,7 @@ export function NameGame({ duo, partner, presence, onClose, onTalk, unseen }: Ac
     setFound({
       sheet: over || writingNow || run.rounds.length === 0 ? null : run.rounds.length,
       letter: writingNow ? `${run.id}:${run.openRound}` : null,
+      finished: over,
     });
     setSample(null);
     setTimeUp(false);
@@ -220,6 +226,9 @@ export function NameGame({ duo, partner, presence, onClose, onTalk, unseen }: Ac
 
   let body: ReactNode;
   if (phase === "finish" || phase === "ended") {
+    // A finish you missed (Ruling 31) shows how it ended, as the other games'
+    // finishes do: the last sheet, as it stands. Watched live, it was just on screen.
+    const lastSheet = found.finished ? rounds[rounds.length - 1] : undefined;
     body = (
       <GameFinish
         kind={KIND}
@@ -234,6 +243,7 @@ export function NameGame({ duo, partner, presence, onClose, onTalk, unseen }: Ac
         onTalk={() => talkWith(starterFor(run, partner.name))}
         onDone={onClose}
       >
+        {lastSheet && <NameSheet key={`${run.id}:last`} round={lastSheet} partnerName={partner.name} calm />}
         <Totals totals={run.totals} partnerName={partner.name} />
       </GameFinish>
     );
