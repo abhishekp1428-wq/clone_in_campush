@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { formatShortDate } from "@/lib/date";
+import { whenSettled } from "@/lib/idle";
 import { describeError, isApiError } from "@/services/api";
 import type { PlanLimit } from "./ActivityShell";
 import { useApp } from "@/state/useApp";
@@ -65,6 +67,11 @@ export function useRun<K extends ActivityKind>(
   // its error stands until a newer copy shows the answer landed after all.
   const [lost, setLost] = useState<{ runId: string; roundKey: string; version: number } | null>(null);
   const matches = useMemo(() => isKind(kind), [kind]);
+
+  // A finish words its day on the stub, and the first date format a page makes
+  // is costly (most of the finish's render, at 4x CPU): make it once the screen
+  // has settled, not in the frame the game ends.
+  useEffect(() => whenSettled(() => void formatShortDate(0)), []);
 
   useEffect(() => {
     if (!start || showing !== null) return;

@@ -133,11 +133,18 @@ export function FinishActions({
   );
 }
 
-/** The gold stub and where it goes. It changes only with the result, so a re-render of the screen skips it. */
-const FinishStub = memo(function FinishStub({ title, line }: { title: string; line: string }) {
+/**
+ * The gold stub and where it goes. It changes only with the result, so a
+ * re-render of the screen skips it; and it words its own day, so the date
+ * formatting (the costliest part of the finish, the first time) runs in the
+ * render after the heading's, never in it.
+ */
+const FinishStub = memo(function FinishStub({ title, line, at }: { title: string; line: string; at: number }) {
+  // The score and the day each stay in one piece when the line wraps ("110 to 90", never "110 / to 90").
+  const day = formatShortDate(at).replace(/ /g, NBSP);
   return (
     <div className="mt-7 flex flex-col items-center px-4">
-      <ResultStub title={title} line={line} tone="gold" />
+      <ResultStub title={title} line={`${line}${NBSP}· ${day}`} tone="gold" />
       <p className="mt-4 text-center text-[0.8125rem] text-muted-foreground">{KEPT}</p>
     </div>
   );
@@ -189,8 +196,6 @@ export function GameFinish({
   }
 
   const heading = finishHeading(winner, partnerName);
-  // The score and the day each stay in one piece when the stub's line wraps ("110 to 90", never "110 / to 90").
-  const day = formatShortDate(at).replace(/ /g, NBSP);
   return (
     <>
       {top}
@@ -210,7 +215,8 @@ export function GameFinish({
       {stubbed && (
         <FinishStub
           title={winner === "draw" ? "A draw" : winner === "me" ? "You won" : `${partnerName} won`}
-          line={`${ACTIVITIES[kind].title} · ${scoreFor(kind, score, winner).replace(/ /g, NBSP)}${NBSP}· ${day}`}
+          line={`${ACTIVITIES[kind].title} · ${scoreFor(kind, score, winner).replace(/ /g, NBSP)}`}
+          at={at}
         />
       )}
       {actions}
