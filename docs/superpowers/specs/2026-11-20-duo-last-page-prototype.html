@@ -1,0 +1,1566 @@
+<title>The Last Page</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,400..800&family=Shrikhand&display=swap">
+<style>
+/* Layout: a review document laid on the app's own after-dark board; the phone screens sit in rows like sheets pinned across it. Single dark theme on purpose: the app has one theme. */
+:root{
+  --board:#21071c; --board-duo:#270c1f; --card:#2d1028; --muted:#3c1b35; --line:#472941;
+  --fg:#fff1f0; --fg-2:#d4bfce;
+  --rani:#ff197c; --rani-ink:#ff8aaf; --rani-paper:#b60253;
+  --gold:#fdb721; --gold-ink:#f8c963; --gold-paper:#80510a;
+  --mor:#00b5c2; --mor-ink:#57dbdb;
+  --paper:#ffefeb; --paper-2:#f6dcd5; --paper-line:#e6c9c1; --paper-fg:#21071c; --paper-fg-2:#62415b;
+  --lilac:#e5c5ec; --ink:#21071c;
+  --display:'Shrikhand','Anek Latin',Georgia,serif;
+  --body:'Anek Latin',ui-sans-serif,system-ui,sans-serif;
+  --lift:0 1px 1px rgb(8 1 7/.5),0 14px 28px -12px rgb(8 1 7/.8);
+  --lift-s:0 1px 1px rgb(8 1 7/.45),0 8px 16px -9px rgb(8 1 7/.75);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--board);color:var(--fg);font-family:var(--body);font-size:17px;line-height:1.55;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+::selection{background:var(--gold);color:var(--ink)}
+a{color:var(--rani-ink);text-underline-offset:3px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--rani-ink);outline-offset:3px;border-radius:6px}
+*{scrollbar-color:var(--line) transparent;scrollbar-width:thin}
+.disp{font-family:var(--display);font-weight:400;font-synthesis:none;letter-spacing:0}
+.shout{font-family:var(--body);font-weight:800;font-stretch:75%;letter-spacing:.005em}
+.ttl{font-weight:700;font-stretch:92%;letter-spacing:-.005em}
+h1,h2,h3{margin:0;text-wrap:balance;overflow-wrap:anywhere}
+p{margin:0}
+
+/* ---------- document ---------- */
+.wrap{max-width:78rem;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:3.5rem 6rem}
+.prose{max-width:41rem}
+.prose p+p{margin-top:1rem}
+.doc-title{font-family:var(--display);font-size:clamp(3.1rem,12vw,6rem);line-height:.95;margin-top:.5rem}
+.lede{font-size:clamp(1.15rem,2.6vw,1.4rem);line-height:1.45;color:var(--fg);max-width:38rem;margin-top:1.4rem}
+.meta{color:var(--fg-2);font-size:.95rem;margin-top:1rem}
+.toc{display:flex;flex-wrap:wrap;gap:.35rem 1.2rem;margin-top:2rem;padding-top:1.1rem;border-top:1px solid var(--line);font-size:.98rem}
+.toc a{color:var(--fg);text-decoration:none;font-weight:600}
+.toc a:hover{color:var(--rani-ink)}
+.doc{margin-top:6rem;scroll-margin-top:2rem}
+.doc-h{font-family:var(--body);font-weight:800;font-stretch:75%;font-size:clamp(2.1rem,6vw,3.3rem);line-height:.98;color:var(--gold-ink)}
+.doc-h + *{margin-top:1.4rem}
+.sub-h{font-weight:700;font-stretch:92%;font-size:1.35rem;line-height:1.2;margin-top:2.6rem;color:var(--fg)}
+.sub-h + *{margin-top:.7rem}
+.thesis{font-size:clamp(1.2rem,2.8vw,1.55rem);line-height:1.45;max-width:44rem}
+.thesis b{color:var(--rani-ink);font-weight:600}
+.thesis i{font-style:normal;color:var(--fg);box-shadow:inset 0 -2px 0 var(--fg-2)}
+ol.flaws{list-style:none;padding:0;margin:1.6rem 0 0;display:grid;gap:1.4rem;max-width:44rem;counter-reset:f}
+ol.flaws li{display:grid;grid-template-columns:2.2rem 1fr;gap:.2rem .6rem;counter-increment:f}
+ol.flaws li::before{content:counter(f);font-family:var(--body);font-weight:800;font-stretch:75%;font-size:1.6rem;line-height:1.1;color:var(--gold-ink)}
+ol.flaws b{display:block;font-weight:700;font-stretch:92%;font-size:1.1rem}
+ol.flaws span{color:var(--fg-2);grid-column:2}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:2rem 2.5rem;margin-top:2rem;max-width:64rem}
+.rule h3{font-weight:700;font-stretch:92%;font-size:1.2rem;line-height:1.25}
+.rule p{color:var(--fg-2);margin-top:.4rem}
+.swatches{display:flex;flex-wrap:wrap;gap:.6rem 1.4rem;margin-top:1.6rem}
+.sw{display:flex;align-items:center;gap:.55rem;font-size:.95rem;color:var(--fg-2)}
+.sw i{width:1.5rem;height:1.5rem;border-radius:4px;display:block;box-shadow:inset 0 0 0 1px rgb(255 255 255/.12)}
+.sw b{color:var(--fg);font-weight:700}
+table.verbs{border-collapse:collapse;margin-top:1.4rem;min-width:36rem;font-size:.98rem}
+.tablewrap{overflow-x:auto;max-width:100%}
+table.verbs th,table.verbs td,table.games th,table.games td{text-align:left;vertical-align:top;padding:.7rem 1.2rem .7rem 0;border-top:1px solid var(--line)}
+table.verbs th,table.games th{font-weight:700;font-stretch:92%;color:var(--fg-2);font-size:.9rem;border-top:0}
+table.verbs td:first-child{font-weight:700;color:var(--fg);white-space:nowrap}
+table.verbs td{color:var(--fg-2)}
+.new-tag{font-weight:700;color:var(--rani-ink)}
+
+/* IA */
+.ia{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:2.5rem 3rem;margin-top:2rem}
+.ia h3{font-weight:700;font-stretch:92%;font-size:1.25rem}
+.ia h3 small{display:block;font-weight:400;font-stretch:100%;color:var(--fg-2);font-size:.95rem;margin-top:.15rem}
+.tree{list-style:none;margin:1rem 0 0;padding:0}
+.tree li{position:relative;padding:.45rem 0 .45rem 1.3rem;border-left:1px solid var(--line)}
+.tree li::before{content:"";position:absolute;left:0;top:1.15rem;width:.85rem;border-top:1px solid var(--line)}
+.tree b{font-weight:700}
+.tree span{display:block;color:var(--fg-2);font-size:.95rem}
+.tree .gone{color:var(--fg-2);text-decoration:line-through;text-decoration-color:var(--rani-ink)}
+.tree.new b{color:var(--fg)}
+.moves{margin-top:2rem;max-width:44rem;color:var(--fg-2)}
+.moves b{color:var(--fg)}
+.moves p+p{margin-top:.6rem}
+
+/* screens */
+.screens{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),360px));justify-content:center;gap:3.5rem 2.5rem;margin-top:2.6rem}
+.shot{margin:0;min-width:0}
+.shot figcaption{margin-top:1rem;max-width:360px}
+.shot figcaption b{display:block;font-weight:700;font-stretch:92%;font-size:1.1rem}
+.shot figcaption span{display:block;color:var(--fg-2);font-size:.95rem;margin-top:.25rem}
+.seg{display:flex;gap:.4rem;margin-bottom:.8rem;flex-wrap:wrap}
+.seg button{min-height:36px;padding:0 .9rem;border-radius:999px;font-size:.9rem;font-weight:700;font-stretch:92%;box-shadow:inset 0 0 0 1px var(--line);color:var(--fg-2)}
+.seg button[aria-pressed="true"]{background:var(--fg);color:var(--ink);box-shadow:none}
+
+.phone{width:min(360px,100%);height:740px;border-radius:30px;background:var(--board-duo);position:relative;overflow:hidden;isolation:isolate;box-shadow:0 0 0 1px var(--line),0 34px 70px -30px rgb(0 0 0/.9)}
+.scr{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;padding-bottom:30px;font-size:16px;line-height:1.45}
+.scr::-webkit-scrollbar{display:none}
+.scr.col{display:flex;flex-direction:column}
+.scr.col > *{flex-shrink:0}
+.push{margin-top:auto!important;padding-top:18px}
+.scr[hidden]{display:none!important}
+.sb{height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:13.5px;font-weight:700;font-stretch:92%;color:var(--fg)}
+.sb svg{display:block}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 14px 0;min-height:52px}
+.bar .t{flex:1;text-align:center;font-weight:700;font-stretch:92%;font-size:15px;color:var(--fg)}
+.ib{width:44px;height:44px;border-radius:999px;display:grid;place-items:center;box-shadow:inset 0 0 0 1px var(--line);flex:none}
+.ib svg{width:20px;height:20px}
+.ib.ghost{box-shadow:none}
+.pill{min-height:46px;border-radius:999px;padding:0 20px;font-weight:700;font-stretch:92%;font-size:15.5px;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
+.pill svg{width:16px;height:16px}
+.pill.rani{background:var(--rani);color:var(--ink)}
+.pill.line{box-shadow:inset 0 0 0 1.5px var(--line);color:var(--fg)}
+.pill.ink{background:var(--ink);color:var(--paper)}
+.pill.wide{width:100%}
+.pill:disabled{opacity:.45;cursor:default}
+.dot{display:inline-block;width:8px;height:8px;border-radius:99px;background:var(--fg-2);flex:none}
+.dot.live{background:var(--mor-ink)}
+.mark{display:block;width:100%;height:100%}
+
+/* masthead */
+.mast{padding:14px 20px 0;container-type:inline-size}
+@container (max-width: 300px){ .mast .mast-row{grid-template-columns:1fr;gap:12px} }
+.mast-name{font-family:var(--display);font-size:clamp(2.4rem,13vw,3.1rem);line-height:.95;margin:0}
+.mast-sub{font-weight:700;font-stretch:92%;font-size:15px;color:var(--fg-2);margin-top:7px}
+.mast-row{display:grid;grid-template-columns:136px 1fr;gap:16px;margin-top:22px;align-items:start}
+.photos{position:relative;height:136px;display:block}
+.pp{position:absolute;background:var(--paper);padding:4px;box-shadow:var(--lift);margin:0}
+.pp svg{width:100%;height:100%;display:block}
+.pp.them{left:0;top:4px;width:92px;height:118px;transform:rotate(-5deg);z-index:2}
+.pp.you{left:58px;top:14px;width:76px;height:98px;transform:rotate(6deg)}
+.staple{position:absolute;left:60px;top:10px;width:34px;height:12px;z-index:3;transform:rotate(-9deg)}
+.mast-ctx{min-width:0;padding-top:2px}
+.here{display:flex;align-items:flex-start;gap:8px;font-size:15px;font-weight:600;color:var(--fg);line-height:1.35}
+.here .dot{margin-top:.42em}
+.here.away{color:var(--fg-2);font-weight:500}
+.shared{margin-top:8px;font-size:15px;color:var(--fg-2);line-height:1.42}
+.shared b{color:var(--gold-ink);font-weight:600}
+.mast a.prof{display:inline-flex;align-items:center;gap:3px;min-height:44px;font-size:14.5px;font-weight:700;text-decoration:none;color:var(--rani-ink)}
+
+/* your move */
+.note{margin:18px 14px 0;background:var(--paper);color:var(--paper-fg);border-radius:8px;padding:14px 14px 14px;transform:rotate(-.8deg);box-shadow:var(--lift);display:grid;grid-template-columns:54px 1fr;gap:12px}
+.note .nm{width:54px;height:54px;border-radius:4px;overflow:hidden;transform:rotate(3deg)}
+.note p.l{font-weight:600;font-size:16.5px;line-height:1.3}
+.note p.s{font-size:14px;color:var(--paper-fg-2);margin-top:3px}
+.note .acts{grid-column:1/-1;display:flex;gap:8px}
+.note .pill.line{box-shadow:inset 0 0 0 1.5px var(--paper-line);color:var(--paper-fg)}
+.also{list-style:none;margin:12px 20px 0;padding:0}
+.also li{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:50px;border-top:1px solid var(--line);font-size:15px}
+.also li:last-child{border-bottom:1px solid var(--line)}
+.also a{color:var(--rani-ink);font-weight:700;text-decoration:none;white-space:nowrap;min-height:44px;display:inline-flex;align-items:center}
+.also b{font-weight:700}
+
+/* sections in app */
+.sh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:34px 20px 12px}
+.sh h2{font-family:var(--body);font-weight:800;font-stretch:75%;font-size:1.7rem;line-height:1;color:var(--gold-ink)}
+.sh a{font-size:14.5px;font-weight:700;color:var(--rani-ink);text-decoration:none;white-space:nowrap}
+.tonight{margin:0 14px;background:var(--paper);color:var(--paper-fg);border-radius:10px;display:grid;grid-template-columns:104px 1fr;gap:14px;padding:14px;transform:rotate(.6deg);box-shadow:var(--lift)}
+.tonight .tm{width:104px;height:104px;border-radius:4px;overflow:hidden;transform:rotate(-2deg)}
+.tonight h3{font-family:var(--display);font-size:1.4rem;line-height:1.05}
+.tonight p{font-size:14px;color:var(--paper-fg-2);margin-top:5px;line-height:1.35}
+.tonight .pill{margin-top:10px;min-height:42px;padding:0 16px}
+.rail{display:flex;gap:14px;overflow-x:auto;padding:18px 20px 8px;scroll-snap-type:x mandatory;scroll-padding-inline:20px;scrollbar-width:none}
+.rail::-webkit-scrollbar{display:none}
+.pg{flex:0 0 108px;scroll-snap-align:start;text-decoration:none;color:var(--fg)}
+.pg .sheet{width:108px;height:108px;border-radius:6px;overflow:hidden;box-shadow:var(--lift-s);transform:rotate(var(--r,0deg))}
+.pg b{display:block;margin-top:10px;font-weight:700;font-stretch:92%;font-size:14.5px;line-height:1.2}
+.pg span{display:block;font-size:13px;color:var(--fg-2)}
+.pg.all{display:flex;flex-direction:column;justify-content:center;padding-left:6px}
+.pg.all b{color:var(--rani-ink);font-size:15px}
+.hang{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:0 16px}
+.obj{text-decoration:none;color:var(--fg);min-width:0}
+.obj .o{height:92px;position:relative}
+.obj b{display:block;margin-top:9px;font-weight:700;font-stretch:92%;font-size:14.5px;line-height:1.2}
+.obj > span{display:block;font-size:13px;color:var(--fg-2);line-height:1.3}
+.sleeve{position:absolute;left:0;top:8px;width:74px;height:74px;background:#5b1838;border-radius:3px;box-shadow:var(--lift-s);overflow:hidden}
+.sleeve::after{content:"";position:absolute;left:10px;right:10px;bottom:10px;height:3px;background:var(--gold);border-radius:2px}
+.disc{position:absolute;left:34px;top:12px;width:64px;height:64px;border-radius:50%;z-index:1;box-shadow:var(--lift-s),inset 0 0 0 1px #4a1a42;background:radial-gradient(circle,var(--paper) 0 2px,var(--rani) 2.5px 10px,#140411 10.5px 13px,#3a1233 13.5px 14.5px,#140411 15px 19px,#3a1233 19.5px 20.5px,#140411 21px 25px,#3a1233 25.5px 26.5px,#140411 27px 100%)}
+.ticket{position:absolute;left:0;top:14px;width:100%;height:66px;background:var(--paper);color:var(--ink);display:flex;flex-direction:column;justify-content:center;align-items:center;transform:rotate(-3deg);box-shadow:var(--lift-s)}
+.ticket i{font-style:normal;font-weight:800;font-stretch:75%;font-size:19px;line-height:1;white-space:nowrap}
+.ticket small{font-size:12px;font-weight:600;color:var(--paper-fg-2);border-top:1.5px dashed var(--paper-line);margin-top:6px;padding-top:3px;white-space:nowrap}
+.folded{position:absolute;left:4px;top:6px;width:88%;height:80px;background:var(--lilac);transform:rotate(2.5deg);box-shadow:var(--lift-s);clip-path:polygon(0 0,78% 0,100% 24%,100% 100%,0 100%)}
+.folded::after{content:"";position:absolute;right:0;top:0;width:22%;height:24%;background:#cfa9d8}
+.folded p{position:absolute;left:10px;top:12px;right:22px;color:var(--ink);font-family:var(--display);font-size:15px;line-height:1.05}
+.talk{margin:0 20px}
+.bubble{display:inline-block;max-width:84%;background:var(--muted);border-radius:18px 18px 18px 6px;padding:10px 14px;font-size:15.5px;line-height:1.35}
+.talk-meta{font-size:13px;color:var(--fg-2);margin-top:6px}
+.write{margin-top:12px;width:100%;min-height:48px;border-radius:999px;background:var(--paper);color:var(--paper-fg-2);text-align:left;padding:0 18px;font-size:16px;display:flex;align-items:center;justify-content:space-between}
+.write svg{width:18px;height:18px;color:var(--rani-paper)}
+.q{margin-top:22px;border-top:1px solid var(--line);padding-top:16px}
+.q .qt{font-weight:700;font-stretch:92%;font-size:18px;line-height:1.3}
+.q .qs{font-size:14px;color:var(--fg-2);margin-top:6px}
+.q .qs a{font-weight:700;text-decoration:none}
+.kept{display:flex;gap:12px;overflow-x:auto;padding:4px 20px 8px;scrollbar-width:none}
+.kept::-webkit-scrollbar{display:none}
+.stub{--notch:.7rem;--ny:58%;-webkit-mask:radial-gradient(circle var(--notch) at 0 var(--ny),transparent 98%,#000) left/51% 100% no-repeat,radial-gradient(circle var(--notch) at 100% var(--ny),transparent 98%,#000) right/51% 100% no-repeat;mask:radial-gradient(circle var(--notch) at 0 var(--ny),transparent 98%,#000) left/51% 100% no-repeat,radial-gradient(circle var(--notch) at 100% var(--ny),transparent 98%,#000) right/51% 100% no-repeat;color:var(--ink);text-align:center;padding:16px 18px 12px;flex:0 0 168px}
+.stub.gold{background:var(--gold)}
+.stub.paper{background:var(--paper)}
+.stub .st{font-weight:800;font-stretch:75%;font-size:1.55rem;line-height:.95;text-transform:uppercase;display:block}
+.stub .sl{display:block;margin-top:12px;border-top:2px dashed rgb(33 7 28/.3);padding-top:8px;font-size:13.5px;font-weight:600;line-height:1.25}
+.kept .stub,.bigstub .stub{display:block}
+.stubwrap{filter:drop-shadow(0 10px 12px rgb(8 1 7/.55));flex:none}
+.stubwrap:nth-child(1){transform:rotate(-2.5deg)}
+.stubwrap:nth-child(2){transform:rotate(2deg)}
+.stubwrap:nth-child(3){transform:rotate(-1deg)}
+.plain{text-align:center;color:var(--fg-2);font-size:15px;padding:18px 28px 6px;line-height:1.45}
+.plain b{display:block;color:var(--fg);font-weight:700;font-stretch:92%;font-size:16.5px;margin-bottom:2px}
+.foot{text-align:center;font-size:13px;color:var(--fg-2);margin:40px 20px 0}
+
+/* games index */
+.g-title{font-family:var(--display);font-size:2.4rem;line-height:1;margin:6px 20px 0}
+.g-pres{display:flex;gap:8px;align-items:baseline;margin:12px 20px 0;font-size:15px;color:var(--fg-2);line-height:1.4}
+.g-pres .dot{transform:translateY(-1px)}
+.g-pres b{color:var(--fg);font-weight:600}
+.grp{margin:30px 0 0}
+.grp-h{display:flex;justify-content:space-between;align-items:baseline;margin:0 20px 6px}
+.grp-h h2{font-family:var(--body);font-weight:800;font-stretch:75%;font-size:1.45rem;line-height:1.05;color:var(--gold-ink)}
+.grp-h span{font-size:13.5px;color:var(--fg-2)}
+.rows{list-style:none;margin:0;padding:0 20px}
+.row{display:grid;grid-template-columns:58px 1fr auto;gap:14px;align-items:center;min-height:80px;padding:10px 0;border-top:1px solid var(--line);text-decoration:none;color:var(--fg)}
+.rows li:last-child .row{border-bottom:1px solid var(--line)}
+.row .sheet{width:58px;height:58px;border-radius:5px;overflow:hidden;box-shadow:var(--lift-s);transform:rotate(var(--r,0deg))}
+.row b{display:block;font-weight:700;font-stretch:92%;font-size:16.5px;line-height:1.2}
+.row small{display:block;font-size:13.5px;color:var(--fg-2);line-height:1.35;margin-top:2px}
+.row .st{font-size:13px;font-weight:700;text-align:right;white-space:nowrap;color:var(--fg-2)}
+.row .st.turn{color:var(--rani-ink)}
+.row .st.new{color:var(--fg)}
+.row .st.live{color:var(--mor-ink)}
+.row.later{opacity:1}
+.row.later b{color:var(--fg-2)}
+.feat{margin:20px 14px 0;background:var(--paper);color:var(--paper-fg);border-radius:10px;overflow:hidden;box-shadow:var(--lift);transform:rotate(-.5deg)}
+.feat .fm{height:150px;position:relative;overflow:hidden;border-bottom:1px solid var(--paper-line)}
+.feat .fm svg{position:absolute;inset:0;width:100%;height:100%}
+.feat .fb{padding:12px 14px 14px;display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:end}
+.feat h2{font-family:var(--display);font-size:1.55rem;line-height:1.05}
+.feat p{grid-column:1;font-size:14px;color:var(--paper-fg-2);line-height:1.35}
+.feat .pill{grid-column:2;grid-row:1/3}
+.turns{list-style:none;margin:16px 20px 0;padding:0}
+.turns li{display:flex;align-items:center;gap:12px;min-height:56px;border-top:1px solid var(--line);font-size:15px}
+.turns li:last-child{border-bottom:1px solid var(--line)}
+.turns .mini{width:36px;height:36px;border-radius:4px;overflow:hidden;flex:none;transform:rotate(-3deg)}
+.turns span{flex:1;line-height:1.3}
+.turns a{font-weight:700;color:var(--rani-ink);text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+.bowl{margin:34px 20px 0;text-align:center}
+.bowl h2{font-family:var(--display);font-size:1.6rem;line-height:1.1}
+.bowl p{color:var(--fg-2);font-size:14.5px;margin-top:4px}
+.bowl-btn{display:block;margin:14px auto 0;width:220px;height:118px;position:relative}
+.bowl-btn svg{width:100%;height:100%}
+.chit{margin:14px auto 0;width:236px;background:var(--paper);color:var(--ink);border-radius:4px;padding:16px 14px 14px;box-shadow:var(--lift);transform-origin:50% 0;text-align:center}
+.chit[hidden]{display:none}
+.bowl .chit .cn{font-family:var(--display);font-size:1.5rem;line-height:1.05;color:var(--ink);margin:0}
+.bowl .chit .cl{font-size:13.5px;color:var(--paper-fg-2);margin-top:4px}
+.chit .acts{display:flex;gap:8px;justify-content:center;margin-top:12px}
+.chit .pill.line{box-shadow:inset 0 0 0 1.5px var(--paper-line);color:var(--ink)}
+.chit.open{animation:unfold .42s cubic-bezier(.22,1,.36,1) both}
+@keyframes unfold{0%{transform:scaleY(.08) rotate(-4deg);opacity:.2}55%{transform:scaleY(1.04) rotate(1deg);opacity:1}100%{transform:scaleY(1) rotate(-1deg)}}
+
+/* cover */
+.cover-sheet{margin:6px 16px 0;height:196px;background:var(--lilac);border-radius:10px;position:relative;overflow:hidden;box-shadow:var(--lift);transform:rotate(-1deg)}
+.cover-sheet svg{position:absolute;inset:0;width:100%;height:100%}
+.cv-title{font-family:var(--display);font-size:2.55rem;line-height:1;margin:26px 20px 0}
+.cv-lede{font-size:16.5px;color:var(--fg-2);margin:8px 20px 0;line-height:1.4}
+.steps{list-style:none;margin:20px 20px 0;padding:0;display:grid;gap:14px;counter-reset:s}
+.steps li{display:grid;grid-template-columns:26px 1fr;gap:8px;counter-increment:s;font-size:15.5px;line-height:1.4}
+.steps li::before{content:counter(s);font-weight:800;font-stretch:75%;font-size:1.35rem;line-height:1.05;color:var(--gold-ink)}
+.steps b{font-weight:700}
+.facts{margin:18px 20px 0;font-size:14px;color:var(--fg-2)}
+.dock{position:absolute;left:0;right:0;bottom:0;padding:14px 16px 18px;background:var(--board-duo);border-top:1px solid var(--line)}
+.dock p{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--fg-2);margin:0 4px 10px}
+.dock p b{color:var(--fg);font-weight:600}
+.has-dock{padding-bottom:140px}
+
+/* book cricket */
+.score{margin:6px 16px 0;display:grid;grid-template-columns:1fr 1fr;background:var(--paper);color:var(--ink);border-radius:8px;box-shadow:var(--lift-s);overflow:hidden}
+.score div{padding:10px 14px}
+.score div+div{border-left:1.5px dashed var(--paper-line)}
+.score small{display:block;font-size:12.5px;font-weight:700;font-stretch:92%;color:var(--paper-fg-2)}
+.score .n{font-weight:800;font-stretch:75%;font-size:2.1rem;line-height:1}
+.score .you .n{color:var(--rani-paper)}
+.score .n small{display:inline;font-size:13px;font-weight:600;color:var(--paper-fg-2);font-stretch:100%;margin-left:4px}
+.spread{margin:26px auto 0;width:316px;max-width:calc(100% - 28px);height:250px;position:relative;perspective:900px}
+.leaf{position:absolute;top:0;bottom:0;width:50%;background:var(--paper) repeating-linear-gradient(transparent 0 21px,var(--paper-line) 21px 22px);background-position:0 18px;box-shadow:var(--lift-s)}
+.leaf.l{left:0;border-radius:8px 2px 2px 8px;transform:skewY(2deg);transform-origin:right}
+.leaf.r{right:0;border-radius:2px 8px 8px 2px;transform:skewY(-2deg);transform-origin:left}
+.leaf .pn{position:absolute;bottom:10px;font-weight:800;font-stretch:75%;font-size:1.7rem;color:var(--ink);line-height:1}
+.leaf.l .pn{left:14px}
+.leaf.r .pn{right:14px;color:var(--paper-fg-2);font-size:1.2rem}
+.pn .last{position:relative;color:var(--rani-paper)}
+.pn .last::after{content:"";position:absolute;inset:-4px -4px -3px -4px;border:2px solid var(--rani);border-radius:50% 46% 52% 48%;transform:rotate(-8deg)}
+.turnpage{position:absolute;right:0;top:0;bottom:0;width:50%;background:var(--paper-2);border-radius:2px 8px 8px 2px;transform-origin:left center;opacity:0;pointer-events:none;backface-visibility:hidden}
+.turnpage.go{animation:turnpage .32s cubic-bezier(.45,.05,.3,1) both}
+@keyframes turnpage{0%{opacity:1;transform:rotateY(0)}100%{opacity:1;transform:rotateY(-178deg)}}
+.stamp{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%) rotate(-6deg);font-weight:800;font-stretch:75%;font-size:3.4rem;line-height:.9;color:var(--rani);white-space:nowrap;pointer-events:none;opacity:0;text-shadow:0 2px 0 var(--paper)}
+.stamp.on{animation:stamp .3s cubic-bezier(.23,1,.32,1) both}
+.stamp.out{color:var(--ink)}
+@keyframes stamp{from{transform:translate(-50%,-50%) scale(2.2) rotate(-14deg);opacity:0}58%{transform:translate(-50%,-50%) scale(.92) rotate(-5deg);opacity:1}to{transform:translate(-50%,-50%) scale(1) rotate(-6deg);opacity:1}}
+.balls{display:flex;gap:8px;justify-content:center;margin:24px 16px 0;flex-wrap:wrap}
+.ball{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-stretch:75%;font-size:15px;box-shadow:inset 0 0 0 1.5px var(--line);color:var(--fg-2)}
+.ball.r{background:var(--paper);color:var(--rani-paper);box-shadow:none}
+.ball.w{background:var(--fg);color:var(--ink);box-shadow:none}
+.ball.nb{width:30px;height:30px;font-size:12px;align-self:center;background:var(--muted);color:var(--fg);box-shadow:none}
+.bc-line{text-align:center;font-size:14.5px;color:var(--fg-2);margin:14px 20px 0;min-height:42px}
+.bc-line b{color:var(--fg)}
+
+/* stone paper scissors */
+.tally{display:flex;justify-content:center;gap:22px;margin-top:6px;font-weight:800;font-stretch:75%;font-size:1.25rem}
+.tally .y{color:var(--rani-ink)}
+.tally span b{font-size:1.9rem;margin-left:6px}
+.prompt{font-family:var(--display);font-size:2.3rem;text-align:center;margin-top:26px;line-height:1}
+.prompt-s{text-align:center;color:var(--fg-2);font-size:14.5px;margin-top:6px;min-height:21px;display:flex;justify-content:center;align-items:center;gap:7px}
+.throws{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:22px 16px 0}
+.throw{background:var(--paper);color:var(--ink);border-radius:8px;padding:10px 6px 10px;box-shadow:var(--lift-s);position:relative;text-align:center}
+.throw:nth-child(1){transform:rotate(-2deg)}
+.throw:nth-child(2){transform:rotate(1deg)}
+.throw:nth-child(3){transform:rotate(-1deg)}
+.throw svg{width:68px;height:68px;display:block;margin:0 auto}
+.throw b{display:block;font-weight:700;font-stretch:92%;font-size:15px;margin-top:4px}
+.throw .ring{position:absolute;inset:-6px;pointer-events:none;opacity:0}
+.throw[aria-pressed="true"] .ring{opacity:1}
+.throw[aria-pressed="true"] .ring path{animation:ink .22s cubic-bezier(.3,.7,.2,1) both}
+@keyframes ink{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.sps-act{margin:24px 16px 0}
+.reveal{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:22px 16px 0}
+.reveal[hidden]{display:none}
+.rv{background:var(--paper);color:var(--ink);border-radius:8px;padding:12px 8px;text-align:center;box-shadow:var(--lift-s)}
+.rv svg{width:84px;height:84px;display:block;margin:0 auto}
+.rv small{display:block;font-weight:700;font-stretch:92%;font-size:13px;color:var(--paper-fg-2)}
+.rv.me small{color:var(--rani-paper)}
+.rv:first-child{transform:rotate(-2.5deg)}
+.rv:last-child{transform:rotate(2deg)}
+.verdict{text-align:center;margin:18px 20px 0;font-weight:700;font-stretch:92%;font-size:18px;min-height:26px}
+.count{position:absolute;left:0;right:0;top:390px;height:200px;display:grid;place-items:center;pointer-events:none;z-index:5}
+.count span{font-weight:800;font-stretch:75%;font-size:7rem;line-height:1;color:var(--rani);opacity:0}
+.count span.on{animation:stampc .3s cubic-bezier(.23,1,.32,1) both}
+@keyframes stampc{from{transform:scale(2.2) rotate(-10deg);opacity:0}58%{transform:scale(.92) rotate(-3deg);opacity:1}to{transform:scale(1) rotate(-3deg);opacity:1}}
+
+/* dots */
+.board{margin:20px auto 0;width:300px;max-width:calc(100% - 32px);aspect-ratio:1;background:var(--paper);border-radius:6px;box-shadow:var(--lift);transform:rotate(-.6deg);overflow:hidden}
+.board svg{width:100%;height:100%;display:block}
+.turnline{text-align:center;margin:18px 20px 0;font-size:16px;line-height:1.4}
+.turnline b{color:var(--rani-ink)}
+.turnline small{display:flex;justify-content:center;align-items:center;gap:7px;font-size:14px;color:var(--fg-2);margin-top:6px}
+.vs{display:flex;justify-content:space-between;align-items:center;margin:6px 20px 0}
+.vs div{display:flex;align-items:center;gap:9px}
+.vs .av{width:34px;height:34px;border-radius:50%;overflow:hidden;flex:none;box-shadow:0 0 0 2px var(--board-duo),0 0 0 3.5px var(--line)}
+.vs .av svg{width:100%;height:100%;display:block}
+.vs b{font-weight:800;font-stretch:75%;font-size:1.6rem;line-height:1}
+.vs .me b{color:var(--rani-ink)}
+.vs small{display:block;font-size:12.5px;color:var(--fg-2);font-weight:600}
+.vs .them{flex-direction:row-reverse;text-align:right}
+
+/* petals */
+.hint{text-align:center;margin-top:4px;font-size:14.5px;color:var(--fg-2)}
+.hint b{color:var(--fg);font-weight:600}
+.daisy{width:190px;height:190px;margin:4px auto 0;display:block}
+.blanks{display:flex;justify-content:center;gap:10px;margin-top:6px}
+.blanks span{width:34px;text-align:center;font-weight:800;font-stretch:75%;font-size:2rem;line-height:1.1;border-bottom:2.5px solid var(--fg-2);color:var(--rani-ink);height:42px}
+.keys{display:grid;grid-template-columns:repeat(9,1fr);gap:5px;margin:22px 12px 0}
+.key{height:40px;border-radius:5px;background:var(--paper);color:var(--ink);font-weight:700;font-stretch:92%;font-size:15px;display:grid;place-items:center;position:relative}
+.key.hit{color:var(--rani-paper)}
+.key.hit::after{content:"";position:absolute;inset:4px 6px;border:2px solid var(--rani);border-radius:50%}
+.key.miss{color:var(--paper-fg-2);background:var(--paper-2)}
+.key.miss::after{content:"";position:absolute;left:5px;right:5px;top:50%;border-top:2px solid var(--ink);transform:rotate(-24deg)}
+.left{text-align:center;color:var(--fg-2);font-size:14px;margin-top:14px}
+
+/* npat */
+.letter{width:92px;height:92px;margin:10px auto 0;border-radius:50%;background:var(--paper);display:grid;place-items:center;box-shadow:var(--lift);transform:rotate(-6deg)}
+.letter span{font-family:var(--display);font-size:3.2rem;line-height:1;color:var(--rani-paper);margin-top:6px}
+.sheet-t{margin:20px 14px 0;background:var(--paper) repeating-linear-gradient(transparent 0 43px,var(--paper-line) 43px 44px);background-position:0 36px;color:var(--ink);border-radius:8px;box-shadow:var(--lift);overflow:hidden;position:relative}
+.sheet-t::before{content:"";position:absolute;left:84px;top:0;bottom:0;border-left:1.5px solid #eaa0b4}
+.sheet-t table{width:100%;border-collapse:collapse;position:relative;font-size:15px}
+.sheet-t th{font-size:12.5px;font-weight:700;font-stretch:92%;color:var(--paper-fg-2);text-align:left;height:36px;padding:0 10px}
+.sheet-t td{height:44px;padding:0 10px;vertical-align:middle}
+.sheet-t td:first-child{font-weight:700;font-stretch:92%;font-size:13px;color:var(--paper-fg-2);width:84px}
+.sheet-t .y{color:var(--rani-paper);font-weight:600}
+.sheet-t .k{color:var(--ink);font-weight:600}
+.sheet-t tr.same td{background:var(--gold)}
+.sheet-t tr.same .y,.sheet-t tr.same .k{color:var(--ink);font-weight:700}
+.sheet-t tr.same td:first-child{color:var(--ink)}
+.sheet-t .pts{font-size:12px;color:var(--paper-fg-2);font-weight:600;margin-left:4px}
+.sheet-t tr.same .pts{color:var(--ink)}
+.totals{display:flex;justify-content:space-between;margin:16px 22px 0;font-weight:800;font-stretch:75%;font-size:1.3rem}
+.totals .y{color:var(--rani-ink)}
+.totals small{display:block;font-size:12.5px;font-weight:600;font-stretch:100%;color:var(--fg-2)}
+
+/* result */
+.res{display:flex;flex-direction:column;align-items:center;text-align:center;padding:40px 20px 0}
+.res h1{font-family:var(--display);font-size:2.6rem;line-height:1}
+.res .bigstub{margin-top:30px;filter:drop-shadow(0 16px 18px rgb(8 1 7/.6));transform:rotate(-3deg)}
+.res .bigstub .stub{flex:none;width:250px;padding:22px 24px 16px}
+.res .bigstub .st{font-size:2.3rem}
+.res .bigstub .sl{font-size:15px}
+.res .kept-l{margin-top:22px;color:var(--fg-2);font-size:14.5px}
+.res .acts{display:grid;gap:10px;width:100%;margin-top:30px}
+.res a.back{margin-top:14px;font-weight:700;text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+
+/* states */
+.state{position:absolute;inset:84px 0 0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 34px 80px}
+.state[hidden]{display:none}
+.state h2{font-weight:700;font-stretch:92%;font-size:1.35rem;line-height:1.25}
+.state p{color:var(--fg-2);margin-top:8px;font-size:15.5px;line-height:1.45}
+.state .pill{margin-top:22px}
+.state .mini{width:64px;height:64px;border-radius:6px;overflow:hidden;transform:rotate(-4deg);box-shadow:var(--lift-s);margin-bottom:20px}
+.ruling{width:200px;display:grid;gap:14px;margin-bottom:18px}
+.ruling i{display:block;height:2px;background:var(--line);transform-origin:left;animation:rule 1.4s cubic-bezier(.22,1,.36,1) infinite}
+.ruling i:nth-child(2){animation-delay:.12s;width:86%}
+.ruling i:nth-child(3){animation-delay:.24s;width:94%}
+.ruling i:nth-child(4){animation-delay:.36s;width:70%}
+@keyframes rule{0%{transform:scaleX(0);opacity:1}60%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
+
+/* sketches (shotgun alternatives) */
+.alts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15.5rem),1fr));gap:2.5rem 2rem;margin-top:2rem}
+.alt figure{margin:0}
+.mini-ph{width:100%;max-width:250px;height:440px;border-radius:22px;background:var(--board-duo);box-shadow:0 0 0 1px var(--line);overflow:hidden;position:relative;padding:22px 14px}
+.alt h3{font-weight:700;font-stretch:92%;font-size:1.15rem;margin-top:1rem}
+.alt h3 em{font-style:normal;color:var(--gold-ink);margin-right:.4rem}
+.alt p{color:var(--fg-2);font-size:.95rem;margin-top:.3rem}
+.alt p b{color:var(--fg);font-weight:600}
+.verdict-tag{display:inline-block;margin-top:.5rem;font-weight:700;font-size:.9rem}
+.verdict-tag.win{color:var(--rani-ink)}
+
+/* games table */
+table.games{border-collapse:collapse;margin-top:1.6rem;min-width:46rem;font-size:.97rem;width:100%}
+table.games td{color:var(--fg-2)}
+table.games td:nth-child(2){color:var(--fg);font-weight:600}
+table.games tr.grp td{color:var(--gold-ink);font-weight:800;font-stretch:75%;font-size:1.15rem;padding-top:1.5rem;border-top:0}
+.wave{white-space:nowrap}
+.waves{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:2rem 2.5rem;margin-top:2.4rem}
+.waves h3{font-weight:700;font-stretch:92%;font-size:1.2rem}
+.waves h3 span{color:var(--gold-ink)}
+.waves p{color:var(--fg-2);margin-top:.4rem}
+.waves p b{color:var(--fg);font-weight:600}
+.sr{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:2rem 3rem;margin-top:2rem}
+.sr h3{font-weight:700;font-stretch:92%;font-size:1.25rem}
+.sr ul{margin:.8rem 0 0;padding-left:1.1rem;color:var(--fg-2)}
+.sr li+li{margin-top:.7rem}
+.sr li b{color:var(--fg);font-weight:600}
+ol.asks{margin:1.6rem 0 0;padding-left:1.4rem;max-width:44rem}
+ol.asks li{padding-left:.3rem}
+ol.asks li+li{margin-top:1.1rem}
+ol.asks b{font-weight:700;font-stretch:92%;font-size:1.08rem}
+ol.asks span{display:block;color:var(--fg-2)}
+ul.changes{list-style:none;padding:0;margin:1.6rem 0 0;max-width:46rem;display:grid;gap:1rem}
+ul.changes li{padding-left:1.4rem;position:relative}
+ul.changes li::before{content:"";position:absolute;left:0;top:.62em;width:.6rem;height:2px;background:var(--rani-ink)}
+ul.changes b{font-weight:700}
+ul.changes span{color:var(--fg-2)}
+.tools{margin-top:1.6rem;max-width:46rem;color:var(--fg-2)}
+.tools p+p{margin-top:.8rem}
+.tools b{color:var(--fg);font-weight:600}
+.endnote{margin-top:6rem;padding-top:1.4rem;border-top:1px solid var(--line);color:var(--fg-2);font-size:.95rem;max-width:46rem}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+}
+</style>
+
+<!-- ========== drawn marks: each game as it looks mid-play, in two pens ========== -->
+<svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true" focusable="false">
+<defs>
+  <pattern id="pt-ruled" width="64" height="9" patternUnits="userSpaceOnUse"><rect width="64" height="9" fill="#ffefeb"/><path d="M0 8.5H64" stroke="#e6c9c1" stroke-width="1"/></pattern>
+  <pattern id="pt-graph" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#ffefeb"/><path d="M8 0V8M0 8H8" stroke="#eed5cd" stroke-width=".8"/></pattern>
+  <filter id="lift" x="-12%" y="-12%" width="130%" height="130%"><feDropShadow dx="2" dy="4" stdDeviation="3.5" flood-color="#21071c" flood-opacity=".32"/></filter>
+</defs>
+
+<symbol id="mk-tot" viewBox="0 0 64 64">
+  <rect width="64" height="64" fill="#ffefeb"/>
+  <text x="32" y="25" text-anchor="middle" font-family="Anek Latin" font-weight="800" style="font-stretch:75%" font-size="15" fill="#21071c">THIS</text>
+  <text x="32" y="37.5" text-anchor="middle" font-family="Shrikhand" font-size="9" fill="#62415b">or</text>
+  <text x="30" y="53" text-anchor="middle" font-family="Anek Latin" font-weight="800" style="font-stretch:75%" font-size="15" fill="#21071c">THAT</text>
+  <path d="M15 19c3-8 31-9 35-2s-5 11-19 11S11 26 15 19z" fill="none" stroke="#ff197c" stroke-width="1.9" stroke-linecap="round"/>
+  <path d="M46 47l3.5 3.5 7-9" fill="none" stroke="#21071c" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+</symbol>
+
+<symbol id="mk-wyr" viewBox="0 0 64 64">
+  <rect width="64" height="64" fill="#ffefeb"/>
+  <path d="M32 60V40M32 40C32 31 22 27 17 14M32 40C32 31 42 27 47 14" fill="none" stroke="#21071c" stroke-width="2.1" stroke-linecap="round"/>
+  <circle cx="16" cy="10" r="4.5" fill="#ff197c"/>
+  <circle cx="48" cy="10" r="4.2" fill="none" stroke="#21071c" stroke-width="2"/>
+  <g fill="#ff197c"><circle cx="28.6" cy="33.5" r="1.4"/><circle cx="24.6" cy="28.4" r="1.4"/><circle cx="21.4" cy="22.6" r="1.4"/></g>
+</symbol>
+
+<symbol id="mk-guess" viewBox="0 0 64 64">
+  <rect width="64" height="64" fill="#ffefeb"/>
+  <path d="M7 36C15 24 24 20 32 20s17 4 25 16C49 47 40 51 32 51S15 47 7 36z" fill="none" stroke="#21071c" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="32" cy="35.5" r="9" fill="none" stroke="#21071c" stroke-width="1.8"/>
+  <circle cx="32" cy="35.5" r="4" fill="#21071c"/>
+  <circle cx="34.2" cy="33.4" r="1.3" fill="#ffefeb"/>
+  <path d="M43 11l4 4 9-10" fill="none" stroke="#ff197c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+</symbol>
+
+<symbol id="mk-truths" viewBox="0 0 64 64">
+  <rect width="64" height="64" fill="url(#pt-ruled)"/>
+  <path d="M11 0V64" stroke="#eaa0b4" stroke-width="1.2"/>
+  <g fill="none" stroke="#21071c" stroke-width="1.6" stroke-linecap="round">
+    <path d="M17 16c4-2 6 2 10 0s6-2 10 0 6 2 10 0 4-1 7 0"/>
+    <path d="M17 34c4-2 6 2 10 0s6-2 10 0 6 2 9 0"/>
+    <path d="M17 52c4-2 6 2 10 0s6-2 10 0 6 2 10 0 4-1 6 0"/>
+  </g>
+  <path d="M14 34.5L52 32.5" stroke="#ff197c" stroke-width="2.6" stroke-linecap="round"/>
+</symbol>
+
+<symbol id="mk-likely" viewBox="0 0 64 64">
+  <rect width="64" height="64" fill="#ffefeb"/>
+  <g fill="none" stroke="#21071c" stroke-width="1.9" stroke-linecap="round">
+    <circle cx="18" cy="42" r="6.5"/><path d="M7 62c2-8 20-8 22 0"/>
+    <circle cx="46" cy="42" r="6.5"/><path d="M35 62c2-8 20-8 22 0"/>
+    <path d="M58 6c-2 8-5 15-10 23"/><path d="M45.5 24.5l2.4 5.3 5.2-2.8"/>
+  </g>
+  <g fill="none" stroke="#ff197c" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6 7C19 8 34 15 41 30"/><path d="M35.6 28.6l5.5 1.9 1.3-5.7"/>
+  </g>
+</symbol>
+
+<symbol id="mk-never" viewBox="0 0 64 64">
+  <rect width="64" height="64" fill="#e5c5ec"/>
+  <g transform="rotate(-8 32 32)">
+    <rect x="9" y="17" width="46" height="30" rx="2" fill="#ffefeb" filter="url(#lift)"/>
+    <path d="M9 32H55" stroke="#e6c9c1" stroke-width="1" stroke-dasharray="2 2"/>
+    <text x="32" y="30" text-anchor="middle" font-family="Shrikhand" font-size="11.5" fill="#21071c">never</text>
+    <path d="M17 26.5L47 24.5" stroke="#ff197c" stroke-width="2.2" stroke-linecap="round"/>
+    <text x="32" y="43" text-anchor="middle" font-family="Anek Latin" font-weight="800" style="font-stretch:75%" font-size="9" fill="#b60253">I HAVE</text>
+  </g>
+</symbol>
+
+<symbol id="mk-bingo" viewBox="0 0 64 64">
+  <rect width="64" height="64" fill="url(#pt-graph)"/>
+  <rect x="20" y="8" width="12" height="12" fill="#fdb721"/>
+  <rect x="44" y="32" width="12" height="12" fill="#fdb721"/>
+  <rect x="8" y="44" width="12" height="12" fill="#fdb721"/>
+  <g fill="none" stroke="#21071c" stroke-width="1.5"><rect x="8" y="8" width="48" height="48"/><path d="M20 8V56M32 8V56M44 8V56M8 20H56M8 32H56M8 44H56"/></g>
+  <g fill="none" stroke="#ff197c" stroke-width="2" stroke-linecap="round"><path d="M10.5 10.5l7 7M17.5 10.5l-7 7"/><path d="M34.5 22.5l7 7M41.5 22.5l-7 7"/><path d="M22.5 46.5l7 7M29.5 46.5l-7 7"/></g>
+  <g fill="none" stroke="#21071c" stroke-width="1.8"><circle cx="50" cy="14" r="3.6"/><circle cx="26" cy="38" r="3.6"/></g>
+</symbol>
+
+<symbol id="mk-sps" viewBox="0 0 64 64">
+  <rect width="64" height="64" fill="#ffefeb"/>
+  <path d="M5 38c0-6 5-10 10-10s10 3 10 9-4 9-10 9-10-3-10-8z" fill="#21071c"/>
+  <path d="M3.5 37c0-9 7-13.5 13-13.5s12.5 5 11.5 12.5-6.5 12-13.5 11.3S3.5 44 3.5 37z" fill="none" stroke="#ff197c" stroke-width="2" stroke-linecap="round"/>
+  <path d="M30 27h10l5 5v15H30z" fill="#ffefeb" stroke="#21071c" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M40 27v5h5" fill="none" stroke="#21071c" stroke-width="1.6" stroke-linejoin="round"/>
+  <g fill="none" stroke="#21071c" stroke-width="1.8" stroke-linecap="round"><circle cx="51" cy="45" r="3"/><circle cx="58.5" cy="45" r="3"/><path d="M52.6 42.4L59 25M57 42.4L50.4 25"/></g>
+</symbol>
+
+<symbol id="mk-book" viewBox="0 0 64 64">
+  <rect width="64" height="64" fill="#e5c5ec"/>
+  <path d="M32 15C24 10 14 10 5 13V52C14 49 24 49 32 53Z" fill="#ffefeb" stroke="#21071c" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M32 15C40 10 50 10 59 13V52C50 49 40 49 32 53Z" fill="#ffefeb" stroke="#21071c" stroke-width="1.6" stroke-linejoin="round"/>
+  <g stroke="#e6c9c1" stroke-width="1.7" stroke-linecap="round"><path d="M10 21H27M10 26H25M10 31H27M37 21H54M37 26H52M37 31H54M37 36H49"/></g>
+  <text x="9" y="46" font-family="Anek Latin" font-weight="800" style="font-stretch:75%" font-size="10" fill="#21071c">14</text>
+  <text x="19.6" y="46" font-family="Anek Latin" font-weight="800" style="font-stretch:75%" font-size="10" fill="#b60253">6</text>
+  <path d="M17.6 41.5c0-4 6.5-5 7.4-1s-1.8 7.6-4.6 7.2-4-2.3-2.8-6.2" fill="none" stroke="#ff197c" stroke-width="1.6" stroke-linecap="round"/>
+</symbol>
+
+<symbol id="mk-npat" viewBox="0 0 64 64">
+  <rect width="64" height="64" fill="url(#pt-ruled)"/>
+  <g font-family="Anek Latin" font-weight="800" style="font-stretch:75%" font-size="8" fill="#21071c" text-anchor="middle"><text x="11" y="13">N</text><text x="25" y="13">P</text><text x="39" y="13">A</text><text x="53" y="13">T</text></g>
+  <path d="M18 5V60M32 5V60M46 5V60" stroke="#62415b" stroke-width=".8"/>
+  <circle cx="32" cy="38" r="14" fill="#ffefeb" stroke="#ff197c" stroke-width="2.2"/>
+  <text x="32" y="46" text-anchor="middle" font-family="Shrikhand" font-size="19" fill="#b60253">M</text>
+</symbol>
+
+<symbol id="mk-ttt" viewBox="0 0 64 64">
+  <rect width="64" height="64" fill="url(#pt-graph)"/>
+  <g fill="none" stroke="#21071c" stroke-width="2.1" stroke-linecap="round"><path d="M24 8q-1.4 24 .6 48"/><path d="M41 8q1.4 24-.6 48"/><path d="M8 24q24-1.4 48 .6"/><path d="M8 41q24 1.4 48-.6"/></g>
+  <g stroke="#ff197c" stroke-width="2.7" stroke-linecap="round"><path d="M12 12l8 8M20 12l-8 8"/><path d="M28.5 28.5l8.5 8.5M37 28.5l-8.5 8.5"/></g>
+  <g fill="none" stroke="#21071c" stroke-width="2.3" stroke-linecap="round"><circle cx="49" cy="16" r="5"/><path d="M21 48.5a5 5 0 1 1-2.2-4.1"/></g>
+</symbol>
+
+<symbol id="mk-dots" viewBox="0 0 64 64">
+  <rect width="64" height="64" fill="url(#pt-graph)"/>
+  <g fill="none" stroke-linecap="round" stroke-width="2.3">
+    <path stroke="#ff197c" d="M12 12H25M12 12V25M12 25H25M25 12V25M38 12V25"/>
+    <path stroke="#21071c" d="M38 38H51V51H38V38M25 25H38M51 12V25M25 38V51"/>
+  </g>
+  <text x="18.5" y="22" text-anchor="middle" font-family="Anek Latin" font-weight="800" style="font-stretch:75%" font-size="9" fill="#ff197c">S</text>
+  <text x="44.5" y="48" text-anchor="middle" font-family="Anek Latin" font-weight="800" style="font-stretch:75%" font-size="9" fill="#21071c">K</text>
+  <g fill="#21071c"><circle cx="12" cy="12" r="1.9"/><circle cx="25" cy="12" r="1.9"/><circle cx="38" cy="12" r="1.9"/><circle cx="51" cy="12" r="1.9"/><circle cx="12" cy="25" r="1.9"/><circle cx="25" cy="25" r="1.9"/><circle cx="38" cy="25" r="1.9"/><circle cx="51" cy="25" r="1.9"/><circle cx="12" cy="38" r="1.9"/><circle cx="25" cy="38" r="1.9"/><circle cx="38" cy="38" r="1.9"/><circle cx="51" cy="38" r="1.9"/><circle cx="12" cy="51" r="1.9"/><circle cx="25" cy="51" r="1.9"/><circle cx="38" cy="51" r="1.9"/><circle cx="51" cy="51" r="1.9"/></g>
+</symbol>
+
+<symbol id="mk-four" viewBox="0 0 64 64">
+  <rect width="64" height="64" fill="#ffefeb"/>
+  <g fill="none" stroke="#21071c" stroke-width="1.3"><circle cx="12" cy="27" r="4.3"/><circle cx="22" cy="27" r="4.3"/><circle cx="32" cy="27" r="4.3"/><circle cx="42" cy="27" r="4.3"/><circle cx="52" cy="27" r="4.3"/><circle cx="12" cy="37" r="4.3"/><circle cx="22" cy="37" r="4.3"/><circle cx="32" cy="37" r="4.3"/><circle cx="42" cy="37" r="4.3"/><circle cx="52" cy="37" r="4.3"/><circle cx="12" cy="47" r="4.3"/><circle cx="22" cy="47" r="4.3"/><circle cx="32" cy="47" r="4.3"/><circle cx="42" cy="47" r="4.3"/><circle cx="52" cy="47" r="4.3"/><circle cx="12" cy="57" r="4.3"/><circle cx="22" cy="57" r="4.3"/><circle cx="32" cy="57" r="4.3"/><circle cx="42" cy="57" r="4.3"/><circle cx="52" cy="57" r="4.3"/></g>
+  <g fill="#ff197c"><circle cx="12" cy="57" r="4.3"/><circle cx="32" cy="57" r="4.3"/><circle cx="22" cy="47" r="4.3"/><circle cx="32" cy="37" r="4.3"/></g>
+  <g fill="#21071c"><circle cx="22" cy="57" r="4.3"/><circle cx="42" cy="57" r="4.3"/><circle cx="32" cy="47" r="4.3"/><circle cx="52" cy="57" r="4.3"/></g>
+  <circle cx="42" cy="12" r="4.3" fill="#ff197c"/>
+  <path d="M38.5 2.5v3M42 1.5v3M45.5 2.5v3" stroke="#ff197c" stroke-width="1.3" stroke-linecap="round"/>
+</symbol>
+
+<symbol id="mk-petals" viewBox="0 0 64 64">
+  <rect width="64" height="64" fill="#ffefeb"/>
+  <path d="M32 31C30.5 41 33 50 31 63" fill="none" stroke="#21071c" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M31.6 50c5-5 10-4 12.5-2-4 4-8.5 4.4-12.5 2z" fill="none" stroke="#21071c" stroke-width="1.5" stroke-linejoin="round"/>
+  <g fill="#ffefeb" stroke="#21071c" stroke-width="1.5">
+    <ellipse cx="32" cy="11" rx="4.4" ry="8" transform="rotate(0 32 21)"/>
+    <ellipse cx="32" cy="11" rx="4.4" ry="8" transform="rotate(51.4 32 21)"/>
+    <ellipse cx="32" cy="11" rx="4.4" ry="8" transform="rotate(102.8 32 21)"/>
+    <ellipse cx="32" cy="11" rx="4.4" ry="8" transform="rotate(205.6 32 21)"/>
+    <ellipse cx="32" cy="11" rx="4.4" ry="8" transform="rotate(257 32 21)"/>
+  </g>
+  <circle cx="32" cy="21" r="5.2" fill="#fdb721" stroke="#21071c" stroke-width="1.5"/>
+  <ellipse cx="12" cy="55" rx="3.4" ry="7" transform="rotate(70 12 55)" fill="#ffefeb" stroke="#ff197c" stroke-width="1.6"/>
+  <ellipse cx="51" cy="57" rx="3.4" ry="7" transform="rotate(-58 51 57)" fill="#ffefeb" stroke="#ff197c" stroke-width="1.6"/>
+</symbol>
+
+<symbol id="mk-sketch" viewBox="0 0 64 64">
+  <rect width="64" height="64" fill="#ffefeb"/>
+  <path d="M19 26L41 26L37.5 56L22.5 56Z" fill="none" stroke="#21071c" stroke-width="1.9" stroke-linejoin="round"/>
+  <path d="M20.2 34.5H39.8" stroke="#21071c" stroke-width="1.4"/>
+  <g stroke="#21071c" stroke-width=".9" stroke-linecap="round" opacity=".55"><path d="M22.5 39H38M23 43.5H37.5M23.5 48H37M24 52.5H36.5"/></g>
+  <path d="M25.5 26.5L26.6 55.5M34.5 26.5L33.4 55.5" stroke="#21071c" stroke-width=".9"/>
+  <path d="M26 21c-3-3 3-6 0-9.5M33 21c-3-3 3-6 0-9.5" fill="none" stroke="#21071c" stroke-width="1.5" stroke-linecap="round"/>
+  <text x="49" y="18" text-anchor="middle" font-family="Shrikhand" font-size="10" fill="#ff197c" transform="rotate(-8 49 18)">chai?</text>
+</symbol>
+
+<symbol id="mk-carrom" viewBox="0 0 64 64">
+  <rect width="64" height="64" fill="#fdb721"/>
+  <rect x="5" y="5" width="54" height="54" fill="none" stroke="#21071c" stroke-width="3"/>
+  <g fill="#21071c"><circle cx="10.5" cy="10.5" r="3.6"/><circle cx="53.5" cy="10.5" r="3.6"/><circle cx="10.5" cy="53.5" r="3.6"/><circle cx="53.5" cy="53.5" r="3.6"/></g>
+  <path d="M17 49H47M17 15H47M15 17V47M49 17V47" stroke="#21071c" stroke-width="1"/>
+  <circle cx="32" cy="32" r="8.5" fill="none" stroke="#21071c" stroke-width="1.1"/>
+  <g fill="#21071c"><circle cx="26.5" cy="32" r="2.4"/><circle cx="32" cy="37.5" r="2.4"/><circle cx="36" cy="27.5" r="2.4"/></g>
+  <g fill="#ffefeb" stroke="#21071c" stroke-width=".6"><circle cx="37.5" cy="32" r="2.4"/><circle cx="32" cy="26.5" r="2.4"/><circle cx="28" cy="36.5" r="2.4"/></g>
+  <circle cx="32" cy="32" r="2.5" fill="#ff197c"/>
+  <circle cx="24" cy="49" r="3.6" fill="#ffefeb" stroke="#21071c" stroke-width="1"/>
+  <path d="M25.5 45.5L29.5 40" stroke="#ff197c" stroke-width="1.4" stroke-linecap="round" stroke-dasharray="1.5 2"/>
+</symbol>
+
+<symbol id="mk-pen" viewBox="0 0 64 64">
+  <rect width="64" height="64" fill="#e5c5ec"/>
+  <path d="M0 52H64" stroke="#21071c" stroke-width="1.4"/>
+  <rect y="52" width="64" height="12" fill="#cfa9d8"/>
+  <g transform="translate(0 -5) rotate(-16 26 34)"><rect x="5" y="31" width="38" height="6.4" rx="3.2" fill="#ff197c"/><path d="M43 31.2L51 34.2L43 37.2Z" fill="#21071c"/><rect x="9" y="31" width="8" height="6.4" fill="#b60253"/></g>
+  <g transform="rotate(18 38 30)"><rect x="22" y="27" width="36" height="6" rx="3" fill="#21071c"/><path d="M22 27.2L14 30L22 32.8Z" fill="#21071c"/><path d="M48 25.5v-3h4" fill="none" stroke="#21071c" stroke-width="1.4"/></g>
+  <g stroke="#21071c" stroke-width="1.3" stroke-linecap="round"><path d="M30 18l-2-5M35 17l1-5M40 19l3-4"/></g>
+</symbol>
+
+<!-- big cover drawing: book cricket -->
+<symbol id="cv-book" viewBox="0 0 330 226">
+  <rect width="330" height="226" fill="#e5c5ec"/>
+  <path d="M0 196H330" stroke="#cfa9d8" stroke-width="44"/>
+  <g filter="url(#lift)">
+    <path d="M165 40C130 22 80 20 30 32V190C80 178 130 180 165 198Z" fill="#ffefeb" stroke="#21071c" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M165 40C200 22 250 20 300 32V190C250 178 200 180 165 198Z" fill="#ffefeb" stroke="#21071c" stroke-width="2.2" stroke-linejoin="round"/>
+  </g>
+  <g stroke="#e6c9c1" stroke-width="2.4" stroke-linecap="round"><path d="M50 62H145M50 78H138M50 94H146M50 110H130M50 126H142M185 62H280M185 78H272M185 94H281M185 110H265M185 126H276M185 142H250"/></g>
+  <text x="48" y="172" font-family="Anek Latin" font-weight="800" style="font-stretch:75%" font-size="34" fill="#21071c">14</text>
+  <text x="83" y="172" font-family="Anek Latin" font-weight="800" style="font-stretch:75%" font-size="34" fill="#b60253">6</text>
+  <path class="draw" pathLength="1" d="M78 152c2-12 22-14 25-2s-5 24-15 23-14-8-9-21" fill="none" stroke="#ff197c" stroke-width="3" stroke-linecap="round"/>
+  <text x="262" y="172" font-family="Anek Latin" font-weight="700" style="font-stretch:75%" font-size="22" fill="#62415b">147</text>
+  <g transform="translate(228 118) rotate(32)"><rect x="-6" y="-46" width="12" height="40" rx="3" fill="#80510a"/><rect x="-9" y="-8" width="18" height="62" rx="5" fill="#fdb721" stroke="#21071c" stroke-width="2"/></g>
+  <circle cx="276" cy="60" r="9" fill="#ff197c" stroke="#21071c" stroke-width="2"/>
+  <path d="M269 55q7 5 14 0M269 65q7-5 14 0" fill="none" stroke="#ffefeb" stroke-width="1.4"/>
+</symbol>
+
+<!-- big dots & boxes board -->
+<symbol id="bd-dots" viewBox="0 0 300 300">
+  <rect width="300" height="300" fill="url(#pt-graph)"/>
+  <g fill="none" stroke-linecap="round" stroke-width="5">
+    <path stroke="#ff197c" d="M42 42H96V96H42Z M96 42H150 M150 42V96 M96 96H150 M42 150V204 M42 204H96 M96 150V204 M42 150H96 M204 96V150"/>
+    <path stroke="#21071c" d="M204 204H258V258H204Z M150 204H204 M150 258H204 M150 204V258 M258 42V96 M204 42H258 M150 150H204 M96 258H150"/>
+  </g>
+  <path d="M204 42V96" stroke="#ff197c" stroke-width="3" stroke-dasharray="6 8" stroke-linecap="round" opacity=".6"/>
+  <g font-family="Anek Latin" font-weight="800" style="font-stretch:75%" font-size="30" text-anchor="middle">
+    <text x="69" y="80" fill="#ff197c">S</text><text x="123" y="80" fill="#ff197c">S</text><text x="69" y="188" fill="#ff197c">S</text>
+    <text x="231" y="242" fill="#21071c">K</text><text x="177" y="242" fill="#21071c">K</text>
+  </g>
+  <g fill="#21071c">
+    <circle cx="42" cy="42" r="5"/><circle cx="96" cy="42" r="5"/><circle cx="150" cy="42" r="5"/><circle cx="204" cy="42" r="5"/><circle cx="258" cy="42" r="5"/>
+    <circle cx="42" cy="96" r="5"/><circle cx="96" cy="96" r="5"/><circle cx="150" cy="96" r="5"/><circle cx="204" cy="96" r="5"/><circle cx="258" cy="96" r="5"/>
+    <circle cx="42" cy="150" r="5"/><circle cx="96" cy="150" r="5"/><circle cx="150" cy="150" r="5"/><circle cx="204" cy="150" r="5"/><circle cx="258" cy="150" r="5"/>
+    <circle cx="42" cy="204" r="5"/><circle cx="96" cy="204" r="5"/><circle cx="150" cy="204" r="5"/><circle cx="204" cy="204" r="5"/><circle cx="258" cy="204" r="5"/>
+    <circle cx="42" cy="258" r="5"/><circle cx="96" cy="258" r="5"/><circle cx="150" cy="258" r="5"/><circle cx="204" cy="258" r="5"/><circle cx="258" cy="258" r="5"/>
+  </g>
+</symbol>
+
+<!-- throws, big -->
+<symbol id="th-stone" viewBox="0 0 80 80"><path d="M14 46c0-12 10-20 22-21s28 6 29 18-8 20-24 20-27-5-27-17z" fill="#21071c"/><path d="M28 36c4-3 9-4 13-3" fill="none" stroke="#62415b" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="th-paper" viewBox="0 0 80 80"><path d="M20 14h28l12 12v40H20z" fill="#ffefeb" stroke="#21071c" stroke-width="2.6" stroke-linejoin="round"/><path d="M48 14v12h12" fill="none" stroke="#21071c" stroke-width="2.4" stroke-linejoin="round"/><g stroke="#e6c9c1" stroke-width="2" stroke-linecap="round"><path d="M27 36h26M27 44h24M27 52h26"/></g></symbol>
+<symbol id="th-scissors" viewBox="0 0 80 80"><g fill="none" stroke="#21071c" stroke-width="3" stroke-linecap="round"><circle cx="27" cy="58" r="8"/><circle cx="53" cy="58" r="8"/><path d="M32 51.5L58 12M48 51.5L22 12"/></g><circle cx="40" cy="38" r="2.6" fill="#21071c"/></symbol>
+
+<!-- daisy, big -->
+<symbol id="dz" viewBox="0 0 190 190">
+  <path d="M95 92C91 120 98 148 93 190" fill="none" stroke="#fff1f0" stroke-width="3" stroke-linecap="round"/>
+  <path d="M94 146c14-14 28-12 36-6-12 12-24 12-36 6z" fill="none" stroke="#fff1f0" stroke-width="2.6" stroke-linejoin="round"/>
+  <g fill="#ffefeb" stroke="#21071c" stroke-width="2.6">
+    <ellipse cx="95" cy="38" rx="13" ry="25" transform="rotate(0 95 64)"/>
+    <ellipse cx="95" cy="38" rx="13" ry="25" transform="rotate(51.4 95 64)"/>
+    <ellipse cx="95" cy="38" rx="13" ry="25" transform="rotate(102.8 95 64)"/>
+    <ellipse cx="95" cy="38" rx="13" ry="25" transform="rotate(205.6 95 64)"/>
+    <ellipse cx="95" cy="38" rx="13" ry="25" transform="rotate(257 95 64)"/>
+  </g>
+  <circle cx="95" cy="64" r="15" fill="#fdb721" stroke="#21071c" stroke-width="2.6"/>
+  <ellipse cx="34" cy="168" rx="10" ry="21" transform="rotate(72 34 168)" fill="#ffefeb" stroke="#ff197c" stroke-width="2.6"/>
+  <ellipse cx="156" cy="172" rx="10" ry="21" transform="rotate(-56 156 172)" fill="#ffefeb" stroke="#ff197c" stroke-width="2.6"/>
+</symbol>
+
+<!-- sample people: cut paper, drawn, never photos -->
+<symbol id="pp-kavya" viewBox="0 0 300 400">
+  <rect width="300" height="400" fill="#ff197c"/><circle cx="150" cy="178" r="136" fill="#fdb721"/>
+  <g filter="url(#lift)"><path fill="#21071c" d="M196 70 C146 46 84 78 76 150 C70 204 92 240 74 290 C62 326 40 346 30 400 L190 400 C176 360 182 310 170 262 C158 214 150 170 196 70 Z"/></g>
+  <g filter="url(#lift)"><path fill="#c97f54" d="M150 226 C150 262 148 296 128 340 L236 344 C208 300 198 274 200 252 Z"/><path fill="#d99265" d="M196 92 C210 104 216 122 214 138 C213 143 212 147 214 151 C219 162 228 174 235 184 C238 189 235 195 227 196 C222 196 219 198 219 202 C222 206 225 208 224 212 C220 213 217 214 216 215 C220 218 221 222 218 226 C214 229 213 232 214 237 C216 247 209 257 196 259 C180 261 162 252 150 244 C128 226 118 190 122 150 C126 112 164 74 196 92 Z"/></g>
+  <g filter="url(#lift)"><path fill="#21071c" d="M212 112 C196 96 176 92 158 100 C142 108 136 130 142 152 C148 176 144 196 128 214 C104 196 96 160 104 124 C114 80 176 58 212 112 Z"/></g>
+  <g filter="url(#lift)"><path fill="#fff1ec" d="M44 400 C50 362 84 336 132 316 C158 332 198 340 230 324 C268 338 296 366 304 400 Z"/></g>
+  <path d="M207 139 q10 -4 18 2" fill="none" stroke="#21071c" stroke-width="4" stroke-linecap="round"/>
+  <path d="M211 151 q6 3 13 1" fill="none" stroke="#21071c" stroke-width="3.2" stroke-linecap="round"/>
+  <circle cx="146" cy="214" r="11" fill="none" stroke="#fdb721" stroke-width="4.5"/>
+</symbol>
+<symbol id="pp-shashank" viewBox="0 0 300 400">
+  <rect width="300" height="400" fill="#fdb721"/><rect y="250" width="300" height="150" fill="#ff197c"/>
+  <g filter="url(#lift)"><path fill="#a9663f" d="M150 226 C150 262 150 296 124 344 L244 346 C212 302 200 276 202 256 Z"/><path fill="#bb7a4e" d="M198 90 C213 100 220 120 218 136 C217 142 215 146 218 151 C224 162 232 172 239 183 C242 189 238 195 229 195 C224 195 221 197 222 201 C226 205 227 208 226 212 C223 213 220 214 219 215 C223 218 224 223 220 227 C216 230 216 234 217 240 C219 252 212 263 197 266 C178 268 160 258 150 248 C126 228 116 190 120 150 C124 110 166 72 198 90 Z"/></g>
+  <g filter="url(#lift)"><path fill="#21071c" d="M226 124 C232 96 214 62 170 58 C118 54 88 96 96 150 C100 180 112 204 130 220 C136 196 136 176 150 164 C150 148 158 136 172 134 C188 126 210 132 226 124 Z"/></g>
+  <g filter="url(#lift)"><path fill="#21071c" d="M44 400 C50 362 84 336 132 316 C158 332 198 340 230 324 C268 338 296 366 304 400 Z"/><path fill="#fff1ec" d="M146 324 C168 336 198 340 224 330 L204 362 Z"/></g>
+  <circle cx="204" cy="156" r="19" fill="#fff1ec" fill-opacity="0.28" stroke="#21071c" stroke-width="4.5"/>
+  <path d="M185 152 L150 146" stroke="#21071c" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M214 138 q9 -3 15 2" fill="none" stroke="#21071c" stroke-width="4.5" stroke-linecap="round"/>
+</symbol>
+
+<!-- one staple through both photos: the two of you, joined, the way a form joins a photo to its page -->
+<symbol id="staple" viewBox="0 0 34 12"><path d="M4 7.6H30" stroke="#21071c" stroke-opacity=".45" stroke-width="4.4" stroke-linecap="round"/><path d="M4 5.6H30" stroke="#ddd0d8" stroke-width="3" stroke-linecap="round"/><path d="M6 4.9H27" stroke="#ffffff" stroke-opacity=".7" stroke-width=".9" stroke-linecap="round"/></symbol>
+
+<!-- icons: one stroke family, drawn here -->
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></g></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12l16-7-6 16-2.5-6.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+<symbol id="i-redo" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-sig" viewBox="0 0 40 12"><g fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y=".5" width="3" height="11.5" rx="1"/></g><rect x="22.5" y="1" width="15" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="24.5" y="3" width="8" height="6" rx="1" fill="currentColor"/><rect x="38.4" y="4" width="1.4" height="4" rx=".6" fill="currentColor"/></symbol>
+</svg>
+
+<div class="wrap">
+
+<header>
+  <h1 class="doc-title">The Last Page</h1>
+  <p class="lede">A redesign of the Duo and its games for Campus Crush. This is the direction for you to approve, change or reject. Nothing in the app has been touched.</p>
+  <p class="meta">20 Nov 2026 · every person on this page is a drawn sample, never a real student · the screens are live: tap the book, the throws and the chit bowl</p>
+  <nav class="toc" aria-label="Sections">
+    <a href="#today">What's there now</a><a href="#direction">Direction</a><a href="#structure">Structure</a><a href="#screens">Screens</a><a href="#games">The games</a><a href="#alternatives">Other layouts</a><a href="#changes">What changes</a><a href="#decide">Your call</a>
+  </nav>
+</header>
+
+<section class="doc" id="thesis" aria-label="Thesis">
+  <p class="thesis">Every student here knows the last page of a notebook. It's where you and your benchmate play tic-tac-toe in a free period, keep score in book cricket and write notes you'd never put on page one. A Duo should be that page for two people who just matched: private, a little messy, and full of things you <i>actually did together</i>. It stays on the same after-dark noticeboard as the rest of Campus Crush. Inside it, everything happens on paper, in two pens. <b>Yours is rani.</b> Theirs is ink.</p>
+</section>
+
+<section class="doc" id="today">
+  <h2 class="doc-h">What's there now</h2>
+  <div class="prose">
+    <p>A Duo opens when two people match. Today it's a home page, seven rooms, the conversation and the moments you've kept. The server owns all of it: each answer is sealed until both are in, then a 3·2·1 stamp reveals them together. There are ten activities, and every one works the same way: choose, lock in, reveal. That ritual is good and it stays. The trouble is everything around it.</p>
+  </div>
+  <ol class="flaws">
+    <li><b>Everything is the same card.</b><span>The continue card, the featured card, the room cards and the conversation card are all rounded boxes with an icon in a tinted tile and a small uppercase label over the heading. Nothing leads, so the eye has nowhere to land. Those labels and tinted pills are things DESIGN.md already rules out.</span></li>
+    <li><b>Three next steps fight for the first two screens.</b><span>"Continue your Duo: Questions", the This or That card and the Questions Room card all ask for the next tap, and two of them go to the same place.</span></li>
+    <li><b>Rooms hide the games.</b><span>"Games Room: Play together" doesn't say which games are inside. Four of the seven rooms hold a single activity, so the room is a tap that adds nothing, and "more rooms open up as you go" hides the rest with no hint of what's coming.</span></li>
+    <li><b>All the games are one game.</b><span>This or That, Would You Rather, Guess Me and Two Truths are all pick-then-reveal. There's plenty to answer and nothing to play.</span></li>
+    <li><b>What you share reads as a tag cloud, and repeats itself.</b><span>"Coffee &amp; conversation" and "Café &amp; conversations" sit side by side as two pink pills.</span></li>
+    <li><b>The page doesn't know who's here.</b><span>When the other person is online, the Duo looks exactly as it does when they've been gone a week. Presence is a grey line under the photos.</span></li>
+    <li><b>The empty moments state is a dashed, tinted box,</b><span>the look you've asked to have removed twice before.</span></li>
+  </ol>
+</section>
+
+<section class="doc" id="direction">
+  <h2 class="doc-h">Direction: The Last Page</h2>
+  <div class="prose"><p>You chose the anchor: <b style="color:var(--fg)">someone should leave their first Duo feeling "we did something together."</b> Every rule below serves that.</p></div>
+  <div class="rules">
+    <div class="rule"><h3>The Duo is a page two people share</h3><p>The app is the public noticeboard. The Duo is the private page pinned to it. Same board, same paper, same two typefaces. What changes inside a Duo is that you write on things.</p></div>
+    <div class="rule"><h3>Two pens</h3><p>Everything you do is drawn in rani, everything they do in ink. A tic-tac-toe grid, a scorecard, a dots and boxes board all show at a glance whose move was whose. It's the existing rule (rani is you) carried into play. Shape always backs up colour: X and O, initials in boxes, names on scores.</p></div>
+    <div class="rule"><h3>Marigold keeps, mor is live</h3><p>A finished game leaves a marigold stub in Kept. A mor dot means they're here right now, and a Duo with both of you in it puts the live games first.</p></div>
+    <div class="rule"><h3>The drawing is the thumbnail</h3><p>Each game is drawn as it looks mid-play, on the paper it's played on: graph paper for dots and boxes, a numbered page for book cricket, a folded chit for never have I ever. No renders, no stock art, nothing that looks generated, and no two games share a template.</p></div>
+    <div class="rule"><h3>Paper verbs</h3><p>Three new ones, budgeted by how often they're seen. <b style="color:var(--fg)">Ink</b>: a move draws itself in 160&nbsp;ms. <b style="color:var(--fg)">Flip</b>: a page turns in book cricket. <b style="color:var(--fg)">Unfold</b>: a chit opens when you can't decide. Stamp stays the 3·2·1. Tear stays the match's alone.</p></div>
+    <div class="rule"><h3>Games from this campus</h3><p>Book cricket, stone paper scissors, name place animal thing, carrom. Games this audience played on a bench long before any app, so the Duo feels like their college, not a copy of somebody else's catalogue.</p></div>
+  </div>
+  <div class="swatches" aria-label="Colour jobs">
+    <span class="sw"><i style="background:#ff197c"></i><b>Rani</b> you, your moves, the main action</span>
+    <span class="sw"><i style="background:#21071c;box-shadow:inset 0 0 0 1px #6a4a62"></i><b>Ink</b> their moves, words on paper</span>
+    <span class="sw"><i style="background:#fdb721"></i><b>Marigold</b> shared and kept: stubs, section heads</span>
+    <span class="sw"><i style="background:#00b5c2"></i><b>Mor</b> here now, live</span>
+    <span class="sw"><i style="background:#ffefeb"></i><b>Blush paper</b> anything written or played on</span>
+    <span class="sw"><i style="background:#e5c5ec"></i><b>Lilac</b> the desk under the paper</span>
+  </div>
+  <div class="tablewrap">
+  <table class="verbs">
+    <thead><tr><th>Motion</th><th>Where</th><th>How</th><th>Budget</th></tr></thead>
+    <tbody>
+      <tr><td>Ink <span class="new-tag">new</span></td><td>Every move: an X, a line, a circled throw</td><td>The stroke draws itself along its own path (stroke-dashoffset)</td><td>160 ms. Dozens a game, so nearly invisible</td></tr>
+      <tr><td>Flip <span class="new-tag">new</span></td><td>Book cricket, opening the book</td><td>The right page turns on the spine (rotateY), the number lands, then the stamp</td><td>320 ms. Twelve a game, so it can't drag</td></tr>
+      <tr><td>Unfold <span class="new-tag">new</span></td><td>Pick a chit</td><td>The chit opens from its fold (scaleY), settles a little crooked</td><td>420 ms. Rare, allowed some delight</td></tr>
+      <tr><td>Lift</td><td>Opening a game from the list</td><td>The drawing grows from its row into the cover page; back reverses it</td><td>280 ms spring, interruptible</td></tr>
+      <tr><td>Stamp</td><td>3·2·1, SIX, OUT, results</td><td>Unchanged: arrives at 2.2×, slams past flat, sits crooked</td><td>300 ms per stamp</td></tr>
+      <tr><td>Tear</td><td>The match only</td><td>Unchanged. Results use a still stub, so the tear stays special</td><td>500 ms</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="meta">Everything moves by transform, opacity or stroke only, and every motion has a reduced-motion path: with motion off, the result just appears.</p>
+</section>
+
+<section class="doc" id="structure">
+  <h2 class="doc-h">Structure</h2>
+  <div class="ia">
+    <div>
+      <h3>Today<small>Rooms first, then what's inside them</small></h3>
+      <ul class="tree">
+        <li><b>Duo home</b><span>Continue card · featured card · room grid (3 of 7) · "Invite to something" · conversation card · moments box · Back to Discover</span></li>
+        <li><b>Rooms</b><span>Music · Movie (locked) · Games (4) · Questions (1) · First Hangout (locked) · Campus (locked, 2) · Moments</span></li>
+        <li><b>Activity</b><span>Opened from inside its room</span></li>
+      </ul>
+    </div>
+    <div>
+      <h3>Proposed<small>What to do next first, then everything there is</small></h3>
+      <ul class="tree new">
+        <li><b>Duo home</b><span>You two · Your move (only when something is waiting) · Play · Hang out · Talk · Kept</span></li>
+        <li><b>Games</b><span>Takes over the Games Room's route. Your turns · tonight's pick · Get to know each other · Just play · Desk games · Pick a chit</span></li>
+        <li><b>Each game</b><span>Cover → play → waiting, or 3·2·1 → result stub → rematch</span></li>
+        <li><b>Hang out</b><span>Music, Movie and Plan a hangout, open from day one</span></li>
+        <li><b>Chat and Moments</b><span>Same screens and routes as today</span></li>
+      </ul>
+    </div>
+  </div>
+  <div class="moves">
+    <p><b>What moves where.</b> Questions and Campus Memories become Talk (they're conversation prompts). Campus Bingo becomes a game. The Campus room and the Questions room fold away. "Invite them to something" moves onto each game's cover, where it means something. "Back to Discover" goes, because the back arrow already does it.</p>
+    <p><b>What doesn't move.</b> Every route in <code>app/routes.ts</code>, the server's runs, sealed answers, invitations, presence and moments, and the 3·2·1 ritual. The home and Games screens read the same Duo they read today.</p>
+  </div>
+</section>
+
+<section class="doc" id="screens">
+  <h2 class="doc-h">Screens</h2>
+  <div class="prose"><p>Ten screens at phone size. They scroll inside their frames, and three are playable: open the book, throw stone paper scissors, pick a chit. In the prototype Kavya's side is simulated. In the app the server seals both sides, as it does today.</p></div>
+
+  <div class="screens">
+
+  <!-- 1. DUO HOME -->
+  <figure class="shot">
+    <div class="seg" role="group" aria-label="Duo home state">
+      <button type="button" aria-pressed="true" data-home="busy">A Duo that's going</button>
+      <button type="button" aria-pressed="false" data-home="new">Matched an hour ago</button>
+    </div>
+    <div class="phone">
+      <div class="scr" id="home-busy">
+        <div class="sb"><span>23:42</span><svg width="40" height="12"><use href="#i-sig"/></svg></div>
+        <div class="bar"><span class="ib" aria-label="Back to Matches"><svg><use href="#i-back"/></svg></span><span class="ib ghost" aria-label="Duo settings"><svg><use href="#i-more"/></svg></span></div>
+        <div class="mast">
+          <h1 class="mast-name">Kavya</h1>
+          <p class="mast-sub">and you, since 19 Nov</p>
+          <div class="mast-row">
+            <a class="photos" href="#screens" aria-label="View Kavya's profile">
+              <figure class="pp them"><svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice"><use href="#pp-kavya"/></svg></figure>
+              <figure class="pp you"><svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice"><use href="#pp-shashank"/></svg></figure>
+              <svg class="staple" viewBox="0 0 34 12" aria-hidden="true"><use href="#staple"/></svg>
+            </a>
+            <div class="mast-ctx">
+              <p class="here"><i class="dot live"></i>Kavya's here now</p>
+              <p class="shared">You both picked <b>coffee &amp; conversation</b>, <b>something real</b> and <b>entrepreneurship</b>.</p>
+              <a class="prof" href="#screens">Kavya's profile <svg width="14" height="14"><use href="#i-arrow"/></svg></a>
+            </div>
+          </div>
+        </div>
+
+        <div class="note" role="group" aria-label="Your move">
+          <span class="nm"><svg class="mark"><use href="#mk-book"/></svg></span>
+          <div><p class="l">Kavya invited you to Book Cricket.</p><p class="s">4 min ago · waiting in the game</p></div>
+          <div class="acts"><button class="pill rani" type="button">Join Kavya</button><button class="pill line" type="button">Not now</button></div>
+        </div>
+        <ul class="also">
+          <li><span>Your turn in <b>Dots &amp; Boxes</b></span><a href="#screens">Play</a></li>
+          <li><span>Kavya answered tonight's question</span><a href="#screens">Answer</a></li>
+        </ul>
+
+        <div class="sh"><h2>Play</h2><a href="#screens">All 16 games</a></div>
+        <div class="tonight">
+          <span class="tm"><svg class="mark"><use href="#mk-likely"/></svg></span>
+          <div><h3>Who's More Likely</h3><p>New this week, and you two haven't played it. Two minutes.</p><button class="pill rani" type="button">Play</button></div>
+        </div>
+        <div class="rail" aria-label="More games">
+          <a class="pg" href="#screens" style="--r:-2deg"><div class="sheet"><svg class="mark"><use href="#mk-sps"/></svg></div><b>Stone Paper Scissors</b><span>Live</span></a>
+          <a class="pg" href="#screens" style="--r:1.5deg"><div class="sheet"><svg class="mark"><use href="#mk-ttt"/></svg></div><b>Tic-tac-toe</b><span>Turn by turn</span></a>
+          <a class="pg" href="#screens" style="--r:-1deg"><div class="sheet"><svg class="mark"><use href="#mk-petals"/></svg></div><b>Petals</b><span>Turn by turn</span></a>
+          <a class="pg" href="#screens" style="--r:2deg"><div class="sheet"><svg class="mark"><use href="#mk-never"/></svg></div><b>Never Have I Ever</b><span>Live or later</span></a>
+          <a class="pg all" href="#screens"><b>See all 16</b><span>Pick a chit if you can't decide</span></a>
+        </div>
+
+        <div class="sh"><h2>Hang out</h2></div>
+        <div class="hang">
+          <a class="obj" href="#screens"><div class="o"><span class="disc"></span><span class="sleeve"></span></div><b>Music</b><span>3 songs in your queue</span></a>
+          <a class="obj" href="#screens"><div class="o"><span class="ticket stub" style="--ny:50%"><i>ADMIT 2</i><small>pick a film</small></span></div><b>Movie</b><span>Choose together</span></a>
+          <a class="obj" href="#screens"><div class="o"><span class="folded"><p>chai or a walk?</p></span></div><b>Plan a hangout</b><span>See where you meet</span></a>
+        </div>
+
+        <div class="sh"><h2>Talk</h2><a href="#screens">Open chat</a></div>
+        <div class="talk">
+          <p class="bubble">okay but who finishes a whole maggi at 2am</p>
+          <p class="talk-meta">Kavya · 11:31 pm</p>
+          <button class="write" type="button">Write to Kavya… <svg><use href="#i-send"/></svg></button>
+          <div class="q"><p class="qt">What's one place on campus you'd show someone first?</p><p class="qs">Tonight's question · Kavya answered. <a href="#screens">Answer to see theirs</a></p></div>
+        </div>
+
+        <div class="sh"><h2>Kept</h2><a href="#screens">All 6</a></div>
+        <div class="kept">
+          <span class="stubwrap"><span class="stub gold"><span class="st">Same pick</span><span class="sl">Movie night over a campus walk · 18 Nov</span></span></span>
+          <span class="stubwrap"><span class="stub paper"><span class="st">Kavya won</span><span class="sl">Stone Paper Scissors, 3–2 · 19 Nov</span></span></span>
+          <span class="stubwrap"><span class="stub gold"><span class="st">Both did it</span><span class="sl">Chai after 10 PM · Campus Bingo</span></span></span>
+        </div>
+        <p class="foot">Only you two can see this Duo</p>
+      </div>
+
+      <div class="scr" id="home-new" hidden>
+        <div class="sb"><span>18:05</span><svg width="40" height="12"><use href="#i-sig"/></svg></div>
+        <div class="bar"><span class="ib" aria-label="Back to Matches"><svg><use href="#i-back"/></svg></span><span class="ib ghost" aria-label="Duo settings"><svg><use href="#i-more"/></svg></span></div>
+        <div class="mast">
+          <h1 class="mast-name">Kavya</h1>
+          <p class="mast-sub">and you, matched today</p>
+          <div class="mast-row">
+            <a class="photos" href="#screens" aria-label="View Kavya's profile">
+              <figure class="pp them"><svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice"><use href="#pp-kavya"/></svg></figure>
+              <figure class="pp you"><svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice"><use href="#pp-shashank"/></svg></figure>
+              <svg class="staple" viewBox="0 0 34 12" aria-hidden="true"><use href="#staple"/></svg>
+            </a>
+            <div class="mast-ctx">
+              <p class="here away"><i class="dot"></i>Kavya was here 40 min ago</p>
+              <p class="shared">You both picked <b>coffee &amp; conversation</b> and <b>something real</b>.</p>
+              <a class="prof" href="#screens">Kavya's profile <svg width="14" height="14"><use href="#i-arrow"/></svg></a>
+            </div>
+          </div>
+        </div>
+        <div class="sh"><h2>Start with a game</h2></div>
+        <div class="tonight">
+          <span class="tm"><svg class="mark"><use href="#mk-tot"/></svg></span>
+          <div><h3>This or That</h3><p>Five quick picks, then see Kavya's. You both picked coffee &amp; conversation, so it starts there.</p><button class="pill rani" type="button">Play</button></div>
+        </div>
+        <div class="rail" aria-label="More games">
+          <a class="pg" href="#screens" style="--r:-2deg"><div class="sheet"><svg class="mark"><use href="#mk-sps"/></svg></div><b>Stone Paper Scissors</b><span>Live</span></a>
+          <a class="pg" href="#screens" style="--r:1.5deg"><div class="sheet"><svg class="mark"><use href="#mk-book"/></svg></div><b>Book Cricket</b><span>3 min</span></a>
+          <a class="pg" href="#screens" style="--r:-1deg"><div class="sheet"><svg class="mark"><use href="#mk-truths"/></svg></div><b>Two Truths</b><span>1 min</span></a>
+          <a class="pg all" href="#screens"><b>See all 16</b><span>Pick a chit if you can't decide</span></a>
+        </div>
+        <div class="sh"><h2>Hang out</h2></div>
+        <div class="hang">
+          <a class="obj" href="#screens"><div class="o"><span class="disc"></span><span class="sleeve"></span></div><b>Music</b><span>Nothing queued yet</span></a>
+          <a class="obj" href="#screens"><div class="o"><span class="ticket stub" style="--ny:50%"><i>ADMIT 2</i><small>pick a film</small></span></div><b>Movie</b><span>Choose together</span></a>
+          <a class="obj" href="#screens"><div class="o"><span class="folded"><p>chai or a walk?</p></span></div><b>Plan a hangout</b><span>See where you meet</span></a>
+        </div>
+        <div class="sh"><h2>Talk</h2></div>
+        <div class="talk">
+          <p class="plain" style="padding:4px 8px 0"><b>Nothing said yet.</b>Start with something better than "hey".</p>
+          <button class="write" type="button">Ask Kavya where they'd go for coffee… <svg><use href="#i-send"/></svg></button>
+        </div>
+        <div class="sh"><h2>Kept</h2></div>
+        <p class="plain">Nothing kept yet. Finish a game and it lands here.</p>
+        <p class="foot">Only you two can see this Duo</p>
+      </div>
+    </div>
+    <figcaption><b>Duo home</b><span>Kavya's name leads, because you know your own. The two passport photos are stapled together, the way a form joins a photo to its page; tap them for Kavya's profile. Whether Kavya is here sits right beside the photos, then what you share as one sentence in marigold. Below: the one thing waiting for you, then everything else by what it's for.</span></figcaption>
+  </figure>
+
+  <!-- 2. GAMES -->
+  <figure class="shot">
+    <div class="phone">
+      <div class="scr">
+        <div class="sb"><span>23:43</span><svg width="40" height="12"><use href="#i-sig"/></svg></div>
+        <div class="bar"><span class="ib" aria-label="Back to your Duo"><svg><use href="#i-back"/></svg></span><span></span></div>
+        <h1 class="g-title">Games</h1>
+        <p class="g-pres"><i class="dot live"></i><span><b>Kavya's here.</b> Start anything and Kavya can join live.</span></p>
+        <ul class="turns">
+          <li><span class="mini"><svg class="mark"><use href="#mk-dots"/></svg></span><span>Dots &amp; Boxes · your move</span><a href="#screens">Play</a></li>
+        </ul>
+        <div class="feat">
+          <div class="fm"><svg viewBox="0 0 330 226" preserveAspectRatio="xMidYMid slice"><use href="#cv-book"/></svg></div>
+          <div class="fb"><h2>Book Cricket</h2><p>New. One over each, about three minutes, and it's best with both of you here.</p><button class="pill rani" type="button">Play</button></div>
+        </div>
+
+        <div class="grp">
+          <div class="grp-h"><h2>Get to know each other</h2><span>7</span></div>
+          <ul class="rows">
+            <li><a class="row" href="#screens"><span class="sheet" style="--r:-2deg"><svg class="mark"><use href="#mk-likely"/></svg></span><span><b>Who's More Likely</b><small>Point at one of you, then compare · 2 min</small></span><span class="st new">New</span></a></li>
+            <li><a class="row" href="#screens"><span class="sheet" style="--r:1.5deg"><svg class="mark"><use href="#mk-never"/></svg></span><span><b>Never Have I Ever</b><small>Campus confessions, sealed till both answer</small></span><span class="st new">New</span></a></li>
+            <li><a class="row" href="#screens"><span class="sheet" style="--r:-1deg"><svg class="mark"><use href="#mk-tot"/></svg></span><span><b>This or That</b><small>Five quick picks · played 19 Nov</small></span><span class="st">2 min</span></a></li>
+            <li><a class="row" href="#screens"><span class="sheet" style="--r:2deg"><svg class="mark"><use href="#mk-wyr"/></svg></span><span><b>Would You Rather</b><small>Campus dilemmas, both sides</small></span><span class="st">2 min</span></a></li>
+            <li><a class="row" href="#screens"><span class="sheet" style="--r:-1.5deg"><svg class="mark"><use href="#mk-guess"/></svg></span><span><b>Guess Me</b><small>What would Kavya pick?</small></span><span class="st">2 min</span></a></li>
+            <li><a class="row" href="#screens"><span class="sheet" style="--r:1deg"><svg class="mark"><use href="#mk-truths"/></svg></span><span><b>Two Truths</b><small>Spot the one that isn't true</small></span><span class="st">1 min</span></a></li>
+            <li><a class="row" href="#screens"><span class="sheet" style="--r:-2deg"><svg class="mark"><use href="#mk-bingo"/></svg></span><span><b>Campus Bingo</b><small>Mark what you've done here</small></span><span class="st">1 min</span></a></li>
+          </ul>
+        </div>
+        <div class="grp">
+          <div class="grp-h"><h2>Just play</h2><span>7</span></div>
+          <ul class="rows">
+            <li><a class="row" href="#screens"><span class="sheet" style="--r:1.5deg"><svg class="mark"><use href="#mk-sps"/></svg></span><span><b>Stone Paper Scissors</b><small>Best of five, thrown together</small></span><span class="st live">Live</span></a></li>
+            <li><a class="row" href="#screens"><span class="sheet" style="--r:-1deg"><svg class="mark"><use href="#mk-npat"/></svg></span><span><b>Name Place Animal Thing</b><small>One letter, sixty seconds</small></span><span class="st new">New</span></a></li>
+            <li><a class="row" href="#screens"><span class="sheet" style="--r:2deg"><svg class="mark"><use href="#mk-dots"/></svg></span><span><b>Dots &amp; Boxes</b><small>You 3 · Kavya 2</small></span><span class="st turn">Your turn</span></a></li>
+            <li><a class="row" href="#screens"><span class="sheet" style="--r:-1.5deg"><svg class="mark"><use href="#mk-ttt"/></svg></span><span><b>Tic-tac-toe</b><small>The free-period classic</small></span><span class="st">1 min</span></a></li>
+            <li><a class="row" href="#screens"><span class="sheet" style="--r:1deg"><svg class="mark"><use href="#mk-four"/></svg></span><span><b>Drop Four</b><small>Four in a line wins</small></span><span class="st">3 min</span></a></li>
+            <li><a class="row" href="#screens"><span class="sheet" style="--r:-2deg"><svg class="mark"><use href="#mk-petals"/></svg></span><span><b>Petals</b><small>Guess Kavya's word before the flower's bare</small></span><span class="st">Kavya's turn</span></a></li>
+            <li><a class="row" href="#screens"><span class="sheet" style="--r:1.5deg"><svg class="mark"><use href="#mk-sketch"/></svg></span><span><b>Rough Sketch</b><small>Draw it, they guess it</small></span><span class="st">3 min</span></a></li>
+          </ul>
+        </div>
+        <div class="grp">
+          <div class="grp-h"><h2>Desk games</h2><span>later</span></div>
+          <ul class="rows">
+            <li><div class="row later"><span class="sheet" style="--r:-1deg"><svg class="mark"><use href="#mk-carrom"/></svg></span><span><b>Carrom</b><small>The common-room board, flicked live</small></span><span class="st">Coming later</span></div></li>
+            <li><div class="row later"><span class="sheet" style="--r:2deg"><svg class="mark"><use href="#mk-pen"/></svg></span><span><b>Pen Fight</b><small>Knock their pen off the desk</small></span><span class="st">Coming later</span></div></li>
+          </ul>
+        </div>
+        <div class="bowl">
+          <h2>Can't pick?</h2>
+          <p>Take a chit from the bowl.</p>
+          <button class="bowl-btn" type="button" id="bowl" aria-label="Pick a chit at random">
+            <svg viewBox="0 0 220 118" aria-hidden="true">
+              <g transform="rotate(-14 70 40)"><rect x="52" y="22" width="40" height="22" rx="2" fill="#ffefeb"/><path d="M52 33h40" stroke="#e6c9c1" stroke-dasharray="2 2"/></g>
+              <g transform="rotate(10 120 30)"><rect x="98" y="12" width="40" height="22" rx="2" fill="#e5c5ec"/><path d="M98 23h40" stroke="#cfa9d8" stroke-dasharray="2 2"/></g>
+              <g transform="rotate(-4 160 40)"><rect x="138" y="26" width="38" height="20" rx="2" fill="#fdb721"/><path d="M138 36h38" stroke="#e0a010" stroke-dasharray="2 2"/></g>
+              <g transform="rotate(24 96 46)"><rect x="80" y="34" width="36" height="20" rx="2" fill="#ffefeb"/></g>
+              <path d="M18 46h184c0 40-38 66-92 66S18 86 18 46z" fill="#5b1838"/>
+              <path d="M18 46h184" stroke="#ff8aaf" stroke-width="3" stroke-linecap="round"/>
+              <path d="M44 66c20 12 112 12 132 0" fill="none" stroke="#7a2a4f" stroke-width="2"/>
+            </svg>
+          </button>
+          <div class="chit" id="chit" hidden aria-live="polite">
+            <p class="cn" id="chit-name">Book Cricket</p>
+            <p class="cl" id="chit-line">One over each</p>
+            <div class="acts"><button class="pill rani" type="button">Play</button><button class="pill line" type="button" id="chit-again">Another</button></div>
+          </div>
+        </div>
+        <p class="foot">Nothing to win here but bragging rights</p>
+      </div>
+    </div>
+    <figcaption><b>Games</b><span>A list you can read at a glance, grouped by what it's for, each game drawn mid-play in two pens. Their presence leads, your turns next, then one big page for tonight. The bowl at the bottom is the "surprise me". Tap it.</span></figcaption>
+  </figure>
+
+  <!-- 3. COVER -->
+  <figure class="shot">
+    <div class="phone">
+      <div class="scr has-dock">
+        <div class="sb"><span>23:43</span><svg width="40" height="12"><use href="#i-sig"/></svg></div>
+        <div class="bar"><span class="ib" aria-label="Back to games"><svg><use href="#i-x"/></svg></span><span></span></div>
+        <div class="cover-sheet"><svg viewBox="0 0 330 226" preserveAspectRatio="xMidYMid slice" id="cv-svg"><use href="#cv-book"/></svg></div>
+        <h1 class="cv-title">Book Cricket</h1>
+        <p class="cv-lede">Cricket the way it's played at the back of a notebook.</p>
+        <ol class="steps">
+          <li><span>Open the book anywhere and look at the <b>left page</b>.</span></li>
+          <li><span>Its last digit is your ball: <b>2, 4 or 6</b> runs. <b>8</b> is a no-ball, one run and bat again. <b>0</b> and you're out.</span></li>
+          <li><span>Six balls each. Kavya bats second and chases your score.</span></li>
+        </ol>
+        <p class="facts">About 3 minutes · live, or one innings each whenever you're free</p>
+        <div class="dock"><p><i class="dot live"></i><span><b>Kavya's here now.</b> They'll see you start.</span></p><button class="pill rani wide" type="button">Play with Kavya</button></div>
+      </div>
+    </div>
+    <figcaption><b>Game cover</b><span>The drawing grows out of its row into this page. Three lines of rules, numbered because order matters, then one button in thumb reach. If Kavya isn't here, the button says "Bat first" and Kavya gets an invitation in the Duo.</span></figcaption>
+  </figure>
+
+  <!-- 4. BOOK CRICKET PLAY -->
+  <figure class="shot">
+    <div class="phone">
+      <div class="scr col">
+        <div class="sb"><span>23:44</span><svg width="40" height="12"><use href="#i-sig"/></svg></div>
+        <div class="bar"><span class="ib" aria-label="Leave the game"><svg><use href="#i-x"/></svg></span><span class="t">Book Cricket</span><span class="ib ghost" aria-hidden="true"></span></div>
+        <div class="score" aria-live="polite">
+          <div class="you"><small>You · batting</small><span class="n" id="bc-total">0<small id="bc-balls">0 balls</small></span></div>
+          <div><small>Kavya</small><span class="n">–<small>bats next</small></span></div>
+        </div>
+        <div class="spread">
+          <div class="leaf l"><span class="pn" id="bc-left">14<span class="last">6</span></span></div>
+          <div class="leaf r"><span class="pn" id="bc-right">147</span></div>
+          <div class="turnpage" id="bc-turn"></div>
+          <span class="stamp" id="bc-stamp" aria-hidden="true">SIX</span>
+        </div>
+        <div class="balls" id="bc-overs" aria-label="This over"></div>
+        <p class="bc-line" id="bc-line"><i class="dot live" style="margin-right:6px"></i>Kavya is watching.</p>
+        <div class="push" style="margin:0 16px 22px"><button class="pill rani wide" type="button" id="bc-open">Open the book</button></div>
+      </div>
+    </div>
+    <figcaption><b>Book Cricket, playing</b><span>Tap "Open the book". The page flips, the left page's number lands with its last digit circled in your pen, and the ball is stamped. The scorecard is paper, your runs in rani. In the app the server opens the book, so nobody can choose a page.</span></figcaption>
+  </figure>
+
+  <!-- 5. STONE PAPER SCISSORS -->
+  <figure class="shot">
+    <div class="phone">
+      <div class="scr col">
+        <div class="sb"><span>23:51</span><svg width="40" height="12"><use href="#i-sig"/></svg></div>
+        <div class="bar"><span class="ib" aria-label="Leave the game"><svg><use href="#i-x"/></svg></span><span class="t">Stone Paper Scissors</span><span class="ib ghost" aria-hidden="true" style="font-size:13px;color:var(--fg-2);font-weight:700" id="sps-round">1 of 5</span></div>
+        <div class="tally" aria-live="polite"><span class="y">You<b id="sps-me">0</b></span><span>Kavya<b id="sps-them">0</b></span></div>
+        <p class="prompt" id="sps-prompt">Throw.</p>
+        <p class="prompt-s" id="sps-sub">Kavya is choosing too.</p>
+        <div class="throws" id="sps-throws" role="group" aria-label="Your throw">
+          <button class="throw" type="button" data-t="stone" aria-pressed="false"><svg viewBox="0 0 80 80"><use href="#th-stone"/></svg><b>Stone</b><svg class="ring" viewBox="0 0 100 120" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" stroke-dasharray="1" d="M50 4C20 4 4 22 5 58s16 58 46 57 44-24 44-58S82 6 46 6" fill="none" stroke="#ff197c" stroke-width="3" stroke-linecap="round"/></svg></button>
+          <button class="throw" type="button" data-t="paper" aria-pressed="false"><svg viewBox="0 0 80 80"><use href="#th-paper"/></svg><b>Paper</b><svg class="ring" viewBox="0 0 100 120" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" stroke-dasharray="1" d="M50 4C20 4 4 22 5 58s16 58 46 57 44-24 44-58S82 6 46 6" fill="none" stroke="#ff197c" stroke-width="3" stroke-linecap="round"/></svg></button>
+          <button class="throw" type="button" data-t="scissors" aria-pressed="false"><svg viewBox="0 0 80 80"><use href="#th-scissors"/></svg><b>Scissors</b><svg class="ring" viewBox="0 0 100 120" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" stroke-dasharray="1" d="M50 4C20 4 4 22 5 58s16 58 46 57 44-24 44-58S82 6 46 6" fill="none" stroke="#ff197c" stroke-width="3" stroke-linecap="round"/></svg></button>
+        </div>
+        <div class="reveal" id="sps-reveal" hidden>
+          <div class="rv"><svg viewBox="0 0 80 80"><use id="sps-their-use" href="#th-stone"/></svg><small>Kavya</small></div>
+          <div class="rv me"><svg viewBox="0 0 80 80"><use id="sps-my-use" href="#th-paper"/></svg><small>You</small></div>
+        </div>
+        <p class="verdict" id="sps-verdict" aria-live="polite"></p>
+        <div class="sps-act push" style="margin:0 16px 22px"><button class="pill rani wide" type="button" id="sps-lock" disabled>Lock in</button></div>
+        <div class="count" aria-hidden="true"><span id="sps-count">3</span></div>
+      </div>
+    </div>
+    <figcaption><b>Stone Paper Scissors</b><span>The Duo's own ritual in its purest form: choose, lock in, 3·2·1, reveal. Your pick gets circled in your pen; both throws land side by side. It runs on today's sealed-answer engine, so it's in the first wave.</span></figcaption>
+  </figure>
+
+  <!-- 6. DOTS & BOXES -->
+  <figure class="shot">
+    <div class="phone">
+      <div class="scr">
+        <div class="sb"><span>08:12</span><svg width="40" height="12"><use href="#i-sig"/></svg></div>
+        <div class="bar"><span class="ib" aria-label="Leave the game"><svg><use href="#i-x"/></svg></span><span class="t">Dots &amp; Boxes</span><span class="ib ghost" aria-hidden="true"></span></div>
+        <div class="vs">
+          <div class="me"><span class="av"><svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMin slice"><use href="#pp-shashank"/></svg></span><span><b>3</b><small>You</small></span></div>
+          <div class="them"><span class="av"><svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMin slice"><use href="#pp-kavya"/></svg></span><span><b>2</b><small>Kavya</small></span></div>
+        </div>
+        <div class="board"><svg viewBox="0 0 300 300" role="img" aria-label="Board: you have 3 boxes, Kavya has 2. Your move."><use href="#bd-dots"/></svg></div>
+        <p class="turnline"><b>Your move.</b> Close a box and you go again.<small><i class="dot"></i>Kavya played last night at 11:58. They'll see your move next time they're here.</small></p>
+      </div>
+    </div>
+    <figcaption><b>Dots &amp; Boxes, turn by turn</b><span>Graph paper, two pens, initials in every box you close. The dashed line shows the one you're about to draw. Played across a morning and a night, which is how most Duo games will really go.</span></figcaption>
+  </figure>
+
+  <!-- 7. PETALS -->
+  <figure class="shot">
+    <div class="phone">
+      <div class="scr">
+        <div class="sb"><span>13:20</span><svg width="40" height="12"><use href="#i-sig"/></svg></div>
+        <div class="bar"><span class="ib" aria-label="Leave the game"><svg><use href="#i-x"/></svg></span><span class="t">Petals</span><span class="ib ghost" aria-hidden="true"></span></div>
+        <p class="hint">Kavya picked a word for you · <b>campus slang, 5 letters</b></p>
+        <svg class="daisy" viewBox="0 0 190 190" role="img" aria-label="A daisy with five petals left and two on the ground"><use href="#dz"/></svg>
+        <div class="blanks" aria-label="P R blank X blank"><span>P</span><span>R</span><span></span><span>X</span><span></span></div>
+        <div class="keys" aria-label="Letters">
+          <span class="key">A</span><span class="key">B</span><span class="key">C</span><span class="key">D</span><span class="key miss">E</span><span class="key">F</span><span class="key">G</span><span class="key">H</span><span class="key">I</span>
+          <span class="key">J</span><span class="key">K</span><span class="key">L</span><span class="key">M</span><span class="key">N</span><span class="key">O</span><span class="key hit">P</span><span class="key">Q</span><span class="key hit">R</span>
+          <span class="key miss">S</span><span class="key">T</span><span class="key">U</span><span class="key">V</span><span class="key">W</span><span class="key hit">X</span><span class="key">Y</span><span class="key">Z</span><span class="key" aria-hidden="true" style="visibility:hidden">.</span>
+        </div>
+        <p class="left">Two petals gone, five left</p>
+      </div>
+    </div>
+    <figcaption><b>Petals</b><span>The word game: one of you picks a word, the other guesses a letter at a time. Each wrong letter pulls a petal; the flower replaces the usual gallows. Right letters are circled in your pen, wrong ones struck through.</span></figcaption>
+  </figure>
+
+  <!-- 8. NPAT -->
+  <figure class="shot">
+    <div class="phone">
+      <div class="scr">
+        <div class="sb"><span>16:47</span><svg width="40" height="12"><use href="#i-sig"/></svg></div>
+        <div class="bar"><span class="ib" aria-label="Leave the game"><svg><use href="#i-x"/></svg></span><span class="t">Name Place Animal Thing</span><span class="ib ghost" aria-hidden="true"></span></div>
+        <div class="letter" aria-label="The letter is M"><span>M</span></div>
+        <div class="sheet-t">
+          <table>
+            <thead><tr><th></th><th style="color:var(--rani-paper)">You</th><th>Kavya</th></tr></thead>
+            <tbody>
+              <tr><td>Name</td><td class="y">Meera<span class="pts">10</span></td><td class="k">Manav<span class="pts">10</span></td></tr>
+              <tr><td>Place</td><td class="y">Mumbai<span class="pts">10</span></td><td class="k">Manali<span class="pts">10</span></td></tr>
+              <tr><td>Animal</td><td class="y">Mongoose<span class="pts">10</span></td><td class="k">Monkey<span class="pts">10</span></td></tr>
+              <tr class="same"><td>Thing</td><td class="y">Maggi<span class="pts">5</span></td><td class="k">Maggi<span class="pts">5</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="totals"><span class="y">35<small>You</small></span><span style="text-align:right">35<small>Kavya</small></span></div>
+        <p class="turnline" style="margin-top:12px">Level. And you both wrote <b style="color:var(--gold-ink)">Maggi</b>.</p>
+        <div style="display:grid;gap:10px;margin:18px 16px 0"><button class="pill rani wide" type="button">Next letter</button><button class="pill line wide" type="button">Talk about the Maggi</button></div>
+      </div>
+    </div>
+    <figcaption><b>Name Place Animal Thing, revealed</b><span>The classroom classic, on a ruled sheet with a margin line. Sixty seconds, sealed, then side by side. The classic scoring: 10 for your own answer, 5 when you match. A match turns marigold, because it's something you share.</span></figcaption>
+  </figure>
+
+  <!-- 9. RESULT -->
+  <figure class="shot">
+    <div class="phone">
+      <div class="scr">
+        <div class="sb"><span>23:49</span><svg width="40" height="12"><use href="#i-sig"/></svg></div>
+        <div class="bar"><span class="ib" aria-label="Back to games"><svg><use href="#i-x"/></svg></span><span></span></div>
+        <div class="res">
+          <h1>Lost by one run.</h1>
+          <div class="bigstub"><span class="stub gold"><span class="st">Kavya won</span><span class="sl">Book Cricket · 23 to 22 · 20 Nov</span></span></div>
+          <p class="kept-l">Kept in your Duo.</p>
+          <div class="acts">
+            <button class="pill rani wide" type="button"><svg><use href="#i-redo"/></svg> Rematch</button>
+            <button class="pill line wide" type="button">Tell Kavya it was luck</button>
+          </div>
+          <a class="back" href="#screens">Back to games</a>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>Result</b><span>One line, one stub, three ways out. The stub goes straight into Kept. "Tell Kavya it was luck" opens the chat with that line ready to send, and never sends it for you.</span></figcaption>
+  </figure>
+
+  <!-- 10. STATES -->
+  <figure class="shot">
+    <div class="seg" role="group" aria-label="Game state">
+      <button type="button" aria-pressed="true" data-state="waiting">Waiting</button>
+      <button type="button" aria-pressed="false" data-state="left">Kavya left</button>
+      <button type="button" aria-pressed="false" data-state="loading">Loading</button>
+      <button type="button" aria-pressed="false" data-state="error">Error</button>
+    </div>
+    <div class="phone">
+      <div class="scr">
+        <div class="sb"><span>23:58</span><svg width="40" height="12"><use href="#i-sig"/></svg></div>
+        <div class="bar"><span class="ib" aria-label="Leave the game"><svg><use href="#i-x"/></svg></span><span class="t">Dots &amp; Boxes</span><span class="ib ghost" aria-hidden="true"></span></div>
+        <div class="state" data-panel="waiting">
+          <span class="mini"><svg class="mark"><use href="#mk-dots"/></svg></span>
+          <h2>Your move is in.</h2>
+          <p>Kavya plays theirs whenever they're next here. Nothing nags them.</p>
+          <button class="pill line" type="button">Back to your Duo</button>
+        </div>
+        <div class="state" data-panel="left" hidden>
+          <span class="mini"><svg class="mark"><use href="#mk-dots"/></svg></span>
+          <h2>Kavya stepped away.</h2>
+          <p>The game is saved on this page. Either of you can carry on later.</p>
+          <button class="pill line" type="button">Back to your Duo</button>
+        </div>
+        <div class="state" data-panel="loading" hidden aria-live="polite">
+          <div class="ruling" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+          <p style="margin-top:0">Opening the game…</p>
+        </div>
+        <div class="state" data-panel="error" hidden>
+          <h2>Couldn't open Dots &amp; Boxes.</h2>
+          <p>Your connection dropped. The board is safe on the server.</p>
+          <button class="pill rani" type="button">Try again</button>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>Waiting, interrupted, loading, error</b><span>Every state is plain words in the middle of the board, never a box. Loading rules lines on the page, the way you'd rule a fresh sheet. Errors say what broke and that nothing was lost.</span></figcaption>
+  </figure>
+
+  </div>
+</section>
+
+<section class="doc" id="games">
+  <h2 class="doc-h">The games</h2>
+  <div class="prose">
+    <p>The reference app has around thirty games in a grid. I kept the kinds of game that help two people who just met find something out or have fun, and rebuilt them as bench games this campus already knows. They get original names and drawings, so none of them copies the reference app or another product. Some games I left out on purpose. Those calls are yours to overturn.</p>
+  </div>
+  <div class="tablewrap">
+  <table class="games">
+    <thead><tr><th>In the reference</th><th>In Campus Crush</th><th>When</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr class="grp"><td colspan="4">Get to know each other</td></tr>
+      <tr><td>this or that</td><td>This or That</td><td class="wave">Today</td><td>Kept, redrawn</td></tr>
+      <tr><td>who's more likely to</td><td>Who's More Likely</td><td class="wave">Wave 1</td><td>Each points at one of you, sealed; reveal shows where you agree</td></tr>
+      <tr><td>never have i ever</td><td>Never Have I Ever</td><td class="wave">Wave 1</td><td>Campus statements ("bunked a lab for a film"), sealed until both answer</td></tr>
+      <tr><td>bare minimum vs princess treatment</td><td>A question set inside This or That</td><td class="wave">Wave 1</td><td>It's a this-or-that; worded for anyone, not by gender</td></tr>
+      <tr><td>daily questions</td><td>Tonight's question, in Talk</td><td class="wave">Today</td><td>It's a conversation prompt, so it lives with the conversation</td></tr>
+      <tr class="grp"><td colspan="4">Just play</td></tr>
+      <tr><td>rock, paper, scissors</td><td>Stone Paper Scissors</td><td class="wave">Wave 1</td><td>What students here call it. Pure 3·2·1 on today's engine</td></tr>
+      <tr><td>cricket gunda</td><td>Book Cricket</td><td class="wave">Wave 1</td><td>Cricket as it's played in a notebook; the server only rolls a page</td></tr>
+      <tr><td>(not in the reference)</td><td>Name Place Animal Thing</td><td class="wave">Wave 1</td><td>The classroom classic; sealed text answers already exist</td></tr>
+      <tr><td>tic tac toe</td><td>Tic-tac-toe</td><td class="wave">Wave 2</td><td>The last-page classic</td></tr>
+      <tr><td>four in a row</td><td>Drop Four</td><td class="wave">Wave 2</td><td>Same idea, own name and drawing</td></tr>
+      <tr><td>kabza</td><td>Dots &amp; Boxes</td><td class="wave">Wave 2</td><td>The paper original of capture-the-grid</td></tr>
+      <tr><td>hangman, wordle</td><td>Petals</td><td class="wave">Wave 2</td><td>One word game: the other person sets your word; a flower, not a gallows. Wordle is someone else's game</td></tr>
+      <tr><td>doodle it, sketch relay</td><td>Rough Sketch</td><td class="wave">Wave 2</td><td>Draw a word, they guess it. Strokes are stored and replayed</td></tr>
+      <tr class="grp"><td colspan="4">Desk games</td></tr>
+      <tr><td>pool duel</td><td>Carrom</td><td class="wave">Wave 3</td><td>The hostel common-room board instead of a pool table</td></tr>
+      <tr><td>pen fight</td><td>Pen Fight</td><td class="wave">Wave 3</td><td>The real bench game, flicked live</td></tr>
+      <tr><td>ludo duel, chess</td><td>Later, if people ask</td><td class="wave">Maybe</td><td>Long games that need full rules engines</td></tr>
+      <tr class="grp"><td colspan="4">Left out</td></tr>
+      <tr><td>sperm-o-thon, sperm racers, the timed "naughtiest game"</td><td>Not included</td><td class="wave">Your call</td><td>Explicit theme on a social and dating app for one campus; the unlock timer is a nag</td></tr>
+      <tr><td>tower rush, hungry snake, duck hunt, aloo golf, basketball, snatch the fries, yeet the spider, red hand, don't fry me, pirate escape</td><td>Not included</td><td class="wave">No</td><td>Reflex arcade games, each needing its own real-time engine. They fill a grid without helping two people know each other</td></tr>
+      <tr><td>last card!, wordle, zip, moodoku, weave, jigsaw, mini sudoku, poople</td><td>Not included</td><td class="wave">No</td><td>Solo puzzles done side by side, and several copy other products' games</td></tr>
+      <tr><td>bhaag simran bhaag</td><td>Not included</td><td class="wave">No</td><td>Built on a film's characters</td></tr>
+      <tr><td>thumb kiss</td><td>Not included</td><td class="wave">No</td><td>Another app's signature, and too intimate for a match from yesterday</td></tr>
+      <tr><td>FLAMES (not in the reference)</td><td>Considered, left out</td><td class="wave">No</td><td>Beloved, but it hands two people a relationship verdict, which the product forbids</td></tr>
+      <tr><td>streak flame</td><td>Never</td><td class="wave">No</td><td>The product rules out streaks</td></tr>
+      <tr><td>surprise me</td><td>Pick a chit</td><td class="wave">Wave 1</td><td>A bowl of folded chits instead of a dice button</td></tr>
+      <tr><td>"both online" and "turn based" tabs</td><td>One list, each game says live or turn by turn</td><td class="wave">Wave 1</td><td>Most of our games work both ways, so tabs would split them falsely. When they're here, live games lead</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="waves">
+    <div><h3><span>Wave 1.</span> On today's engine</h3><p>Stone Paper Scissors, Who's More Likely, Never Have I Ever, Name Place Animal Thing, Book Cricket, and the new Duo home and Games screens. <b>Server work:</b> five new activity kinds on the existing sealed-answer framework (content, rules and run views in the activities module, plus the app's screens). Book Cricket's page and the letter for Name Place Animal Thing come from the server. No new infrastructure.</p></div>
+    <div><h3><span>Wave 2.</span> A turn-based engine</h3><p>Tic-tac-toe, Dots &amp; Boxes, Drop Four, Petals, Rough Sketch. <b>Server work:</b> one new run type for board games: the server holds the board, checks each move, decides whose turn it is and who won. Moves reach the other phone over the live connection that already exists. Rough Sketch stores strokes as small JSON.</p></div>
+    <div><h3><span>Wave 3.</span> Live desk games</h3><p>Carrom and Pen Fight. <b>Server work:</b> a live relay for shots, replayed identically on both phones. The biggest lift, and worth it only once waves 1 and 2 show people play.</p></div>
+  </div>
+</section>
+
+<section class="doc" id="alternatives">
+  <h2 class="doc-h">Other layouts I tried for Games</h2>
+  <div class="prose"><p>Three ways to lay out the same games with the same palette and type, sketched before choosing. I picked the first because it scans fastest when there are sixteen games.</p></div>
+  <div class="alts">
+    <div class="alt"><figure>
+      <div class="mini-ph" aria-hidden="true">
+        <div style="font-family:var(--display);font-size:1.5rem">Games</div>
+        <div style="margin-top:12px;height:82px;background:var(--paper);border-radius:6px;transform:rotate(-1deg);overflow:hidden"><svg viewBox="0 0 330 226" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%"><use href="#cv-book"/></svg></div>
+        <div style="margin-top:14px;font-weight:800;font-stretch:75%;color:var(--gold-ink)">Get to know each other</div>
+        <div style="display:grid;gap:8px;margin-top:8px">
+          <div style="display:flex;gap:9px;align-items:center"><span style="width:34px;height:34px;border-radius:4px;overflow:hidden;flex:none"><svg class="mark"><use href="#mk-likely"/></svg></span><span style="font-size:13px;font-weight:700">Who's More Likely</span></div>
+          <div style="display:flex;gap:9px;align-items:center"><span style="width:34px;height:34px;border-radius:4px;overflow:hidden;flex:none"><svg class="mark"><use href="#mk-never"/></svg></span><span style="font-size:13px;font-weight:700">Never Have I Ever</span></div>
+          <div style="display:flex;gap:9px;align-items:center"><span style="width:34px;height:34px;border-radius:4px;overflow:hidden;flex:none"><svg class="mark"><use href="#mk-tot"/></svg></span><span style="font-size:13px;font-weight:700">This or That</span></div>
+        </div>
+        <div style="margin-top:14px;font-weight:800;font-stretch:75%;color:var(--gold-ink)">Just play</div>
+        <div style="display:grid;gap:8px;margin-top:8px">
+          <div style="display:flex;gap:9px;align-items:center"><span style="width:34px;height:34px;border-radius:4px;overflow:hidden;flex:none"><svg class="mark"><use href="#mk-sps"/></svg></span><span style="font-size:13px;font-weight:700">Stone Paper Scissors</span></div>
+          <div style="display:flex;gap:9px;align-items:center"><span style="width:34px;height:34px;border-radius:4px;overflow:hidden;flex:none"><svg class="mark"><use href="#mk-dots"/></svg></span><span style="font-size:13px;font-weight:700">Dots &amp; Boxes</span></div>
+        </div>
+      </div>
+      <h3><em>A</em>The Index</h3>
+      <p>One big page for tonight, then a readable list grouped by purpose, every row with its drawing. <b>Wins on scanning:</b> sixteen games, found in seconds.</p>
+      <span class="verdict-tag win">Chosen</span>
+    </figure></div>
+    <div class="alt"><figure>
+      <div class="mini-ph" aria-hidden="true" style="background:#3a1534;padding:16px 10px">
+        <div style="font-family:var(--display);font-size:1.4rem;margin-left:4px">The bench</div>
+        <div style="position:absolute;left:14px;top:66px;width:118px;height:94px;transform:rotate(-8deg);border-radius:4px;overflow:hidden;box-shadow:var(--lift-s)"><svg viewBox="0 0 330 226" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%"><use href="#cv-book"/></svg></div>
+        <div style="position:absolute;right:16px;top:84px;width:80px;height:80px;transform:rotate(7deg);border-radius:4px;overflow:hidden;box-shadow:var(--lift-s)"><svg class="mark"><use href="#mk-ttt"/></svg></div>
+        <div style="position:absolute;left:26px;top:186px;width:96px;height:96px;transform:rotate(4deg);border-radius:4px;overflow:hidden;box-shadow:var(--lift-s)"><svg class="mark"><use href="#mk-carrom"/></svg></div>
+        <div style="position:absolute;right:22px;top:200px;width:84px;height:62px;transform:rotate(-12deg);border-radius:3px;overflow:hidden;box-shadow:var(--lift-s)"><svg class="mark" preserveAspectRatio="xMidYMid slice"><use href="#mk-never"/></svg></div>
+        <div style="position:absolute;left:60px;top:300px;width:130px;height:66px;transform:rotate(-3deg);border-radius:3px;overflow:hidden;box-shadow:var(--lift-s)"><svg class="mark" preserveAspectRatio="xMidYMid slice"><use href="#mk-pen"/></svg></div>
+        <div style="position:absolute;left:16px;bottom:18px;font-size:12px;color:var(--fg-2)">tap an object to play</div>
+      </div>
+      <h3><em>B</em>The Bench</h3>
+      <p>A top-down desk with every game lying on it as an object. <b>Most immersive,</b> but names hide, sixteen objects crowd, and every new game needs a full illustration before it can ship.</p>
+      <span class="verdict-tag">Not chosen: hard to scan</span>
+    </figure></div>
+    <div class="alt"><figure>
+      <div class="mini-ph" aria-hidden="true" style="padding:0">
+        <div style="position:absolute;inset:16px 32px 60px 14px;background:var(--paper);border-radius:8px;box-shadow:var(--lift);overflow:hidden">
+          <div style="height:58%;overflow:hidden"><svg viewBox="0 0 330 226" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%"><use href="#cv-book"/></svg></div>
+          <div style="padding:10px 12px;color:var(--ink)"><div style="font-family:var(--display);font-size:1.3rem">Book Cricket</div><div style="font-size:12px;color:var(--paper-fg-2);margin-top:4px">Swipe up for the next game</div></div>
+        </div>
+        <div style="position:absolute;right:6px;top:30px;display:grid;gap:5px">
+          <span style="width:22px;height:30px;background:#fdb721;border-radius:0 4px 4px 0"></span><span style="width:22px;height:30px;background:#e5c5ec;border-radius:0 4px 4px 0"></span><span style="width:22px;height:30px;background:#ff197c;border-radius:0 4px 4px 0"></span><span style="width:22px;height:30px;background:#ffefeb;border-radius:0 4px 4px 0"></span>
+        </div>
+        <div style="position:absolute;left:14px;right:14px;bottom:16px;display:flex;justify-content:space-between;font-size:12px;color:var(--fg-2)"><span>1 of 16</span><span>index tabs on the edge</span></div>
+      </div>
+      <h3><em>C</em>The Stack</h3>
+      <p>One game per full page, flipped through like a notebook, with coloured index tabs to jump. <b>Every game gets a poster,</b> but you see one at a time, so finding the seventh takes six flips.</p>
+      <span class="verdict-tag">Not chosen: slow to browse</span>
+    </figure></div>
+  </div>
+  <div class="prose" style="margin-top:2rem"><p>For the Duo home I also weighed a two-column "your side, their side" page and a timeline of everything you've done. Both made the next move harder to find, which cuts against "we did something together".</p></div>
+</section>
+
+<section class="doc" id="changes">
+  <h2 class="doc-h">What changes</h2>
+  <div class="sr">
+    <div>
+      <h3>Safe, on purpose</h3>
+      <ul>
+        <li><b>A plain list for the catalogue,</b> grouped by what each game is for. People scan, they don't read; sixteen games need a list, not a gallery.</li>
+        <li><b>Standard controls everywhere:</b> a back arrow, pills, the main button in thumb reach, the 3·2·1 unchanged.</li>
+        <li><b>The one thing waiting for you at the top,</b> the way an unread message would be.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Risks worth taking</h3>
+      <ul>
+        <li><b>Drawings instead of thumbnails.</b> Every game is recognisable and nothing looks generated. Cost: each new game needs about an hour of drawing.</li>
+        <li><b>Two pens.</b> Whose move was whose is instant, and it's the existing colour rule. Cost: the other person never gets their own colour, so every board also uses shape and initials.</li>
+        <li><b>Campus games over a big arcade.</b> It feels like this college, not a clone. Cost: 9 games at the end of wave 1, against roughly 30 in the reference.</li>
+        <li><b>Presence changes the order.</b> When they're here, live games lead. Cost: the top of the page shifts between visits, so only that one section moves.</li>
+      </ul>
+    </div>
+  </div>
+  <ul class="changes">
+    <li><b>Rooms stop being the way in.</b> <span>The home shows what to do directly, Games holds every game, Questions moves into Talk, and the Campus room folds into Games and Talk.</span></li>
+    <li><b>One next step instead of three.</b> <span>"Your move" shows only what's actually waiting (an invitation, your turn, an answer Kavya is waiting for), and disappears when nothing is.</span></li>
+    <li><b>From 4 games to 16, over three waves,</b> <span>and half of them are actual play, not just questions.</span></li>
+    <li><b>Every game drawn mid-play in two pens</b> <span>instead of an icon in a tinted tile.</span></li>
+    <li><b>What you share becomes one sentence,</b> <span>de-duplicated, with the shared words in marigold. The "Coffee &amp; conversation" and "Café &amp; conversations" pair gets fixed where the chips are built.</span></li>
+    <li><b>Presence matters.</b> <span>A live Duo puts live games first, and every game says whether it works live or turn by turn.</span></li>
+    <li><b>Results become stubs in Kept;</b> <span>the empty state is plain text, no box.</span></li>
+    <li><b>Kickers, tinted pills, icon tiles and the gradient card are gone,</b> <span>bringing the Duo back in line with DESIGN.md.</span></li>
+  </ul>
+</section>
+
+<section class="doc" id="review">
+  <h2 class="doc-h">Design review of this plan</h2>
+  <div class="prose"><p>gstack's plan-design-review scored the plan before you saw it. Each gap is listed as open, not quietly fixed: its rule is that every fix gets your yes first. The storyboard is the one thing it adds without asking.</p></div>
+  <div class="tablewrap">
+  <table class="verbs" style="min-width:40rem">
+    <thead><tr><th>Pass</th><th>Score</th><th>What would make it a 10</th></tr></thead>
+    <tbody>
+      <tr><td>Information architecture</td><td>8</td><td>Fix the order inside "Your move" when several things wait: Kavya's invitation, then your turn, then an answer you owe. Name exactly which section moves when Kavya is here (only Play's order, nothing else).</td></tr>
+      <tr><td>States</td><td>7</td><td>Add the states the screens don't show yet: the Duo home while loading, an expired invitation, "Kavya is in another game", a match that ends mid-game, a Games list where nothing has been played.</td></tr>
+      <tr><td>Journey</td><td>8</td><td>The storyboard below covers the first hour. Still open: what week three looks like, when Kept is full and nothing is new.</td></tr>
+      <tr><td>Generic-design risk</td><td>9</td><td>No hard rejections. Brand clear in the first screen, one anchor per screen, each section one job. Paper still leans on lift shadows; the Kept stubs and notes should survive with them removed.</td></tr>
+      <tr><td>Design system fit</td><td>8</td><td>DESIGN.md needs your yes for three additions: the two-pen rule, lilac as the desk under paper, and the Ink, Flip and Unfold motions.</td></tr>
+      <tr><td>Accessibility</td><td>6</td><td>Each board needs its spec: cells and lines as real buttons with names ("row 2, column 3, empty"), Kavya's moves announced aloud, shape backing up every colour, hit areas of at least 44px on dots and boxes, and layouts checked at Android's 200% font size.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3 class="sub-h">Storyboard: the first hour of a Duo</h3>
+  <div class="tablewrap">
+  <table class="verbs" style="min-width:40rem">
+    <thead><tr><th>Step</th><th>Shashank does</th><th>Feels</th><th>What carries it</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Matches, lands in the Duo</td><td>Nervous, curious</td><td>Both photos taped up, one sentence of what they share. Nothing to fill in.</td></tr>
+      <tr><td>2</td><td>Sees "Start with a game"</td><td>Relieved</td><td>One pick with a reason, two minutes long. No blank chat to fill.</td></tr>
+      <tr><td>3</td><td>Plays This or That alone; Kavya isn't here</td><td>A bit exposed</td><td>"Your pick is in. Kavya plays theirs when they're next here." Nothing nags.</td></tr>
+      <tr><td>4</td><td>Comes back; Kavya answered</td><td>Anticipation</td><td>"Your move" at the top, then the 3·2·1 stamp and both picks side by side.</td></tr>
+      <tr><td>5</td><td>Both picked "movie night"</td><td>A small spark</td><td>A marigold stub lands in Kept: something they did together.</td></tr>
+      <tr><td>6</td><td>Opens the chat</td><td>Has something to say</td><td>A starter from the game is waiting in the box, never sent for him.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="doc" id="decide">
+  <h2 class="doc-h">Your call</h2>
+  <ol class="asks">
+    <li><b>Approve the direction, or tell me what to change.</b><span>Nothing gets built until you say so. After approval I'd write the plan, then build wave 1 and the new home and Games screens first.</span></li>
+    <li><b>The explicit games stay out?</b><span>I left out sperm-o-thon, sperm racers and the timed "naughtiest game" on content and no-nagging grounds.</span></li>
+    <li><b>Single-game results only, or a running tally per game?</b><span>"Kavya leads 4–2 at Book Cricket" is fun, but AGENTS.md rules out scores and rankings, so I left tallies out.</span></li>
+    <li><b>Waves 1 and 2 now, wave 3 later?</b><span>Wave 1 needs no new infrastructure; wave 2 needs a turn-based engine on the server; wave 3 needs a live relay.</span></li>
+    <li><b>Open Movie and Plan a hangout from day one?</b><span>They're hidden until a Duo has done something. With the home organised by purpose, there's room for them.</span></li>
+    <li><b>Names.</b><span>Petals, Rough Sketch and Drop Four are mine. Keep them, or would you rather have Hindi names?</span></li>
+  </ol>
+</section>
+
+<section class="doc" id="tools">
+  <h2 class="doc-h">How this was made</h2>
+  <div class="tools">
+    <p><b>Read first:</b> PRODUCT.md, DESIGN.md, AGENTS.md, ARCHITECTURE.md, the Duo screens, rooms and activities, the activity content package, and the server's activity rules and live Campus game. All nineteen screenshots, the three of today's Duo and the sixteen of the reference app.</p>
+    <p><b>Design skills used:</b> Impeccable (its project context, the new-work playbook for a surface inside an established world, the craft floor and the Operate rules); gstack design-consultation (the safe and risky split above and a scan of couples' game apps, which showed thumbnail grids and daily streaks everywhere); gstack design-shotgun (its UX doctrine and the three layouts above); Superpowers brainstorming (its question round skipped, because your brief asked for a finished proposal).</p>
+    <p><b>Checked against itself:</b> gstack design-review audited this page in a real browser at 1440 and 360 pixels wide and fixed what it found: broken Kept stubs, a caption rule leaking into the ticket and record art, a hidden chit name, a rani-on-marigold pair at 3.8:1, a skipped heading level and a script error that stopped the games. Impeccable's detector went from 25 items to 23; the rest are the phone frames and the ruled paper, flagged on purpose. gstack plan-design-review scored the plan; its gaps are listed above as open. gstack design-motion's exporter needs WSL, macOS or Linux, so on this Windows machine the motions were stepped frame by frame in the browser instead. That moved the 3·2·1 off the card labels and cleared a leftover stamp between balls.</p>
+    <p><b>Not available:</b> gstack's AI mockup generator has no OpenAI or Gemini key on this machine, and the Everygen connector needs sign-in, so every visual here is hand-built HTML and SVG. Impeccable's dice roll for directions was skipped because your brief asked me to choose. design-html builds production pages, so it waits for your approval.</p>
+  </div>
+  <p class="endnote">Sample people are drawn, not real students, and their names are samples. Game names and drawings are original. The reference app's names appear only in the table above, to show what each game became.</p>
+</section>
+
+</div>
+
+<script>
+(() => {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const restart = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+
+  // Duo home: busy or brand new
+  $$('[data-home]').forEach(btn => btn.addEventListener('click', () => {
+    $$('[data-home]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    $('#home-busy').hidden = btn.dataset.home !== 'busy';
+    $('#home-new').hidden = btn.dataset.home !== 'new';
+  }));
+
+  // States switcher
+  $$('[data-state]').forEach(btn => btn.addEventListener('click', () => {
+    $$('[data-state]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    $$('[data-panel]').forEach(p => { p.hidden = p.dataset.panel !== btn.dataset.state; });
+  }));
+
+  // Pick a chit
+  const chits = [
+    ['Book Cricket', 'One over each'], ['Stone Paper Scissors', 'Best of five'], ['Who\'s More Likely', 'Point, then compare'],
+    ['Never Have I Ever', 'Sealed till both answer'], ['Name Place Animal Thing', 'One letter, sixty seconds'],
+    ['Dots & Boxes', 'Close a box, go again'], ['Petals', 'Guess the word'], ['Rough Sketch', 'Draw it, they guess it'],
+    ['Two Truths', 'Spot the lie'], ['Campus Bingo', 'What have you both done?']
+  ];
+  let lastChit = -1;
+  const pick = () => {
+    let i; do { i = Math.floor(Math.random() * chits.length); } while (i === lastChit);
+    lastChit = i;
+    $('#chit-name').textContent = chits[i][0];
+    $('#chit-line').textContent = chits[i][1];
+    const c = $('#chit'); c.hidden = false; if (!reduce) restart(c, 'open');
+  };
+  $('#bowl').addEventListener('click', pick);
+  $('#chit-again').addEventListener('click', pick);
+
+  // Book cricket
+  const bc = { log: [], total: 0, legal: 0, out: false };
+  const overs = $('#bc-overs'), line = $('#bc-line'), btn = $('#bc-open'), stamp = $('#bc-stamp');
+  const render = () => {
+    overs.innerHTML = '';
+    bc.log.forEach(b => {
+      const s = document.createElement('span');
+      s.className = 'ball ' + (b === 'W' ? 'w' : b === 'nb' ? 'nb' : 'r');
+      s.textContent = b === 'W' ? 'OUT' : b;
+      if (b === 'W') s.style.fontSize = '11px';
+      overs.appendChild(s);
+    });
+    for (let i = bc.legal; i < 6 && !bc.out; i++) { const s = document.createElement('span'); s.className = 'ball'; overs.appendChild(s); }
+    $('#bc-total').firstChild.nodeValue = String(bc.total);
+    $('#bc-balls').textContent = bc.legal + (bc.legal === 1 ? ' ball' : ' balls');
+    const over = bc.out || bc.legal >= 6;
+    if (over) {
+      line.innerHTML = '<b>Innings over: ' + bc.total + '.</b> Kavya needs ' + (bc.total + 1) + ' to win.';
+      btn.textContent = 'Bat again (prototype only)';
+    } else if (bc.log.length) {
+      line.innerHTML = '<i class="dot live" style="margin-right:6px"></i>Kavya is watching. ' + (6 - bc.legal) + ' to go.';
+      btn.textContent = 'Open the book';
+    }
+  };
+  const words = { 2: 'TWO', 4: 'FOUR', 6: 'SIX' };
+  btn.addEventListener('click', () => {
+    if (bc.out || bc.legal >= 6) { Object.assign(bc, { log: [], total: 0, legal: 0, out: false }); render(); line.innerHTML = '<i class="dot live" style="margin-right:6px"></i>Kavya is watching.'; return; }
+    btn.disabled = true;
+    stamp.classList.remove('on');
+    stamp.style.opacity = '';
+    if (!reduce) restart($('#bc-turn'), 'go');
+    setTimeout(() => {
+      const left = 2 * (1 + Math.floor(Math.random() * 199));
+      const d = left % 10;
+      const s = String(left);
+      $('#bc-left').innerHTML = s.slice(0, -1) + '<span class="last">' + s.slice(-1) + '</span>';
+      $('#bc-right').textContent = String(left + 1);
+      let word;
+      if (d === 0) { bc.out = true; bc.legal++; bc.log.push('W'); word = 'OUT'; }
+      else if (d === 8) { bc.total += 1; bc.log.push('nb'); word = 'NO BALL'; }
+      else { bc.total += d; bc.legal++; bc.log.push(String(d)); word = words[d]; }
+      stamp.textContent = word;
+      stamp.classList.toggle('out', d === 0);
+      if (reduce) { stamp.style.opacity = 1; } else { restart(stamp, 'on'); }
+      render();
+      btn.disabled = false;
+    }, reduce ? 0 : 330);
+  });
+  render();
+
+  // Stone paper scissors
+  const beats = { stone: 'scissors', scissors: 'paper', paper: 'stone' };
+  const say = { 'stone>scissors': 'Stone breaks scissors.', 'scissors>paper': 'Scissors cut paper.', 'paper>stone': 'Paper covers stone.' };
+  const sps = { me: 0, them: 0, round: 1, pick: null, phase: 'choose' };
+  const lock = $('#sps-lock'), throwsEl = $('#sps-throws'), rev = $('#sps-reveal'), verdict = $('#sps-verdict'), count = $('#sps-count');
+  $$('.throw').forEach(t => t.addEventListener('click', () => {
+    if (sps.phase !== 'choose') return;
+    sps.pick = t.dataset.t;
+    $$('.throw').forEach(x => x.setAttribute('aria-pressed', String(x === t)));
+    lock.disabled = false;
+  }));
+  const stampCount = (n) => new Promise(res => {
+    count.textContent = String(n);
+    if (reduce) { res(); return; }
+    restart(count, 'on');
+    setTimeout(res, 380);
+  });
+  lock.addEventListener('click', async () => {
+    if (sps.phase === 'next') {
+      if (sps.me === 3 || sps.them === 3 || sps.round > 5) { Object.assign(sps, { me: 0, them: 0, round: 1 }); $('#sps-me').textContent = '0'; $('#sps-them').textContent = '0'; }
+      sps.phase = 'choose'; sps.pick = null;
+      $$('.throw').forEach(x => x.setAttribute('aria-pressed', 'false'));
+      throwsEl.hidden = false; rev.hidden = true; verdict.textContent = '';
+      $('#sps-prompt').textContent = 'Throw.'; $('#sps-sub').textContent = 'Kavya is choosing too.';
+      $('#sps-round').textContent = sps.round + ' of 5';
+      lock.textContent = 'Lock in'; lock.disabled = true; return;
+    }
+    if (!sps.pick) return;
+    sps.phase = 'locked'; lock.disabled = true;
+    $('#sps-prompt').textContent = 'Locked in.';
+    $('#sps-sub').innerHTML = '<i class="dot live"></i>Waiting for Kavya…';
+    await new Promise(r => setTimeout(r, reduce ? 200 : 1100));
+    $('#sps-sub').textContent = 'Kavya locked in.';
+    for (const n of [3, 2, 1]) await stampCount(n);
+    count.classList.remove('on');
+    const opts = ['stone', 'paper', 'scissors'];
+    const theirs = opts[Math.floor(Math.random() * 3)];
+    $('#sps-their-use').setAttribute('href', '#th-' + theirs);
+    $('#sps-my-use').setAttribute('href', '#th-' + sps.pick);
+    throwsEl.hidden = true; rev.hidden = false;
+    let text;
+    if (theirs === sps.pick) text = 'Same throw. This round doesn\'t count.';
+    else if (beats[sps.pick] === theirs) { sps.me++; text = say[sps.pick + '>' + theirs] + ' Round to you.'; }
+    else { sps.them++; text = say[theirs + '>' + sps.pick] + ' Round to Kavya.'; }
+    if (theirs !== sps.pick) sps.round++;
+    $('#sps-me').textContent = String(sps.me); $('#sps-them').textContent = String(sps.them);
+    $('#sps-prompt').textContent = sps.me === 3 ? 'You take it.' : sps.them === 3 ? 'Kavya takes it.' : theirs === sps.pick ? 'Again.' : beats[sps.pick] === theirs ? 'Yours.' : "Kavya's.";
+    $('#sps-sub').textContent = '';
+    verdict.textContent = text;
+    sps.phase = 'next';
+    lock.textContent = (sps.me === 3 || sps.them === 3) ? 'Play again' : 'Next round';
+    lock.disabled = false;
+  });
+
+})();
+</script>
