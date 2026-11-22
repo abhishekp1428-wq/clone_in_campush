@@ -1,15 +1,16 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
-import { GameLoading, GameShell } from "@/components/duo/games/GameShell";
+import { GameShell } from "@/components/duo/games/GameShell";
 import { ACTIVITIES } from "@/config/activities";
 import { NAME_GAME_ROUNDS } from "@/data/duoActivities";
 import { leadLine, roundStarter, sameAnswer, talkLabel, totalsAfter } from "@/lib/games/npat";
 import { finishHeading } from "@/lib/games/results";
 import { INK, LIFT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { useApp } from "@/state/useApp";
+import { starterFor } from "@/state/duo/activities";
 import type { NameField, NameRound } from "@/types";
-import { GAME_ENDED, GameFinish, PILL, Problem } from "./gameParts";
+import { useLeave, useTalk } from "./gameHooks";
+import { GAME_ENDED, GameFinish, PILL, Problem, RunOpening } from "./gameParts";
 import { type ClockSample, TIME_MS, useSheetClock } from "./nameClock";
 import { NameFields } from "./NameFields";
 import { NameSheet, Totals } from "./NameSheet";
@@ -42,7 +43,7 @@ const CAPTION = "mt-3 text-center font-title text-[0.8125rem] tabular-nums text-
 export function NameGame({ duo, partner, presence, onClose, onTalk, unseen }: ActivityScreenProps) {
   const info = ACTIVITIES[KIND];
   const reduce = useReducedMotion() === true;
-  const { setStarter } = useApp();
+  const talkWith = useTalk(duo.id, onTalk);
   const { run, error, limit, busy, answer, end, restart } = useRun(duo, KIND, { unseen });
   const [opened, setOpened] = useState<string | null>(null);
   // Revealed sheets this screen has moved past; the next one is on screen once you're not writing.
@@ -62,6 +63,7 @@ export function NameGame({ duo, partner, presence, onClose, onTalk, unseen }: Ac
   const sending = useRef(false);
   // Rounds whose open has been sent.
   const tried = useRef(new Set<string>());
+  const leave = useLeave(end, onClose);
 
   if (run && run.id !== opened) {
     const over = run.status === "completed";
@@ -123,34 +125,15 @@ export function NameGame({ duo, partner, presence, onClose, onTalk, unseen }: Ac
     </GameShell>
   );
 
-  if (!run) {
-    return shell(
-      error ? (
-        <div className="m-auto flex flex-col items-center px-8 text-center">
-          <p role="alert">{limit ? limit.title : error}</p>
-          {limit?.detail && <p className="mt-1 text-sm text-muted-foreground">{limit.detail}</p>}
-          {!limit && (
-            <button
-              type="button"
-              onClick={restart}
-              className="mt-4 min-h-11 rounded-full px-5 text-sm font-semibold ring-1 ring-border"
-            >
-              Try again
-            </button>
-          )}
-        </div>
-      ) : (
-        <GameLoading label="Opening the game…" />
-      ),
-    );
-  }
+  if (!run) return shell(<RunOpening error={error} limit={limit} onRetry={restart} />);
 
   const rounds = run.rounds;
   const handedIn = rounds.length + run.sealed.length;
   // The revealed sheet on screen: the first you haven't moved past, but never over your writing.
   const current = !writing && rounds.length > seen ? seen + 1 : null;
+  // Ended or finished is the server's word (`ended`), never a guess from a missing winner.
   const phase: Phase =
-    over && run.winner === null
+    over && run.ended
       ? "ended"
       : writing
         ? "writing"
@@ -222,15 +205,7 @@ export function NameGame({ duo, partner, presence, onClose, onTalk, unseen }: Ac
     setTimeUp(false);
   };
 
-  const talk = (round: NameRound) => {
-    const starter = roundStarter(round);
-    if (starter) setStarter(duo.id, starter);
-    onTalk();
-  };
-
-  const leave = async () => {
-    if (await end()) onClose();
-  };
+  const talk = (round: NameRound) => talkWith(roundStarter(round));
 
   const nextLetter = (label: string) => (
     <button
@@ -249,13 +224,14 @@ export function NameGame({ duo, partner, presence, onClose, onTalk, unseen }: Ac
       <GameFinish
         kind={KIND}
         runId={run.id}
-        winner={run.winner}
+        winner={phase === "ended" ? null : run.winner}
         score={run.totals}
         at={run.completedAt ?? run.updatedAt}
         partnerName={partner.name}
         error={error}
         reduce={reduce}
         onAgain={restart}
+        onTalk={() => talkWith(starterFor(run, partner.name))}
         onDone={onClose}
       >
         <Totals totals={run.totals} partnerName={partner.name} />

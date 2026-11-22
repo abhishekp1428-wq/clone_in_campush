@@ -145,6 +145,16 @@ export function withServerDuo(state: SocialState, server: ServerDuo): SocialStat
   return { ...state, duos: state.duos.map((existing, i) => (i === index ? duo : existing)) };
 }
 
+/**
+ * The Duo's games summary as the server has it now (read again after a game
+ * finished): how often each game was played and how the last one went.
+ */
+export function withServerGames(state: SocialState, duoId: DuoId, games: DuoGames): SocialState {
+  return updateDuo(state, duoId, (duo) =>
+    duo.status !== "active" || sameValue(duo.games, games) ? duo : { ...duo, games },
+  );
+}
+
 /** Whether `next` changes nothing withServerDuo can change. */
 function sameDuo(prev: Duo, next: Duo): boolean {
   return (
@@ -432,7 +442,7 @@ export function withActivityRuns(
   state: SocialState,
   duoId: DuoId,
   runs: readonly DuoActivityRun[],
-  partnerName: string,
+  partnerName: string | null,
 ): SocialState {
   return updateDuo(state, duoId, (duo) =>
     duo.status === "active" ? withServerRuns(duo, runs, partnerName) : duo,
@@ -444,7 +454,7 @@ export function withSharedMoments(
   state: SocialState,
   duoId: DuoId,
   moments: readonly ServerMoment[],
-  partnerName: string,
+  partnerName: string | null,
 ): SocialState {
   return updateDuo(state, duoId, (duo) =>
     duo.status === "active" ? withServerMoments(duo, moments, partnerName) : duo,
@@ -456,7 +466,7 @@ export function withActivityRun(
   state: SocialState,
   duoId: DuoId,
   run: DuoActivityRun,
-  partnerName: string,
+  partnerName: string | null,
 ): SocialState {
   return updateDuo(state, duoId, (duo) =>
     duo.status === "active" ? withServerRun(duo, run, partnerName) : duo,

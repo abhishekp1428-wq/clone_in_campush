@@ -1,26 +1,23 @@
 import { useReducedMotion } from "framer-motion";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { Book, type OpenedPage } from "@/components/duo/games/boards/Book";
-import { GameLoading, GameShell } from "@/components/duo/games/GameShell";
+import { GameShell } from "@/components/duo/games/GameShell";
 import { ACTIVITIES } from "@/config/activities";
-import { ballLine, chaseLine, stampWord } from "@/lib/games/cricket";
+import { BOOK_CRICKET_LEGAL_BALLS } from "@/data/duoActivities";
+import { ballSaid, chaseLine, stampWord } from "@/lib/games/cricket";
 import { finishHeading } from "@/lib/games/results";
 import { LAST_BALL_HOLD_MS } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { starterFor } from "@/state/duo/activities";
 import type { BookCricketRun, CricketBall, CricketInnings, Participant } from "@/types";
-import { GAME_ENDED, GameFinish, PILL, Problem } from "./gameParts";
+import { useLeave, useOneAtATime, useTalk } from "./gameHooks";
+import { GAME_ENDED, GameFinish, PILL, Problem, RunOpening } from "./gameParts";
 import type { ActivityScreenProps } from "./types";
 import { useRun } from "./useRun";
 
 const KIND = "book_cricket";
 
 type Phase = "play" | "finish" | "ended";
-
-/**
- * The legal balls in an innings, as the cover says ("Six balls each"): only
- * to draw the circles still to come. The server ends an innings, not this.
- */
-const OVER = 6;
 
 /** Every page opened so far, both innings: each new one turns the page. */
 function ballCount(run: BookCricketRun): number {
@@ -45,23 +42,32 @@ function newestPage(run: BookCricketRun): OpenedPage | null {
 
 /** The line under the balls: who bats, or what the chase needs, or (at the end) how it went. */
 function lineFor(run: BookCricketRun, partnerName: string): string {
-  if (run.status === "completed") return run.winner === null ? "" : chaseLine(run, partnerName);
+  if (run.status === "completed") return run.ended ? "" : chaseLine(run, partnerName);
   if (run.target === null && run.batting === "them") return `${partnerName} is batting.`;
   return chaseLine(run, partnerName);
 }
 
 /**
- * What's said as the newest ball lands: its number in the innings and the ball
- * ("Ball 4. Page 146. Six."), then an innings over or a game won. The number
- * makes every ball's words new, so a second ball on the same page is still read.
+ * What's said as the page lands: each ball of the innings that came in with
+ * this turn (several can, in one), numbered as the scorecard counts them
+ * ("Ball 4. Page 146. Six."; a no-ball takes no number: "Page 58. No ball.
+ * Total 9."), then an innings over or a game won. `saidUpTo` is how many balls
+ * of the game were in at the last landing.
  */
-function landingSaid(run: BookCricketRun, partnerName: string): string {
+function landingSaid(run: BookCricketRun, partnerName: string, saidUpTo: number): string {
   const innings = latestInnings(run);
-  const ball = innings?.balls.at(-1);
-  if (!innings || !ball) return "";
-  const said = `Ball ${innings.balls.length}. ${ballLine(ball)}`;
-  if (run.winner !== null) return `${said} ${finishHeading(run.winner, partnerName)}`;
-  if (run.status !== "completed" && innings === run.innings[0] && innings.done) {
+  const last = (innings?.balls.length ?? 0) - 1;
+  if (!innings || last < 0) return "";
+  const earlier = ballCount(run) - innings.balls.length;
+  const first = Math.min(Math.max(saidUpTo - earlier, 0), last);
+  const said = innings.balls
+    .slice(first)
+    .map((_, i) => ballSaid(innings, first + i))
+    .join(" ");
+  if (run.status === "completed") {
+    return run.ended || run.winner === null ? said : `${said} ${finishHeading(run.winner, partnerName)}`;
+  }
+  if (innings === run.innings[0] && innings.done) {
     return `${said} ${chaseLine(run, partnerName)}`;
   }
   return said;
@@ -73,7 +79,7 @@ function landingSaid(run: BookCricketRun, partnerName: string): string {
  * page for each ball it sees land, in the batter's pen, then stamps it. You
  * bat, then the other person chases (or the other way round).
  */
-export function BookCricket({ duo, partner, presence, onClose, unseen }: ActivityScreenProps) {
+export function BookCricket({ duo, partner, presence, onClose, onTalk, unseen }: ActivityScreenProps) {
   const info = ACTIVITIES[KIND];
   const reduce = useReducedMotion() === true;
   const { run, error, limit, busy, answer, end, restart } = useRun(duo, KIND, { unseen });
@@ -83,10 +89,14 @@ export function BookCricket({ duo, partner, presence, onClose, unseen }: Activit
   const [landed, setLanded] = useState<BookCricketRun | null>(null);
   // How many balls were in when the last one landed in front of you; null if none has.
   const [liveAt, setLiveAt] = useState<number | null>(null);
+  // How many were in at the landing before that: the balls in between are the ones to say.
+  const [saidUpTo, setSaidUpTo] = useState(0);
   // The last ball has just landed: the board keeps it a moment before the finish.
   const [holding, setHolding] = useState(false);
   // A second tap before the screen redraws must not open the book twice.
-  const sending = useRef(false);
+  const once = useOneAtATime();
+  const leave = useLeave(end, onClose);
+  const talk = useTalk(duo.id, onTalk);
 
   // A run seen for the first time (opening the game, or the next after Play
   // again) is shown as it stands: balls already in don't turn the page.
@@ -116,33 +126,14 @@ export function BookCricket({ duo, partner, presence, onClose, unseen }: Activit
     </GameShell>
   );
 
-  if (!run) {
-    return shell(
-      error ? (
-        <div className="m-auto flex flex-col items-center px-8 text-center">
-          <p role="alert">{limit ? limit.title : error}</p>
-          {limit?.detail && <p className="mt-1 text-sm text-muted-foreground">{limit.detail}</p>}
-          {!limit && (
-            <button
-              type="button"
-              onClick={restart}
-              className="mt-4 min-h-11 rounded-full px-5 text-sm font-semibold ring-1 ring-inset ring-border"
-            >
-              Try again
-            </button>
-          )}
-        </div>
-      ) : (
-        <GameLoading label="Opening the game…" />
-      ),
-    );
-  }
+  if (!run) return shell(<RunOpening error={error} limit={limit} onRetry={restart} />);
 
   // Newer balls than the board shows: the page is turning to the newest.
   const turning = landed !== null && landed.id === run.id && ballCount(run) > ballCount(landed);
   const view = turning && landed ? landed : run;
   const over = view.status === "completed";
-  const phase: Phase = !over || holding ? "play" : view.winner === null ? "ended" : "finish";
+  // Ended or finished is the server's word (`ended`), never a guess from a missing winner.
+  const phase: Phase = !over || holding ? "play" : view.ended ? "ended" : "finish";
   const page = newestPage(run);
   const canOpen = phase === "play" && !over && !turning && !busy && view.batting === "me";
 
@@ -150,32 +141,25 @@ export function BookCricket({ duo, partner, presence, onClose, unseen }: Activit
     phase === "ended"
       ? GAME_ENDED
       : liveAt !== null && liveAt === ballCount(view)
-        ? landingSaid(view, partner.name)
+        ? landingSaid(view, partner.name, saidUpTo)
         : "";
 
   const onLanded = () => {
+    setSaidUpTo(landed && landed.id === run.id ? ballCount(landed) : 0);
     setLanded(run);
     setLiveAt(ballCount(run));
     // Without motion there's no stamp to watch land: straight to the finish.
-    if (run.status === "completed" && run.winner !== null && !reduce) setHolding(true);
+    if (run.status === "completed" && !run.ended && !reduce) setHolding(true);
   };
 
-  const openBook = async () => {
-    if (!canOpen || sending.current) return;
-    sending.current = true;
-    // Your balls are numbered on their own: b1, b2… A failed one is sent again
-    // under the same number, and the server never opens a second page for it.
-    const next = (inningsOf(run, "me")?.balls.length ?? 0) + 1;
-    try {
+  const openBook = () =>
+    once(async () => {
+      if (!canOpen) return;
+      // Your balls are numbered on their own: b1, b2… A failed one is sent again
+      // under the same number, and the server never opens a second page for it.
+      const next = (inningsOf(run, "me")?.balls.length ?? 0) + 1;
       await answer(`b${next}`, { type: "ball" });
-    } finally {
-      sending.current = false;
-    }
-  };
-
-  const leave = async () => {
-    if (await end()) onClose();
-  };
+    });
 
   const score = {
     mine: inningsOf(view, "me")?.total ?? 0,
@@ -212,13 +196,14 @@ export function BookCricket({ duo, partner, presence, onClose, unseen }: Activit
         <GameFinish
           kind={KIND}
           runId={run.id}
-          winner={view.winner}
+          winner={phase === "ended" ? null : view.winner}
           score={score}
           at={view.completedAt ?? view.updatedAt}
           partnerName={partner.name}
           error={error}
           reduce={reduce}
           onAgain={restart}
+          onTalk={() => talk(starterFor(run, partner.name))}
           onDone={onClose}
           top={<Scorecard run={view} partnerName={partner.name} />}
         >
@@ -230,26 +215,33 @@ export function BookCricket({ duo, partner, presence, onClose, unseen }: Activit
   );
 }
 
-/** The paper scorecard: you, then them, then the target once there's a chase. */
+/**
+ * The paper scorecard: you, then them, then the target once there's a chase.
+ * Side by side; stacked, one under the other, when the card is too narrow for
+ * that (large text), so a name, "· batting" and the target never run together.
+ */
 function Scorecard({ run, partnerName }: { run: BookCricketRun; partnerName: string }) {
   return (
-    <div
-      role="group"
-      aria-label="Scorecard"
-      className={cn(
-        "mx-4 mt-1.5 grid overflow-hidden rounded-[0.5rem] bg-paper text-ink soft-shadow",
-        "[&>*+*]:border-l-[1.5px] [&>*+*]:border-dashed [&>*+*]:border-border",
-        run.target === null ? "grid-cols-2" : "grid-cols-[1fr_1fr_auto]",
-      )}
-    >
-      <Side who="You" innings={inningsOf(run, "me")} batting={run.batting === "me"} mine />
-      <Side who={partnerName} innings={inningsOf(run, "them")} batting={run.batting === "them"} mine={false} />
-      {run.target !== null && (
-        <div className="px-3.5 py-2.5">
-          <span className="block font-title text-[0.8125rem] text-muted-foreground">Target</span>
-          <span className="font-shout text-[2.1rem] leading-none">{run.target}</span>
-        </div>
-      )}
+    <div className="@container mx-4 mt-1.5">
+      <div
+        role="group"
+        aria-label="Scorecard"
+        className={cn(
+          "grid overflow-hidden rounded-[0.5rem] bg-paper text-ink soft-shadow",
+          "[&>*+*]:border-dashed [&>*+*]:border-border",
+          "[&>*+*]:border-l-[1.5px] @max-[17rem]:grid-cols-1 @max-[17rem]:[&>*+*]:border-l-0 @max-[17rem]:[&>*+*]:border-t-[1.5px]",
+          run.target === null ? "grid-cols-2" : "grid-cols-[1fr_1fr_auto]",
+        )}
+      >
+        <Side who="You" innings={inningsOf(run, "me")} batting={run.batting === "me"} mine />
+        <Side who={partnerName} innings={inningsOf(run, "them")} batting={run.batting === "them"} mine={false} />
+        {run.target !== null && (
+          <div className="px-3.5 py-2.5">
+            <span className="block font-title text-[0.8125rem] text-muted-foreground">Target</span>
+            <span className="font-shout text-[2.1rem] leading-none">{run.target}</span>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -274,7 +266,7 @@ function Side({
       </span>
       <span className={cn("font-shout text-[2.1rem] leading-none", mine && "text-primary-ink")}>
         {innings ? innings.total : "–"}
-        <span className="ml-1 font-body text-[0.8125rem] font-semibold text-muted-foreground [font-stretch:100%]">
+        <span className="ml-1 whitespace-nowrap font-body text-[0.8125rem] font-semibold text-muted-foreground [font-stretch:100%]">
           {innings ? `${balls} ${balls === 1 ? "ball" : "balls"}` : "bats next"}
         </span>
       </span>
@@ -291,7 +283,7 @@ function BallsRow({ innings, partnerName }: { innings: CricketInnings | undefine
   const caption = useId();
   if (!innings) return null;
   const mine = innings.batter === "me";
-  const toCome = innings.done ? 0 : Math.max(OVER - innings.legalBalls, 0);
+  const toCome = innings.done ? 0 : Math.max(BOOK_CRICKET_LEGAL_BALLS - innings.legalBalls, 0);
   return (
     <>
       <p id={caption} className="mx-5 mt-5 text-balance text-center font-title text-[0.8125rem] text-muted-foreground">

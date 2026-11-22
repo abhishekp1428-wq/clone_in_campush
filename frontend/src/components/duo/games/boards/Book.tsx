@@ -35,6 +35,16 @@ interface BookProps {
 /** The pen's ring round the last digit, drawn on a 34 x 38 board (the cover drawing's ring). */
 const RING = "M6 13c2-12 22-14 25-2s-5 24-15 23-14-8-9-21";
 
+/**
+ * The book is a drawing of a fixed size, so what's written on it is sized in
+ * px with it (at large text it would otherwise outgrow its pages, and the
+ * stamp sit on the page number): full size, then the smaller finish book.
+ */
+const TYPE = {
+  full: { left: "text-[27px]", right: "text-[19px]", stamp: "text-[54px]" },
+  compact: { left: "text-[22px]", right: "text-[16px]", stamp: "text-[34px]" },
+} as const;
+
 /** A leaf of ruled exercise-book paper, lifted off the board. */
 const LEAF =
   "bg-paper bg-[repeating-linear-gradient(transparent_0_21px,hsl(var(--border))_21px_22px)] bg-position-[0_18px] soft-shadow";
@@ -55,6 +65,7 @@ export function Book({ page, flipKey, onLanded, compact = false, className }: Bo
   const word = shown ? stampWord(shown.ball) : null;
   const digits = shown ? String(shown.ball.page) : "";
   const mine = shown?.pen === "mine";
+  const type = TYPE[compact ? "compact" : "full"];
 
   const turned = () => {
     setWritten({ page, key: flipKey, fresh: true });
@@ -72,7 +83,7 @@ export function Book({ page, flipKey, onLanded, compact = false, className }: Bo
       )}
     >
       <div className={cn(LEAF, "absolute inset-y-0 left-0 w-1/2 origin-right skew-y-2 rounded-[8px_2px_2px_8px]")}>
-        <span className="absolute bottom-2.5 left-3.5 font-shout text-[1.7rem] leading-none text-ink">
+        <span className={cn("absolute bottom-2.5 left-3.5 font-shout leading-none text-ink", type.left)}>
           {digits.slice(0, -1)}
           <span className={cn("relative", mine ? "text-primary-ink" : "text-ink")}>
             {digits.slice(-1)}
@@ -88,7 +99,7 @@ export function Book({ page, flipKey, onLanded, compact = false, className }: Bo
       </div>
       <div className="absolute inset-y-0 right-0 w-1/2 origin-left -skew-y-2">
         <PageFlip flipKey={flipKey} onTurned={turned} className={cn(LEAF, "h-full rounded-[2px_8px_8px_2px]")}>
-          <span className="absolute bottom-2.5 right-3.5 font-shout text-[1.2rem] leading-none text-muted-foreground">
+          <span className={cn("absolute bottom-2.5 right-3.5 font-shout leading-none text-muted-foreground", type.right)}>
             {shown ? shown.ball.page + 1 : ""}
           </span>
         </PageFlip>
@@ -105,7 +116,8 @@ export function Book({ page, flipKey, onLanded, compact = false, className }: Bo
             animate={{ opacity: 1, scale: 1, rotate: -6 }}
             transition={reduce ? INK : { ...STAMP, opacity: INK }}
             className={cn(
-              "whitespace-nowrap font-shout text-[3.4rem] leading-[0.9] [text-shadow:0_2px_0_hsl(var(--paper))]",
+              "whitespace-nowrap font-shout leading-[0.9] [text-shadow:0_2px_0_hsl(var(--paper))]",
+              type.stamp,
               mine && word !== "OUT" ? "text-primary-ink" : "text-ink",
             )}
           >

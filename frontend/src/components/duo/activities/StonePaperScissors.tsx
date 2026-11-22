@@ -1,17 +1,19 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
 import { ThrowDrawing } from "@/components/duo/games/boards/Throws";
-import { GameLoading, GameShell } from "@/components/duo/games/GameShell";
+import { GameShell } from "@/components/duo/games/GameShell";
 import { InkPath } from "@/components/motion/InkPath";
 import { ACTIVITIES } from "@/config/activities";
 import { finishHeading } from "@/lib/games/results";
 import { THROWS, throwName, verdictLine } from "@/lib/games/sps";
 import { DEAL_STAGGER, INK, SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { starterFor } from "@/state/duo/activities";
 import type { SpsRound, Throw } from "@/types";
 import { RevealCountdown } from "./ActivityShell";
-import { GAME_ENDED, GameFinish, PEN_MINE, PILL, Problem } from "./gameParts";
+import { moveRadio, useHoldSealed, useLeave, useOneAtATime, useTalk } from "./gameHooks";
+import { GAME_ENDED, GameFinish, PEN_MINE, PILL, Problem, RunOpening, WRAP_WORDS } from "./gameParts";
 import { scaledRing, useSize } from "./inkRing";
 import type { ActivityScreenProps } from "./types";
 import { useRun } from "./useRun";
@@ -29,8 +31,6 @@ const RING_REACH = 6;
 const THROW_TILTS = [-2, 1, -1] as const;
 const PAIR_TILTS = [-2.5, 2] as const;
 
-const STEPS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
-
 /** The score before `round` (1-based), from the server's verdicts: what the tally says while that round counts down. */
 function scoreBefore(rounds: readonly SpsRound[], round: number) {
   const earlier = rounds.slice(0, round - 1);
@@ -45,7 +45,7 @@ function scoreBefore(rounds: readonly SpsRound[], round: number) {
  * thrown, 3 · 2 · 1 and the two throws side by side. First to three rounds
  * takes it; the server keeps the score and says who won each round.
  */
-export function StonePaperScissors({ duo, partner, presence, live, onClose, unseen }: ActivityScreenProps) {
+export function StonePaperScissors({ duo, partner, presence, live, onClose, onTalk, unseen }: ActivityScreenProps) {
   const info = ACTIVITIES[KIND];
   const reduce = useReducedMotion() === true;
   const { run, error, limit, busy, answer, end, restart } = useRun(duo, KIND, { unseen });
@@ -57,8 +57,13 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose, unse
   const [opened, setOpened] = useState<string | null>(null);
   // How many revealed rounds this screen has accounted for (shown, or counting down).
   const [seen, setSeen] = useState(0);
+  // The last round whose 3 · 2 · 1 played here: only its throws land on screen.
+  // A round revealed while you were away, or on another device, is shown as it stands.
+  const [counted, setCounted] = useState<number | null>(null);
   // A second tap on Lock in before the screen redraws must not send a second throw.
-  const sending = useRef(false);
+  const once = useOneAtATime();
+  const leave = useLeave(end, onClose);
+  const talk = useTalk(duo.id, onTalk);
 
   // A run seen for the first time (opening the game, or the next after Play
   // again) starts clean. A round already revealed by then is shown as it
@@ -68,6 +73,7 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose, unse
     setSeen(run.rounds.length);
     setSelected(null);
     setAwaiting(null);
+    setCounted(null);
     setShown(run.status !== "completed" && run.sealed === null && run.rounds.length > 0 ? run.rounds.length : null);
   } else if (run && run.rounds.length > seen && !(awaiting !== null && run.rounds.length >= awaiting)) {
     // A round revealed that this screen wasn't waiting on: your throw's answer
@@ -81,10 +87,7 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose, unse
   // Coming back to a throw that's still waiting: it waits on screen.
   const sealedRound = run && run.status !== "completed" && run.sealed !== null ? run.rounds.length + 1 : null;
   const waitingOn = awaiting ?? (shown === null ? sealedRound : null);
-  useEffect(() => {
-    // Hold on to it, so its reveal still plays once their throw arrives.
-    if (sealedRound !== null && awaiting === null && shown === null) setAwaiting(sealedRound);
-  }, [sealedRound, awaiting, shown]);
+  useHoldSealed(sealedRound, awaiting, shown, setAwaiting);
 
   const shell = (children: ReactNode, { onEnd, aside }: { onEnd?: () => void; aside?: string } = {}) => (
     <GameShell
@@ -100,37 +103,18 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose, unse
     </GameShell>
   );
 
-  if (!run) {
-    return shell(
-      error ? (
-        <div className="m-auto flex flex-col items-center px-8 text-center">
-          <p role="alert">{limit ? limit.title : error}</p>
-          {limit?.detail && <p className="mt-1 text-sm text-muted-foreground">{limit.detail}</p>}
-          {!limit && (
-            <button
-              type="button"
-              onClick={restart}
-              className="mt-4 min-h-11 rounded-full px-5 text-sm font-semibold ring-1 ring-border"
-            >
-              Try again
-            </button>
-          )}
-        </div>
-      ) : (
-        <GameLoading label="Opening the game…" />
-      ),
-    );
-  }
+  if (!run) return shell(<RunOpening error={error} limit={limit} onRetry={restart} />);
 
   const rounds = run.rounds;
   const over = run.status === "completed";
   const counting = waitingOn !== null && rounds.length >= waitingOn ? waitingOn : null;
   const shownRound = shown === null ? undefined : rounds[shown - 1];
+  // Ended or finished is the server's word (`ended`), never a guess from a missing winner.
   const phase: Phase =
     counting !== null
       ? "countdown"
       : over
-        ? run.winner === null
+        ? run.ended
           ? "ended"
           : "finish"
         : shownRound
@@ -140,7 +124,10 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose, unse
             : "choose";
 
   // The pair on the page: the round just revealed, or the last one at the finish.
-  const pair = phase === "reveal" ? shownRound : phase === "finish" ? rounds[rounds.length - 1] : undefined;
+  const pairRound = phase === "reveal" ? shown : phase === "finish" ? rounds.length : null;
+  const pair = pairRound === null ? undefined : rounds[pairRound - 1];
+  // Motion only for what was seen live: a pair whose countdown didn't play here is shown still.
+  const calm = reduce || pairRound !== counted;
   const verdict = pair ? verdictLine(pair, partner.name) : "";
 
   const heading =
@@ -154,9 +141,9 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose, unse
             : shownRound?.winner === "them"
               ? `${partner.name}'s.`
               : "Again."
-          : run.winner === null
-            ? ""
-            : finishHeading(run.winner, partner.name);
+          : phase === "finish" && run.winner !== null
+            ? finishHeading(run.winner, partner.name)
+            : "";
 
   const sub =
     phase === "choose"
@@ -187,25 +174,17 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose, unse
         ? (run.sealed ?? selected)
         : selected;
 
-  const lockIn = async () => {
-    if (selected === null || busy || phase !== "choose" || sending.current) return;
-    sending.current = true;
-    const next = rounds.length + 1;
-    setAwaiting(next);
-    try {
+  const lockIn = () =>
+    once(async () => {
+      if (selected === null || busy || phase !== "choose") return;
+      const next = rounds.length + 1;
+      setAwaiting(next);
       if (!(await answer(`r${next}`, { type: "throw", throw: selected }))) setAwaiting(null);
-    } finally {
-      sending.current = false;
-    }
-  };
+    });
 
   const nextRound = () => {
     setShown(null);
     setSelected(null);
-  };
-
-  const leave = async () => {
-    if (await end()) onClose();
   };
 
   const tallyLine = <Tally mine={tally.mine} theirs={tally.theirs} partnerName={partner.name} />;
@@ -214,13 +193,13 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose, unse
   );
   const thrown = pair ? (
     <>
-      <ThrownPair round={pair} partnerName={partner.name} reduce={reduce} />
+      <ThrownPair round={pair} partnerName={partner.name} reduce={calm} />
       {/* Read after the throws have landed. */}
       <motion.p
         aria-hidden
-        initial={reduce ? false : { opacity: 0 }}
+        initial={calm ? false : { opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ ...INK, delay: reduce ? 0 : DEAL_STAGGER + INK.duration }}
+        transition={{ ...INK, delay: calm ? 0 : DEAL_STAGGER + INK.duration }}
         className="mx-5 mt-[18px] text-center font-title text-[1.125rem] leading-snug"
       >
         {verdict}
@@ -238,13 +217,14 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose, unse
         <GameFinish
           kind={KIND}
           runId={run.id}
-          winner={run.winner}
+          winner={phase === "ended" ? null : run.winner}
           score={run.score}
           at={run.completedAt ?? run.updatedAt}
           partnerName={partner.name}
           error={error}
           reduce={reduce}
           onAgain={restart}
+          onTalk={() => talk(starterFor(run, partner.name))}
           onDone={onClose}
           top={tallyLine}
         >
@@ -256,7 +236,7 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose, unse
           {tallyLine}
           <motion.h1
             key={heading}
-            initial={reduce ? false : { opacity: 0, y: 8 }}
+            initial={reduce || (phase === "reveal" && calm) ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={INK}
             className="mx-5 mt-[26px] text-balance text-center font-display text-[2.3rem] leading-[1.05]"
@@ -285,6 +265,7 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose, unse
                   <RevealCountdown
                     onDone={() => {
                       setShown(counting);
+                      setCounted(counting);
                       setSeen(rounds.length);
                       setAwaiting(null);
                     }}
@@ -349,15 +330,7 @@ function ThrowPicker({
 
   // Arrow keys move the pick, as in any radio group; only the checked one (or the first) is a tab stop.
   const onKeys = (event: KeyboardEvent<HTMLDivElement>) => {
-    const step = STEPS[event.key];
-    if (!enabled || step === undefined) return;
-    event.preventDefault();
-    const at = picked === null ? -1 : THROWS.indexOf(picked);
-    const to = at < 0 ? 0 : (at + step + THROWS.length) % THROWS.length;
-    const next = THROWS[to];
-    if (!next) return;
-    onPick(next);
-    event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[to]?.focus();
+    if (enabled) moveRadio(event, THROWS, picked, onPick);
   };
 
   return (
@@ -422,7 +395,8 @@ function ThrowOption({
         className="relative flex w-full flex-col items-center rounded-[0.5rem] bg-paper px-1.5 py-2.5 text-ink soft-shadow tap disabled:cursor-default"
       >
         <ThrowDrawing value={value} className="block h-[68px] w-[68px]" />
-        <span className="mt-1 font-title text-[0.9375rem]">{throwName(value)}</span>
+        {/* Capped so the longest name ("Scissors") stays whole on its card at any text size. */}
+        <span className={cn("mt-1 font-title text-[clamp(12px,4.4vw,0.9375rem)]", WRAP_WORDS)}>{throwName(value)}</span>
         <svg
           aria-hidden
           viewBox={`0 0 ${ringWidth} ${ringHeight}`}

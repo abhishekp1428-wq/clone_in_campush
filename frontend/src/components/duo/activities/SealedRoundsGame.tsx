@@ -2,13 +2,16 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useState } from "react";
 import { markFinishSeen } from "./finishSeen";
-import { GameLoading, GameShell } from "@/components/duo/games/GameShell";
+import { GameShell } from "@/components/duo/games/GameShell";
 import { InkPath } from "@/components/motion/InkPath";
 import { ACTIVITIES } from "@/config/activities";
-import { DEAL_STAGGER, LIST_IN, QUESTION, SPRING, THEIR_RING_DELAY } from "@/lib/motion";
+import { DEAL_STAGGER, INK, LIFT, QUESTION, SPRING, THEIR_RING_DELAY } from "@/lib/motion";
+import { cn } from "@/lib/utils";
+import { starterFor } from "@/state/duo/activities";
 import type { ActivityAnswer, LikelyRound, NeverRound, Participant } from "@/types";
 import { RevealCountdown } from "./ActivityShell";
-import { GAME_ENDED, GameFinish, PEN_MINE, Problem } from "./gameParts";
+import { moveRadio, useHoldSealed, useLeave, useOneAtATime, useTalk } from "./gameHooks";
+import { FinishActions, GAME_ENDED, GameFinish, PEN_MINE, PILL, Problem, RunOpening, WRAP_WORDS } from "./gameParts";
 import { scaledRing, useSize } from "./inkRing";
 import type { ActivityScreenProps } from "./types";
 import { useRun } from "./useRun";
@@ -44,9 +47,13 @@ export interface SealedRoundsGameProps extends ActivityScreenProps {
 type Phase = "choose" | "locked" | "countdown" | "reveal";
 
 // Hand-drawn rings round an option, on a 300 x 80 board: yours, and (a little off) theirs.
+// Each is drawn on a box RING_REACH px outside the card, as Stone Paper Scissors does, so
+// it never crosses the label or the photo; and each starts and ends on the right, the
+// side the words are not on.
 const RING_BOARD = { width: 300, height: 80 };
-const RING_MINE = "M 20 44 C 6 14 80 4 152 6 C 230 5 296 12 292 42 C 294 70 226 76 150 74 C 70 76 8 70 16 40";
-const RING_THEIRS = "M 24 38 C 10 62 90 76 150 74 C 226 76 292 66 288 38 C 292 12 220 4 150 7 C 80 4 14 14 22 44";
+const RING_MINE = "M 238 7 C 160 3 70 4 26 12 C 4 18 3 64 28 71 C 90 79 220 78 276 70 C 298 64 299 18 262 9";
+const RING_THEIRS = "M 250 74 C 300 70 300 12 270 8 C 200 2 80 3 30 9 C 2 14 2 66 30 73 C 100 80 200 79 240 76";
+const RING_REACH = 6;
 
 const PEN_THEIRS = "hsl(var(--ink))";
 
@@ -75,6 +82,9 @@ export function SealedRoundsGame({
   const info = ACTIVITIES[kind];
   const reduce = useReducedMotion();
   const { run, error, limit, busy, answer, end, restart } = useRun(duo, kind, { unseen });
+  const talk = useTalk(duo.id, onTalk);
+  // The summary was reached from the last reveal, here: only then does its sheet rise.
+  const [arrived, setArrived] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   // The question whose answer is locked in and waiting for the other person's.
   const [awaiting, setAwaiting] = useState<string | null>(null);
@@ -85,10 +95,10 @@ export function SealedRoundsGame({
     run && run.status !== "completed" ? run.sealed : [];
   const sealedId = sealed[0]?.questionId ?? null;
   const waitingOn = awaiting ?? (shown ? null : sealedId);
-  useEffect(() => {
-    // Hold on to it, so its reveal still plays once their answer arrives.
-    if (sealedId && awaiting === null && shown === null) setAwaiting(sealedId);
-  }, [sealedId, awaiting, shown]);
+  useHoldSealed(sealedId, awaiting, shown, setAwaiting);
+  const leave = useLeave(end, onClose);
+  // A second tap on Lock in before the screen redraws must not seal twice.
+  const once = useOneAtATime();
 
   const shell = (children: ReactNode, onEnd?: () => void) => (
     <GameShell
@@ -103,27 +113,7 @@ export function SealedRoundsGame({
     </GameShell>
   );
 
-  if (!run) {
-    return shell(
-      error ? (
-        <div className="m-auto flex flex-col items-center px-8 text-center">
-          <p role="alert">{limit ? limit.title : error}</p>
-          {limit?.detail && <p className="mt-1 text-sm text-muted-foreground">{limit.detail}</p>}
-          {!limit && (
-            <button
-              type="button"
-              onClick={restart}
-              className="mt-4 min-h-11 rounded-full px-5 text-sm font-semibold ring-1 ring-border"
-            >
-              Try again
-            </button>
-          )}
-        </div>
-      ) : (
-        <GameLoading label="Opening the game…" />
-      ),
-    );
-  }
+  if (!run) return shell(<RunOpening error={error} limit={limit} onRetry={restart} />);
 
   // Ended (by either of you, or after two weeks quiet): whatever was on screen, it says
   // so and offers the way on. Nothing is left to end, so there's no menu.
@@ -143,15 +133,12 @@ export function SealedRoundsGame({
           error={error}
           reduce={reduce === true}
           onAgain={restart}
+          onTalk={() => talk(null)}
           onDone={onClose}
         />
       </div>,
     );
   }
-
-  const leave = async () => {
-    if (await end()) onClose();
-  };
 
   const rounds: readonly SealedRound[] = run.rounds;
   const revealedIds = rounds.map((round) => round.questionId);
@@ -166,9 +153,10 @@ export function SealedRoundsGame({
         question={question}
         revealLine={revealLine}
         error={error}
+        onAgain={restart}
         onClose={onClose}
-        onTalk={onTalk}
-        reduce={reduce === true}
+        onTalk={() => talk(starterFor(run, partner.name))}
+        calm={reduce === true || !arrived}
       />,
     );
   }
@@ -205,25 +193,24 @@ export function SealedRoundsGame({
   // Arrow keys move the pick, as in any radio group; only the checked one (or the first) is a tab stop.
   const onKeys = (event: KeyboardEvent<HTMLDivElement>) => {
     if (phase !== "choose") return;
-    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
-    if (step === undefined) return;
-    event.preventDefault();
-    const at = options.findIndex((option) => option.value === selected);
-    const to = at < 0 ? 0 : (at + step + options.length) % options.length;
-    const next = options[to];
-    if (!next) return;
-    setSelected(next.value);
-    event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[to]?.focus();
+    moveRadio(
+      event,
+      options.map((option) => option.value),
+      selected,
+      setSelected,
+    );
   };
 
-  const lockIn = async () => {
-    if (selected === null || busy) return;
-    setAwaiting(currentId);
-    const next = await answer(currentId, answerFor(selected));
-    if (!next) setAwaiting(null);
-  };
+  const lockIn = () =>
+    once(async () => {
+      if (selected === null || busy) return;
+      setAwaiting(currentId);
+      const next = await answer(currentId, answerFor(selected));
+      if (!next) setAwaiting(null);
+    });
 
   const goOn = () => {
+    if (run.status === "completed") setArrived(true);
     setShown(null);
     setSelected(null);
   };
@@ -251,7 +238,7 @@ export function SealedRoundsGame({
           animate={{ opacity: 1, y: 0 }}
           exit={reduce ? { opacity: 0 } : { opacity: 0, y: -8 }}
           transition={{ ...QUESTION, duration: reduce ? 0 : QUESTION.duration }}
-          className="mt-6 text-center font-display text-[1.75rem] leading-tight"
+          className={cn("mt-6 text-center font-display text-[clamp(22px,8vw,1.75rem)] leading-tight", WRAP_WORDS)}
         >
           {prompt}
         </motion.h1>
@@ -260,22 +247,30 @@ export function SealedRoundsGame({
         {`Question ${Math.min(total, index + 1)} of ${total}`}
       </p>
 
-      <div className="relative mt-7">
-        <div className="flex flex-col gap-4" role="radiogroup" aria-label={prompt} onKeyDown={onKeys}>
-          {options.map((option, i) => (
-            <OptionRow
-              key={`${currentId}-${option.value}`}
-              option={option}
-              index={i}
-              phase={phase}
-              reduce={reduce === true}
-              checked={minePick === option.value}
-              theirs={theirPick === option.value}
-              tabStop={tabStop === option.value}
-              onPick={() => setSelected(option.value)}
-            />
-          ))}
-        </div>
+      <div className="mt-7 flex flex-col gap-4" role="radiogroup" aria-label={prompt} onKeyDown={onKeys}>
+        {options.map((option, i) => (
+          <OptionRow
+            key={`${currentId}-${option.value}`}
+            option={option}
+            index={i}
+            phase={phase}
+            reduce={reduce === true}
+            checked={minePick === option.value}
+            theirs={theirPick === option.value}
+            tabStop={tabStop === option.value}
+            onPick={() => setSelected(option.value)}
+          />
+        ))}
+      </div>
+
+      {/*
+        The empty band under the options (Ruling 21): the countdown lands here,
+        clear of the answers and the partner's name. It starts below the rings
+        round the options, is taller than a landed 7rem digit (7.5rem, so the screen
+        still fits 390x667 with Lock in in view), and clips the 2.2x
+        stamp-in, so no frame of it paints over a label, however short the screen.
+      */}
+      <div className="relative mt-2 min-h-[7.5rem] flex-1 overflow-hidden">
         {phase === "countdown" && (
           <RevealCountdown
             onDone={() => {
@@ -286,7 +281,7 @@ export function SealedRoundsGame({
         )}
       </div>
 
-      <div className="mt-auto pt-6">
+      <div className="pt-3">
         {/* Stays mounted through every phase, so the reveal is announced when it arrives. */}
         <p className="sr-only" aria-live="polite">
           {revealed}
@@ -295,7 +290,7 @@ export function SealedRoundsGame({
         {phase === "reveal" && round ? (
           <div className="text-center">
             <Problem error={error} />
-            <p aria-hidden className="font-display text-[1.35rem] leading-snug">
+            <p aria-hidden className={cn("font-display text-[clamp(19px,6.5vw,1.35rem)] leading-snug", WRAP_WORDS)}>
               {revealed}
             </p>
             {/* The live region above says it, after the reveal line. */}
@@ -307,7 +302,7 @@ export function SealedRoundsGame({
             <button
               type="button"
               onClick={goOn}
-              className="mt-5 flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-paper text-sm font-semibold text-ink tap"
+              className={cn(PILL, "mt-5 bg-primary text-ink tap")}
             >
               {run.status === "completed" ? "See how it went" : "Next question"}
               <ArrowRight className="h-4 w-4" aria-hidden />
@@ -323,7 +318,7 @@ export function SealedRoundsGame({
               type="button"
               onClick={lockIn}
               disabled={selected === null || phase !== "choose" || busy}
-              className="min-h-14 w-full rounded-full bg-paper text-sm font-semibold text-ink disabled:bg-white/20 disabled:text-white/60 tap"
+              className={cn(PILL, "bg-primary text-ink tap disabled:opacity-45")}
             >
               {phase === "choose" ? "Lock in" : "Locked in"}
             </button>
@@ -356,6 +351,9 @@ function OptionRow({
   onPick: () => void;
 }) {
   const [ref, { width, height }] = useSize<HTMLButtonElement>();
+  // The rings' box: the card and RING_REACH px all round it.
+  const ringWidth = width + RING_REACH * 2;
+  const ringHeight = height + RING_REACH * 2;
   return (
     <motion.div
       initial={reduce ? false : { opacity: 0, y: 14 }}
@@ -374,22 +372,25 @@ function OptionRow({
         className="flex min-h-20 w-full items-center gap-3.5 rounded-lg bg-paper px-5 text-left text-ink card-shadow disabled:cursor-default"
       >
         {option.mark}
-        <span className="font-display text-[1.5rem] leading-tight">{option.label}</span>
+        <span className={cn("min-w-0 font-display text-[clamp(18px,8vw,1.5rem)] leading-tight", WRAP_WORDS)}>
+          {option.label}
+        </span>
       </button>
       <svg
         aria-hidden
-        viewBox={`-8 -8 ${width + 16} ${height + 16}`}
-        className="pointer-events-none absolute -inset-2 overflow-visible"
-        style={{ width: width + 16, height: height + 16 }}
+        data-ring
+        viewBox={`0 0 ${ringWidth} ${ringHeight}`}
+        className="pointer-events-none absolute -left-1.5 -top-1.5 overflow-visible"
+        style={{ width: ringWidth, height: ringHeight }}
       >
         <InkPath
-          d={scaledRing(RING_THEIRS, width, height, RING_BOARD)}
+          d={scaledRing(RING_THEIRS, ringWidth, ringHeight, RING_BOARD)}
           drawn={theirs}
           stroke={PEN_THEIRS}
           width={3}
           delay={checked ? THEIR_RING_DELAY.afterYours : THEIR_RING_DELAY.alone}
         />
-        <InkPath d={scaledRing(RING_MINE, width, height, RING_BOARD)} drawn={checked} stroke={PEN_MINE} width={3.5} />
+        <InkPath d={scaledRing(RING_MINE, ringWidth, ringHeight, RING_BOARD)} drawn={checked} stroke={PEN_MINE} width={3.5} />
       </svg>
     </motion.div>
   );
@@ -401,9 +402,10 @@ function Summary({
   question,
   revealLine,
   error,
+  onAgain,
   onClose,
   onTalk,
-  reduce,
+  calm,
 }: {
   /** The finished run: once its summary is on screen, this device has seen it (Ruling 31). */
   runId: string;
@@ -411,45 +413,47 @@ function Summary({
   question(id: string): string;
   revealLine(round: SealedRound): string;
   error: string | null;
+  /** A rematch: new questions (or, for a finish you hadn't seen, the cover). */
+  onAgain: () => void;
   onClose: () => void;
+  /** Talk about it, with the game's starter. */
   onTalk: () => void;
-  reduce: boolean;
+  /** Shown as it stands: opened finished, or reduced motion. */
+  calm: boolean;
 }) {
   useEffect(() => markFinishSeen(runId), [runId]);
   return (
-    <div className="flex flex-1 flex-col px-5">
-      <h1 className="mt-6 text-center font-display text-[1.9rem] leading-tight">That's all of them.</h1>
-      <ul className="mt-5 space-y-2">
-        {rounds.map((round, i) => (
-          <motion.li
-            key={round.questionId}
-            initial={reduce ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: reduce ? 0 : LIST_IN.delay + i * LIST_IN.stagger }}
-            className="rounded-lg bg-paper px-4 py-3 text-ink card-shadow"
-          >
-            <p className="text-sm text-ink/70">{question(round.questionId)}</p>
-            <p className="font-medium">{revealLine(round)}</p>
-          </motion.li>
-        ))}
-      </ul>
-      <div className="mt-auto flex flex-col gap-2 pt-5">
-        <Problem error={error} />
-        <button
-          type="button"
-          onClick={onTalk}
-          className="flex min-h-14 items-center justify-center gap-2 rounded-full bg-paper text-sm font-semibold text-ink tap"
-        >
-          Talk about it <ArrowRight className="h-4 w-4" aria-hidden />
-        </button>
-        <button
-          type="button"
-          onClick={onClose}
-          className="min-h-12 rounded-full text-sm font-semibold ring-1 ring-border transition-colors hover:bg-card"
-        >
-          Back to your Duo
-        </button>
-      </div>
+    <div className="flex flex-1 flex-col">
+      <h1 className={cn("mx-5 mt-6 text-center font-display text-[clamp(24px,8.5vw,1.9rem)] leading-tight", WRAP_WORDS)}>
+        That's all of them.
+      </h1>
+      {/* One ruled sheet, as Name Place Animal Thing's: each question in turn, by its number in the margin. */}
+      <motion.div
+        data-sheet
+        initial={calm ? false : { opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ ...LIFT, opacity: INK }}
+        className="relative mx-3.5 mt-5 overflow-hidden rounded-[0.5rem] bg-paper text-ink card-shadow"
+      >
+        <span aria-hidden className="absolute inset-y-0 left-10 border-l-[1.5px] border-primary/45" />
+        <ol role="list" aria-label="How each question went" className="relative">
+          {rounds.map((round, i) => (
+            <li
+              key={round.questionId}
+              className="grid min-h-11 grid-cols-[2.5rem_minmax(0,1fr)] border-b border-border last:border-b-0"
+            >
+              <span aria-hidden className="pt-2.5 text-center font-title text-[0.8125rem] text-muted-foreground">
+                {i + 1}
+              </span>
+              <span className="px-3 py-2.5">
+                <span className="block text-[0.8125rem] leading-snug text-ink/70">{question(round.questionId)}</span>
+                <span className="mt-0.5 block font-semibold leading-snug">{revealLine(round)}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </motion.div>
+      <FinishActions error={error} onAgain={onAgain} onTalk={onTalk} onDone={onClose} />
     </div>
   );
 }

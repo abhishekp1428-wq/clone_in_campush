@@ -34,7 +34,7 @@ import { describeError, isApiError, onUnauthorized } from "@/services/api";
 import { toast } from "@/components/ui/use-toast";
 import { indiaDay, readStored, writeStored } from "@/lib/checkIn";
 import { chatLock } from "@/state/chatLock";
-import { toRun } from "@/services/activities/HttpActivityService";
+import { runOf } from "@/services/activities/HttpActivityService";
 import {
   toInvitation,
   toPlayback,
@@ -74,6 +74,7 @@ import type {
   ProfilePhoto,
 } from "@/types";
 import { AppContext, type AppContextValue, type SessionState } from "./app-context";
+import { finishedSince } from "./duo/activities";
 import * as rooms from "./duo/rooms";
 import {
   initialAppState,
@@ -104,6 +105,7 @@ import {
   withPartnerRead,
   withPendingMessage,
   withSavedPlan,
+  withServerGames,
   withServerMessages,
   withSharedMoments,
   withUnreadFromThem,
@@ -591,6 +593,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timer);
   }, [periodEnd]);
 
+  // Duos with a finished run whose words waited for the other person's name
+  // (their profile wasn't known when the run arrived).
+  const unworded = useRef(new Set<DuoId>());
+
+  /** Their profile is known now: words what waited for it, from the runs already here. */
+  const wordWaiting = useCallback((state: SocialState): SocialState => {
+    let next = state;
+    for (const duoId of [...unworded.current]) {
+      const duo = findDuo(next, duoId);
+      const name = duo ? profileCache.get(duo.profileId)?.name : undefined;
+      if (!duo || !name) continue;
+      unworded.current.delete(duoId);
+      next = withActivityRuns(next, duoId, duo.runs, name);
+    }
+    return next;
+  }, []);
+
   /**
    * The server's Duos are this device's: each has its Duo here (under the server's
    * id, with the student's seen and mute state), and Duos the server no longer has
@@ -620,8 +639,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         state = applyUnmatch(state, duo.id, now);
       }
     }
-    commit(state);
-  }, [commit]);
+    commit(wordWaiting(state));
+  }, [commit, wordWaiting]);
   useEffect(() => {
     if (profileLoaded) refreshMatches().catch(() => undefined);
   }, [profileLoaded, owner, refreshMatches]);
@@ -725,10 +744,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
           games: snapshot.games,
         });
         commit(
-          withSavedPlan(
-            withConversation(state, duoId, snapshot.conversation),
-            duoId,
-            snapshot.savedPlanRunId,
+          wordWaiting(
+            withSavedPlan(withConversation(state, duoId, snapshot.conversation), duoId, snapshot.savedPlanRunId),
           ),
         );
       } catch (error) {
@@ -738,7 +755,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         // Offline or a server problem: the Duo stays as this device has it.
       }
     },
-    [commit, refreshMatches],
+    [commit, refreshMatches, wordWaiting],
   );
 
   const markDuoSeen = useCallback(
@@ -1009,18 +1026,63 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // ---------------------------------------------------------- activities
 
-  /** The other person's first name, for the words of a moment or starter. */
-  const partnerNameOf = useCallback(
-    (duoId: DuoId) => duoProfile(socialRef.current, duoId)?.name ?? "them",
-    [],
+  /**
+   * The other person's first name, for the words of a moment or starter; null
+   * while their profile isn't known (a live event before the matches arrive).
+   * Those words start with the name, so they wait for it rather than read
+   * "them took it" (wordWaiting words them once it's here).
+   */
+  const partnerNameOf = useCallback((duoId: DuoId): string | null => {
+    const name = duoProfile(socialRef.current, duoId)?.name ?? null;
+    if (name === null) unworded.current.add(duoId);
+    return name;
+  }, []);
+
+  // Duos whose games summary is being read again, and whether another game
+  // finished while that read was on its way (it then reads once more).
+  const gamesSync = useRef(new Map<DuoId, boolean>());
+
+  /**
+   * Reads the Duo's games summary from the server again, after a game finished.
+   * How often each game was played and how the last one went are the server's,
+   * never worked out here. One read per Duo at a time.
+   */
+  const refreshGames = useCallback(
+    (duoId: DuoId) => {
+      const sync = gamesSync.current;
+      if (sync.has(duoId)) {
+        sync.set(duoId, true);
+        return;
+      }
+      sync.set(duoId, false);
+      const read = async (): Promise<void> => {
+        try {
+          const snapshot = await duoService.get(duoId);
+          commit(withServerGames(socialRef.current, duoId, snapshot.games));
+        } catch {
+          // Offline, or the Duo is gone: opening it again reads the summary.
+        }
+        if (sync.get(duoId)) {
+          sync.set(duoId, false);
+          return read();
+        }
+        sync.delete(duoId);
+      };
+      void read();
+    },
+    [commit],
   );
 
   /** A run as the server showed it, merged into its Duo (the higher version wins). */
   const applyRun = useCallback(
     (duoId: DuoId, run: DuoActivityRun, events: DuoEvent[] = []) => {
+      const before = findDuo(socialRef.current, duoId);
       commit(withActivityRun(socialRef.current, duoId, run, partnerNameOf(duoId)), events);
+      // A game seen finishing, by a response or a live event (whichever comes first;
+      // the other finds it finished already): its played count and last result change.
+      if (finishedSince(before, findDuo(socialRef.current, duoId))) refreshGames(duoId);
     },
-    [commit, partnerNameOf],
+    [commit, partnerNameOf, refreshGames],
   );
 
   /**
@@ -1052,9 +1114,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const loadActivities = useCallback(
     async (duoId: DuoId) => {
       const runs = await activityService.list(duoId, { limit: 100 });
+      const reload = loadedActivities.current.has(duoId);
       loadedActivities.current.add(duoId);
       const partnerName = partnerNameOf(duoId);
+      const before = findDuo(socialRef.current, duoId);
       commit(withActivityRuns(socialRef.current, duoId, runs, partnerName));
+      // Read again after a reconnect: a game that finished while the app was away
+      // changes the games summary too. (Opening the Duo reads it with the Duo.)
+      if (reload && finishedSince(before, findDuo(socialRef.current, duoId))) refreshGames(duoId);
 
       // The shared history comes next, and only after the runs: an activity's
       // moment is worded from its run, so loading it first would skip every
@@ -1068,7 +1135,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         // Opening the Duo still succeeded; the wall retries on the next visit.
       }
     },
-    [commit, partnerNameOf],
+    [commit, partnerNameOf, refreshGames],
   );
 
   const startActivity = useCallback(
@@ -1429,7 +1496,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
           case "activity:revealed":
           case "activity:completed":
           case "activity:updated": {
-            const run = toRun(event.run);
+            const run = runOf(event.run);
+            if (!run) return; // a kind this build doesn't know: skipped (said once), never thrown here
             const at = Date.parse(event.at);
             applyRun(
               event.duoId,

@@ -59,7 +59,7 @@ async function openGames(page: Page, duoId: string) {
 /** Words on the page itself, not in the screen's live region, which says the same for screen readers. */
 const shown = (page: Page, text: string) => page.locator("p:not([aria-live])").filter({ hasText: text });
 
-const finishActions = (page: Page) => page.getByRole("button", { name: "Play again", exact: true });
+const finishActions = (page: Page) => page.getByRole("button", { name: "Rematch", exact: true });
 
 /** Whether `page` can open the book now: it's this student's innings and no page is turning. */
 async function canBat(page: Page): Promise<boolean> {
@@ -124,9 +124,9 @@ test("two students play Stone Paper Scissors and Book Cricket to the end, and ea
   await expect(finishActions(page)).toBeVisible();
   await expect(finishActions(bob)).toBeVisible();
 
-  // Done goes back the way they came: the Games screen.
-  await page.getByRole("button", { name: "Done", exact: true }).click();
-  await bob.getByRole("button", { name: "Done", exact: true }).click();
+  // Back to games goes back the way they came: the Games screen.
+  await page.getByRole("button", { name: "Back to games", exact: true }).click();
+  await bob.getByRole("button", { name: "Back to games", exact: true }).click();
   await expect(row(page, "Stone Paper Scissors")).toBeVisible();
   await expect(row(bob, "Stone Paper Scissors")).toBeVisible();
 
@@ -190,8 +190,8 @@ test("two students play Stone Paper Scissors and Book Cricket to the end, and ea
   await expect(bob.getByText(stubLine)).toBeVisible();
   expect(await bob.getByText(stubLine).textContent()).toBe(await page.getByText(stubLine).textContent());
 
-  await page.getByRole("button", { name: "Done", exact: true }).click();
-  await bob.getByRole("button", { name: "Done", exact: true }).click();
+  await page.getByRole("button", { name: "Back to games", exact: true }).click();
+  await bob.getByRole("button", { name: "Back to games", exact: true }).click();
   await expect(row(page, "Book Cricket")).toBeVisible();
 
   // Played once, for both; Stone Paper Scissors is still once.

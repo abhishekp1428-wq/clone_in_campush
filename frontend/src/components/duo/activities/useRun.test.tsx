@@ -258,6 +258,140 @@ describe("useRun after a lost answer", () => {
   });
 });
 
+describe("useRun sending an answer again", () => {
+  const offline = () => new ApiError({ kind: "network", status: 0, code: "network_error", title: "Offline" });
+  const commandOf = (call: number): unknown => app.answerActivity.mock.calls[call]?.[4];
+
+  async function hook(on: Duo = withRun(sps())) {
+    app.startActivity.mockResolvedValue(on.runs[0] as DuoActivityRun);
+    const view = renderHook(({ duo: current }) => useRun(current, "stone_paper_scissors"), {
+      initialProps: { duo: on },
+    });
+    await waitFor(() => expect(view.result.current.run?.id).toBe("sps-1"));
+    return view;
+  }
+
+  it("retries a failed answer under the same command id, so the server never counts it twice", async () => {
+    const { result } = await hook();
+    app.answerActivity.mockRejectedValueOnce(offline());
+    app.answerActivity.mockResolvedValueOnce(sps({ version: 2, sealed: "paper" }));
+    await act(async () => {
+      await result.current.answer("r1", { type: "throw", throw: "paper" });
+    });
+    expect(result.current.error).not.toBeNull();
+    let got: unknown = null;
+    await act(async () => {
+      got = await result.current.answer("r1", { type: "throw", throw: "paper" });
+    });
+    expect(app.answerActivity).toHaveBeenCalledTimes(2);
+    expect(commandOf(1)).toBe(commandOf(0));
+    expect(got).toMatchObject({ version: 2, sealed: "paper" });
+    expect(result.current.error).toBeNull();
+  });
+
+  it("sends a changed answer under a new command id", async () => {
+    const { result } = await hook();
+    app.answerActivity.mockRejectedValueOnce(offline());
+    app.answerActivity.mockResolvedValueOnce(sps({ version: 2, sealed: "stone" }));
+    await act(async () => {
+      await result.current.answer("r1", { type: "throw", throw: "paper" });
+    });
+    await act(async () => {
+      await result.current.answer("r1", { type: "throw", throw: "stone" });
+    });
+    expect(commandOf(1)).not.toBe(commandOf(0));
+  });
+
+  it("uses a new command id for the next answer once one went through", async () => {
+    const { result } = await hook();
+    app.answerActivity.mockResolvedValueOnce(sps({ version: 2, sealed: "paper" }));
+    app.answerActivity.mockResolvedValueOnce(sps({ version: 3, sealed: "paper" }));
+    await act(async () => {
+      await result.current.answer("r1", { type: "throw", throw: "paper" });
+    });
+    await act(async () => {
+      await result.current.answer("r1", { type: "throw", throw: "paper" });
+    });
+    expect(commandOf(1)).not.toBe(commandOf(0));
+  });
+
+  it("shows the run when the server says it was sealed already (a retry whose first try got through)", async () => {
+    const { result } = await hook();
+    const sealed = sps({ version: 2, sealed: "paper" });
+    app.answerActivity.mockRejectedValueOnce(
+      new ApiError({ kind: "http", status: 409, code: "already_answered", title: "Already answered" }),
+    );
+    app.startActivity.mockResolvedValueOnce(sealed);
+    let got: unknown = null;
+    await act(async () => {
+      got = await result.current.answer("r1", { type: "throw", throw: "paper" });
+    });
+    expect(app.startActivity).toHaveBeenLastCalledWith("duo-1", "stone_paper_scissors");
+    expect(got).toBe(sealed);
+    expect(result.current.error).toBeNull();
+  });
+
+  it("says why when another refusal comes back, and gives back null", async () => {
+    const { result } = await hook();
+    app.answerActivity.mockRejectedValueOnce(
+      new ApiError({ kind: "http", status: 409, code: "run_closed", title: "This game is over." }),
+    );
+    let got: unknown = "x";
+    await act(async () => {
+      got = await result.current.answer("r1", { type: "throw", throw: "paper" });
+    });
+    expect(got).toBeNull();
+    expect(result.current.error).toBe("This game is over.");
+    expect(app.startActivity).toHaveBeenCalledOnce();
+  });
+});
+
+describe("useRun starting", () => {
+  it("starts the next run on restart after a finish", async () => {
+    const finished = sps({ status: "completed", version: 9, winner: "me", score: { mine: 3, theirs: 0 } });
+    const next = sps({ id: "sps-2" });
+    app.startActivity.mockResolvedValueOnce(finished).mockResolvedValueOnce(next);
+    const { result, rerender } = renderHook(({ duo: current }) => useRun(current, "stone_paper_scissors"), {
+      initialProps: { duo: { ...withRun(finished), runs: [finished, next] } },
+    });
+    await waitFor(() => expect(result.current.run?.id).toBe("sps-1"));
+    act(() => result.current.restart());
+    expect(result.current.run).toBeUndefined();
+    rerender({ duo: { ...withRun(finished), runs: [finished, next] } });
+    await waitFor(() => expect(result.current.run?.id).toBe("sps-2"));
+    expect(app.startActivity).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries a start that failed, and clears its error", async () => {
+    app.startActivity.mockRejectedValueOnce(new ApiError({ kind: "network", status: 0, code: "network_error", title: "Offline" }));
+    const { result } = renderHook(() => useRun(duo, "never_have_i_ever"));
+    await waitFor(() => expect(result.current.error).not.toBeNull());
+    expect(result.current.limit).toBeNull();
+    act(() => result.current.restart());
+    await waitFor(() => expect(result.current.run?.id).toBe("run-1"));
+    expect(result.current.error).toBeNull();
+  });
+
+  it("gives the plan's limit in the server's words, not an error to retry", async () => {
+    app.startActivity.mockRejectedValueOnce(
+      new ApiError({
+        kind: "http",
+        status: 402,
+        code: "feature_limit_reached",
+        title: "That's this week's games.",
+        detail: "Crush+ plays as many as you like.",
+      }),
+    );
+    const { result } = renderHook(() => useRun(duo, "never_have_i_ever"));
+    await waitFor(() => expect(result.current.limit).not.toBeNull());
+    expect(result.current.limit).toEqual({
+      title: "That's this week's games.",
+      detail: "Crush+ plays as many as you like.",
+    });
+    expect(result.current.run).toBeUndefined();
+  });
+});
+
 describe("answered", () => {
   const revealed = { mine: "paper", theirs: "stone", winner: "me" } as const;
 

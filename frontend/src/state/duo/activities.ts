@@ -134,20 +134,33 @@ export function starterFor(run: DuoActivityRun, partnerName: string): Conversati
  * One run as the server showed it (a response, or a live event). An older copy
  * than the one kept is ignored. When the viewer sees a run finish, it leaves the
  * moment's words (keyed by the server's moment) and its starter.
+ *
+ * `partnerName` is null while the other person's profile isn't known yet: the
+ * run is kept, but nothing is worded, since the words start with their name
+ * ("Kavya took it, 3–1"). The moment is worded the next time the run is seen
+ * with the name (withServerRuns over the Duo's own runs does that at once).
  */
-export function withServerRun(duo: Duo, run: DuoActivityRun, partnerName: string): Duo {
+export function withServerRun(duo: Duo, run: DuoActivityRun, partnerName: string | null): Duo {
   const existing = duo.runs.find((known) => known.id === run.id);
   if (existing && existing.version > run.version) return duo;
-  let next: Duo = {
-    ...duo,
-    runs: existing ? duo.runs.map((known) => (known.id === run.id ? run : known)) : [...duo.runs, run],
-    lastActivityAt: Math.max(duo.lastActivityAt, run.updatedAt),
-  };
-  if (run.kind === "first_hangout") {
+  // The same version is the same change seen twice (its live event and the answer's
+  // response): the copy already here stays, so nothing re-renders for it, unless a
+  // moment that waited for the partner's name can be worded now.
+  const again = existing !== undefined && existing.version === run.version;
+  let next: Duo = again
+    ? duo
+    : {
+        ...duo,
+        runs: existing ? duo.runs.map((known) => (known.id === run.id ? run : known)) : [...duo.runs, run],
+        lastActivityAt: Math.max(duo.lastActivityAt, run.updatedAt),
+      };
+  if (!again && run.kind === "first_hangout") {
     if (run.saved) next = { ...next, savedPlanRunId: run.id };
     else if (next.savedPlanRunId === run.id) next = { ...next, savedPlanRunId: null };
   }
   if (run.status !== "completed") return next;
+
+  if (partnerName === null) return next;
 
   const firstSight = run.moment !== null && !duo.moments.some((moment) => moment.runId === run.id);
   if (run.moment && firstSight) {
@@ -172,7 +185,7 @@ export function withServerRun(duo: Duo, run: DuoActivityRun, partnerName: string
 }
 
 /** The Duo's runs as the server listed them (when the Duo opens). */
-export function withServerRuns(duo: Duo, runs: readonly DuoActivityRun[], partnerName: string): Duo {
+export function withServerRuns(duo: Duo, runs: readonly DuoActivityRun[], partnerName: string | null): Duo {
   // Oldest first, so a moment's words can count the runs before it.
   return [...runs]
     .sort((a, b) => a.updatedAt - b.updatedAt)
@@ -186,6 +199,23 @@ export function withServerRuns(duo: Duo, runs: readonly DuoActivityRun[], partne
  */
 export function isEndedRun(run: DuoActivityRun): boolean {
   return run.status === "completed" && run.ended;
+}
+
+/**
+ * Whether a run has finished, and counts (it wasn't ended), since `before`: a
+ * response or live event the viewer hadn't seen finish yet. The Duo's games
+ * summary (how often each was played, how the last went) is then out of date;
+ * the summary itself is always the server's. A second copy of the same finish
+ * finds it finished already, so one finish is one refresh.
+ */
+export function finishedSince(before: Duo | undefined, after: Duo | undefined): boolean {
+  if (!after || before?.runs === after.runs) return false;
+  return after.runs.some(
+    (run) =>
+      run.status === "completed" &&
+      !run.ended &&
+      before?.runs.find((known) => known.id === run.id)?.status !== "completed",
+  );
 }
 
 /** The run of `kind` the viewer is playing: the open one, else the newest. */

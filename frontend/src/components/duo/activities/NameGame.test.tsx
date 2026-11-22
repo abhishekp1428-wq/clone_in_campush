@@ -646,6 +646,27 @@ describe("playing ahead", () => {
 });
 
 describe("the sheet", () => {
+  it("stacks each row when the sheet is narrow: the field on top, then you and them", () => {
+    handle.run = npat({ rounds: [K], totals: { mine: 40, theirs: 20 } });
+    render(game());
+    const sheet = screen.getByRole("table").closest("[data-sheet]") as HTMLElement;
+    // The sheet is the container its rows ask about, so its own width decides, at any text size.
+    expect(sheet).toHaveClass("@container");
+    const name = row("Name");
+    expect(name.className).toContain("@max-[18rem]:grid-cols-1");
+    expect(sheet.querySelector("[data-margin]")?.className).toContain("@max-[18rem]:hidden");
+    // Stacked, each answer is named above it; the column heads stay for screen readers only.
+    const [mine, theirs] = within(name).getAllByRole("cell");
+    expect(within(mine as HTMLElement).getByText("You")).toHaveClass("hidden", "@max-[18rem]:block");
+    expect(within(theirs as HTMLElement).getByText("Kavya")).toHaveAttribute("aria-hidden", "true");
+    expect(within(screen.getByRole("table")).getAllByRole("row")[0]?.className).toContain("@max-[18rem]:sr-only");
+    // Answers wrap between words, never every few letters.
+    for (const cellEl of within(name).getAllByRole("cell")) {
+      expect(cellEl.className).toContain("[overflow-wrap:break-word]");
+      expect(cellEl.className).not.toContain("anywhere");
+    }
+  });
+
   it("lays the two sheets side by side: yours in your pen, Kavya's in ink, each with its points", () => {
     handle.run = npat({ rounds: [K], totals: { mine: 40, theirs: 20 } });
     render(game());
@@ -657,12 +678,13 @@ describe("the sheet", () => {
     expect(kavya).not.toHaveClass("text-primary-ink");
 
     const [mine, theirs] = within(row("Name")).getAllByRole("cell");
-    expect(mine).toHaveTextContent("Kabir10 points");
+    // Heard as one run each: the answer, then its points.
+    expect(mine).toHaveAccessibleName("Kabir, 10 points");
     expect(mine).toHaveClass("text-primary-ink");
     // Kavya left it blank.
-    expect(theirs).toHaveTextContent("Nothing0 points");
+    expect(theirs).toHaveAccessibleName("Nothing, 0 points");
     expect(theirs).toHaveClass("text-ink");
-    expect(within(row("Place")).getAllByRole("cell")[1]).toHaveTextContent("Kerala10 points");
+    expect(within(row("Place")).getAllByRole("cell")[1]).toHaveAccessibleName("Kerala, 10 points");
     expect(table.querySelector(".bg-marigold")).toBeNull();
   });
 
@@ -671,7 +693,7 @@ describe("the sheet", () => {
     const { unmount } = render(game());
     const thing = row("Thing");
     expect(thing.querySelector(".bg-marigold")).not.toBeNull();
-    expect(within(thing).getByText(/the same/)).toBeInTheDocument();
+    expect(within(thing).getByRole("rowheader")).toHaveAccessibleName("Thing, the same");
     for (const cellEl of within(thing).getAllByRole("cell")) {
       expect(cellEl).toHaveClass("text-ink");
       expect(cellEl).not.toHaveClass("text-primary-ink");
@@ -816,9 +838,14 @@ describe("the finish", () => {
     expect(screen.queryByRole("button", { name: "Game menu" })).not.toBeInTheDocument();
     expect(screen.queryByText(/^Round \d of 3$/)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Play again" }));
+    expect(screen.getByText("Kept in your Duo.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Rematch" }));
     expect(restart).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    // Talk about it opens the chat with the game's starter: a row you both wrote the same.
+    fireEvent.click(screen.getByRole("button", { name: "Talk about it" }));
+    expect(setStarter).toHaveBeenCalledWith("duo-1", expect.objectContaining({ text: expect.any(String) }));
+    expect(onTalk).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "Back to games" }));
     expect(onClose).toHaveBeenCalledOnce();
   });
 
@@ -839,14 +866,28 @@ describe("the finish", () => {
   });
 
   it("says a game that was ended won't count, and offers no End game", () => {
-    handle.run = npat({ status: "completed", completedAt: COMPLETED_AT, rounds: [M], totals: { mine: 35, theirs: 35 } });
+    handle.run = npat({
+      status: "completed",
+      ended: true,
+      completedAt: COMPLETED_AT,
+      rounds: [M],
+      totals: { mine: 35, theirs: 35 },
+    });
     render(game());
     expect(screen.getAllByText("This game was ended. It won't count.").length).toBeGreaterThan(0);
     expect(screen.queryByRole("heading", { name: /takes it/ })).not.toBeInTheDocument();
     expect(screen.queryByText("You won")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Game menu" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Play again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rematch" }));
     expect(restart).toHaveBeenCalledOnce();
+  });
+
+  it("is ended when the server says so, whatever else the run carries", () => {
+    handle.run = { ...done({ mine: 100, theirs: 80 }, "me"), ended: true };
+    const { container } = render(game());
+    expect(liveRegion(container)).toHaveTextContent("This game was ended. It won't count.");
+    expect(screen.queryByRole("heading", { name: "You take it." })).not.toBeInTheDocument();
+    expect(screen.queryByText("You won")).not.toBeInTheDocument();
   });
 
   it("comes after the last sheet when the game ends while you watch", async () => {
@@ -906,7 +947,7 @@ describe("ending the game, and errors", () => {
     ["sealed", () => npat({ sealed: [1] })],
     ["with all three in", () => npat({ sealed: [1, 2, 3] })],
     ["at the finish", () => done({ mine: 100, theirs: 80 }, "me")],
-    ["on an ended game", () => npat({ status: "completed", rounds: [] })],
+    ["on an ended game", () => npat({ status: "completed", ended: true, rounds: [] })],
   ])("shows a failed call as plain text while %s", (_, run) => {
     handle.run = run();
     handle.error = "Something went wrong.";

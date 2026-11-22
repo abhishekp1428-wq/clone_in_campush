@@ -83,6 +83,10 @@ const handle: { run: BookCricketRun | undefined; error: string | null; limit: nu
 };
 vi.mock("./useRun", () => ({ useRun: () => ({ ...handle, answer, end, restart }) }));
 
+// Talk about it puts the game's starter in the chat draft.
+const setStarter = vi.fn();
+vi.mock("@/state/useApp", () => ({ useApp: () => ({ setStarter }) }));
+
 const COMPLETED_AT = Date.parse("2026-11-21T18:00:00Z");
 
 // Balls as the server sends them: the page it opened, and what it made of it.
@@ -92,9 +96,9 @@ const six = (page = 146): CricketBall => ({ page, result: "runs", runs: 6 });
 const noBall = (page = 58): CricketBall => ({ page, result: "noBall", runs: 1 });
 const out = (page = 140): CricketBall => ({ page, result: "out", runs: 0 });
 
-/** An innings as the server counts it: an out, or six legal balls, ends it. */
+/** An innings as the server counts it: every ball but a no-ball is legal (the out too); an out, or six legal balls, ends it. */
 function inn(batter: Participant, balls: CricketBall[], over: Partial<CricketInnings> = {}): CricketInnings {
-  const legalBalls = balls.filter((ball) => ball.result === "runs").length;
+  const legalBalls = balls.filter((ball) => ball.result !== "noBall").length;
   const isOut = balls.some((ball) => ball.result === "out");
   const total = balls.reduce((sum, ball) => sum + ball.runs, 0);
   return { batter, balls, total, legalBalls, out: isOut, done: isOut || legalBalls >= 6, ...over };
@@ -359,6 +363,27 @@ describe("the scorecard and the line", () => {
   });
 });
 
+describe("at large text", () => {
+  it("keeps \"n balls\" whole, and stacks the scorecard when it's too narrow for three columns", () => {
+    handle.run = chasing(inn("them", [six(), four(), four(), out()]), [six()]);
+    render(game());
+    const card = scorecard();
+    expect(within(card).getByText("1 ball")).toHaveClass("whitespace-nowrap");
+    // The card's own width decides, at any text size.
+    expect(card.parentElement).toHaveClass("@container");
+    expect(card.className).toContain("@max-[17rem]:grid-cols-1");
+  });
+
+  it("sizes what's written on the book with the book, so the finish's OUT stays off the page number", () => {
+    const first = inn("me", [six(), out()]);
+    handle.run = finished(first, inn("them", [six(), out()]), "draw");
+    render(game());
+    const stamp = within(book()).getByText("OUT");
+    expect(stamp).toHaveClass("text-[34px]");
+    expect(stamp.className).not.toMatch(/rem\]/);
+  });
+});
+
 describe("the balls row", () => {
   it("draws legal balls as circles, a no-ball as a small chip, and OUT dark", () => {
     handle.run = chasing(inn("me", [two(), noBall(), six(), out()]), []);
@@ -516,7 +541,39 @@ describe("what's said as balls land", () => {
     handle.run = batting([six(), noBall()]);
     rerender(game());
     expect(liveRegion(container)).toBe(region);
-    expect(said(container)).toBe("Ball 2. Page 58. No ball.");
+    // A no-ball isn't a ball: no number, and the total it moved on.
+    expect(said(container)).toBe("Page 58. No ball. Total 7.");
+  });
+
+  it("numbers the balls as the scorecard counts them: a no-ball takes no number", () => {
+    const { container, rerender } = arrive(batting([two()]), batting([two(), noBall()]));
+    expect(said(container)).toBe("Page 58. No ball. Total 3.");
+    handle.run = batting([two(), noBall(), four()]);
+    rerender(game());
+    expect(said(container)).toBe("Ball 2. Page 124. Four.");
+    expect(within(scorecard()).getByText("2 balls")).toBeInTheDocument();
+  });
+
+  it("reads a second no-ball on the same page as a ball of its own", () => {
+    const { container, rerender } = arrive(batting([two()]), batting([two(), noBall()]));
+    expect(said(container)).toBe("Page 58. No ball. Total 3.");
+    handle.run = batting([two(), noBall(), noBall()]);
+    rerender(game());
+    expect(said(container)).toBe("Page 58. No ball. Total 4.");
+  });
+
+  it("counts the out ball, as the scorecard does", () => {
+    const { container } = arrive(batting([four(), six()]), chasing(inn("me", [four(), six(), out()]), []));
+    expect(said(container)).toBe("Ball 3. Page 140. Out. Kavya needs 11 to win.");
+    expect(within(scorecard()).getByText("3 balls")).toBeInTheDocument();
+  });
+
+  it("says every ball that came in with one turn of the page, oldest first", () => {
+    motion.reduce = false;
+    const { container } = arrive(batting([two()]), batting([two(), noBall(), four()]));
+    expect(flips.turns).toHaveLength(1);
+    finishTurn();
+    expect(said(container)).toBe("Page 58. No ball. Total 3. Ball 2. Page 124. Four.");
   });
 
   it("announces a second ball on the same page as a ball of its own", () => {
@@ -544,7 +601,7 @@ describe("what's said as balls land", () => {
   it("says the game was ended when Kavya ends it after a ball you saw land", () => {
     const { container, rerender } = arrive(batting([two()]), batting([two(), six()]));
     expect(said(container)).toBe("Ball 2. Page 146. Six.");
-    handle.run = cricket({ status: "completed", completedAt: COMPLETED_AT, innings: [inn("me", [two(), six()])] });
+    handle.run = cricket({ status: "completed", ended: true, completedAt: COMPLETED_AT, innings: [inn("me", [two(), six()])] });
     rerender(game());
     expect(said(container)).toBe("This game was ended. It won't count.");
   });
@@ -577,9 +634,9 @@ describe("the finish", () => {
     expect(screen.queryByRole("button", { name: "Game menu" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Open the book" })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Play again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rematch" }));
     expect(restart).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to games" }));
     expect(onClose).toHaveBeenCalledOnce();
   });
 
@@ -601,7 +658,7 @@ describe("the finish", () => {
   });
 
   it("says a game that was ended won't count, and offers no End game", () => {
-    handle.run = cricket({ status: "completed", completedAt: COMPLETED_AT, innings: [inn("me", [two(), six()])] });
+    handle.run = cricket({ status: "completed", ended: true, completedAt: COMPLETED_AT, innings: [inn("me", [two(), six()])] });
     const { container } = render(game());
     expect(screen.getAllByText("This game was ended. It won't count.").length).toBeGreaterThan(0);
     expect(liveRegion(container)).toHaveTextContent("This game was ended. It won't count.");
@@ -609,8 +666,17 @@ describe("the finish", () => {
     expect(screen.queryByText("You won")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Game menu" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Open the book" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Play again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rematch" }));
     expect(restart).toHaveBeenCalledOnce();
+  });
+
+  it("is ended when the server says so, whatever else the run carries", () => {
+    const first = inn("them", [six(), four(), out()]);
+    handle.run = { ...finished(first, inn("me", [six(), six()]), "me"), ended: true };
+    const { container } = render(game());
+    expect(liveRegion(container)).toHaveTextContent("This game was ended. It won't count.");
+    expect(screen.queryByRole("heading", { name: "You take it." })).not.toBeInTheDocument();
+    expect(screen.queryByText("You won")).not.toBeInTheDocument();
   });
 
   it("lets the last ball land and be seen before the finish", () => {
@@ -631,6 +697,18 @@ describe("the finish", () => {
     expect(screen.getByRole("heading", { name: "You take it." })).toBeInTheDocument();
     expect(book()).toHaveAccessibleName("Page 12. Two.");
     expect(said(container)).toBe("Ball 3. Page 12. Two. You take it.");
+  });
+
+  it("leaves no timer behind when the game closes while the last ball is held", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    motion.reduce = false;
+    const first = inn("them", [six(), four(), out()]);
+    const { unmount } = arrive(chasing(first, [six(), four()]), finished(first, inn("me", [six(), four(), two()]), "me"));
+    const before = vi.getTimerCount();
+    finishTurn();
+    expect(vi.getTimerCount()).toBe(before + 1);
+    unmount();
+    expect(vi.getTimerCount()).toBe(before);
   });
 
   it("with reduced motion, goes straight to the finish once the last ball is in", () => {
@@ -674,7 +752,7 @@ describe("ending the game", () => {
     ["watching Kavya bat", watching([two()])],
     ["in the chase", chasing(inn("them", [six(), out()]), [two()])],
     ["at the finish", finished(inn("me", [six(), out()]), inn("them", [six(), two()]), "them")],
-    ["on an ended game", cricket({ status: "completed", innings: [inn("me", [])] })],
+    ["on an ended game", cricket({ status: "completed", ended: true, innings: [inn("me", [])] })],
   ])("shows a failed call as plain text while %s", (_, run) => {
     handle.run = run;
     handle.error = "Something went wrong.";

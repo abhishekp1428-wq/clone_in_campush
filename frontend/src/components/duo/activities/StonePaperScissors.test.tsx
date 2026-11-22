@@ -24,6 +24,10 @@ const handle: { run: StonePaperScissorsRun | undefined; error: string | null; li
 };
 vi.mock("./useRun", () => ({ useRun: () => ({ ...handle, answer, end, restart }) }));
 
+// Talk about it puts the game's starter in the chat draft.
+const setStarter = vi.fn();
+vi.mock("@/state/useApp", () => ({ useApp: () => ({ setStarter }) }));
+
 const COMPLETED_AT = Date.parse("2026-11-21T18:00:00Z");
 
 function sps(over: Partial<StonePaperScissorsRun> = {}): StonePaperScissorsRun {
@@ -392,6 +396,36 @@ describe("the reveal", () => {
   });
 });
 
+describe("motion only for what you saw land", () => {
+  /** How a thrown card starts: framer writes its first frame into the style. */
+  const firstFrame = (who: string) => (screen.getByRole("figure", { name: who }) as HTMLElement).style;
+
+  it("shows a round revealed while you were away as it stands: no throw-in, no fade", () => {
+    motion.reduce = false;
+    handle.run = sps({ rounds: [THEIRS], score: { mine: 0, theirs: 1 } });
+    render(game());
+    expect(firstFrame("Kavya").opacity).not.toBe("0");
+    expect(firstFrame("You").transform).not.toContain("translateY");
+    const verdict = screen.getAllByText("Paper covers stone. Round to Kavya.").find((el) => el.tagName === "P" && !el.classList.contains("sr-only"));
+    expect((verdict as HTMLElement).style.opacity).not.toBe("0");
+  });
+
+  it("shows a finish opened later as it stands", () => {
+    motion.reduce = false;
+    handle.run = over([MINE, MINE, MINE], { mine: 3, theirs: 0 }, "me");
+    render(game());
+    expect(firstFrame("Kavya").opacity).not.toBe("0");
+  });
+
+  it("throws the pair in when its countdown played here", async () => {
+    motion.reduce = false;
+    revealLive(sps({ rounds: [MINE], score: { mine: 1, theirs: 0 } }));
+    await screen.findByRole("figure", { name: "Kavya" }, { timeout: 3000 });
+    // Still fading in when it appears (a pair shown as it stands starts at full opacity).
+    expect(Number(firstFrame("Kavya").opacity)).toBeLessThan(1);
+  });
+});
+
 describe("the finish", () => {
   it("is yours: You take it., the last pair, a gold stub, and no End game", async () => {
     const { container } = revealLive(over([MINE, THEIRS, MINE, MINE], { mine: 3, theirs: 1 }, "me"), {
@@ -403,7 +437,9 @@ describe("the finish", () => {
     expect(within(screen.getByRole("figure", { name: "You" })).getByRole("img", { name: "Paper" })).toBeInTheDocument();
     expect(within(screen.getByRole("figure", { name: "Kavya" })).getByRole("img", { name: "Stone" })).toBeInTheDocument();
     expect(screen.getAllByText("Paper covers stone. Round to you.").length).toBeGreaterThan(0);
-    expect(screen.getByText("You won")).toBeInTheDocument();
+    // The stub comes a render after the heading.
+    expect(await screen.findByText("You won")).toBeInTheDocument();
+    expect(screen.getByText("Kept in your Duo.")).toBeInTheDocument();
     const line = screen.getByText(/^Stone Paper Scissors · 3\u20131\s· /);
     expect(line.closest(".bg-marigold")).not.toBeNull();
     expect(tally("You")).toHaveTextContent("You 3");
@@ -411,9 +447,16 @@ describe("the finish", () => {
     expect(screen.queryByRole("button", { name: "Game menu" })).not.toBeInTheDocument();
     expect(screen.queryByText(/^Round \d/)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Play again" }));
+    // Ruling 34: Rematch, Talk about it, Back to games.
+    const actions = screen.getAllByRole("button").map((button) => button.textContent);
+    expect(actions.slice(-3)).toEqual(["Rematch", "Talk about it", "Back to games"]);
+    fireEvent.click(screen.getByRole("button", { name: "Rematch" }));
     expect(restart).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    // Stone Paper Scissors has no starter: Talk about it just opens the chat.
+    fireEvent.click(screen.getByRole("button", { name: "Talk about it" }));
+    expect(setStarter).not.toHaveBeenCalled();
+    expect(onTalk).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "Back to games" }));
     expect(onClose).toHaveBeenCalledOnce();
   });
 
@@ -438,14 +481,39 @@ describe("the finish", () => {
   });
 
   it("says a game that was ended won't count, and offers no End game", () => {
-    handle.run = sps({ status: "completed", completedAt: COMPLETED_AT, rounds: [MINE], score: { mine: 1, theirs: 0 } });
+    handle.run = sps({
+      status: "completed",
+      ended: true,
+      completedAt: COMPLETED_AT,
+      rounds: [MINE],
+      score: { mine: 1, theirs: 0 },
+    });
     render(game());
     expect(screen.getAllByText("This game was ended. It won't count.").length).toBeGreaterThan(0);
     expect(screen.queryByRole("heading", { name: /takes it/ })).not.toBeInTheDocument();
     expect(screen.queryByText("You won")).not.toBeInTheDocument();
+    // No stub, so nothing was kept.
+    expect(screen.queryByText("Kept in your Duo.")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Game menu" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Play again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rematch" }));
     expect(restart).toHaveBeenCalledOnce();
+  });
+});
+
+describe("ended or finished: the server's word", () => {
+  it("is ended when the server says so, whatever else the run carries", () => {
+    handle.run = { ...over([MINE, MINE, MINE], { mine: 3, theirs: 0 }, "me"), ended: true };
+    const { container } = render(game());
+    expect(liveRegion(container)).toHaveTextContent("This game was ended. It won't count.");
+    expect(screen.queryByRole("heading", { name: "You take it." })).not.toBeInTheDocument();
+    expect(screen.queryByText("You won")).not.toBeInTheDocument();
+  });
+
+  it("is a finish, not an ended game, on a draw", () => {
+    handle.run = over([MINE, THEIRS, TIE], { mine: 1, theirs: 1 }, "draw");
+    render(game());
+    expect(screen.getByRole("heading", { name: "Nobody takes it." })).toBeInTheDocument();
+    expect(screen.queryByText("This game was ended. It won't count.")).not.toBeInTheDocument();
   });
 });
 
@@ -482,7 +550,7 @@ describe("ending the game", () => {
     ["locked in", sps({ sealed: "paper" })],
     ["looking at a reveal", sps({ rounds: [MINE], score: { mine: 1, theirs: 0 } })],
     ["at the finish", over([MINE, MINE, MINE], { mine: 3, theirs: 0 }, "me")],
-    ["on an ended game", sps({ status: "completed", rounds: [] })],
+    ["on an ended game", sps({ status: "completed", ended: true, rounds: [] })],
   ])("shows a failed call as plain text while %s", (_, run) => {
     handle.run = run;
     handle.error = "Something went wrong.";

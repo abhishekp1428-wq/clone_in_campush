@@ -42,7 +42,7 @@ describe("Who's More Likely words", () => {
   });
   it("words a moment with no agreement by the first round", () => {
     const moment = likelyMoment(likely([{ questionId: "wml-2am-maggi", mine: "me", theirs: "them" }]), "Kavya");
-    expect(moment.title).toBe("You said you, Kavya said Kavya.");
+    expect(moment.title).toBe("You each pointed at yourselves.");
     expect(moment.detail).toBe("Who's more likely to finish a whole Maggi at 2 AM · 0 of 1 the same");
   });
   it("suggests the question's starter, from an agreed round first", () => {

@@ -18,12 +18,17 @@ interface ResultStubProps {
  */
 export function ResultStub({ title, line, tone, className }: ResultStubProps) {
   return (
-    <div className={cn("w-[250px] max-w-full card-shadow", className)} style={{ rotate: "-3deg" }}>
+    // As wide as its words need, at least a ticket's width, never wider than the column.
+    <div className={cn("w-max min-w-[min(250px,100%)] max-w-full card-shadow", className)} style={{ rotate: "-3deg" }}>
       <Stub
         title={title}
         line={line}
         tone={tone === "gold" ? "marigold" : "paper"}
-        className="max-w-none px-6 pb-4 pt-[22px] [--notch-y:58%] [&>span:first-child]:text-[2.3rem] [&>span:last-child]:text-[0.9375rem] [&>span:last-child]:font-semibold"
+        className={cn(
+          "max-w-none px-6 pb-4 pt-[22px] [--notch-y:58%] [&>span:last-child]:text-[0.9375rem] [&>span:last-child]:font-semibold",
+          // Big, but capped at large text sizes; its lines break between words only.
+          "[&>span:first-child]:text-[clamp(26px,10vw,2.3rem)] [&>span]:[overflow-wrap:break-word] [&>span]:[word-break:normal]",
+        )}
       />
     </div>
   );

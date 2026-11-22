@@ -1,5 +1,5 @@
 import type { MomentText } from "@/lib/activities";
-import type { BookCricketRun, CricketBall, CricketResult, Participant } from "@/types";
+import type { BookCricketRun, CricketBall, CricketInnings, CricketResult, Participant } from "@/types";
 import { scoreFor } from "./results";
 
 export interface Ball {
@@ -37,6 +37,26 @@ const SAID: Readonly<Record<StampWord, string>> = {
 /** A ball as it's said aloud: "Page 146. Six." From the server's result, never the page's digit. */
 export function ballLine(ball: CricketBall): string {
   return `Page ${ball.page}. ${SAID[stampWord(ball)]}.`;
+}
+
+/**
+ * A ball as it's said when it lands, numbered as the scorecard counts balls.
+ * A legal ball (runs, or the out) says its number in the innings: "Ball 4.
+ * Page 146. Six." A no-ball isn't a ball, so it takes no number and says the
+ * innings' total after it: "Page 58. No ball. Total 9." Every legal ball moves
+ * the number on and every no-ball the total, so no two balls in a row say the
+ * same words, and a second ball on the same page is still read.
+ */
+export function ballSaid(innings: CricketInnings, index = innings.balls.length - 1): string {
+  const ball = innings.balls[index];
+  if (!ball) return "";
+  const upTo = innings.balls.slice(0, index + 1);
+  if (ball.result === "noBall") {
+    const total = upTo.reduce((sum, each) => sum + each.runs, 0);
+    return `${ballLine(ball)} Total ${total}.`;
+  }
+  const number = upTo.filter((each) => each.result !== "noBall").length;
+  return `Ball ${number}. ${ballLine(ball)}`;
 }
 
 function totalOf(run: BookCricketRun, who: Participant): number {

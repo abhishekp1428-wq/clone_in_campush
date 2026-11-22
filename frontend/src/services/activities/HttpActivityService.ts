@@ -30,8 +30,25 @@ const choice = (value: number): Choice => (value === 1 ? 1 : 0);
 const time = (value: string | null | undefined): number | null =>
   value ? Date.parse(value) : null;
 
-/** A run from the server (or a realtime event), as the app keeps it. */
-export function toRun(dto: RunDto): DuoActivityRun {
+// The kinds a newer server has sent that this build doesn't know: each is said once.
+const unknownKinds = new Set<string>();
+
+function unknownKind(kind: string): null {
+  if (!unknownKinds.has(kind)) {
+    unknownKinds.add(kind);
+    console.warn(`Skipped an activity run of a kind this build doesn't know: ${kind}`);
+  }
+  return null;
+}
+
+/**
+ * A run from the server (or a realtime event), as the app keeps it; null for a
+ * kind this build doesn't know (a tab left open across a deploy that added
+ * one), which is skipped rather than breaking everything loaded with it.
+ */
+export function runOf(dto: RunDto): DuoActivityRun | null {
+  // Read before the switch narrows it away: the server may know more kinds than this build.
+  const kind: string = dto.kind;
   const base = {
     id: dto.id,
     status: dto.status,
@@ -207,7 +224,16 @@ export function toRun(dto: RunDto): DuoActivityRun {
         target: dto.target,
         winner: dto.winner,
       };
+    default:
+      return unknownKind(kind);
   }
+}
+
+/** A run the app asked for by its id, or just started or answered: one this build can't show is an error. */
+export function toRun(dto: RunDto): DuoActivityRun {
+  const run = runOf(dto);
+  if (!run) throw new Error(`This version of the app can't show a ${dto.kind} run.`);
+  return run;
 }
 
 /** The server's activity summary, as the app keeps it. */
@@ -230,7 +256,8 @@ export class HttpActivityService implements ActivityService {
     if (options.limit !== undefined) query.set("limit", String(options.limit));
     const suffix = query.size > 0 ? `?${query.toString()}` : "";
     const dto = await api.get<Schemas["RunsPage"]>(`${path(duoId)}${suffix}`);
-    return dto.items.map(toRun);
+    // A run of a kind this build doesn't know is left out; the rest still load.
+    return dto.items.map(runOf).filter((run): run is DuoActivityRun => run !== null);
   }
 
   async get(duoId: DuoId, runId: string): Promise<DuoActivityRun> {

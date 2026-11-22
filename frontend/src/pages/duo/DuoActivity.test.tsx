@@ -349,8 +349,8 @@ describe("opening a game whose finish you didn't see (Ruling 31)", () => {
   it("shows the result stub, Play again and Done on a scored game's finish", async () => {
     open("stone_paper_scissors", fresh({ runs: [spsDone()] }));
     expect(await screen.findByText("You won")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Play again" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Done" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Rematch" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Back to games" })).toBeInTheDocument();
   });
 
   it("opens on the cover once that finish has been on screen", async () => {
@@ -372,7 +372,7 @@ describe("opening a game whose finish you didn't see (Ruling 31)", () => {
 
   it("goes on to the cover from Play again, and the next game starts there", async () => {
     open("stone_paper_scissors", fresh({ runs: [spsDone()] }));
-    fireEvent.click(await screen.findByRole("button", { name: "Play again" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Rematch" }));
     expect(cover()).toBeInTheDocument();
     expect(app.startActivity).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
@@ -381,7 +381,7 @@ describe("opening a game whose finish you didn't see (Ruling 31)", () => {
 
   it("goes back from Done", async () => {
     open("stone_paper_scissors", fresh({ runs: [spsDone()] }));
-    fireEvent.click(await screen.findByRole("button", { name: "Done" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Back to games" }));
     expect(screen.getByText("The Duo home")).toBeInTheDocument();
   });
 
@@ -400,7 +400,7 @@ describe("opening a game whose finish you didn't see (Ruling 31)", () => {
     const duo = fresh({ runs: [spsDone()] });
     const first = open("stone_paper_scissors", duo);
     expect(await screen.findByRole("heading", { level: 1, name: "You take it." })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Play again" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Rematch" })).toBeInTheDocument();
     first.unmount();
     open("stone_paper_scissors", duo);
     expect(cover()).toBeInTheDocument();

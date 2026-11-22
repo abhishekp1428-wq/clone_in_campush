@@ -10,7 +10,7 @@
           {
             "label": "Movie night",
             "phrase": "movie night",
-            "starter": "Okay, what are we watching?"
+            "starter": "Movie night it is. What are we watching?"
           },
           {
             "label": "Campus walk",
@@ -29,7 +29,7 @@
           },
           {
             "label": "Calls",
-            "starter": "Okay, how long was your longest call ever?"
+            "starter": "Longest call you've ever been on?"
           }
         ]
       },
@@ -45,7 +45,7 @@
           {
             "label": "Hang out",
             "phrase": "hanging out",
-            "starter": "Okay, where are we hanging out?"
+            "starter": "Where are we hanging out?"
           }
         ]
       },
@@ -55,11 +55,11 @@
         "options": [
           {
             "label": "Late-night chai",
-            "starter": "Okay, where's your favourite chai spot?"
+            "starter": "Which chai spot is your favourite?"
           },
           {
             "label": "Morning coffee",
-            "starter": "Okay, what's your coffee order?"
+            "starter": "Black, or with milk and sugar?"
           }
         ]
       },
@@ -116,7 +116,7 @@
           {
             "label": "Plan everything",
             "phrase": "planning everything",
-            "starter": "Okay, planner. What's on this week's list?"
+            "starter": "What's on this week's list, planner?"
           },
           {
             "label": "Go with the flow",
@@ -135,7 +135,7 @@
           },
           {
             "label": "Voice notes",
-            "starter": "What's the longest voice note you've ever sent?"
+            "starter": "How long was your longest voice note?"
           }
         ]
       },
@@ -265,7 +265,7 @@
           {
             "label": "Front bench",
             "phrase": "the front bench",
-            "starter": "Okay, front-bencher. Which class do you actually enjoy?"
+            "starter": "Which class is worth the front bench?"
           },
           {
             "label": "Back bench",
@@ -286,7 +286,7 @@
           {
             "label": "Skip the 9 AM",
             "phrase": "skipping the 9 AM",
-            "starter": "Okay, what's the best thing you've ever skipped a 9 AM for?"
+            "starter": "Best reason to skip a 9 AM?"
           },
           {
             "label": "Stay up till 3",
@@ -307,7 +307,7 @@
           {
             "label": "No classes for a day",
             "phrase": "a day off classes",
-            "starter": "Okay, a free day. What's the plan?"
+            "starter": "A free day. What's the plan?"
           }
         ]
       },
@@ -318,7 +318,7 @@
           {
             "label": "Canteen date",
             "phrase": "a canteen date",
-            "starter": "What are we ordering at the canteen?"
+            "starter": "Which canteen order are we sharing?"
           },
           {
             "label": "Coffee date",
@@ -366,7 +366,7 @@
           {
             "label": "Lead it",
             "phrase": "leading the project",
-            "starter": "Okay, leader. What's your style?"
+            "starter": "What kind of group leader are you?"
           },
           {
             "label": "Save it at 2 AM",
@@ -382,7 +382,7 @@
           {
             "label": "Room with a view",
             "phrase": "the room with a view",
-            "starter": "What would you want to see from your window?"
+            "starter": "Which view would you wake up to?"
           },
           {
             "label": "Next to the canteen",
@@ -436,7 +436,7 @@
       {
         "id": "oq-small-thing",
         "text": "What's something small that instantly makes your day better?",
-        "starter": "Okay, I need to know more about that."
+        "starter": "I'd like to hear more about that."
       },
       {
         "id": "oq-campus-spot",
@@ -446,7 +446,7 @@
       {
         "id": "oq-hours",
         "text": "What could you talk about for hours?",
-        "starter": "Okay, I want the long version of that."
+        "starter": "I want the long version of that."
       },
       {
         "id": "oq-weekend",
@@ -466,7 +466,7 @@
       {
         "id": "oq-free-afternoon",
         "text": "What's a perfect free afternoon for you?",
-        "starter": "Okay, let's plan one of those."
+        "starter": "Let's plan one of those."
       },
       {
         "id": "oq-excited",
@@ -482,7 +482,7 @@
       {
         "id": "cm-never-forget",
         "text": "What's one campus moment you'll never forget?",
-        "starter": "Okay, I need the full story."
+        "starter": "I need the full story."
       },
       {
         "id": "cm-first-day",
@@ -497,7 +497,7 @@
       {
         "id": "cm-snack",
         "text": "What's the best snack on campus, and where do you get it?",
-        "starter": "Okay, we're getting that together."
+        "starter": "We're getting that together sometime."
       },
       {
         "id": "cm-chaos",
@@ -531,7 +531,7 @@
           {
             "value": "Movie",
             "phrase": "a movie",
-            "starter": "Which movie are we watching?"
+            "starter": "Got a film in mind for us?"
           },
           {
             "value": "Food hunt",
@@ -600,7 +600,7 @@
       {
         "id": "bingo-fest",
         "text": "Went to the college fest",
-        "starter": "Okay, what happened at the fest?"
+        "starter": "What happened at the fest?"
       },
       {
         "id": "bingo-missed",
@@ -630,7 +630,7 @@
       {
         "id": "bingo-quiet-spot",
         "text": "Found a secret quiet spot",
-        "starter": "Okay, where's the secret spot?"
+        "starter": "Whose secret spot is better?"
       }
     ]
   },

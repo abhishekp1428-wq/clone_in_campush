@@ -43,9 +43,13 @@ export function formatMessageTime(time: number): string {
   });
 }
 
+// Made once, on first use: building a date format is far costlier than using one.
+let shortDate: Intl.DateTimeFormat | undefined;
+
 /** "21 Sep" (or "Sep 21", by locale). */
 export function formatShortDate(time: number): string {
-  return new Date(time).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  shortDate ??= new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" });
+  return shortDate.format(time);
 }
 
 const startOfDay = (time: number) => {
