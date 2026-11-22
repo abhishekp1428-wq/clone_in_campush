@@ -8,7 +8,8 @@ describe("likelyLine", () => {
   it("covers all four combinations", () => {
     expect(likelyLine(round("me", "me"), "Kavya")).toBe("You both said you.");
     expect(likelyLine(round("them", "them"), "Kavya")).toBe("You both said Kavya.");
-    expect(likelyLine(round("them", "me"), "Kavya")).toBe("You said Kavya, Kavya said you.");
-    expect(likelyLine(round("me", "them"), "Kavya")).toBe("You said you, Kavya said Kavya.");
+    // Each at the other; each at themselves. The name never names itself.
+    expect(likelyLine(round("them", "me"), "Kavya")).toBe("You pointed at each other.");
+    expect(likelyLine(round("me", "them"), "Kabir Malhotra")).toBe("You each pointed at yourselves.");
   });
 });

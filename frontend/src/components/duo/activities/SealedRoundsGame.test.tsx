@@ -26,6 +26,10 @@ const handle: {
 } = { run: undefined, error: null, limit: null, busy: false };
 vi.mock("./useRun", () => ({ useRun: () => ({ ...handle, answer, end, restart }) }));
 
+// Talk about it puts the game's starter in the chat draft.
+const setStarter = vi.fn();
+vi.mock("@/state/useApp", () => ({ useApp: () => ({ setStarter }) }));
+
 const base = {
   id: "run-1",
   status: "inProgress" as const,
@@ -93,6 +97,32 @@ beforeEach(() => {
 });
 
 describe("the sealed rounds loop", () => {
+  it("makes Lock in and Next question the rani action, and dims Lock in while it can't be used", async () => {
+    handle.run = likelyRun({ sealed: [{ questionId: "wml-proxy-attendance", mine: "me" }] });
+    const { rerender } = render(<LikelyGame {...props()} />);
+    const locked = screen.getByRole("button", { name: "Locked in" });
+    expect(locked).toHaveClass("bg-primary", "disabled:opacity-45");
+    expect(locked.className).not.toMatch(/bg-paper|bg-white/);
+    handle.run = likelyRun({ rounds: [{ questionId: "wml-proxy-attendance", mine: "me", theirs: "me" }] });
+    rerender(<LikelyGame {...props()} />);
+    expect(await screen.findByRole("button", { name: "Next question" })).toHaveClass("bg-primary");
+  });
+
+  it("draws each ring outside its card, starting on the right, away from the label", () => {
+    handle.run = likelyRun({ sealed: [{ questionId: "wml-proxy-attendance", mine: "them" }] });
+    render(<LikelyGame {...props()} />);
+    const kavya = screen.getByRole("radio", { name: /Kavya/ });
+    const ring = (kavya.parentElement as HTMLElement).querySelector("svg[data-ring]") as SVGSVGElement;
+    // The card measures 300 x 80 before layout; the ring's box is 6px bigger all round, and sits 6px out.
+    expect(ring).toHaveClass("-left-1.5", "-top-1.5");
+    expect(ring.style.width).toBe("312px");
+    expect(ring.style.height).toBe("92px");
+    for (const path of ring.querySelectorAll("path")) {
+      const [x] = (path.getAttribute("d") ?? "").replace(/^M\s*/, "").split(/\s+/).map(Number);
+      expect(x).toBeGreaterThan(312 / 2);
+    }
+  });
+
   it("keeps Lock in off until you pick, then seals the pick", async () => {
     handle.run = likelyRun();
     render(<LikelyGame {...props()} />);
@@ -212,13 +242,20 @@ describe("the sealed rounds loop", () => {
     expect(screen.getByText("Who's more likely to mark a proxy for the other?")).toBeInTheDocument();
     expect(screen.getByText("You both said you.")).toBeInTheDocument();
     expect(screen.getByText("Who's more likely to finish a whole Maggi at 2 AM?")).toBeInTheDocument();
-    expect(screen.getByText("You said you, Kavya said Kavya.")).toBeInTheDocument();
+    expect(screen.getByText("You each pointed at yourselves.")).toBeInTheDocument();
+    // One ruled sheet, a numbered row a question.
+    const sheet = screen.getByRole("list", { name: "How each question went" });
+    expect(sheet.tagName).toBe("OL");
+    expect(within(sheet).getAllByRole("listitem")).toHaveLength(2);
+    expect(sheet.closest("[data-sheet]")).toHaveClass("bg-paper");
+    // Talk about it opens the chat with the game's starter (the round you agreed on).
     fireEvent.click(screen.getByRole("button", { name: "Talk about it" }));
+    expect(setStarter).toHaveBeenCalledWith("duo-1", expect.objectContaining({ context: "You both said you." }));
     expect(onTalk).toHaveBeenCalledOnce();
     // The same ways on as every game's finish: a rematch, and back.
-    fireEvent.click(screen.getByRole("button", { name: "Play again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rematch" }));
     expect(restart).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole("button", { name: "Back to your Duo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to games" }));
     expect(onClose).toHaveBeenCalledOnce();
   });
 
@@ -323,7 +360,7 @@ describe("the options as a radio group", () => {
     rerender(<LikelyGame {...props()} />);
     await screen.findByRole("button", { name: "Next question" });
     expect(container.querySelector('p.sr-only[aria-live="polite"]')).toBe(region);
-    expect(region).toHaveTextContent("You said you, Kavya said Kavya.");
+    expect(region).toHaveTextContent("You each pointed at yourselves.");
   });
 
   it("treats a pick it does not know as no pick", () => {
@@ -395,9 +432,9 @@ describe("a game that was ended", () => {
     expect(screen.queryByRole("button", { name: "Game menu" })).not.toBeInTheDocument();
     expect(screen.queryByText("That's all of them.")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Lock/ })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Play again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Rematch" }));
     expect(restart).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to games" }));
     expect(onClose).toHaveBeenCalledTimes(1);
   }
 
