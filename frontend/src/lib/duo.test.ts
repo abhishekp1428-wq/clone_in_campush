@@ -22,6 +22,7 @@ import {
   sentInvitationLine,
   yourMoves,
 } from "./duo";
+import { formatShortDate } from "./date";
 
 const NOW = 10 * 60_000;
 const base = { startedBy: "me", startedAt: 1, updatedAt: 1, completedAt: null, ended: false, version: 1, moment: null } as const;
@@ -288,6 +289,7 @@ describe("andYouSince", () => {
   it("says matched today on the day, and the date after", () => {
     const day = Date.parse("2026-11-19T12:00:00");
     expect(andYouSince(day, day + 60_000)).toBe("and you, matched today");
-    expect(andYouSince(day, day + 26 * 60 * 60_000)).toMatch(/^and you, since (19 Nov|Nov 19)$/);
+    // The day as the device's locale writes it ("19 Nov" in en-IN, "Nov 19" in en-US).
+    expect(andYouSince(day, day + 26 * 60 * 60_000)).toBe(`and you, since ${formatShortDate(day)}`);
   });
 });
