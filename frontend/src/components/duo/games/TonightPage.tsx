@@ -33,16 +33,19 @@ export function TonightPage({ kind, reason, onPlay }: TonightPageProps) {
           </span>
         </span>
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-3 gap-y-1 px-3.5 pb-3.5 pt-3">
-        <h2 className="font-display text-[1.55rem] leading-[1.05]">{info.title}</h2>
-        <p className="col-start-1 text-[0.875rem] leading-[1.35] text-muted-foreground">
-          {reason} About {info.length.replace(" ", "\u00a0")}.
-        </p>
+      {/* Play sits beside the words while there's room, and under them at large text. */}
+      <div className="flex flex-wrap items-end gap-x-3 gap-y-2.5 px-3.5 pb-3.5 pt-3">
+        <div className="min-w-[min(100%,9rem)] flex-1">
+          <h2 className="font-display text-[min(1.55rem,34px)] leading-[1.05]">{info.title}</h2>
+          <p className="mt-1 text-[0.875rem] leading-[1.35] text-muted-foreground">
+            {reason} About {info.length.replace(" ", "\u00a0")}.
+          </p>
+        </div>
         <button
           type="button"
           onClick={() => onPlay(kind, mark.current)}
           aria-label={`Play ${info.title}`}
-          className="col-start-2 row-span-2 row-start-1 inline-flex min-h-11 items-center justify-center self-end rounded-full bg-primary px-5 font-title text-[0.969rem] text-ink"
+          className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-primary px-5 font-title text-[0.969rem] text-ink"
         >
           Play
         </button>

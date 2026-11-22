@@ -249,7 +249,8 @@ export function GameCover({
       </div>
 
       <div ref={words} className="flex-1 pb-7">
-        <h1 className="mx-5 mt-[26px] font-display text-[2.55rem] leading-none">{info.title}</h1>
+        {/* Grows with large text, but stops at 52px, where "Scissors" still fits a 320px phone whole. */}
+        <h1 className="mx-5 mt-[26px] font-display text-[min(2.55rem,52px)] leading-none">{info.title}</h1>
         <p className="mx-5 mt-2 text-[1.031rem] leading-[1.4] text-muted-foreground">{sentence(info.tagline)}</p>
         <ol
           role="list"

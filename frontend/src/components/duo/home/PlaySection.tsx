@@ -78,29 +78,32 @@ export function PlaySection({
         }
       />
 
-      <div className="on-paper mx-3.5 grid rotate-[0.6deg] grid-cols-[104px_minmax(0,1fr)] gap-3.5 rounded-[10px] bg-paper p-3.5 card-shadow">
-        {/* The lift measures this square; the drawing's crook sits inside it. */}
-        <span ref={mark} className="block h-[104px] w-[104px]">
-          <span
-            className="block h-full w-full overflow-hidden rounded-[4px]"
-            style={{ rotate: `${GAME_TILT[tonight.kind]}deg` }}
-          >
-            <Mark className="block h-full w-full" />
+      {/* The drawing beside the words; above them when large text leaves under 15rem. */}
+      <div className="on-paper @container/tonight mx-3.5 rotate-[0.6deg] rounded-[10px] bg-paper p-3.5 card-shadow">
+        <div className="grid grid-cols-[104px_minmax(0,1fr)] gap-3.5 @max-[15rem]/tonight:grid-cols-1">
+          {/* The lift measures this square; the drawing's crook sits inside it. */}
+          <span ref={mark} className="block h-[104px] w-[104px]">
+            <span
+              className="block h-full w-full overflow-hidden rounded-[4px]"
+              style={{ rotate: `${GAME_TILT[tonight.kind]}deg` }}
+            >
+              <Mark className="block h-full w-full" />
+            </span>
           </span>
-        </span>
-        <div className="min-w-0">
-          <h3 className="font-display text-[1.4rem] leading-[1.05]">{info.title}</h3>
-          <p className="mt-[5px] text-[0.875rem] leading-[1.35] text-muted-foreground">
-            {tonight.reason} About {info.length.replace(" ", "\u00a0")}.
-          </p>
-          <button
-            type="button"
-            onClick={() => onPlay(tonight.kind, mark.current)}
-            aria-label={`Play ${info.title}`}
-            className="mt-2.5 inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-4 font-title text-[0.969rem] text-ink"
-          >
-            Play
-          </button>
+          <div className="min-w-0">
+            <h3 className="font-display text-[min(1.4rem,30px)] leading-[1.05]">{info.title}</h3>
+            <p className="mt-[5px] text-[0.875rem] leading-[1.35] text-muted-foreground">
+              {tonight.reason} About {info.length.replace(" ", "\u00a0")}.
+            </p>
+            <button
+              type="button"
+              onClick={() => onPlay(tonight.kind, mark.current)}
+              aria-label={`Play ${info.title}`}
+              className="mt-2.5 inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-4 font-title text-[0.969rem] text-ink"
+            >
+              Play
+            </button>
+          </div>
         </div>
       </div>
 
@@ -112,7 +115,7 @@ export function PlaySection({
         {rail.map((kind) => (
           <RailGame key={kind} kind={kind} line={gameLine(duo, kind, partnerName)} onPlay={onPlay} />
         ))}
-        <li className="flex w-[108px] shrink-0 snap-start">
+        <li className="flex w-[max(108px,6.75rem)] shrink-0 snap-start">
           <button
             type="button"
             onClick={(event) => onAllGames(event.currentTarget)}
@@ -141,7 +144,8 @@ function RailGame({
   const mark = useRef<HTMLSpanElement>(null);
   const Mark = GAME_MARKS[kind];
   return (
-    <li className="w-[108px] shrink-0 snap-start">
+    // As wide as its drawing, and wider at large text, so a game's name fits whole.
+    <li className="w-[max(108px,6.75rem)] shrink-0 snap-start">
       <button type="button" onClick={() => onPlay(kind, mark.current)} className="block w-full text-left">
         <span ref={mark} className="block h-[108px] w-[108px]">
           <span

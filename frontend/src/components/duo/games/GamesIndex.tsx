@@ -104,7 +104,7 @@ export function GamesIndex({
         </button>
       </div>
 
-      <h1 className="mx-5 mt-1.5 font-display text-[2.4rem] leading-none">Games</h1>
+      <h1 className="mx-5 mt-1.5 font-display text-[min(2.4rem,52px)] leading-none">Games</h1>
       <p className="mx-5 mt-3 flex items-baseline gap-2 text-[0.9375rem] leading-[1.4] text-muted-foreground" aria-live="polite">
         <span
           aria-hidden

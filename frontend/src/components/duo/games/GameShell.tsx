@@ -12,7 +12,9 @@ import type { ActivityKind, DuoParticipant, DuoPresence } from "@/types";
 export const HEADER_BUTTON =
   "flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full transition-colors hover:bg-card";
 
-const PILL = "inline-flex min-h-11 flex-1 items-center justify-center rounded-full px-4 font-title text-[0.969rem]";
+/** The confirm's two answers: side by side while both fit whole, one under the other when not. */
+const PILL =
+  "inline-flex min-h-11 flex-auto items-center justify-center whitespace-nowrap rounded-full px-4 font-title text-[0.969rem]";
 
 interface GameShellProps {
   title: string;
@@ -153,7 +155,7 @@ function GameMenu({ onEnd }: { onEnd: () => void }) {
           {confirming ? (
             <div className="p-2">
               <p className="text-[0.9375rem] font-semibold leading-[1.35]">End this game? It won't count.</p>
-              <div className="mt-3 flex gap-2">
+              <div className="mt-3 flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => {

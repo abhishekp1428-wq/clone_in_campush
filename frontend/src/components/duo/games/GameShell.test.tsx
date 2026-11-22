@@ -48,6 +48,10 @@ describe("the game shell", () => {
     fireEvent.click(screen.getByRole("button", { name: "End game" }));
     expect(onEnd).not.toHaveBeenCalled();
     expect(screen.getByText("End this game? It won't count.")).toBeInTheDocument();
+    // Side by side while both fit whole; at large text one goes under the other, never "End gam/e".
+    const answers = screen.getByRole("button", { name: "Keep playing" });
+    expect(answers.parentElement).toHaveClass("flex-wrap");
+    expect(answers).toHaveClass("whitespace-nowrap");
     fireEvent.click(screen.getByRole("button", { name: "End game" }));
     expect(onEnd).toHaveBeenCalledOnce();
     expect(screen.queryByText("End this game? It won't count.")).not.toBeInTheDocument();

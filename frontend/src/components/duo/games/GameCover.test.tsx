@@ -61,7 +61,8 @@ beforeEach(() => {
 describe("a game's cover", () => {
   it("names the game and says what it is", () => {
     cover("book_cricket");
-    expect(screen.getByRole("heading", { level: 1, name: "Book Cricket" })).toBeInTheDocument();
+    // Its name grows with large text, to a point where one word still fits a 320px phone.
+    expect(screen.getByRole("heading", { level: 1, name: "Book Cricket" })).toHaveClass("text-[min(2.55rem,52px)]");
     expect(screen.getByText("Cricket at the back of a notebook.")).toBeInTheDocument();
   });
 
