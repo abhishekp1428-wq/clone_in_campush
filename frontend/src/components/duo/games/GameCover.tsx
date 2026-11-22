@@ -224,7 +224,7 @@ export function GameCover({
     <div className="mx-auto flex min-h-app w-full max-w-md flex-col">
       <div className="flex min-h-[52px] items-center px-3.5 pt-[max(0.25rem,env(safe-area-inset-top))]">
         <button type="button" onClick={close} aria-label={closeLabel} className={cn(HEADER_BUTTON, "ring-1 ring-border")}>
-          <X className="h-5 w-5" aria-hidden />
+          <X className="h-[20px] w-[20px]" aria-hidden />
         </button>
       </div>
 

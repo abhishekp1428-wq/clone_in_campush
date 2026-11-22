@@ -5,9 +5,12 @@ import { MENU_IN } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { ActivityKind, DuoParticipant, DuoPresence } from "@/types";
 
-/** The round 44px buttons in a game's header. */
+/**
+ * The round 44px buttons in a game's header. They're icons, so they stay 44px
+ * at a phone's large text, leaving the room to the game's name.
+ */
 export const HEADER_BUTTON =
-  "flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-card";
+  "flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full transition-colors hover:bg-card";
 
 const PILL = "inline-flex min-h-11 flex-1 items-center justify-center rounded-full px-4 font-title text-[0.969rem]";
 
@@ -36,24 +39,46 @@ export function GameShell({ title, kind, partner, presence, onClose, menu, aside
     kind !== undefined && presence.state === "in_activity" && presence.activity === kind && !presence.reconnecting;
   return (
     <div className="mx-auto flex min-h-app w-full max-w-md flex-col">
-      {/* Three columns, the two sides sharing the width: the name stays in the middle whatever sits at the right. */}
-      <header className="relative z-20 grid min-h-[52px] grid-cols-[1fr_minmax(0,max-content)_1fr] items-center gap-2.5 px-3.5 pt-[max(0.25rem,env(safe-area-inset-top))]">
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Leave the game"
-          className={cn(HEADER_BUTTON, "justify-self-start ring-1 ring-border")}
+      <header className="@container/shell relative z-20 px-3.5 pt-[max(0.25rem,env(safe-area-inset-top))]">
+        {/* Three columns, the two sides sharing the width: the name stays in the
+            middle, and truncates rather than moving. Where the game stands
+            ("Round 3") sits at the right while the header has room for it (19rem:
+            a 360px phone at normal text), and under the name when it hasn't (a
+            narrow phone, or large text), never squeezed into one letter a line. */}
+        <div
+          className={cn(
+            "grid min-h-[52px] grid-cols-[1fr_minmax(0,max-content)_1fr] items-center gap-x-2.5",
+            aside
+              ? "[grid-template-areas:'close_title_side'_'close_aside_side'] @min-[19rem]/shell:[grid-template-areas:'close_title_side']"
+              : "[grid-template-areas:'close_title_side']",
+          )}
         >
-          <X className="h-5 w-5" aria-hidden />
-        </button>
-        <p className="flex min-w-0 items-center justify-center gap-1.5 text-center font-title text-[0.969rem]">
-          {together && <span className="h-2 w-2 shrink-0 rounded-full bg-success" aria-hidden />}
-          <span className="truncate">{title}</span>
-          {together && <span className="sr-only">{`${partner.name}'s here`}</span>}
-        </p>
-        <div className="flex items-center gap-2.5 justify-self-end">
-          {aside && <span className="font-title text-[0.8125rem] tabular-nums text-muted-foreground">{aside}</span>}
-          {menu ? <GameMenu onEnd={menu.onEnd} /> : <span className="w-11 shrink-0" aria-hidden />}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Leave the game"
+            className={cn(HEADER_BUTTON, "justify-self-start ring-1 ring-border [grid-area:close]")}
+          >
+            <X className="h-[20px] w-[20px]" aria-hidden />
+          </button>
+          <p
+            className={cn(
+              "flex min-w-0 items-center justify-center gap-1.5 text-center font-title text-[0.969rem] [grid-area:title]",
+              aside && "self-end @min-[19rem]/shell:self-center",
+            )}
+          >
+            {together && <span className="h-2 w-2 shrink-0 rounded-full bg-success" aria-hidden />}
+            <span className="truncate">{title}</span>
+            {together && <span className="sr-only">{`${partner.name}'s here`}</span>}
+          </p>
+          {aside && (
+            <span className="self-start justify-self-center whitespace-nowrap font-title text-[0.8125rem] leading-[1.25] tabular-nums text-muted-foreground [grid-area:aside] @min-[19rem]/shell:mr-[calc(44px+0.625rem)] @min-[19rem]/shell:self-center @min-[19rem]/shell:justify-self-end @min-[19rem]/shell:[grid-area:side]">
+              {aside}
+            </span>
+          )}
+          <div className="justify-self-end [grid-area:side]">
+            {menu ? <GameMenu onEnd={menu.onEnd} /> : <span className="block w-[44px]" aria-hidden />}
+          </div>
         </div>
       </header>
       <main className="flex flex-1 flex-col pb-[max(1.5rem,env(safe-area-inset-bottom))]">{children}</main>
@@ -108,7 +133,7 @@ function GameMenu({ onEnd }: { onEnd: () => void }) {
         aria-controls={open ? panelId : undefined}
         className={HEADER_BUTTON}
       >
-        <MoreHorizontal className="h-5 w-5" aria-hidden />
+        <MoreHorizontal className="h-[20px] w-[20px]" aria-hidden />
       </button>
       {open && (
         <motion.div

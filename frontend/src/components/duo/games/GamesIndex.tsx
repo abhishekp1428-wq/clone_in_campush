@@ -100,7 +100,7 @@ export function GamesIndex({
     <div className="mx-auto max-w-md pb-[max(2.5rem,env(safe-area-inset-bottom))]">
       <div className="flex min-h-[52px] items-center px-3.5 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <button type="button" onClick={onBack} aria-label="Back to your Duo" className={cn(HEADER_BUTTON, "ring-1 ring-border")}>
-          <ArrowLeft className="h-5 w-5" aria-hidden />
+          <ArrowLeft className="h-[20px] w-[20px]" aria-hidden />
         </button>
       </div>
 
