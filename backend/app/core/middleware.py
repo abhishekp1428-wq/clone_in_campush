@@ -25,6 +25,27 @@ from app.core.request_context import (
 log = get_logger("app.http")
 
 
+def route_path(scope: Scope) -> str:
+    """The request's path with each path parameter's value replaced by its name
+    (``/v1/duos/{duo_id}``): a log line says which endpoint, never whose record.
+
+    Read after routing (the router fills ``path_params``). A path no route
+    matched has no parameters, and is kept as it came.
+    """
+    path = str(scope.get("path", ""))
+    params = {str(value): name for name, value in (scope.get("path_params") or {}).items()}
+    params.pop("", None)
+    if not params:
+        return path
+    templated = "/".join(
+        f"{{{params[part]}}}" if part in params else part for part in path.split("/")
+    )
+    for value, name in params.items():
+        if "/" in value:  # a {name:path} parameter spans segments
+            templated = templated.replace(value, f"{{{name}}}")
+    return templated
+
+
 class RequestContextMiddleware:
     """Assigns a request id, logs one access line per request and is the last
     line of defence for unexpected exceptions (a 500 problem, never a stack trace)."""
@@ -54,7 +75,8 @@ class RequestContextMiddleware:
         try:
             await self.app(scope, receive, send_with_request_id)
         except Exception:
-            log.exception("unhandled_exception", path=scope.get("path"))
+            # The type, the route and frames; never the message (core.logging).
+            log.exception("unhandled_exception", method=scope.get("method"), path=route_path(scope))
             if not state["started"]:
                 response = internal_error_response()
                 response.headers[REQUEST_ID_HEADER] = request_id
@@ -62,11 +84,11 @@ class RequestContextMiddleware:
         finally:
             duration_ms = round((time.perf_counter() - started) * 1000, 2)
             status = int(state["status"])
-            # Path only: query strings can carry values that don't belong in logs.
+            # The route only: no query string, and no ids from the path.
             log.info(
                 "http_request",
                 method=scope.get("method"),
-                path=scope.get("path"),
+                path=route_path(scope),
                 status=status,
                 duration_ms=duration_ms,
             )
