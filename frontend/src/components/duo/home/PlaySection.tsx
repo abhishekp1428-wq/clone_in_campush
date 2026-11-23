@@ -1,5 +1,6 @@
 import { type Ref, useRef } from "react";
 import { ACTIVITIES } from "@/config/activities";
+import { useNarrowerThanText } from "@/hooks/useNarrowerThanText";
 import { gameState, PLAYS } from "@/lib/games/catalogue";
 import { lastResultLine, playedLine } from "@/lib/games/results";
 import { cn } from "@/lib/utils";
@@ -57,6 +58,7 @@ export function PlaySection({
 }: PlaySectionProps) {
   const mark = useRef<HTMLSpanElement>(null);
   const allRef = useRef<HTMLButtonElement>(null);
+  const card = useNarrowerThanText<HTMLDivElement>(15);
   const info = ACTIVITIES[tonight.kind];
   const Mark = GAME_MARKS[tonight.kind];
   return (
@@ -79,8 +81,11 @@ export function PlaySection({
       />
 
       {/* The drawing beside the words; above them when large text leaves under 15rem. */}
-      <div className="on-paper @container/tonight mx-3.5 rotate-[0.6deg] rounded-[10px] bg-paper p-3.5 card-shadow">
-        <div className="grid grid-cols-[104px_minmax(0,1fr)] gap-3.5 @max-[15rem]/tonight:grid-cols-1">
+      <div
+        ref={card.ref}
+        data-narrow={card.narrow || undefined}
+        className="on-paper group/tonight mx-3.5 rotate-[0.6deg] rounded-[10px] bg-paper p-3.5 card-shadow">
+        <div className="grid grid-cols-[104px_minmax(0,1fr)] gap-3.5 group-data-[narrow]/tonight:grid-cols-1">
           {/* The lift measures this square; the drawing's crook sits inside it. */}
           <span ref={mark} className="block h-[104px] w-[104px]">
             <span

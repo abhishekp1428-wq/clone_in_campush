@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ROOMS } from "@/config/rooms";
+import { useNarrowerThanText } from "@/hooks/useNarrowerThanText";
 import { roomInvite, type RoomInvite } from "@/lib/duo";
 import { movieById } from "@/lib/media";
 import { cn } from "@/lib/utils";
@@ -53,20 +54,22 @@ interface HangOutProps {
  * Movie offer to invite them in, unless they're in there already. The drawings
  * are pictures, sized in px with their 92px box: at a phone's 200% text the
  * names under them grow, and the drawings stay out of their way. With that
- * little room (under 15rem) the three sit two across, so no name splits.
+ * little room (under 15rem of text as drawn, which Android's text size grows)
+ * the three sit two across, so no name splits.
  */
 export function HangOut({ duo, open, plan, partnerName, presence, now, onOpen, onInvite }: HangOutProps) {
   const music = roomInvite(duo, "music", presence, now);
   const movie = roomInvite(duo, "movie", presence, now);
   const here = `${partnerName}'s here now`;
+  const { ref, narrow } = useNarrowerThanText<HTMLDivElement>(15);
   const invite = (room: SharedRoom, state: RoomInvite) => (
     <Invite room={room} state={state} partnerName={partnerName} onInvite={onInvite} />
   );
   return (
     <section>
       <SectionHead title="Hang out" />
-      <div className="@container/hangout mx-4">
-        <div className="grid grid-cols-3 gap-3 @max-[15rem]/hangout:grid-cols-2">
+      <div ref={ref} data-narrow={narrow || undefined} className="group/hangout mx-4">
+        <div className="grid grid-cols-3 gap-3 group-data-[narrow]/hangout:grid-cols-2">
           <Thing
             title="Music"
             line={music === "here" ? here : musicLine(duo)}

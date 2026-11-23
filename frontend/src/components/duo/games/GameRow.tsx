@@ -1,5 +1,6 @@
 import { useId, useRef } from "react";
 import { ACTIVITIES } from "@/config/activities";
+import { useNarrowerThanText } from "@/hooks/useNarrowerThanText";
 import { gameState, type GameState } from "@/lib/games/catalogue";
 import { lastResultLine, playedLine } from "@/lib/games/results";
 import { cn } from "@/lib/utils";
@@ -37,6 +38,7 @@ interface GameRowProps {
 export function GameRow({ kind, duo, partnerName, presence, onOpen }: GameRowProps) {
   const mark = useRef<HTMLSpanElement>(null);
   const id = useId();
+  const { ref, narrow } = useNarrowerThanText<HTMLLIElement>(17);
   const info = ACTIVITIES[kind];
   const Mark = GAME_MARKS[kind];
   const theyreIn = presence.state === "in_activity" && presence.activity === kind && !presence.reconnecting;
@@ -45,14 +47,15 @@ export function GameRow({ kind, duo, partnerName, presence, onOpen }: GameRowPro
   const state: GameState = theyreIn ? { label: "Live", tone: "live" } : gameState(duo, kind, firstName);
   const line = theyreIn ? `${partnerName}'s in it now` : lineOf(duo, kind, partnerName);
   return (
-    // With little room (large text on a narrow phone) the status goes under the name.
-    <li className="@container/row border-t border-border last:border-b">
+    // With little room (large text on a narrow phone) the status goes under the name:
+    // the row's width against its text as drawn, which Android's text size grows.
+    <li ref={ref} data-narrow={narrow || undefined} className="group/row border-t border-border last:border-b">
       <button
         type="button"
         aria-label={info.title}
         aria-describedby={`${id}-line ${id}-state`}
         onClick={() => onOpen(kind, mark.current)}
-        className="grid min-h-20 w-full grid-cols-[58px_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1 py-2.5 text-left transition-colors active:bg-card @max-[17rem]/row:grid-cols-[58px_minmax(0,1fr)]"
+        className="grid min-h-20 w-full grid-cols-[58px_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1 py-2.5 text-left transition-colors active:bg-card group-data-[narrow]/row:grid-cols-[58px_minmax(0,1fr)]"
       >
         {/* The lift measures this square; the drawing's crook sits inside it. */}
         <span ref={mark} className="block h-[58px] w-[58px]">
@@ -71,7 +74,7 @@ export function GameRow({ kind, duo, partnerName, presence, onOpen }: GameRowPro
         </span>
         {/* A long name wraps here rather than squeezing the game's own line. */}
         <span id={`${id}-state`} className={cn(
-            "max-w-[6.5rem] text-right text-[0.8125rem] font-bold leading-[1.25] @max-[17rem]/row:col-start-2 @max-[17rem]/row:max-w-none @max-[17rem]/row:text-left",
+            "max-w-[6.5rem] text-right text-[0.8125rem] font-bold leading-[1.25] group-data-[narrow]/row:col-start-2 group-data-[narrow]/row:max-w-none group-data-[narrow]/row:text-left",
             TONES[state.tone],
           )}>
           {state.label}

@@ -1,4 +1,5 @@
 import { motion } from "framer-motion";
+import { useNarrowerThanText } from "@/hooks/useNarrowerThanText";
 import { FIELD_LABELS, NAME_FIELDS, isSame } from "@/lib/games/npat";
 import { INK, LIFT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -9,14 +10,14 @@ import type { NameField, NameFieldResult, NameRound } from "@/types";
  * When the sheet is too narrow for that (a small phone at large text: the
  * answers would get a few letters a line), each row stacks instead: the field
  * on top, then your answer, then theirs, each the sheet's full width and
- * named. The sheet is the container, so it's the sheet's width that decides,
- * at any text size.
+ * named. The sheet's own width decides, measured against its text as drawn
+ * (useNarrowerThanText): a rem container query misses Android's 200% text.
  */
-const COLUMNS = "grid grid-cols-[5.25rem_minmax(0,1fr)_minmax(0,1fr)] @max-[18rem]:grid-cols-1";
+const COLUMNS = "grid grid-cols-[5.25rem_minmax(0,1fr)_minmax(0,1fr)] group-data-[narrow]/sheet:grid-cols-1";
 /** Stacked: the field label sits above the answers. */
-const LABEL_STACKED = "@max-[18rem]:pb-0 @max-[18rem]:pt-2";
+const LABEL_STACKED = "group-data-[narrow]/sheet:pb-0 group-data-[narrow]/sheet:pt-2";
 /** Stacked, the column heads go (each answer is named instead), but screen readers keep them. */
-const HEAD_STACKED = "@max-[18rem]:sr-only";
+const HEAD_STACKED = "group-data-[narrow]/sheet:sr-only";
 
 /**
  * Both sheets side by side on ruled paper with a margin line: yours in your
@@ -33,20 +34,23 @@ export function NameSheet({
   /** Shown as it stands: already there, or reduced motion. */
   calm: boolean;
 }) {
+  const { ref, narrow } = useNarrowerThanText<HTMLDivElement>(18);
   return (
     <motion.div
+      ref={ref}
       data-sheet
+      data-narrow={narrow || undefined}
       // It rises less than the gap below it, so it never reaches the totals.
       initial={calm ? false : { opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ ...LIFT, opacity: INK }}
-      className="@container relative mx-3.5 mt-5 overflow-hidden rounded-[0.5rem] bg-paper text-ink card-shadow"
+      className="group/sheet relative mx-3.5 mt-5 overflow-hidden rounded-[0.5rem] bg-paper text-ink card-shadow"
     >
       {/* The margin line is printed on the paper; a row marked over covers it. Stacked, there's no label column to rule off. */}
       <span
         aria-hidden
         data-margin
-        className="absolute inset-y-0 left-[5.25rem] border-l-[1.5px] border-primary/45 @max-[18rem]:hidden"
+        className="absolute inset-y-0 left-[5.25rem] border-l-[1.5px] border-primary/45 group-data-[narrow]/sheet:hidden"
       />
       <div role="table" aria-label={`Your sheet and ${partnerName}'s`} className="relative">
         <div role="row" className={cn(COLUMNS, "min-h-9 items-center border-b border-border", HEAD_STACKED)}>
@@ -138,13 +142,13 @@ function Answer({
       role="cell"
       className={cn(
         // Words wrap between words; only a single word too long for the column breaks.
-        "relative min-w-0 px-2.5 py-2 text-[0.9375rem] leading-snug [overflow-wrap:break-word] @max-[18rem]:pt-1",
+        "relative min-w-0 px-2.5 py-2 text-[0.9375rem] leading-snug [overflow-wrap:break-word] group-data-[narrow]/sheet:pt-1",
         pen === "same" ? "font-bold text-ink" : "font-semibold",
         pen === "mine" && "text-primary-ink",
         pen === "theirs" && "text-ink",
       )}
     >
-      <span aria-hidden className="hidden truncate font-title text-[0.75rem] font-semibold text-muted-foreground @max-[18rem]:block">
+      <span aria-hidden className="hidden truncate font-title text-[0.75rem] font-semibold text-muted-foreground group-data-[narrow]/sheet:block">
         {who}
       </span>
       {/* Seen: the answer (or a dash) and its points. Heard, in one run: "Peela, 5 points". */}

@@ -1,6 +1,7 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { MoreHorizontal, X } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { useNarrowerThanText } from "@/hooks/useNarrowerThanText";
 import { MENU_IN } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { ActivityKind, DuoParticipant, DuoPresence } from "@/types";
@@ -39,19 +40,24 @@ interface GameShellProps {
 export function GameShell({ title, kind, partner, presence, onClose, menu, aside, children }: GameShellProps) {
   const together =
     kind !== undefined && presence.state === "in_activity" && presence.activity === kind && !presence.reconnecting;
+  const header = useNarrowerThanText<HTMLElement>(19);
   return (
     <div className="mx-auto flex min-h-app w-full max-w-md flex-col">
-      <header className="@container/shell relative z-20 px-3.5 pt-[max(0.25rem,env(safe-area-inset-top))]">
+      <header
+        ref={header.ref}
+        data-wide={!header.narrow || undefined}
+        className="group/shell relative z-20 px-3.5 pt-[max(0.25rem,env(safe-area-inset-top))]">
         {/* Three columns, the two sides sharing the width: the name stays in the
             middle, and truncates rather than moving. Where the game stands
             ("Round 3") sits at the right while the header has room for it (19rem:
             a 360px phone at normal text), and under the name when it hasn't (a
-            narrow phone, or large text), never squeezed into one letter a line. */}
+            narrow phone, or large text, measured as drawn: useNarrowerThanText),
+            never squeezed into one letter a line. */}
         <div
           className={cn(
             "grid min-h-[52px] grid-cols-[1fr_minmax(0,max-content)_1fr] items-center gap-x-2.5",
             aside
-              ? "[grid-template-areas:'close_title_side'_'close_aside_side'] @min-[19rem]/shell:[grid-template-areas:'close_title_side']"
+              ? "[grid-template-areas:'close_title_side'_'close_aside_side'] group-data-[wide]/shell:[grid-template-areas:'close_title_side']"
               : "[grid-template-areas:'close_title_side']",
           )}
         >
@@ -66,7 +72,7 @@ export function GameShell({ title, kind, partner, presence, onClose, menu, aside
           <p
             className={cn(
               "flex min-w-0 items-center justify-center gap-1.5 text-center font-title text-[0.969rem] [grid-area:title]",
-              aside && "self-end @min-[19rem]/shell:self-center",
+              aside && "self-end group-data-[wide]/shell:self-center",
             )}
           >
             {together && <span className="h-2 w-2 shrink-0 rounded-full bg-success" aria-hidden />}
@@ -74,7 +80,7 @@ export function GameShell({ title, kind, partner, presence, onClose, menu, aside
             {together && <span className="sr-only">{`${partner.name}'s here`}</span>}
           </p>
           {aside && (
-            <span className="self-start justify-self-center whitespace-nowrap font-title text-[0.8125rem] leading-[1.25] tabular-nums text-muted-foreground [grid-area:aside] @min-[19rem]/shell:mr-[calc(44px+0.625rem)] @min-[19rem]/shell:self-center @min-[19rem]/shell:justify-self-end @min-[19rem]/shell:[grid-area:side]">
+            <span className="self-start justify-self-center whitespace-nowrap font-title text-[0.8125rem] leading-[1.25] tabular-nums text-muted-foreground [grid-area:aside] group-data-[wide]/shell:mr-[calc(44px+0.625rem)] group-data-[wide]/shell:self-center group-data-[wide]/shell:justify-self-end group-data-[wide]/shell:[grid-area:side]">
               {aside}
             </span>
           )}

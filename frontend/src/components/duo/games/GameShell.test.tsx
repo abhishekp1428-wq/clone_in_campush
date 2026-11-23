@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { UNKNOWN_PRESENCE } from "@/lib/duo";
+import { afterLayout, layOut } from "@/test/layout";
 import type { DuoPresence } from "@/types";
 import { GameShell } from "./GameShell";
 import { ResultStub } from "./ResultStub";
@@ -85,11 +86,24 @@ describe("the game shell", () => {
     // Leave | the game's name | the menu, the two sides sharing the width.
     expect(grid).toHaveClass("grid-cols-[1fr_minmax(0,max-content)_1fr]");
     expect(screen.getByText("Book Cricket")).toHaveClass("truncate");
-    // One "Round 3", never wrapped: at the right with room, under the name without (a container query).
+    // One "Round 3", never wrapped: at the right with room, under the name without.
     const aside = screen.getByText("Round 3");
-    expect(aside).toHaveClass("whitespace-nowrap", "[grid-area:aside]", "@min-[19rem]/shell:[grid-area:side]");
+    expect(aside).toHaveClass("whitespace-nowrap", "[grid-area:aside]", "group-data-[wide]/shell:[grid-area:side]");
     expect(grid.className).toContain("'close_title_side'_'close_aside_side'");
     expect(grid).toContainElement(screen.getByRole("button", { name: "Game menu" }));
+  });
+
+  it("has room beside the name on a 360px phone at normal text, and not at Android's 200% text", async () => {
+    layOut(332);
+    shell({ aside: "Round 3" });
+    await afterLayout();
+    expect(screen.getByRole("banner")).toHaveAttribute("data-wide");
+    cleanup();
+    layOut(332, 32);
+    shell({ aside: "Round 3" });
+    await afterLayout();
+    expect(screen.getByRole("banner")).not.toHaveAttribute("data-wide");
+    document.documentElement.style.fontSize = "";
   });
 
   it("keeps one row when there's nothing to say beside the name", () => {

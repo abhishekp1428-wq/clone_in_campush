@@ -5,6 +5,7 @@ import { SafetySheet } from "@/components/safety/SafetySheet";
 import { Badge, CampusVerified, Verified, type BadgeTone } from "@/components/ui/Bits";
 import { intentCopy } from "@/config/onboarding";
 import { useDeferredMount } from "@/hooks/useDeferredMount";
+import { useNarrowerThanText } from "@/hooks/useNarrowerThanText";
 import { useScrollLock } from "@/hooks/useScrollLock";
 import { intentDisplay } from "@/lib/intent";
 import { SPRING } from "@/lib/motion";
@@ -251,16 +252,18 @@ function Content({
   onSafety?: () => void;
 }) {
   const chips = sharedChips(signals, 4);
+  const nameRow = useNarrowerThanText<HTMLDivElement>(16);
   return (
     <div className={cn("mx-auto max-w-md px-5 pt-5", bottomPadding ? "pb-36" : "pb-12")}>
       {/*
         A name is up to 40 letters, maybe one word. It breaks to fit rather than
         push the age and badge off screen; and once large text leaves the row
         under 16rem, the age and badge may drop to the next line, so the name
-        has the whole row and ordinary words stay whole.
+        has the whole row and ordinary words stay whole. Measured against the
+        text as drawn, which Android's text size grows (useNarrowerThanText).
       */}
-      <div className="@container">
-        <h2 className="flex items-baseline gap-2 @max-[16rem]:flex-wrap">
+      <div ref={nameRow.ref} data-narrow={nameRow.narrow || undefined} className="group/name">
+        <h2 className="flex items-baseline gap-2 group-data-[narrow]/name:flex-wrap">
           <span className="min-w-0 font-display text-[2rem] leading-tight [overflow-wrap:anywhere]">{profile.name},</span>
           <span className="text-2xl text-foreground/80">{profile.age}</span>
           {profile.verified && <Verified size={20} className="self-center" />}

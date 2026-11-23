@@ -1,0 +1,46 @@
+import { useCallback, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+
+/** The root's font size as the phone draws it, in CSS px (16 at normal text). */
+function drawnRem(): number {
+  return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+}
+
+/**
+ * Whether an element is narrower than `rem` rems of text as this phone draws
+ * text: the test a `@max-[…rem]` container query means, but one that holds at
+ * any text size.
+ *
+ * A container query can't be trusted with that. Android's text size (the
+ * WebView's text zoom) doubles every font but not the rem a query measures
+ * with, so at 200% a sheet still reads as wide and its columns split words
+ * mid-word. The root's computed font size does follow it (32px at 200%), and
+ * a browser's own font-size setting, and browser zoom narrows the element
+ * instead. So this measures both.
+ *
+ * Measured by a ResizeObserver, which reports after layout and before paint,
+ * so nothing is drawn the wrong way first and nothing forces a layout as the
+ * element mounts. Text-size changes reach it too: the text inside grows, so
+ * the element does. Not measured yet (no layout, as in tests), it's not narrow.
+ * Put `ref` on the element whose width decides.
+ */
+export function useNarrowerThanText<T extends HTMLElement>(rem: number): { ref: (node: T | null) => void; narrow: boolean } {
+  const [narrow, setNarrow] = useState(false);
+  const observer = useRef<ResizeObserver | null>(null);
+  const ref = useCallback(
+    (node: T | null) => {
+      observer.current?.disconnect();
+      observer.current = null;
+      if (!node || typeof ResizeObserver !== "function") return;
+      observer.current = new ResizeObserver((entries) => {
+        const width = entries[entries.length - 1]?.contentRect.width ?? 0;
+        const next = width > 0 && width < rem * drawnRem();
+        // Now, before this frame is painted, rather than on a later task.
+        flushSync(() => setNarrow(next));
+      });
+      observer.current.observe(node);
+    },
+    [rem],
+  );
+  return { ref, narrow };
+}
