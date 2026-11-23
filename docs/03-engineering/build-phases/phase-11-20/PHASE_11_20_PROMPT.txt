@@ -1,0 +1,1133 @@
+You are now responsible for implementing PHASE 11 through PHASE 20 of the Campus Crush production backend migration.
+
+Phases 1–10 are complete and committed on main (Phase 10 = ae5e384; final pass = ee10fd6 and de0f982). Sign-up, college verification, liveness, the 16-step onboarding, profiles, photos, Discover, likes, quotas and matches are real and decided by the server.
+
+What is still simulated or kept on the device is exactly what these ten phases must make real:
+- the Duo, and Duo chat, activities, rooms and media
+- shared moments
+- Confessions
+- notifications and settings
+- payments
+- moderation
+
+You are operating as:
+
+- Principal Backend Architect
+- Principal Frontend Integration Engineer
+- Realtime Systems Engineer
+- Database Architect
+- Security Engineer
+- Payments Engineer
+- Trust & Safety Engineer
+- QA/Test Engineer
+- DevOps / Production Reliability Engineer
+
+============================================================
+PRIMARY OBJECTIVE
+============================================================
+
+Implement the following ten phases completely and sequentially:
+
+PHASE 11 — Safety Core & Duo Foundation
+PHASE 12 — Realtime Foundation
+PHASE 13 — Duo Chat
+PHASE 14 — Duo Activities
+PHASE 15 — Duo Rooms, Invitations & Shared Media
+PHASE 16 — Shared Moments & Duo Lifecycle
+PHASE 17 — Confessions
+PHASE 18 — Notifications & Settings
+PHASE 19 — Payments (Razorpay)
+PHASE 20 — Admin & Moderation Console
+
+Treat them as one dependency chain:
+
+11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 → 19 → 20
+
+Every phase must be fully completed and verified before beginning the next.
+
+Phases 21 and later (privacy and compliance, hardening, staging and production launch) are NOT part of this run. Do not start them.
+
+Build everything locally first (the local stack, provider test modes). Record external setup as manual work. Don't stop to ask me to do it.
+
+============================================================
+THE STACK IS SETTLED — DO NOT CHANGE IT
+============================================================
+
+Backend: FastAPI on Python 3.11.9. Dependencies live in backend/.venv, managed with uv. Never install into the system Python.
+
+Follow the conventions already in the code (read backend/README.md):
+
+- SQLAlchemy 2 async + asyncpg; Alembic migrations (`alembic check` stays clean)
+- Pydantic models on the shared ApiModel base (camelCase JSON, extra=forbid)
+- errors as RFC 9457 problem+json through the existing helpers
+- the Valkey RateLimiter (Limit(bucket, max_hits, window_seconds))
+- FieldCipher (AES-GCM, purpose-bound) for encrypted fields and cursors
+- structlog with redaction; request IDs
+- the idempotency_keys table
+- the PostgreSQL job queue and `python -m app.worker`
+- the operator CLI `python -m app.cli`
+- pytest + httpx ASGITransport; ruff, ruff format, mypy strict
+- OpenAPI exported to backend/openapi/openapi.json; frontend types regenerated into frontend/src/services/api/schema.gen.ts
+
+Frontend:
+- React + TypeScript + Vite. TypeScript is strict: no `any`, no `@ts-ignore`.
+- Vitest.
+- Playwright with the installed Microsoft Edge, against the real local stack. `npm run test:e2e` starts its own API through backend/scripts/serve_e2e.py.
+
+Local stack: docker compose (PostgreSQL 17, Valkey, Mailpit, RustFS). If the Docker daemon is down, start Docker Desktop.
+
+Phase 0 proposed NestJS and Socket.IO. The owner overruled that: the backend is FastAPI. For realtime, use what fits FastAPI: Starlette WebSockets, or python-socketio if the Phase 12 plan justifies it. Do not add a Node backend.
+
+This machine runs Windows and PowerShell. Write multi-line scripts and commit messages to files first, then run them.
+
+============================================================
+CRITICAL OPERATING RULE
+============================================================
+
+DO NOT jump ahead.
+
+Do not create placeholder architecture for later phases and call it complete.
+
+Do not say:
+
+"chat is basically ready."
+
+"payments can be finished later."
+
+"the simulated partner can stay for now."
+
+A phase is COMPLETE only when:
+
+1. Backend implementation exists.
+2. Database implementation exists where required.
+3. The API contract (and realtime event contract) exists and is documented.
+4. Frontend integration exists.
+5. The relevant mock/local implementation is replaced.
+6. Loading states work.
+7. Empty states work where applicable.
+8. Error states work, including a dropped realtime connection.
+9. Authentication and authorization are enforced on every endpoint AND every realtime message.
+10. Validation exists on the server.
+11. Security requirements are addressed.
+12. Automated tests pass.
+13. All existing regression tests pass (pytest, Vitest, every Playwright spec).
+14. Production documentation exists.
+15. No unresolved TODO exists for that phase.
+16. No production path secretly falls back to fake data.
+17. Nothing simulated speaks, answers or appears present on behalf of a real student in that phase's feature.
+
+Only after all 17 conditions pass may you move to the next phase.
+
+============================================================
+SOURCE OF TRUTH
+============================================================
+
+Before ANY implementation, READ:
+
+1. Phase 0 (docs/05-audits-and-qa/production-audit/phase-0/), especially:
+   - PHASE_0_FINAL_REPORT.md
+   - 06_DOMAIN_MODEL_AND_DATABASE_BLUEPRINT.md
+   - 07_API_COVERAGE_MATRIX.md (ids U*, MA*, DU*, MS*, AC*, MO*, CF*, R1, B*, N*, PY*, AD*)
+   - 08_REALTIME_COVERAGE.md (the event catalogue is §8)
+   - 11_SECURITY_AUDIT.md
+   - 13_PAYMENTS_AND_ENTITLEMENTS_AUDIT.md
+   - 14_NOTIFICATIONS_AUDIT.md
+   - 19_GAP_ANALYSIS.md
+   - 20_PRODUCTION_BACKEND_ROADMAP.md
+   - 21_MASTER_TRACEABILITY_MATRIX.md
+   - 22_DATA_FLOW_DIAGRAMS.md
+
+2. Phases 1–10: docs/03-engineering/build-phases/phase-01 to phase-10, and everything in docs/03-engineering/build-phases/phase-1-10/:
+   - MANUAL_WORK_REQUIRED.md
+   - PHASE_1_10_MANUAL_WORK_FINAL.md
+   - PHASE_1_10_MOCK_ELIMINATION_REPORT.md
+   - PHASE_1_10_COMPLETION_MATRIX.md
+   - PHASE_1_10_CROSS_PHASE_REGRESSION.md
+   - PHASE_1_10_PRODUCTION_CODE_AUDIT.md
+
+3. backend/README.md, frontend/README.md, frontend/AGENTS.md and frontend/ARCHITECTURE.md.
+
+When sources disagree, this is the order of authority:
+1. this brief;
+2. the Phase 1–10 docs (what was actually built);
+3. Phase 0 (what was planned).
+
+This run's phase numbers differ from the Phase 0 roadmap's:
+
+- This brief's Phase 11 = roadmap Phase 12 (only the parts not already built).
+- Phases 12 to 20 = roadmap Phases 13 to 21, in order (12 = 13, 13 = 14, and so on).
+
+Keep using the Phase 0 ids (G-xx, M-xx, BR-xx and the API ids) and the MW-xxx numbering.
+
+============================================================
+CONSISTENCY CHECK
+============================================================
+
+Compare the docs above with the repository and git log.
+
+If anything changed after commit de0f982, re-audit only the affected parts and write:
+
+docs/03-engineering/build-phases/phase-11-20/PHASE_1_10_DELTA_REPORT.md
+
+It lists what changed, what is stale and what is new.
+
+Then continue.
+
+============================================================
+WHAT EXISTS TODAY (verified 2026-09-26)
+============================================================
+
+Backend modules: auth, colleges, verification, profiles, media, discovery, likes, users, meta, health.
+
+Already real. Build on these; do not rebuild them:
+
+- POST /v1/likes creates a Match inside the like transaction. That transaction takes FOR NO KEY UPDATE on the user and a per-pair advisory lock; both are needed.
+- GET /v1/matches uses keyset pages with an encrypted, owner-bound cursor.
+- POST /v1/matches/{match_id}/unmatch only marks the match ended.
+- Blocks: POST /v1/blocks, DELETE /v1/blocks/{profile_id}, GET /v1/blocks.
+- POST /v1/reports stores profile reports only, with status "open". There is no moderator tool (MW-028).
+- Plans and quota: GET /v1/plans and GET /v1/me/like-quota.
+  - Paid plans come only from operator grants (`python -m app.cli plans grant|revoke|show`).
+  - The app says "payments open soon" (MW-030).
+- UserStatus (active / suspended / deleted) exists. Sign-in refuses a suspended or deleted account (app/modules/auth/users.py), and resolve_session refuses any session whose account isn't active. Nothing suspends anyone yet, and nothing revokes their sessions.
+- The audit_logs and idempotency_keys tables exist.
+- There is NO outbox table. Phase 0 planned OutboxEvent, but it was never built.
+
+Still simulated or kept on the device in production (section 6 of the Phase 1–10 mock report):
+
+- The Duo (M-22 to M-27, M-33, M-35):
+  - services/duo/LocalDuoSync.ts, an in-tab event bus
+  - MockDuoPartnerService.ts and the partner scheduler
+  - simulated presence
+  - the partner's hidden answers, held in app state
+  - useSimulatedLoad on the Duo home
+  - device-unique ids
+  - Duo messages, runs, moments and room state, all in localStorage
+- Since Phase 10 the simulated partner writes under a REAL matched student's name. This is MW-032, and it blocks public launch.
+- Duo media (M-28, M-29): MockMusicService.ts, MockMovieService.ts and services/audio/SynthPlayer.ts, labelled "Demo track" and demo screening.
+- Confessions (M-19, M-20, M-34) — MW-034, which blocks public launch:
+  - LocalConfessionService.ts, with bundled posts written as if by students
+  - posts, loves and reports stay in the browser
+  - services/latency.ts adds fake delays
+- Settings (appearance, notifications, read receipts, incognito) are saved on the device but have no effect (M-36).
+- lib/duo.ts matchSections sorts Duos into New matches / Conversations / Active Duos / Past, from local data.
+
+Current navigation (verified in frontend/src/components/layout/AppShell.tsx):
+
+Discover | Matches | Confessions | Profile
+
+A Duo is entered from Matches after a match.
+
+Duo rooms (types/duo.ts): music, movie, games, questions, hangout, campus, moments.
+
+Activity kinds: this_or_that, would_you_rather, two_truths, guess_me, our_questions, first_hangout, campus_bingo, campus_memory, song_swap, movie_pick. Their content is in frontend/src/data/duoActivities.ts (legitimate static content).
+
+Test baseline at de0f982: pytest 549, Vitest 80, Playwright 19. It must never go down without an explanation.
+
+============================================================
+PRODUCT DECISIONS
+============================================================
+
+These decisions belong to the product owner. Do not invent product policy beyond them.
+
+The owner may edit an ANSWER line before pasting this brief. Where an ANSWER still reads DEFAULT:
+- implement the default;
+- list it in docs/03-engineering/build-phases/phase-11-20/DECISIONS.md as "default taken, confirm before production".
+
+D1 — Intent filter (MW-033)
+DEFAULT: no change in this run. MW-033 stays open.
+ANSWER: DEFAULT
+
+D2 — "Show me" and identities (MW-029)
+DEFAULT: keep the current behaviour.
+ANSWER: DEFAULT
+
+D3 — Incognito (the Settings toggle has no defined meaning yet)
+DEFAULT: incognito hides you from Discover for everyone you haven't liked. People you liked can still see you. Existing matches and Duos are unaffected.
+ANSWER: DEFAULT
+
+D4 — Read receipts
+DEFAULT: reciprocal. Turning them off means you neither send them nor see them.
+ANSWER: DEFAULT
+
+D5 — Duo music and films (Phase 0 G-29)
+DEFAULT: no licensed provider in this run.
+- The rooms keep their labelled demo catalogue.
+- Everything shared (queue, reactions, selection, play/pause/seek) is real and synced through the server between the two students.
+- Do not integrate a third-party player without an owner decision and a check of its current terms.
+ANSWER: DEFAULT
+
+D6 — Duo content when a Duo ends (unmatch, block, suspension, deletion)
+DEFAULT: delete messages, activity answers, moments and room state for both people.
+- Content attached to an open report is kept, readable only by moderators.
+- It is kept until the case closes plus a retention period. That period is recorded as manual work for counsel.
+ANSWER: DEFAULT
+
+D7 — Confessions identity
+DEFAULT: anonymous to every student: no name, username, photo or profile link.
+- The author is stored on the server for ownership and moderation only.
+- The wall shows posts from the viewer's own college.
+ANSWER: DEFAULT
+
+D8 — Confessions moderation
+DEFAULT: post-moderation.
+- A post that passes server validation is visible at once.
+- Moderators remove posts on review.
+- A post reported by 3 different students is hidden until reviewed.
+ANSWER: DEFAULT
+
+D9 — Email
+DEFAULT: never email about likes, matches, messages or confessions.
+- College mailboxes may be read or administered by others, and a subject line alone reveals the app.
+- Email only for account and security events. Everything else is in-app.
+- Web push is not built in this run.
+ANSWER: DEFAULT
+
+D10 — Payment model
+DEFAULT: Razorpay Subscriptions for both paid plans, if Razorpay supports a weekly period for our account (verify this in the current docs).
+- Otherwise the weekly plan is a one-off Order for 7 days, with no auto-renew.
+- Cancelling takes effect at period end. No pro-rata refunds.
+- Moving up (weekly to monthly) starts at once, with a new quota period.
+- Moving down takes effect at period end.
+ANSWER: DEFAULT
+
+D11 — Admin sign-in
+DEFAULT: admins are separate, allow-listed accounts managed by the CLI.
+- They sign in with the existing email-code flow plus TOTP.
+- Their sessions have a short idle timeout.
+- The admin UI is a separate entry, never linked from or bundled into the student app.
+ANSWER: DEFAULT
+
+============================================================
+DO NOT MODIFY THE UI DESIGN
+============================================================
+
+The student app and the landing page are designed and done.
+
+DO NOT redesign them.
+
+DO NOT remove existing animations.
+
+DO NOT alter the product navigation.
+
+Do not reintroduce:
+
+Explore
+Messages bottom tab
+compatibility percentage
+public people directory
+relationship score
+streaks
+leaderboards
+XP
+coins
+fake AI matching
+fake social proof
+
+Allowed without asking:
+- real loading, empty, error, offline and "reconnecting…" states, in the existing visual language;
+- honest copy corrections;
+- removing a "preview" or "simulated" disclosure once the thing is real.
+
+The admin console (Phase 20) is new and not part of the student design. Keep it plain, functional and accessible.
+
+============================================================
+PRODUCT RULES THAT MUST REMAIN TRUE
+============================================================
+
+Discover
+→ Like
+→ Match
+→ Duo
+→ shared experiences
+→ conversation
+→ shared moments
+
+Red Flags are PRIVATE.
+
+Relationship intent is a profile signal.
+
+Distance is not a primary product signal.
+
+No compatibility percentage. No public searchable directory.
+
+In the Duo:
+
+- A Duo belongs to its two members only. Nobody else reads its content: not other students, and not moderators outside a case.
+- Activity answers stay sealed until both have answered. Neither student can see the other's answer early, through any response, event, log or error.
+- Moments are private to the Duo.
+- No streaks, scores, XP or "compatibility" inside the Duo.
+- A block ends the Duo at once for both. The blocked side is told only "ended".
+
+A Confession never reveals its author to other students.
+
+============================================================
+PHASE-BY-PHASE EXECUTION MODEL
+============================================================
+
+FOR EVERY PHASE use this exact loop:
+
+STEP A — Read the relevant Phase 0 and Phase 1–10 material.
+STEP B — Plan: write a short plan in the phase README before editing.
+STEP C — Implement.
+STEP D — Test the backend.
+STEP E — Integrate the frontend behind the existing interfaces (DuoSync, DuoPartnerService, ConfessionService, MusicService, MovieService…).
+STEP F — Remove the production mock/local path, ONLY after the real one passes.
+STEP G — Regression: every earlier suite.
+STEP H — Security review.
+STEP I — Documentation.
+STEP J — Gate: the 17 conditions plus the phase gate.
+STEP K — Continue, only if the gate passes.
+
+============================================================
+PHASE 11 — SAFETY CORE & DUO FOUNDATION
+============================================================
+
+Goal: two real students can be connected safely, and every later Duo feature has a server-side Duo to build on.
+
+Build:
+
+- The Duo on the server, keyed by the existing Match. Do not create a second pairing identity.
+  - It holds membership, per-member state (last seen, muted, last read seq) and a version for snapshots.
+  - DU1: the snapshot (403 for non-members, 410 once ended).
+  - DU2: seen.
+  - DU3: mute.
+- One shared interaction policy (for example moderation.can_interact(a, b)).
+  - It covers blocks in both directions, account status and match status.
+  - Discovery, likes, matches and Duos all call it. Move the Phase 9–10 checks onto it.
+- Account status enforced everywhere:
+  - add "banned" if suspended/deleted aren't enough;
+  - keep the session check (resolve_session already refuses inactive accounts);
+  - suspending a student revokes their open sessions.
+- The transactional outbox:
+  - an outbox_events table, written in the same transaction as the state change;
+  - dispatched by the worker, with idempotent consumers.
+  - Phases 12, 16 and 18 build on it.
+- Reports (R1) for every subject type: profile, message, confession, duo.
+  - Dedupe per reporter and subject.
+  - A report hides the subject from the reporter and opens or updates a moderation case.
+- Moderation cases and actions: the data model and operator CLI now; the console comes in Phase 20.
+  - Actions: dismiss, warn, remove content, suspend, ban, restore.
+  - Every action is written to audit_logs with the actor and the reason.
+- Block (B1) ends any Duo. Unmatch (MA2) and block emit duo:ended through the outbox; it is delivered once Phase 12 exists.
+- MA1 sections (New matches / Conversations / Active Duos / Past) become computable on the server, including last message and unread count, as later phases fill them in.
+
+Frontend:
+- Matches and the Duo shell read the server's list and snapshot.
+- A Duo's contents may stay local until their own phase replaces them, but the list of Duos and who is in them come from the server.
+
+Carried over from the Phase 1–10 audit (A-15): upgrade react-router past its two advisories, then re-run every suite. The app must behave exactly as before.
+
+Test:
+- blocks in both directions across discovery, likes, matches and Duo endpoints;
+- a suspended student is refused everywhere, including in an already-open session;
+- a non-member gets 403, and an ended Duo gets 410;
+- report dedupe;
+- outbox rows exist only when their transaction commits;
+- dispatch stays idempotent after a worker crash.
+
+============================================================
+PHASE 11 GATE
+============================================================
+
+Blocked or suspended students can't reach each other through any endpoint.
+
+A report creates a case.
+
+The list of Duos is the server's.
+
+============================================================
+PHASE 12 — REALTIME FOUNDATION
+============================================================
+
+Goal: a live, authorised channel between the two members of a Duo. It survives reconnects and works across several API instances.
+
+Build:
+
+- A WebSocket endpoint in the FastAPI app.
+  - Authenticate the handshake with the existing session cookie.
+  - Check Origin against the configured allow-list (cross-site WebSocket hijacking).
+  - No tokens in the URL.
+- Rooms duo:{id} and user:{id}.
+  - Authorise every join AND every inbound message against current membership and can_interact.
+  - A block, unmatch, suspension or logout during a live connection evicts the socket at once.
+- Fan-out across instances through Valkey pub/sub (or streams). Test it with two app instances sharing one Valkey.
+- Presence (online / in_activity / away / offline), using TTL keys and heartbeats; room:enter and room:leave.
+- A resync contract.
+  - Every event carries a version or seq.
+  - After a reconnect, the client fetches what it missed from the REST snapshot, then applies live events.
+  - Events are emitted from the outbox after commit, never before.
+- Limits: maximum message size, per-connection rate limits, idle timeout, and back-pressure (drop slow consumers; don't buffer forever).
+- match:new to the other student when a like-back creates a match; duo:ended.
+
+Use the event catalogue in Phase 0's 08_REALTIME_COVERAGE.md §8 as the contract, adapted to FastAPI. Document every event (direction, payload, authorisation, persistence) in docs/03-engineering/build-phases/phase-12/EVENTS.md.
+
+Frontend:
+- A socket implementation behind the existing DuoSync interface.
+- Reconnect with backoff, and a visible "reconnecting…" state.
+- Presence comes from the server. Delete simulated presence from production paths.
+
+Test:
+- an unauthenticated or foreign-origin handshake is refused;
+- a non-member can't join or send;
+- eviction on block, unmatch, suspension and logout;
+- delivery across instances;
+- resync after a reconnect, with no gaps and no duplicates;
+- a Playwright spec with TWO browser contexts (two real students via apiStudent) seeing each other's presence.
+
+============================================================
+PHASE 12 GATE
+============================================================
+
+Two real browsers see each other's presence live.
+
+No simulated presence remains in production code.
+
+============================================================
+PHASE 13 — DUO CHAT
+============================================================
+
+Goal: real conversations.
+
+Build MS1–MS4:
+
+- Sending takes a client message id, unique per Duo and sender. A retry never duplicates.
+- The server assigns a seq per Duo, which gives a stable order.
+- Paging by seq: "before" for history, "after" for resync.
+- Reactions: at most one per person per message.
+- Read state as upToSeq.
+  - Receipts follow D4 and each student's setting.
+  - That setting moves to the server in this phase (only that one; the rest move in Phase 18).
+- Typing indicators: throttled, never stored.
+- Validation: length, empty or whitespace-only text, control characters; a per-sender rate limit.
+- Encrypt message text at rest with FieldCipher, unless you document a better reason not to.
+- Never log message text.
+- A message can be reported (R1, subject "message"). The reporter stops seeing it.
+
+Frontend:
+- DuoChat sends through the API/socket with optimistic states: "sending", then "sent" or "failed, tap to retry".
+- Unread counts on Matches come from the server.
+- Remove the simulated partner's replies, and the pending-reply and typing simulation, from production paths.
+
+Test:
+- a retry after a lost response doesn't duplicate;
+- concurrent sends from both members get distinct, ordered seqs;
+- receipts respect both students' settings;
+- a blocked Duo refuses sends, over REST and over the socket;
+- nobody outside the Duo can page its messages;
+- a two-browser Playwright chat spec, including a network drop and a resend.
+
+============================================================
+PHASE 13 GATE
+============================================================
+
+Two real students chat with no duplicates under retry.
+
+No simulated reply can appear.
+
+============================================================
+PHASE 14 — DUO ACTIVITIES
+============================================================
+
+Goal: fair games between two real people.
+
+Build AC1–AC5 for all ten activity kinds:
+
+- One open run per kind per Duo; AC1 resumes it. The server picks the questions.
+- Activity content has ONE source of truth that both the server and the frontend use.
+  - For example, a shared JSON package generated from, or replacing, data/duoActivities.ts.
+  - A test keeps the two sides in step, as backend/tests/likes/test_plan_catalogue.py does for plans.
+- Answers are sealed.
+  - activity:answered carries no answer content.
+  - Reveal (AC3) returns both answers only once both are sealed. Otherwise it returns a documented 409 or 425 not_ready.
+  - Answers are idempotent by client command id.
+- The real partner writes the two_truths statements, and guess_me guesses are about the real partner's answers.
+- first_hangout plans (AC4), campus_bingo marks, and song_swap and movie_pick picks use catalogue ids. Until Phase 15, pick from the existing labelled demo catalogue.
+- The reveal creates its moment in the same transaction, unique per (duo, source key). Phase 16 completes moments.
+
+Frontend:
+- DuoActivity reads runs from the server. The server computes the shape each viewer sees.
+- Remove the partner's hidden answers from app state (M-25), and remove the partner scheduler.
+- After this phase, MockDuoPartnerService must have no production path.
+- Close MW-032 (together with the Phase 16 lifecycle work if needed), and remove the "simulated" disclosure.
+
+Test:
+- a contract test that no response, event, error or log contains the partner's answer before reveal;
+- simultaneous final answers reveal exactly once;
+- a run resumes after a reload;
+- a two-browser Playwright spec that plays one game from start to reveal.
+
+============================================================
+PHASE 14 GATE
+============================================================
+
+No answer is visible before both students lock theirs in.
+
+Nothing in production simulates the partner.
+
+============================================================
+PHASE 15 — DUO ROOMS, INVITATIONS & SHARED MEDIA
+============================================================
+
+Goal: every room works with a real partner.
+
+Build DU4–DU11, following D5:
+
+- Invitations to a room, optionally with an activity.
+  - They expire after 24 h; the worker runs the expiry.
+  - One pending invitation per room; accept or decline.
+  - Events: invitation:new and invitation:updated.
+- Music: a shared queue and per-track reactions. When both react, a "song loved" moment is created.
+- Movie: the selection and "that scene…" reactions. When both react, a moment is created.
+- Media state:
+  - media:command comes in and media:state goes out;
+  - the server stamps effectiveAt and a version, and the highest version wins;
+  - the REST state (DU8), throttled, serves late joiners.
+- The catalogue: the existing labelled demo tracks and screenings, served from the server so both students see the same ids.
+- Math.random for floating reactions may stay (it is visual only).
+
+Frontend:
+- DuoRoom takes the queue, reactions, selection and play state from the server.
+- MockMusicService and MockMovieService may keep supplying the demo catalogue's metadata, but only if it is the same data the server serves (a single source).
+- Nothing else in them may run in production.
+
+Test:
+- invitation expiry;
+- duplicate invitations;
+- play, pause and seek from both sides converge;
+- a late joiner lands at the right position;
+- a two-browser Playwright spec covering an invitation and a synced play/pause.
+
+============================================================
+PHASE 15 GATE
+============================================================
+
+Both students in a room see the same state.
+
+No room depends on a simulated partner.
+
+============================================================
+PHASE 16 — SHARED MOMENTS & DUO LIFECYCLE
+============================================================
+
+Goal: history, and clean endings.
+
+Build:
+
+- MO1 (the timeline, keyset paged) and MO2 (detail).
+  - Only the server creates moments: from activities, reactions and milestones.
+  - Each is unique per (duo, source key).
+- Ending a Duo (unmatch, block, suspension, an account deletion request) follows D6:
+  - delete content for both;
+  - keep what an open case references (legal hold);
+  - emit duo:ended and close the socket rooms.
+  - Deletion runs as an idempotent worker job, and deletes stored objects too.
+- The Matches page comes fully from the server (MA1 sections).
+- Remove Duo data from localStorage.
+  - Do NOT upload any Duo history saved on the device to the server: it contains simulated partner content.
+  - Clear it once. Real (server) content is never lost.
+- Remove useSimulatedLoad from the Duo home (M-33) and the device-unique ids for Duo items (M-35).
+
+Test:
+- unmatch and block wipe content for both and keep held content;
+- the deletion job is idempotent;
+- an ended Duo returns 410 everywhere;
+- the same Duo history appears on a second device and after reopening the browser.
+
+============================================================
+PHASE 16 GATE
+============================================================
+
+A Duo's whole life is on the server, on any device.
+
+Production code keeps no Duo state on the device.
+
+============================================================
+PHASE 17 — CONFESSIONS
+============================================================
+
+Goal: a safe wall, or no wall. Never a fake one.
+
+Build CF1–CF4, following D7 and D8:
+
+- Server validation matches frontend/src/lib/confessions.ts:
+  - 10–280 characters after cleaning;
+  - no @handles, email addresses or phone numbers.
+  - The server is the authority. Keep one set of rules, and a test that keeps both sides in step.
+- The wall is scoped to the viewer's college.
+  - Sorts: latest, loved, mine.
+  - The server computes "mine"; the author id is never sent to students.
+- Loves (an idempotent toggle), deletion by the author, per-student rate limits, idempotency keys.
+- Reports go through R1 into moderation, with the D8 auto-hide threshold.
+- Blocks: a student doesn't see confessions from someone they blocked, or who blocked them, if this is possible without revealing the author. Document the reasoning.
+
+Frontend:
+- ConfessionService over HTTP.
+- Remove the bundled posts, LocalConfessionService and services/latency.ts from production.
+- An empty wall shows an honest empty state.
+- Close MW-034.
+
+Test:
+- validation parity between server and app;
+- no response ever contains the author id, or anything that identifies the author;
+- rate limits;
+- auto-hide after 3 distinct reports;
+- isolation between colleges.
+
+============================================================
+PHASE 17 GATE
+============================================================
+
+The wall shows only real posts from the viewer's college.
+
+Nothing identifies an author to another student.
+
+============================================================
+PHASE 18 — NOTIFICATIONS & SETTINGS
+============================================================
+
+Goal: students hear about what matters, and every setting does what it says.
+
+Build:
+
+- Settings on the server (U2), with a version:
+  - appearance;
+  - notification preferences;
+  - read receipts (moved in Phase 13);
+  - incognito (D3, applied in discovery).
+- In-app notifications (N1, N2), generated by outbox consumers:
+  - new match;
+  - like received (following the "Likes you" rules);
+  - message;
+  - invitation;
+  - moment.
+  - They are deduplicated and collapsed ("3 new messages").
+- Unread counts and badges come from the server (the U1 bootstrap).
+- Email only as D9 allows, reusing the email sending built in Phase 4. No dating content in any email.
+- The server checks every preference before anything is sent.
+
+Frontend:
+- Settings load from and save to the server.
+- Toggles that promise a change in behaviour now actually change it (closes M-36).
+- Nav badges come from the server.
+
+Test:
+- each preference suppresses its notification;
+- dedupe;
+- incognito hides you from exactly the right people;
+- badges are correct after a reconnect.
+
+============================================================
+PHASE 18 GATE
+============================================================
+
+No setting is stored without being applied.
+
+Notifications respect preferences.
+
+============================================================
+PHASE 19 — PAYMENTS (RAZORPAY)
+============================================================
+
+Goal: students can pay for Crush+, and a paid plan only ever comes from a verified payment.
+
+Plans (they must match the plans table and frontend/src/config/plans.ts):
+
+FREE
+7 likes / week
+
+CRUSH+
+₹29 / week
+25 likes / week
+
+CRUSH+ MONTHLY
+₹99 / month
+100 likes / month
+
+Before implementing, verify Razorpay's CURRENT official documentation:
+- Subscriptions and weekly periods;
+- UPI Autopay / e-mandate limits;
+- Checkout signature formats;
+- webhook signatures and event names.
+
+Record what you verified, and the date.
+
+Build PY1–PY6, following D10:
+
+- Checkout: the server creates the Razorpay subscription or order, with an idempotency key. The client receives only ids and the public key id.
+- Verification:
+  - verify the Checkout signature on the server;
+  - then confirm through Razorpay's API or the webhook before granting anything;
+  - never trust the frontend success callback alone.
+- Webhooks:
+  - verify X-Razorpay-Signature over the raw body with the webhook secret;
+  - dedupe by event id;
+  - process idempotently, including out of order;
+  - store every event.
+- An entitlement state machine: pending, active, past-due/halted, cancelled at period end, expired, refunded.
+  - It feeds the existing quota rules.
+  - Operator grants (plans grant) keep working as a separate source.
+- Amount, currency and plan are checked against the server's plan, never the client's.
+- Cancelling takes effect at period end (PY6). Refunds go through the admin console (Phase 20) and the CLI.
+- Local development and CI use Razorpay test mode only. Secrets live only in Secrets Manager or the local .env.
+
+Frontend:
+- The Plan page opens real Razorpay Checkout.
+  - Its script must be allowed in the CSP; record that change as manual work.
+- It shows pending, confirmed and failed states, and replaces "payments open soon".
+- The quota display still comes from the server.
+
+Test:
+- a tampered signature;
+- replayed and out-of-order webhooks;
+- a duplicate checkout;
+- the success callback alone grants nothing;
+- webhook-before-verify and verify-before-webhook both end with exactly one entitlement;
+- a renewal starts a new quota period;
+- a cancellation keeps access until period end;
+- unit tests use recorded test-mode payloads, with no live network in CI.
+
+============================================================
+PHASE 19 GATE
+============================================================
+
+No path grants a paid plan without a verified payment or an audited operator grant.
+
+============================================================
+PHASE 20 — ADMIN & MODERATION CONSOLE
+============================================================
+
+Goal: people who aren't engineers can run the product safely.
+
+Build AD1–AD8, following D11:
+
+- Roles: moderator, support, admin. Least privilege; roles live in the database and are managed by the CLI.
+- The case queue (reports on profiles, photos, messages, confessions and Duos).
+  - Actions: dismiss, warn, remove content, suspend, ban, restore.
+  - Every action needs a reason and writes audit_logs (actor, target, before/after, reason).
+- A user summary without private content.
+  - Message text and red flags are visible only when attached to a case.
+  - Each such view is itself audited.
+- Content removal (photo, confession, message), entitlement grants and refunds, and college and domain management (the CLI's colleges commands, through the API).
+- An audit-log viewer.
+- The admin API:
+  - a separate router under /v1/admin, with its own authentication (D11), CSRF protection, rate limits and short sessions;
+  - unreachable with a student session.
+
+Frontend: a separate admin entry (its own Vite entry or app) that the student bundle never includes. Plain, accessible and usable by keyboard.
+
+Test:
+- a student session gets 401/403 on every admin route;
+- each role sees and does only what it is allowed to;
+- every action is audited;
+- viewing held content is audited;
+- an admin can't read a Duo that has no case.
+
+============================================================
+PHASE 20 GATE
+============================================================
+
+Every open report can be worked end to end in the console.
+
+MW-028 closes.
+
+Every admin action is audited.
+
+============================================================
+REALTIME AND DATA RULES (ALL PHASES)
+============================================================
+
+State changes and their events commit together (the outbox). Events are delivered at least once, and consumers are idempotent.
+
+Every command that can be retried takes a client id: message, answer, invitation, checkout, confession.
+
+Every list is keyset paged. Cursors are encrypted and bound to their owner, as in GET /v1/matches.
+
+Every Duo endpoint and socket message re-checks membership and can_interact at the moment of the action.
+
+Private content never appears in logs, errors, analytics, notifications or emails. That covers messages, answers before reveal, red flags and confession authors.
+
+============================================================
+MOCK REMOVAL
+============================================================
+
+Remove mocks domain by domain, only after the real replacement passes the backend, frontend and regression tests:
+
+After Phase 12: simulated presence, and LocalDuoSync in production.
+After Phase 13: simulated chat replies and typing.
+After Phase 14: MockDuoPartnerService, the partner scheduler and the partner's hidden answers.
+After Phase 15: any media simulation beyond the single-source demo catalogue.
+After Phase 16: Duo localStorage, useSimulatedLoad on the Duo home, device ids for Duo items.
+After Phase 17: LocalConfessionService, the bundled confessions and latency.ts.
+After Phase 18: settings that are stored but not applied.
+After Phase 19: "payments open soon", and any plan authority on the client.
+
+DO NOT delete test fixtures or test mocks.
+
+At the end of every phase, search again for:
+
+Mock
+mock
+Local
+localStorage
+sessionStorage
+fake
+dummy
+demo
+simulated
+simulation
+hardcoded
+sample
+placeholder
+seed
+setTimeout
+Math.random
+Promise.resolve
+latency
+scheduler
+
+Classify every hit, using exactly one of these labels:
+
+TEST-ONLY
+LEGITIMATE STATIC CONTENT
+PRODUCTION RUNTIME MOCK
+LOCAL PRODUCTION IMPLEMENTATION
+STALE
+DEAD CODE
+UNKNOWN
+
+Production runtime mocks for the completed feature must be ZERO.
+
+NO SILENT FALLBACKS. Never "real API, else mock" in production.
+
+The dev seed (python -m app.cli seed dev) may create matches, Duos, messages and confessions for local development. As today, it is refused outside local and development, and everything it makes is marked dev-seed-.
+
+============================================================
+SECURITY REVIEW AFTER EACH PHASE
+============================================================
+
+Answer these in the phase's SECURITY.md:
+
+Can another user read or act on this Duo, message, run, confession or payment?
+
+Can a socket keep receiving after a block, unmatch, suspension or logout?
+
+Can the client change a server-owned value (seq, reveal state, entitlement, author, price)?
+
+Can a request or webhook be replayed or duplicated?
+
+Can rate limits be bypassed, for example by switching between the socket and REST?
+
+Can a blocked student reach the blocker by any path?
+
+Can private content leak through an event, error, log, notification or admin view?
+
+Can a student reach an admin endpoint, or a moderator go beyond their role?
+
+Fix phase-relevant findings before continuing.
+
+Never log:
+
+OTPs
+secrets
+tokens
+message text
+activity answers
+red flags
+confession authors
+payment signatures
+full provider payloads that contain personal data
+
+============================================================
+TESTING
+============================================================
+
+At the end of EVERY phase, run all of the following, using the real scripts. Check package.json and backend/README.md; do not invent command names.
+
+Backend:
+- ruff
+- ruff format --check
+- mypy (strict)
+- pytest
+- alembic check
+- scripts/smoke_boot.py
+
+Frontend:
+- eslint
+- tsc -b
+- vite build
+- Vitest
+- the full Playwright suite
+
+Test two-user features with TWO browser contexts, each a real student created through the API (extend frontend/e2e/support/students.ts).
+
+Playwright matches accessible names as case-insensitive substrings. Use exact: true wherever one label could contain another.
+
+E2E milestones, each against the real local backend:
+
+After Phase 12:
+two students match
+→ both open the Duo
+→ each sees the other online
+
+After Phase 13:
+chat both ways
+→ survive a network drop
+
+After Phase 14:
+play one activity through to reveal
+
+After Phase 15:
+an invitation
+→ synced media
+
+After Phase 16:
+moments
+→ unmatch
+→ both see the Duo ended and emptied
+
+After Phase 17:
+post, love and report a confession
+→ a second student on the same campus sees it, without the author
+
+After Phase 18:
+a notification appears
+→ it respects a preference
+
+After Phase 19:
+test-mode checkout
+→ verified
+→ 25 likes
+→ a tampered callback grants nothing
+
+After Phase 20:
+a report is actioned in the console
+→ the target is suspended everywhere
+
+============================================================
+GIT, DOCUMENTATION AND MANUAL WORK
+============================================================
+
+Git:
+- At least one logical commit per completed phase, made after git status and the full test run.
+- Never commit .env, secrets, credentials, keys or certificates.
+- End commit messages with the attribution line the environment gives you.
+
+Documentation for each phase, in docs/03-engineering/build-phases/phase-11/ to phase-20/:
+
+README.md (the plan and a summary)
+IMPLEMENTATION.md
+API.md (plus EVENTS.md from Phase 12)
+TESTING.md
+SECURITY.md
+MANUAL_SETUP.md
+DONE.md
+
+Keep the frontend and backend READMEs, AGENTS.md and ARCHITECTURE.md true as things change.
+
+Manual work: continue the register in
+
+docs/03-engineering/build-phases/phase-11-20/MANUAL_WORK_REQUIRED.md
+
+- Number new items from MW-035 onward.
+- Use the same columns as the Phase 1–10 register:
+  TASK ID, PHASE, SERVICE/PROVIDER, WHY IT IS NEEDED, WHERE TO DO IT, WHAT VALUE/CONFIGURATION IS NEEDED, WHICH ENVIRONMENT, SECRET OR NON-SECRET, EXPECTED RESULT, HOW TO VERIFY, BLOCKS WHICH PHASE?, STATUS.
+- When a phase resolves an earlier item (MW-028, MW-030, MW-032, MW-034…), update its status in the Phase 1–10 register, citing the phase and commit.
+
+New items will likely include:
+- the load balancer's WebSocket support and idle timeout;
+- Valkey sizing and persistence for pub/sub and presence;
+- the Razorpay account, KYC, plans, webhook URL and secrets;
+- the CSP change for Razorpay Checkout;
+- the admin TOTP issuer and the first admin accounts;
+- counsel's retention period for held content (D6);
+- moderation staffing.
+
+Verify each provider's current official documentation before writing its steps.
+
+Never write actual secret values into documentation.
+
+============================================================
+FINAL DELIVERABLES (AFTER PHASE 20)
+============================================================
+
+Create these in docs/03-engineering/build-phases/phase-11-20/:
+
+1. PHASE_11_20_MANUAL_WORK_FINAL.md
+   Every open MW item from BOTH registers (MW-001 onward), grouped:
+   A. MUST DO BEFORE STAGING
+   B. MUST DO BEFORE PRODUCTION
+   C. OPTIONAL / FUTURE
+   Every item gets exact verification instructions.
+
+2. PHASE_11_20_MOCK_ELIMINATION_REPORT.md
+   It must cover:
+   - what remained at de0f982 (the Duo, Duo media, Confessions, settings not applied);
+   - what each phase replaced;
+   - what remains only for tests;
+   - every production mock path still present.
+   The target is zero.
+
+3. PHASE_11_20_COMPLETION_MATRIX.md
+   Columns: Phase, Backend, Database, API, Realtime, Frontend, Tests, Security, Mocks Removed, Docs, Manual Setup, Status, Blocking Issue.
+   Status is one of NOT STARTED, IN PROGRESS, BLOCKED, COMPLETE. Never "mostly done".
+
+4. PHASE_11_20_CROSS_PHASE_REGRESSION.md
+   One two-student journey:
+   Landing
+   → sign-up
+   → verification
+   → onboarding
+   → Discover
+   → like
+   → like back
+   → match (a live match:new)
+   → Duo
+   → chat
+   → activity
+   → reveal
+   → moment
+   → room invitation
+   → synced media
+   → confession
+   → notification
+   → paid plan (test mode)
+   → report
+   → moderator action
+   → unmatch
+
+   Also test:
+   new user
+   returning user
+   unauthorized access
+   expired session
+   blocked user
+   suspended user
+   socket drop and reconnect
+   duplicate send
+   webhook replay
+   network failure
+   retry
+   reload
+   browser reopen
+   a second device
+
+   Earlier phases must still pass.
+
+5. PHASE_11_20_PRODUCTION_CODE_AUDIT.md
+   It must cover:
+   - the full search above across the repository, classified;
+   - every endpoint and socket event checked against the security questions;
+   - logging, configuration and secrets;
+   - dependency audits (pip-audit, npm audit);
+   - findings with severity and status.
+
+6. DECISIONS.md
+   Every D1–D11 answer used, and every default taken.
+
+Then STOP and report:
+- what is complete;
+- the commits;
+- the test counts;
+- the manual work needed before staging;
+- what still blocks a public launch. Expected: Phase 21+ (privacy and compliance, hardening, staging and production).
