@@ -572,6 +572,26 @@ describe("writing", () => {
   });
 });
 
+describe("writing at Android's 200% text (it grows the words, not a rem width)", () => {
+  it("keeps the seconds on one line, as wide as their digits rather than a fixed box", () => {
+    handle.run = writing(1, "M", NOW - 1000);
+    render(game());
+    const timer = screen.getByRole("timer");
+    expect(timer).toHaveClass("whitespace-nowrap", "min-w-[2ch]", "tabular-nums");
+    expect(timer.className).not.toMatch(/(^|s)w-d/);
+  });
+
+  it("lets the margin grow with its widest label, so \"Animal\" never touches its line", () => {
+    handle.run = writing(1, "M", NOW - 1000);
+    render(game());
+    const label = screen.getByText("Animal", { selector: "label" });
+    expect(label).toHaveClass("min-w-[5.25rem]", "whitespace-nowrap", "pr-3");
+    expect(label.className).not.toMatch(/(^|s)w-[5.25rem]/);
+    // One column for all four labels, so the margin lines stay in line.
+    expect(label.parentElement?.className).toContain("supports-[grid-template-columns:subgrid]:grid-cols-subgrid");
+  });
+});
+
 describe("playing ahead", () => {
   it("waits for Kavya's sheet once yours is sealed, and lets you go on", () => {
     handle.run = npat({ sealed: [1] });

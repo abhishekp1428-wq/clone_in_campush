@@ -1,6 +1,7 @@
 import { type KeyboardEvent, useEffect, useId, useRef } from "react";
 import { NAME_GAME_FIELD_MAX } from "@/data/duoActivities";
 import { FIELD_LABELS, NAME_FIELDS } from "@/lib/games/npat";
+import { cn } from "@/lib/utils";
 import type { NameField } from "@/types";
 
 /**
@@ -36,12 +37,27 @@ export function NameFields({
   };
 
   return (
-    <div className="mx-4 mt-5 flex flex-col gap-2.5">
+    // The margin is at least 5.25rem and grows with its widest label (Android's
+    // text size grows the words but not a rem width), so "Animal" never touches
+    // its line. Where the browser has subgrid, one column for all four, so the
+    // margin lines stay in line.
+    <div
+      className={cn(
+        "mx-4 mt-5 flex flex-col gap-2.5",
+        "supports-[grid-template-columns:subgrid]:grid supports-[grid-template-columns:subgrid]:grid-cols-[minmax(5.25rem,max-content)_minmax(0,1fr)]",
+      )}
+    >
       {NAME_FIELDS.map((field, index) => (
-        <div key={field} className="field-paper flex min-h-12 items-stretch rounded-[0.9rem]">
+        <div
+          key={field}
+          className={cn(
+            "field-paper col-span-2 flex min-h-12 items-stretch rounded-[0.9rem]",
+            "supports-[grid-template-columns:subgrid]:grid supports-[grid-template-columns:subgrid]:grid-cols-subgrid",
+          )}
+        >
           <label
             htmlFor={`${id}-${field}`}
-            className="flex w-[5.25rem] shrink-0 items-center border-r-[1.5px] border-primary/45 pl-4 font-title text-[0.875rem] text-muted-foreground"
+            className="flex min-w-[5.25rem] shrink-0 items-center whitespace-nowrap border-r-[1.5px] border-primary/45 pl-4 pr-3 font-title text-[0.875rem] text-muted-foreground"
           >
             {FIELD_LABELS[field]}
           </label>
