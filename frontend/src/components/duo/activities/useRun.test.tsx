@@ -351,6 +351,38 @@ describe("useRun refresh", () => {
     expect(result.current.busy).toBe(false);
     expect(result.current.run?.id).toBe("run-1");
   });
+
+  it("never clears a failed answer's error: that answer still hasn't gone in", async () => {
+    const offline = new ApiError({ kind: "network", status: 0, code: "network_error", title: "Offline" });
+    app.answerActivity.mockRejectedValueOnce(offline);
+    const { result } = renderHook(() => useRun(duo, "never_have_i_ever"));
+    await waitFor(() => expect(result.current.run?.id).toBe("run-1"));
+    await act(async () => {
+      await result.current.answer("a", { type: "have", have: true });
+    });
+    expect(result.current.error).toBe(describeError(offline));
+    // A quiet read of the run (a drawing's strokes, say) that doesn't show the answer in.
+    await act(async () => {
+      await result.current.refresh();
+    });
+    expect(app.refreshActivity).toHaveBeenCalledOnce();
+    expect(result.current.error).toBe(describeError(offline));
+  });
+
+  it("keeps a failed answer's error even when the refresh fails too", async () => {
+    const offline = new ApiError({ kind: "network", status: 0, code: "network_error", title: "Offline" });
+    app.answerActivity.mockRejectedValueOnce(offline);
+    app.refreshActivity.mockRejectedValueOnce(new ApiError({ kind: "http", status: 500, code: "internal", title: "Oops" }));
+    const { result } = renderHook(() => useRun(duo, "never_have_i_ever"));
+    await waitFor(() => expect(result.current.run?.id).toBe("run-1"));
+    await act(async () => {
+      await result.current.answer("a", { type: "have", have: true });
+    });
+    await act(async () => {
+      await result.current.refresh();
+    });
+    expect(result.current.error).toBe(describeError(offline));
+  });
 });
 
 describe("useRun sending an answer again", () => {

@@ -181,10 +181,20 @@ export function useRun<K extends ActivityKind>(
     [act, endActivity, duo.id],
   );
 
-  const refresh = useCallback(
-    () => act((id) => refreshActivity(duo.id, id)),
-    [act, refreshActivity, duo.id],
-  );
+  // A quiet read of the run on screen (a drawing's strokes, say). It never
+  // touches a failed answer's error or its command: that answer still hasn't
+  // gone in until the run shows it (the effect above clears it then). Its own
+  // failure is said only when no failed answer is being shown.
+  const refresh = useCallback(async (): Promise<RunOf<K> | null> => {
+    if (!runId) return null;
+    try {
+      const next = await refreshActivity(duo.id, runId);
+      return matches(next) ? next : null;
+    } catch (failure) {
+      if (!lost) setError(describeError(failure));
+      return null;
+    }
+  }, [runId, refreshActivity, duo.id, matches, lost]);
 
   const restart = useCallback(() => {
     if (onAgain) {

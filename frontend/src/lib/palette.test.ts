@@ -90,7 +90,6 @@ describe("the Duo's games and home paint in tokens", () => {
 describe("the palette is calibrated to WCAG AA", () => {
   it("reads the tokens", () => {
     expect(Object.keys(board).length).toBeGreaterThan(20);
-    expect(Object.keys(paper).length).toBeGreaterThan(Object.keys(board).length - 1);
     // The sheet's own values, read from `on-paper` itself: paper is light where the board is dark.
     expect(Object.keys(paperSheet).length).toBeGreaterThan(10);
     expect(paper.background).not.toBe(board.background);

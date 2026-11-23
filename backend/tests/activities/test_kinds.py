@@ -132,7 +132,7 @@ async def test_each_kind_check_in_the_database_allows_exactly_its_enum(
         ("duo_invitations", "activity"),
     } <= set(KIND_COLUMNS)
     for (table, column), kinds in KIND_COLUMNS.items():
-        assert kinds is not None
+        assert kinds is not None  # narrows `enum_class`'s Optional type for mypy
         checks = (await db_session.scalars(COLUMN_CHECKS, {"table": table, "column": column})).all()
         assert len(checks) == 1, (table, column, checks)
         allowed = {value.replace("''", "'") for value in re.findall(r"'((?:[^']|'')*)'", checks[0])}
