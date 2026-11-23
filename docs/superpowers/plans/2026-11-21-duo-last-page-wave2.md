@@ -1,5 +1,7 @@
 # The Last Page, Wave 2 — Implementation Plan
 
+> **SUPERSEDED (2026-11-23).** Don't build Wave 2 from this file. The single source of truth is the handoff package in [`docs/duo-wave2/`](../../duo-wave2/README.md); start with its `README.md`. This plan was written before Wave 1's final fix passes and the Wave 1 hardening branch, so some of its file references, signatures and decisions are stale. The package keeps its decisions and test values and corrects the rest. It stays here as history.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Ship the five turn games of Wave 2 (Tic-tac-toe, Dots & Boxes, Drop Four, Petals, Rough Sketch) end to end on the real stack, each server-decided, playable live or turn by turn, on the Wave 1 game shell.
