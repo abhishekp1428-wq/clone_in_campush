@@ -168,7 +168,9 @@ export default function Campus() {
     <div className="px-4 pt-[max(1.5rem,calc(env(safe-area-inset-top)+0.75rem))]">
       {/* The subtitle sits under both, not beside the button: at 375px it wraps
           to two lines and the second one ends up tucked under the button. */}
-      <header className="flex items-center justify-between gap-3">
+      {/* At large text "Campus" and New post don't fit one line: the button drops
+          under the title rather than the title breaking mid-word. */}
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h1 className="min-w-0 font-display text-[1.75rem] leading-none">Campus</h1>
         {/* The way in to posting: always in the same place, always a plus. */}
         <button
