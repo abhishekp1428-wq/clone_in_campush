@@ -91,6 +91,10 @@ class Settings(BaseSettings):
         extra="ignore",
         case_sensitive=False,
         frozen=True,
+        # A refusal is printed to the container's log before logging exists:
+        # it names the variable and says why, never what it was set to (a
+        # too-short AUTH_SECRET, a DATABASE_URL with its password).
+        hide_input_in_errors=True,
     )
 
     # --- application -----------------------------------------------------------------
@@ -418,6 +422,10 @@ class Settings(BaseSettings):
                     )
             if self.database_echo:
                 raise ValueError("DATABASE_ECHO must be off outside local development")
+            # At DEBUG, libraries write what they send and receive: botocore an
+            # email's text and temporary AWS credentials, websockets every frame.
+            if self.log_level == "DEBUG":
+                raise ValueError(f"{self.app_env} requires LOG_LEVEL=INFO or quieter, not DEBUG")
             secret = self.auth_secret.get_secret_value().lower()
             if len(secret) < 48 or any(m in secret for m in ("local", "change-me", "test")):
                 raise ValueError(
