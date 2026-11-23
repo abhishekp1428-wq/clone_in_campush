@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { ROOMS } from "@/config/rooms";
 import { useNarrowerThanText } from "@/hooks/useNarrowerThanText";
 import { roomInvite, type RoomInvite } from "@/lib/duo";
@@ -52,8 +52,9 @@ interface HangOutProps {
 /**
  * Hang out: music, a film, and a plan, each drawn as the thing it is. Music and
  * Movie offer to invite them in, unless they're in there already. The drawings
- * are pictures, sized in px with their 92px box: at a phone's 200% text the
- * names under them grow, and the drawings stay out of their way. With that
+ * are pictures, sized in px with their 92px box, and so are the words written
+ * on them: at a phone's 200% text the names under them grow, and the drawings
+ * stay out of their way. With that
  * little room (under 15rem of text as drawn, which Android's text size grows)
  * the three sit two across, so no name splits.
  */
@@ -61,14 +62,22 @@ export function HangOut({ duo, open, plan, partnerName, presence, now, onOpen, o
   const music = roomInvite(duo, "music", presence, now);
   const movie = roomInvite(duo, "movie", presence, now);
   const here = `${partnerName}'s here now`;
-  const { ref, narrow } = useNarrowerThanText<HTMLDivElement>(15);
+  const { ref, narrow, textScale } = useNarrowerThanText<HTMLDivElement>(15);
   const invite = (room: SharedRoom, state: RoomInvite) => (
     <Invite room={room} state={state} partnerName={partnerName} onInvite={onInvite} />
   );
   return (
     <section>
       <SectionHead title="Hang out" />
-      <div ref={ref} data-narrow={narrow || undefined} className="group/hangout mx-4">
+      <div
+        ref={ref}
+        data-narrow={narrow || undefined}
+        className="group/hangout mx-4"
+        // The words written on the drawings are part of the pictures: Android's
+        // text size would grow them out of their 92px boxes ("ADMIT 2" cut off,
+        // "chai / or"), so they're written that much smaller and drawn their size.
+        style={{ "--unzoom": 1 / textScale } as CSSProperties}
+      >
         <div className="grid grid-cols-3 gap-3 group-data-[narrow]/hangout:grid-cols-2">
           <Thing
             title="Music"
@@ -97,8 +106,8 @@ export function HangOut({ duo, open, plan, partnerName, presence, now, onOpen, o
             invite={invite("movie", movie)}
           >
             <span className="stub absolute left-0 top-[14px] flex h-[66px] w-full -rotate-3 flex-col items-center justify-center bg-paper text-ink [--notch-y:50%]">
-              <span className="whitespace-nowrap font-shout text-[19px] leading-none">ADMIT 2</span>
-              <span className="mt-[6px] whitespace-nowrap border-t-[1.5px] border-dashed border-border pt-[3px] text-[12px] font-semibold text-muted-foreground">
+              <span className="whitespace-nowrap font-shout text-[length:calc(19px*var(--unzoom,1))] leading-none">ADMIT 2</span>
+              <span className="mt-[6px] whitespace-nowrap border-t-[1.5px] border-dashed border-border pt-[3px] text-[length:calc(12px*var(--unzoom,1))] font-semibold text-muted-foreground">
                 pick a film
               </span>
             </span>
@@ -115,7 +124,7 @@ export function HangOut({ duo, open, plan, partnerName, presence, now, onOpen, o
               {/* Shrikhand at its 19.2px floor fits from a 320px phone up; on a narrower
                   column (under 84px) "walk?" wouldn't, so the note is written in Anek there. */}
               {open && (
-                <span className="absolute left-[10px] right-[22px] top-[12px] font-display text-[19.2px] leading-[1.05] text-ink [overflow-wrap:normal] @max-[84px]:font-title @max-[84px]:text-[15px]">
+                <span className="absolute left-[10px] right-[22px] top-[12px] font-display text-[length:calc(19.2px*var(--unzoom,1))] leading-[1.05] text-ink [overflow-wrap:normal] @max-[84px]:font-title @max-[84px]:text-[length:calc(15px*var(--unzoom,1))]">
                   chai or a walk?
                 </span>
               )}

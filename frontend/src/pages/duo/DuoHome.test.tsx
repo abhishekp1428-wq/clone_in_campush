@@ -764,6 +764,20 @@ describe("Hang out at a phone's 200% text", () => {
       }
     }
   });
+
+  it("writes the drawings' words smaller by as much as Android's text size grows them, so they're drawn their own size", async () => {
+    // Android's text size grows px text too: "ADMIT 2" was cut off at the top, the note read "chai / or".
+    layOut(379, 32);
+    open({ ...fresh(), roomVisits: { hangout: NOW - 1000 } });
+    await afterLayout();
+    const section = screen.getByRole("heading", { level: 2, name: "Hang out" }).closest("section")!;
+    const grid = section.querySelector<HTMLElement>("[class~='group/hangout']")!;
+    expect(grid.style.getPropertyValue("--unzoom")).toBe("0.5");
+    for (const words of ["ADMIT 2", "pick a film", "chai or a walk?"]) {
+      expect(within(section).getByText(words).className).toMatch(/text-\[length:calc\([\d.]+px\*var\(--unzoom,1\)\)\]/);
+    }
+    document.documentElement.style.fontSize = "";
+  });
 });
 
 describe("the first Duo's welcome", () => {
