@@ -42,4 +42,75 @@ describe("the Lift", () => {
     result.current.ref(laidOut({ x: 105, y: 81, w: 150, h: 150 }));
     expect(result.current.flying()).toBe(false);
   });
+
+  describe("when a late scroll arrives (a busy main thread hears it after the compositor has flown)", () => {
+    const ROW = { x: 20, y: 428, w: 58, h: 58 };
+    const COVER = { x: 131, y: 97, w: 150, h: 150 };
+    /** The row's place, as the transform the cover is drawn with there. */
+    const FROM_ROW = "translate(-111px, 331px) scale(0.38667, 0.38667)";
+
+    let now = 0;
+    beforeEach(() => {
+      now = 1000;
+      vi.spyOn(performance, "now").mockImplementation(() => now);
+    });
+
+    /** A cover drawing in a frame whose box `frame()` says, whose animations the browser hasn't started yet. */
+    function pending(frame: () => { x: number; y: number }) {
+      const parent = document.createElement("div");
+      parent.getBoundingClientRect = () => ({ left: frame().x, top: frame().y, width: 371, height: 196 }) as DOMRect;
+      const el = document.createElement("div");
+      parent.append(el);
+      el.getBoundingClientRect = () => ({ left: COVER.x, top: COVER.y, width: COVER.w, height: COVER.h }) as DOMRect;
+      const animate = vi.fn(
+        (keyframes: Keyframe[]) =>
+          ({ cancel: vi.fn(), startTime: null, onfinish: null, keyframes, finished: Promise.resolve() }) as unknown as Animation,
+      );
+      el.animate = animate;
+      return { el, animate };
+    }
+    const firstFrame = (animate: ReturnType<typeof pending>["animate"], call: number) =>
+      (animate.mock.calls[call]?.[0] as Keyframe[])[0]?.transform;
+
+    it("doesn't fly it again from the row once it has landed, though the start time never came", () => {
+      const { result } = renderHook(() => useLift());
+      const lift = result.current;
+      const { el, animate } = pending(() => ({ x: 20, y: 0 }));
+      lift.capture(laidOut(ROW));
+      lift.ref(el);
+      expect(firstFrame(animate, 0)).toBe(FROM_ROW);
+
+      now += 900; // the 510ms lift is long down, and the scroll from the page change only now dispatched
+      window.dispatchEvent(new Event("scroll"));
+      expect(animate).toHaveBeenCalledTimes(1);
+      expect(lift.flying()).toBe(false);
+    });
+
+    it("ignores a scroll that didn't move it (the page was already at the top)", () => {
+      const { result } = renderHook(() => useLift());
+      const lift = result.current;
+      const { el, animate } = pending(() => ({ x: 20, y: 0 }));
+      lift.capture(laidOut(ROW));
+      lift.ref(el);
+      now += 120;
+      window.dispatchEvent(new Event("scroll"));
+      expect(animate).toHaveBeenCalledTimes(1);
+      expect(lift.flying()).toBe(true);
+    });
+
+    it("carries on from where it has got to, not from the row, when a scroll moves it before the start time is heard", () => {
+      const { result } = renderHook(() => useLift());
+      const lift = result.current;
+      let frameY = 0;
+      const { el, animate } = pending(() => ({ x: 20, y: frameY }));
+      lift.capture(laidOut(ROW));
+      lift.ref(el);
+      now += 200;
+      frameY = -40; // the page moved under it
+      window.dispatchEvent(new Event("scroll"));
+      expect(animate).toHaveBeenCalledTimes(2);
+      expect(firstFrame(animate, 1)).not.toBe(FROM_ROW);
+      expect(lift.flying()).toBe(true);
+    });
+  });
 });

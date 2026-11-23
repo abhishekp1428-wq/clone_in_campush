@@ -90,6 +90,10 @@ interface Flight {
   /** When it's within HOME_PX of the end, in ms. */
   arrival: number;
   home: boolean;
+  /** When animate() was called (performance.now()): its start, until the browser says. */
+  asked: number;
+  /** Where the element's container was then, to tell whether a scroll moved it. */
+  frame: Box | null;
 }
 
 /** How long a spring takes to come to rest, in ms. */
@@ -116,6 +120,8 @@ function fly(el: HTMLElement, from: Box, to: Box, velocity: Box, home: boolean):
   if (typeof el.animate !== "function") return null;
   const rest = boxOf(el);
   if (rest.w <= 0 || rest.h <= 0) return null;
+  // Read with the element's own box, before animate() dirties style.
+  const frame = el.parentElement ? boxOf(el.parentElement) : null;
   const path = minus(to, from);
   const length = Math.max(Math.abs(path.x), Math.abs(path.y), Math.abs(path.w), Math.abs(path.h));
   if (length < REST_PX && !home) return null;
@@ -142,20 +148,27 @@ function fly(el: HTMLElement, from: Box, to: Box, velocity: Box, home: boolean):
       // just ends: its last frame is where it's laid out, so nothing is left.
       fill: home ? "forwards" : "none",
     });
-    return { animation, from, to, progress, duration, arrival, home };
+    return { animation, from, to, progress, duration, arrival, home, asked: performance.now(), frame };
   } catch {
     return null;
   }
 }
 
 /**
- * Where a flight has got to, and how fast it's going there. Timed by the wall
- * clock, not the animation's currentTime, which lags under load while the
- * compositor plays on.
+ * How far into a flight it is, in ms. Timed by the wall clock, not the
+ * animation's currentTime, which lags under load while the compositor plays
+ * on. A busy main thread may not have heard the start time yet (startTime
+ * null) when the compositor has already flown it: then it's timed from the
+ * animate() call, never from 0, which would put it back on the row.
  */
-function sample(flight: Flight): { box: Box; velocity: Box } {
+function elapsed(flight: Flight): number {
   const start = flight.animation.startTime;
-  const t = Math.min(flight.duration, Math.max(0, start === null ? 0 : performance.now() - Number(start)));
+  return Math.max(0, performance.now() - (start === null ? flight.asked : Number(start)));
+}
+
+/** Where a flight has got to, and how fast it's going there. */
+function sample(flight: Flight): { box: Box; velocity: Box } {
+  const t = Math.min(flight.duration, elapsed(flight));
   const path = minus(flight.to, flight.from);
   const p = flight.progress.next(t).value;
   const v = flight.progress.velocity?.(t) ?? 0;
@@ -198,16 +211,22 @@ function createLift(reduced: () => boolean): Lift {
     // Back can go on once it's on the row; the sub-pixel settle needn't hold the page up.
     if (home) arrivalTimer = window.setTimeout(arrive, next.arrival);
     next.animation.onfinish = () => {
-      if (flight !== next) return;
-      flight = null;
-      window.removeEventListener("scroll", retarget, true);
-      if (next.home) {
-        held = next.animation;
-        arrive();
-      } else if (captured === used) {
-        captured = null;
-      }
+      if (flight === next) land(next);
     };
+  }
+
+  /** It's there: going home, it holds on the row; arriving, it's simply in its place. */
+  function land(done: Flight) {
+    flight = null;
+    window.removeEventListener("scroll", retarget, true);
+    if (done.home) {
+      held = done.animation;
+      arrive();
+    } else {
+      // Its last frame is where it's laid out; ending it now leaves nothing behind.
+      done.animation.cancel();
+      if (captured === used) captured = null;
+    }
   }
 
   /*
@@ -217,6 +236,16 @@ function createLift(reduced: () => boolean): Lift {
    */
   function retarget() {
     if (!flight || !el) return;
+    // Landed already (the compositor plays on while the main thread is busy,
+    // and the finish is only heard later): it's done, not flown again.
+    if (elapsed(flight) >= flight.duration) {
+      land(flight);
+      return;
+    }
+    // A scroll that didn't move it (the page was already at the top, or
+    // something else scrolled) changes nothing.
+    const frame = el.parentElement ? boxOf(el.parentElement) : null;
+    if (frame && flight.frame && Math.abs(frame.x - flight.frame.x) + Math.abs(frame.y - flight.frame.y) < REST_PX) return;
     const { box, velocity } = sample(flight);
     const { home, to } = flight;
     flight.animation.cancel();
