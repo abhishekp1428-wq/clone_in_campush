@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import type { CapacitorConfig } from "@capacitor/cli";
 
 /**
@@ -40,7 +39,12 @@ const site = new URL(serverUrl);
  * (src/lib/appVersion.ts).
  */
 function versionCode(): number {
-  const gradle = join(dirname(fileURLToPath(import.meta.url)), "android", "app", "build.gradle");
+  // From the working directory, which is always this file's: the Capacitor CLI
+  // only looks for its config there. Never import.meta.url: the CLI compiles
+  // this file to CommonJS, where import.meta is a syntax error, so Node
+  // (22.12 and newer) retries it as an ES module, which then fails on the
+  // compiled `exports` ("exports is not defined in ES module scope").
+  const gradle = resolve("android", "app", "build.gradle");
   const found = /versionCode\s+(\d+)/.exec(readFileSync(gradle, "utf8"));
   if (!found) throw new Error(`No versionCode in ${gradle}`);
   return Number(found[1]);
