@@ -28,6 +28,8 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // Before super: Capacitor builds the bridge, and loads the site, in there.
+        registerPlugin(MotionSetting.class);
         super.onCreate(savedInstanceState);
         getBridge().setWebViewClient(new PaymentJourney());
         getOnBackPressedDispatcher().addCallback(this, new BackThroughTheApp());

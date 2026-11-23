@@ -17,6 +17,19 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Reduced motion is the media query, or Android's "Remove animations" as the app
+   shell reports it, which the WebView never turns into the media query:
+   src/lib/reducedMotion.ts sets data-reduced-motion="reduce" on <html> for
+   either. Every reduced-motion rule here answers to both. */
+@custom-variant motion-reduce {
+  @media (prefers-reduced-motion: reduce) {
+    @slot;
+  }
+  &:where([data-reduced-motion="reduce"] *) {
+    @slot;
+  }
+}
+
 /* `inline`: utilities read the app's own variables (hsl(var(--muted-foreground)))
    instead of a theme variable resolved once at :root. That is what lets
    .on-paper, .field-paper and [class~="bg-paper"] re-colour everything inside
@@ -729,7 +742,7 @@
 }
 @supports (animation-timeline: view(inline)) {
   @media (max-width: 1023px) and (prefers-reduced-motion: no-preference) {
-    .poster-sway { animation: poster-sway linear both; animation-timeline: view(inline); }
+    :root:not([data-reduced-motion="reduce"]) .poster-sway { animation: poster-sway linear both; animation-timeline: view(inline); }
   }
 }
 
@@ -805,3 +818,6 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
+:root[data-reduced-motion="reduce"] *,
+:root[data-reduced-motion="reduce"] *::before,
+:root[data-reduced-motion="reduce"] *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
