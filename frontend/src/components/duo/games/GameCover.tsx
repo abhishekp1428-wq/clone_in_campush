@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLift } from "@/components/motion/LiftFrom";
 import { ACTIVITIES } from "@/config/activities";
+import { useAppBack } from "@/hooks/useAppBack";
 import { herePresence, invitedToGame } from "@/lib/duo";
 import { PLAYS } from "@/lib/games/catalogue";
 import { lastResultLine, playedLine } from "@/lib/games/results";
@@ -239,6 +240,17 @@ export function GameCover({
         }, COVER.backGraceMs);
       });
   };
+
+  // Android's Back goes the way the × does: the words fade, then the drawing
+  // flies home, then back. Without a lift to reverse (or under reduced
+  // motion), it's ordinary history Back. On its way out already, a second
+  // Back waits for the first rather than stepping back twice.
+  useAppBack(() => {
+    if (leaving.current) return true;
+    if (!lifted.current || reduce) return false;
+    close();
+    return true;
+  });
 
   const seat = seatOf(presence, partner.name, kind);
   // Any of yours to this game still waiting, not just the newest you sent (that may be to a room).

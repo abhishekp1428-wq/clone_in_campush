@@ -26,6 +26,10 @@ import java.net.URISyntaxException;
  */
 public class MainActivity extends BridgeActivity {
 
+    /** Asks the page about Back; true when it took it (something called preventDefault()). */
+    private static final String ASK_PAGE =
+        "!window.dispatchEvent(new Event('campuscrush:back', { cancelable: true }))";
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         // Before super: Capacitor builds the bridge, and loads the site, in there.
@@ -41,6 +45,12 @@ public class MainActivity extends BridgeActivity {
      * it to the activity, which closes the app from whatever screen it's on.
      * On the first screen there is nothing to go back to, so Android closes
      * the app as it would any other.
+     *
+     * The page is asked first, with a cancelable `campuscrush:back` event: a
+     * screen that leaves with its own motion (a game's cover sending its
+     * drawing home to its row, as its × does) takes it and steps back itself
+     * when that's done. Nothing on the page takes it, or there's no page
+     * (the offline shell), and it's history as before.
      */
     private class BackThroughTheApp extends OnBackPressedCallback {
 
@@ -51,6 +61,14 @@ public class MainActivity extends BridgeActivity {
         @Override
         public void handleOnBackPressed() {
             WebView web = getBridge().getWebView();
+            web.evaluateJavascript(ASK_PAGE, (handled) -> {
+                if (!"true".equals(handled)) {
+                    goBack(web);
+                }
+            });
+        }
+
+        private void goBack(WebView web) {
             if (web.canGoBack()) {
                 web.goBack();
                 return;
