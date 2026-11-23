@@ -42,7 +42,7 @@ export default function Profile() {
   const currentPlan = planFor(plan);
 
   return (
-    <div className="px-4 pt-[max(1.5rem,env(safe-area-inset-top))]">
+    <div className="px-4 pt-[max(1.5rem,calc(env(safe-area-inset-top)+0.75rem))]">
       <div className="flex items-center justify-between">
         <h1 className="font-display text-2xl">Profile</h1>
         <button

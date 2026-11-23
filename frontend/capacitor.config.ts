@@ -83,6 +83,10 @@ const config: CapacitorConfig = {
       // inset by Android itself on older ones where env() reads 0.
       insetsHandling: "native",
       initialViewportFitValueHint: "cover",
+      // The app is always on the dark board, whatever the phone's own theme:
+      // light clock and icons. The default follows the phone's theme, which
+      // put dark icons on the dark board.
+      style: "DARK",
     },
   },
 };

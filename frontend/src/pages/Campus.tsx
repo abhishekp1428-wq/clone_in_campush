@@ -165,7 +165,7 @@ export default function Campus() {
   );
 
   return (
-    <div className="px-4 pt-[max(1.5rem,env(safe-area-inset-top))]">
+    <div className="px-4 pt-[max(1.5rem,calc(env(safe-area-inset-top)+0.75rem))]">
       {/* The subtitle sits under both, not beside the button: at 375px it wraps
           to two lines and the second one ends up tucked under the button. */}
       <header className="flex items-center justify-between gap-3">
