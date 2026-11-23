@@ -142,12 +142,13 @@ function stub() {
       }),
     [`GET /v1/duos/${DUO}`]: () => jsonResponse(200, snapshot(played)),
     [`POST /v1/duos/${DUO}/activity-runs/${RUN}/answers`]: () => jsonResponse(201, answered),
+    [`GET /v1/duos/${DUO}/activity-runs/${RUN}`]: () => jsonResponse(200, answered),
   });
 }
 
 /** The Games row for Stone Paper Scissors, and a throw sent the way the game sends it. */
 function GamesScreen() {
-  const { duos, answerActivity, syncDuo } = useApp();
+  const { duos, answerActivity, refreshActivity, syncDuo } = useApp();
   const duo = duos.find((candidate) => candidate.id === DUO);
   if (!duo) return <p>No Duo yet</p>;
   return (
@@ -160,6 +161,9 @@ function GamesScreen() {
         }}
       >
         Throw
+      </button>
+      <button type="button" onClick={() => void refreshActivity(DUO, RUN).catch(() => undefined)}>
+        Read the game again
       </button>
       <button type="button" onClick={() => void syncDuo(DUO)}>
         Open the Duo
@@ -219,6 +223,20 @@ describe("the games summary after a game finishes", () => {
     expect(snapshotReads(fetchMock)).toBe(1);
   });
 
+  it("reads one game again without starting one, and takes its finish like any other copy", async () => {
+    const fetchMock = await openGames();
+    played = 1;
+    fireEvent.click(screen.getByRole("button", { name: "Read the game again" }));
+    expect(await screen.findByText(/^Played once/)).toBeInTheDocument();
+    const calls = fetchMock.mock.calls.map(
+      ([url, init]) => `${init?.method ?? "GET"} ${new URL(String(url), "http://localhost").pathname}`,
+    );
+    expect(calls.filter((call) => call.includes("/activity-runs"))).toEqual([
+      `GET /v1/duos/${DUO}/activity-runs/${RUN}`,
+    ]);
+    expect(snapshotReads(fetchMock)).toBe(1);
+  });
+
   it("reads it when the finish arrives live first, and not again for the response", async () => {
     const fetchMock = await openGames();
     played = 1;
@@ -246,7 +264,7 @@ describe("the games summary after a game finishes", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const fetchMock = await openGames();
     expect(() =>
-      act(() => live.send(event("activity:completed", { ...won(), id: "run-new", kind: "tic_tac_toe" }))),
+      act(() => live.send(event("activity:completed", { ...won(), id: "run-new", kind: "not_a_real_game" }))),
     ).not.toThrow();
     expect(screen.getByText(ACTIVITIES.stone_paper_scissors.tagline)).toBeInTheDocument();
     expect(snapshotReads(fetchMock)).toBe(0);

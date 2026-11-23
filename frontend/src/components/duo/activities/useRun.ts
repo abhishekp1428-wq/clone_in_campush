@@ -29,6 +29,8 @@ export interface RunHandle<K extends ActivityKind> {
   act(call: (runId: string) => Promise<DuoActivityRun>): Promise<RunOf<K> | null>;
   /** Ends the game early (it won't count). Gives back the ended run, or null if it couldn't. */
   end(): Promise<RunOf<K> | null>;
+  /** Reads this run again from the server; starts nothing. Gives back the run, or null if it couldn't. */
+  refresh(): Promise<RunOf<K> | null>;
   /** Starts again: after a finished run, the next one (new questions); after an error, a retry. */
   restart(): void;
   /** The screen starts the run itself (`start: false`): starts or resumes it now. */
@@ -53,7 +55,7 @@ export function useRun<K extends ActivityKind>(
   kind: K,
   { start = true, unseen }: { start?: boolean; unseen?: UnseenFinish } = {},
 ): RunHandle<K> {
-  const { startActivity, answerActivity, endActivity } = useApp();
+  const { startActivity, answerActivity, endActivity, refreshActivity } = useApp();
   const showing = unseen?.runId ?? null;
   const onAgain = unseen?.onAgain;
   const [runId, setRunId] = useState<string | null>(showing);
@@ -149,9 +151,11 @@ export function useRun<K extends ActivityKind>(
         try {
           return await answerActivity(duo.id, id, roundKey, value, commandId);
         } catch (failure) {
-          // It was sealed already (a retry whose first try got through): show the run.
+          // It was sealed already (a retry whose first try got through): show this
+          // run as it stands. Never start one: if that answer finished the game,
+          // a start would open the next.
           if (isApiError(failure) && failure.code === "already_answered") {
-            return startActivity(duo.id, kind);
+            return refreshActivity(duo.id, id);
           }
           throw failure;
         }
@@ -163,7 +167,7 @@ export function useRun<K extends ActivityKind>(
       pending.current = null;
       return matches(next) ? next : null;
     },
-    [runId, send, matches, answerActivity, startActivity, duo.id, kind],
+    [runId, send, matches, answerActivity, refreshActivity, duo.id],
   );
 
   const act = useCallback(
@@ -177,6 +181,21 @@ export function useRun<K extends ActivityKind>(
     [act, endActivity, duo.id],
   );
 
+  // A quiet read of the run on screen (a drawing's strokes, say). It never
+  // touches a failed answer's error or its command: that answer still hasn't
+  // gone in until the run shows it (the effect above clears it then). Its own
+  // failure is said only when no failed answer is being shown.
+  const refresh = useCallback(async (): Promise<RunOf<K> | null> => {
+    if (!runId) return null;
+    try {
+      const next = await refreshActivity(duo.id, runId);
+      return matches(next) ? next : null;
+    } catch (failure) {
+      if (!lost) setError(describeError(failure));
+      return null;
+    }
+  }, [runId, refreshActivity, duo.id, matches, lost]);
+
   const restart = useCallback(() => {
     if (onAgain) {
       onAgain();
@@ -189,5 +208,5 @@ export function useRun<K extends ActivityKind>(
     setAttempt((count) => count + 1);
   }, [onAgain]);
 
-  return { run, error, limit, busy, answer, act, end, restart, begin };
+  return { run, error, limit, busy, answer, act, end, refresh, restart, begin };
 }

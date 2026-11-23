@@ -151,7 +151,8 @@ async def send(
     db: AsyncSession, viewer: uuid.UUID, duo_id: uuid.UUID, body: InvitationCreate
 ) -> tuple[InvitationOut, bool]:
     """The invitation (True: sent now; False: the one already pending)."""
-    if body.activity is not None and ACTIVITY_ROOM[body.activity] is not body.room:
+    # An activity in no room (left out of the map) is in the wrong room too.
+    if body.activity is not None and ACTIVITY_ROOM.get(body.activity) is not body.room:
         raise unprocessable(
             "invitation_invalid", "That activity is in another room.", {"activity": "wrong_room"}
         )

@@ -2,7 +2,7 @@ import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-li
 import type * as FramerMotion from "framer-motion";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { UNKNOWN_PRESENCE } from "@/lib/duo";
-import { ApiError } from "@/services/api";
+import { ApiError, describeError } from "@/services/api";
 import { newDuo } from "@/state/duo/model";
 import type { Duo, DuoActivityRun, NameGameRun, NeverHaveIEverRun, ProfileId, StonePaperScissorsRun } from "@/types";
 import { answered } from "./answered";
@@ -38,6 +38,7 @@ const app = {
   startActivity: vi.fn(async (): Promise<DuoActivityRun> => run),
   answerActivity: vi.fn(),
   endActivity: vi.fn(async () => ended),
+  refreshActivity: vi.fn(async (): Promise<DuoActivityRun> => run),
   setStarter: vi.fn(),
 };
 vi.mock("@/state/useApp", () => ({ useApp: () => app }));
@@ -47,6 +48,7 @@ const duo: Duo = { ...newDuo("duo-1", "p" as ProfileId, 1), runs: [run] };
 beforeEach(() => {
   vi.clearAllMocks();
   app.startActivity.mockResolvedValue(run);
+  app.refreshActivity.mockResolvedValue(run);
 });
 
 describe("useRun end", () => {
@@ -269,6 +271,118 @@ describe("useRun after a lost answer", () => {
     });
     expect(app.answerActivity.mock.calls[1]?.[4]).not.toBe(firstCommand);
   });
+
+  it("Stone Paper Scissors: a lost last throw, then 'already answered' on the retry, shows that game's finish and starts no new one", async () => {
+    const mine = { mine: "paper", theirs: "stone", winner: "me" } as const;
+    const before = sps({ version: 4, rounds: [mine, mine], score: { mine: 2, theirs: 0 }, partnerThrew: true });
+    const finished = sps({
+      version: 5,
+      status: "completed",
+      updatedAt: 5,
+      completedAt: 5,
+      rounds: [mine, mine, mine],
+      score: { mine: 3, theirs: 0 },
+      winner: "me",
+    });
+    // The app's copy of the Duo: every run the server handed back, the latest copy of each.
+    const held = new Map<string, DuoActivityRun>();
+    const hold = (one: DuoActivityRun) => {
+      held.set(one.id, one);
+      return one;
+    };
+    // Opening resumes the game; a start once its last throw is in would open a new one.
+    app.startActivity
+      .mockImplementationOnce(async () => hold(before))
+      .mockImplementation(async () => hold(sps({ id: "sps-2" })));
+    app.answerActivity
+      .mockRejectedValueOnce(new ApiError({ kind: "network", status: 0, code: "network_error", title: "Offline" }))
+      .mockRejectedValueOnce(
+        new ApiError({ kind: "http", status: 409, code: "already_answered", title: "Already answered" }),
+      );
+    app.refreshActivity.mockImplementation(async () => hold(finished));
+
+    const view = render(<StonePaperScissors {...screenProps(withRun(before))} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Next round" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Paper" }));
+    fireEvent.click(screen.getByRole("button", { name: "Lock in" }));
+    // The throw reached the server; its response never came back.
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+
+    // Sent again: the server had it already, and it was the game's last throw.
+    fireEvent.click(screen.getByRole("button", { name: "Lock in" }));
+    await act(async () => {
+      await new Promise((settle) => setTimeout(settle, 0));
+    });
+    view.rerender(<StonePaperScissors {...screenProps({ ...withRun(before), runs: [...held.values()] })} />);
+
+    expect(await screen.findByRole("heading", { name: "You take it." })).toBeInTheDocument();
+    expect(app.refreshActivity).toHaveBeenCalledExactlyOnceWith("duo-1", "sps-1");
+    expect(app.startActivity).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("useRun refresh", () => {
+  it("fetches the run on screen again, through the app", async () => {
+    const newer: NeverHaveIEverRun = { ...run, version: 2, partnerAnswered: ["a"] };
+    app.refreshActivity.mockResolvedValueOnce(newer);
+    const { result } = renderHook(() => useRun(duo, "never_have_i_ever"));
+    await waitFor(() => expect(result.current.run?.id).toBe("run-1"));
+    let got: unknown = null;
+    await act(async () => {
+      got = await result.current.refresh();
+    });
+    expect(app.refreshActivity).toHaveBeenCalledExactlyOnceWith("duo-1", "run-1");
+    expect(got).toBe(newer);
+    expect(result.current.error).toBeNull();
+  });
+
+  it("says why when the fetch fails, and gives back null", async () => {
+    const offline = new ApiError({ kind: "network", status: 0, code: "network_error", title: "Offline" });
+    app.refreshActivity.mockRejectedValueOnce(offline);
+    const { result } = renderHook(() => useRun(duo, "never_have_i_ever"));
+    await waitFor(() => expect(result.current.run?.id).toBe("run-1"));
+    let got: unknown = "x";
+    await act(async () => {
+      got = await result.current.refresh();
+    });
+    expect(got).toBeNull();
+    expect(result.current.error).toBe(describeError(offline));
+    expect(result.current.busy).toBe(false);
+    expect(result.current.run?.id).toBe("run-1");
+  });
+
+  it("never clears a failed answer's error: that answer still hasn't gone in", async () => {
+    const offline = new ApiError({ kind: "network", status: 0, code: "network_error", title: "Offline" });
+    app.answerActivity.mockRejectedValueOnce(offline);
+    const { result } = renderHook(() => useRun(duo, "never_have_i_ever"));
+    await waitFor(() => expect(result.current.run?.id).toBe("run-1"));
+    await act(async () => {
+      await result.current.answer("a", { type: "have", have: true });
+    });
+    expect(result.current.error).toBe(describeError(offline));
+    // A quiet read of the run (a drawing's strokes, say) that doesn't show the answer in.
+    await act(async () => {
+      await result.current.refresh();
+    });
+    expect(app.refreshActivity).toHaveBeenCalledOnce();
+    expect(result.current.error).toBe(describeError(offline));
+  });
+
+  it("keeps a failed answer's error even when the refresh fails too", async () => {
+    const offline = new ApiError({ kind: "network", status: 0, code: "network_error", title: "Offline" });
+    app.answerActivity.mockRejectedValueOnce(offline);
+    app.refreshActivity.mockRejectedValueOnce(new ApiError({ kind: "http", status: 500, code: "internal", title: "Oops" }));
+    const { result } = renderHook(() => useRun(duo, "never_have_i_ever"));
+    await waitFor(() => expect(result.current.run?.id).toBe("run-1"));
+    await act(async () => {
+      await result.current.answer("a", { type: "have", have: true });
+    });
+    await act(async () => {
+      await result.current.refresh();
+    });
+    expect(result.current.error).toBe(describeError(offline));
+  });
 });
 
 describe("useRun sending an answer again", () => {
@@ -328,18 +442,20 @@ describe("useRun sending an answer again", () => {
     expect(commandOf(1)).not.toBe(commandOf(0));
   });
 
-  it("shows the run when the server says it was sealed already (a retry whose first try got through)", async () => {
+  it("fetches that run when the server says it was sealed already (a retry whose first try got through)", async () => {
     const { result } = await hook();
     const sealed = sps({ version: 2, sealed: "paper" });
     app.answerActivity.mockRejectedValueOnce(
       new ApiError({ kind: "http", status: 409, code: "already_answered", title: "Already answered" }),
     );
-    app.startActivity.mockResolvedValueOnce(sealed);
+    app.refreshActivity.mockResolvedValueOnce(sealed);
     let got: unknown = null;
     await act(async () => {
       got = await result.current.answer("r1", { type: "throw", throw: "paper" });
     });
-    expect(app.startActivity).toHaveBeenLastCalledWith("duo-1", "stone_paper_scissors");
+    expect(app.refreshActivity).toHaveBeenCalledExactlyOnceWith("duo-1", "sps-1");
+    // Only the opening started anything.
+    expect(app.startActivity).toHaveBeenCalledOnce();
     expect(got).toBe(sealed);
     expect(result.current.error).toBeNull();
   });

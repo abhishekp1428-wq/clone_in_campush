@@ -3,12 +3,15 @@ lands in the games room."""
 
 from __future__ import annotations
 
+import re
 import uuid
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import Enum, select, text
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db.base import Base
 from app.db.enums import ActivityKind, MomentKind
 from app.db.models import ActivityRun, DuoMoment
 from tests.auth.conftest import AuthHarness
@@ -99,3 +102,54 @@ async def test_the_database_refuses_a_kind_it_does_not_know(auth: AuthHarness) -
         with pytest.raises(IntegrityError, match=constraint):
             await auth.db.execute(text(statement), {"id": row_id})
         await auth.db.rollback()
+
+
+# Every column that stores an activity or moment kind (a ``str_enum``), found in the models.
+KIND_COLUMNS = {
+    (table.fullname, column.name): column.type.enum_class
+    for table in Base.metadata.tables.values()
+    for column in table.columns
+    if isinstance(column.type, Enum) and column.type.enum_class in (ActivityKind, MomentKind)
+}
+
+# The one-column CHECKs on a column, as the database has them now.
+COLUMN_CHECKS = text(
+    "SELECT pg_get_constraintdef(c.oid) FROM pg_constraint c"
+    " JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]"
+    " WHERE c.contype = 'c' AND cardinality(c.conkey) = 1"
+    " AND c.conrelid = to_regclass(:table) AND a.attname = :column"
+)
+
+
+async def test_each_kind_check_in_the_database_allows_exactly_its_enum(
+    db_session: AsyncSession,
+) -> None:
+    # ``alembic check`` compares types and defaults, never what a CHECK allows, so a
+    # migration that leaves a kind out (or keeps one the enum dropped) is caught here.
+    assert {
+        ("activity_runs", "kind"),
+        ("duo_moments", "kind"),
+        ("duo_invitations", "activity"),
+    } <= set(KIND_COLUMNS)
+    for (table, column), kinds in KIND_COLUMNS.items():
+        assert kinds is not None  # narrows `enum_class`'s Optional type for mypy
+        checks = (await db_session.scalars(COLUMN_CHECKS, {"table": table, "column": column})).all()
+        assert len(checks) == 1, (table, column, checks)
+        allowed = {value.replace("''", "'") for value in re.findall(r"'((?:[^']|'')*)'", checks[0])}
+        expected = {kind.value for kind in kinds}
+        assert (expected - allowed, allowed - expected) == (set(), set()), f"{table}.{column}"
+
+
+@pytest.mark.parametrize("value", [kind.value for kind in ActivityKind])
+async def test_a_run_of_every_kind_can_be_stored(auth: AuthHarness, value: str) -> None:
+    pair = await matched_pair(auth)
+    match_id = uuid.UUID(pair.duo_id)
+    auth.db.add(
+        ActivityRun(
+            match_id=match_id, kind=ActivityKind(value), started_by_id=pair.a.student.user_id
+        )
+    )
+    await auth.db.commit()
+    auth.db.expire_all()
+    stored = await auth.db.scalar(select(ActivityRun.kind).where(ActivityRun.match_id == match_id))
+    assert stored is ActivityKind(value)

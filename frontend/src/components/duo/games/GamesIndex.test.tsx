@@ -126,8 +126,9 @@ describe("the Games screen", () => {
     open(fresh());
     const know = screen.getByRole("list", { name: "Get to know each other" });
     expect(within(know).getAllByRole("listitem")).toHaveLength(7);
-    // The count reads "7"; a screen reader hears "7 games".
-    expect(screen.getByText("7")).toHaveTextContent("7 games");
+    // The count reads "7"; a screen reader hears "7 games". Its own group's, whatever another counts.
+    const section = screen.getByRole("region", { name: "Get to know each other" });
+    expect(within(section).getByText("7")).toHaveTextContent("7 games");
   });
 
   it("names a game never played as new, with what it is", () => {

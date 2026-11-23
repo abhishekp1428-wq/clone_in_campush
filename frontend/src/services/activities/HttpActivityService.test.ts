@@ -268,7 +268,7 @@ describe("HttpActivityService", () => {
   });
 
   describe("a run of a kind this build doesn't know (a newer server)", () => {
-    const unknown = { ...base, kind: "tic_tac_toe", board: [] };
+    const unknown = { ...base, kind: "not_a_real_game", board: [] };
     let warn: ReturnType<typeof vi.spyOn>;
     beforeEach(() => {
       warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
@@ -291,12 +291,12 @@ describe("HttpActivityService", () => {
       expect((await service.list(DUO)).map((run) => run.id)).toEqual(["run-a", "run-c"]);
       expect((await service.list(DUO)).map((run) => run.id)).toEqual(["run-a", "run-c"]);
       expect(warn).toHaveBeenCalledOnce();
-      expect(String(warn.mock.calls[0]?.[0])).toContain("tic_tac_toe");
+      expect(String(warn.mock.calls[0]?.[0])).toContain("not_a_real_game");
     });
 
     it("is an error when it's the one run asked for", async () => {
       stubApi({ [`GET /v1/duos/${DUO}/activity-runs/${RUN}`]: () => jsonResponse(200, unknown) });
-      await expect(new HttpActivityService().get(DUO, RUN)).rejects.toThrow(/tic_tac_toe/);
+      await expect(new HttpActivityService().get(DUO, RUN)).rejects.toThrow(/not_a_real_game/);
     });
   });
 
