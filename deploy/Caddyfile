@@ -207,9 +207,17 @@ Policy: https://campuscrush.cc/terms
 		}
 	}
 
+	# One JSON line per request. Caddy already writes Cookie and Authorization
+	# as REDACTED. Query strings are cut from the URL and from the Referer: they
+	# can say what a student is looking for (Discover's filters, who they want
+	# to see) next to their address, and a query is where a token would go.
 	log {
 		output stdout
-		format json
+		format filter {
+			wrap json
+			request>uri regexp `\?.*` "?[REDACTED]"
+			request>headers>Referer regexp `\?.*` "?[REDACTED]"
+		}
 	}
 }
 
