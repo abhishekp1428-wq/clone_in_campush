@@ -1,6 +1,7 @@
 """Every ORM model, imported here so Alembic sees the complete schema.
 
-Tables are grouped by the module that owns them (docs/production/phase-02/SCHEMA.md).
+Tables are grouped by the module that owns them
+(docs/03-engineering/build-phases/phase-02/SCHEMA.md).
 """
 
 from app.db.models.activities import ActivityAnswer, ActivityRun, DuoMoment

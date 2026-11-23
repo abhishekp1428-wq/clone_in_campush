@@ -11,7 +11,7 @@
 #   15 3 * * * /opt/campus-crush/deploy/backup.sh >> /var/log/campus-crush-backup.log 2>&1
 #
 # Restore (this is the part worth rehearsing BEFORE you need it — see
-# docs/production/DEPLOY_ORACLE.md step 13):
+# docs/04-operations/DEPLOY_ORACLE.md step 13):
 #
 #   cd /opt/campus-crush/deploy
 #   docker compose -f docker-compose.prod.yml stop api

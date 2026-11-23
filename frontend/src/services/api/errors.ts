@@ -1,4 +1,4 @@
-// The frontend side of the API error contract (see docs/production/phase-01/ERROR_CONTRACT.md).
+// The frontend side of the API error contract (see docs/03-engineering/build-phases/phase-01/ERROR_CONTRACT.md).
 // Every failed call becomes an ApiError, whatever went wrong: an HTTP problem
 // response, the network, a timeout, or the caller cancelling.
 

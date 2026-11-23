@@ -10,7 +10,7 @@ quota, plans, matches, the Duo's conversation, activities and rooms and the
 Campus feed; the app shows what the server says. Duo
 music and films are a fictional demo catalogue made on the device.
 Nothing may act or answer for the other person in a Duo. Read [ARCHITECTURE.md](./ARCHITECTURE.md)
-before making structural changes, `../docs/production/` for the backend,
+before making structural changes, `../docs/03-engineering/build-phases/` for the backend,
 [PRODUCT.md](./PRODUCT.md) for what it is and who it's for, and
 [DESIGN.md](./DESIGN.md) before any visual change.
 

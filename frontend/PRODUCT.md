@@ -60,7 +60,7 @@ The product rules in `AGENTS.md` bind every surface: no compatibility scores, st
 
 ## Evidence on Hand
 
-- Real content to draw on: `src/data/duoActivities.json` (questions and starters), `config/rooms.ts`, `config/plans.ts`, `config/onboarding.ts`, `docs/campus-feed/README.md`.
+- Real content to draw on: `src/data/duoActivities.json` (questions and starters), `config/rooms.ts`, `config/plans.ts`, `config/onboarding.ts`, `docs/02-product-and-design/campus-feed/README.md`.
 - **Never fabricate:** users, student counts, partner colleges, testimonials, press, ratings, success stories, compatibility claims, AI-matching claims.
 - **Sample people (user brief, 2026-11-07):** fictional people, profiles and conversations may be used on the landing page to show how the product works. They must always be labelled as samples and never appear as testimonials or real users. They never appear inside the app, which shows only real students.
 

@@ -23,7 +23,7 @@ const serverUrl = process.env.CAP_SERVER_URL;
 if (!serverUrl) {
   throw new Error(
     "Set CAP_SERVER_URL to the site the app opens, e.g. https://campuscrush.cc " +
-      "(see docs/production/DEPLOY_ORACLE.md, 'The Android app').",
+      "(see docs/04-operations/DEPLOY_ORACLE.md, 'The Android app').",
   );
 }
 const site = new URL(serverUrl);

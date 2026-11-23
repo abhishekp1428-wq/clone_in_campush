@@ -1,7 +1,7 @@
 # Architecture
 
 Campus Crush is a **mobile-only** React + TypeScript app on top of the FastAPI
-backend in `../backend` (documented in `../docs/production/`). The server owns
+backend in `../backend` (documented in `../docs/03-engineering/build-phases/`). The server owns
 accounts, sessions, college and human verification, the profile and onboarding,
 photos, Discover, likes, the like quota, plans, matches, and the Duo's
 conversation, activities and rooms (invitations, the music queue, reactions,
@@ -413,7 +413,7 @@ presence from the server into `duo:joined` / `duo:left`.
 
 **The live connection** (`services/realtime/RealtimeClient.ts`, one WebSocket to
 `/v1/realtime` per signed-in, verified student; protocol in
-`docs/production/phase-12/EVENTS.md`): it reconnects with backoff, pings every
+`docs/03-engineering/build-phases/phase-12/EVENTS.md`): it reconnects with backoff, pings every
 25 s, reports visibility, and re-joins the open Duo and room after every
 reconnect. `AppProvider` keeps each Duo's presence from `presence:update`
 (`presenceOf`; "Reconnecting…" while the socket is down), re-reads the matches

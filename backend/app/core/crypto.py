@@ -12,7 +12,7 @@ associated data binds every value to its purpose and owner
 student doesn't decrypt.
 
 Rotation: put a new pair first and keep the old one until everything written
-with it has been rewritten (``docs/production/phase-07/SECURITY.md``).
+with it has been rewritten (``docs/03-engineering/build-phases/phase-07/SECURITY.md``).
 """
 
 from __future__ import annotations
