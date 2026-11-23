@@ -54,7 +54,7 @@ Tests: `backend/tests/payments/` (53 tests).
 | Who likes you | On Free the server sends the newest liker only; the rest are a count, not hidden data the app could reveal |
 | Notifications | Never name who liked you or who joined |
 | Confessions | Anonymous |
-| Logs | No emails, message text, card details or secrets |
+| Logs | No emails, message text, answers, sign-in codes, card details or secrets, and no exception messages on a server: see "Logging and error reporting" below |
 | Honest wording | The privacy notice no longer says only two people can read a Duo: it states plainly that Campus Crush holds the keys, that a moderator can open a reported message, and that every such look is logged *(corrected 13 Nov 2026)* |
 | Deleting an account | Settings → Delete account (type DELETE). Photos leave storage first (if that fails, nothing is deleted); then the account and everything in it, and every session on every device. Payment records stay without the person (accounting law). The email can't re-join for 30 days (only a keyed one-way scramble is kept), so delete-and-rejoin can't farm Free swaps or invite bonuses *(new today)* |
 | Legal pages | Privacy, Terms of use, Cancellation and refunds, Contact (with the Grievance Officer), public on the website and in the app *(new today)* |
@@ -74,6 +74,56 @@ Tests: `backend/tests/payments/` (53 tests).
 | Updates | Ubuntu installs security updates automatically |
 | Dependencies | 0 known vulnerabilities in the app's packages; the server's were patched today (Pillow, pyasn1, certifi, dnspython) |
 | Backups | Every night at 08:45 India time, checked for completeness |
+
+## Logging and error reporting
+
+One policy covers every log line, enforced in `backend/app/core/logging.py` rather than at each call. Every line passes through that processor chain: the API's, the worker's, the CLI's, Uvicorn's and every library's. *(Added 24 Nov 2026.)*
+
+**Never logged, in any environment:** passwords, tokens, cookies, sign-in codes, signatures, API and storage keys, session ids, `Authorization` headers, red flags and birth dates. Any key containing one of those words, or a key named `code`, becomes `[REDACTED]` at any depth. Bearer tokens, AWS signature and credential parameters, and AWS key ids are also masked inside free text.
+
+**Never logged outside `APP_ENV=local`:** personal data and content. That means email addresses (also inside free text), names, phone numbers, message text, answers and choices, email subjects and recipients, URLs, object keys, IP addresses, user agents, headers and payloads. Locally this is the developer's own test data, and the outbox's `email_written` line shows the sign-in code on purpose.
+
+**Exceptions** are logged as `error_type` plus an `exception` traceback. The traceback names each frame (`app/modules/x.py:120 in send`) and each exception type in the chain. It never includes the message, the source line or local variables, because a message can quote anything, from a chat message to PostgreSQL's `Key (email)=(…)`. Only `APP_ENV=local` sees the standard traceback with messages, and even there no locals are shown. Every other environment gets the strict form, including `test`, `development` and a misspelt name.
+
+**Also enforced:**
+- Strings are cut at 1,000 characters.
+- An object the policy doesn't know is logged as `<TypeName>`, never by its `repr`.
+- Access lines record the route (`/v1/duos/{duo_id}`), with no ids and no query string.
+- Uvicorn's WebSocket lines lose the client address and the query string.
+- botocore, urllib3, websockets, httpx and the like never log below INFO.
+- On a server, Uvicorn's own DEBUG and TRACE output (WebSocket frames, request headers) is off.
+- Caddy's access log drops the query string from the URL and from the Referer. It already masks `Cookie` and `Authorization`.
+
+**Error responses:** a 500 is always `{type, title, status, code: "internal_error", requestId}`, and the same `requestId` is on the log line. A 422 keeps its `validation_failed` shape and its `fields`. A field's message is pydantic's own only when it is built from the schema (a length, a pattern, the allowed values). Anything that could repeat what was sent becomes `Invalid value.`.
+
+**A server refuses to start** in staging or production with `LOG_LEVEL=DEBUG`, `EMAIL_TRANSPORT=outbox` or `DATABASE_ECHO=true`. A refused setting is reported by its name, never its value.
+
+**Logging safely in new code:**
+
+```python
+log = get_logger(__name__)
+
+log.info("message_sent", duo_id=str(duo.id), message_id=str(message.id))  # ids, counts, states
+log.warning("storage_failed", operation="put", error=exc)  # pass the exception: its type is logged
+try:
+    ...
+except Exception:
+    log.exception("job_failed", job=job.name)  # type and frames, never the message
+```
+
+Log ids, counts, states and stable error codes. Never log what a student wrote, read or chose. Pass `error=exc` instead of `str(exc)`, and never put data into the event name with an f-string.
+
+**Tests:** `backend/tests/security/` covers:
+- the redaction processor;
+- exception rendering in each environment;
+- library and Uvicorn lines;
+- 500 and 422 bodies;
+- the access-line route;
+- each background loop's failures: housekeeping, the outbox, the media worker and a single media job, realtime delivery and the realtime listener;
+- the config refusals;
+- one end-to-end test that signs in with a code, sends a chat message and seals an answer at DEBUG, then searches the whole log for each of them.
+
+Older guards: `tests/foundation/test_logging.py` and `tests/activities/test_sealed.py`.
 
 ## Still open: decisions and manual steps
 
