@@ -1,5 +1,6 @@
 import { ArrowRight } from "lucide-react";
-import { Fragment } from "react";
+import { Fragment, useCallback, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { CAMPUS_RHYTHMS, HANGOUTS, INTENTS, ONBOARDING_INTERESTS, ONBOARDING_VIBES } from "@/config/onboarding";
 import { Photo } from "@/components/ui/Photo";
 import { andYouSince, herePresence } from "@/lib/duo";
@@ -20,6 +21,58 @@ import {
  * (same classes) to land its photos on the passport photos, so they're shared.
  */
 export const MAST_NAME = "text-balance font-display leading-[0.95]";
+
+/** Leaves a little of the line spare, for Shrikhand's slant past its last letter. */
+const FIT_SPARE = 0.97;
+
+/**
+ * The name, wrapping between its words and never inside one. Its size is
+ * fitted to the longest word by mastNameSize; but Android's text size grows
+ * the font after that fit (200% doubles it), so here the words are measured as
+ * drawn, after layout and before paint, and the name shrinks by what the
+ * widest one overflows, down to the 1.25rem floor. Past that a word is cut
+ * short with an ellipsis; the whole name is still what's read out. The Match
+ * Moment measures its own copy, so it lands on the same lines.
+ */
+export function MastName({ name, as: Tag = "h1" }: { name: string; as?: "h1" | "p" }) {
+  const [fit, setFit] = useState(1);
+  const current = useRef(1);
+  const observer = useRef<ResizeObserver | null>(null);
+  const ref = useCallback((node: HTMLElement | null) => {
+    observer.current?.disconnect();
+    observer.current = null;
+    if (!node || typeof ResizeObserver !== "function") return;
+    observer.current = new ResizeObserver((entries) => {
+      const width = entries[entries.length - 1]?.contentRect.width ?? 0;
+      const words = node.querySelectorAll<HTMLElement>("[data-word]");
+      const widest = Math.max(0, ...Array.from(words, (word) => word.getBoundingClientRect().width));
+      if (width <= 0 || widest <= 0) return;
+      const next = Math.min(1, (current.current * width * FIT_SPARE) / widest);
+      if (Math.abs(next - current.current) < 0.01) return;
+      current.current = next;
+      flushSync(() => setFit(next));
+    });
+    observer.current.observe(node);
+  }, []);
+  return (
+    <Tag
+      ref={ref}
+      className={cn(MAST_NAME, "[overflow-wrap:normal] overflow-x-clip text-ellipsis")}
+      style={{ fontSize: mastNameSize(name, fit) }}
+    >
+      {name
+        .trim()
+        .split(/\s+/)
+        .map((word, i) => (
+          <Fragment key={i}>
+            {i > 0 && " "}
+            <span data-word>{word}</span>
+          </Fragment>
+        ))}
+    </Tag>
+  );
+}
+
 export const MAST_SUB = "mt-[7px] font-title text-[0.9375rem] leading-[1.35] text-muted-foreground";
 
 /** The app's own words for what people pick; anything else was written by them and stays as written. */
@@ -58,9 +111,7 @@ export function Masthead({ partner, me, signals, presence, matchedAt, now, stapl
   const chips = sharedChips(signals, 3).map(midSentence);
   return (
     <section className="@container" style={{ paddingTop: MAST_TOP, paddingInline: MAST_PAD_X }}>
-      <h1 className={MAST_NAME} style={{ fontSize: mastNameSize(partner.name) }}>
-        {partner.name}
-      </h1>
+      <MastName name={partner.name} />
       <p className={MAST_SUB}>{andYouSince(matchedAt, now)}</p>
 
       <div

@@ -2,8 +2,8 @@ import { AnimatePresence, motion, useReducedMotion, type TargetAndTransition } f
 import { TearStub } from "@/components/motion/paper";
 import { ArrowRight } from "lucide-react";
 import { useRef, useState } from "react";
-import { MAST_PAD_X, mastNameSize, PASSPORTS, passportCentre } from "@/components/duo/duoHeaderGeometry";
-import { MAST_NAME, MAST_SUB } from "@/components/duo/home/Masthead";
+import { MAST_PAD_X, PASSPORTS, passportCentre } from "@/components/duo/duoHeaderGeometry";
+import { MAST_SUB, MastName } from "@/components/duo/home/Masthead";
 import { Photo } from "@/components/ui/Photo";
 import { useScrollLock } from "@/hooks/useScrollLock";
 import { andYouSince } from "@/lib/duo";
@@ -132,9 +132,7 @@ function Moment({
         style={{ paddingInline: MAST_PAD_X }}
         aria-hidden
       >
-        <p className={MAST_NAME} style={{ fontSize: mastNameSize(profile.name) }}>
-          {profile.name}
-        </p>
+        <MastName name={profile.name} as="p" />
         {/* A match made just now was made today. */}
         <p className={MAST_SUB}>{andYouSince(0, 0)}</p>
       </div>

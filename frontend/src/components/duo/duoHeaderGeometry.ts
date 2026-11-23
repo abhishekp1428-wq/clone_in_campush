@@ -20,11 +20,15 @@ const DISPLAY_ADVANCE = 0.7;
 /**
  * The masthead name's size: clamp(2.4rem, 13vw, 3.1rem), but small enough that
  * its longest word fits the masthead (100cqw) instead of breaking inside it.
- * Never below 1.25rem; a word longer than that can hold still breaks.
+ * `fit` shrinks it further, by what the name's words measured as drawn:
+ * Android's text size grows the font after this fit (MastName). Never below
+ * 1.25rem, as Shrikhand stays above about 1.2rem; a word longer than that can
+ * hold is cut short with an ellipsis rather than broken.
  */
-export function mastNameSize(name: string): string {
+export function mastNameSize(name: string, fit = 1): string {
   const longest = Math.max(1, ...name.trim().split(/\s+/).map((word) => [...word].length));
-  return `max(1.25rem, min(clamp(2.4rem, 13vw, 3.1rem), calc(100cqw / ${(longest * DISPLAY_ADVANCE).toFixed(2)})))`;
+  const size = `min(clamp(2.4rem, 13vw, 3.1rem), calc(100cqw / ${(longest * DISPLAY_ADVANCE).toFixed(2)}))`;
+  return fit < 1 ? `max(1.25rem, calc(${size} * ${fit.toFixed(3)}))` : `max(1.25rem, ${size})`;
 }
 
 /** The widest the Duo home's column gets (Tailwind's max-w-md, px). */
