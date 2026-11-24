@@ -92,6 +92,8 @@ interface Flight {
   home: boolean;
   /** When animate() was called (performance.now()): its start, until the browser says. */
   asked: number;
+  /** Where the element's container was then: a scroll that leaves it there didn't move the element. */
+  frame: Box | null;
 }
 
 /** How long a spring takes to come to rest, in ms. */
@@ -118,6 +120,8 @@ function fly(el: HTMLElement, from: Box, to: Box, velocity: Box, home: boolean):
   if (typeof el.animate !== "function") return null;
   const rest = boxOf(el);
   if (rest.w <= 0 || rest.h <= 0) return null;
+  // Read alongside the element's own box, before animate() dirties style.
+  const frame = el.parentElement ? boxOf(el.parentElement) : null;
   const path = minus(to, from);
   const length = Math.max(Math.abs(path.x), Math.abs(path.y), Math.abs(path.w), Math.abs(path.h));
   if (length < REST_PX && !home) return null;
@@ -144,7 +148,7 @@ function fly(el: HTMLElement, from: Box, to: Box, velocity: Box, home: boolean):
       // just ends: its last frame is where it's laid out, so nothing is left.
       fill: home ? "forwards" : "none",
     });
-    return { animation, from, to, progress, duration, arrival, home, asked: performance.now() };
+    return { animation, from, to, progress, duration, arrival, home, asked: performance.now(), frame };
   } catch {
     return null;
   }
@@ -237,6 +241,15 @@ function createLift(reduced: () => boolean): Lift {
     if (elapsed(flight) >= flight.duration) {
       land(flight);
       return;
+    }
+    // A scroll that didn't move it (the page change had already put the page
+    // at the top, and the event only arrives now) is no reason to start again.
+    // On a busy main thread a new flight would only begin after the stall,
+    // from where this thread last saw it, flying it from the row once more.
+    // A container with no box (not laid out) can't tell, so then it retargets.
+    if (flight.frame && (flight.frame.w > 0 || flight.frame.h > 0) && el.parentElement) {
+      const frame = boxOf(el.parentElement);
+      if (Math.abs(frame.x - flight.frame.x) < REST_PX && Math.abs(frame.y - flight.frame.y) < REST_PX) return;
     }
     const { box, velocity } = sample(flight);
     const { home, to } = flight;
