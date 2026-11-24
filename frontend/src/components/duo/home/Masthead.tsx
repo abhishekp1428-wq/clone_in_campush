@@ -43,15 +43,16 @@ export function MastName({ name, as: Tag = "h1" }: { name: string; as?: "h1" | "
     const words = node.querySelectorAll<HTMLElement>("[data-word]");
     const widest = Math.max(0, ...Array.from(words, (word) => word.getBoundingClientRect().width));
     if (width <= 0 || widest <= 0) return;
-    // The words were measured at the fit they're drawn at.
-    setFit((now) => {
-      const next = Math.min(1, (now * width * FIT_SPARE) / widest);
-      return Math.abs(next - now) < 0.01 ? now : next;
-    });
+    // The words were measured at the fit they're drawn at, which a pending
+    // update may not have reached yet: scale that one, never the pending one.
+    const drawn = Number(node.dataset.fit) || 1;
+    const next = Math.min(1, (drawn * width * FIT_SPARE) / widest);
+    setFit((now) => (Math.abs(next - now) < 0.01 ? now : next));
   });
   return (
     <Tag
       ref={ref}
+      data-fit={fit}
       className={cn(MAST_NAME, "[overflow-wrap:normal] overflow-x-clip text-ellipsis")}
       style={{ fontSize: mastNameSize(name, fit) }}
     >

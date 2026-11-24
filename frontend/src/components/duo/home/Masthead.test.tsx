@@ -71,4 +71,21 @@ describe("the masthead's name", () => {
     });
     expect(fitOf(heading())).toBe(1);
   });
+
+  it("fits once when two text-size changes arrive before the name is drawn again", async () => {
+    layOut(371, 16);
+    drawn = { Bob: 115, Kapoor: 210 };
+    render(<MastName name="Bob Kapoor" />);
+    await afterLayout();
+
+    // Both events measure words still drawn at the old fit: scaling the pending
+    // fit a second time would shrink the name twice.
+    document.documentElement.style.fontSize = "32px";
+    drawn = { Bob: 230, Kapoor: 420 };
+    act(() => {
+      window.dispatchEvent(new Event(TEXT_ZOOM_EVENT));
+      window.dispatchEvent(new Event(TEXT_ZOOM_EVENT));
+    });
+    expect(fitOf(heading())).toBeCloseTo(0.857, 2);
+  });
 });
