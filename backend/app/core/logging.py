@@ -72,6 +72,7 @@ def reveals_details() -> bool:
 
 # Credentials and secrets, masked in every environment: a key containing one of
 # these, ignoring case, spaces, "_", "-" and "." (``sessionToken``, ``X-Auth-Token``).
+# A part under four letters ("otp", "dob") must be a whole word (``user_otp``).
 SECRET_KEY_PARTS = (
     "password", "passwd", "passphrase", "passcode", "secret", "token",
     "authorization", "authorisation", "cookie", "otp", "codehash",
@@ -114,10 +115,21 @@ def _words(key: str) -> list[str]:
     return [word for word in _SEPARATORS.split(_CAMEL_BOUNDARY.sub("_", key).lower()) if word]
 
 
+# Parts this short ("otp", "dob") sit inside ordinary words ("not_paid", "adobe_id"),
+# so they count only as a whole word of the key.
+_WHOLE_WORD_UNDER = 4
+
+
 def _is_secret_key(key: str) -> bool:
     words = _words(key)
     squashed = "".join(words)
-    return any(part in squashed for part in SECRET_KEY_PARTS) or "_".join(words) in SECRET_KEYS
+    return (
+        any(
+            part in words if len(part) < _WHOLE_WORD_UNDER else part in squashed
+            for part in SECRET_KEY_PARTS
+        )
+        or "_".join(words) in SECRET_KEYS
+    )
 
 
 def _is_personal_key(key: str) -> bool:

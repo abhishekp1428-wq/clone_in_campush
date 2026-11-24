@@ -16,6 +16,7 @@ from dataclasses import dataclass
 
 import pytest
 
+from app.core import logging as policy
 from app.core.logging import REDACTED, get_logger, redact_sensitive
 from tests.security.conftest import capture
 
@@ -380,3 +381,18 @@ def test_a_crash_in_a_thread_is_logged_safely(capsys: pytest.CaptureFixture[str]
     line = logs.event("uncaught_exception")
     assert ANSWER not in logs.text
     assert line["error_type"] == "_BoomError"
+
+
+@pytest.mark.parametrize(
+    "key", ["not_paid", "slot_position", "hot_path", "spot_price", "robot_count", "adobe_id"]
+)
+def test_short_secret_parts_match_whole_words_only(key: str) -> None:
+    # "otp" and "dob" are short enough to sit inside ordinary words.
+    assert not policy._is_secret_key(key)
+
+
+@pytest.mark.parametrize(
+    "key", ["otp", "user_otp", "otpCode", "OTP", "dob", "userDob", "sessionToken", "x-auth-token"]
+)
+def test_secret_keys_are_still_caught(key: str) -> None:
+    assert policy._is_secret_key(key)
