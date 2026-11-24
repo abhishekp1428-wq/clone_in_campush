@@ -26,8 +26,8 @@ export const APK_PATH = "/downloads/campus-crush.apk";
  * The web build can't read build.gradle — the server's clone of the repo has no
  * `android/` directory at all — so the number lives here as well.
  */
-export const LATEST_APK_VERSION_CODE = 5;
-export const LATEST_APK_VERSION_NAME = "1.4";
+export const LATEST_APK_VERSION_CODE = 6;
+export const LATEST_APK_VERSION_NAME = "1.5";
 
 /**
  * Up to and including this version, the app didn't say which version it was:
