@@ -4,9 +4,9 @@ How to build Wave 2's backend: the foundation's steps (W2-01), the shared turn e
 
 Read [00-ground-rules.md](00-ground-rules.md), [01-blueprint.md](01-blueprint.md) and [02-architecture.md](02-architecture.md) first. This guide implements their contracts and never restates them differently: where 02 defines a DTO, an error, a round key or a decision (AD-n, PD-n), this guide links to it. Risks and open questions are in [07-risks-and-open-questions.md](07-risks-and-open-questions.md).
 
-**Paths.** Relative to the repo root. Under `backend/`, `app/` and `tests/` are written without the prefix, as in 02. Every `path:line` is at the baseline, `duo-wave1-hardening` at `1658067` ([02 §1](02-architecture.md#1-baseline-and-scope)). If a line has moved but the meaning is the same, follow the code and note it in your task report (README, "When the code and this package disagree").
+**Paths.** Relative to the repo root. Under `backend/`, `app/` and `tests/` are written without the prefix, as in 02. Every `path:line` is at the baseline, `duo-wave1-hardening` at `f68d92d` ([02 §1](02-architecture.md#1-baseline-and-scope)). If a line has moved but the meaning is the same, follow the code and note it in your task report (README, "When the code and this package disagree").
 
-**What this guide supersedes.** The old plan's backend tasks (`docs/superpowers/plans/2026-11-21-duo-last-page-wave2.md`, Task 1's backend items and Tasks 2, 4, 6, 8, 10). Their decisions and test values are carried here, corrected where the ADs, PDs or the code say so. §8 lists every correction.
+**What this guide supersedes.** The old plan's backend tasks ([`docs/03-engineering/plans/2026-11-21-duo-last-page-wave2.md`](../2026-11-21-duo-last-page-wave2.md), Task 1's backend items and Tasks 2, 4, 6, 8, 10). Their decisions and test values are carried here, corrected where the ADs, PDs or the code say so. §8 lists every correction.
 
 ---
 
@@ -126,7 +126,7 @@ _COLUMNS = (
 - `upgrade()`: `_recreate(1)`.
 - `downgrade()`: `DELETE FROM activity_runs WHERE kind IN (<_NEW>)` (answers cascade), `DELETE FROM duo_moments WHERE kind IN (<_NEW>)` (a moment's `run_id` is `ON DELETE SET NULL`, so moments need their own delete), `DELETE FROM duo_invitations WHERE activity IN (<_NEW>)`, then `_recreate(0)`.
 
-**The guards.** `migrations/versions` is excluded from ruff and mypy (`pyproject.toml:44`, `:65`), and `alembic check` doesn't compare CHECK contents (`migrations/env.py:53-54`). The only checks on this file are the EXISTING tests `tests/activities/test_kinds.py:124` `test_each_kind_check_in_the_database_allows_exactly_its_enum` (red as soon as §2.1 lands, green once 0036 is right) and `:143-155` `test_a_run_of_every_kind_can_be_stored` (covers the five automatically), plus `tests/db/test_migrations.py` (`migrated_database` runs base → head every session; `test_schema_round_trip` runs head → base → head, so 0036's downgrade runs there). `test_the_database_refuses_a_kind_it_does_not_know` (`test_kinds.py:83`, `'carrom'`) stays as it is.
+**The guards.** `migrations/versions` is excluded from ruff and mypy (`pyproject.toml:44`, `:65`), and `alembic check` doesn't compare CHECK contents (`migrations/env.py:69-70`). The only checks on this file are the EXISTING tests `tests/activities/test_kinds.py:124` `test_each_kind_check_in_the_database_allows_exactly_its_enum` (red as soon as §2.1 lands, green once 0036 is right) and `:143-155` `test_a_run_of_every_kind_can_be_stored` (covers the five automatically), plus `tests/db/test_migrations.py` (`migrated_database` runs base → head every session; `test_schema_round_trip` runs head → base → head, so 0036's downgrade runs there). `test_the_database_refuses_a_kind_it_does_not_know` (`test_kinds.py:83`, `'carrom'`) stays as it is.
 
 ### 2.3 Public content
 
@@ -209,7 +209,7 @@ Add exactly the request models of [02 §5.2](02-architecture.md#52-answers-reque
 
 Facts that decide behaviour:
 - `ApiModel` (`core/schemas.py:9-24`) sets `extra="forbid"` (an unknown field is 422 `validation_failed`) and `str_strip_whitespace=True` (`" A"` arrives as `"A"`, `"   "` as `""`).
-- Every schema refusal is 422 `validation_failed` with `fields`, never `answer_invalid` (R-18): a `roundKey` / `clientCommandId` failing its pattern, `at` outside 0–39, `choice` outside 0–2, `letter` not `^[A-Z]$` (`"a"`), `text` over 40, a point without exactly three integers, `strokes: []`, over 600 strokes, `points: []`, over 600 points in one stroke. The validation handler never echoes the submitted value (`core/errors.py:201-207`).
+- Every schema refusal is 422 `validation_failed` with `fields`, never `answer_invalid` (R-18): a `roundKey` / `clientCommandId` failing its pattern, `at` outside 0–39, `choice` outside 0–2, `letter` not `^[A-Z]$` (`"a"`), `text` over 40, a point without exactly three integers, `strokes: []`, over 600 strokes, `points: []`, over 600 points in one stroke. The validation handler never echoes the submitted value (`core/errors.py:270-288`, `_field_message` and `_validation_fields`): a field's message is pydantic's own only for a schema-built error (a length, a pattern, the allowed values), or a validator's sentence that repeats no run of six or more characters of what was sent; anything else reads `Invalid value.` (`INVALID_VALUE`, `:203`). So tests assert the 422's `code` and the field **names** in `fields`, never a message text, and a Wave 2 validator (if one is ever needed) never quotes its input.
 - `MoveAnswer.at` is 0–39 for all three boards. Each game refuses what its own board doesn't have (`problem`, §3.3).
 - No new class name collides with an existing OpenAPI schema name (checked by the backend research).
 
@@ -908,7 +908,7 @@ At the cap the compact JSON is at most 12,001 bytes (600 one-point strokes `[100
 | 8 | guess: `round_key != f"g{len(guesses) + 1}"` | 422 `answer_invalid` `{"roundKey": "unknown"}` |
 | 9 | guess: `clean_text(answer.text, minimum=1, maximum=40, field="text", lines=False)` (`common.py:101-110`) | 422 `answer_invalid` `{"text": "too_short"}` when empty after trimming (incl. only invisible characters); `{"text": "invalid"}` for a control character; else returns `{"text": cleaned}` |
 
-Nothing is stored on any refusal. Schema refusals (a two-number point, `strokes: []`, 601 points in one stroke, 601 strokes, `text` over 40) are 422 `validation_failed`. A body over 1 MiB is 413 `payload_too_large` before any of this (`core/config.py:103`, `main.py:157`).
+Nothing is stored on any refusal. Schema refusals (a two-number point, `strokes: []`, 601 points in one stroke, 601 strokes, `text` over 40) are 422 `validation_failed`. A body over 1 MiB is 413 `payload_too_large` before any of this (`core/config.py:110`, `main.py:157`).
 
 **View** (`SketchRunOut`):
 
@@ -1006,7 +1006,7 @@ API:
 
 | Input | Bound | Where | Refusal |
 |---|---|---|---|
-| Request body | ≤ 1,048,576 bytes | `BodySizeLimitMiddleware` (`main.py:157`, `core/config.py:103`) | 413 `payload_too_large` |
+| Request body | ≤ 1,048,576 bytes | `BodySizeLimitMiddleware` (`main.py:157`, `core/config.py:110`) | 413 `payload_too_large` |
 | `clientCommandId` | `^[A-Za-z0-9_-]{8,64}$` | schema (`schemas.py:24`) | 422 `validation_failed` |
 | `roundKey` | `^[a-z0-9-]{1,40}$` | schema (`:25`) | 422 `validation_failed` |
 | Unknown field anywhere | forbidden | `ApiModel` `extra="forbid"` | 422 `validation_failed` |
@@ -1028,8 +1028,8 @@ The schema allows a `SketchAnswer` of up to 600 × 600 points; the body cap limi
 - Outbox payloads are ids only (`_changed`, `service.py:157-169`). `activity:answered` / `activity:ready` carry ids; the other events carry each member's own listed view (§2.11).
 - The `games` summary reads only `winner` / `score`. No new outcome stores a word (Petals: `winner`, `found`, `wrong`; Rough Sketch: `guessed`, `tries`). Moments store `kind` and `source_key = "run:<id>"` only.
 - The list guard logs the exception **type** only (`service.py:136-143`).
-- No rule or view raises with a word, answer or user text in its message; never index a dict by a word (a `KeyError`'s message is its key). The app-wide middleware logs exception messages on a 500 (`core/middleware.py:57`, OOS-1).
-- SQL parameters (which would include `run.content`) are not logged: SQLAlchemy's logger stays at WARNING (`database_echo` is off, and refused outside local development, `core/config.py:419-420`), and deployed environments hide parameters in error text (`db/database.py:33-36`).
+- No rule or view raises with a word, answer or user text in its message; never index a dict by a word (a `KeyError`'s message is its key). Outside `APP_ENV=local` a 500 is logged as the exception's type and frames only (`core/middleware.py:83`; `core/logging.py` `render_exceptions`, `:328`), which closes OOS-1, but a message still reaches a local log and a test's failure text, so the rule stands.
+- SQL parameters (which would include `run.content`) are not logged: SQLAlchemy's echo is off, and `database_echo` is refused outside `APP_ENV` `local` and `test` (`core/config.py:399-414`, `LOG_RELAXED_ENVIRONMENTS` at `:60`); every other environment hides parameters in error text (`db/database.py:32-37`). A database fault is logged by its SQLSTATE and frames (`core/errors.py:346-354`).
 
 **The tests** (W2-08 `test_petals_words_reach_only_whom_they_should`, W2-10 `test_sketch_word_reaches_only_whom_it_should`) mirror `tests/activities/test_sealed.py:37-159` (the `Seen` collector, `open_harness(db_engine, log_level="DEBUG")`, `capsys`, `subscribed`, a `ready` socket for Bob) and `tests/activities/test_activities.py:502-522` (the outbox scan). Shape:
 
@@ -1055,12 +1055,25 @@ No new limit. Moves, picks, letters, drawings and guesses go through `POST …/a
 
 ### 5.6 What is never logged
 
-- Any Petals offer, picked word, hint-with-word pairing, or Rough Sketch word.
-- Any answer payload: a move's cell, a letter, a guess's text, a drawing's strokes.
-- An exception message built from any of the above (§5.3).
-- `run.content` or `run.outcome` as a whole.
+**The log and error policy is binding for every line of Wave 2's backend code and tests.** It is `docs/04-operations/SECURITY.md`, "Logging and error reporting", enforced in `app/core/logging.py`'s processor chain rather than at each call. Read it before W2-01. What it means for Wave 2:
 
-What may be logged: run id, kind, Duo id, round key, exception type, status codes. `activity_run_view_failed` (`service.py:138-143`) and `activity_answer_unreadable` (`:88`) are the models.
+- **Never logged, whatever the key:**
+  - any Petals offer, picked word, hint-with-word pairing, or Rough Sketch word;
+  - any answer payload: a move's cell, a letter, a guess's text, a drawing's strokes;
+  - an exception message built from any of the above (§5.3);
+  - `run.content` or `run.outcome` as a whole.
+
+  The policy can't save you here. It masks keys by name, and `word`, `letter`, `strokes`, `offers`, `hint` and `pattern` are not on its lists, so `log.info("x", word=w)` would print the word. Simply never pass them.
+- **What may be logged:** ids (`run_id`, `duo_id`), `kind`, `status`, counts, a stable error code (`error_code`), the exception type (`error_type`, or pass the exception as `error=exc`). `activity_run_view_failed` (`service.py:138-143`: `run_id`, `kind`, `error_type`) and `activity_answer_unreadable` (`:88`: `run_id`) are the models.
+- **Keys the policy masks** become `[REDACTED]`, so a log call that passes one says nothing and is refused by a test:
+  - in every environment, a key containing a secret part (`token`, `secret`, `password`, `otp` as a whole word, …), or exactly `code`, `pin`, `sign_in_code` and the other `SECRET_KEYS`;
+  - outside `APP_ENV=local`, a key whose last word is personal, among them `answer`, `answers`, `text`, `guess`, `guesses`, `choice`, `choices`, `content`, `payload`, `data`, `key`, `keys`, `message`, `body`, `note`, `prompt`, `query`, `url`; or exactly `name`, `to`, `ip` and the other `PERSONAL_KEYS`.
+
+  The lists are `SECRET_KEY_PARTS`, `SECRET_KEYS`, `PERSONAL_WORDS` and `PERSONAL_KEYS` in `core/logging.py` (`:76-108`), quoted in SECURITY.md; `tests/security/test_policy_docs.py::test_the_documented_lists_are_the_codes` keeps the two the same. Words split on case and `_ - . space`, so `roundKey` and `round_key` both end in `key` and are masked. **Never log `answer=`, `text=`, `guess=`, `code=`, `choice=`, `round_key=`.** A round key is never needed in a log line; if a reviewer insists, `round=` survives.
+- **The scan test.** `tests/security/test_policy_docs.py::test_no_log_call_passes_a_value_the_policy_throws_away` walks every `log.<level>(…)` / `logger.<level>(…)` call under `backend/app/` and fails on any keyword the strict policy masks. It runs in the full suite, so a Wave 2 log call with a masked key turns CI red. The rules modules never log at all (05 §5.1's `git grep`).
+- **Exceptions** are logged as `error_type` plus a traceback of frames and exception types: no message, no source line, no locals, everywhere except `APP_ENV=local`. Use `log.exception("…", run_id=…)` or `error=exc`, never `str(exc)` and never an f-string event name.
+- **A 422 never echoes what was sent** (§2.5; `core/errors.py:270-288`). Wave 2's secrecy tests (§5.3) still pass with it: they look for the sentinel words in everything Bob receives, and a refused body now carries even less. An `answer_invalid` 422 is an `AppError`, whose `fields` pass through as written, so its values are always fixed codes (`"taken"`, `"out_of_range"`, `"too_short"`), never anything the student sent.
+- **`APP_ENV` allowlist.** Only `local` and `test` may run with `LOG_LEVEL=DEBUG`, `EMAIL_TRANSPORT=outbox` or `DATABASE_ECHO=true` (`core/config.py:59-60`, `:399-414`); every other name, `development` and a misspelling included, refuses to start. Lane test environments need nothing set: `tests/conftest.py` deletes `APP_ENV` from the environment and `make_settings` pins `app_env="test"`, so `open_harness(db_engine, log_level="DEBUG")` works in every lane. Never export `APP_ENV` in a lane shell, and never pass `app_env=` to `open_harness` together with `log_level="DEBUG"`. Under `test`, personal keys are masked and exceptions use the strict form, exactly as on a server, so a secrecy test sees what production would log.
 
 ---
 
@@ -1087,8 +1100,10 @@ What may be logged: run id, kind, Duo id, round key, exception type, status code
 
 ### 7.1 Before anything
 
+- Read `docs/04-operations/SECURITY.md`, "Logging and error reporting": it binds every Wave 2 log call (§5.6).
+- Leave `APP_ENV` unset in your shell. The suite removes it and pins `test` itself; the `alembic` commands (§7.3) read `APP_ENV=local` from `backend/.env`, which may use the outbox. Any other value refuses to start with this machine's `.env` (§5.6).
 - Docker Desktop running, `docker info` answers, `docker compose up -d` in `backend/` (00 §7).
-- `git merge-base --is-ancestor 1658067 HEAD` exits 0.
+- `git merge-base --is-ancestor f68d92d HEAD` exits 0.
 - Never run two pytest sessions against one database (00 §5, R-40). The full suite takes 15–30 minutes and prints nothing until the end with `-q`; never interrupt it (00 §7).
 
 ### 7.2 The lane's database and Redis
@@ -1122,6 +1137,7 @@ export TEST_REDIS_URL=redis://localhost:6379/6
 PY="C:/Users/abhay/Desktop/AI/Campus Crush/backend/.venv/Scripts/python.exe"
 "$PY" -m pytest tests/activities/test_ttt.py -q   # the game's own file
 "$PY" -m pytest tests/activities -q               # the lane's slice (shared dispatch included)
+"$PY" -m pytest tests/security/test_policy_docs.py -q   # the log-call scan (§5.6): pure, no database, under a second
 "$PY" -m mypy app tests scripts migrations
 "$PY" -m ruff check .
 "$PY" -m ruff format --check .
@@ -1182,7 +1198,7 @@ The `frontend` job's "API types match the OpenAPI contract" (`:169-172`) depends
 | Task | Done when (each with command output in the task report) |
 |---|---|
 | **W2-01 (backend part)** | §2.14's tests written first and seen failing for the right reason. The Gate 1 slice green on `campus_crush_test`, except `test_each_activitys_room_is_the_apps` until the app commit (§2.15). mypy, ruff check, ruff format clean. Migrations up/down/up on the test database. `cmp` of the two content files silent. `openapi.json` regenerated and committed. After the app commit: the Gate 1 slice all green, then the full suite green (C-5), `git diff --exit-code` clean on `openapi.json` and `schema.gen.ts`. |
-| **W2-02 Tic-tac-toe rules** | Every test of §4.1 written first and seen failing with `NotImplementedError`, then passing. The lane's `pytest tests/activities -q` green on `campus_crush_test_ttt` / Redis 6. mypy, ruff check, ruff format clean. `git diff duo-wave2 --stat` shows only `app/modules/activities/rules/ttt.py` and `tests/activities/test_ttt.py`. Committed `feat(activities): Tic-tac-toe`. |
+| **W2-02 Tic-tac-toe rules** | Every test of §4.1 written first and seen failing with `NotImplementedError`, then passing. The lane's `pytest tests/activities -q` green on `campus_crush_test_ttt` / Redis 6, and `tests/security/test_policy_docs.py` green (§5.6). mypy, ruff check, ruff format clean. `git diff duo-wave2 --stat` shows only `app/modules/activities/rules/ttt.py` and `tests/activities/test_ttt.py`. Committed `feat(activities): Tic-tac-toe`. |
 | **W2-04 Dots & Boxes rules** | The same, for §4.2, `dots.py` / `test_dots.py`, `campus_crush_test_dots` / Redis 7. `feat(activities): Dots & Boxes`. |
 | **W2-06 Drop Four rules** | The same, for §4.3, `drop_four.py` / `test_drop_four.py`, `campus_crush_test_four` / Redis 8. `feat(activities): Drop Four`. |
 | **W2-08 Petals rules** | The same, for §4.4, `petals.py` / `test_petals.py`, `campus_crush_test_petals` / Redis 9; the secrecy scan (§5.3) passes. `feat(activities): Petals`. |

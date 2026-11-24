@@ -69,8 +69,8 @@ cd "<repo>/backend" && docker compose up -d && docker compose ps --services --fi
 ```
 
 - [ ] The last command lists `postgres`, `valkey` and `object-storage`. After the PC sleeps, run `docker compose up -d` again (the clock drifts; 00 §7).
-- [ ] `git -C "<repo>" status --porcelain` lists nothing but the untracked `.impeccable/`. The package is tracked in git (C-6), so `docs/duo-wave2/` never shows as untracked. Anything else: stop and ask.
-- [ ] R-41: the product owner confirms the hardening branch's e2e passed, **or** you run `npm run test:e2e -- games.spec.ts` on the baseline from `frontend/` and report its result. On a fail: stop and report; don't start W2-01.
+- [ ] `git -C "<repo>" status --porcelain` lists nothing but the untracked `.impeccable/`. The package is tracked in git (C-6), so `docs/03-engineering/plans/duo-wave2/` never shows as untracked. Anything else: stop and ask.
+- [ ] R-41: the product owner confirms the baseline's e2e passed, **or** you run `npm run test:e2e -- games.spec.ts` on the baseline from `frontend/` and report its result. On a fail: stop and report; don't start W2-01. (The sign-up and onboarding specs fail on this machine's Edge camera at the baseline too; that is known, 05 §1.5.)
 - [ ] Baseline screenshots for Gate 1:
   - with the local QA spec of [05 §7.1](05-testing-and-qa.md#71-setup-w2-12-gate-1-for-wave-1s-look), at 390 × 844, capture the Games screen, a Stone Paper Scissors finish and a Stone Paper Scissors ended game;
   - save them to `C:/Users/abhay/Desktop/AI/cc-w2-qa/shots/baseline/`;
@@ -78,22 +78,22 @@ cd "<repo>/backend" && docker compose up -d && docker compose ps --services --fi
 
 ### 2.2 The branch (AD-16, C-6)
 
-The package is committed on `duo-wave2-handoff`, which is based on `duo-wave1-hardening` (C-6). Start from `main` once both are merged into it; until then, from `duo-wave2-handoff`.
+The baseline `f68d92d` and this version of the package are on `duo-wave1-hardening` (C-6). Start from `main` once that branch is merged into it; until then, from `duo-wave1-hardening`. (`main` already has the package's first version at `docs/duo-wave2/`, from PR #18; that copy doesn't count.)
 
 ```bash
 cd "<repo>"
-git merge-base --is-ancestor 1658067 main && git cat-file -e main:docs/duo-wave2/README.md && echo use-main
+git merge-base --is-ancestor f68d92d main && git cat-file -e main:docs/03-engineering/plans/duo-wave2/README.md && echo use-main
 git switch -c duo-wave2 main                         # if it printed use-main
-git switch -c duo-wave2 duo-wave2-handoff            # otherwise
-git merge-base --is-ancestor 1658067 HEAD; echo $?   # must print 0
-git ls-files docs/duo-wave2/README.md                # must print the path: the package is tracked
+git switch -c duo-wave2 duo-wave1-hardening          # otherwise
+git merge-base --is-ancestor f68d92d HEAD; echo $?   # must print 0
+git ls-files docs/03-engineering/plans/duo-wave2/README.md   # must print the path: the package is tracked
 git log --oneline -1
 ```
 
-- [ ] On `duo-wave2`; the ancestor check printed `0` and `git ls-files` printed `docs/duo-wave2/README.md`. Record the start commit as `<BASE>` (`git rev-parse HEAD`).
+- [ ] On `duo-wave2`; the ancestor check printed `0` and `git ls-files` printed `docs/03-engineering/plans/duo-wave2/README.md`. Record the start commit as `<BASE>` (`git rev-parse HEAD`).
 - [ ] Never commit to `main`; never push (00 §5).
 
-Because `docs/duo-wave2/` is tracked on `duo-wave2`, every lane worktree has the package from git (C-6). Each builder reads it in their own checkout.
+Because `docs/03-engineering/plans/duo-wave2/` is tracked on `duo-wave2`, every lane worktree has the package from git (C-6). Each builder reads it in their own checkout.
 
 ### 2.3 Services and databases
 
@@ -470,7 +470,7 @@ What passes means: 0 failed; mypy and ruff clean; the diff shows only `rules/dot
    - the pick as a plain dashed `<path>` at full opacity (R-25);
    - 40 `<polygon role="button">` diamonds with the explicit focus stroke and `preventDefault` on Space (R-28).
 3. The screen per [04 §4](04-frontend-guide.md#4-the-game-screen-anatomy-all-five) and [§6.1, §6.3](04-frontend-guide.md#63-states):
-   - the `vs` block (photos hidden below `@max-[17rem]`) and the "Draw this line" pill;
+   - the `vs` block (photos hidden when it is narrower than 17rem of text as drawn, `useNarrowerThanText(17)`; 04 §3.9) and the "Draw this line" pill;
    - `dotsTurnLine`;
    - `scoredFinish("dots_and_boxes", run.winner, run.score, partner.name)`;
    - the hold for `FINISH_HOLD_MS`.
@@ -618,7 +618,7 @@ A colour pair not in `palette.test.ts`: stop and report (02 §9).
    - `SPRING.soft` with reduced-motion end states;
    - a fallen petal in rani (the guesser) or ink (the setter), FD-9.
 3. The parts per 04 §8.2:
-   - the keys: a ring and a strike `InkPath` mounted from the start on each of the 26 keys (AD-10), sized in px, with hit rings on `--paper`, never muted (AD-13);
+   - the keys: a ring and a strike `InkPath` mounted from the start on each of the 26 keys (AD-10), sized in px, the letters at `calc(15px*var(--unzoom,1))` under `useTextScale()` (04 §3.9), with hit rings on `--paper`, never muted (AD-13);
    - the blanks, including the setter's form;
    - the offer cards as a `radiogroup` with `moveRadio` and SPS's ring, `RING_REACH` defined in `Petals.tsx`.
 4. The screen per [04 §8.1, §8.3](04-frontend-guide.md#83-states): the four phases, `petalsFinish`, the hold for `FINISH_HOLD_MS`.
@@ -789,9 +789,9 @@ Long runs (the full backend suite, the full e2e) go in the background with their
 
 *Tests*
 - [ ] Gate 1 slice: `.venv/Scripts/python.exe -m pytest tests/activities tests/rooms tests/realtime tests/db/test_migrations.py -q` → 0 failed.
-- [ ] Full backend suite: `.venv/Scripts/python.exe -m pytest -q` → 0 failed, 1 skipped, passed above the baseline's 1186.
-- [ ] Full frontend suite: `npx vitest run` → 0 failed, above the baseline's 1098.
-- [ ] Full e2e: `npm run test:e2e` → 0 failed (W2-01 changes Wave 1's finish call sites and the merge rule).
+- [ ] Full backend suite: `.venv/Scripts/python.exe -m pytest -q` → 0 failed, no new skip, passed above the baseline's 1284. It includes `tests/security/` (the log-call scan, 03 §5.6).
+- [ ] Full frontend suite: `npx vitest run` → 0 failed, above the baseline's 1142.
+- [ ] Full e2e: `npm run test:e2e` → 0 failed (W2-01 changes Wave 1's finish call sites and the merge rule), apart from the sign-up and onboarding specs' known camera failure on this machine, recorded with its error and left to CI (05 §1.5).
 
 *Lint and types*
 - [ ] `ruff check .`, `ruff format --check .`, `mypy app tests scripts migrations` clean.
@@ -823,7 +823,7 @@ Long runs (the full backend suite, the full e2e) go in the background with their
 ### 4.2 Gate 2a — per lane, in its worktree, before the merge
 
 *Tests*
-- [ ] The rules task: `"$PY" -m pytest tests/activities -q` on the lane's own database and Redis → 0 failed.
+- [ ] The rules task: `"$PY" -m pytest tests/activities -q` on the lane's own database and Redis → 0 failed; `"$PY" -m pytest tests/security/test_policy_docs.py -q` → 0 failed (no log call passes a masked key, 03 §5.6).
 - [ ] The screen task: `npx vitest run` (full) → 0 failed.
 - [ ] Each SC name that applies is present (`git grep -nF '<name>' -- <the screen test>`); N/A rows recorded (05 §2.1).
 
@@ -852,7 +852,7 @@ Long runs (the full backend suite, the full e2e) go in the background with their
 *Tests*
 - [ ] Right after the merge (01 §5): `.venv/Scripts/python.exe -m pytest tests/activities -q` → 0 failed (no other pytest session on `campus_crush_test`).
 - [ ] `npx tsc -b` and `npx vitest run` → clean, 0 failed.
-- [ ] The full backend suite, `.venv/Scripts/python.exe -m pytest -q` → 0 failed, 1 skipped. Run it in the background and finish it before the next merge.
+- [ ] The full backend suite, `.venv/Scripts/python.exe -m pytest -q` → 0 failed, no new skip. Run it in the background and finish it before the next merge.
 
 *Lint and types*
 - [ ] ruff check, ruff format and mypy clean; `npm run lint` clean.
@@ -874,9 +874,9 @@ Long runs (the full backend suite, the full e2e) go in the background with their
 ### 4.4 Gate 3 — the wave (end of W2-12)
 
 *Tests*
-- [ ] Full backend suite → 0 failed, 1 skipped.
+- [ ] Full backend suite → 0 failed, no new skip.
 - [ ] `npm run lint && npx tsc -b && npx vitest run && npm run build` → green.
-- [ ] Full e2e, `npm run test:e2e`, → 0 failed. It includes `two students play Tic-tac-toe to the end` and `games.spec.ts`, `activities.spec.ts`, `rooms.spec.ts` and `realtime.spec.ts` (01 §5). Flaky reruns are reported.
+- [ ] Full e2e, `npm run test:e2e`, → 0 failed. It includes `two students play Tic-tac-toe to the end` and `games.spec.ts`, `activities.spec.ts`, `rooms.spec.ts` and `realtime.spec.ts` (01 §5). Flaky reruns are reported; the sign-up and onboarding specs' camera failure on this machine is recorded and left to CI (05 §1.5). Nothing under `frontend/src` is edited while it runs.
 
 *Lint and types*
 - [ ] ruff check, ruff format, mypy; `tsc -b`, lint, all clean.
@@ -896,7 +896,7 @@ Long runs (the full backend suite, the full e2e) go in the background with their
 - [ ] Reload mid-game draws everything still; an unseen finish shows once.
 - [ ] The offline check passes, and a reconnect mid-Rough Sketch keeps the drawing.
 - [ ] Keyboard-only play works on every board.
-- [ ] On a phone: `:focus-visible` on a Dots & Boxes polygon, and `getCoalescedEvents`. If no phone is available, recorded "not checked" (UNKNOWN).
+- [ ] Optional, on Android (the emulator or a phone; 00 §7, 05 §7.4): the Dots & Boxes focus stroke on TAB, a Rough Sketch drawing by touch, each screen at Android's 200% text, "Remove animations", and Back. U-8 and U-9 are already resolved by the emulator probe; with no device, record "not checked".
 
 *CI-equivalent*
 - [ ] Every row of 05 §8 is green locally, the two audits included.
@@ -916,7 +916,7 @@ When Gate 3 is green, hand the wave back to the product owner with one report:
   - the branch `duo-wave2` and its tip (`git rev-parse duo-wave2`);
   - `git log --oneline <BASE>..duo-wave2` (W2-01's two commits, ten lane commits, five merges, any fixes);
   - the confirmation that **nothing was pushed, merged to `main` or opened as a PR**.
-- [ ] **Evidence per gate:** each command and the tail of its output; test counts against the baseline (backend 1186 passed / 1 skipped, vitest 1098).
+- [ ] **Evidence per gate:** each command and the tail of its output; test counts against the baseline (backend 1284 passed, vitest 1142).
 - [ ] **Measurements:**
   - the list latency (five times, p50, max, against ≤ 500 ms);
   - the long-task results per routine;
@@ -927,7 +927,7 @@ When Gate 3 is green, hand the wave back to the product owner with one report:
   - U-5, the list latency;
   - U-6, the performance and visual-QA harness (the lanes' harness pages included);
   - U-7, the generated DTO names;
-  - U-8 and U-9, `:focus-visible` on a polygon and `getCoalescedEvents`, on a phone.
+  - U-8 and U-9 are resolved (07 §5); report the optional Android check's result, or "not checked".
 - [ ] **Where the code and this package disagreed,** what was followed, and every open question with options and a recommendation.
 - [ ] **The review's findings** and their fixes.
 - [ ] **The ask:** whether to push `duo-wave2` and open a pull request to `main`. Nothing is pushed, merged or opened without the product owner's say-so (00 §5).

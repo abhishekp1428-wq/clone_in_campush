@@ -4,7 +4,7 @@ What Wave 2 is, feature by feature: what each game does for the two people playi
 
 The contracts behind every requirement are in [02-architecture.md](02-architecture.md). Risks and open questions are in [07-risks-and-open-questions.md](07-risks-and-open-questions.md). Task IDs match `06-execution-checklist.md`.
 
-Baseline: `duo-wave1-hardening` at `1658067`, or `main` once it's merged ([02 §1](02-architecture.md#1-baseline-and-scope)).
+Baseline: `duo-wave1-hardening` at `f68d92d`, or `main` once it's merged ([02 §1](02-architecture.md#1-baseline-and-scope)).
 
 ---
 
@@ -273,7 +273,7 @@ Baseline: `duo-wave1-hardening` at `1658067`, or `main` once it's merged ([02 §
   - the unpicked offers never reach the guesser.
   The tests cover responses, events, the run fetched after an event, outbox rows and logs ([02 §10.3](02-architecture.md#103-secrecy)).
 - **FR-P5** The outcome is `{"winner": id, "found": bool, "wrong": int}`. The Games row shows the winner with no score.
-- **FR-P6** The screen passes SC1–SC14. SC15 is N/A: letters send on tap. The offers reuse `moveRadio` (`gameHooks.ts:60-82`). The letters use `gridStep(9, 26)`. Keys are sized in px so they fit at 320 px and 200% text. Hit rings sit on `--paper`, never on muted paper (AD-13).
+- **FR-P6** The screen passes SC1–SC14. SC15 is N/A: letters send on tap. The offers reuse `moveRadio` (`gameHooks.ts:60-82`). The letters use `gridStep(9, 26)`. Keys are sized in px, their letters undoing Android's text zoom (`useTextScale`, `--unzoom`; 04 §3.9), so they fit at 320 px and at 200% text in Edge and on Android. Hit rings sit on `--paper`, never on muted paper (AD-13).
 
 **Parts.** `rules/petals.py` NEW (W2-08). `Petals.tsx` and `boards/Daisy.tsx` NEW (W2-09). `lib/games/petals.ts` (`petalsLeftLine`, `hintLine`, `keyName`, `petalsGuessLine`, `petalsFinish`, `petalsMoment`) NEW (W2-09). `moveRadio` EXISTING.
 
@@ -328,7 +328,7 @@ Baseline: `duo-wave1-hardening` at `1658067`, or `main` once it's merged ([02 §
 ## 5. Stages and gates
 
 Branching (AD-16, C-2, C-6):
-- Create `duo-wave2` from `main` if `main` contains `1658067` and the package's commit, otherwise from `duo-wave2-handoff` (README, "Before you start"). Either way `docs/duo-wave2/` is tracked, so every worktree has it from git.
+- Create `duo-wave2` from `main` if `main` contains `f68d92d` and this version of the package (`docs/03-engineering/plans/duo-wave2/`), otherwise from `duo-wave1-hardening` (README, "Before you start"). Either way `docs/03-engineering/plans/duo-wave2/` is tracked, so every worktree has it from git.
 - W2-01 commits directly on `duo-wave2`, in the main checkout. There is no W2-01 branch and no merge (C-2).
 - After Gate 1, each lane runs in its own git worktree outside the repo folder (`C:/Users/abhay/Desktop/AI/cc-w2-<lane>`), on branch `duo-w2-<lane>` cut from `duo-wave2`.
 - `06-execution-checklist.md` §2 has the exact commands, and §4 the full gate checklists.
@@ -390,7 +390,7 @@ The coordinator merges each lane into `duo-wave2` with `git merge --no-ff duo-w2
 - [ ] `npm run lint && npx tsc -b && npx vitest run && npm run build` are green. `npm run check:bundle` passes (it loads every lazy chunk, five new ones included; `ci.yml:182-185`). The OpenAPI and `api:types` diffs are clean (`ci.yml:115-118, :169-172`).
 - [ ] e2e:
   - the new "two students play Tic-tac-toe to the end" spec, with `browserErrors.allowStatus(409)` if it exercises a retry (AD-12);
-  - `games.spec.ts`, `activities.spec.ts`, `rooms.spec.ts` and `realtime.spec.ts`, all green.
+  - `games.spec.ts`, `activities.spec.ts`, `rooms.spec.ts` and `realtime.spec.ts`, all green (the sign-up and onboarding specs' camera failure on this machine is known and left to CI: `05-testing-and-qa.md` §1.5).
 - [ ] Motion scrubbed frame by frame at 390×844 and 320×568, and the reduced-motion run checked. A 4× CPU-throttled trace shows no frame over 50 ms (`05-testing-and-qa.md`).
 - [ ] Every new game played in Edge at phone size and at 200% root text, including a reconnect mid-Rough Sketch (the drawing stays).
 - [ ] A whole-wave code review (one reviewer per lane plus one for W2-01). Every Critical and Important finding is fixed in the owning lane's files.
@@ -400,7 +400,7 @@ The coordinator merges each lane into `duo-wave2` with `git merge --no-ff duo-w2
 
 ```mermaid
 graph LR
-  B["Baseline 1658067<br/>(duo-wave1-hardening or main)"] --> F["W2-01 Foundation"]
+  B["Baseline f68d92d<br/>(duo-wave1-hardening or main)"] --> F["W2-01 Foundation"]
   F --> G1{{"Gate 1: W2-01's commits on duo-wave2"}}
   G1 --> T2["W2-02 TTT rules"] --> T3["W2-03 TTT screen"]
   G1 --> D4["W2-04 D&B rules"] --> D5["W2-05 D&B screen"]

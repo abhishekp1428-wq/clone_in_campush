@@ -1,6 +1,6 @@
 # The Last Page, Wave 2 — Implementation Plan
 
-> **SUPERSEDED (2026-11-23).** Don't build Wave 2 from this file. The single source of truth is the handoff package in [`docs/duo-wave2/`](../../duo-wave2/README.md); start with its `README.md`. This plan was written before Wave 1's final fix passes and the Wave 1 hardening branch, so some of its file references, signatures and decisions are stale. The package keeps its decisions and test values and corrects the rest. It stays here as history.
+> **SUPERSEDED (2026-11-23).** Don't build Wave 2 from this file. The single source of truth is the handoff package in [`docs/03-engineering/plans/duo-wave2/`](duo-wave2/README.md) (first published at `docs/duo-wave2/`); start with its `README.md`. This plan was written before Wave 1's final fix passes and the Wave 1 hardening branch, so some of its file references, signatures and decisions are stale. The package keeps its decisions and test values and corrects the rest. It stays here as history.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

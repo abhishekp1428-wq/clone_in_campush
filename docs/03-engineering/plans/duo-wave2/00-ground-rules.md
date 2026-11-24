@@ -91,7 +91,8 @@ These are the product owner's ten rules, made concrete for this codebase. Breaki
    - Backend errors use the existing error codes.
    - Nothing is swallowed with an empty `catch`.
    - Log once where Wave 1 logs; for example, the unknown-kind skip logs once.
-8. **No degraded UI/UX.** The Last Page visual language, the two pens, the 44 px targets, nothing under 12 px, AA contrast, reduced-motion paths, and behaviour at 200% text all hold for every new screen (`04-frontend-guide.md`).
+   - Every backend log call follows the log and error policy in `docs/04-operations/SECURITY.md` ("Logging and error reporting"): ids, counts, states and stable codes only, under keys the policy keeps (`03-backend-guide.md` §5.6). `tests/security/test_policy_docs.py::test_no_log_call_passes_a_value_the_policy_throws_away` fails on a log keyword such as `answer=`, `text=`, `guess=`, `code=` or `round_key=`.
+8. **No degraded UI/UX.** The Last Page visual language, the two pens, the 44 px targets, nothing under 12 px, AA contrast, reduced-motion paths, and behaviour at 200% text (Android's text size included, measured as drawn, never with a rem container query) all hold for every new screen (`04-frontend-guide.md` §3.9).
 9. **No unnecessary dependencies.** Wave 2 needs no new npm or Python package. Drawing, boards and replay are SVG plus the existing framer-motion and WAAPI. Adding a dependency needs the product owner's approval (§6).
 10. **No unverified completion.** A task is done only when its tests are written first and pass, the full suite and CI-equivalent checks are green, and its UI has been looked at in a real browser at phone size (`05-testing-and-qa.md`). Report test counts and command output, not "should work".
 
@@ -117,7 +118,7 @@ The architect's decisions AD-1 … AD-16 (`02-architecture.md` §2.1) and the ar
 | 25 | **Who goes first.** Petals: the starter sets the word. Rough Sketch: the starter draws. Dots & Boxes and Drop Four: the starter moves first. Tic-tac-toe: X is whoever starts the Duo's first game; after that X alternates every game, whoever starts it. |
 | 26 | **Results.** In Petals, the guesser wins by finding every letter, and the setter wins if all seven petals fall; there is no draw and no score. Rough Sketch has no winner: its outcome is `{guessed, tries}`, and its Games row shows "Played N times" with no last-result line. |
 | 27 | **Boards pick, then confirm.** Tapping a cell, line or column marks it in your pen, and a pill confirms. Tapping the picked target a second time also confirms, and so does Enter/Space on it. Petals letters send on a single tap. |
-| 28 | **The finish for games without a score or winner.** It extends the shared `GameFinish`; it is never a second finish component. `02-architecture.md` §6 gives the exact shape at the baseline (`1658067`). |
+| 28 | **The finish for games without a score or winner.** It extends the shared `GameFinish`; it is never a second finish component. `02-architecture.md` §6 gives the exact shape at the baseline (`f68d92d`). |
 | 29 | **Drop Four discs** ink in (their ring draws with Ink) and carry their owner's initial. |
 | 30 | **Rough Sketch replay** plays until the guesser's first guess. After that, the drawing is shown already drawn, with "Watch it again". |
 | 32 | **Rough Sketch strokes never ride in the Duo snapshot's run list.** There, `strokes` is null and `has_drawing` is true. Strokes come only in a run's own responses, and the screen fetches the single run when strokes are missing. A strokes-less copy never replaces a loaded drawing at an equal or newer version. |
@@ -141,8 +142,8 @@ The architect's decisions AD-1 … AD-16 (`02-architecture.md` §2.1) and the ar
 ## 5. How the work is organised
 
 - **Branches.** Work happens on a branch named `duo-wave2` (AD-16).
-  - It is cut from `main` if `main` contains `1658067` **and** the commit that adds `docs/duo-wave2/`. Otherwise it is cut from `duo-wave2-handoff`, the package's branch, based on `duo-wave1-hardening` (C-6). `06-execution-checklist.md` §2.2 has the commands.
-  - Before the first commit, `git merge-base --is-ancestor 1658067 HEAD` must exit 0 and `docs/duo-wave2/` must be tracked. If either fails, stop (README, "Before you start").
+  - It is cut from `main` if `main` contains `f68d92d` **and** this version of the package at `docs/03-engineering/plans/duo-wave2/`. Otherwise it is cut from `duo-wave1-hardening`, which carries both (C-6). `06-execution-checklist.md` §2.2 has the commands.
+  - Before the first commit, `git merge-base --is-ancestor f68d92d HEAD` must exit 0 and `docs/03-engineering/plans/duo-wave2/` must be tracked. If either fails, stop (README, "Before you start").
   - W2-01's two commits are made directly on `duo-wave2`, in the main checkout. There is no W2-01 branch and nothing is merged (C-2).
   - The parallel lanes branch from `duo-wave2` once W2-01's commits are on it and Gate 1 has passed.
   - Never commit to `main`.
@@ -179,6 +180,10 @@ These traps cost real hours during Wave 1.
 | Typecheck | Use `npx tsc -b` (the `typecheck` script). Never `tsc -p tsconfig.json`: it checks nothing. |
 | Browser | Use Edge only (`channel: "msedge"`). Chrome isn't installed, so the Playwright MCP doesn't work. Drive Edge with small scripts that require `frontend/node_modules/@playwright/test`. |
 | Flaky e2e | Under load, `onboarding`, `photos` and `realtime` specs can time out. Rerun alone with `--timeout=150000` before calling it a bug. |
+| Edge's camera | The specs that take a new student through sign-up and onboarding fail on this machine: Edge's synthetic camera track ends mid-flow, then the page gets `NotFoundError`. It fails the same way on the old code `1658067`, so it is this machine's camera service, not a regression, and not Wave 2's concern. Record those specs with their error, check every Duo, games, rooms and realtime spec passed, and leave them to CI (`05-testing-and-qa.md` §1.5). |
+| e2e and `src` | Nothing touches `frontend/src` while an e2e run is going: Playwright serves the app from Vite's dev server, so a saved file reloads the page under a running spec. Edit after the run ends. |
+| Capacitor | `npx cap sync` works on this machine's Node 24: `capacitor.config.ts` no longer uses `import.meta`, which the CLI's loader choked on ("exports is not defined in ES module scope"). The old `capacitor.config.json` workaround is no longer needed. |
+| Android device check (optional, Gate 3) | The method of `.superpowers/sdd/2026-11-20-duo-last-page/android-check-report.md` (git-ignored; may be missing on a fresh clone). In a temporary worktree only: a debug APK with `applicationIdSuffix ".qa"` beside the owner's installed app, `server.url` `http://localhost:5174` reached through `adb reverse tcp:5174` (and `tcp:9000` for photos), against the e2e API stack (8010, `campus_crush_e2e`, Redis 14); AVD `Medium_Phone_API_36.1`. Real taps with `adb shell input tap` (the element's box × DPR), page state through Playwright over CDP (`webview_devtools_remote_<pid>`), recordings with `adb emu screenrecord`. 200% text is `adb shell settings put system font_scale 2.0` (the app keeps its screen and re-measures, §3.9 of 04); "Remove animations" is `animator_duration_scale 0`. Afterwards restore every setting, uninstall the QA build, remove the `adb reverse` rules and the worktree, and stop only the servers you started. |
 | Docker clock | After the PC sleeps, Docker's VM clock drifts and uploads fail with `RequestTimeTooSkewed`. Check `docker ps` and re-run `docker compose up -d`. |
 | Dev servers | The product owner often keeps their own `npm run dev` running on 5173/5174. Never stop a server you didn't start. Each lane has its own port for its harness page (§8): W2-03 5290, W2-05 5291, W2-07 5292, W2-09 5293, W2-11 5294 (C-1). A lane starts no API and no e2e run. |
 

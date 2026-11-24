@@ -4,13 +4,13 @@ How Wave 2 is built on Wave 1: the decisions, who does what, how data moves, the
 
 Read [00-ground-rules.md](00-ground-rules.md) and [01-blueprint.md](01-blueprint.md) first. Unknowns and open questions are in [07-risks-and-open-questions.md](07-risks-and-open-questions.md).
 
-Paths are relative to the repo root. Under `backend/`, `app/` and `tests/` are written without the prefix. Under `frontend/`, `src/` and `e2e/` are written without it. Every `path:line` is at the baseline, `1658067` (see [§1](#1-baseline-and-scope)).
+Paths are relative to the repo root. Under `backend/`, `app/` and `tests/` are written without the prefix. Under `frontend/`, `src/` and `e2e/` are written without it. Every `path:line` is at the baseline, `f68d92d` (see [§1](#1-baseline-and-scope)).
 
 ---
 
 ## 1. Baseline and scope
 
-**Baseline:** branch `duo-wave1-hardening` at `1658067`, or `main` once that branch is merged. It is Wave 1 as merged (`a29b030`, PR #15) plus the hardening fixes listed below. This package is committed on `duo-wave2-handoff`, which is based on `duo-wave1-hardening` (C-6); README "Before you start" says where `duo-wave2` is cut from. Before starting, confirm the baseline is in your history: `git merge-base --is-ancestor 1658067 HEAD` must exit 0.
+**Baseline:** branch `duo-wave1-hardening` at `f68d92d`, or `main` once that branch is merged. It is Wave 1 as merged (`a29b030`, PR #15), plus the hardening fixes listed below (merged in PR #17 at `1658067`), plus the log and error policy and the Android fixes listed after them. This package is in git at `docs/03-engineering/plans/duo-wave2/` on `duo-wave1-hardening` (C-6); README "Before you start" says where `duo-wave2` is cut from. Before starting, confirm the baseline is in your history: `git merge-base --is-ancestor f68d92d HEAD` must exit 0.
 
 The hardening made seven items that earlier drafts gave to W2-01 into **existing behaviour**. They are marked EXISTING throughout this package:
 
@@ -19,10 +19,18 @@ The hardening made seven items that earlier drafts gave to W2-01 into **existing
 | AD-2 | `5cf31df` | `service.views(..., *, listed=True)` (`service.py:116-145`) guards each run's view in the run list. A view that raises logs one warning, `activity_run_view_failed` (run id, kind and exception type only), and that run is left out. `list_runs` passes `listed=True` (`service.py:725`). Single-run paths still raise. |
 | AD-4 (part) | `3037c7e` | `tests/activities/test_kinds.py:124` `test_each_kind_check_in_the_database_allows_exactly_its_enum` compares each kind CHECK in `pg_constraint` with the enums. `:144` `test_a_run_of_every_kind_can_be_stored` stores one run of every `ActivityKind`. |
 | B3 | `1365812` | A kind missing from `ACTIVITY_ROOM` is refused cleanly: `invitations.send` uses `ACTIVITY_ROOM.get` and returns 422 `invitation_invalid` `{activity: wrong_room}` (`rooms/invitations.py:154-157`). `gateway._enter` closes 1008 (`realtime/gateway.py:338-343`). |
-| AD-8 (part) | `9bcbf36` | The unknown-kind fixtures use `"not_a_real_game"` (`HttpActivityService.test.ts:271`, `AppProvider.games.test.tsx:267`). `GamesIndex.test.tsx:129-131` scopes "7" to its own group's region. |
+| AD-8 (part) | `9bcbf36` | The unknown-kind fixtures use `"not_a_real_game"` (`HttpActivityService.test.ts:271`, `AppProvider.games.test.tsx:267`). `GamesIndex.test.tsx:141-143` scopes "7" to its own group's region. |
 | AD-9 + quiet refresh | `7063adf`, `1658067` | `useRun`'s `already_answered` fallback calls `refreshActivity(duo.id, id)` (`useRun.ts:157-158`). `refreshActivity(duoId, runId)` is on `state/app-context.ts:148-149` and built in `AppProvider.tsx:1154-1157` through `activityCall`. `RunHandle.refresh()` (`useRun.ts:33`, `:188-197`) is a quiet read: no `busy`, and it never touches a failed answer's error. |
 | AD-11 | `cc6bf91` | Date assertions use `formatShortDate`. The e2e stub regexes accept either day order (`e2e/games.spec.ts:122-124`, `:189`). |
 | AD-13 | `76a0941`, `df4a7a9` | `palette.test.ts` reads the real `@utility on-paper` block. It asserts the paper pairs (`gamesOnPaper`), rani's pen on paper at 3:1, **rani on muted paper as never-use** (below 3:1), and a drift guard tying `bg-paper` to `on-paper`. |
+
+After the hardening, the baseline gained three things outside the Duo's own modules that Wave 2 builds with. They change no contract in this document:
+
+| Item | What now exists | Where Wave 2 follows it |
+|---|---|---|
+| The log and error policy | One processor chain masks secret and personal keys in every log line; exceptions are logged as type and frames, never their message; a 422 never echoes what was sent; `APP_ENV` `local` and `test` alone may log at DEBUG, use the email outbox or echo SQL. Policy: `docs/04-operations/SECURITY.md`, "Logging and error reporting". Code: `app/core/logging.py`, `app/core/errors.py`, `app/core/config.py`. Tests: `tests/security/`. | `03-backend-guide.md` §5.6, `05-testing-and-qa.md` §5.5 |
+| 200% text measured as drawn | `hooks/useNarrowerThanText.ts` (`useNarrowerThanText`, `useTextScale`, `useMeasured`, `contentWidth`, `TEXT_ZOOM_EVENT`). Every Wave 1 layout that stacked with a rem container query now stacks from this measure. | `04-frontend-guide.md` §3.9 |
+| Android shell behaviour | One reduced-motion switch (`lib/reducedMotion.ts`, `followReducedMotion`, fed by the app's `MotionSetting` bridge); a status-bar scrim (`components/layout/StatusBarScrim.tsx`, laid by `MobileFrame` and `DuoLayout`); Back offered to the page first (`hooks/useAppBack.ts`, `MainActivity`). | `04-frontend-guide.md` §3.9 |
 
 **Scope.** This package covers Wave 2's five kinds and the shared changes they need. Nothing else in the app changes; see `00-ground-rules.md` §2.
 
@@ -51,7 +59,7 @@ These are binding (`00-ground-rules.md` §4). The "Lands in" column says where e
 | AD-13 | Paper contrast is measured for real. Rani is never drawn on muted paper. Each new board colour pair is added to `palette.test.ts` before a board uses it. | **EXISTING** test; new rows Wave 2 | [§9](#9-integration-with-wave-1); W2-01 |
 | AD-14 | Turn wording. Screens say "Your move" / "<Name>'s move", never "Your turn". A turn game counts as the viewer's turn on the Duo home and the Games row only when `turn === "me"` AND (the other has acted OR `startedBy === "them"`). | Wave 2 | [§8.4](#84-whose-move-it-is-outside-the-game), PD-6; W2-01 |
 | AD-15 | Turn games have no clock. The 14-day idle end applies. Rough Sketch's 60 s is client-side, started by an explicit tap, with no auto-send. The server accepts a late drawing. A 24 KB guard applies to the drawing's JSON. | Wave 2 | [§4.4](#44-end-game-and-the-14-day-idle-end), [§10.2](#102-validation); W2-10, W2-11 |
-| AD-16 | Wave 2 works on branch `duo-wave2`, cut from the baseline (from `main` or `duo-wave2-handoff`, C-6). W2-01 commits directly on it, with no merge (C-2). Lanes branch from it once W2-01's commits are on it and Gate 1 has passed. | Wave 2 | `01-blueprint.md` §5 |
+| AD-16 | Wave 2 works on branch `duo-wave2`, cut from the baseline (from `main` or `duo-wave1-hardening`, C-6). W2-01 commits directly on it, with no merge (C-2). Lanes branch from it once W2-01's commits are on it and Gate 1 has passed. | Wave 2 | `01-blueprint.md` §5 |
 
 ### 2.2 Package decisions
 
@@ -723,7 +731,7 @@ interface GameFinishProps {
 |---|---|---|
 | `StonePaperScissors.tsx:216-233` | `winner={phase === "ended" ? null : run.winner}` + `score` | `finish={phase === "ended" \|\| run.winner === null ? null : scoredFinish(KIND, run.winner, score, partner.name)}` |
 | `NameGame.tsx:233-248` | the same | the same pattern |
-| `BookCricket.tsx:196-211` | the same | the same pattern |
+| `BookCricket.tsx:197-212` | the same | the same pattern |
 | `SealedRoundsGame.tsx:126-138` | `winner={null} score={{mine: 0, theirs: 0}}` | `finish={null}` |
 
 `phase === "ended"` still comes from `run.ended` (never inferred from a null winner).
@@ -921,7 +929,7 @@ Generic paths that need **nothing** per kind: `isEndedRun`, `finishedSince` → 
 - **Legality:** cell or line free; column not full; the next key only; no repeated letter; no guess before the word or drawing (425).
 - **Rough Sketch:** total points ≤ 600, coordinates 0–1000, monotonic `t` ≤ 60,000 ms, and the 24 KB guard on the compact JSON (AD-15).
   - The timestamps are the client's. The server checks only their shape. AD-15 accepts this: a late drawing is still a drawing.
-  - Before any rule runs, a request is bounded by the 1 MiB body cap (`core/config.py:103`) and `ANSWER_LIMIT`.
+  - Before any rule runs, a request is bounded by the 1 MiB body cap (`core/config.py:110`) and `ANSWER_LIMIT`.
 - **Guess text:** `clean_text` (trim, 1–40 characters, one line). Matching folds NFKD, drops combining marks, casefolds, keeps a–z, and accepts plurals (`s`, `es`, `y` → `ies`). That is the spec's "folded match, plurals accepted".
 
 ### 10.3 Secrecy
@@ -943,7 +951,7 @@ How it holds:
 - The `games` summary reads only `winner` / `score` (and no new kind stores a word in `outcome`).
 - The list guard logs the exception **type** only (`service.py:136-143`).
 - PD-1 removes the one planned lookup that could raise with a word in a `KeyError` message.
-- **Policy for Wave 2 code:** no rules or view code raises an exception whose message contains a word, an answer or any user text. The app-wide middleware logs exception messages on a 500 (`app/core/middleware.py:57`; [07 OOS-1](07-risks-and-open-questions.md#oos-1--the-request-middleware-logs-exception-messages)).
+- **Policy for Wave 2 code:** no rules or view code raises an exception whose message contains a word, an answer or any user text. Since the log policy landed, a 500 is logged as the exception's type and frames, never its message (`app/core/middleware.py:83`, `app/core/logging.py` `render_exceptions`; [07 OOS-1](07-risks-and-open-questions.md#oos-1--the-request-middleware-logs-exception-messages), resolved), but the rule stays: a message can still reach a `local` log, and a test's assertion text. Every log call follows `docs/04-operations/SECURITY.md` ("Logging and error reporting"; [03 §5.6](03-backend-guide.md#56-what-is-never-logged)).
 
 Secrecy tests mirror `tests/activities/test_sealed.py:59-159` and `tests/activities/test_activities.py:502-522` (W2-08, W2-10). They scan everything the guesser's app receives: start, get, list and answer responses, refused calls, the Duo snapshot, every socket event including `activity:started`, and the run fetched after an event. They also scan the `activity.changed` outbox rows and the captured DEBUG log, for each of the three offers, the picked word and the sketch word (casefolded).
 
@@ -966,4 +974,4 @@ Secrecy tests mirror `tests/activities/test_sealed.py:59-159` and `tests/activit
 | Payload sizes (approx.) | Tic-tac-toe ≤ 1.5 KB; Dots & Boxes and Drop Four ≤ 5 KB at a full board; Petals ≤ 2 KB; Rough Sketch single run ≤ about 20 KB; Rough Sketch listed < 2 KB (tested). | Strokes only in single-run responses. |
 | Realtime | Moves go over HTTP (`ANSWER_LIMIT` 120/min per student). The socket's 60 inbound frames / 10 s (`protocol.py:47-48`) is not used by moves. Per move: one `activity:answered` (ids) to each member, then one GET each. On completion: one `activity:completed` (listed) each. Outbound queue 256 per connection (`hub.py:106-116`). | No new frames. A 40-move Dots & Boxes game is 80 small events and 80 GETs. The completed event for Rough Sketch carries no strokes (AD-5). |
 | Request size | A `SketchAnswer` is bounded by 600 × 600 points by the schema and by the 1 MiB body cap. | The rules refuse anything over 600 total points before storing. |
-| App rendering | 60 fps at 4× CPU throttle (spec Goals). Each move re-renders the Duo subtree (`useRun` reads `duo.runs`; `DuoLayout`'s `activityKey` marks seen on each status flip, `DuoLayout.tsx:85-90`). | Memoise board cells, lines and holes on (owner, picked, focused). No `useSize` / ResizeObserver per cell (fixed `viewBox`). No framer `layout` / `drag`. `InkPath` paths stay mounted (AD-10) without a framer wrapper each. Rough Sketch: write the live stroke's `d` to the DOM directly; isolate the seconds counter so the pad doesn't re-render each second; chain replay strokes instead of scheduling 600 at once. Keep `FinishStub`'s deferred render. Details in `04-frontend-guide.md`. |
+| App rendering | 60 fps at 4× CPU throttle (spec Goals). Each move re-renders the Duo subtree (`useRun` reads `duo.runs`; `DuoLayout`'s `activityKey` marks seen on each status flip, `DuoLayout.tsx:86-91`). | Memoise board cells, lines and holes on (owner, picked, focused). No `useSize` / ResizeObserver per cell (fixed `viewBox`). No framer `layout` / `drag`. `InkPath` paths stay mounted (AD-10) without a framer wrapper each. Rough Sketch: write the live stroke's `d` to the DOM directly; isolate the seconds counter so the pad doesn't re-render each second; chain replay strokes instead of scheduling 600 at once. Keep `FinishStub`'s deferred render. Details in `04-frontend-guide.md`. |

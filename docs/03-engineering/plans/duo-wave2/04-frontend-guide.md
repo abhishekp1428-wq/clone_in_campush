@@ -5,8 +5,8 @@ How to build the app side of Wave 2: where every file goes, what W2-01 changes i
 Read [00-ground-rules.md](00-ground-rules.md), [01-blueprint.md](01-blueprint.md) and [02-architecture.md](02-architecture.md) first. Open questions and their defaults are in [07-risks-and-open-questions.md](07-risks-and-open-questions.md). The test checklist SC1–SC15 is defined in `05-testing-and-qa.md`; this guide gives each screen's values for it.
 
 **Conventions.**
-- Paths are under `frontend/src/` unless written in full, as in 02. Every `path:line` is at the baseline `1658067`.
-- "Prototype" is `docs/superpowers/specs/2026-11-20-duo-last-page-prototype.html`; "spec" is `docs/superpowers/specs/2026-11-20-duo-last-page-design.md`; "the old plan" is `docs/superpowers/plans/2026-11-21-duo-last-page-wave2.md`.
+- Paths are under `frontend/src/` unless written in full, as in 02. Every `path:line` is at the baseline `f68d92d`.
+- "Prototype" is [`docs/02-product-and-design/specs/2026-11-20-duo-last-page-prototype.html`](../../../02-product-and-design/specs/2026-11-20-duo-last-page-prototype.html); "spec" is [`docs/02-product-and-design/specs/2026-11-20-duo-last-page-design.md`](../../../02-product-and-design/specs/2026-11-20-duo-last-page-design.md); "the old plan" is [`docs/03-engineering/plans/2026-11-21-duo-last-page-wave2.md`](../2026-11-21-duo-last-page-wave2.md).
 - "Kavya" stands for `partner.name` in every example. Screens always use the real name.
 - ` ` is a no-break space. Where a test compares a stub line, it computes the day with `formatShortDate` (AD-11).
 - **FD-n** marks a decision this guide makes where the spec, the prototype, the ADs and the old plan are silent. All are safe and reversible; §12 lists them, with the gaps found in the other documents.
@@ -29,7 +29,7 @@ A run travels one way. Nothing skips a layer (`00-ground-rules.md` §3.2).
 | Run hook | `components/duo/activities/useRun.ts` | One run for one screen: `run`, `error`, `limit`, `busy`, `answer`, `act`, `end`, `refresh`, `restart`, `begin` (`RunHandle`, `:17-38`). |
 | Screen | `components/duo/activities/<Game>.tsx` | Phases, motion, the live region. Words come from `lib/games/<game>.ts`. |
 | Board | `components/duo/games/boards/<Board>.tsx` | A drawing plus its targets. Props in, `onActivate(index)` out. No server state, no `useRun`. |
-| Shell | `components/duo/games/GameShell.tsx` | ×, title, mor dot, ⋯ End game, `aside` (`:19-32`). |
+| Shell | `components/duo/games/GameShell.tsx` | ×, title, mor dot, ⋯ End game, `aside` (`:20-33`). |
 | Pure words | `lib/games/<game>.ts` | Names, move lines, turn lines, finish words, moment words, geometry. Unit-tested. |
 
 A screen reads its run only from `useRun`. It never calls `fetch`, never keeps its own copy of server state, and never derives a result: winners, lines, hits, box owners and words all come from the run.
@@ -71,36 +71,37 @@ Copy these patterns, not the code around them. Stone Paper Scissors (SPS) is `co
 
 | Pattern | Where | What to copy |
 |---|---|---|
-| Kind constant and phase union | SPS `:21`, `:23`; BC `:18`, `:20` | `const KIND = "tic_tac_toe"`; a `Phase` string union |
-| The run hook | SPS `:51`; BC `:85` | `const { run, error, limit, busy, answer, end, restart } = useRun(duo, KIND, { unseen })`. Rough Sketch also takes `refresh`. |
-| Guards | SPS `:64-66`; BC `:97-99` | `useOneAtATime()`, `useLeave(end, onClose)`, `useTalk(duo.id, onTalk)` |
-| First sight of a run | SPS `:71-77`; BC `:103-108` | `if (run && run.id !== opened) { setOpened(run.id); … }` in render: everything already in the run is history |
+| Kind constant and phase union | SPS `:21`, `:23`; BC `:19`, `:21` | `const KIND = "tic_tac_toe"`; a `Phase` string union |
+| The run hook | SPS `:51`; BC `:86` | `const { run, error, limit, busy, answer, end, restart } = useRun(duo, KIND, { unseen })`. Rough Sketch also takes `refresh`. |
+| Guards | SPS `:64-66`; BC `:98-100` | `useOneAtATime()`, `useLeave(end, onClose)`, `useTalk(duo.id, onTalk)` |
+| First sight of a run | SPS `:71-77`; BC `:104-109` | `if (run && run.id !== opened) { setOpened(run.id); … }` in render: everything already in the run is history |
 | A change this screen didn't wait for | SPS `:78-85` | Shown as it stands; the local pick goes |
-| The shell helper | SPS `:92-104`; BC `:116-127` | `GameShell` with `menu={onEnd ? { onEnd } : undefined}` and `aside` |
-| Before the run exists | SPS `:106`; BC `:129` | `if (!run) return shell(<RunOpening error={error} limit={limit} onRetry={restart} />)` |
-| Ended versus finished | SPS `:113-124`; BC `:136` | From `run.ended`, never from a null winner |
-| Motion only for what was seen live | SPS `:129-130` (`calm`); BC `:131-133` (`turning`/`view`) | Mount every mark undrawn (AD-10, §3.5) |
-| Holding the last move before the finish | BC `:110-114`, `:152` | A `holding` flag set when the finish is seen live and cleared after a timer; skipped with reduced motion. BC times it with `LAST_BALL_HOLD_MS`; a Wave 2 screen times it with `FINISH_HOLD_MS`, never the cricket-named constant (§3.4, G-4) |
-| One persistent live region | SPS `:213-215`; BC `:171-174` | `<p className="sr-only" aria-live="polite">{announcement}</p>`, the column's first child in every phase |
-| Sending once | SPS `:177-183`; BC `:155-162` | `once(async () => { if (!canAct \|\| busy) return; await answer(key, value) })` |
-| Error beside the action | SPS `:277-293`; BC `:183-193` | `<div className="mt-auto px-4 pt-6"><Problem error={error} />` then the `PILL` |
-| The finish | SPS `:216-233`; BC `:196-211` | `GameFinish` with `top` and `children` |
-| End game only while open | SPS `:298`; BC `:214` | `run.status === "completed" ? undefined : leave` |
+| The shell helper | SPS `:92-104`; BC `:117-128` | `GameShell` with `menu={onEnd ? { onEnd } : undefined}` and `aside` |
+| Before the run exists | SPS `:106`; BC `:130` | `if (!run) return shell(<RunOpening error={error} limit={limit} onRetry={restart} />)` |
+| Ended versus finished | SPS `:113-124`; BC `:137` | From `run.ended`, never from a null winner |
+| Motion only for what was seen live | SPS `:129-130` (`calm`); BC `:132-134` (`turning`/`view`) | Mount every mark undrawn (AD-10, §3.5) |
+| Holding the last move before the finish | BC `:111-115`, `:153` | A `holding` flag set when the finish is seen live and cleared after a timer; skipped with reduced motion. BC times it with `LAST_BALL_HOLD_MS`; a Wave 2 screen times it with `FINISH_HOLD_MS`, never the cricket-named constant (§3.4, G-4) |
+| One persistent live region | SPS `:213-215`; BC `:172-175` | `<p className="sr-only" aria-live="polite">{announcement}</p>`, the column's first child in every phase |
+| Sending once | SPS `:177-183`; BC `:156-163` | `once(async () => { if (!canAct \|\| busy) return; await answer(key, value) })` |
+| Error beside the action | SPS `:277-293`; BC `:184-194` | `<div className="mt-auto px-4 pt-6"><Problem error={error} />` then the `PILL` |
+| The finish | SPS `:216-233`; BC `:197-212` | `GameFinish` with `top` and `children` |
+| End game only while open | SPS `:298`; BC `:215` | `run.status === "completed" ? undefined : leave` |
 | A radio group with arrow keys | SPS `:317-357` | `role="radiogroup"`, `moveRadio(event, values, picked, onPick)`, `tabIndex` on the checked one or the first |
 | A ring outside a card | SPS `:25-28`, `:376-407` | `RING_REACH = 6`, `useSize`, `scaledRing`, `InkPath` in an `overflow-visible` svg |
 | A tally in the two pens | SPS `:303-314` | `font-shout text-[1.25rem]`, yours `text-primary-ink`, the partner's name `truncate` |
-| A layout that stacks at 200% text | BC `:223-235` | `@container` + `@max-[17rem]:` |
-| Drawing text sized in px | `components/duo/games/boards/Book.tsx:43-46` | `TYPE` in px, so 200% text can't outgrow the drawing |
-| A field on paper | `components/duo/activities/NameFields.tsx:41-65` | `field-paper`, `min-h-12`, `text-[1rem]`, `autoComplete="off"`, `autoCorrect="off"`, `spellCheck={false}` |
+| A layout that stacks at 200% text | BC `:226-239` (`Scorecard`) | `const { ref, narrow } = useNarrowerThanText<HTMLDivElement>(17)`; `ref` and `data-narrow={narrow \|\| undefined}` on the deciding element, named `group/card`; the stacked classes as `group-data-[narrow]/card:…`. Never a rem container query (§3.9) |
+| Drawing text that stays the drawing's size | `components/duo/games/boards/Book.tsx:46-57` (`TYPE`), `:80`, `:92` | `useTextScale()` on the drawing, `style={{ "--unzoom": 1 / textScale }}`, and each size as `text-[length:calc(27px*var(--unzoom,1))]`, so Android's 200% text can't outgrow the drawing (§3.9) |
+| A name fitted to its column, measured as drawn | `components/duo/home/Masthead.tsx:37-70` (`MastName`) | `useMeasured` + `contentWidth`: measure the words after layout, shrink by what the widest overflows (§3.9) |
+| A field on paper | `components/duo/activities/NameFields.tsx:50-83` | `field-paper`, `min-h-12`, `text-[1rem]`, `autoComplete="off"`, `autoCorrect="off"`, `spellCheck={false}` |
 | Test harness | `StonePaperScissors.test.tsx:10-25` | Hoisted `useReducedMotion` flag; `vi.mock("./useRun", …)` with a mutable `handle` |
 | WAAPI spy | `components/motion/motion.test.tsx:50-61`, `:76` | `Object.defineProperty(Element.prototype, "animate", …)`; clean up with `Reflect.deleteProperty` |
 
 ### 1.4 Where the words live
 
 - **Game words** (names, move lines, turn lines, finish words, moment words, labels that take the partner's name) are functions in `lib/games/<game>.ts`, tested there. A screen never builds a sentence inline.
-- **Fixed button labels** ("Play here", "Draw this line", "Drop it", "Send it", "Clear", "Guess", "Skip", "Watch it again") sit in the component, as Wave 1's do ("Lock in", SPS `:291`; "Open the book", BC `:191`).
+- **Fixed button labels** ("Play here", "Draw this line", "Drop it", "Send it", "Clear", "Guess", "Skip", "Watch it again") sit in the component, as Wave 1's do ("Lock in", SPS `:291`; "Open the book", BC `:192`).
 - **Word lists** never reach the app. Petals offers and the sketch word arrive only inside a run view (AD-3).
-- The partner's name is `partner.name`, which is the full profile name (`pages/duo/DuoLayout.tsx:149`). The viewer's is `me.name`, which falls back to "You" (`components/duo/duoContext.ts:36-38`).
+- The partner's name is `partner.name`, which is the full profile name (`pages/duo/DuoLayout.tsx:150`). The viewer's is `me.name`, which falls back to "You" (`components/duo/duoContext.ts:36-38`).
 
 ---
 
@@ -159,7 +160,7 @@ No screen or board writes 7, 3, 600, 1000 or 60 as a literal.
 | `petals` | Petals | Guess their word before the flower's bare | 3 min | `turns` | "You pick a word for {name}, one of three on offer." / "{name} guesses a letter at a time. Each wrong letter pulls a **petal**." / "{name} has to find every letter before all **seven** petals fall." |
 | `rough_sketch` | Rough Sketch | Draw it, they guess it | 3 min | `turns` | "You get a word and **sixty seconds** to draw it." / "{name} watches it come together, then has **three guesses**." / "Plurals count. The spelling has to be right." |
 
-`purpose` is the implementer's, one line on what the game helps two people do. Taglines and purposes print raw: only `rules` substitute `{name}` (`GameCover.tsx:33-39`). The cover then shows "About 1 min · live or later" or "About 3 min · turn by turn" (`PLAYS`, `lib/games/catalogue.ts:22-26`).
+`purpose` is the implementer's, one line on what the game helps two people do. Taglines and purposes print raw: only `rules` substitute `{name}` (`GameCover.tsx:34-40`). The cover then shows "About 1 min · live or later" or "About 3 min · turn by turn" (`PLAYS`, `lib/games/catalogue.ts:22-26`).
 
 **`config/games.ts`** (`:17-21`): the play group becomes `["stone_paper_scissors", "name_place_animal_thing", "book_cricket", "dots_and_boxes", "tic_tac_toe", "drop_four", "petals", "rough_sketch"]`. Keeping the five after `book_cricket` keeps `duoRecommendations.test.ts` "skips turn-only games…" green (R-10).
 
@@ -281,7 +282,7 @@ export function scoredFinish(
 |---|---|
 | `StonePaperScissors.tsx:216-233` | `finish={phase === "ended" \|\| run.winner === null ? null : scoredFinish(KIND, run.winner, run.score, partner.name)}` |
 | `NameGame.tsx:233-248` | the same pattern, with the score it passes today |
-| `BookCricket.tsx:196-211` | the same pattern, with `score` (`:164-167`) and `view.winner` |
+| `BookCricket.tsx:197-212` | the same pattern, with `score` (`:165-168`) and `view.winner` |
 | `SealedRoundsGame.tsx:126-138` | `finish={null}` |
 
 **Tests.**
@@ -296,7 +297,7 @@ export function scoredFinish(
   - `markFinishSeen` is called with the run id;
   - `finish={null}` → "This game was ended. It won't count.", no stub, no "Kept in your Duo.", `markFinishSeen` not called;
   - Rematch → `onAgain`; Talk about it → `onTalk`; Back to games → `onDone`.
-- These pass **unchanged**: the SPS, NPAT (`NameGame.test.tsx:836`, `100 to 80`) and Book Cricket finish tests, `SealedRoundsGame.test.tsx`, and `DuoActivity.test.tsx` "(Ruling 31)" (`:388`).
+- These pass **unchanged**: the SPS, NPAT (`NameGame.test.tsx:877`, `100 to 80`) and Book Cricket finish tests, `SealedRoundsGame.test.tsx`, and `DuoActivity.test.tsx` "(Ruling 31)" (`:388`).
 
 ### 2.9 The shared turn-screen parts
 
@@ -432,7 +433,7 @@ All three are W2-01's ([02 §9](02-architecture.md#9-integration-with-wave-1), G
 
 - `lib/games/catalogue.test.ts` "keeps the config's groups and only available games" (`:13-17`): mock `@/config/activities` with `drop_four` unavailable and every other game available. Assert that the play group equals `GAME_GROUPS`' play list without `drop_four`. No lane's `available` flip can then break it.
 - `lib/duoRecommendations.test.ts` "still offers something once everything is played" (`:94-101`): mark `GAME_GROUPS.flatMap((group) => group.kinds)` played. It then holds whichever games are open.
-- Already EXISTING (don't redo): `not_a_real_game` fixtures (`HttpActivityService.test.ts:271`, `AppProvider.games.test.tsx:267`); `GamesIndex.test.tsx:125-132` scoped to its region; `useRun.test.tsx:445` (already-answered fetches the run).
+- Already EXISTING (don't redo): `not_a_real_game` fixtures (`HttpActivityService.test.ts:271`, `AppProvider.games.test.tsx:267`); `GamesIndex.test.tsx:137-144` scoped to its region; `useRun.test.tsx:445` (already-answered fetches the run).
 
 ---
 
@@ -440,7 +441,7 @@ All three are W2-01's ([02 §9](02-architecture.md#9-integration-with-wave-1), G
 
 ### 3.1 Tokens and the two pens
 
-Values are `src/index.css`: the board at `:577-627`, `.on-paper` at `:300-325`, `[class~="bg-paper"]` at `:371-381`, `duo-atmosphere` at `:388-391`.
+Values are `src/index.css`: the board at `:593-643`, `.on-paper` at `:316-341`, `[class~="bg-paper"]` at `:387-397`, `duo-atmosphere` at `:404-407`.
 
 | Token | Board | On paper | Wave 2 job |
 |---|---|---|---|
@@ -465,38 +466,40 @@ Values are `src/index.css`: the board at `:577-627`, `.on-paper` at `:300-325`, 
 
 ### 3.2 Type, and the caps that hold at 200%
 
-Utilities are at `index.css:229-252`. `h1, h2, h3, .font-display, .font-shout, .font-title` break a word only as a last resort (`:658`). Display lines add `WRAP_WORDS` (`gameParts.tsx:32`).
+Utilities are at `index.css:245-268`. `h1, h2, h3, .font-display, .font-shout, .font-title` break a word only as a last resort (`:674`). Display lines add `WRAP_WORDS` (`gameParts.tsx:32`).
+
+"200%" means two things, and both must hold (§3.9): Edge with the root at 200% (rem grows, px and `cqw` don't), and Android's text size at 200% (the WebView's text zoom doubles **every** HTML font size, px, `vw` and `cqw` included, but not the rem a container query reads; SVG `<text>` in user units is not grown).
 
 | Role | Classes | At 200% text |
 |---|---|---|
-| Finish heading | `GameFinish`'s `font-display text-[clamp(28px,10vw,2.3rem)] leading-[1.05]` | `10vw` caps it (32 px at 320) |
-| Screen heading (Petals picking, Rough Sketch's word) | `mx-5 mt-[26px] text-balance text-center font-display text-[clamp(28px,10vw,2.3rem)] leading-[1.05]` + `WRAP_WORDS` | the same cap |
+| Finish heading | `GameFinish`'s `font-display text-[clamp(28px,10vw,2.3rem)] leading-[1.05]` | Edge: `10vw` caps it (32 px at 320). Android: drawn at twice that; it wraps between words (`WRAP_WORDS`). A name longer than the line can hold at that size is R-42 |
+| Screen heading (Petals picking, Rough Sketch's word) | `mx-5 mt-[26px] text-balance text-center font-display text-[clamp(28px,10vw,2.3rem)] leading-[1.05]` + `WRAP_WORDS` | as the finish heading |
 | Turn line heading | `font-title text-[1.0625rem] leading-snug` | grows; the line wraps (`text-balance`) |
 | Turn line detail, waiting lines | `text-[0.875rem] text-muted-foreground` | grows and wraps |
 | Legend / tally (Tic-tac-toe, Drop Four) | `font-shout text-[1.25rem]`, mark letter `text-[1.9rem] leading-none` (SPS `:305-311`) | name `truncate` |
-| Dots & Boxes counts | `font-shout text-[1.6rem] leading-none`; label `text-[0.8125rem]` | photos hide below `@max-[17rem]` (§6) |
-| Board text | SVG user units (initials 30 units on a 300 board; disc initials 20 units on 336) | fixed with the drawing, never rem (`Book.tsx:43-46`) |
-| Petals key letters | `font-title text-[15px]` | px, fixed |
-| Petals blanks | `font-shout text-[min(32px,8cqw)]` | `cqw`, fixed |
+| Dots & Boxes counts | `font-shout text-[1.6rem] leading-none`; label `text-[0.8125rem]` | photos hide when the `vs` block is narrower than 17rem of text as drawn (`useNarrowerThanText(17)`, §6) |
+| Board text | SVG `<text>` in user units (initials 30 units on a 300 board; disc initials 20 units on 336) | fixed with the drawing at both kinds of 200%: Android's text zoom doesn't grow SVG text (the emulator check: the game drawings don't scale) |
+| Petals key letters | `font-title text-[length:calc(15px*var(--unzoom,1))]`, with `useTextScale()` on the key group | the drawing's own size at both (§3.9) |
+| Petals blanks | `font-shout text-[length:calc(min(32px,8cqw)*var(--unzoom,1))]`, with `useTextScale()` on the blanks | the drawing's own size at both (§3.9) |
 | Guess field | `text-[1rem]` | 16 px minimum, grows |
 
 Nothing is under 12 px. The smallest Wave 2 text is `text-[0.8125rem]` (13 px). The smallest SVG text is a Drop Four disc initial, 20 units on a 336-unit board at 288 px, which is 17 px.
 
 ### 3.3 Spacing and paper surfaces
 
-- **Gutters:** 16 px for sheets, boards and pills (`mx-4`, `px-4`); 20 px for lines of text (`mx-5`). The shell is `max-w-md` (448 px), `GameShell.tsx:43`.
+- **Gutters:** 16 px for sheets, boards and pills (`mx-4`, `px-4`); 20 px for lines of text (`mx-5`). The shell is `max-w-md` (448 px), `GameShell.tsx:45`.
 - **Vertical rhythm** (prototype `.vs`, `.board`, `.turnline`, 342–354):
   - legend or `vs` block: `mt-1.5` (6 px) under the header;
   - board: `mt-5` (20 px);
   - turn line: `mt-[18px]`;
   - action block: `mt-auto px-4 pt-6`.
 - **Surfaces:**
-  - `.on-paper` (`index.css:300`) for a whole subtree on paper: board frames, keys, offer cards, sheets;
-  - `bg-paper` for a sheet (it re-scopes the word tokens only, `:371-381`);
+  - `.on-paper` (`index.css:316`) for a whole subtree on paper: board frames, keys, offer cards, sheets;
+  - `bg-paper` for a sheet (it re-scopes the word tokens only, `:387-397`);
   - ruled paper as `Book.tsx`'s `LEAF`;
-  - `field-paper` (`:327-363`) for the guess field;
+  - `field-paper` (`:343-379`) for the guess field;
   - graph paper for boards (§2.12).
-- **Shadows:** `card-shadow` (`:287`, the prototype's `--lift`) for boards and sheets; `soft-shadow` (`:294`, `--lift-s`) for offer cards and keys.
+- **Shadows:** `card-shadow` (`:303`, the prototype's `--lift`) for boards and sheets; `soft-shadow` (`:310`, `--lift-s`) for offer cards and keys.
 - **Radii:** a board frame `rounded-[6px]` (prototype `.board`); offer cards `rounded-[0.5rem]`; keys `rounded-[5px]`; fields `rounded-full`.
 - **Paper sits a little crooked:** boards and views `-rotate-[0.6deg]`; offer cards −2°, 1°, −1° (SPS `THROW_TILTS`, `:31`). The drawing pad stays straight (FD-6).
 
@@ -522,8 +525,9 @@ Rules:
 - Animate transform, opacity and stroke-dashoffset only.
 - No CSS `transition` on a framer-animated element. The `tap` class transitions transform, so it goes on a child button, as SPS `:381-395` does.
 - No framer `layout` or `drag`.
-- Every animation has a `useReducedMotion()` path (`const reduce = useReducedMotion() === true`).
-- With reduced motion, things are simply in their end state. The global CSS rule (`index.css:805-807`) collapses CSS animations.
+- Every animation has a `useReducedMotion()` path (`const reduce = useReducedMotion() === true`). That is framer's hook, and it reads the app's one reduced-motion switch (§3.9): never read `matchMedia("(prefers-reduced-motion…)")` yourself.
+- With reduced motion, things are simply in their end state. The global CSS rules (`index.css:821-826`) collapse CSS animations. A CSS rule of your own uses the `motion-reduce:` variant (`index.css:25-34`), never a raw `@media (prefers-reduced-motion)`.
+- WAAPI motion (`InkPath`, Rough Sketch's replay) checks the same `reduce` before calling `animate()`.
 
 ### 3.5 `InkPath` and AD-10
 
@@ -592,6 +596,25 @@ No Wave 2 screen has a countdown or a stamp. Rough Sketch's seconds are words in
   - white words on rani (3.5; rani carries `text-ink`);
   - ink on the dark board;
   - any `hsl(<digit>` literal under `components/duo/games/` (`:74-82`).
+
+### 3.9 200% text, reduced motion and the Android shell
+
+Android's own settings reach the app through its shell (`android/app/src/main/java/com/campuscrush/app/MainActivity.java`, `MotionSetting.java`), and the WebView reads two of them differently from a browser. Wave 1's screens were fixed for both after an emulator check (`.superpowers/sdd/2026-11-20-duo-last-page/android-check-report.md`). Every Wave 2 screen is built this way from the start.
+
+**200% text is measured as drawn, never with a rem container query.**
+- **Why.** Android's text size is the WebView's text zoom. At 200% it draws every HTML font twice as large (px, `vw` and `cqw` sizes too), and the root's computed font size follows it (32 px), but the rem a container query measures with does not change. So `@max-[17rem]:`, `@min-[19rem]/shell:` and the like still read a 411 px phone as wide at 200%, and columns split words mid-word. That is what the emulator found on the NPAT sheet, the masthead and Hang out. Width-only container sizing (`cqw` widths, a px query such as Hang out's `@max-[84px]`) is still fine; only a breakpoint in rem is banned.
+- **The pattern** (`hooks/useNarrowerThanText.ts`):
+  - **Stacking or hiding by width:** `const { ref, narrow } = useNarrowerThanText<HTMLDivElement>(17)`. Put `ref` and `data-narrow={narrow || undefined}` on the element whose width decides, name it with a group (`group/vs`), and write the narrow layout as `group-data-[narrow]/vs:…`. `narrow` is "this element's content box is narrower than 17rem of text as this phone draws it", the test a `@max-[17rem]` query meant. References: Book Cricket's `Scorecard` (`BookCricket.tsx:226-239`), `NameSheet` (`NameSheet.tsx:16`, `:37-42`), `GameRow` (`GameRow.tsx:41`, `:52`), `PlaySection`, `HangOut` (`HangOut.tsx:65-79`), and `GameShell`'s header, which inverts it as `data-wide` (`GameShell.tsx:43-49`).
+  - **Words that belong to a drawing:** `const { ref, textScale } = useTextScale<HTMLDivElement>()` on the drawing, `style={{ "--unzoom": 1 / textScale } as CSSProperties}`, and each size as `text-[length:calc(<size>*var(--unzoom,1))]`, so Android's zoom is undone and the words stay the drawing's size. A ring or box sized in `em` round such a word is grown back with `/var(--unzoom,1)`. References: `Book.tsx:46-57`, `:80`, `:92`, and Hang out's ticket and note (`HangOut.tsx:79`, `:109-127`). Wave 2 uses it for the Petals keys, blanks and finish word strip (§8.2).
+  - **A fit measured from the words themselves:** `useMeasured(measure)` with `contentWidth(el)`, as `MastName` (`home/Masthead.tsx:37-70`) fits the partner's name. Reach for it only where a stack or `--unzoom` can't do (R-42).
+- **The text-zoom event.** When the phone's font size changes with the app open, the activity is kept (the manifest's `configChanges` includes `fontScale`), `MainActivity.onConfigurationChanged` (`:65-72`) sets the new text zoom and dispatches `campuscrush:textzoom` (`TEXT_ZOOM_EVENT`). Every `useMeasured` measurer measures again on it, on a window resize, and when a hidden 1rem probe changes size, because a larger text size doesn't resize the boxes they watch. Nothing to wire: the hooks listen. Never add a ResizeObserver of your own for this.
+- **Tests.** `layOut(width, rootPx)` and `afterLayout()` from `test/layout.ts` give every element `width` px of content box and the root `rootPx` (32 for Android's 200%). Model: `GameShell.test.tsx` "has room beside the name on a 360px phone at normal text, and not at Android's 200% text" (`layOut(332)` vs `layOut(332, 32)`); `BookCricket.test.tsx` "at large text"; `Masthead.test.tsx` (the `TEXT_ZOOM_EVENT` refit). `test/setup.ts` resets the root font size after every test.
+
+**Reduced motion goes through one switch.** `lib/reducedMotion.ts` (`followReducedMotion`, called once in `main.tsx` before the first render) is the only writer of framer's `prefersReducedMotion` and of `data-reduced-motion` on `<html>`. In the app it reads Android's "Remove animations" from the shell (`window.CampusCrushMotion.reduceMotion()`, `MotionSetting.java`), because the WebView's media query only reads it as the app starts, and re-reads it on `campuscrush:motion`; elsewhere it follows `prefers-reduced-motion`. So a screen reads it only through framer's `useReducedMotion()` (and `MotionConfig`), and CSS only through the `motion-reduce:` variant (§3.4). A screen keeps what it read when it appeared; the next one follows a change. Tests keep mocking `useReducedMotion` as `StonePaperScissors.test.tsx:10-25` does.
+
+**Full-screen game screens and the status bar.** The app draws edge to edge under a see-through status bar. `StatusBarScrim` (`components/layout/StatusBarScrim.tsx`, `z-34`, `env(safe-area-inset-top)` tall) keeps a strip of the page's board behind it: `MobileFrame` lays one for every screen and `DuoLayout` lays one in the Duo's colour (`pages/duo/DuoLayout.tsx:167`). A Wave 2 screen renders inside `DuoLayout` under `GameShell`, whose header already pads `pt-[max(0.25rem,env(safe-area-inset-top))]` (`GameShell.tsx:49`). So it adds no scrim and no top inset of its own, and nothing of its own goes above `z-30` at the top of the page.
+
+**Android Back.** Back (the button or the edge swipe) is offered to the page first as a cancelable `campuscrush:back` event (`hooks/useAppBack.ts`, `MainActivity` `BackThroughTheApp`). A screen that leaves with its own motion takes it with `useAppBack`, as `GameCover` does to fly its drawing home (`GameCover.tsx:248-253`). Nobody takes it, and it is history Back, which lands where the × would (`useBackNavigation`). Wave 2's game screens take nothing: Back from a game is the ×. That includes Rough Sketch's pad, where an unsent drawing is lost as it is on × (OQ-4, default A).
 
 ---
 
@@ -698,21 +721,21 @@ Under the board, from the prototype's `.turnline` (344–346):
 
 ### 4.9 Responsive checks
 
-Each screen is checked at 390 × 844, 320 × 568 and 200% root text. Nothing overlaps, nothing splits mid-word, and nothing scrolls sideways. Vertical scrolling is allowed, and expected at 320 × 568 on the finish and on Rough Sketch's guess screen.
+Each screen is checked at 390 × 844, 320 × 568 and 200% text: the root at 200% in Edge, and Android's text size where a device is available (§3.9, §11). Nothing overlaps, nothing splits mid-word, and nothing scrolls sideways. Vertical scrolling is allowed, and expected at 320 × 568 on the finish and on Rough Sketch's guess screen.
 
 | Mechanism | Where |
 |---|---|
-| `@container/shell` `@min-[19rem]/shell` | `GameShell` moves the `aside` under the title below 19rem (EXISTING, `:50-56`, `:76-80`) |
-| `@container` + `@max-[17rem]:hidden` | Dots & Boxes `vs` photos (§6) |
-| `cqw` sizing | Petals blanks and the finish word strip (§8) |
-| `flex flex-wrap` with `flex-auto whitespace-nowrap` | Rough Sketch's Clear / Send it row (the `GameShell` confirm pattern, `:15-17`) |
+| `useNarrowerThanText(19)` → `data-wide` on the header (`group-data-[wide]/shell:`) | `GameShell` moves the `aside` under the title when the header is narrower than 19rem of text as drawn (EXISTING, `:43-49`, `:56-62`, `:82-86`) |
+| `useNarrowerThanText(17)` → `data-narrow`, `group-data-[narrow]/vs:hidden` | Dots & Boxes `vs` photos (§6) |
+| `cqw` widths, with sizes `calc(…*var(--unzoom,1))` under `useTextScale()` | Petals keys, blanks and the finish word strip (§8) |
+| `flex flex-wrap` with `flex-auto whitespace-nowrap` | Rough Sketch's Clear / Send it row (the `GameShell` confirm pattern, `:16-18`) |
 | `clamp()` / `min()` in px, vw or cqw | display type, boards, keys |
 
-Container widths are in rem, so 200% text crosses the same breakpoints a narrower phone does. 17rem is 272 px at 100% and 544 px at 200%.
+No breakpoint is a rem container query. Measured against text as drawn, 17rem is 272 px at 100% and 544 px at 200%, in Edge and on Android alike; a rem container query would read 272 px on Android at any text size (§3.9).
 
 ### 4.10 Performance (R-30, R-31; [02 §11](02-architecture.md#11-performance))
 
-- Every move re-renders the Duo subtree: `useRun` reads `duo.runs`, and `DuoLayout`'s `activityKey` marks seen on each status flip (`DuoLayout.tsx:85-90`). So:
+- Every move re-renders the Duo subtree: `useRun` reads `duo.runs`, and `DuoLayout`'s `activityKey` marks seen on each status flip (`DuoLayout.tsx:86-91`). So:
   - Boards are `memo`. Each cell, line, hole or key is its own `memo` component with primitive props (owner, picked, tab stop, disabled) and the one stable `onActivate`. A move re-renders 1–3 of them.
   - Derived arrays (`board`, `boxes`, `columns` by owner) are made with `useMemo` on the run.
 - No `useSize` or `ResizeObserver` per cell: boards are fixed `viewBox`es. Only the three Petals offers measure (`useSize`), as SPS's throws do.
@@ -839,10 +862,10 @@ A slow, sly desk game: close a box and go again (01 §4.3). The prototype screen
 
 From the top:
 1. Header: "Dots & Boxes", no `aside` (FD-2: the `vs` block carries the score); ⋯ while open.
-2. **`vs` block** (`.vs` 347–354), `@container mx-5 mt-1.5 flex items-center justify-between`:
+2. **`vs` block** (`.vs` 347–354), `group/vs mx-5 mt-1.5 flex items-center justify-between`, with `const vs = useNarrowerThanText<HTMLDivElement>(17)`, `ref={vs.ref}` and `data-narrow={vs.narrow || undefined}` on it (§3.9):
    - Your side: a 34 px round `Photo` of `me.photo` (`frameClassName="h-full w-full rounded-full"`, wrapped in a 34 px span with `outline outline-[1.5px] outline-offset-2 outline-border`), then `run.score.mine` in `font-shout text-[1.6rem] leading-none text-primary-ink` over "You" (`text-[0.8125rem] font-semibold text-muted-foreground`).
    - Their side, mirrored (`flex-row-reverse text-right`): `partner.photo`, `run.score.theirs` in `text-foreground`, and the name `truncate`.
-   - Photos hide at `@max-[17rem]:hidden`.
+   - Photos hide with `group-data-[narrow]/vs:hidden`, never a `@max-[17rem]` container query.
    - Don't reuse `Portrait` (`ActivityShell.tsx:122-141`): its `ring-white` isn't the board's.
 3. The board (§4.3 frame, 300 px).
 4. The turn line: `dotsTurnLine(run, opts)`.
@@ -904,7 +927,7 @@ As §5.3, with these differences:
 - **Live region:** `dotsMoveLine(turn.latest, partner.name, run.status === "completed")`, then the finish heading.
 - **Responsive:**
   - At 320 the board is 288 px and each diamond spans 51.8 px.
-  - At 200% (or below 17rem) the `vs` photos hide and the counts stay.
+  - When the `vs` block is narrower than 17rem of text as drawn (200% in Edge or on Android, or a narrow phone) the photos hide and the counts stay. Test it with `layOut(…, 32)` (§3.9).
   - Initials are 30 units at any text size.
 - **Performance:** 40 `memo` lines and 40 `memo` targets keyed on (owner, picked, tab stop); 16 `motion.text` initials.
 
@@ -1050,15 +1073,15 @@ A word game with a daisy (01 §4.5). One of you picks a word, and the other gues
 | Motion | each slot is a `motion.g` holding two ellipses at the origin, one `INK`-stroked and one with the fallen pen. `animate={{x, y, rotate}}` springs flower pose → ground pose on `SPRING.soft`; the pens cross-fade on `INK`; `initial={false}`; `data-falling` while it moves. Reduced motion: on the ground at once. |
 
 **Blanks** (`.blanks` 360–361):
-- `@container mx-4 mt-1.5 flex justify-center gap-[min(10px,1.4cqw)]`, `role="img" aria-label={blanksName(run.pattern)}`.
-- Each blank `w-[min(34px,8.4cqw)] h-[42px] border-b-[2.5px] text-center font-shout text-[min(32px,8cqw)] leading-[1.1]`.
+- `@container mx-4 mt-1.5 flex justify-center gap-[min(10px,1.4cqw)]`, `role="img" aria-label={blanksName(run.pattern)}`. (`@container` is only the `cqw` containment; no breakpoint hangs on it.) It carries `useTextScale()`'s `ref` and `style={{ "--unzoom": 1 / textScale }}` (§3.9).
+- Each blank `w-[min(34px,8.4cqw)] h-[42px] border-b-[2.5px] text-center font-shout text-[length:calc(min(32px,8cqw)*var(--unzoom,1))] leading-[1.1]`.
 - The guesser's found letters are `text-primary-ink` and fade in on `INK` when seen live. The underline is `border-muted-foreground`.
 - A 10-letter word fits a 288 px row: 10 × 24.2 + 9 × 4.0 = 278 px.
 - **Setter form (FD-3):** found letters in `text-foreground` (the guesser's pen on the board) with a solid underline. Not-yet-found letters in `text-muted-foreground` with `border-dashed`, so the setter sees their word and watches it fill.
 
 **Keys** (`.keys` 362–367):
-- `mx-3 mt-[22px] grid grid-cols-9 gap-[5px]`, `role="group" aria-label="Letters"`; 26 keys, with the 27th cell left empty.
-- Each key is `on-paper bg-paper soft-shadow relative h-11 rounded-[5px] font-title text-[15px] text-foreground`.
+- `mx-3 mt-[22px] grid grid-cols-9 gap-[5px]`, `role="group" aria-label="Letters"`; 26 keys, with the 27th cell left empty. The group carries `useTextScale()`'s `ref` and `style={{ "--unzoom": 1 / textScale }}` (§3.9), so Android's 200% text never doubles a 28 px key's letter (R-26).
+- Each key is `on-paper bg-paper soft-shadow relative h-11 rounded-[5px] font-title text-[length:calc(15px*var(--unzoom,1))] text-foreground`.
 - A hit: the letter `text-primary-ink` (guesser) or `text-foreground` (setter), plus a ring.
 - A miss: `bg-muted text-muted-foreground`, plus a strike.
 - Each key holds one `aria-hidden` svg, `viewBox="0 0 32 44"`, `pointer-events-none absolute inset-0`, with two `InkPath`s mounted from the start:
@@ -1096,8 +1119,8 @@ A word game with a daisy (01 §4.5). One of you picks a word, and the other gues
 | Ended | "This game was ended. It won't count." | — | — |
 
 **The finish word strip** (`children`):
-- `@container mx-4 mt-5 flex justify-center gap-[min(6px,1.2cqw)]`, `role="img" aria-label={`The word was ${run.word}`}`.
-- One `on-paper bg-paper soft-shadow` tile per letter, `w-[min(34px,8.4cqw)] h-[42px] rounded-[5px] font-shout text-[min(28px,7cqw)]`.
+- `@container mx-4 mt-5 flex justify-center gap-[min(6px,1.2cqw)]`, `role="img" aria-label={`The word was ${run.word}`}`, with `useTextScale()` as the blanks have it.
+- One `on-paper bg-paper soft-shadow` tile per letter, `w-[min(34px,8.4cqw)] h-[42px] rounded-[5px] font-shout text-[length:calc(min(28px,7cqw)*var(--unzoom,1))]`.
 - A found letter is ringed in the finder's pen (the guesser: `YOU` if you, `THEM` if Kavya), drawn at mount. An unfound letter is plain `text-muted-foreground`.
 
 ### 8.4 Words (`lib/games/petals.ts`)
@@ -1126,10 +1149,10 @@ A word game with a daisy (01 §4.5). One of you picks a word, and the other gues
 - **Keyboard (guesser), FD-4:** `useRovingFocus(26, petalsStep, 0)`, where `petalsStep(i, key)` returns `key.toUpperCase().charCodeAt(0) − 65` for a single letter A–Z, else `gridStep(9, 26)(i, key)`. Typing E moves focus to E and sends nothing. Enter or Space sends the focused letter (a single action, as a tap is).
 - **Live region:** the newest guess line, `wordGivenLine`, then the finish heading.
 - **Responsive:**
-  - Keys at 320 are 28.4 × 44 px, letters 15 px at any text size (R-26).
+  - Keys at 320 are 28.4 × 44 px, letters drawn at 15 px at any text size, Android's included (`--unzoom`, R-26).
   - The daisy is 154 px at 320.
-  - The blanks and word strip size by `cqw`.
-  - Offer words cap at 32 px; `offerLine` wraps at 200%.
+  - The blanks and word strip size by `cqw`, drawn at that size on Android too (`--unzoom`).
+  - Offer words cap at 32 px in Edge; on Android's 200% they are drawn at up to 64 px and wrap between words inside the full-width card (R-42). `offerLine` wraps at 200%.
   - At 320 × 568 the guessing screen is about 520 px tall; at 200% it scrolls vertically.
 - **Performance:**
   - 26 `memo` keys keyed on (guess, tab stop, disabled), each with two `InkPath`s (52 always mounted; R-31).
@@ -1333,7 +1356,7 @@ The Games row shows "Played N times" and no last-result line (Ruling 26). That i
 |---|---|
 | One command per action | Every send goes through `useOneAtATime` (`gameHooks.ts:37-48`): `useTurnMove.play`, Petals keys and Give Kavya this word, Send it, Guess. Pills are `disabled` while `busy`. Board activations are dropped while `busy`. |
 | A retry never counts twice | `useRun.answer` keeps one command id per `runId:roundKey:JSON(value)` (`useRun.ts:147-148`). `already_answered` re-reads the run (EXISTING, AD-9). |
-| End game (Rulings 14, 16) | `menu={{ onEnd: leave }}` with `leave = useLeave(end, onClose)` (`gameHooks.ts:27-31`), only while `run.status !== "completed"`. The ⋯ asks "End this game? It won't count." (`GameShell.tsx:157`). Success closes the way you came (`onClose`, `DuoActivity`'s `back`); failure keeps the screen with `Problem` (SC3). |
+| End game (Rulings 14, 16) | `menu={{ onEnd: leave }}` with `leave = useLeave(end, onClose)` (`gameHooks.ts:27-31`), only while `run.status !== "completed"`. The ⋯ asks "End this game? It won't count." (`GameShell.tsx:163`). Success closes the way you came (`onClose`, `DuoActivity`'s `back`); failure keeps the screen with `Problem` (SC3). |
 | `useHoldSealed` | Not used: turn games have no sealed answer to hold. |
 | Talk about it (Ruling 34) | `onTalk={() => talk(starterFor(run, partner.name))}`. `starterFor` is `null` for the five, so the chat simply opens. |
 | Covers (Rulings 15, 35) | Generic, nothing per kind: `DuoActivity.opening` (`:73-79`) skips the cover for an open run and shows an unseen finish first; `GameCover`'s `seatOf` (`:53-91`) gives "Play with Kavya" unless Kavya is in another room or game. Check each new cover in QA (§11). |
@@ -1353,7 +1376,7 @@ The Games row shows "Played N times" and no last-result line (Ruling 26). That i
 
 The sizes, scrub times and pass rules below are the same in both places.
 
-Use Edge only (`00-ground-rules.md` §7), with a small Playwright script that pauses and seeks animations (`document.getAnimations().forEach(a => { a.pause(); a.currentTime = t; })`). Do every screen at 390 × 844 and 320 × 568, at 100% and with the root at 200% (`document.documentElement.style.fontSize = "200%"`). Then repeat with reduced motion emulated. Every frame must pass:
+Use Edge only (`00-ground-rules.md` §7), with a small Playwright script that pauses and seeks animations (`document.getAnimations().forEach(a => { a.pause(); a.currentTime = t; })`). Do every screen at 390 × 844 and 320 × 568, at 100% and with the root at 200% (`document.documentElement.style.fontSize = "200%"`). Edge's 200% grows rem text only, so also check each drawing's words with `--unzoom` set to `0.5` on its measured element (`05-testing-and-qa.md` §7.1); Android's own 200% is the optional device check (`05` §7.4, `00-ground-rules.md` §7). Then repeat with reduced motion emulated. Every frame must pass:
 - nothing crosses live text;
 - nothing stretches (rings and pens keep their width);
 - no horizontal scroll;
@@ -1407,5 +1430,6 @@ Performance (Gate 3): a trace at 4× CPU throttle with ten Dots & Boxes moves ar
 **Unknowns** ([07 §5](07-risks-and-open-questions.md#5-unknowns)).
 - U-1: whether framer's opacity tweens reach a test's `animate` spy. Filter by `strokeDashoffset` (§4.11).
 - U-7: the generated DTO type names in `schema.gen.ts`. Check them after W2-01's regeneration (§2.1).
-- U-8: whether `:focus-visible` on an SVG `<polygon>` draws in the Android WebView of the installed app. Edge shows it. Check on a phone in Gate 3; if it doesn't draw, track focus with `onFocus` / `onBlur` and draw the stroke from that state.
+- U-8, resolved: `:focus-visible` on an SVG `<polygon role="button" tabindex="0">` draws on TAB in Android System WebView 157, and not on a tap (the emulator probe). So §6.2's `focus-visible:[stroke:…]` stroke is right as written; no `onFocus` / `onBlur` fallback is needed.
+- U-9, resolved: `PointerEvent.getCoalescedEvents` exists in WebView 157 (and `getPredictedEvents`). The pad uses it when present (§9.2). The probe also found that a touch drag on a scrollable surface gives one `pointermove` before the browser takes the gesture, so the pad keeps `touch-pinch-zoom` (no panning) as §9.1 says.
 - U-9: whether `PointerEvent.getCoalescedEvents` exists in that WebView. The pad works without it (§9.2).

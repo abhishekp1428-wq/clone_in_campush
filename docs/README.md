@@ -25,6 +25,12 @@ Phase documents say "complete" about their own phase on the day they were writte
 5. [`06-ideas-and-backlog/OPEN_ITEMS.md`](06-ideas-and-backlog/OPEN_ITEMS.md): known problems that are not fixed yet.
 6. [`01-start-here/MANUAL_STEPS_START_HERE.md`](01-start-here/MANUAL_STEPS_START_HERE.md): everything that needs a human in a console.
 
+## Current work
+
+| Item | What it is | Status |
+|---|---|---|
+| [`03-engineering/plans/duo-wave2/`](03-engineering/plans/duo-wave2/README.md) | The Wave 2 implementation handoff package for "The Last Page" (Tic-tac-toe, Dots & Boxes, Drop Four, Petals, Rough Sketch): rules, architecture, guides, tests and the task checklist. Start with its README. | Current |
+
 ## The categories
 
 | Folder | What it is for |

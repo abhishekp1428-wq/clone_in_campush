@@ -17,7 +17,7 @@ Read [00-ground-rules.md](00-ground-rules.md) (§3.10, §7, §8) first. The work
 - Inside a lane, the screen is looked at on the lane's harness page; the real app with two students is checked at Gates 2b and 3 (C-1, §7.5).
 - Full suites run at every gate in the main checkout; lanes run only their slice (C-5, §3).
 
-**Baseline numbers** (the hardening tip `1658067`, from the architect's verification): backend full suite 1186 passed, 1 skipped; ruff, format and mypy clean; vitest 1098 passed; `tsc -b`, lint and build clean; `check:bundle` 24/24; `npm audit` 0. Every Wave 2 gate ends with **0 failed**, the skipped count still 1, and the passed counts above the baseline by the new tests.
+**Baseline numbers** (the baseline `f68d92d`, from the final verification before it was merged with `main`): backend full suite 1284 passed; vitest 1142 passed; `tsc -b`, lint, build and `check:bundle` clean. e2e: the Duo, games, rooms and realtime specs pass; the sign-up and onboarding specs fail on this machine only (§1.5). At the hardening tip `1658067` the full suite also reported 1 skipped, with ruff, format and mypy clean and `npm audit` 0. Every Wave 2 gate ends with **0 failed**, no skip the baseline didn't have, and the passed counts above the baseline by the new tests.
 
 ---
 
@@ -79,7 +79,7 @@ PY="C:/Users/abhay/Desktop/AI/Campus Crush/backend/.venv/Scripts/python.exe"
 
 Never `uv run` in a lane: a worktree has no `.venv` (03 §7.3).
 
-**Pass output.** pytest's last line is `N passed` (plus `1 skipped` on the full suite) with no `failed` and no `error`.
+**Pass output.** pytest's last line is `N passed` (plus the baseline's skips on the full suite: `1 skipped` at `1658067`) with no `failed` and no `error`.
 
 ### 1.3 Frontend unit tests (pure `lib/games/*` and state)
 
@@ -120,6 +120,8 @@ Never `uv run` in a lane: a worktree has no `.venv` (03 §7.3).
   - `npm run test:e2e` (all, about 17 minutes).
   - If 5174 is taken (the product owner's own dev server), prefix the command with `E2E_WEB_PORT=5295` (06 §2.5).
 - **Flaky rule** (00 §7). Under load `onboarding`, `photos` and `realtime` can time out. Rerun that spec alone, e.g. `npm run test:e2e -- realtime.spec.ts --timeout=150000`, before calling it a bug. Report both runs.
+- **The camera failure on this machine** (00 §7). The specs that take a new student through sign-up and onboarding fail here because Edge's synthetic camera track ends mid-flow and the page then gets `NotFoundError`. It reproduces on `1658067`, before any of the baseline's later changes, so it is the machine, not a regression, and not Wave 2's concern. Record those specs with their error at each gate, check that every Duo, games, rooms and realtime spec passed, and leave the camera specs to CI. Any other failure is real.
+- **Nothing touches `src` while e2e runs.** Playwright serves the app from Vite's dev server, so a saved file mid-run reloads the page under a spec. Finish the run, then edit.
 
 ### 1.6 Visual and motion QA, performance, security
 
@@ -665,6 +667,19 @@ Wave 2 adds no limit ([03 §5.5](03-backend-guide.md#55-rate-limits)). Moves, pi
 - The heaviest game is 40 moves across both students, so no game can trip a limit.
 - The EXISTING limiter tests elsewhere stay green in the full suite, e.g. `tests/duos/test_duos.py::test_seen_and_mute_are_rate_limited`.
 
+### 5.5 Logs and error bodies (the log and error policy)
+
+The policy in `docs/04-operations/SECURITY.md` ("Logging and error reporting") binds every Wave 2 test and log call ([03 §5.6](03-backend-guide.md#56-what-is-never-logged)). Its EXISTING tests live in `backend/tests/security/` and stay green; Wave 2 adds none to that folder.
+
+| Rule | EXISTING guard | What Wave 2 does |
+|---|---|---|
+| No log call passes a key the policy masks (`answer`, `text`, `guess`, `choice`, `code`, `round_key`, `content`, `payload`, …) | `tests/security/test_policy_docs.py::test_no_log_call_passes_a_value_the_policy_throws_away`, an AST scan of every `log.` / `logger.` call under `backend/app/` | Each rules task runs it in its lane (03 §7.3) and it runs in every full suite. Never add a key to `_MASKED_ON_PURPOSE`. |
+| The documented key lists are the code's | `test_policy_docs.py::test_the_documented_lists_are_the_codes` | Nothing: Wave 2 changes neither SECURITY.md nor `core/logging.py` (00 §2.3) |
+| Exceptions are type and frames, never the message | `tests/security/test_log_policy.py` (`test_an_exception_is_its_type_and_frames_outside_local` and the rest) | `test_a_view_that_fails_for_one_member_skips_only_their_event` keeps asserting `SECRET` is nowhere in the log |
+| A 422 never echoes what was sent | `tests/security/test_error_responses.py::test_a_422_names_the_field_and_never_echoes_the_value`, `::test_a_validator_quoting_part_of_what_was_sent_is_not_shown` | Schema refusals are asserted by `code` and field names only (§5.3). The secrecy tests of §5.1 pass with the guard: they scan every refused body for the sentinels, and a 422 body now carries less |
+| Only `local` and `test` may log at DEBUG, use the outbox or echo SQL | `tests/security/test_config_refusals.py` | Lane tests run under the suite's own `test` (`tests/conftest.py` removes `APP_ENV`); never export `APP_ENV` in a lane shell |
+| A whole flow leaves no trace at DEBUG | `tests/security/test_flows_leave_no_trace.py` | §5.1's log row is the same check for the Petals and Rough Sketch words |
+
 ---
 
 ## 6. Performance tests
@@ -732,8 +747,8 @@ Per screen, what to look at and when to scrub: [04 §11](04-frontend-guide.md#11
 - Delete it before any full e2e run, any lint or type check, and any commit. `npm run test:e2e`, `eslint .` and possibly `tsc -b` would otherwise pick it up.
 - Scrub: `await page.evaluate((t) => document.getAnimations().forEach((a) => { a.pause(); a.currentTime = t; }), t)`, then a screenshot per time.
   - An animation missing from `document.getAnimations()` (a framer tween that doesn't run on WAAPI; 07 U-1) is instead recorded with Playwright's `recordVideo` and stepped frame by frame. The report names which.
-- 200% text: `document.documentElement.style.fontSize = "200%"`.
-- Reduced motion: `page.emulateMedia({ reducedMotion: "reduce" })`.
+- 200% text: `document.documentElement.style.fontSize = "200%"`, then wait a frame so every `useNarrowerThanText` measure has run (its 1rem probe sees the change; [04 §3.9](04-frontend-guide.md#39-200-text-reduced-motion-and-the-android-shell)). This grows rem text and the measures, but **not** px or `cqw` text, which Android's text size does grow. So in Edge, also check each drawing's words (anything sized `calc(<px>*var(--unzoom,1))`) by setting `--unzoom` to `0.5` on its measured element, as Android's 200% would. The device check of §7.4 is the real thing.
+- Reduced motion: `page.emulateMedia({ reducedMotion: "reduce" })`. In a browser the app's one switch (`lib/reducedMotion.ts`) follows the media query live, so framer's `useReducedMotion()` and the CSS `motion-reduce:` rules both see it. A screen already showing keeps what it read when it appeared: emulate first, then open the screen.
 
 ### 7.2 What every frame must pass
 
@@ -771,11 +786,14 @@ Also, from 00 §3.8 and 04 §3.2 / §3.8:
   - `setOffline(false)`: the same action sends once and lands.
 - **A reconnect mid-Rough Sketch:** offline then online on the guesser's context after the drawing arrived. The drawing stays (01 Gate 3; AD-6).
 - Keyboard only: Tab into each board, then the arrows and Enter / Space as SC10; one tab stop per group.
-- **On a phone** (the installed app; needs the product owner's phone):
-  - `:focus-visible` on a Dots & Boxes `<polygon>`;
-  - whether the pad uses `getCoalescedEvents`.
+- **Optional: on Android** (00 §7 "Android device check"; the emulator, or the product owner's phone). U-8 and U-9 are resolved by the emulator probe (07 §5), so this is a confirmation, not a gate blocker:
+  - the Dots & Boxes board's focus stroke on TAB (`keyevent 61`), and none on a tap;
+  - a Rough Sketch drawing: strokes follow a real finger, and the page doesn't scroll under it (the pad's `touch-pinch-zoom`);
+  - each new screen at Android's 200% text (`font_scale 2.0`): no word split, no drawing's words outside their drawing (R-42);
+  - "Remove animations" on (`animator_duration_scale 0`), then the app brought back to the front: a new screen shows only end states;
+  - Back (`keyevent 4`) from each game: the same as the ×.
 
-  Both are UNKNOWN (07 U-8, U-9). If no phone is available, record "not checked" in the report.
+  No device available: record "not checked" for each.
 
 ### 7.5 Inside a lane: the harness page (C-1)
 
@@ -808,7 +826,7 @@ A lane starts no API, database or e2e run (01 §5), so it can't open the real ap
 | | Lint | `uv run ruff check .` | `.venv/Scripts/python.exe -m ruff check .` → "All checks passed!" |
 | | Format | `uv run ruff format --check .` | `.venv/Scripts/python.exe -m ruff format --check .` → "… files already formatted" |
 | | Type check | `uv run mypy app tests scripts migrations` | `.venv/Scripts/python.exe -m mypy app tests scripts migrations` → "Success: no issues found" |
-| | Tests (unit + integration) | `uv run pytest -q` (`TEST_DATABASE_URL …/campus_crush_test`, `TEST_REDIS_URL …/15`) | `.venv/Scripts/python.exe -m pytest -q` (the same defaults) → 0 failed, 1 skipped |
+| | Tests (unit + integration) | `uv run pytest -q` (`TEST_DATABASE_URL …/campus_crush_test`, `TEST_REDIS_URL …/15`) | `.venv/Scripts/python.exe -m pytest -q` (the same defaults) → 0 failed, no new skip |
 | | OpenAPI contract is up to date | `uv run python scripts/export_openapi.py` then `git diff --exit-code -- openapi/openapi.json` | `.venv/Scripts/python.exe scripts/export_openapi.py && git diff --exit-code -- openapi/openapi.json` → exit 0 |
 | `audit` | API packages (pip-audit) | `uv export --frozen --no-dev --no-emit-project --no-hashes -o …` then `uvx --from "pip-audit==2.10.1" pip-audit --disable-pip --no-deps -r …` | from `backend/`: `.venv/Scripts/uv.exe export --frozen --no-dev --no-emit-project --no-hashes -o "$TEMP/requirements.txt"` then `.venv/Scripts/uv.exe tool run --from "pip-audit==2.10.1" pip-audit --disable-pip --no-deps -r "$TEMP/requirements.txt"` → no known vulnerabilities |
 | | Web app packages (npm audit, runtime only) | `npm audit --omit=dev --audit-level=high` | the same, in `frontend/` → 0 (the baseline's count) |
@@ -839,8 +857,8 @@ Each criterion is checked by a command or an observation. Evidence (the command 
 
 | Task | Criterion | Check | Pass means |
 |---|---|---|---|
-| **Pre-flight** | The baseline is in history | `git merge-base --is-ancestor 1658067 HEAD; echo $?` | `0` |
-| | The hardening e2e is known green (R-41) | the product owner confirms, or `npm run test:e2e -- games.spec.ts` on the baseline | confirmed, or `2 passed` reported |
+| **Pre-flight** | The baseline is in history | `git merge-base --is-ancestor f68d92d HEAD; echo $?` | `0` |
+| | The baseline's games e2e is known green (R-41) | the product owner confirms, or `npm run test:e2e -- games.spec.ts` on the baseline | confirmed, or `2 passed` reported |
 | **W2-01** | Tests written first, failing for the right reason | the §2.2 / §2.3 files run before the code | failures name unknown kinds, missing fields or missing modules / exports |
 | | Backend commit: one known red | `.venv/Scripts/python.exe -m pytest tests/activities tests/rooms tests/realtime tests/db/test_migrations.py -q` | exactly `1 failed`: `tests/rooms/test_invitations.py::test_each_activitys_room_is_the_apps` |
 | | Migration up, down, up on the test database (B-3) | 03 §7.3's three `alembic` commands with `DATABASE_URL=…/campus_crush_test` | each exits 0; `alembic` never touched `campus_crush` |
@@ -884,9 +902,9 @@ Each criterion is checked by a command or an observation. Evidence (the command 
 |---|---|---|---|
 | framer-motion's tweens and the test's `animate` spy | SC5, SC6 counts; frame scrubbing | filter by `strokeDashoffset`; scrub with `recordVideo` where `getAnimations()` misses one | U-1 |
 | The generated DTO type names | W2-01 mapping | check after `npm run api:types` (§9) | U-7 |
-| `:focus-visible` on an SVG polygon in the Capacitor WebView | Dots & Boxes keyboard focus on a phone | Gate 3 on a phone, else "not checked" | U-8 |
-| `getCoalescedEvents` in the WebView | Rough Sketch smoothness (optional) | Gate 3 on a phone, else "not checked" | U-9 |
+| `:focus-visible` on an SVG polygon in the Capacitor WebView | Dots & Boxes keyboard focus on a phone | resolved: it draws on TAB in Android System WebView 157 (the emulator probe). The optional device check of §7.4 confirms it on the real board | U-8 |
+| `getCoalescedEvents` in the WebView | Rough Sketch smoothness (optional) | resolved: it exists in WebView 157 (the emulator probe) | U-9 |
 | The 100-run list latency | §6.1 | measured in W2-12; ≤ 500 ms target | U-5 |
 | The shared S3 test bucket | parallel full suites | lanes run only `tests/activities` | U-2 |
-| The hardening e2e result (resolved: 32/32) | the baseline | Gate 1 re-runs the full e2e | U-4, R-41 |
+| The baseline's e2e result (resolved: the Duo, games, rooms and realtime specs pass; the sign-up and onboarding specs fail only on this machine's Edge camera) | the baseline | Gate 1 re-runs the full e2e; CI is the authority for the camera specs (§1.5) | U-4, R-41 |
 | A Wave 2 performance and visual-QA harness | §6.3, §7.1, §7.5 | local, never-committed files; stop and report if they can't run | U-6 |
