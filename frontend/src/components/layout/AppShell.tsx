@@ -2,6 +2,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { Compass, Heart, Images, MessageCircle, User, type LucideIcon } from "lucide-react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
+import { useNarrowerThanText } from "@/hooks/useNarrowerThanText";
 import { matchesBadgeCount } from "@/lib/duo";
 import { EASE_OUT_QUINT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -35,13 +36,18 @@ const NAV_ITEMS: readonly NavItemConfig[] = [
   },
 ];
 
+/** What the five tabs' words need, in rems as drawn: "Discover" and the rest, each with its padding. */
+const NAV_WORDS_REM = 17;
+
 interface NavItemProps {
   item: NavItemConfig;
   active: boolean;
   badge: number;
+  /** No room for the words (large text): the icons alone, each still named for screen readers. */
+  iconsOnly: boolean;
 }
 
-function NavItem({ item, active, badge }: NavItemProps) {
+function NavItem({ item, active, badge, iconsOnly }: NavItemProps) {
   const Icon = item.icon;
   return (
     <Link
@@ -82,8 +88,10 @@ function NavItem({ item, active, badge }: NavItemProps) {
         )}
       </span>
       <span
+        aria-hidden={iconsOnly || undefined}
         className={cn(
           "max-w-full truncate px-0.5 text-[0.75rem] leading-none transition-colors",
+          iconsOnly && "hidden",
           active ? "font-semibold text-foreground" : "font-medium text-muted-foreground",
         )}
       >
@@ -125,6 +133,10 @@ export function AppShell() {
   const location = useLocation();
   const { duos, clock } = useApp();
   const matchesBadge = matchesBadgeCount(duos, clock);
+  // Five words need about 17rem of bar at the text size they're drawn at. With
+  // less (Android's text size at 150% or more), they'd only show as "Disco…",
+  // so the tabs are their icons alone, each still named by its aria-label.
+  const bar = useNarrowerThanText<HTMLDivElement>(NAV_WORDS_REM);
 
   const isActive = (item: NavItemConfig) =>
     location.pathname.startsWith(item.to) ||
@@ -152,7 +164,9 @@ export function AppShell() {
       <UpdateBar />
 
       <nav aria-label="Main" className="fixed inset-x-3 bottom-3 z-30">
-        <div className="relative mx-auto flex max-w-md items-stretch rounded-[1.4rem] bg-popover px-1 pb-[env(safe-area-inset-bottom)] ring-1 ring-border card-shadow">
+        <div
+          ref={bar.ref}
+          className="relative mx-auto flex max-w-md items-stretch rounded-[1.4rem] bg-popover px-1 pb-[env(safe-area-inset-bottom)] ring-1 ring-border card-shadow">
           <TravellingPill index={NAV_ITEMS.findIndex(isActive)} />
           {NAV_ITEMS.map((item) => (
             <NavItem
@@ -160,6 +174,7 @@ export function AppShell() {
               item={item}
               active={isActive(item)}
               badge={item.to === ROUTES.matches ? matchesBadge : 0}
+              iconsOnly={bar.narrow}
             />
           ))}
         </div>

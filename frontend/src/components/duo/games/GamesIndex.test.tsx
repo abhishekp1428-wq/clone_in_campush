@@ -6,6 +6,7 @@ import { GAME_GROUPS } from "@/config/games";
 import { gameCatalogue } from "@/lib/games/catalogue";
 import { UNKNOWN_PRESENCE } from "@/lib/duo";
 import { newDuo } from "@/state/duo/model";
+import { afterLayout, layOut } from "@/test/layout";
 import type {
   ActivityKind,
   DiscoveryProfile,
@@ -85,6 +86,17 @@ function open(duo: Duo, presence: DuoPresence = UNKNOWN_PRESENCE) {
 }
 
 const row = (title: string) => screen.getByRole("button", { name: title });
+
+describe("a row at Android's 200% text", () => {
+  it("puts whose move it is under the name, though a rem container query would still read the row as wide", async () => {
+    layOut(371, 32);
+    open(fresh());
+    await afterLayout();
+    const li = row("Book Cricket").closest("li");
+    expect(li).toHaveAttribute("data-narrow");
+    expect(row("Book Cricket").className).toContain("group-data-[narrow]/row:grid-cols-[58px_minmax(0,1fr)]");
+  });
+});
 
 beforeEach(() => {
   motion.reduce = false;

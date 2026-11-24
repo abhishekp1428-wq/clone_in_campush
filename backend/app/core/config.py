@@ -12,7 +12,7 @@ AWS, or the host's own environment file on a self-hosted box — and never from 
 file baked into the image. Invalid or missing required values stop the process
 at startup with an error that names the variable but never prints a secret.
 
-Variables are documented in ``docs/production/phase-03/ENVIRONMENT.md`` and
+Variables are documented in ``docs/03-engineering/build-phases/phase-03/ENVIRONMENT.md`` and
 ``backend/.env.example``.
 """
 
@@ -56,6 +56,9 @@ class AppEnv(StrEnum):
         return self in (AppEnv.STAGING, AppEnv.PRODUCTION)
 
 
+#: The only environments that may log at DEBUG, use the outbox or echo SQL.
+LOG_RELAXED_ENVIRONMENTS = frozenset({AppEnv.LOCAL, AppEnv.TEST})
+
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
 
 
@@ -91,6 +94,10 @@ class Settings(BaseSettings):
         extra="ignore",
         case_sensitive=False,
         frozen=True,
+        # A refusal is printed to the container's log before logging exists:
+        # it names the variable and says why, never what it was set to (a
+        # too-short AUTH_SECRET, a DATABASE_URL with its password).
+        hide_input_in_errors=True,
     )
 
     # --- application -----------------------------------------------------------------
@@ -390,6 +397,21 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _validate_for_environment(self) -> Self:
+        # Settings that write data into logs or files are allowed only where
+        # the data is the developer's own (local) or the automated suite's
+        # (test). Every other environment, whatever its name, is refused.
+        if self.app_env not in LOG_RELAXED_ENVIRONMENTS:
+            # At DEBUG, libraries write what they send and receive: botocore an
+            # email's text and temporary AWS credentials, Pillow a photo's EXIF.
+            if self.log_level == "DEBUG":
+                raise ValueError(f"{self.app_env} requires LOG_LEVEL=INFO or quieter, not DEBUG")
+            # The outbox writes every email, sign-in code included, to a file.
+            if self.email_transport == "outbox":
+                raise ValueError(f"{self.app_env} requires EMAIL_TRANSPORT=ses")
+            # SQLAlchemy's echo prints each statement from its own handler,
+            # around the log policy.
+            if self.database_echo:
+                raise ValueError("DATABASE_ECHO must be off outside local and test")
         if self.app_env.is_deployed:
             insecure = [o for o in self.cors_allowed_origins if not o.startswith("https://")]
             if insecure:
@@ -416,8 +438,6 @@ class Settings(BaseSettings):
                         f"{self.app_env} requires TLS to PostgreSQL "
                         "(add ?ssl=require or ?ssl=verify-full to DATABASE_URL)"
                     )
-            if self.database_echo:
-                raise ValueError("DATABASE_ECHO must be off outside local development")
             secret = self.auth_secret.get_secret_value().lower()
             if len(secret) < 48 or any(m in secret for m in ("local", "change-me", "test")):
                 raise ValueError(

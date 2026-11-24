@@ -40,7 +40,8 @@ export function TimerBar({ deadline, seconds, reduce }: { deadline: number | nul
           />
         )}
       </div>
-      <p role="timer" className="w-9 shrink-0 text-right font-shout text-[1.25rem] leading-none tabular-nums">
+      {/* As wide as its digits, never a fixed box: Android's text size grows the digits but not a rem width. */}
+      <p role="timer" className="min-w-[2ch] shrink-0 whitespace-nowrap text-right font-shout text-[1.25rem] leading-none tabular-nums">
         {seconds}
         <span className="sr-only">{seconds === 1 ? " second left" : " seconds left"}</span>
       </p>

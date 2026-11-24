@@ -1,7 +1,8 @@
 import { motion, useReducedMotion } from "framer-motion";
-import { useState } from "react";
+import { type CSSProperties, useState } from "react";
 import { InkPath } from "@/components/motion/InkPath";
 import { PageFlip } from "@/components/motion/PageFlip";
+import { useTextScale } from "@/hooks/useNarrowerThanText";
 import { ballLine, stampWord } from "@/lib/games/cricket";
 import { INK, STAMP } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -39,10 +40,20 @@ const RING = "M6 13c2-12 22-14 25-2s-5 24-15 23-14-8-9-21";
  * The book is a drawing of a fixed size, so what's written on it is sized in
  * px with it (at large text it would otherwise outgrow its pages, and the
  * stamp sit on the page number): full size, then the smaller finish book.
+ * Android's text size grows px text too, so it's written smaller by as much
+ * (--unzoom) and drawn its own size.
  */
 const TYPE = {
-  full: { left: "text-[27px]", right: "text-[19px]", stamp: "text-[54px]" },
-  compact: { left: "text-[22px]", right: "text-[16px]", stamp: "text-[34px]" },
+  full: {
+    left: "text-[length:calc(27px*var(--unzoom,1))]",
+    right: "text-[length:calc(19px*var(--unzoom,1))]",
+    stamp: "text-[length:calc(54px*var(--unzoom,1))]",
+  },
+  compact: {
+    left: "text-[length:calc(22px*var(--unzoom,1))]",
+    right: "text-[length:calc(16px*var(--unzoom,1))]",
+    stamp: "text-[length:calc(34px*var(--unzoom,1))]",
+  },
 } as const;
 
 /** A leaf of ruled exercise-book paper, lifted off the board. */
@@ -66,6 +77,7 @@ export function Book({ page, flipKey, onLanded, compact = false, className }: Bo
   const digits = shown ? String(shown.ball.page) : "";
   const mine = shown?.pen === "mine";
   const type = TYPE[compact ? "compact" : "full"];
+  const scale = useTextScale<HTMLDivElement>();
 
   const turned = () => {
     setWritten({ page, key: flipKey, fresh: true });
@@ -74,8 +86,10 @@ export function Book({ page, flipKey, onLanded, compact = false, className }: Bo
 
   return (
     <div
+      ref={scale.ref}
       role="img"
       aria-label={shown ? ballLine(shown.ball) : "The book, not opened yet."}
+      style={{ "--unzoom": 1 / scale.textScale } as CSSProperties}
       className={cn(
         "on-paper relative mx-auto max-w-[calc(100%-28px)] shrink-0",
         compact ? "h-[152px] w-[256px]" : "h-[250px] w-[316px]",
@@ -87,10 +101,11 @@ export function Book({ page, flipKey, onLanded, compact = false, className }: Bo
           {digits.slice(0, -1)}
           <span className={cn("relative", mine ? "text-primary-ink" : "text-ink")}>
             {digits.slice(-1)}
+            {/* Its em is the digit as written, so it's grown back to the digit as drawn. */}
             <svg
               aria-hidden
               viewBox="0 0 34 38"
-              className="pointer-events-none absolute left-1/2 top-[54%] h-[1.15em] w-[1.05em] -translate-x-1/2 -translate-y-1/2 overflow-visible"
+              className="pointer-events-none absolute left-1/2 top-[54%] h-[calc(1.15em/var(--unzoom,1))] w-[calc(1.05em/var(--unzoom,1))] -translate-x-1/2 -translate-y-1/2 overflow-visible"
             >
               <InkPath d={RING} drawn={shown !== null && !turning} stroke={mine ? YOU : THEM} width={2.6} />
             </svg>

@@ -28,7 +28,7 @@ EXPOSE 8000
 # X-Forwarded-For is only believed from these proxies. Deployments set it to the
 # VPC CIDR the load balancer lives in (never "*": Uvicorn would then take the
 # left-most entry, which the client controls, and per-IP rate limits could be
-# dodged). See docs/production/phase-04/SECURITY.md.
+# dodged). See docs/03-engineering/build-phases/phase-04/SECURITY.md.
 ENV FORWARDED_ALLOW_IPS=127.0.0.1
 ENTRYPOINT ["/srv/docker-entrypoint.sh"]
 # Uvicorn stops accepting connections on SIGTERM and waits for in-flight requests.

@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type * as FramerMotion from "framer-motion";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACTIVITIES } from "@/config/activities";
+import { APP_BACK_EVENT } from "@/hooks/useAppBack";
 import { UNKNOWN_PRESENCE } from "@/lib/duo";
 import { newDuo } from "@/state/duo/model";
 import type { ActivityKind, Duo, DuoInvitation, DuoPresence, ProfileId } from "@/types";
@@ -253,6 +254,53 @@ describe("going back from a cover that lifted in", () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+});
+
+/** Android's Back, as the app offers it to the page; true when the page took it. */
+function androidBack(): boolean {
+  return !window.dispatchEvent(new Event(APP_BACK_EVENT, { cancelable: true }));
+}
+
+describe("Android's Back on a cover", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    lift.flying = false;
+  });
+
+  it("goes the way the × does when the drawing lifted in: words out, drawing home, then back", async () => {
+    vi.useFakeTimers();
+    lift.flying = true;
+    const { onClose } = cover("book_cricket");
+    expect(androidBack()).toBe(true);
+    // A second Back while it's on its way home waits for the first.
+    expect(androidBack()).toBe(true);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(lift.reverse).toHaveBeenCalledOnce();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("is ordinary history Back for a cover that just appeared", () => {
+    const { onClose } = cover("book_cricket");
+    expect(androidBack()).toBe(false);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("is ordinary history Back under reduced motion, which has no lift to reverse", () => {
+    motion.reduce = true;
+    lift.flying = true;
+    const { onClose } = cover("book_cricket");
+    expect(androidBack()).toBe(false);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("lets go of Back once the cover is gone", () => {
+    lift.flying = true;
+    cover("book_cricket");
+    cleanup();
+    expect(androidBack()).toBe(false);
   });
 });
 

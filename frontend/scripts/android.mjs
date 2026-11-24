@@ -7,7 +7,7 @@
 // `sync` writes the offline page and copies the config into the Android
 // project; `build` also runs Gradle and prints where the APK landed. A release
 // build is signed with the key described in android/keystore.properties (see
-// docs/production/DEPLOY_ORACLE.md, "The Android app") and refuses plain http.
+// docs/04-operations/DEPLOY_ORACLE.md, "The Android app") and refuses plain http.
 
 import { execFileSync, execSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";

@@ -151,6 +151,9 @@ def test_development_and_local_accept_plain_connections() -> None:
         "liveness_client_role_arn": TEST_LIVENESS_ROLE_ARN,
         "media_moderation_provider": "aws_rekognition",
         "media_moderation_region": "ap-south-1",
+        # Only local and test may use the outbox.
+        "email_transport": "ses",
+        "ses_region": "ap-south-1",
     }
     for env in ("local", "development", "test"):
         assert make_settings(app_env=env, **real_providers).app_env.value == env

@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-from app.core.config import Settings
+from app.core.config import LOG_RELAXED_ENVIRONMENTS, Settings
 
 
 class Database:
@@ -29,11 +29,12 @@ class Database:
             pool_timeout=settings.database_pool_timeout_seconds,
             pool_pre_ping=True,
             pool_recycle=1800,
-            echo=settings.database_echo,
+            # Config refuses echo outside local and test; this holds even if it didn't.
+            echo=settings.database_echo and settings.app_env in LOG_RELAXED_ENVIRONMENTS,
             # A failed statement's error text otherwise carries its parameters,
-            # email addresses among them, into the logs (SEC-042). Kept where
-            # someone is debugging on their own machine.
-            hide_parameters=settings.app_env.is_deployed,
+            # email addresses among them, into the logs (SEC-042). Kept only
+            # where someone is debugging on their own machine, or in the suite.
+            hide_parameters=settings.app_env not in LOG_RELAXED_ENVIRONMENTS,
             connect_args={
                 "timeout": settings.database_connect_timeout_seconds,
                 "server_settings": {"application_name": settings.app_name},

@@ -12,6 +12,7 @@ import {
 import { duoRoomPath, ROUTES } from "@/app/routes";
 import { firstName, type DuoContext } from "@/components/duo/duoContext";
 import { ROOM_ICONS, ROOM_TONES } from "@/components/duo/icons";
+import { StatusBarScrim } from "@/components/layout/StatusBarScrim";
 import { useSharedPlayback } from "@/hooks/useSharedPlayback";
 import { useStableCallback } from "@/hooks/useStableCallback";
 import { UNKNOWN_PRESENCE } from "@/lib/duo";
@@ -163,6 +164,7 @@ export default function DuoLayout() {
 
   return (
     <div ref={rootRef} className="duo-atmosphere relative min-h-app">
+      <StatusBarScrim className="duo-atmosphere" />
       <motion.div
         key={location.pathname}
         initial={

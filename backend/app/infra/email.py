@@ -5,9 +5,11 @@ Two transports, chosen by ``EMAIL_TRANSPORT``:
 * ``ses``: Amazon SES v2. Staging and production require it; config refuses
   anything else there.
 * ``outbox``: local development and tests. Each email is written as a JSON file
-  to ``EMAIL_OUTBOX_DIR`` and its subject is logged, so a developer reads a
-  sign-in code in the API's terminal and the browser tests read it from the
-  file. Nothing leaves the machine and nothing else has to run.
+  to ``EMAIL_OUTBOX_DIR`` and logged with its recipient and subject, so a
+  developer reads a sign-in code in the API's terminal and the browser tests
+  read it from the file. Nothing leaves the machine and nothing else has to run.
+  The log policy shows the recipient and subject under ``APP_ENV=local`` only
+  (``core.logging``), and a deployed environment refuses this transport.
 
 The outbox is a transport of its own, never a fallback for SES: if delivery
 fails, the caller gets ``EmailDeliveryError`` and the user sees a retryable
@@ -89,7 +91,8 @@ class OutboxEmailSender:
             log.error("email_send_failed", transport="outbox", error_type=type(exc).__name__)
             raise EmailDeliveryError from exc
         # The subject carries the sign-in code, which is the point locally. This
-        # transport can't run deployed (config refuses it), so it never logs one there.
+        # transport can't run deployed (config refuses it), and anywhere but
+        # APP_ENV=local the log policy masks the recipient and the subject.
         log.info("email_written", to=message.to, subject=message.subject, file=str(written))
 
 

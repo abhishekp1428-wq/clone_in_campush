@@ -116,7 +116,7 @@ export default function Matches() {
   };
 
   return (
-    <div className="px-4 pt-[max(1.5rem,env(safe-area-inset-top))]">
+    <div className="px-4 pt-[max(1.5rem,calc(env(safe-area-inset-top)+0.75rem))]">
       <h1 className="font-display text-[1.75rem] leading-none">Matches</h1>
       <p className="mt-1.5 text-xs text-muted-foreground">People you've connected with.</p>
 

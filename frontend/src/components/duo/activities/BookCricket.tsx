@@ -4,6 +4,7 @@ import { Book, type OpenedPage } from "@/components/duo/games/boards/Book";
 import { GameShell } from "@/components/duo/games/GameShell";
 import { ACTIVITIES } from "@/config/activities";
 import { BOOK_CRICKET_LEGAL_BALLS } from "@/data/duoActivities";
+import { useNarrowerThanText } from "@/hooks/useNarrowerThanText";
 import { ballSaid, chaseLine, stampWord } from "@/lib/games/cricket";
 import { finishHeading } from "@/lib/games/results";
 import { LAST_BALL_HOLD_MS } from "@/lib/motion";
@@ -219,17 +220,20 @@ export function BookCricket({ duo, partner, presence, onClose, onTalk, unseen }:
  * The paper scorecard: you, then them, then the target once there's a chase.
  * Side by side; stacked, one under the other, when the card is too narrow for
  * that (large text), so a name, "· batting" and the target never run together.
+ * Its width is measured against its text as drawn, so Android's 200% text
+ * stacks it too (useNarrowerThanText).
  */
 function Scorecard({ run, partnerName }: { run: BookCricketRun; partnerName: string }) {
+  const { ref, narrow } = useNarrowerThanText<HTMLDivElement>(17);
   return (
-    <div className="@container mx-4 mt-1.5">
+    <div ref={ref} data-narrow={narrow || undefined} className="group/card mx-4 mt-1.5">
       <div
         role="group"
         aria-label="Scorecard"
         className={cn(
           "grid overflow-hidden rounded-[0.5rem] bg-paper text-ink soft-shadow",
           "[&>*+*]:border-dashed [&>*+*]:border-border",
-          "[&>*+*]:border-l-[1.5px] @max-[17rem]:grid-cols-1 @max-[17rem]:[&>*+*]:border-l-0 @max-[17rem]:[&>*+*]:border-t-[1.5px]",
+          "[&>*+*]:border-l-[1.5px] group-data-[narrow]/card:grid-cols-1 group-data-[narrow]/card:[&>*+*]:border-l-0 group-data-[narrow]/card:[&>*+*]:border-t-[1.5px]",
           run.target === null ? "grid-cols-2" : "grid-cols-[1fr_1fr_auto]",
         )}
       >
@@ -264,9 +268,11 @@ function Side({
         <span className="min-w-0 truncate">{who}</span>
         {batting && <span className="shrink-0 whitespace-pre">{" · batting"}</span>}
       </span>
-      <span className={cn("font-shout text-[2.1rem] leading-none", mine && "text-primary-ink")}>
+      {/* A row that wraps: if "6 balls" ever can't sit beside the score, it sits
+          just under it, at its own line height rather than the score's. */}
+      <span className={cn("flex flex-wrap items-baseline gap-x-1 font-shout text-[2.1rem] leading-none", mine && "text-primary-ink")}>
         {innings ? innings.total : "–"}
-        <span className="ml-1 whitespace-nowrap font-body text-[0.8125rem] font-semibold text-muted-foreground [font-stretch:100%]">
+        <span className="whitespace-nowrap font-body text-[0.8125rem] font-semibold text-muted-foreground [font-stretch:100%]">
           {innings ? `${balls} ${balls === 1 ? "ball" : "balls"}` : "bats next"}
         </span>
       </span>

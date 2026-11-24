@@ -15,7 +15,9 @@ shape::
     }
 
 Internal details (exception messages, stack traces, SQL) never appear in a
-response. They are logged with the request id instead.
+response, and a validation problem never repeats what was sent. The request id
+in the body is the one on the log line, which records the exception's type and
+frames (``core.logging``: never its message).
 """
 
 from __future__ import annotations
@@ -198,12 +200,90 @@ def _field_path(loc: Sequence[Any]) -> str:
     return ".".join(parts) or "request"
 
 
+INVALID_VALUE = "Invalid value."
+# Pydantic builds these messages from the schema alone (the limit, the pattern,
+# the allowed values), so they are safe to show. Others quote what was sent: a
+# discriminator's tag, a character of a malformed UUID, an email's bad part.
+_SCHEMA_MESSAGES = frozenset(
+    {
+        "missing", "extra_forbidden", "frozen_field", "none_required",
+        "string_type", "string_sub_type", "string_unicode", "string_too_short",
+        "string_too_long", "string_pattern_mismatch",
+        "too_short", "too_long", "greater_than", "greater_than_equal", "less_than",
+        "less_than_equal", "multiple_of", "finite_number",
+        "int_type", "int_parsing", "int_parsing_size", "int_from_float",
+        "float_type", "float_parsing", "bool_type", "bool_parsing",
+        "decimal_type", "decimal_parsing", "decimal_max_digits", "decimal_max_places",
+        "decimal_whole_digits",
+        "literal_error", "enum", "union_tag_not_found",
+        "list_type", "tuple_type", "set_type", "frozen_set_type", "dict_type",
+        "model_type", "model_attributes_type", "dataclass_type", "json_type",
+        "bytes_type", "bytes_too_short", "bytes_too_long",
+        "uuid_type", "uuid_version", "url_type", "url_too_long", "url_scheme",
+        "date_type", "date_parsing", "date_from_datetime_parsing",
+        "date_from_datetime_inexact", "date_past", "date_future",
+        "time_type", "time_parsing", "datetime_type", "datetime_parsing",
+        "datetime_from_date_parsing", "datetime_object_invalid", "datetime_past",
+        "datetime_future", "timezone_naive", "timezone_aware", "timezone_offset",
+        "time_delta_type", "time_delta_parsing",
+    }
+)  # fmt: skip
+# A validator's own sentence: shown, unless it repeats any part of what was sent.
+_AUTHORED_MESSAGES = {"value_error": "Value error, ", "assertion_error": "Assertion failed, "}
+# Any run this long of what was sent, found in the sentence, counts as an echo:
+# a validator may quote part of a value, lowercased, stripped or one list item.
+_ECHO_RUN = 6
+
+
+def _normalised(text: str) -> str:
+    return " ".join(text.casefold().split())
+
+
+def _sent_texts(value: Any, depth: int = 0) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, bool) or value is None or depth > 3:
+        return []
+    if isinstance(value, int | float):
+        return [str(value)]
+    if isinstance(value, Mapping):
+        return [text for item in value.values() for text in _sent_texts(item, depth + 1)]
+    if isinstance(value, list | tuple | set | frozenset):
+        return [text for item in value for text in _sent_texts(item, depth + 1)]
+    return []
+
+
+def _repeats(sent: Any, sentence: str) -> bool:
+    said = _normalised(sentence)
+    for text in _sent_texts(sent):
+        wrote = _normalised(text)[:500]
+        if len(wrote) < 3:
+            continue
+        if len(wrote) <= _ECHO_RUN:
+            if wrote in said:
+                return True
+        elif any(wrote[i : i + _ECHO_RUN] in said for i in range(len(wrote) - _ECHO_RUN + 1)):
+            return True
+    return False
+
+
+def _field_message(error: Mapping[str, Any]) -> str:
+    kind = str(error.get("type", ""))
+    message = str(error.get("msg", INVALID_VALUE))
+    if kind in _SCHEMA_MESSAGES:
+        return message
+    prefix = _AUTHORED_MESSAGES.get(kind)
+    if prefix is not None and not _repeats(error.get("input"), message.removeprefix(prefix)):
+        return message
+    return INVALID_VALUE
+
+
 def _validation_fields(errors: Sequence[Mapping[str, Any]]) -> dict[str, str]:
     fields: dict[str, str] = {}
     for error in errors:
         path = _field_path(error.get("loc", ()))
         # Keep the first message per field; never echo the submitted value back.
-        fields.setdefault(path, str(error.get("msg", "Invalid value.")))
+        fields.setdefault(path, _field_message(error))
     return fields
 
 
@@ -267,9 +347,10 @@ async def _handle_database_error(_request: Request, exc: Exception) -> JSONRespo
     assert isinstance(exc, DBAPIError)
     if getattr(exc.orig, "sqlstate", None) == _UNSTORABLE_TEXT:
         return problem_response(422, "text_invalid", "That text has characters it can't.")
-    # Anything else is a real fault: logged in full (deployed engines hide the
-    # statement's parameters), answered as a 500.
-    log.error("database_error", exc_info=exc)
+    # Anything else is a real fault, answered as a 500 and logged by its
+    # SQLSTATE and frames: the message quotes the statement, its parameters and
+    # PostgreSQL's DETAIL line ("Key (email)=(...)"), so it is never logged.
+    log.error("database_error", sqlstate=getattr(exc.orig, "sqlstate", None), exc_info=exc)
     return internal_error_response()
 
 

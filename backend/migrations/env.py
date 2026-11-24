@@ -2,6 +2,11 @@
 
 The URL comes from ``sqlalchemy.url`` when set programmatically (tests), or
 from the validated application settings (``DATABASE_URL``) otherwise.
+
+Every API container runs these as it starts, so what they log lands in its
+log: outside local and test, logging follows the application's policy
+(``core.logging``: a failure is its type and frames, never the statement, its
+parameters or PostgreSQL's DETAIL line) and the engine hides parameters.
 """
 
 from __future__ import annotations
@@ -14,11 +19,23 @@ from sqlalchemy import pool, text
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from app.core.config import LOG_RELAXED_ENVIRONMENTS, Settings, load_settings
+from app.core.logging import configure_logging
 from app.db import models  # noqa: F401  (registers every table on Base.metadata)
 from app.db.base import PRIVATE_SCHEMA, Base
 
 config = context.config
-if config.config_file_name is not None and not config.attributes.get("skip_logging_config"):
+# A URL set programmatically is the test suite's; otherwise the settings decide.
+_settings: Settings | None = None if config.get_main_option("sqlalchemy.url") else load_settings()
+RELAXED = _settings is None or _settings.app_env in LOG_RELAXED_ENVIRONMENTS
+if _settings is not None and not RELAXED:
+    configure_logging(
+        level=_settings.log_level,
+        fmt=_settings.effective_log_format,
+        app_name=f"{_settings.app_name}-migrations",
+        environment=_settings.app_env.value,
+    )
+elif config.config_file_name is not None and not config.attributes.get("skip_logging_config"):
     fileConfig(config.config_file_name)
 
 target_metadata = Base.metadata
@@ -32,9 +49,8 @@ def _database_url() -> str:
     url = config.get_main_option("sqlalchemy.url")
     if url:
         return url
-    from app.core.config import load_settings
-
-    return load_settings().database_url.get_secret_value()
+    assert _settings is not None
+    return _settings.database_url.get_secret_value()
 
 
 def _include_name(name: str | None, type_: str, _parent_names: object) -> bool:
@@ -71,7 +87,9 @@ def _run_sync(connection: Connection) -> None:
 
 
 async def run_migrations_online() -> None:
-    engine = create_async_engine(_database_url(), poolclass=pool.NullPool)
+    engine = create_async_engine(
+        _database_url(), poolclass=pool.NullPool, hide_parameters=not RELAXED
+    )
     async with engine.connect() as connection:
         await connection.run_sync(_run_sync)
     await engine.dispose()

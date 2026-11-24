@@ -8,7 +8,7 @@
 # Configuration comes from ./.env, which Compose reads for both the ${…}
 # substitutions below and the API's own settings. It is gitignored: it holds
 # the database password, the auth secret and the field-encryption keys.
-# See ./.env.example and docs/production/DEPLOY_ORACLE.md.
+# See ./.env.example and docs/04-operations/DEPLOY_ORACLE.md.
 #
 # Only Caddy publishes a port. PostgreSQL, Valkey and the API have no `ports`
 # at all, so nothing outside this host can open a connection to them — which

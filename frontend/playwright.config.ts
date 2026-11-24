@@ -4,7 +4,7 @@ import { API_PORT, BACKEND_DIR, PYTHON, WEB_ORIGIN, WEB_PORT, apiEnv } from "./e
 // Browser tests against the real stack: the FastAPI app (its own database,
 // Redis db and photo bucket, writing email to its outbox folder), the Vite dev
 // server proxying /v1 to it, and the docker compose object store (RustFS) for photos.
-// Needs `docker compose up -d` in backend/. See docs/production/phase-04/TESTING.md.
+// Needs `docker compose up -d` in backend/. See docs/03-engineering/build-phases/phase-04/TESTING.md.
 //
 // The ports, paths and the API's environment live in e2e/support/server.ts, so
 // that a spec reaching the backend's CLI uses the same database this starts.

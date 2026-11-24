@@ -25,8 +25,8 @@
     python -m app.cli outbox retry --id <event id> | --all
 
 In staging and production these run as a one-off ECS task with the app's
-configuration (see docs/production/phase-05/MANUAL_SETUP.md). Every moderation
-decision names its operator and a reason, and is kept (docs/production/phase-11).
+configuration (see docs/03-engineering/build-phases/phase-05/MANUAL_SETUP.md). Every moderation
+decision names its operator and a reason, and is kept (docs/03-engineering/build-phases/phase-11).
 The media bucket there is created by infrastructure, not by this CLI (MW-022). ``seed`` is
 development data and refuses to run anywhere but local and development.
 """
@@ -44,6 +44,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import AppEnv, Settings, load_settings
 from app.core.crypto import FieldCipher
+from app.core.logging import configure_logging
 from app.db.database import Database
 from app.db.enums import CaseStatus, ModerationActionKind
 from app.db.models import MusicTrack
@@ -499,6 +500,14 @@ async def _email_test(args: argparse.Namespace, settings: Settings) -> str:
 async def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     settings = load_settings()
+    # The same log policy as the API and the worker: a command's log lines are
+    # masked and its exceptions rendered safely, like theirs.
+    configure_logging(
+        level=settings.log_level,
+        fmt=settings.effective_log_format,
+        app_name=f"{settings.app_name}-cli",
+        environment=settings.app_env.value,
+    )
     database = Database(settings)
     try:
         if args.group == "email":
