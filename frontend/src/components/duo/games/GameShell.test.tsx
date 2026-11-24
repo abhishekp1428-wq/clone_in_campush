@@ -103,7 +103,6 @@ describe("the game shell", () => {
     shell({ aside: "Round 3" });
     await afterLayout();
     expect(screen.getByRole("banner")).not.toHaveAttribute("data-wide");
-    document.documentElement.style.fontSize = "";
   });
 
   it("keeps one row when there's nothing to say beside the name", () => {

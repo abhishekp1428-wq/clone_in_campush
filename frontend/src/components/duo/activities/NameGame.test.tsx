@@ -668,7 +668,6 @@ describe("playing ahead", () => {
 
 describe("the sheet", () => {
   afterEach(() => {
-    document.documentElement.style.fontSize = "";
   });
 
   /** The revealed sheet, laid out `width` px wide with the root's text drawn at `rootPx`. */

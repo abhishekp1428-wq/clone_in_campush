@@ -747,7 +747,6 @@ describe("Hang out at a phone's 200% text", () => {
     expect(grid).toHaveAttribute("data-narrow");
     expect(grid?.firstElementChild?.className).toContain("group-data-[narrow]/hangout:grid-cols-2");
     expect(document.querySelector("[class~='group/tonight']")).toHaveAttribute("data-narrow");
-    document.documentElement.style.fontSize = "";
   });
 
   it("sizes its drawings in px, with their px box, so they never grow onto the names under them", () => {
@@ -776,7 +775,6 @@ describe("Hang out at a phone's 200% text", () => {
     for (const words of ["ADMIT 2", "pick a film", "chai or a walk?"]) {
       expect(within(section).getByText(words).className).toMatch(/text-\[length:calc\([\d.]+px\*var\(--unzoom,1\)\)\]/);
     }
-    document.documentElement.style.fontSize = "";
   });
 });
 

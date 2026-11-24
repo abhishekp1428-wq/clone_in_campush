@@ -36,3 +36,18 @@ describe("capacitor.config.ts", () => {
     expect(extConfig.plugins).toMatchObject({ SystemBars: { style: "DARK" } });
   });
 });
+
+describe("capacitor.config.ts for a release", () => {
+  it("opens the https site, with plain http refused", () => {
+    const frontend = process.cwd();
+    const cli = resolve(frontend, "node_modules", "@capacitor", "cli", "bin", "capacitor");
+    const out = execFileSync(process.execPath, [cli, "config", "--json"], {
+      cwd: frontend,
+      env: { ...process.env, CAP_SERVER_URL: "https://campuscrush.cc" },
+      encoding: "utf8",
+    });
+    const { extConfig } = (JSON.parse(out) as { app: { extConfig: Record<string, unknown> } }).app;
+    expect(extConfig.server).toMatchObject({ url: "https://campuscrush.cc", cleartext: false, allowNavigation: ["*.razorpay.com"] });
+    expect(extConfig.plugins).toMatchObject({ SystemBars: { style: "DARK", insetsHandling: "native" } });
+  }, 30_000);
+});

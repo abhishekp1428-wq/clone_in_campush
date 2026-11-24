@@ -95,7 +95,6 @@ describe("a row at Android's 200% text", () => {
     const li = row("Book Cricket").closest("li");
     expect(li).toHaveAttribute("data-narrow");
     expect(row("Book Cricket").className).toContain("group-data-[narrow]/row:grid-cols-[58px_minmax(0,1fr)]");
-    document.documentElement.style.fontSize = "";
   });
 });
 

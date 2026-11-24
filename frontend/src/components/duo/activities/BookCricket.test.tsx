@@ -376,7 +376,6 @@ describe("at large text", () => {
     // The card's own width decides, against its text as drawn.
     expect(card.parentElement).toHaveAttribute("data-narrow");
     expect(card.className).toContain("group-data-[narrow]/card:grid-cols-1");
-    document.documentElement.style.fontSize = "";
   });
 
   it("sizes what's written on the book with the book, so the finish's OUT stays off the page number", () => {
@@ -398,7 +397,6 @@ describe("at large text", () => {
     expect(book().style.getPropertyValue("--unzoom")).toBe("0.5");
     const ring = book().querySelector("svg[viewBox='0 0 34 38']");
     expect(ring?.getAttribute("class")).toContain("h-[calc(1.15em/var(--unzoom,1))]");
-    document.documentElement.style.fontSize = "";
   });
 
   it("keeps \"n balls\" just under the score if it ever wraps, not a score's line below", () => {

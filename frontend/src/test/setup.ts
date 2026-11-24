@@ -12,4 +12,8 @@ HTMLMediaElement.prototype.play = function play(this: HTMLMediaElement) {
 HTMLMediaElement.prototype.pause = function pause(this: HTMLMediaElement) {};
 
 // Vitest runs without globals, so Testing Library can't register its own cleanup.
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  // A test that draws text at another size (layOut in ./layout.ts) never leaks it into the next one, even when it fails.
+  document.documentElement.style.fontSize = "";
+});
