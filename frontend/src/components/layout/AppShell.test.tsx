@@ -23,14 +23,7 @@ afterEach(() => {
   document.documentElement.style.fontSize = "";
 });
 
-describe("the app's frame", () => {
-  it("keeps a strip of board behind the status bar, so pages never scroll under the clock", () => {
-    shell();
-    const scrim = document.querySelector("[data-status-bar-scrim]");
-    expect(scrim).toHaveClass("fixed", "top-0", "h-[env(safe-area-inset-top)]", "bg-background", "pointer-events-none");
-    expect(scrim).toHaveAttribute("aria-hidden", "true");
-  });
-
+describe("the tab bar", () => {
   it("names each tab in words at normal text", async () => {
     layOut(379);
     shell();

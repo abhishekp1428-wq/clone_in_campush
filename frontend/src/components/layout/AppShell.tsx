@@ -7,7 +7,6 @@ import { matchesBadgeCount } from "@/lib/duo";
 import { EASE_OUT_QUINT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useApp } from "@/state/useApp";
-import { StatusBarScrim } from "./StatusBarScrim";
 import { UpdateBar } from "./UpdateBar";
 
 interface NavItemConfig {
@@ -162,7 +161,6 @@ export function AppShell() {
         </div>
       </main>
 
-      <StatusBarScrim />
       <UpdateBar />
 
       <nav aria-label="Main" className="fixed inset-x-3 bottom-3 z-30">
