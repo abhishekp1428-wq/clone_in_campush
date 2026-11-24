@@ -49,11 +49,20 @@ describe("reduced motion", () => {
     expect(document.documentElement).not.toHaveAttribute("data-reduced-motion");
   });
 
-  it("still follows the browser's media query", () => {
+  it("follows the browser's media query where there's no app shell", () => {
     mediaReduces = true;
     vi.stubGlobal("CampusCrushMotion", undefined);
     follow.followReducedMotion();
     expect(renderHook(() => framer.useReducedMotion()).result.current).toBe(true);
+  });
+
+  it("takes the app shell's answer over the WebView's media query, which keeps what it read at start", () => {
+    // Animations were off when the app started, and are back on now.
+    mediaReduces = true;
+    animationsOff = false;
+    follow.followReducedMotion();
+    expect(renderHook(() => framer.useReducedMotion()).result.current).toBe(false);
+    expect(document.documentElement).not.toHaveAttribute("data-reduced-motion");
   });
 
   it("reads the setting again when the app comes back to the front", () => {

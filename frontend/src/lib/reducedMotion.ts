@@ -1,14 +1,17 @@
 import { hasReducedMotionListener, prefersReducedMotion } from "framer-motion";
 
 /**
- * The one switch for reduced motion: the browser's `prefers-reduced-motion`,
- * or Android's "Remove animations" as the app shell reports it.
+ * The one switch for reduced motion: Android's "Remove animations" as the app
+ * shell reports it, or, anywhere else, the browser's `prefers-reduced-motion`.
  *
- * Neither Android System WebView nor Chrome turns "Remove animations" into the
- * media query, so the Android app reads the setting itself and offers it as
- * `window.CampusCrushMotion.reduceMotion()` (MotionSetting.java), sending
- * `campuscrush:motion` whenever the app comes back to the front, since that's
- * the only time it can have changed.
+ * In the Android app the WebView's media query can't be trusted with it. It
+ * reads the setting once, as the WebView's process starts, and never again:
+ * turn animations off with the app open and it carries on moving; turn them
+ * back on and it stays still until the app is closed. So the app reads the
+ * setting itself and offers it as `window.CampusCrushMotion.reduceMotion()`
+ * (MotionSetting.java), sending `campuscrush:motion` whenever it comes back to
+ * the front, since that's the only time the setting can have changed. Where
+ * the shell answers, its answer is the setting.
  *
  * Everything already asks framer: every `useReducedMotion()` and `MotionConfig
  * reducedMotion="user"` read framer's own `prefersReducedMotion`. So this
@@ -27,13 +30,14 @@ interface MotionBridge {
   reduceMotion?: () => boolean;
 }
 
-/** Whether the Android app says animations are off. False anywhere else. */
-function shellReduces(): boolean {
+/** Whether the Android app says animations are off; null where there's no app shell to ask. */
+function shellReduces(): boolean | null {
   const bridge = (window as { CampusCrushMotion?: MotionBridge }).CampusCrushMotion;
+  if (typeof bridge?.reduceMotion !== "function") return null;
   try {
-    return bridge?.reduceMotion?.() === true;
+    return bridge.reduceMotion() === true;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -45,7 +49,7 @@ export function followReducedMotion(): void {
   following = true;
   const media = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
   const apply = () => {
-    const reduce = media?.matches === true || shellReduces();
+    const reduce = shellReduces() ?? media?.matches === true;
     prefersReducedMotion.current = reduce;
     if (reduce) document.documentElement.dataset.reducedMotion = "reduce";
     else delete document.documentElement.dataset.reducedMotion;
