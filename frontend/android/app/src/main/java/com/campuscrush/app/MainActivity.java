@@ -2,11 +2,13 @@ package com.campuscrush.app;
 
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
+import androidx.annotation.NonNull;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
 import java.net.URISyntaxException;
@@ -37,6 +39,20 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         getBridge().setWebViewClient(new PaymentJourney());
         getOnBackPressedDispatcher().addCallback(this, new BackThroughTheApp());
+    }
+
+    /**
+     * The system font size changed while the app was open. The manifest keeps
+     * the activity (and the page, and whatever game was on it) through that
+     * rather than restarting the site at its first screen; the WebView only
+     * reads the font size as it's created, so it's handed the new one here.
+     */
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration config) {
+        super.onConfigurationChanged(config);
+        if (getBridge() != null) {
+            getBridge().getWebView().getSettings().setTextZoom(Math.round(config.fontScale * 100));
+        }
     }
 
     /**
