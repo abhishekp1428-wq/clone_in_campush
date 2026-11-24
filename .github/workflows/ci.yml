@@ -117,6 +117,25 @@ jobs:
           uv run python scripts/export_openapi.py
           git diff --exit-code -- openapi/openapi.json
 
+  # The two images the server builds, from what the server has. Nothing above
+  # builds them: a Dependabot bump of the API's base image once left `main`
+  # green while the server could not build the API at all. The server clones
+  # sparsely (docs/04-operations/DEPLOY_ORACLE.md, step 10), so the folders it
+  # leaves out are removed first, or a build that only works with them passes here.
+  images:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Keep only what the server's clone has
+        run: |
+          rm -rf backend/tests backend/openapi backend/docker backend/scripts \
+                 backend/docker-compose.yml backend/*.md \
+                 frontend/android frontend/brand frontend/scripts frontend/*.md
+      - name: API image
+        run: docker build --tag campus-crush-api:ci backend
+      - name: Web image (the publish stage the server runs)
+        run: docker build --target publish --tag campus-crush-web:ci frontend
+
   # Known vulnerabilities in what ships: the API's locked runtime packages and
   # the web app's runtime packages (development tools never reach a student).
   # Its own job, so a new advisory shows up as its own red check rather than
