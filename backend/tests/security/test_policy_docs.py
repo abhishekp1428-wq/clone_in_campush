@@ -12,7 +12,7 @@ import pytest
 from app.core import logging as policy
 
 REPO = Path(__file__).resolve().parents[3]
-SECURITY_MD = REPO / "docs" / "production" / "SECURITY.md"
+SECURITY_MD = REPO / "docs" / "04-operations" / "SECURITY.md"
 APP = REPO / "backend" / "app"
 CADDYFILE = REPO / "deploy" / "Caddyfile"
 

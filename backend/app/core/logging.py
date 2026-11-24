@@ -6,7 +6,7 @@ output locally. Every line carries the request id bound by
 ``RequestContextMiddleware``.
 
 The policy is enforced here, in the processor chain every line passes through,
-rather than at each call (docs/production/SECURITY.md, "Logging and error
+rather than at each call (docs/04-operations/SECURITY.md, "Logging and error
 reporting"):
 
 * **Credentials and secrets** (passwords, tokens, cookies, sign-in codes,
@@ -67,7 +67,7 @@ def reveals_details() -> bool:
 
 # --- which keys are sensitive -----------------------------------------------------------------
 
-# The lists below are the policy; docs/production/SECURITY.md quotes them, and
+# The lists below are the policy; docs/04-operations/SECURITY.md quotes them, and
 # tests/security/test_policy_docs.py fails if the two ever differ.
 
 # Credentials and secrets, masked in every environment: a key containing one of
