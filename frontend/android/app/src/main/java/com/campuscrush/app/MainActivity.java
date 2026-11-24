@@ -32,6 +32,17 @@ public class MainActivity extends BridgeActivity {
     private static final String ASK_PAGE =
         "!window.dispatchEvent(new Event('campuscrush:back', { cancelable: true }))";
 
+    /**
+     * How long Back waits for the page's answer. A WebView whose renderer is
+     * gone never answers, and Back must still do something then. Long enough
+     * that a page merely busy for a moment answers first: if it then took Back
+     * too, both would step back.
+     */
+    private static final long PAGE_ANSWER_MS = 2000;
+
+    /** Tells the page the text size changed (src/hooks/useNarrowerThanText.ts). */
+    private static final String TEXT_ZOOMED = "window.dispatchEvent(new Event('campuscrush:textzoom'))";
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         // Before super: Capacitor builds the bridge, and loads the site, in there.
@@ -46,12 +57,17 @@ public class MainActivity extends BridgeActivity {
      * the activity (and the page, and whatever game was on it) through that
      * rather than restarting the site at its first screen; the WebView only
      * reads the font size as it's created, so it's handed the new one here.
+     * Then the page is told, so what it measured against the old size (which
+     * layouts stack, how the masthead's name fits) is measured again: a
+     * larger text size doesn't resize the boxes those measures watch.
      */
     @Override
     public void onConfigurationChanged(@NonNull Configuration config) {
         super.onConfigurationChanged(config);
         if (getBridge() != null) {
-            getBridge().getWebView().getSettings().setTextZoom(Math.round(config.fontScale * 100));
+            WebView web = getBridge().getWebView();
+            web.getSettings().setTextZoom(Math.round(config.fontScale * 100));
+            web.evaluateJavascript(TEXT_ZOOMED, null);
         }
     }
 
@@ -77,7 +93,18 @@ public class MainActivity extends BridgeActivity {
         @Override
         public void handleOnBackPressed() {
             WebView web = getBridge().getWebView();
+            // Whichever comes first: the page's answer, or no answer in time.
+            boolean[] settled = { false };
+            Runnable unanswered = () -> {
+                if (settled[0]) return;
+                settled[0] = true;
+                goBack(web);
+            };
+            web.postDelayed(unanswered, PAGE_ANSWER_MS);
             web.evaluateJavascript(ASK_PAGE, (handled) -> {
+                if (settled[0]) return;
+                settled[0] = true;
+                web.removeCallbacks(unanswered);
                 if (!"true".equals(handled)) {
                     goBack(web);
                 }
@@ -89,9 +116,15 @@ public class MainActivity extends BridgeActivity {
                 web.goBack();
                 return;
             }
+            // Out of the way for one Back, so Android closes the app (on 12 and
+            // newer it only goes to the background, and this same activity
+            // comes back), then always on again for the next Back.
             setEnabled(false);
-            getOnBackPressedDispatcher().onBackPressed();
-            setEnabled(true);
+            try {
+                getOnBackPressedDispatcher().onBackPressed();
+            } finally {
+                setEnabled(true);
+            }
         }
     }
 
