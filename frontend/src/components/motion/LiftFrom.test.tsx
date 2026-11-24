@@ -86,18 +86,6 @@ describe("the Lift", () => {
       expect(lift.flying()).toBe(false);
     });
 
-    it("ignores a scroll that didn't move it (the page was already at the top)", () => {
-      const { result } = renderHook(() => useLift());
-      const lift = result.current;
-      const { el, animate } = pending(() => ({ x: 20, y: 0 }));
-      lift.capture(laidOut(ROW));
-      lift.ref(el);
-      now += 120;
-      window.dispatchEvent(new Event("scroll"));
-      expect(animate).toHaveBeenCalledTimes(1);
-      expect(lift.flying()).toBe(true);
-    });
-
     it("carries on from where it has got to, not from the row, when a scroll moves it before the start time is heard", () => {
       const { result } = renderHook(() => useLift());
       const lift = result.current;

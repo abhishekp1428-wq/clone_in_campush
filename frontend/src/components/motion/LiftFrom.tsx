@@ -92,8 +92,6 @@ interface Flight {
   home: boolean;
   /** When animate() was called (performance.now()): its start, until the browser says. */
   asked: number;
-  /** Where the element's container was then, to tell whether a scroll moved it. */
-  frame: Box | null;
 }
 
 /** How long a spring takes to come to rest, in ms. */
@@ -120,8 +118,6 @@ function fly(el: HTMLElement, from: Box, to: Box, velocity: Box, home: boolean):
   if (typeof el.animate !== "function") return null;
   const rest = boxOf(el);
   if (rest.w <= 0 || rest.h <= 0) return null;
-  // Read with the element's own box, before animate() dirties style.
-  const frame = el.parentElement ? boxOf(el.parentElement) : null;
   const path = minus(to, from);
   const length = Math.max(Math.abs(path.x), Math.abs(path.y), Math.abs(path.w), Math.abs(path.h));
   if (length < REST_PX && !home) return null;
@@ -148,7 +144,7 @@ function fly(el: HTMLElement, from: Box, to: Box, velocity: Box, home: boolean):
       // just ends: its last frame is where it's laid out, so nothing is left.
       fill: home ? "forwards" : "none",
     });
-    return { animation, from, to, progress, duration, arrival, home, asked: performance.now(), frame };
+    return { animation, from, to, progress, duration, arrival, home, asked: performance.now() };
   } catch {
     return null;
   }
@@ -242,10 +238,6 @@ function createLift(reduced: () => boolean): Lift {
       land(flight);
       return;
     }
-    // A scroll that didn't move it (the page was already at the top, or
-    // something else scrolled) changes nothing.
-    const frame = el.parentElement ? boxOf(el.parentElement) : null;
-    if (frame && flight.frame && Math.abs(frame.x - flight.frame.x) + Math.abs(frame.y - flight.frame.y) < REST_PX) return;
     const { box, velocity } = sample(flight);
     const { home, to } = flight;
     flight.animation.cancel();
