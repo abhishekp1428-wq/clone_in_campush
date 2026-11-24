@@ -32,6 +32,25 @@
 			idle 5m
 		}
 	}
+	# Caddy's own log. When the API can't be reached (a 502), the error line
+	# carries the request: the same masks as the access log below.
+	log default {
+		output stdout
+		format filter {
+			wrap json
+			request>uri regexp `\?.*` "?[REDACTED]"
+			request>headers>Referer regexp `\?.*` "?[REDACTED]"
+			request>remote_ip ip_mask {
+				ipv4 24
+				ipv6 64
+			}
+			request>client_ip ip_mask {
+				ipv4 24
+				ipv6 64
+			}
+			request>headers>X-Forwarded-For delete
+		}
+	}
 }
 
 {$SITE_DOMAIN} {
@@ -207,9 +226,30 @@ Policy: https://campuscrush.cc/terms
 		}
 	}
 
+	# One JSON line per request. Caddy already writes Cookie and Authorization
+	# as REDACTED. Query strings are cut from the URL, the Referer and a
+	# redirect's Location: they can say what a student is looking for
+	# (Discover's filters), how a payment ended (/plan?payment=failed&reason=…),
+	# and a query is where a token would go. The address is cut to its network
+	# (IPv4 /24, IPv6 /64): enough to see abuse from one place, not to name a
+	# student. X-Forwarded-For is whatever the client claimed, and is dropped.
 	log {
 		output stdout
-		format json
+		format filter {
+			wrap json
+			request>uri regexp `\?.*` "?[REDACTED]"
+			request>headers>Referer regexp `\?.*` "?[REDACTED]"
+			resp_headers>Location regexp `\?.*` "?[REDACTED]"
+			request>remote_ip ip_mask {
+				ipv4 24
+				ipv6 64
+			}
+			request>client_ip ip_mask {
+				ipv4 24
+				ipv6 64
+			}
+			request>headers>X-Forwarded-For delete
+		}
 	}
 }
 

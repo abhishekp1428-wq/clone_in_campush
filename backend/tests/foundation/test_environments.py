@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from app.core.config import Settings, load_settings
 from tests.conftest import (
@@ -58,15 +59,26 @@ _REQUIRED = (
     f"LIVENESS_CLIENT_ROLE_ARN={TEST_LIVENESS_ROLE_ARN}\n"
     "MEDIA_MODERATION_PROVIDER=aws_rekognition\n"
     "MEDIA_MODERATION_REGION=ap-south-1\n"
+    # ...and, like every environment but local and test, it sends real email.
+    "EMAIL_TRANSPORT=ses\n"
+    "SES_REGION=ap-south-1\n"
 )
 
 
 def test_env_file_is_read(tmp_path: Path) -> None:
     env_file = tmp_path / ".env"
-    env_file.write_text(f"APP_ENV=development\n{_REQUIRED}LOG_LEVEL=DEBUG\n", encoding="utf-8")
+    env_file.write_text(f"APP_ENV=development\n{_REQUIRED}LOG_LEVEL=WARNING\n", encoding="utf-8")
     settings = Settings(_env_file=env_file)
     assert settings.app_env.value == "development"
-    assert settings.log_level == "DEBUG"
+    assert settings.log_level == "WARNING"
+
+
+def test_development_refuses_debug_from_the_env_file(tmp_path: Path) -> None:
+    """Only local and test may log at DEBUG (libraries print bodies there)."""
+    env_file = tmp_path / ".env"
+    env_file.write_text(f"APP_ENV=development\n{_REQUIRED}LOG_LEVEL=DEBUG\n", encoding="utf-8")
+    with pytest.raises(ValidationError, match="LOG_LEVEL"):
+        Settings(_env_file=env_file)
 
 
 def test_environment_variables_override_the_env_file(

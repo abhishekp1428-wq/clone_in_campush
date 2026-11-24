@@ -152,7 +152,8 @@ class OutboxDispatcher:
                         if purged:
                             log.info("outbox_purged", events=purged)
                 except OSError as exc:
-                    log.warning("outbox_dispatcher_waiting_db", error=str(exc))
+                    # The exception itself: the log policy writes its type (core.logging).
+                    log.warning("outbox_dispatcher_waiting_db", error=exc)
                     await asyncio.sleep(5.0)
                 except Exception:
                     log.exception("outbox_dispatcher_error")

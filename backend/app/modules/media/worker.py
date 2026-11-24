@@ -160,7 +160,8 @@ class MediaProcessor:
                     last_sweep = time.monotonic()
                     await self.sweep()
             except OSError as exc:
-                log.warning("media_worker_waiting_db", error=str(exc))
+                # The exception itself: the log policy writes its type (core.logging).
+                log.warning("media_worker_waiting_db", error=exc)
                 await asyncio.sleep(5.0)
             except Exception:
                 log.exception("media_worker_error")

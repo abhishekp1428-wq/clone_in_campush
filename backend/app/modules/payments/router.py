@@ -164,7 +164,7 @@ async def checkout_callback(
     try:
         await service.confirm_payment(db, order, payment_id, signature, settings, gateway)
     except AppError as exc:
-        log.warning("payment_callback_refused", code=exc.code)
+        log.warning("payment_callback_refused", error_code=exc.code)
         # Razorpay away is not a refusal: the webhook, or the reconciler after
         # it, delivers a payment that was really taken.
         return failed("unconfirmed" if exc.status >= 500 else "failed")
