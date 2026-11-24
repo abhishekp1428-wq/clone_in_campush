@@ -3,7 +3,7 @@ name = "campus-crush-api"
 version = "0.1.0"
 description = "Campus Crush production API (FastAPI modular monolith)"
 readme = "README.md"
-requires-python = "==3.11.9"
+requires-python = ">=3.11.9,<3.12"
 dependencies = [
   "fastapi>=0.115",
   "uvicorn[standard]>=0.30",
