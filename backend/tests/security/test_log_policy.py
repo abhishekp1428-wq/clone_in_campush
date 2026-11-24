@@ -8,7 +8,10 @@ never reached a log line in any form (JSON value, traceback, message text).
 from __future__ import annotations
 
 import logging
+import sys
+import threading
 import uuid
+import warnings
 from dataclasses import dataclass
 
 import pytest
@@ -252,7 +255,16 @@ def test_uvicorns_websocket_line_has_no_address_or_query(
 
 
 @pytest.mark.parametrize(
-    "library", ["botocore.endpoint", "botocore.parsers", "urllib3.connectionpool", "websockets"]
+    "library",
+    [
+        "botocore.endpoint",
+        "botocore.parsers",
+        "urllib3.connectionpool",
+        "websockets",
+        # Pillow writes each EXIF tag's value (GPS position, camera serial).
+        "PIL.TiffImagePlugin",
+        "python_multipart.multipart",
+    ],
 )
 def test_libraries_never_log_request_bodies(
     capsys: pytest.CaptureFixture[str], library: str
@@ -287,3 +299,84 @@ def test_uvicorns_own_debug_output_is_off_on_a_server(capsys: pytest.CaptureFixt
     assert MESSAGE not in logs.text
     assert "cc_session" not in logs.text
     assert "Application startup complete." in logs.text
+
+
+# --- the review's findings ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("key", ["phone_number", "handle", "gender", "pronouns", "instagram"])
+def test_more_personal_keys_are_masked(key: str) -> None:
+    assert redact_sensitive(None, "info", {"event": "x", key: "personal"})[key] == REDACTED
+
+
+@pytest.mark.parametrize("key", ["passes", "bypass", "pass_count"])
+def test_pass_counts_are_not_mistaken_for_passwords(key: str) -> None:
+    assert redact_sensitive(None, "info", {"event": "x", key: 3})[key] == 3
+
+
+def test_an_exception_string_passed_by_a_caller_is_cleaned(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    logs = capture(capsys)
+    log.warning("x_failed", exception=f"could not send to {EMAIL} " + "y" * 5000)
+    line = logs.event("x_failed")
+    assert EMAIL not in logs.text
+    assert len(line["exception"]) < 2_000
+
+
+def test_an_exception_group_lists_its_members_types(capsys: pytest.CaptureFixture[str]) -> None:
+    logs = capture(capsys)
+    try:
+        raise ExceptionGroup("two failed", [KeyError(EMAIL), ValueError(ANSWER)])
+    except ExceptionGroup:
+        log.exception("group_failed")
+    line = logs.event("group_failed")
+    assert EMAIL not in logs.text
+    assert ANSWER not in logs.text
+    assert "KeyError" in line["exception"]
+    assert "ValueError" in line["exception"]
+
+
+def test_a_python_warning_is_its_place_and_category(capsys: pytest.CaptureFixture[str]) -> None:
+    """Pydantic's serialisation warning quotes the response's ``input_value``."""
+    logs = capture(capsys)
+    with warnings.catch_warnings():
+        warnings.simplefilter("always")
+        warnings.warn(
+            f"Expected `str` but got `dict` with value `{EMAIL}`", UserWarning, stacklevel=1
+        )
+    logs.read()
+    assert EMAIL not in logs.text
+    warned = [line for line in logs.lines if line.get("logger") == "py.warnings"]
+    assert warned, logs.text
+    assert "UserWarning" in warned[-1]["event"]
+
+
+def test_a_crash_that_escapes_main_is_logged_safely(capsys: pytest.CaptureFixture[str]) -> None:
+    """The worker, the CLI and a migration end in ``asyncio.run``: whatever
+    escapes is printed by ``sys.excepthook``."""
+    logs = capture(capsys)
+    try:
+        _raise_with(f"worker died holding {ANSWER}")
+    except _BoomError as exc:
+        sys.excepthook(type(exc), exc, exc.__traceback__)
+    line = logs.event("uncaught_exception")
+    assert ANSWER not in logs.text
+    assert line["level"] == "critical"
+    assert "in _raise_with" in line["exception"]
+
+
+def test_a_crash_in_a_thread_is_logged_safely(capsys: pytest.CaptureFixture[str]) -> None:
+    """Installed as ``threading.excepthook`` unless something else (pytest,
+    during a test) already holds it, so it is called directly here."""
+    from app.core.logging import _log_uncaught_in_thread
+
+    logs = capture(capsys)
+    try:
+        _raise_with(f"thread died holding {ANSWER}")
+    except _BoomError as exc:
+        args = (type(exc), exc, exc.__traceback__, threading.current_thread())
+        _log_uncaught_in_thread(threading.ExceptHookArgs(args))
+    line = logs.event("uncaught_exception")
+    assert ANSWER not in logs.text
+    assert line["error_type"] == "_BoomError"

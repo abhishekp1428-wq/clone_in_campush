@@ -79,24 +79,28 @@ Tests: `backend/tests/payments/` (53 tests).
 
 One policy covers every log line, enforced in `backend/app/core/logging.py` rather than at each call. Every line passes through that processor chain: the API's, the worker's, the CLI's, Uvicorn's and every library's. *(Added 24 Nov 2026.)*
 
-**Never logged, in any environment:** passwords, tokens, cookies, sign-in codes, signatures, API and storage keys, session ids, `Authorization` headers, red flags and birth dates. Any key containing one of those words, or a key named `code`, becomes `[REDACTED]` at any depth. Bearer tokens, AWS signature and credential parameters, and AWS key ids are also masked inside free text.
+**Never logged, in any environment:** credentials and secrets. A key becomes `[REDACTED]`, at any depth, when it contains one of these (ignoring case, spaces, `_`, `-` and `.`, so `sessionToken` and `X-Auth-Token` count): <!-- policy:SECRET_KEY_PARTS --> `password`, `passwd`, `passphrase`, `passcode`, `secret`, `token`, `authorization`, `authorisation`, `cookie`, `otp`, `codehash`, `apikey`, `accesskey`, `privatekey`, `signature`, `credential`, `csrf`, `redflag`, `birth`, `dob`, `sessionid`. So does a key that is exactly one of: <!-- policy:SECRET_KEYS --> `auth_code`, `code`, `login_code`, `pin`, `sign_in_code`, `signin_code`, `verification_code`. Bearer and Basic tokens, AWS signature and credential parameters, and AWS key ids are also masked inside free text.
 
-**Never logged outside `APP_ENV=local`:** personal data and content. That means email addresses (also inside free text), names, phone numbers, message text, answers and choices, email subjects and recipients, URLs, object keys, IP addresses, user agents, headers and payloads. Locally this is the developer's own test data, and the outbox's `email_written` line shows the sign-in code on purpose.
+**Never logged outside `APP_ENV=local`:** personal data and content. A key is masked when its last word is one of: <!-- policy:PERSONAL_WORDS --> `address`, `answer`, `answers`, `bio`, `body`, `caption`, `card`, `choice`, `choices`, `comment`, `comments`, `content`, `data`, `email`, `emails`, `guess`, `guesses`, `headers`, `html`, `key`, `keys`, `link`, `location`, `message`, `messages`, `mobile`, `note`, `notes`, `payload`, `phone`, `prompt`, `prompts`, `query`, `reply`, `subject`, `text`, `upi`, `uri`, `url`, `urls`, `vpa`. So is a key that is exactly one of: <!-- policy:PERSONAL_KEYS --> `bcc`, `cc`, `client`, `client_addr`, `client_ip`, `display_name`, `first_name`, `forwarded_for`, `full_name`, `gender`, `handle`, `instagram`, `ip`, `last_name`, `lat`, `latitude`, `legal_name`, `lng`, `longitude`, `mobile_number`, `name`, `nickname`, `phone_number`, `pronouns`, `query_string`, `recipient`, `recipients`, `remote_addr`, `remote_ip`, `sender`, `to`, `user_agent`, `user_name`, `username`, `x_forwarded_for`. Email addresses are also masked inside free text. Locally this is the developer's own test data, and the outbox's `email_written` line shows the sign-in code on purpose.
+
+These lists are the code's own (`SECRET_KEY_PARTS`, `SECRET_KEYS`, `PERSONAL_WORDS`, `PERSONAL_KEYS` in `core/logging.py`); `tests/security/test_policy_docs.py` fails if this page and the code ever differ.
 
 **Exceptions** are logged as `error_type` plus an `exception` traceback. The traceback names each frame (`app/modules/x.py:120 in send`) and each exception type in the chain. It never includes the message, the source line or local variables, because a message can quote anything, from a chat message to PostgreSQL's `Key (email)=(…)`. Only `APP_ENV=local` sees the standard traceback with messages, and even there no locals are shown. Every other environment gets the strict form, including `test`, `development` and a misspelt name.
 
 **Also enforced:**
 - Strings are cut at 1,000 characters.
 - An object the policy doesn't know is logged as `<TypeName>`, never by its `repr`.
-- Access lines record the route (`/v1/duos/{duo_id}`), with no ids and no query string.
+- Access lines record the route (`/v1/duos/{duo_id}`), with no ids and no query string. A path no route matched is logged as `<unmatched>`.
 - Uvicorn's WebSocket lines lose the client address and the query string.
-- botocore, urllib3, websockets, httpx and the like never log below INFO.
+- These libraries never log below INFO, whatever `LOG_LEVEL` says: <!-- policy:CHATTY_LIBRARIES --> `asyncio`, `boto3`, `botocore`, `google.auth`, `httpcore`, `httpx`, `requests`, `s3transfer`, `urllib3`, `websockets`, `PIL`, `multipart`, `python_multipart`. They write bodies, URLs, frames or a photo's EXIF (GPS included) at DEBUG. `httpx` never logs below WARNING, because it writes every URL at INFO.
+- Python warnings are logged as their place and category only; a crash that escapes `main` (API, worker, CLI, a migration) is logged through the policy instead of Python's default traceback.
+- Migrations run under the same policy outside local and test, with SQL parameters hidden.
 - On a server, Uvicorn's own DEBUG and TRACE output (WebSocket frames, request headers) is off.
-- Caddy's access log drops the query string from the URL and from the Referer. It already masks `Cookie` and `Authorization`.
+- Caddy's access log, and its own log (a 502's error line carries the request), drop the query string from the URL, the Referer and a redirect's `Location` (a payment's outcome), cut the client's address to its network (IPv4 /24, IPv6 /64), and drop the `X-Forwarded-For` the client sent. Caddy already masks `Cookie` and `Authorization`.
 
-**Error responses:** a 500 is always `{type, title, status, code: "internal_error", requestId}`, and the same `requestId` is on the log line. A 422 keeps its `validation_failed` shape and its `fields`. A field's message is pydantic's own only when it is built from the schema (a length, a pattern, the allowed values). Anything that could repeat what was sent becomes `Invalid value.`.
+**Error responses:** a 500 is always `{type, title, status, code: "internal_error", requestId}`, and the same `requestId` is on the log line. A 422 keeps its `validation_failed` shape and its `fields`. A field's message is pydantic's own only when it is built from the schema (a length, a pattern, the allowed values), or is a validator's sentence that repeats no run of six or more characters of what was sent (compared case-insensitively, whitespace collapsed, every list item and nested value included). Anything else becomes `Invalid value.`.
 
-**A server refuses to start** in staging or production with `LOG_LEVEL=DEBUG`, `EMAIL_TRANSPORT=outbox` or `DATABASE_ECHO=true`. A refused setting is reported by its name, never its value.
+**Only `APP_ENV=local` and `APP_ENV=test` may use** `LOG_LEVEL=DEBUG`, `EMAIL_TRANSPORT=outbox` or `DATABASE_ECHO=true`; `test` is the automated suite, never a shared server. Every other environment refuses to start with any of them, `development` included. SQL parameters are hidden from errors everywhere else too. A refused setting is reported by its name, never its value.
 
 **Logging safely in new code:**
 

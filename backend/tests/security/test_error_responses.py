@@ -52,6 +52,25 @@ class _Answer(BaseModel):
             raise ValueError(f"{value} is not a nickname we know")
         return value
 
+    motto: str = "ok"
+    tags: list[str] = Field(default_factory=list)
+
+    @field_validator("motto")
+    @classmethod
+    def _plain(cls, value: str) -> str:
+        if value != "ok":
+            # Quotes part of it, lowercased: not a verbatim copy of what was sent.
+            raise ValueError(f"'{value.strip().lower()[5:20]}' is too much")
+        return value
+
+    @field_validator("tags")
+    @classmethod
+    def _known_tags(cls, value: list[str]) -> list[str]:
+        if value:
+            # Quotes one item of a list.
+            raise ValueError(f"we don't know the tag {value[-1]}")
+        return value
+
 
 def _app(level: str = "DEBUG", **overrides: object) -> FastAPI:
     app = create_app(make_settings(log_level=level, **overrides))
@@ -170,9 +189,32 @@ async def test_the_access_line_names_the_route_not_the_record(
         logs = capture(capsys)
         await client.get(f"/v1/_security/items/{HANDLE}?q=query-secret")
         refused = await client.get(f"/v1/duos/{duo}")  # a real route, signed out
-        await client.get("/v1/no-such-thing")
+        await client.get(f"/v1/no-such-thing/{HANDLE}")  # no such route
     assert refused.status_code == 401
     paths = [line["path"] for line in logs.events("http_request")]
-    assert paths == ["/v1/_security/items/{item_id}", "/v1/duos/{duo_id}", "/v1/no-such-thing"]
+    # A path no route matched can carry anything: it is not kept.
+    assert paths == ["/v1/_security/items/{item_id}", "/v1/duos/{duo_id}", "<unmatched>"]
     for secret in (HANDLE, duo, "query-secret"):
         assert secret not in logs.text
+
+
+async def test_a_validator_quoting_part_of_what_was_sent_is_not_shown(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Lowercased, stripped, cut or one item of a list: still an echo."""
+    secret = "  Zebra-Crossing-Secret-Answer  "
+    async with running_app(app=_app()) as (_, client):
+        capture(capsys)
+        transformed = await client.post(
+            "/v1/_security/answers",
+            json={"answer": {"type": "choice", "choice": 1}, "motto": secret},
+        )
+        listed = await client.post(
+            "/v1/_security/answers",
+            json={"answer": {"type": "choice", "choice": 1}, "tags": ["fine", "Kiwi-Lantern-91c2"]},
+        )
+    assert transformed.status_code == listed.status_code == 422
+    assert "crossing" not in transformed.text.lower()
+    assert transformed.json()["fields"] == {"motto": "Invalid value."}
+    assert "kiwi-lantern" not in listed.text.lower()
+    assert listed.json()["fields"] == {"tags": "Invalid value."}
