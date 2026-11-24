@@ -16,8 +16,9 @@ import { hasReducedMotionListener, prefersReducedMotion } from "framer-motion";
  * Everything already asks framer: every `useReducedMotion()` and `MotionConfig
  * reducedMotion="user"` read framer's own `prefersReducedMotion`. So this
  * becomes that value's only writer, rather than every caller learning about
- * the shell. CSS gets the same answer as `data-reduced-motion="reduce"` on
- * <html>, which index.css treats as it treats the media query.
+ * the shell. CSS gets the same answer as `data-reduced-motion` on <html>
+ * ("reduce" or "no-preference"), which index.css follows in place of the
+ * media query.
  *
  * As with the media query, a screen already showing keeps what it read when it
  * appeared; the next one follows the new setting.
@@ -51,8 +52,7 @@ export function followReducedMotion(): void {
   const apply = () => {
     const reduce = shellReduces() ?? media?.matches === true;
     prefersReducedMotion.current = reduce;
-    if (reduce) document.documentElement.dataset.reducedMotion = "reduce";
-    else delete document.documentElement.dataset.reducedMotion;
+    document.documentElement.dataset.reducedMotion = reduce ? "reduce" : "no-preference";
   };
   // Framer starts its own listener (on the media query alone) unless one is running.
   hasReducedMotionListener.current = true;

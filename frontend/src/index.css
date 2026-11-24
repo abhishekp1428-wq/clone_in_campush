@@ -17,13 +17,16 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Reduced motion is the media query, or Android's "Remove animations" as the app
-   shell reports it, which the WebView never turns into the media query:
-   src/lib/reducedMotion.ts sets data-reduced-motion="reduce" on <html> for
-   either. Every reduced-motion rule here answers to both. */
+/* Reduced motion is decided in one place, src/lib/reducedMotion.ts: Android's
+   "Remove animations" as the app shell reports it (the WebView's media query
+   only reads it as the app starts), or else the media query. It sets
+   data-reduced-motion="reduce" or "no-preference" on <html>; before it has run,
+   the media query stands in. Every reduced-motion rule here follows that. */
 @custom-variant motion-reduce {
   @media (prefers-reduced-motion: reduce) {
-    @slot;
+    &:where(:root:not([data-reduced-motion]) *) {
+      @slot;
+    }
   }
   &:where([data-reduced-motion="reduce"] *) {
     @slot;
@@ -741,8 +744,8 @@
   animation-delay: calc(.35s + var(--i) * 36ms);
 }
 @supports (animation-timeline: view(inline)) {
-  @media (max-width: 1023px) and (prefers-reduced-motion: no-preference) {
-    :root:not([data-reduced-motion="reduce"]) .poster-sway { animation: poster-sway linear both; animation-timeline: view(inline); }
+  @media (max-width: 1023px) {
+    :root[data-reduced-motion="no-preference"] .poster-sway { animation: poster-sway linear both; animation-timeline: view(inline); }
   }
 }
 
@@ -816,7 +819,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+  :root:not([data-reduced-motion]) *, :root:not([data-reduced-motion]) *::before, :root:not([data-reduced-motion]) *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
 :root[data-reduced-motion="reduce"] *,
 :root[data-reduced-motion="reduce"] *::before,

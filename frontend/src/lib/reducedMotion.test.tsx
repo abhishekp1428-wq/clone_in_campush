@@ -46,7 +46,7 @@ describe("reduced motion", () => {
   it("is full motion when neither the browser nor the app shell asks for less", () => {
     follow.followReducedMotion();
     expect(renderHook(() => framer.useReducedMotion()).result.current).toBe(false);
-    expect(document.documentElement).not.toHaveAttribute("data-reduced-motion");
+    expect(document.documentElement.dataset.reducedMotion).toBe("no-preference");
   });
 
   it("follows the browser's media query where there's no app shell", () => {
@@ -62,7 +62,7 @@ describe("reduced motion", () => {
     animationsOff = false;
     follow.followReducedMotion();
     expect(renderHook(() => framer.useReducedMotion()).result.current).toBe(false);
-    expect(document.documentElement).not.toHaveAttribute("data-reduced-motion");
+    expect(document.documentElement.dataset.reducedMotion).toBe("no-preference");
   });
 
   it("reads the setting again when the app comes back to the front", () => {
