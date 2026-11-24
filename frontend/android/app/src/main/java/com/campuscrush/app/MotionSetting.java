@@ -1,6 +1,9 @@
 package com.campuscrush.app;
 
 import android.content.Context;
+import android.database.ContentObserver;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.webkit.JavascriptInterface;
 import com.getcapacitor.Plugin;
@@ -15,8 +18,9 @@ import com.getcapacitor.annotation.CapacitorPlugin;
  * scale, and 0 means off. The site reads it synchronously, before its first
  * frame, from `window.CampusCrushMotion.reduceMotion()`
  * (src/lib/reducedMotion.ts), and reads it again on the `campuscrush:motion`
- * event sent whenever the app comes back to the front, since the setting can
- * only change while it's away.
+ * event sent whenever the app comes back to the front, and whenever the
+ * setting itself changes while the app is showing (split screen, a developer
+ * quick-settings tile), which needs no trip to the background.
  *
  * Registered before the WebView loads anything (Capacitor calls load() as it
  * registers the plugin), so the first page already has it. It answers every
@@ -28,13 +32,36 @@ public class MotionSetting extends Plugin {
 
     static final String INTERFACE = "CampusCrushMotion";
 
+    private ContentObserver changes;
+
     @Override
     public void load() {
         getBridge().getWebView().addJavascriptInterface(new Reader(getContext().getApplicationContext()), INTERFACE);
+        changes = new ContentObserver(new Handler(Looper.getMainLooper())) {
+            @Override
+            public void onChange(boolean selfChange) {
+                tellPage();
+            }
+        };
+        getContext()
+            .getContentResolver()
+            .registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, changes);
     }
 
     @Override
     protected void handleOnResume() {
+        tellPage();
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        if (changes != null) {
+            getContext().getContentResolver().unregisterContentObserver(changes);
+            changes = null;
+        }
+    }
+
+    private void tellPage() {
         getBridge().getWebView().evaluateJavascript("window.dispatchEvent(new Event('campuscrush:motion'))", null);
     }
 
