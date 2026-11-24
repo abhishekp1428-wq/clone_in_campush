@@ -26,6 +26,8 @@ function drawnRem(): number {
  *
  * `textScale` is how much larger than written the phone draws text (2 at
  * Android's 200%), for a drawing whose words should stay the drawing's size.
+ * In the installed app only the phone's text size moves the root's font size;
+ * a desktop browser's font-size setting would too, without growing px text.
  */
 export function useNarrowerThanText<T extends HTMLElement>(
   rem: number,
@@ -51,4 +53,10 @@ export function useNarrowerThanText<T extends HTMLElement>(
     [rem],
   );
   return { ref, narrow, textScale };
+}
+
+/** Just the text scale (see above), measured on `ref`'s element. */
+export function useTextScale<T extends HTMLElement>(): { ref: (node: T | null) => void; textScale: number } {
+  const { ref, textScale } = useNarrowerThanText<T>(0);
+  return { ref, textScale };
 }

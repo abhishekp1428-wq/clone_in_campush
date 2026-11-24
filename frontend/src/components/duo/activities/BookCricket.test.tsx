@@ -384,8 +384,28 @@ describe("at large text", () => {
     handle.run = finished(first, inn("them", [six(), out()]), "draw");
     render(game());
     const stamp = within(book()).getByText("OUT");
-    expect(stamp).toHaveClass("text-[34px]");
+    expect(stamp).toHaveClass("text-[length:calc(34px*var(--unzoom,1))]");
     expect(stamp.className).not.toMatch(/rem\]/);
+  });
+
+  it("writes on the book smaller by as much as Android's text size grows it, and rings the digit as drawn", async () => {
+    // At 200% the page number was drawn twice its size and its ring, sized in em, was clipped.
+    layOut(256, 32);
+    const first = inn("me", [six(), out()]);
+    handle.run = finished(first, inn("them", [six(), out()]), "draw");
+    render(game());
+    await afterLayout();
+    expect(book().style.getPropertyValue("--unzoom")).toBe("0.5");
+    const ring = book().querySelector("svg[viewBox='0 0 34 38']");
+    expect(ring?.getAttribute("class")).toContain("h-[calc(1.15em/var(--unzoom,1))]");
+    document.documentElement.style.fontSize = "";
+  });
+
+  it("keeps \"n balls\" just under the score if it ever wraps, not a score's line below", () => {
+    handle.run = chasing(inn("them", [six(), four(), four(), out()]), [six()]);
+    render(game());
+    const balls = within(scorecard()).getByText("1 ball");
+    expect(balls.parentElement).toHaveClass("flex", "flex-wrap", "items-baseline");
   });
 });
 

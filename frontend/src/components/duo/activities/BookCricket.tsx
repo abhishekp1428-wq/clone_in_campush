@@ -268,9 +268,11 @@ function Side({
         <span className="min-w-0 truncate">{who}</span>
         {batting && <span className="shrink-0 whitespace-pre">{" · batting"}</span>}
       </span>
-      <span className={cn("font-shout text-[2.1rem] leading-none", mine && "text-primary-ink")}>
+      {/* A row that wraps: if "6 balls" ever can't sit beside the score, it sits
+          just under it, at its own line height rather than the score's. */}
+      <span className={cn("flex flex-wrap items-baseline gap-x-1 font-shout text-[2.1rem] leading-none", mine && "text-primary-ink")}>
         {innings ? innings.total : "–"}
-        <span className="ml-1 whitespace-nowrap font-body text-[0.8125rem] font-semibold text-muted-foreground [font-stretch:100%]">
+        <span className="whitespace-nowrap font-body text-[0.8125rem] font-semibold text-muted-foreground [font-stretch:100%]">
           {innings ? `${balls} ${balls === 1 ? "ball" : "balls"}` : "bats next"}
         </span>
       </span>
