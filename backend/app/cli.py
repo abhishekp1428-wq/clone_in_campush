@@ -25,8 +25,8 @@
     python -m app.cli outbox retry --id <event id> | --all
 
 In staging and production these run as a one-off ECS task with the app's
-configuration (see docs/production/phase-05/MANUAL_SETUP.md). Every moderation
-decision names its operator and a reason, and is kept (docs/production/phase-11).
+configuration (see docs/03-engineering/build-phases/phase-05/MANUAL_SETUP.md). Every moderation
+decision names its operator and a reason, and is kept (docs/03-engineering/build-phases/phase-11).
 The media bucket there is created by infrastructure, not by this CLI (MW-022). ``seed`` is
 development data and refuses to run anywhere but local and development.
 """

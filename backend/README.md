@@ -2,7 +2,7 @@
 
 FastAPI modular monolith (Python **3.11.9**) with PostgreSQL, Redis-compatible
 cache, and S3-compatible object storage. Production documentation lives in
-[`docs/production/`](../docs/production/).
+[`docs/`](../docs/README.md) (start with the map in `docs/README.md`).
 
 ## Local development
 
@@ -46,7 +46,7 @@ sign up a second account: its code is printed the same way.
 
 Browser end-to-end tests live in `frontend/` (`npm run test:e2e`); Playwright
 starts this API itself through `scripts/serve_e2e.py` on its own database
-(`campus_crush_e2e`). See `docs/production/phase-04/TESTING.md`.
+(`campus_crush_e2e`). See `docs/03-engineering/build-phases/phase-04/TESTING.md`.
 
 ## Layout
 

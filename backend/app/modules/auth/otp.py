@@ -1,6 +1,6 @@
 """Passwordless sign-in with a one-time code sent to the student's email.
 
-Security properties (see docs/production/phase-04/SECURITY.md):
+Security properties (see docs/03-engineering/build-phases/phase-04/SECURITY.md):
 * 6-digit codes from a CSPRNG, stored only as HMAC-SHA256(AUTH_SECRET, id, code).
 * Single use; expire after ``AUTH_OTP_TTL_SECONDS``; a newer request invalidates
   older codes for the same address.

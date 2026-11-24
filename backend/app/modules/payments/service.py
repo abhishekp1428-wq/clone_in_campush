@@ -543,7 +543,7 @@ async def create_checkout(
     # Nothing renews by itself, so there is nothing to cancel; a student who
     # wants another period buys it again, and it starts fresh from then.
     # (Recurring billing would be a Razorpay subscription, with renewals, failed
-    # charges and cancellation to handle: docs/OPEN_ITEMS.md, item 1.)
+    # charges and cancellation to handle: docs/06-ideas-and-backlog/OPEN_ITEMS.md, item 1.)
     subscription_id = None
     if settings.razorpay_simulate_local:
         # Local development has no Razorpay account. The id is generated here

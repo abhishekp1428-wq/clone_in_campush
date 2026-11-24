@@ -14,7 +14,7 @@ owns accounts, verification, profiles, photos, Discover, likes, the like quota,
 plans, matches, the Duo's conversation, activities and rooms and the Campus
 feed. Duo music and films are a fictional demo catalogue
 made in the browser (nothing streamed or licensed), shared through the server.
-Production documentation is in [`../docs/production/`](../docs/production/).
+Production documentation is in [`../docs/README.md`](../docs/README.md) (the map of all documentation).
 
 ## Run locally
 

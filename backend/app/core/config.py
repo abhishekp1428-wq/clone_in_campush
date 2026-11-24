@@ -12,7 +12,7 @@ AWS, or the host's own environment file on a self-hosted box — and never from 
 file baked into the image. Invalid or missing required values stop the process
 at startup with an error that names the variable but never prints a secret.
 
-Variables are documented in ``docs/production/phase-03/ENVIRONMENT.md`` and
+Variables are documented in ``docs/03-engineering/build-phases/phase-03/ENVIRONMENT.md`` and
 ``backend/.env.example``.
 """
 
