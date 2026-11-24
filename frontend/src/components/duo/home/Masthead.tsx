@@ -1,8 +1,8 @@
 import { ArrowRight } from "lucide-react";
-import { Fragment, useCallback, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { Fragment, useState } from "react";
 import { CAMPUS_RHYTHMS, HANGOUTS, INTENTS, ONBOARDING_INTERESTS, ONBOARDING_VIBES } from "@/config/onboarding";
 import { Photo } from "@/components/ui/Photo";
+import { contentWidth, useMeasured } from "@/hooks/useNarrowerThanText";
 import { andYouSince, herePresence } from "@/lib/duo";
 import { sharedChips, type SharedSignal } from "@/lib/sharedContext";
 import { cn } from "@/lib/utils";
@@ -36,24 +36,19 @@ const FIT_SPARE = 0.97;
  */
 export function MastName({ name, as: Tag = "h1" }: { name: string; as?: "h1" | "p" }) {
   const [fit, setFit] = useState(1);
-  const current = useRef(1);
-  const observer = useRef<ResizeObserver | null>(null);
-  const ref = useCallback((node: HTMLElement | null) => {
-    observer.current?.disconnect();
-    observer.current = null;
-    if (!node || typeof ResizeObserver !== "function") return;
-    observer.current = new ResizeObserver((entries) => {
-      const width = entries[entries.length - 1]?.contentRect.width ?? 0;
-      const words = node.querySelectorAll<HTMLElement>("[data-word]");
-      const widest = Math.max(0, ...Array.from(words, (word) => word.getBoundingClientRect().width));
-      if (width <= 0 || widest <= 0) return;
-      const next = Math.min(1, (current.current * width * FIT_SPARE) / widest);
-      if (Math.abs(next - current.current) < 0.01) return;
-      current.current = next;
-      flushSync(() => setFit(next));
+  // Measured as it mounts, as it resizes and as the text size changes, so it
+  // also grows back when the text gets smaller (useMeasured).
+  const ref = useMeasured<HTMLElement>((node) => {
+    const width = contentWidth(node);
+    const words = node.querySelectorAll<HTMLElement>("[data-word]");
+    const widest = Math.max(0, ...Array.from(words, (word) => word.getBoundingClientRect().width));
+    if (width <= 0 || widest <= 0) return;
+    // The words were measured at the fit they're drawn at.
+    setFit((now) => {
+      const next = Math.min(1, (now * width * FIT_SPARE) / widest);
+      return Math.abs(next - now) < 0.01 ? now : next;
     });
-    observer.current.observe(node);
-  }, []);
+  });
   return (
     <Tag
       ref={ref}

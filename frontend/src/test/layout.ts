@@ -2,13 +2,14 @@ import { act } from "@testing-library/react";
 import { vi } from "vitest";
 
 /**
- * jsdom lays nothing out. This gives every observed element `width` CSS px of
- * content box, and the page a root font size of `rootPx` (Android's text size
+ * jsdom lays nothing out. This gives every element `width` CSS px of content
+ * box (as clientWidth, and to the ResizeObserver), and the page a root font size of `rootPx` (Android's text size
  * at 200% draws 16px text at 32px). Observers report on the next microtask,
  * as a browser reports after layout; `await afterLayout()` lets them.
  */
 export function layOut(width: number, rootPx = 16): void {
   document.documentElement.style.fontSize = `${rootPx}px`;
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(width);
   vi.stubGlobal(
     "ResizeObserver",
     class {
