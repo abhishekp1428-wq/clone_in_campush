@@ -283,7 +283,7 @@ async def _settle_captured(
     try:
         await _fulfil(db, order, payment_id, datetime.now(UTC), note=note)
     except AppError as exc:
-        log.error("payment_fulfilment_refused", order_id=str(order.id), code=exc.code)
+        log.error("payment_fulfilment_refused", order_id=str(order.id), error_code=exc.code)
         return False
     return True
 
