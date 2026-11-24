@@ -23,15 +23,19 @@ from app.core.request_context import (
 )
 
 log = get_logger("app.http")
+UNMATCHED_PATH = "<unmatched>"
 
 
 def route_path(scope: Scope) -> str:
     """The request's path with each path parameter's value replaced by its name
     (``/v1/duos/{duo_id}``): a log line says which endpoint, never whose record.
 
-    Read after routing (the router fills ``path_params``). A path no route
-    matched has no parameters, and is kept as it came.
+    Read after routing (the router fills ``route`` and ``path_params``). A path
+    no route matched is logged as ``UNMATCHED_PATH``: a mistyped or probing URL
+    can carry a handle or an id, and the status already says it was a 404.
     """
+    if scope.get("route") is None:
+        return UNMATCHED_PATH
     path = str(scope.get("path", ""))
     params = {str(value): name for name, value in (scope.get("path_params") or {}).items()}
     params.pop("", None)

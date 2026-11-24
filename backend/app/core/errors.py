@@ -228,8 +228,43 @@ _SCHEMA_MESSAGES = frozenset(
         "time_delta_type", "time_delta_parsing",
     }
 )  # fmt: skip
-# A validator's own sentence: shown, unless it repeats what was sent.
-_AUTHORED_MESSAGES = frozenset({"value_error", "assertion_error"})
+# A validator's own sentence: shown, unless it repeats any part of what was sent.
+_AUTHORED_MESSAGES = {"value_error": "Value error, ", "assertion_error": "Assertion failed, "}
+# Any run this long of what was sent, found in the sentence, counts as an echo:
+# a validator may quote part of a value, lowercased, stripped or one list item.
+_ECHO_RUN = 6
+
+
+def _normalised(text: str) -> str:
+    return " ".join(text.casefold().split())
+
+
+def _sent_texts(value: Any, depth: int = 0) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, bool) or value is None or depth > 3:
+        return []
+    if isinstance(value, int | float):
+        return [str(value)]
+    if isinstance(value, Mapping):
+        return [text for item in value.values() for text in _sent_texts(item, depth + 1)]
+    if isinstance(value, list | tuple | set | frozenset):
+        return [text for item in value for text in _sent_texts(item, depth + 1)]
+    return []
+
+
+def _repeats(sent: Any, sentence: str) -> bool:
+    said = _normalised(sentence)
+    for text in _sent_texts(sent):
+        wrote = _normalised(text)[:500]
+        if len(wrote) < 3:
+            continue
+        if len(wrote) <= _ECHO_RUN:
+            if wrote in said:
+                return True
+        elif any(wrote[i : i + _ECHO_RUN] in said for i in range(len(wrote) - _ECHO_RUN + 1)):
+            return True
+    return False
 
 
 def _field_message(error: Mapping[str, Any]) -> str:
@@ -237,10 +272,8 @@ def _field_message(error: Mapping[str, Any]) -> str:
     message = str(error.get("msg", INVALID_VALUE))
     if kind in _SCHEMA_MESSAGES:
         return message
-    sent = error.get("input")
-    if kind in _AUTHORED_MESSAGES and not (
-        isinstance(sent, str) and len(sent) >= 3 and sent in message
-    ):
+    prefix = _AUTHORED_MESSAGES.get(kind)
+    if prefix is not None and not _repeats(error.get("input"), message.removeprefix(prefix)):
         return message
     return INVALID_VALUE
 

@@ -34,10 +34,12 @@ import logging
 import re
 import sys
 import sysconfig
+import threading
 import traceback
 import uuid
 from collections.abc import Mapping
 from pathlib import Path, PurePath
+from types import TracebackType
 from typing import Any
 
 import structlog
@@ -65,20 +67,24 @@ def reveals_details() -> bool:
 
 # --- which keys are sensitive -----------------------------------------------------------------
 
-# Credentials and secrets, masked in every environment: any key containing one.
-_SECRET_KEY = re.compile(
-    r"(pass(word|wd|phrase)?|secret|token|authori[sz]ation|cookie|otp|code_hash|"
-    r"api[_-]?key|access[_-]?key|private[_-]?key|signature|credential|csrf|"
-    r"red[_-]?flag|birth|dob|session[_-]?id|set-cookie)",
-    re.IGNORECASE,
-)
+# The lists below are the policy; docs/production/SECURITY.md quotes them, and
+# tests/security/test_policy_docs.py fails if the two ever differ.
+
+# Credentials and secrets, masked in every environment: a key containing one of
+# these, ignoring case, spaces, "_", "-" and "." (``sessionToken``, ``X-Auth-Token``).
+SECRET_KEY_PARTS = (
+    "password", "passwd", "passphrase", "passcode", "secret", "token",
+    "authorization", "authorisation", "cookie", "otp", "codehash",
+    "apikey", "accesskey", "privatekey", "signature", "credential", "csrf",
+    "redflag", "birth", "dob", "sessionid",
+)  # fmt: skip
 # ...and these whole keys: a "code" on its own is a sign-in code.
-_SECRET_KEYS = frozenset(
+SECRET_KEYS = frozenset(
     {"code", "pin", "sign_in_code", "signin_code", "login_code", "verification_code", "auth_code"}
 )
 # Personal data and content, masked outside local: a key ending in one of these
 # words (``email``, ``user_email``, ``messageBody``, ``answer_text``)...
-_PERSONAL_WORDS = frozenset(
+PERSONAL_WORDS = frozenset(
     {
         "email", "emails", "phone", "mobile",
         "message", "messages", "body", "text", "content", "html", "subject",
@@ -89,11 +95,12 @@ _PERSONAL_WORDS = frozenset(
     }
 )  # fmt: skip
 # ...or one of these whole keys.
-_PERSONAL_KEYS = frozenset(
+PERSONAL_KEYS = frozenset(
     {
         "to", "cc", "bcc", "recipient", "recipients", "sender",
         "name", "full_name", "first_name", "last_name", "display_name", "legal_name",
-        "username", "user_name", "nickname",
+        "username", "user_name", "nickname", "handle", "instagram",
+        "gender", "pronouns", "phone_number", "mobile_number",
         "ip", "client_ip", "remote_ip", "client_addr", "remote_addr", "client",
         "forwarded_for", "x_forwarded_for", "user_agent",
         "query_string", "lat", "lng", "latitude", "longitude",
@@ -108,12 +115,14 @@ def _words(key: str) -> list[str]:
 
 
 def _is_secret_key(key: str) -> bool:
-    return bool(_SECRET_KEY.search(key)) or "_".join(_words(key)) in _SECRET_KEYS
+    words = _words(key)
+    squashed = "".join(words)
+    return any(part in squashed for part in SECRET_KEY_PARTS) or "_".join(words) in SECRET_KEYS
 
 
 def _is_personal_key(key: str) -> bool:
     words = _words(key)
-    return bool(words) and ("_".join(words) in _PERSONAL_KEYS or words[-1] in _PERSONAL_WORDS)
+    return bool(words) and ("_".join(words) in PERSONAL_KEYS or words[-1] in PERSONAL_WORDS)
 
 
 # --- secrets inside free text -----------------------------------------------------------------
@@ -183,15 +192,19 @@ def _clean_item(key: Any, value: Any, reveal: bool, depth: int) -> Any:
 
 # Added by structlog's ProcessorFormatter while a standard-library line is processed.
 _FORMATTER_KEYS = frozenset({"_record", "_from_structlog"})
+# Set by render_exceptions on its own ``exception`` text: only that one is left
+# as it is. An ``exception=`` a caller passes is cleaned like any other value.
+_RENDERED = "_rendered_exception"
 
 
 def redact_sensitive(_logger: WrappedLogger, _method: str, event_dict: EventDict) -> EventDict:
     """structlog processor: masks sensitive keys anywhere in the event and
     secrets in its text, and cuts what is too long."""
     reveal = _reveal_details
+    rendered = event_dict.pop(_RENDERED, False)
     for key in list(event_dict.keys()):
         value = event_dict[key]
-        if key in _FORMATTER_KEYS or (key == "exception" and isinstance(value, str)):
+        if key in _FORMATTER_KEYS or (key == "exception" and rendered):
             continue  # the formatter's own, and the traceback rendered below
         if key == "event":
             event_dict[key] = _clean(value, reveal)
@@ -310,6 +323,7 @@ def render_exceptions(_logger: WrappedLogger, _method: str, event_dict: EventDic
     reveal = _reveal_details
     event_dict.setdefault("error_type", type(exc).__name__)
     event_dict["exception"] = _exception_text(exc, reveal)
+    event_dict[_RENDERED] = True
     if not reveal and event_dict.get("_from_structlog") is False:
         # A library's own message can quote the exception (asyncio prints the
         # failed task, exception and all): its first line says what happened.
@@ -335,6 +349,10 @@ _CHATTY_LIBRARIES = (
     "s3transfer",
     "urllib3",
     "websockets",
+    # Pillow logs each EXIF tag's value at DEBUG: GPS position, camera serial.
+    "PIL",
+    "multipart",
+    "python_multipart",
 )
 #: ...and these write every URL, query string included, at INFO.
 _URL_LOGGING_LIBRARIES = ("httpx",)
@@ -360,6 +378,44 @@ def _hide_websocket_client(record: logging.LogRecord) -> bool:
         record.msg = msg[len("%s - ") :]
         record.args = (str(args[1]).split("?", 1)[0], *args[2:])
     return True
+
+
+_WARNING_LINE = re.compile(r"^(?P<where>.*?:\d+): (?P<category>[\w.]+): ")
+
+
+def _reduce_warning(record: logging.LogRecord) -> bool:
+    """A Python warning, captured into logging, is its place and category
+    outside local: its text can quote a value (pydantic's serialisation warning
+    prints the ``input_value`` of a response)."""
+    if record.name == "py.warnings" and not _reveal_details:
+        found = _WARNING_LINE.match(record.getMessage())
+        record.msg = (
+            f"{_short_path(found['where'])}: {found['category']}" if found else "Python warning"
+        )
+        record.args = ()
+    return True
+
+
+def _log_uncaught(
+    exc_type: type[BaseException], exc: BaseException, tb: TracebackType | None
+) -> None:
+    """``sys.excepthook``: a crash that escapes ``main`` (the API, the worker, the
+    CLI, a migration) is logged through the policy instead of Python's default
+    traceback, which prints the message."""
+    if issubclass(exc_type, KeyboardInterrupt):
+        sys.__excepthook__(exc_type, exc, tb)
+        return
+    get_logger("app.crash").critical("uncaught_exception", exc_info=(exc_type, exc, tb))
+
+
+def _log_uncaught_in_thread(args: threading.ExceptHookArgs) -> None:
+    if args.exc_type is SystemExit or args.exc_value is None:
+        return
+    get_logger("app.crash").critical(
+        "uncaught_exception",
+        thread=args.thread.name if args.thread else None,
+        exc_info=(args.exc_type, args.exc_value, args.exc_traceback),
+    )
 
 
 def _drop_color_message(_logger: WrappedLogger, _method: str, event_dict: EventDict) -> EventDict:
@@ -409,6 +465,7 @@ def configure_logging(*, level: str, fmt: str, app_name: str, environment: str) 
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(formatter)
     handler.addFilter(_hide_websocket_client)
+    handler.addFilter(_reduce_warning)
 
     root = logging.getLogger()
     root.handlers.clear()
@@ -433,6 +490,15 @@ def configure_logging(*, level: str, fmt: str, app_name: str, environment: str) 
     logging.getLogger("uvicorn.access").handlers.clear()
     logging.getLogger("uvicorn.access").propagate = False
     logging.getLogger("uvicorn.access").disabled = True
+
+    # Python warnings and uncaught crashes go through the same policy. A hook
+    # someone else installed (a test runner's) is left in place.
+    logging.captureWarnings(False)  # re-installed, in case something swapped it out
+    logging.captureWarnings(True)
+    if sys.excepthook is sys.__excepthook__:
+        sys.excepthook = _log_uncaught
+    if threading.excepthook is threading.__excepthook__:
+        threading.excepthook = _log_uncaught_in_thread
 
     structlog.contextvars.bind_contextvars(service=app_name, environment=environment)
 
