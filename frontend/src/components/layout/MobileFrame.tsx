@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Logo } from "@/components/brand/Logo";
 import { APP_SCROLL_ID } from "./appScroll";
+import { StatusBarScrim } from "./StatusBarScrim";
 
 /**
  * Campus Crush is a phone product. On phones this renders the app full screen.
@@ -20,6 +21,8 @@ export function MobileFrame({ children }: { children: ReactNode }) {
       </aside>
       <div className="mobile-frame">
         <div id={APP_SCROLL_ID} className="mobile-frame-scroll">
+          {/* Every screen of the app, so none scrolls its words up under the clock. The Duo lays its own colour over it. */}
+          <StatusBarScrim />
           {children}
         </div>
       </div>

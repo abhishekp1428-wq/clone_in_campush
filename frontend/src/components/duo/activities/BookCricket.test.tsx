@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UNKNOWN_PRESENCE } from "@/lib/duo";
 import { newDuo } from "@/state/duo/model";
+import { afterLayout, layOut } from "@/test/layout";
 import type { BookCricketRun, CricketBall, CricketInnings, Duo, Participant, ProfileId } from "@/types";
 import { BookCricket } from "./BookCricket";
 import type { ActivityScreenProps } from "./types";
@@ -364,14 +365,17 @@ describe("the scorecard and the line", () => {
 });
 
 describe("at large text", () => {
-  it("keeps \"n balls\" whole, and stacks the scorecard when it's too narrow for three columns", () => {
+  it("keeps \"n balls\" whole, and stacks the scorecard when it's too narrow for three columns", async () => {
+    // A 411px phone at Android's 200% text: 379px of card, text drawn at 32px a rem.
+    layOut(379, 32);
     handle.run = chasing(inn("them", [six(), four(), four(), out()]), [six()]);
     render(game());
+    await afterLayout();
     const card = scorecard();
     expect(within(card).getByText("1 ball")).toHaveClass("whitespace-nowrap");
-    // The card's own width decides, at any text size.
-    expect(card.parentElement).toHaveClass("@container");
-    expect(card.className).toContain("@max-[17rem]:grid-cols-1");
+    // The card's own width decides, against its text as drawn.
+    expect(card.parentElement).toHaveAttribute("data-narrow");
+    expect(card.className).toContain("group-data-[narrow]/card:grid-cols-1");
   });
 
   it("sizes what's written on the book with the book, so the finish's OUT stays off the page number", () => {
@@ -379,8 +383,27 @@ describe("at large text", () => {
     handle.run = finished(first, inn("them", [six(), out()]), "draw");
     render(game());
     const stamp = within(book()).getByText("OUT");
-    expect(stamp).toHaveClass("text-[34px]");
+    expect(stamp).toHaveClass("text-[length:calc(34px*var(--unzoom,1))]");
     expect(stamp.className).not.toMatch(/rem\]/);
+  });
+
+  it("writes on the book smaller by as much as Android's text size grows it, and rings the digit as drawn", async () => {
+    // At 200% the page number was drawn twice its size and its ring, sized in em, was clipped.
+    layOut(256, 32);
+    const first = inn("me", [six(), out()]);
+    handle.run = finished(first, inn("them", [six(), out()]), "draw");
+    render(game());
+    await afterLayout();
+    expect(book().style.getPropertyValue("--unzoom")).toBe("0.5");
+    const ring = book().querySelector("svg[viewBox='0 0 34 38']");
+    expect(ring?.getAttribute("class")).toContain("h-[calc(1.15em/var(--unzoom,1))]");
+  });
+
+  it("keeps \"n balls\" just under the score if it ever wraps, not a score's line below", () => {
+    handle.run = chasing(inn("them", [six(), four(), four(), out()]), [six()]);
+    render(game());
+    const balls = within(scorecard()).getByText("1 ball");
+    expect(balls.parentElement).toHaveClass("flex", "flex-wrap", "items-baseline");
   });
 });
 

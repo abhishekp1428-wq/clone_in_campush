@@ -75,7 +75,7 @@ export default function Chats() {
   const waiting = !asked && duos.length === 0;
 
   return (
-    <div className="px-5 pt-[max(1.25rem,env(safe-area-inset-top))]">
+    <div className="px-5 pt-[max(1.25rem,calc(env(safe-area-inset-top)+0.75rem))]">
       <h1 className="font-display text-[1.75rem] leading-none">Chats</h1>
 
       {/* Above the conversations, because it is the only thing here waiting

@@ -57,7 +57,7 @@ describe("the profile's name", () => {
     // A flex child can shrink below its word only with min-w-0, and only `anywhere` lets that word break to fit.
     expect(name).toHaveClass("min-w-0", "[overflow-wrap:anywhere]");
     // At large text (the row under 16rem) the age and badge may drop a line, so the name has the whole row.
-    expect(name.parentElement).toHaveClass("flex", "@max-[16rem]:flex-wrap");
-    expect(name.parentElement?.parentElement).toHaveClass("@container");
+    expect(name.parentElement).toHaveClass("flex", "group-data-[narrow]/name:flex-wrap");
+    expect(name.parentElement?.parentElement).toHaveClass("group/name");
   });
 });

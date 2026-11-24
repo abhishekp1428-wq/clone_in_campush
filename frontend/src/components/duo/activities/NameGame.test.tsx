@@ -4,6 +4,7 @@ import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UNKNOWN_PRESENCE } from "@/lib/duo";
 import { newDuo } from "@/state/duo/model";
+import { afterLayout, layOut } from "@/test/layout";
 import type { Duo, NameFieldResult, NameGameRun, NameRound, ProfileId } from "@/types";
 import { NameGame } from "./NameGame";
 import type { ActivityScreenProps } from "./types";
@@ -571,6 +572,26 @@ describe("writing", () => {
   });
 });
 
+describe("writing at Android's 200% text (it grows the words, not a rem width)", () => {
+  it("keeps the seconds on one line, as wide as their digits rather than a fixed box", () => {
+    handle.run = writing(1, "M", NOW - 1000);
+    render(game());
+    const timer = screen.getByRole("timer");
+    expect(timer).toHaveClass("whitespace-nowrap", "min-w-[2ch]", "tabular-nums");
+    expect(timer.className).not.toMatch(/(^|s)w-d/);
+  });
+
+  it("lets the margin grow with its widest label, so \"Animal\" never touches its line", () => {
+    handle.run = writing(1, "M", NOW - 1000);
+    render(game());
+    const label = screen.getByText("Animal", { selector: "label" });
+    expect(label).toHaveClass("min-w-[5.25rem]", "whitespace-nowrap", "pr-3");
+    expect(label.className).not.toMatch(/(^|s)w-[5.25rem]/);
+    // One column for all four labels, so the margin lines stay in line.
+    expect(label.parentElement?.className).toContain("supports-[grid-template-columns:subgrid]:grid-cols-subgrid");
+  });
+});
+
 describe("playing ahead", () => {
   it("waits for Kavya's sheet once yours is sealed, and lets you go on", () => {
     handle.run = npat({ sealed: [1] });
@@ -646,20 +667,40 @@ describe("playing ahead", () => {
 });
 
 describe("the sheet", () => {
-  it("stacks each row when the sheet is narrow: the field on top, then you and them", () => {
+  afterEach(() => {
+  });
+
+  /** The revealed sheet, laid out `width` px wide with the root's text drawn at `rootPx`. */
+  async function sheetAt(width: number, rootPx: number): Promise<HTMLElement> {
+    layOut(width, rootPx);
     handle.run = npat({ rounds: [K], totals: { mine: 40, theirs: 20 } });
     render(game());
-    const sheet = screen.getByRole("table").closest("[data-sheet]") as HTMLElement;
-    // The sheet is the container its rows ask about, so its own width decides, at any text size.
-    expect(sheet).toHaveClass("@container");
+    await afterLayout();
+    return screen.getByRole("table").closest("[data-sheet]") as HTMLElement;
+  }
+
+  it("keeps three columns with room for them", async () => {
+    expect(await sheetAt(383, 16)).not.toHaveAttribute("data-narrow");
+  });
+
+  it("stacks at Android's 200% text on the same phone, which doesn't change the rem a container query reads", async () => {
+    expect(await sheetAt(383, 32)).toHaveAttribute("data-narrow");
+  });
+
+  it("stacks each row when the sheet is narrow: the field on top, then you and them", async () => {
+    const sheet = await sheetAt(250, 16);
+    expect(sheet).toHaveAttribute("data-narrow");
+    expect(sheet).toHaveClass("group/sheet");
     const name = row("Name");
-    expect(name.className).toContain("@max-[18rem]:grid-cols-1");
-    expect(sheet.querySelector("[data-margin]")?.className).toContain("@max-[18rem]:hidden");
+    expect(name.className).toContain("group-data-[narrow]/sheet:grid-cols-1");
+    expect(sheet.querySelector("[data-margin]")?.className).toContain("group-data-[narrow]/sheet:hidden");
     // Stacked, each answer is named above it; the column heads stay for screen readers only.
     const [mine, theirs] = within(name).getAllByRole("cell");
-    expect(within(mine as HTMLElement).getByText("You")).toHaveClass("hidden", "@max-[18rem]:block");
+    expect(within(mine as HTMLElement).getByText("You")).toHaveClass("hidden", "group-data-[narrow]/sheet:block");
     expect(within(theirs as HTMLElement).getByText("Kavya")).toHaveAttribute("aria-hidden", "true");
-    expect(within(screen.getByRole("table")).getAllByRole("row")[0]?.className).toContain("@max-[18rem]:sr-only");
+    expect(within(screen.getByRole("table")).getAllByRole("row")[0]?.className).toContain(
+      "group-data-[narrow]/sheet:sr-only",
+    );
     // Answers wrap between words, never every few letters.
     for (const cellEl of within(name).getAllByRole("cell")) {
       expect(cellEl.className).toContain("[overflow-wrap:break-word]");

@@ -10,6 +10,7 @@ import { UNKNOWN_PRESENCE } from "@/lib/duo";
 import { ApiError } from "@/services/api";
 import { describeSignal, type SharedSignal } from "@/lib/sharedContext";
 import { newDuo } from "@/state/duo/model";
+import { afterLayout, layOut } from "@/test/layout";
 import type {
   ActivityKind,
   DiscoveryProfile,
@@ -736,6 +737,18 @@ describe("opening a game from the home", () => {
 });
 
 describe("Hang out at a phone's 200% text", () => {
+  it("sits two across, and tonight's drawing above its words, when Android's text size leaves too little room", async () => {
+    // A 411px phone: 379px of column. A rem container query reads that as wide at any text size.
+    layOut(379, 32);
+    open({ ...fresh(), roomVisits: { hangout: NOW - 1000 } });
+    await afterLayout();
+    const section = screen.getByRole("heading", { level: 2, name: "Hang out" }).closest("section")!;
+    const grid = section.querySelector("[class~='group/hangout']");
+    expect(grid).toHaveAttribute("data-narrow");
+    expect(grid?.firstElementChild?.className).toContain("group-data-[narrow]/hangout:grid-cols-2");
+    expect(document.querySelector("[class~='group/tonight']")).toHaveAttribute("data-narrow");
+  });
+
   it("sizes its drawings in px, with their px box, so they never grow onto the names under them", () => {
     open({ ...fresh(), roomVisits: { hangout: NOW - 1000 } });
     const section = screen.getByRole("heading", { level: 2, name: "Hang out" }).closest("section")!;
@@ -748,6 +761,19 @@ describe("Hang out at a phone's 200% text", () => {
       for (const el of box.querySelectorAll<HTMLElement>("*")) {
         expect(el.getAttribute("class") ?? "").not.toMatch(remSized);
       }
+    }
+  });
+
+  it("writes the drawings' words smaller by as much as Android's text size grows them, so they're drawn their own size", async () => {
+    // Android's text size grows px text too: "ADMIT 2" was cut off at the top, the note read "chai / or".
+    layOut(379, 32);
+    open({ ...fresh(), roomVisits: { hangout: NOW - 1000 } });
+    await afterLayout();
+    const section = screen.getByRole("heading", { level: 2, name: "Hang out" }).closest("section")!;
+    const grid = section.querySelector<HTMLElement>("[class~='group/hangout']")!;
+    expect(grid.style.getPropertyValue("--unzoom")).toBe("0.5");
+    for (const words of ["ADMIT 2", "pick a film", "chai or a walk?"]) {
+      expect(within(section).getByText(words).className).toMatch(/text-\[length:calc\([\d.]+px\*var\(--unzoom,1\)\)\]/);
     }
   });
 });

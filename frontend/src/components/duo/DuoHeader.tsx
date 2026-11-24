@@ -49,7 +49,8 @@ export function DuoHeader({
       )}
       style={{ paddingLeft: DUO_HEADER_PAD_X, paddingRight: DUO_HEADER_PAD_X, paddingBottom: DUO_HEADER_BOTTOM }}
     >
-      <div className="flex items-center gap-2.5" style={{ height: DUO_HEADER_ROW }}>
+      {/* At least the row; taller when large text makes the name and its line taller, never spilling under the clock. */}
+      <div className="flex items-center gap-2.5" style={{ minHeight: DUO_HEADER_ROW }}>
         <button
           type="button"
           onClick={onBack}
