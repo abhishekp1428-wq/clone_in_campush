@@ -10,6 +10,7 @@ import { finishHeading } from "@/lib/games/results";
 import { LAST_BALL_HOLD_MS } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { starterFor } from "@/state/duo/activities";
+import { scoredFinish } from "@/lib/games/results";
 import type { BookCricketRun, CricketBall, CricketInnings, Participant } from "@/types";
 import { useLeave, useOneAtATime, useTalk } from "./gameHooks";
 import { GAME_ENDED, GameFinish, PILL, Problem, RunOpening } from "./gameParts";
@@ -195,12 +196,9 @@ export function BookCricket({ duo, partner, presence, onClose, onTalk, unseen }:
         </>
       ) : (
         <GameFinish
-          kind={KIND}
+          finish={phase === "ended" || view.winner === null ? null : scoredFinish(KIND, view.winner, score, partner.name)}
           runId={run.id}
-          winner={phase === "ended" ? null : view.winner}
-          score={score}
           at={view.completedAt ?? view.updatedAt}
-          partnerName={partner.name}
           error={error}
           reduce={reduce}
           onAgain={restart}

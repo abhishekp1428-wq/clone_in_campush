@@ -7,6 +7,7 @@ import type {
   Choice,
   DuoActivityRun,
   DuoId,
+  SketchPoint,
 } from "@/types";
 import type { ActivityService } from "./ActivityService";
 
@@ -24,7 +25,12 @@ export type RunDto =
   | Schemas["NeverRunOut"]
   | Schemas["SpsRunOut"]
   | Schemas["NameRunOut"]
-  | Schemas["CricketRunOut"];
+  | Schemas["CricketRunOut"]
+  | Schemas["TttRunOut"]
+  | Schemas["DotsRunOut"]
+  | Schemas["DropFourRunOut"]
+  | Schemas["PetalsRunOut"]
+  | Schemas["SketchRunOut"];
 
 const choice = (value: number): Choice => (value === 1 ? 1 : 0);
 const time = (value: string | null | undefined): number | null =>
@@ -223,6 +229,74 @@ export function runOf(dto: RunDto): DuoActivityRun | null {
         })),
         target: dto.target,
         winner: dto.winner,
+      };
+    case "tic_tac_toe":
+      return {
+        ...base,
+        kind: "tic_tac_toe",
+        mark: dto.mark,
+        board: dto.board,
+        moves: dto.moves.map((move) => ({ by: move.by, at: move.at, madeAt: Date.parse(move.madeAt) })),
+        turn: dto.turn,
+        line: dto.line,
+        winner: dto.winner,
+      };
+    case "dots_and_boxes":
+      return {
+        ...base,
+        kind: "dots_and_boxes",
+        lines: dto.lines,
+        boxes: dto.boxes,
+        moves: dto.moves.map((move) => ({
+          by: move.by,
+          at: move.at,
+          madeAt: Date.parse(move.madeAt),
+          closed: move.closed,
+        })),
+        turn: dto.turn,
+        score: { mine: dto.score.mine, theirs: dto.score.theirs },
+        winner: dto.winner,
+      };
+    case "drop_four":
+      return {
+        ...base,
+        kind: "drop_four",
+        columns: dto.columns,
+        moves: dto.moves.map((move) => ({ by: move.by, at: move.at, madeAt: Date.parse(move.madeAt) })),
+        turn: dto.turn,
+        line: dto.line,
+        winner: dto.winner,
+      };
+    case "petals":
+      return {
+        ...base,
+        kind: "petals",
+        setter: dto.setter,
+        offers: dto.offers,
+        word: dto.word,
+        hint: dto.hint,
+        pattern: dto.pattern,
+        guesses: dto.guesses,
+        wrong: dto.wrong,
+        turn: dto.turn,
+        winner: dto.winner,
+      };
+    case "rough_sketch":
+      return {
+        ...base,
+        kind: "rough_sketch",
+        drawer: dto.drawer,
+        word: dto.word,
+        hasDrawing: dto.hasDrawing,
+        strokes:
+          dto.strokes?.map((stroke) => ({
+            points: stroke.points.map(
+              (point): SketchPoint => [point[0] ?? 0, point[1] ?? 0, point[2] ?? 0],
+            ),
+          })) ?? null,
+        guesses: dto.guesses,
+        turn: dto.turn,
+        guessed: dto.guessed,
       };
     default:
       return unknownKind(kind);

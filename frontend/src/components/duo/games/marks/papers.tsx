@@ -78,7 +78,7 @@ export function RuledPaper({ id }: { id: string }) {
 }
 
 /** Graph paper, an 8-unit square grid. `id` must be this drawing's own (from `useId`). */
-export function GraphPaper({ id }: { id: string }) {
+export function GraphPaper({ id, size = 64 }: { id: string; size?: number }) {
   return (
     <>
       <defs>
@@ -87,7 +87,7 @@ export function GraphPaper({ id }: { id: string }) {
           <path d="M8 0V8M0 8H8" stroke={RULE} strokeOpacity="0.7" strokeWidth=".8" />
         </pattern>
       </defs>
-      <rect width="64" height="64" fill={`url(#${id})`} />
+      <rect width={size} height={size} fill={`url(#${id})`} />
     </>
   );
 }

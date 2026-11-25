@@ -65,6 +65,7 @@ export function useRun<K extends ActivityKind>(
   const [attempt, setAttempt] = useState(0);
   // The answer on its way: sent again (after a failure) under the same command id.
   const pending = useRef<{ key: string; commandId: string } | null>(null);
+  const refreshFailure = useRef<string | null>(null);
   // The answer whose call failed: its error stands until the run shows the
   // answer landed after all.
   const [lost, setLost] = useState<{ runId: string; roundKey: string } | null>(null);
@@ -111,6 +112,7 @@ export function useRun<K extends ActivityKind>(
 
   /** One call with the busy and error handling: the run it gave back, or null if it failed. */
   const send = useCallback(async (call: () => Promise<DuoActivityRun>): Promise<DuoActivityRun | null> => {
+    refreshFailure.current = null;
     setBusy(true);
     setError(null);
     setLost(null);
@@ -189,9 +191,16 @@ export function useRun<K extends ActivityKind>(
     if (!runId) return null;
     try {
       const next = await refreshActivity(duo.id, runId);
+      if (refreshFailure.current === runId) {
+        refreshFailure.current = null;
+        if (!lost) setError(null);
+      }
       return matches(next) ? next : null;
     } catch (failure) {
-      if (!lost) setError(describeError(failure));
+      if (!lost) {
+        refreshFailure.current = runId;
+        setError(describeError(failure));
+      }
       return null;
     }
   }, [runId, refreshActivity, duo.id, matches, lost]);
@@ -205,6 +214,7 @@ export function useRun<K extends ActivityKind>(
     setError(null);
     setLimit(null);
     setLost(null);
+    refreshFailure.current = null;
     setAttempt((count) => count + 1);
   }, [onAgain]);
 

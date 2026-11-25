@@ -51,6 +51,11 @@ const LOADERS: Readonly<Partial<Record<ActivityKind, () => Promise<{ default: Sc
   name_place_animal_thing: () =>
     import("@/components/duo/activities/NameGame").then((m) => ({ default: m.NameGame })),
   book_cricket: () => import("@/components/duo/activities/BookCricket").then((m) => ({ default: m.BookCricket })),
+  tic_tac_toe: () => import("@/components/duo/activities/TicTacToe").then((m) => ({ default: m.TicTacToe })),
+  dots_and_boxes: () => import("@/components/duo/activities/DotsAndBoxes").then((m) => ({ default: m.DotsAndBoxes })),
+  drop_four: () => import("@/components/duo/activities/DropFour").then((m) => ({ default: m.DropFour })),
+  petals: () => import("@/components/duo/activities/Petals").then((m) => ({ default: m.Petals })),
+  rough_sketch: () => import("@/components/duo/activities/RoughSketch").then((m) => ({ default: m.RoughSketch })),
 };
 
 /** Activity kind → screen, its code fetched the first time it's shown (or warmed by its cover). */

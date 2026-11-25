@@ -4,7 +4,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { UNKNOWN_PRESENCE } from "@/lib/duo";
 import { ApiError, describeError } from "@/services/api";
 import { newDuo } from "@/state/duo/model";
-import type { Duo, DuoActivityRun, NameGameRun, NeverHaveIEverRun, ProfileId, StonePaperScissorsRun } from "@/types";
+import type {
+  DotsAndBoxesRun,
+  Duo,
+  DuoActivityRun,
+  DropFourRun,
+  NameGameRun,
+  NeverHaveIEverRun,
+  PetalsRun,
+  ProfileId,
+  RoughSketchRun,
+  StonePaperScissorsRun,
+  TicTacToeRun,
+  TurnMove,
+} from "@/types";
 import { answered } from "./answered";
 import { NameGame } from "./NameGame";
 import { StonePaperScissors } from "./StonePaperScissors";
@@ -352,6 +365,21 @@ describe("useRun refresh", () => {
     expect(result.current.run?.id).toBe("run-1");
   });
 
+  it("clears its own refresh failure when the next refresh succeeds", async () => {
+    const offline = new ApiError({ kind: "network", status: 0, code: "network_error", title: "Offline" });
+    app.refreshActivity.mockRejectedValueOnce(offline).mockResolvedValueOnce(run);
+    const { result } = renderHook(() => useRun(duo, "never_have_i_ever"));
+    await waitFor(() => expect(result.current.run?.id).toBe("run-1"));
+    await act(async () => {
+      await result.current.refresh();
+    });
+    expect(result.current.error).toBe(describeError(offline));
+    await act(async () => {
+      await result.current.refresh();
+    });
+    expect(result.current.error).toBeNull();
+  });
+
   it("never clears a failed answer's error: that answer still hasn't gone in", async () => {
     const offline = new ApiError({ kind: "network", status: 0, code: "network_error", title: "Offline" });
     app.answerActivity.mockRejectedValueOnce(offline);
@@ -544,5 +572,98 @@ describe("answered", () => {
   it("has a sealed game's answer by its question", () => {
     expect(answered({ ...run, sealed: [{ questionId: "a", mine: true }] }, "a")).toBe(true);
     expect(answered(run, "a")).toBe(false);
+  });
+
+  it("recognizes each turn game's move key only after its move is in", () => {
+    const move: TurnMove = { by: "me", at: 4, madeAt: 1 };
+    const common = {
+      id: "run-turn",
+      status: "inProgress" as const,
+      startedBy: "me" as const,
+      startedAt: 1,
+      updatedAt: 1,
+      completedAt: null,
+      ended: false,
+      version: 1,
+      moment: null,
+      turn: "them" as const,
+      winner: null,
+    };
+    const ttt: TicTacToeRun = {
+      ...common,
+      kind: "tic_tac_toe",
+      mark: "x",
+      board: Array.from({ length: 9 }, (_, i) => (i === 4 ? "me" : null)),
+      moves: [move],
+      line: null,
+    };
+    const dots: DotsAndBoxesRun = {
+      ...common,
+      kind: "dots_and_boxes",
+      lines: Array.from({ length: 40 }, (_, i) => (i === 4 ? "me" : null)),
+      boxes: Array.from({ length: 16 }, () => null),
+      moves: [{ ...move, closed: [] }],
+      score: { mine: 0, theirs: 0 },
+    };
+    const drop: DropFourRun = {
+      ...common,
+      kind: "drop_four",
+      columns: Array.from({ length: 7 }, (_, i) => (i === 4 ? ["me"] : [])),
+      moves: [move],
+      line: null,
+    };
+    for (const run of [ttt, dots, drop]) {
+      expect(answered(run, "m1")).toBe(true);
+      expect(answered(run, "m2")).toBe(false);
+      expect(answered(run, "word")).toBe(false);
+    }
+    expect(answered({ ...ttt, moves: [] }, "m1")).toBe(false);
+  });
+
+  it("recognizes Petals and Rough Sketch keys without inventing an answer", () => {
+    const common = {
+      id: "run-word",
+      status: "inProgress" as const,
+      startedBy: "me" as const,
+      startedAt: 1,
+      updatedAt: 1,
+      completedAt: null,
+      ended: false,
+      version: 1,
+      moment: null,
+      turn: "them" as const,
+      winner: null,
+    };
+    const petals: PetalsRun = {
+      ...common,
+      kind: "petals",
+      setter: "me",
+      offers: null,
+      word: null,
+      hint: null,
+      pattern: null,
+      guesses: [],
+      wrong: 0,
+    };
+    expect(answered(petals, "word")).toBe(false);
+    expect(answered({ ...petals, word: "proxy", pattern: ["P", null] }, "word")).toBe(true);
+    expect(answered({ ...petals, pattern: ["P", null] }, "g1")).toBe(false);
+    expect(answered({ ...petals, guesses: [{ letter: "P", hit: true }] }, "g1")).toBe(true);
+
+    const sketch: RoughSketchRun = {
+      ...common,
+      kind: "rough_sketch",
+      drawer: "me",
+      word: "proxy",
+      hasDrawing: false,
+      strokes: null,
+      guesses: [],
+      guessed: null,
+    };
+    expect(answered(sketch, "sketch")).toBe(false);
+    expect(answered({ ...sketch, hasDrawing: true }, "sketch")).toBe(true);
+    expect(answered({ ...sketch, guesses: [{ text: "proxy", right: true }] }, "g1")).toBe(true);
+    expect(answered(sketch, "g1")).toBe(false);
+    expect(answered({ ...sketch, status: "completed" }, "unknown")).toBe(true);
   });
 });

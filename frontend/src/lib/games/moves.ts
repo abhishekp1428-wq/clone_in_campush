@@ -24,5 +24,13 @@ export function partnerMoved(run: DuoActivityRun): boolean {
       return run.batting === "me";
     case "movie_pick":
       return run.rounds.some((round) => round.partnerPicked);
+    case "tic_tac_toe":
+    case "dots_and_boxes":
+    case "drop_four":
+      return run.turn === "me" && (run.moves.length > 0 || run.startedBy === "them");
+    case "petals":
+      return run.turn === "me" && (run.pattern !== null || run.guesses.length > 0 || run.startedBy === "them");
+    case "rough_sketch":
+      return run.turn === "me" && (run.hasDrawing || run.guesses.length > 0 || run.startedBy === "them");
   }
 }

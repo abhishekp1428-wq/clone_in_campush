@@ -54,5 +54,21 @@ export function answered(run: DuoActivityRun, roundKey: string): boolean {
       const mine = run.innings.find((innings) => innings.batter === "me");
       return n !== null && (mine?.balls.length ?? 0) >= n;
     }
+    case "tic_tac_toe":
+    case "dots_and_boxes":
+    case "drop_four": {
+      const n = roundNumber(roundKey, "m");
+      return n !== null && run.moves.length >= n;
+    }
+    case "petals": {
+      if (roundKey === "word") return run.pattern !== null || run.word !== null;
+      const n = roundNumber(roundKey, "g");
+      return n !== null && run.guesses.length >= n;
+    }
+    case "rough_sketch": {
+      if (roundKey === "sketch") return run.hasDrawing;
+      const n = roundNumber(roundKey, "g");
+      return n !== null && run.guesses.length >= n;
+    }
   }
 }

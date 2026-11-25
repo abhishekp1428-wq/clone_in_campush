@@ -7,12 +7,10 @@ import { motion } from "framer-motion";
 import { memo, type ReactNode, startTransition, useEffect, useState } from "react";
 import { GameLoading } from "@/components/duo/games/GameShell";
 import { ResultStub } from "@/components/duo/games/ResultStub";
-import { ACTIVITIES } from "@/config/activities";
 import { formatShortDate } from "@/lib/date";
-import { finishHeading, scoreFor } from "@/lib/games/results";
+import type { Finish } from "@/lib/games/results";
 import { INK } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import type { ActivityKind, Participant } from "@/types";
 import type { PlanLimit } from "./ActivityShell";
 import { markFinishSeen } from "./finishSeen";
 
@@ -75,16 +73,11 @@ export function RunOpening({
 }
 
 interface GameFinishProps {
-  kind: ActivityKind;
+  finish: Finish | null;
   /** The run it finishes: once it's on screen, this device has seen it (Ruling 31). */
   runId: string;
-  /** The server's result; null for a game that was ended early. */
-  winner: Participant | "draw" | null;
-  /** The server's score, the viewer's first. */
-  score: { mine: number; theirs: number };
   /** When it finished (epoch ms), for the stub's day. */
   at: number;
-  partnerName: string;
   error: string | null;
   reduce: boolean;
   /** Rematch: the next game of this kind. */
@@ -158,12 +151,9 @@ const FinishStub = memo(function FinishStub({ title, line, at }: { title: string
  * screen's column; the screen keeps its own live region.
  */
 export function GameFinish({
-  kind,
+  finish,
   runId,
-  winner,
-  score,
   at,
-  partnerName,
   error,
   reduce,
   onAgain,
@@ -174,8 +164,8 @@ export function GameFinish({
 }: GameFinishProps) {
   // An ended game has no finish to come back to.
   useEffect(() => {
-    if (winner !== null) markFinishSeen(runId);
-  }, [runId, winner]);
+    if (finish !== null) markFinishSeen(runId);
+  }, [runId, finish]);
 
   // The stub comes in the render after the heading's, so the finish's first frame is lighter.
   const [stubbed, setStubbed] = useState(false);
@@ -183,7 +173,7 @@ export function GameFinish({
 
   const actions = <FinishActions error={error} onAgain={onAgain} onTalk={onTalk} onDone={onDone} />;
 
-  if (winner === null) {
+  if (finish === null) {
     return (
       <>
         {/* The screen's live region says it. */}
@@ -195,12 +185,11 @@ export function GameFinish({
     );
   }
 
-  const heading = finishHeading(winner, partnerName);
   return (
     <>
       {top}
       <motion.h1
-        key={heading}
+        key={finish.heading}
         initial={reduce ? false : { opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={INK}
@@ -209,13 +198,13 @@ export function GameFinish({
           WRAP_WORDS,
         )}
       >
-        {heading}
+        {finish.heading}
       </motion.h1>
       {children}
       {stubbed && (
         <FinishStub
-          title={winner === "draw" ? "A draw" : winner === "me" ? "You won" : `${partnerName} won`}
-          line={`${ACTIVITIES[kind].title} · ${scoreFor(kind, score, winner).replace(/ /g, NBSP)}`}
+          title={finish.stubTitle}
+          line={finish.stubLine}
           at={at}
         />
       )}

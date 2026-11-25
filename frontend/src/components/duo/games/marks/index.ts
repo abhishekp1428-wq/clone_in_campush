@@ -6,16 +6,21 @@ import type { ActivityKind } from "@/types";
 import { BookCricket } from "./BookCricket";
 import { CampusBingo } from "./CampusBingo";
 import { CampusMemory } from "./CampusMemory";
+import { DotsAndBoxes } from "./DotsAndBoxes";
+import { DropFour } from "./DropFour";
 import { FirstHangout } from "./FirstHangout";
 import { GuessMe } from "./GuessMe";
 import { MoviePick } from "./MoviePick";
 import { NameGame } from "./NameGame";
+import { Petals } from "./Petals";
+import { RoughSketch } from "./RoughSketch";
 import { NeverHaveIEver } from "./NeverHaveIEver";
 import type { MarkProps } from "./papers";
 import { Questions } from "./Questions";
 import { SongSwap } from "./SongSwap";
 import { StonePaperScissors } from "./StonePaperScissors";
 import { ThisOrThat } from "./ThisOrThat";
+import { TicTacToe } from "./TicTacToe";
 import { TwoTruths } from "./TwoTruths";
 import { WhoMoreLikely } from "./WhoMoreLikely";
 import { WouldYouRather } from "./WouldYouRather";
@@ -32,6 +37,11 @@ export const GAME_MARKS: Readonly<Record<ActivityKind, ComponentType<MarkProps>>
   stone_paper_scissors: StonePaperScissors,
   name_place_animal_thing: NameGame,
   book_cricket: BookCricket,
+  tic_tac_toe: TicTacToe,
+  dots_and_boxes: DotsAndBoxes,
+  drop_four: DropFour,
+  petals: Petals,
+  rough_sketch: RoughSketch,
   our_questions: Questions,
   first_hangout: FirstHangout,
   campus_bingo: CampusBingo,

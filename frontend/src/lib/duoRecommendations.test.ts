@@ -95,6 +95,7 @@ describe("tonightsGame", () => {
     const all = played(
       "this_or_that", "would_you_rather", "who_more_likely", "never_have_i_ever", "guess_me", "two_truths",
       "campus_bingo", "stone_paper_scissors", "name_place_animal_thing", "book_cricket",
+      "tic_tac_toe", "dots_and_boxes", "drop_four", "petals", "rough_sketch",
     );
     const pick = tonightsGame(me, them, duo({ games: all }), presence("offline"), 0, "Kavya");
     expect(pick.reason).toBe("Time for another round.");

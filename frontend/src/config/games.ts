@@ -17,7 +17,16 @@ export const GAME_GROUPS: readonly GameGroup[] = [
   {
     id: "play",
     title: "Just play",
-    kinds: ["stone_paper_scissors", "name_place_animal_thing", "book_cricket"],
+    kinds: [
+      "stone_paper_scissors",
+      "name_place_animal_thing",
+      "book_cricket",
+      "dots_and_boxes",
+      "tic_tac_toe",
+      "drop_four",
+      "petals",
+      "rough_sketch",
+    ],
   },
   { id: "desk", title: "Desk games", kinds: [] },
   { id: "afterDark", title: "After dark", kinds: [] },

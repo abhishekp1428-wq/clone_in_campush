@@ -1982,7 +1982,7 @@ export interface components {
          * @description The Duo activities: Phase 14's ten, then the games of "The Last Page".
          * @enum {string}
          */
-        ActivityKind: "this_or_that" | "would_you_rather" | "two_truths" | "guess_me" | "our_questions" | "first_hangout" | "campus_bingo" | "campus_memory" | "song_swap" | "movie_pick" | "who_more_likely" | "never_have_i_ever" | "stone_paper_scissors" | "name_place_animal_thing" | "book_cricket";
+        ActivityKind: "this_or_that" | "would_you_rather" | "two_truths" | "guess_me" | "our_questions" | "first_hangout" | "campus_bingo" | "campus_memory" | "song_swap" | "movie_pick" | "who_more_likely" | "never_have_i_ever" | "stone_paper_scissors" | "name_place_animal_thing" | "book_cricket" | "tic_tac_toe" | "dots_and_boxes" | "drop_four" | "petals" | "rough_sketch";
         /**
          * ActivitySummary
          * @description A Duo's activities at a glance (Matches, the Duo snapshot).
@@ -2041,7 +2041,7 @@ export interface components {
          */
         AnswerIn: {
             /** Answer */
-            answer: components["schemas"]["ChoiceAnswer"] | components["schemas"]["PointAnswer"] | components["schemas"]["HaveAnswer"] | components["schemas"]["GuessAnswer"] | components["schemas"]["StatementsAnswer"] | components["schemas"]["TextAnswer"] | components["schemas"]["HangoutAnswer"] | components["schemas"]["BingoAnswer"] | components["schemas"]["TrackAnswer"] | components["schemas"]["MovieAnswer"] | components["schemas"]["ThrowAnswer"] | components["schemas"]["OpenAnswer"] | components["schemas"]["NameAnswer"] | components["schemas"]["BallAnswer"];
+            answer: components["schemas"]["ChoiceAnswer"] | components["schemas"]["PointAnswer"] | components["schemas"]["HaveAnswer"] | components["schemas"]["GuessAnswer"] | components["schemas"]["StatementsAnswer"] | components["schemas"]["TextAnswer"] | components["schemas"]["HangoutAnswer"] | components["schemas"]["BingoAnswer"] | components["schemas"]["TrackAnswer"] | components["schemas"]["MovieAnswer"] | components["schemas"]["ThrowAnswer"] | components["schemas"]["OpenAnswer"] | components["schemas"]["NameAnswer"] | components["schemas"]["BallAnswer"] | components["schemas"]["MoveAnswer"] | components["schemas"]["WordPickAnswer"] | components["schemas"]["LetterAnswer"] | components["schemas"]["SketchAnswer"] | components["schemas"]["WordGuessAnswer"];
             /** Clientcommandid */
             clientCommandId: string;
             /** Roundkey */
@@ -2177,6 +2177,13 @@ export interface components {
             profileId: string;
             /** Username */
             username: string;
+        };
+        /** BoxesOut */
+        BoxesOut: {
+            /** Mine */
+            mine: number;
+            /** Theirs */
+            theirs: number;
         };
         /** CampusFeedOut */
         CampusFeedOut: {
@@ -2668,6 +2675,13 @@ export interface components {
             /** Uptoseq */
             upToSeq: number;
         };
+        /** DiscOut */
+        DiscOut: {
+            /** Column */
+            column: number;
+            /** Row */
+            row: number;
+        };
         /** DiscoveryCard */
         DiscoveryCard: {
             profile: components["schemas"]["PublicProfileResponse"];
@@ -2716,6 +2730,81 @@ export interface components {
             filters?: components["schemas"]["DiscoveryFilters"];
             /** @default everyone */
             genderPref: components["schemas"]["GenderPreference"];
+        };
+        /**
+         * DotsMoveOut
+         * @description A line, and the boxes it closed (none, one or two, ascending).
+         */
+        DotsMoveOut: {
+            /** At */
+            at: number;
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "me" | "them";
+            /** Closed */
+            closed: number[];
+            /**
+             * Madeat
+             * Format: date-time
+             */
+            madeAt: string;
+        };
+        /**
+         * DotsRunOut
+         * @description Dots & Boxes, 4x4 boxes. ``lines``: 40, across lines 0-19 then down lines 20-39.
+         *     ``boxes``: 16, row by row. Closing a box gives the mover another move.
+         */
+        DotsRunOut: {
+            /** Boxes */
+            boxes: (("me" | "them") | null)[];
+            /** Completedat */
+            completedAt: string | null;
+            /** Ended */
+            ended: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "dots_and_boxes";
+            /** Lines */
+            lines: (("me" | "them") | null)[];
+            moment: components["schemas"]["MomentOut"] | null;
+            /** Moves */
+            moves: components["schemas"]["DotsMoveOut"][];
+            score: components["schemas"]["BoxesOut"];
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /**
+             * Startedby
+             * @enum {string}
+             */
+            startedBy: "me" | "them";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "inProgress" | "waitingForPartner" | "readyToReveal" | "completed";
+            /** Turn */
+            turn: ("me" | "them") | null;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Version */
+            version: number;
+            /** Winner */
+            winner: ("me" | "them") | "draw" | null;
         };
         /**
          * DraftAnswers
@@ -2833,6 +2922,59 @@ export interface components {
              * @default
              */
             q: string;
+        };
+        /**
+         * DropFourRunOut
+         * @description Drop Four, 7 columns x 6 rows. ``columns``: seven lists, each bottom first.
+         */
+        DropFourRunOut: {
+            /** Columns */
+            columns: ("me" | "them")[][];
+            /** Completedat */
+            completedAt: string | null;
+            /** Ended */
+            ended: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "drop_four";
+            /** Line */
+            line: components["schemas"]["DiscOut"][] | null;
+            moment: components["schemas"]["MomentOut"] | null;
+            /** Moves */
+            moves: components["schemas"]["MoveOut"][];
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /**
+             * Startedby
+             * @enum {string}
+             */
+            startedBy: "me" | "them";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "inProgress" | "waitingForPartner" | "readyToReveal" | "completed";
+            /** Turn */
+            turn: ("me" | "them") | null;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Version */
+            version: number;
+            /** Winner */
+            winner: ("me" | "them") | "draw" | null;
         };
         /**
          * DuoMemberSettings
@@ -3397,6 +3539,19 @@ export interface components {
             theirs: number;
         };
         /**
+         * LetterAnswer
+         * @description Petals: one guessed letter.
+         */
+        LetterAnswer: {
+            /** Letter */
+            letter: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "letter";
+        };
+        /**
          * LikeQuotaOut
          * @description The student's likes for the current period. The server decides; the app
          *     only shows it. ``period_start``/``period_end`` are when the period began
@@ -3809,7 +3964,7 @@ export interface components {
          * @description What a shared moment records: a finished activity, or something from a room.
          * @enum {string}
          */
-        MomentKind: "this_or_that" | "would_you_rather" | "two_truths" | "guess_me" | "our_questions" | "first_hangout" | "campus_bingo" | "campus_memory" | "song_swap" | "movie_pick" | "who_more_likely" | "never_have_i_ever" | "stone_paper_scissors" | "name_place_animal_thing" | "book_cricket" | "song_loved" | "movie_night";
+        MomentKind: "this_or_that" | "would_you_rather" | "two_truths" | "guess_me" | "our_questions" | "first_hangout" | "campus_bingo" | "campus_memory" | "song_swap" | "movie_pick" | "who_more_likely" | "never_have_i_ever" | "stone_paper_scissors" | "name_place_animal_thing" | "book_cricket" | "tic_tac_toe" | "dots_and_boxes" | "drop_four" | "petals" | "rough_sketch" | "song_loved" | "movie_night";
         /**
          * MomentOut
          * @description The moment a run left in the Duo (the app words it from the run).
@@ -3826,6 +3981,38 @@ export interface components {
              */
             id: string;
             kind: components["schemas"]["MomentKind"];
+        };
+        /**
+         * MoveAnswer
+         * @description Tic-tac-toe, Dots & Boxes, Drop Four: one move. ``at`` is a cell (0-8), a line
+         *     (0-39) or a column (0-6); each game refuses what its own board doesn't have.
+         */
+        MoveAnswer: {
+            /** At */
+            at: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "move";
+        };
+        /**
+         * MoveOut
+         * @description One move: who made it, where (a cell, line or column), and when the server took it.
+         */
+        MoveOut: {
+            /** At */
+            at: number;
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "me" | "them";
+            /**
+             * Madeat
+             * Format: date-time
+             */
+            madeAt: string;
         };
         /**
          * MovieAnswer
@@ -4253,6 +4440,85 @@ export interface components {
             vibes: string[];
             /** Year */
             year: string;
+        };
+        /** PetalsGuessOut */
+        PetalsGuessOut: {
+            /** Hit */
+            hit: boolean;
+            /** Letter */
+            letter: string;
+        };
+        /** PetalsOfferOut */
+        PetalsOfferOut: {
+            /** Hint */
+            hint: string;
+            /** Word */
+            word: string;
+        };
+        /**
+         * PetalsRunOut
+         * @description Petals. Offers are only for the setter before the pick; the word is hidden from
+         *     the guesser until completion. The hint and pattern are shared once picked.
+         */
+        PetalsRunOut: {
+            /** Completedat */
+            completedAt: string | null;
+            /** Ended */
+            ended: boolean;
+            /** Guesses */
+            guesses: components["schemas"]["PetalsGuessOut"][];
+            /** Hint */
+            hint: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "petals";
+            moment: components["schemas"]["MomentOut"] | null;
+            /** Offers */
+            offers: components["schemas"]["PetalsOfferOut"][] | null;
+            /** Pattern */
+            pattern: (string | null)[] | null;
+            /**
+             * Setter
+             * @enum {string}
+             */
+            setter: "me" | "them";
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /**
+             * Startedby
+             * @enum {string}
+             */
+            startedBy: "me" | "them";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "inProgress" | "waitingForPartner" | "readyToReveal" | "completed";
+            /** Turn */
+            turn: ("me" | "them") | null;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Version */
+            version: number;
+            /** Winner */
+            winner: ("me" | "them") | null;
+            /** Word */
+            word: string | null;
+            /** Wrong */
+            wrong: number;
         };
         /**
          * PhotoOut
@@ -4779,7 +5045,7 @@ export interface components {
          */
         RunsPage: {
             /** Items */
-            items: (components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"])[];
+            items: (components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"])[];
         };
         /** SceneReactionCreate */
         SceneReactionCreate: {
@@ -4972,6 +5238,87 @@ export interface components {
             values: string[];
         };
         /**
+         * SketchAnswer
+         * @description Rough Sketch: the whole drawing, sent once (draw, then send).
+         */
+        SketchAnswer: {
+            /** Strokes */
+            strokes: components["schemas"]["StrokeIn"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "sketch";
+        };
+        /** SketchGuessOut */
+        SketchGuessOut: {
+            /** Right */
+            right: boolean;
+            /** Text */
+            text: string;
+        };
+        /**
+         * SketchRunOut
+         * @description Rough Sketch. The drawer always sees the word; the guesser sees it on completion.
+         *     Strokes are only in single-run responses, not listed runs or realtime events.
+         */
+        SketchRunOut: {
+            /** Completedat */
+            completedAt: string | null;
+            /**
+             * Drawer
+             * @enum {string}
+             */
+            drawer: "me" | "them";
+            /** Ended */
+            ended: boolean;
+            /** Guessed */
+            guessed: boolean | null;
+            /** Guesses */
+            guesses: components["schemas"]["SketchGuessOut"][];
+            /** Hasdrawing */
+            hasDrawing: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "rough_sketch";
+            moment: components["schemas"]["MomentOut"] | null;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /**
+             * Startedby
+             * @enum {string}
+             */
+            startedBy: "me" | "them";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "inProgress" | "waitingForPartner" | "readyToReveal" | "completed";
+            /** Strokes */
+            strokes: components["schemas"]["StrokeOut"][] | null;
+            /** Turn */
+            turn: ("me" | "them") | null;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Version */
+            version: number;
+            /** Word */
+            word: string | null;
+        };
+        /**
          * SongSwapRunOut
          * @description Track ids: ``mine`` is the member's pick for the other; ``theirs`` is for them.
          */
@@ -5114,6 +5461,19 @@ export interface components {
              * @enum {string}
              */
             type: "statements";
+        };
+        /**
+         * StrokeIn
+         * @description One stroke: points as [x, y, t], board units 0-1000 and ms since the first touch.
+         */
+        StrokeIn: {
+            /** Points */
+            points: number[][];
+        };
+        /** StrokeOut */
+        StrokeOut: {
+            /** Points */
+            points: number[][];
         };
         /** SubscriptionOut */
         SubscriptionOut: {
@@ -5261,6 +5621,66 @@ export interface components {
             reactions: components["schemas"]["TrackReactionOut"][];
             /** Trackid */
             trackId: string;
+        };
+        /**
+         * TttRunOut
+         * @description Tic-tac-toe. ``mark``: the viewer's ("x" moves first). ``board``: nine cells, row by
+         *     row. ``turn``: who moves next; null once completed. ``line``: the three winning
+         *     cells, or null. ``winner``: null while playing and on an ended run.
+         */
+        TttRunOut: {
+            /** Board */
+            board: (("me" | "them") | null)[];
+            /** Completedat */
+            completedAt: string | null;
+            /** Ended */
+            ended: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "tic_tac_toe";
+            /** Line */
+            line: number[] | null;
+            /**
+             * Mark
+             * @enum {string}
+             */
+            mark: "x" | "o";
+            moment: components["schemas"]["MomentOut"] | null;
+            /** Moves */
+            moves: components["schemas"]["MoveOut"][];
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /**
+             * Startedby
+             * @enum {string}
+             */
+            startedBy: "me" | "them";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "inProgress" | "waitingForPartner" | "readyToReveal" | "completed";
+            /** Turn */
+            turn: ("me" | "them") | null;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Version */
+            version: number;
+            /** Winner */
+            winner: ("me" | "them") | "draw" | null;
         };
         /**
          * TwoTruthsRunOut
@@ -5428,6 +5848,32 @@ export interface components {
              * Format: date-time
              */
             validUntil: string;
+        };
+        /**
+         * WordGuessAnswer
+         * @description Rough Sketch: one guess at the word.
+         */
+        WordGuessAnswer: {
+            /** Text */
+            text: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "word_guess";
+        };
+        /**
+         * WordPickAnswer
+         * @description Petals: the setter's word, by its place among the three offered.
+         */
+        WordPickAnswer: {
+            /** Choice */
+            choice: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "word_pick";
         };
         /** WrittenRunOut */
         WrittenRunOut: {
@@ -10820,7 +11266,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"];
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"];
                 };
             };
             /** @description The request is not valid. */
@@ -10933,7 +11379,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"];
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"];
                 };
             };
             /** @description The request is not valid. */
@@ -11057,7 +11503,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"];
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"];
                 };
             };
             /** @description The request is not valid. */
@@ -11184,7 +11630,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"];
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"];
                 };
             };
             /** @description The request is not valid. */
@@ -11297,7 +11743,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"];
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"];
                 };
             };
             /** @description The request is not valid. */
@@ -11410,7 +11856,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"];
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"];
                 };
             };
             /** @description The request is not valid. */
@@ -11537,7 +11983,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"];
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"];
                 };
             };
             /** @description The request is not valid. */
@@ -11660,7 +12106,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"];
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"];
                 };
             };
             /** @description The request is not valid. */

@@ -38,6 +38,11 @@ export type ActivityKind =
   | "stone_paper_scissors"
   | "name_place_animal_thing"
   | "book_cricket"
+  | "tic_tac_toe"
+  | "dots_and_boxes"
+  | "drop_four"
+  | "petals"
+  | "rough_sketch"
   // Questions room
   | "our_questions"
   // First hangout room
@@ -392,6 +397,94 @@ export interface BookCricketRun extends RunBase {
   winner: Participant | "draw" | null;
 }
 
+/** A turn-based move as the server recorded it. */
+export interface TurnMove {
+  by: Participant;
+  at: number;
+  /** Epoch ms. */
+  madeAt: number;
+}
+
+export type TttMark = "x" | "o";
+
+export interface TicTacToeRun extends RunBase {
+  kind: "tic_tac_toe";
+  mark: TttMark;
+  board: (Participant | null)[];
+  moves: TurnMove[];
+  turn: Participant | null;
+  line: number[] | null;
+  winner: Participant | "draw" | null;
+}
+
+export interface DotsMove extends TurnMove {
+  closed: number[];
+}
+
+export interface DotsAndBoxesRun extends RunBase {
+  kind: "dots_and_boxes";
+  lines: (Participant | null)[];
+  boxes: (Participant | null)[];
+  moves: DotsMove[];
+  turn: Participant | null;
+  score: { mine: number; theirs: number };
+  winner: Participant | "draw" | null;
+}
+
+export interface DropFourRun extends RunBase {
+  kind: "drop_four";
+  columns: Participant[][];
+  moves: TurnMove[];
+  turn: Participant | null;
+  line: { column: number; row: number }[] | null;
+  winner: Participant | "draw" | null;
+}
+
+export interface PetalsOffer {
+  word: string;
+  hint: string;
+}
+
+export interface PetalsGuess {
+  letter: string;
+  hit: boolean;
+}
+
+export interface PetalsRun extends RunBase {
+  kind: "petals";
+  setter: Participant;
+  offers: PetalsOffer[] | null;
+  word: string | null;
+  hint: string | null;
+  pattern: (string | null)[] | null;
+  guesses: PetalsGuess[];
+  wrong: number;
+  turn: Participant | null;
+  winner: Participant | null;
+}
+
+export type SketchPoint = [x: number, y: number, t: number];
+
+export interface SketchStroke {
+  points: SketchPoint[];
+}
+
+export interface SketchGuess {
+  text: string;
+  right: boolean;
+}
+
+export interface RoughSketchRun extends RunBase {
+  kind: "rough_sketch";
+  drawer: Participant;
+  word: string | null;
+  hasDrawing: boolean;
+  strokes: SketchStroke[] | null;
+  guesses: SketchGuess[];
+  turn: Participant | null;
+  guessed: boolean | null;
+}
+
 export type DuoActivityRun =
   | ThisOrThatRun
   | WouldYouRatherRun
@@ -407,7 +500,12 @@ export type DuoActivityRun =
   | NeverHaveIEverRun
   | StonePaperScissorsRun
   | NameGameRun
-  | BookCricketRun;
+  | BookCricketRun
+  | TicTacToeRun
+  | DotsAndBoxesRun
+  | DropFourRun
+  | PetalsRun
+  | RoughSketchRun;
 
 /** An answer, as the app sends it: what it is depends on the activity. */
 export type ActivityAnswer =
@@ -424,7 +522,12 @@ export type ActivityAnswer =
   | { type: "throw"; throw: Throw }
   | { type: "open" }
   | { type: "names"; name: string; place: string; animal: string; thing: string }
-  | { type: "ball" };
+  | { type: "ball" }
+  | { type: "move"; at: number }
+  | { type: "word_pick"; choice: number }
+  | { type: "letter"; letter: string }
+  | { type: "sketch"; strokes: SketchStroke[] }
+  | { type: "word_guess"; text: string };
 
 /** A Duo's activities at a glance, as the server last said (Matches, the Duo home). */
 export interface ActivitySummary {

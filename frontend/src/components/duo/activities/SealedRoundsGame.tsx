@@ -124,12 +124,9 @@ export function SealedRoundsGame({
           {GAME_ENDED}
         </p>
         <GameFinish
-          kind={kind}
+          finish={null}
           runId={run.id}
-          winner={null}
-          score={{ mine: 0, theirs: 0 }}
           at={run.completedAt ?? run.updatedAt}
-          partnerName={partner.name}
           error={error}
           reduce={reduce === true}
           onAgain={restart}

@@ -231,6 +231,81 @@ describe("HttpActivityService", () => {
     });
   });
 
+  it("maps each wave 2 run, including nulls and Rough Sketch point tuples", () => {
+    const madeAt = Date.parse(AT);
+    expect(
+      toRun({
+        ...base,
+        kind: "tic_tac_toe",
+        mark: "x",
+        board: ["me", null, null, null, "them", null, null, null, null],
+        moves: [{ by: "me", at: 4, madeAt: AT }],
+        turn: "them",
+        line: null,
+        winner: null,
+      }),
+    ).toMatchObject({ kind: "tic_tac_toe", moves: [{ madeAt }], line: null, winner: null });
+    expect(
+      toRun({
+        ...base,
+        kind: "dots_and_boxes",
+        lines: ["me", null],
+        boxes: ["me", null],
+        moves: [{ by: "me", at: 3, madeAt: AT, closed: [0, 1] }],
+        turn: "me",
+        score: { mine: 2, theirs: 0 },
+        winner: null,
+      }),
+    ).toMatchObject({ kind: "dots_and_boxes", moves: [{ madeAt, closed: [0, 1] }] });
+    expect(
+      toRun({
+        ...base,
+        kind: "drop_four",
+        columns: [["me"], [], [], [], [], [], []],
+        moves: [{ by: "me", at: 0, madeAt: AT }],
+        turn: "them",
+        line: null,
+        winner: null,
+      }),
+    ).toMatchObject({ kind: "drop_four", moves: [{ madeAt }], line: null });
+    expect(
+      toRun({
+        ...base,
+        kind: "petals",
+        setter: "them",
+        offers: null,
+        word: null,
+        hint: null,
+        pattern: null,
+        guesses: [],
+        wrong: 0,
+        turn: "them",
+        winner: null,
+      }),
+    ).toMatchObject({ kind: "petals", offers: null, word: null, hint: null, pattern: null });
+    expect(
+      toRun({
+        ...base,
+        kind: "rough_sketch",
+        drawer: "me",
+        word: "Cutting chai",
+        hasDrawing: true,
+        strokes: [{ points: [[0, 0, 0], [500, 500, 400]] }, { points: [[10, 990, 900]] }],
+        guesses: [],
+        turn: "them",
+        guessed: null,
+      }),
+    ).toMatchObject({
+      kind: "rough_sketch",
+      hasDrawing: true,
+      strokes: [
+        { points: [[0, 0, 0], [500, 500, 400]] },
+        { points: [[10, 990, 900]] },
+      ],
+      guessed: null,
+    });
+  });
+
   it("ends an unfinished game and gives back the run", async () => {
     const fetchMock = stubApi({
       [`POST /v1/duos/${DUO}/activity-runs/${RUN}/end`]: () =>
