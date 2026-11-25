@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
+import pytest
 from sqlalchemy import func, select, update
 
-from app.db.enums import ActivityRunStatus
+from app.db.enums import ActivityKind, ActivityRunStatus
 from app.db.models import ActivityRun, DuoMoment, OutboxEvent
 from app.modules.activities import service
 from tests.activities.conftest import answered, run_of, runs_url, start
@@ -164,3 +166,59 @@ async def test_an_idle_end_is_nobodys(auth: AuthHarness) -> None:
     done = [p for p in payloads if p["runId"] == run["id"] and p["change"] == "completed"]
     assert len(done) == 1
     assert done[0]["by"] is None
+
+
+@pytest.mark.parametrize(
+    ("draw", "alice_winner", "bob_winner"),
+    [(False, "me", "them"), (True, "draw", "draw")],
+)
+async def test_last_result_names_a_winner_without_a_score(
+    auth: AuthHarness, draw: bool, alice_winner: str, bob_winner: str
+) -> None:
+    pair = await matched_pair(auth)
+    outcome = {
+        "winner": None if draw else str(pair.a.student.user_id),
+        "line": None if draw else [0, 1, 2],
+    }
+    auth.db.add(
+        ActivityRun(
+            match_id=uuid.UUID(pair.duo_id),
+            kind=ActivityKind("tic_tac_toe"),
+            started_by_id=pair.a.student.user_id,
+            status=ActivityRunStatus.COMPLETED,
+            completed_at=datetime.now(UTC),
+            content={"order": [str(pair.a.student.user_id), str(pair.b.student.user_id)]},
+            outcome=outcome,
+        )
+    )
+    await auth.db.commit()
+    async with client_of(auth, pair.a) as alice, client_of(auth, pair.b) as bob:
+        mine = (await _games(alice, pair.duo_id))["tic_tac_toe"]["last"]
+        theirs = (await _games(bob, pair.duo_id))["tic_tac_toe"]["last"]
+    assert (mine["winner"], mine["summary"], mine["score"]) == (alice_winner, None, None)
+    assert (theirs["winner"], theirs["summary"], theirs["score"]) == (bob_winner, None, None)
+    assert mine["at"]
+    assert theirs["at"]
+
+
+async def test_an_outcome_without_a_winner_has_no_result(auth: AuthHarness) -> None:
+    pair = await matched_pair(auth)
+    auth.db.add(
+        ActivityRun(
+            match_id=uuid.UUID(pair.duo_id),
+            kind=ActivityKind("rough_sketch"),
+            started_by_id=pair.a.student.user_id,
+            status=ActivityRunStatus.COMPLETED,
+            completed_at=datetime.now(UTC),
+            content={},
+            outcome={"guessed": True, "tries": 2},
+        )
+    )
+    await auth.db.commit()
+    async with client_of(auth, pair.a) as alice:
+        last = (await _games(alice, pair.duo_id))["rough_sketch"]
+    assert last["played"] == 1
+    assert last["last"]["winner"] is None
+    assert last["last"]["summary"] is None
+    assert last["last"]["score"] is None
+    assert last["last"]["at"]

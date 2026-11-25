@@ -12,7 +12,15 @@ from typing import Any
 
 import pytest
 
-from app.modules.activities.content import CONTENT, PACKAGE, load
+from app.modules.activities.content import (
+    CONTENT,
+    PACKAGE,
+    PETALS_HINTS,
+    PRIVATE,
+    PRIVATE_PACKAGE,
+    load,
+    load_private,
+)
 from app.modules.rooms.catalogue import CATALOGUE
 
 FRONTEND = Path(__file__).resolve().parents[3] / "frontend" / "src" / "data"
@@ -78,6 +86,107 @@ def test_new_content_loads() -> None:
     assert len(letters) >= CONTENT.name_rounds
     assert (CONTENT.sps_wins, CONTENT.sps_max_rounds) == (3, 9)
     assert (CONTENT.cricket_legal_balls, CONTENT.cricket_max_balls) == (6, 16)
+
+
+def test_wave2_content_loads() -> None:
+    assert (
+        CONTENT.petals_wrong,
+        CONTENT.petals_offers,
+        CONTENT.sketch_guesses,
+        CONTENT.sketch_max_points,
+        CONTENT.sketch_max_bytes,
+        CONTENT.sketch_max_coordinate,
+        CONTENT.sketch_draw_seconds,
+    ) == (7, 3, 3, 600, 24576, 1000, 60)
+
+
+def test_private_words_are_well_formed() -> None:
+    assert len(PRIVATE.petals_words) == 60
+    assert len(PRIVATE.sketch_words) == 80
+    assert {word.hint for word in PRIVATE.petals_words} == set(PETALS_HINTS)
+    assert load_private(PRIVATE_PACKAGE) == PRIVATE
+
+
+def _malformed_petals_word(raw: dict[str, Any], value: str) -> str:
+    raw["petals"]["words"][0]["word"] = value
+    return str(value)
+
+
+def _malformed_petals_hint(raw: dict[str, Any]) -> str:
+    raw["petals"]["words"][0]["hint"] = "slang"
+    return "slang"
+
+
+def _duplicate_petals_word(raw: dict[str, Any]) -> str:
+    value = raw["petals"]["words"][0]["word"]
+    raw["petals"]["words"][1] = raw["petals"]["words"][0]
+    return str(value)
+
+
+def _malformed_sketch_word(raw: dict[str, Any], value: str) -> str:
+    raw["roughSketch"]["words"][0] = value
+    return str(value)
+
+
+def _duplicate_sketch_word(raw: dict[str, Any]) -> str:
+    value = raw["roughSketch"]["words"][0].upper().replace(" ", "")
+    raw["roughSketch"]["words"][1] = value
+    return str(value)
+
+
+BAD_PRIVATE: dict[str, tuple[str, Callable[[dict[str, Any]], str]]] = {
+    "Petals word with a space": (
+        r"petals\.words\[0\]",
+        lambda raw: _malformed_petals_word(raw, "PRO XY"),
+    ),
+    "lower-case Petals word": (
+        r"petals\.words\[0\]",
+        lambda raw: _malformed_petals_word(raw, "proxy"),
+    ),
+    "short Petals word": (r"petals\.words\[0\]", lambda raw: _malformed_petals_word(raw, "AB")),
+    "long Petals word": (
+        r"petals\.words\[0\]",
+        lambda raw: _malformed_petals_word(raw, "ABCDEFGHIJK"),
+    ),
+    "unknown Petals hint": (r"petals\.words\[0\]", _malformed_petals_hint),
+    "duplicate Petals word": (r"petals\.words\[1\]", _duplicate_petals_word),
+    "sketch word with a digit": (
+        r"roughSketch\.words\[0\]",
+        lambda raw: _malformed_sketch_word(raw, "Cycle 2"),
+    ),
+    "short sketch word": (r"roughSketch\.words\[0\]", lambda raw: _malformed_sketch_word(raw, "A")),
+    "long sketch word": (
+        r"roughSketch\.words\[0\]",
+        lambda raw: _malformed_sketch_word(raw, "A" * 25),
+    ),
+    "duplicate sketch word ignoring case and spaces": (
+        r"roughSketch\.words\[1\]",
+        _duplicate_sketch_word,
+    ),
+}
+
+
+@pytest.mark.parametrize("case", tuple(BAD_PRIVATE))
+def test_a_malformed_private_file_is_refused(tmp_path: Path, case: str) -> None:
+    pattern, spoil = BAD_PRIVATE[case]
+    raw = json.loads(PRIVATE_PACKAGE.read_text(encoding="utf-8"))
+    refused_word = spoil(raw)
+    path = tmp_path / "private_content.json"
+    path.write_text(json.dumps(raw), encoding="utf-8")
+    with pytest.raises(ValueError, match=pattern) as error:
+        load_private(path)
+    assert refused_word not in str(error.value)
+
+
+def test_private_words_never_reach_the_app() -> None:
+    raw = json.loads(PACKAGE.read_text(encoding="utf-8"))
+    assert "words" not in raw["petals"]
+    assert "words" not in raw["roughSketch"]
+    assert all(
+        b"private_content" not in path.read_bytes()
+        for path in FRONTEND.rglob("*")
+        if path.is_file()
+    )
 
 
 def test_new_lines_complete_their_sentence() -> None:

@@ -234,7 +234,9 @@ def register(
                         kind=run.kind.value,
                     )
                 else:
-                    shown = await view_for(db, cipher, run, member)
+                    shown = await view_for(db, cipher, run, member, listed=True)
+                    if shown is None:
+                        continue
                     envelope = event(
                         f"activity:{change}",
                         at=message.created_at,

@@ -8,7 +8,7 @@ from typing import Any, Literal
 
 from app.db.enums import ActivityKind, ActivityRunStatus
 from app.db.models import ActivityRun, DuoMoment
-from app.modules.activities.rules import cricket, npat, sps
+from app.modules.activities.rules import cricket, dots, drop_four, npat, petals, sketch, sps, ttt
 from app.modules.activities.rules.common import (
     CHOICE_KIND,
     CHOICE_KINDS,
@@ -69,6 +69,8 @@ def view(
     partner: uuid.UUID,
     answers: Answers,
     moment: DuoMoment | None,
+    *,
+    listed: bool = False,
 ) -> RunOut:
     """The run as ``viewer`` sees it: their own answers, and the other's only once
     revealed."""
@@ -323,6 +325,17 @@ def view(
             chosen_id=outcome.get("movieId"),
             together=outcome.get("together"),
         )
+
+    if run.kind is ActivityKind.TIC_TAC_TOE:
+        return ttt.view(run, viewer, partner, answers, base)
+    if run.kind is ActivityKind.DOTS_AND_BOXES:
+        return dots.view(run, viewer, partner, answers, base)
+    if run.kind is ActivityKind.DROP_FOUR:
+        return drop_four.view(run, viewer, partner, answers, base)
+    if run.kind is ActivityKind.PETALS:
+        return petals.view(run, viewer, partner, answers, base)
+    if run.kind is ActivityKind.ROUGH_SKETCH:
+        return sketch.view(run, viewer, partner, answers, base, listed=listed)
 
     key = SINGLE_ROUND[run.kind]
     own = mine.get(key)

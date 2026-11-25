@@ -55,6 +55,11 @@ ACTIVITY_ROOM: Final[dict[ActivityKind, DuoRoom]] = {
     ActivityKind.STONE_PAPER_SCISSORS: DuoRoom.GAMES,
     ActivityKind.NAME_PLACE_ANIMAL_THING: DuoRoom.GAMES,
     ActivityKind.BOOK_CRICKET: DuoRoom.GAMES,
+    ActivityKind.TIC_TAC_TOE: DuoRoom.GAMES,
+    ActivityKind.DOTS_AND_BOXES: DuoRoom.GAMES,
+    ActivityKind.DROP_FOUR: DuoRoom.GAMES,
+    ActivityKind.PETALS: DuoRoom.GAMES,
+    ActivityKind.ROUGH_SKETCH: DuoRoom.GAMES,
 }
 
 

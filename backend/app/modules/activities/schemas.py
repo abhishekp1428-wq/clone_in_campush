@@ -133,6 +133,53 @@ class MovieAnswer(ApiModel):
     movie_id: str = Field(max_length=80)
 
 
+SKETCH_SHAPE_MAX = 600
+
+
+class MoveAnswer(ApiModel):
+    """Tic-tac-toe, Dots & Boxes, Drop Four: one move. ``at`` is a cell (0-8), a line
+    (0-39) or a column (0-6); each game refuses what its own board doesn't have."""
+
+    type: Literal["move"]
+    at: int = Field(ge=0, le=39)
+
+
+class WordPickAnswer(ApiModel):
+    """Petals: the setter's word, by its place among the three offered."""
+
+    type: Literal["word_pick"]
+    choice: int = Field(ge=0, le=2)
+
+
+class LetterAnswer(ApiModel):
+    """Petals: one guessed letter."""
+
+    type: Literal["letter"]
+    letter: str = Field(pattern=r"^[A-Z]$")
+
+
+class StrokeIn(ApiModel):
+    """One stroke: points as [x, y, t], board units 0-1000 and ms since the first touch."""
+
+    points: list[Annotated[list[int], Field(min_length=3, max_length=3)]] = Field(
+        min_length=1, max_length=SKETCH_SHAPE_MAX
+    )
+
+
+class SketchAnswer(ApiModel):
+    """Rough Sketch: the whole drawing, sent once (draw, then send)."""
+
+    type: Literal["sketch"]
+    strokes: list[StrokeIn] = Field(min_length=1, max_length=SKETCH_SHAPE_MAX)
+
+
+class WordGuessAnswer(ApiModel):
+    """Rough Sketch: one guess at the word."""
+
+    type: Literal["word_guess"]
+    text: str = Field(max_length=40)
+
+
 Answer = Annotated[
     ChoiceAnswer
     | PointAnswer
@@ -147,7 +194,12 @@ Answer = Annotated[
     | ThrowAnswer
     | OpenAnswer
     | NameAnswer
-    | BallAnswer,
+    | BallAnswer
+    | MoveAnswer
+    | WordPickAnswer
+    | LetterAnswer
+    | SketchAnswer
+    | WordGuessAnswer,
     Field(discriminator="type"),
 ]
 
@@ -447,6 +499,117 @@ class CricketRunOut(RunBase):
     winner: Side | Literal["draw"] | None
 
 
+class MoveOut(ApiModel):
+    """One move: who made it, where (a cell, line or column), and when the server took it."""
+
+    by: Side
+    at: int
+    made_at: datetime
+
+
+class TttRunOut(RunBase):
+    """Tic-tac-toe. ``mark``: the viewer's ("x" moves first). ``board``: nine cells, row by
+    row. ``turn``: who moves next; null once completed. ``line``: the three winning
+    cells, or null. ``winner``: null while playing and on an ended run."""
+
+    kind: Literal["tic_tac_toe"]
+    mark: Literal["x", "o"]
+    board: list[Side | None]
+    moves: list[MoveOut]
+    turn: Side | None
+    line: list[int] | None
+    winner: Side | Literal["draw"] | None
+
+
+class DotsMoveOut(MoveOut):
+    """A line, and the boxes it closed (none, one or two, ascending)."""
+
+    closed: list[int]
+
+
+class BoxesOut(ApiModel):
+    mine: int
+    theirs: int
+
+
+class DotsRunOut(RunBase):
+    """Dots & Boxes, 4x4 boxes. ``lines``: 40, across lines 0-19 then down lines 20-39.
+    ``boxes``: 16, row by row. Closing a box gives the mover another move."""
+
+    kind: Literal["dots_and_boxes"]
+    lines: list[Side | None]
+    boxes: list[Side | None]
+    moves: list[DotsMoveOut]
+    turn: Side | None
+    score: BoxesOut
+    winner: Side | Literal["draw"] | None
+
+
+class DiscOut(ApiModel):
+    column: int
+    row: int  # 0 is the bottom row
+
+
+class DropFourRunOut(RunBase):
+    """Drop Four, 7 columns x 6 rows. ``columns``: seven lists, each bottom first."""
+
+    kind: Literal["drop_four"]
+    columns: list[list[Side]]
+    moves: list[MoveOut]
+    turn: Side | None
+    line: list[DiscOut] | None
+    winner: Side | Literal["draw"] | None
+
+
+class PetalsOfferOut(ApiModel):
+    word: str
+    hint: str
+
+
+class PetalsGuessOut(ApiModel):
+    letter: str
+    hit: bool
+
+
+class PetalsRunOut(RunBase):
+    """Petals. Offers are only for the setter before the pick; the word is hidden from
+    the guesser until completion. The hint and pattern are shared once picked."""
+
+    kind: Literal["petals"]
+    setter: Side
+    offers: list[PetalsOfferOut] | None
+    word: str | None
+    hint: str | None
+    pattern: list[str | None] | None
+    guesses: list[PetalsGuessOut]
+    wrong: int
+    turn: Side | None
+    winner: Side | None
+
+
+class StrokeOut(ApiModel):
+    points: list[list[int]]  # [x, y, t]
+
+
+class SketchGuessOut(ApiModel):
+    text: str
+    right: bool
+
+
+class SketchRunOut(RunBase):
+    """Rough Sketch. The drawer always sees the word; the guesser sees it on completion.
+    Strokes are only in single-run responses, not listed runs or realtime events."""
+
+    kind: Literal["rough_sketch"]
+    drawer: Side
+    word: str | None
+    has_drawing: bool
+    strokes: list[StrokeOut] | None
+    guesses: list[SketchGuessOut]
+    turn: Side | None
+    guessed: bool | None
+
+
 RunOut = Annotated[
     ChoiceRunOut
     | LikelyRunOut
@@ -460,7 +623,12 @@ RunOut = Annotated[
     | MoviePickRunOut
     | SpsRunOut
     | NameRunOut
-    | CricketRunOut,
+    | CricketRunOut
+    | TttRunOut
+    | DotsRunOut
+    | DropFourRunOut
+    | PetalsRunOut
+    | SketchRunOut,
     Field(discriminator="kind"),
 ]
 

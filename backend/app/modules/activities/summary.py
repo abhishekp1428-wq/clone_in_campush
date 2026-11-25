@@ -9,7 +9,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -62,14 +62,19 @@ def _last_result(
     kind: ActivityKind, outcome: dict[str, Any] | None, viewer: uuid.UUID, at: datetime
 ) -> LastResult:
     """The stored outcome as the viewer sees it; no outcome means a date only."""
-    if not outcome or "winner" not in outcome or "score" not in outcome:
+    if not outcome or "winner" not in outcome:
         return LastResult(winner=None, summary=None, score=None, at=at)
     winner = outcome["winner"]
+    result: Literal["me", "them", "draw"] = (
+        "draw" if winner is None else ("me" if winner == str(viewer) else "them")
+    )
+    if "score" not in outcome:
+        return LastResult(winner=result, summary=None, score=None, at=at)
     score: dict[str, int] = outcome["score"]
     mine = score.get(str(viewer), 0)
     theirs = next((n for who, n in score.items() if who != str(viewer)), 0)
     return LastResult(
-        winner="draw" if winner is None else ("me" if winner == str(viewer) else "them"),
+        winner=result,
         summary=_line(kind, mine, theirs),
         score=LastScore(mine=mine, theirs=theirs),
         at=at,

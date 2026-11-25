@@ -192,6 +192,11 @@ class ActivityKind(StrEnum):
     STONE_PAPER_SCISSORS = "stone_paper_scissors"
     NAME_PLACE_ANIMAL_THING = "name_place_animal_thing"
     BOOK_CRICKET = "book_cricket"
+    TIC_TAC_TOE = "tic_tac_toe"
+    DOTS_AND_BOXES = "dots_and_boxes"
+    DROP_FOUR = "drop_four"
+    PETALS = "petals"
+    ROUGH_SKETCH = "rough_sketch"
 
 
 class ActivityRunStatus(StrEnum):
@@ -221,6 +226,11 @@ class MomentKind(StrEnum):
     STONE_PAPER_SCISSORS = "stone_paper_scissors"
     NAME_PLACE_ANIMAL_THING = "name_place_animal_thing"
     BOOK_CRICKET = "book_cricket"
+    TIC_TAC_TOE = "tic_tac_toe"
+    DOTS_AND_BOXES = "dots_and_boxes"
+    DROP_FOUR = "drop_four"
+    PETALS = "petals"
+    ROUGH_SKETCH = "rough_sketch"
     SONG_LOVED = "song_loved"
     MOVIE_NIGHT = "movie_night"
 

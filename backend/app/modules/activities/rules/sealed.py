@@ -7,7 +7,7 @@ from collections.abc import Sequence
 
 from app.db.enums import ActivityKind, ActivityRunStatus
 from app.db.models import ActivityRun
-from app.modules.activities.rules import cricket, npat, sps
+from app.modules.activities.rules import cricket, dots, drop_four, npat, petals, sketch, sps, ttt
 from app.modules.activities.rules.common import (
     CHOICE_KINDS,
     GUESS,
@@ -35,6 +35,16 @@ def complete(run: ActivityRun, members: Sequence[uuid.UUID], answers: Answers) -
         return npat.finished(members, answers)
     if run.kind is ActivityKind.BOOK_CRICKET:
         return cricket.finished(run, answers)
+    if run.kind is ActivityKind.TIC_TAC_TOE:
+        return ttt.finished(run, answers)
+    if run.kind is ActivityKind.DOTS_AND_BOXES:
+        return dots.finished(run, answers)
+    if run.kind is ActivityKind.DROP_FOUR:
+        return drop_four.finished(run, answers)
+    if run.kind is ActivityKind.PETALS:
+        return petals.finished(run, answers)
+    if run.kind is ActivityKind.ROUGH_SKETCH:
+        return sketch.finished(run, answers)
     if run.kind is ActivityKind.TWO_TRUTHS:
         guesser = next(member for member in members if member != author_of(run))
         return answered(answers, guesser, GUESS)
@@ -74,6 +84,16 @@ def status_of(
         return "inProgress" if npat.has_work(viewer, answers) else "waitingForPartner"
     if run.kind is ActivityKind.BOOK_CRICKET:
         return "inProgress" if cricket.batting(run, answers) == viewer else "waitingForPartner"
+    if run.kind is ActivityKind.TIC_TAC_TOE:
+        return "inProgress" if ttt.mover(run, answers) == viewer else "waitingForPartner"
+    if run.kind is ActivityKind.DOTS_AND_BOXES:
+        return "inProgress" if dots.mover(run, answers) == viewer else "waitingForPartner"
+    if run.kind is ActivityKind.DROP_FOUR:
+        return "inProgress" if drop_four.mover(run, answers) == viewer else "waitingForPartner"
+    if run.kind is ActivityKind.PETALS:
+        return "inProgress" if petals.mover(run, answers) == viewer else "waitingForPartner"
+    if run.kind is ActivityKind.ROUGH_SKETCH:
+        return "inProgress" if sketch.mover(run, answers) == viewer else "waitingForPartner"
     if run.kind is ActivityKind.TWO_TRUTHS:
         written = answered(answers, author_of(run), STATEMENTS)
         if author_of(run) == viewer:

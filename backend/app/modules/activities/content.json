@@ -932,5 +932,16 @@
   "bookCricket": {
     "legalBalls": 6,
     "maxBalls": 16
+  },
+  "petals": {
+    "wrongLetters": 7,
+    "offers": 3
+  },
+  "roughSketch": {
+    "guesses": 3,
+    "maxPoints": 600,
+    "maxBytes": 24576,
+    "maxCoordinate": 1000,
+    "drawSeconds": 60
   }
 }
