@@ -23,7 +23,12 @@
           "dots_and_boxes",
           "drop_four",
           "petals",
-          "rough_sketch"
+          "rough_sketch",
+          "who_more_likely_after_dark",
+          "never_have_i_ever_after_dark",
+          "truth_or_dare",
+          "egg_race",
+          "swim_team"
         ],
         "title": "ActivityKind",
         "type": "string"
@@ -4971,6 +4976,11 @@
           "drop_four",
           "petals",
           "rough_sketch",
+          "who_more_likely_after_dark",
+          "never_have_i_ever_after_dark",
+          "truth_or_dare",
+          "egg_race",
+          "swim_team",
           "song_loved",
           "movie_night"
         ],

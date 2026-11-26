@@ -43,6 +43,12 @@ export type ActivityKind =
   | "drop_four"
   | "petals"
   | "rough_sketch"
+  // After dark: listed only while both members have it switched on
+  | "who_more_likely_after_dark"
+  | "never_have_i_ever_after_dark"
+  | "truth_or_dare"
+  | "egg_race"
+  | "swim_team"
   // Questions room
   | "our_questions"
   // First hangout room

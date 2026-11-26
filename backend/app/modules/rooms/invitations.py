@@ -60,6 +60,11 @@ ACTIVITY_ROOM: Final[dict[ActivityKind, DuoRoom]] = {
     ActivityKind.DROP_FOUR: DuoRoom.GAMES,
     ActivityKind.PETALS: DuoRoom.GAMES,
     ActivityKind.ROUGH_SKETCH: DuoRoom.GAMES,
+    ActivityKind.WHO_MORE_LIKELY_AFTER_DARK: DuoRoom.GAMES,
+    ActivityKind.NEVER_HAVE_I_EVER_AFTER_DARK: DuoRoom.GAMES,
+    ActivityKind.TRUTH_OR_DARE: DuoRoom.GAMES,
+    ActivityKind.EGG_RACE: DuoRoom.GAMES,
+    ActivityKind.SWIM_TEAM: DuoRoom.GAMES,
 }
 
 

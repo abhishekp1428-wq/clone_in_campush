@@ -1982,7 +1982,7 @@ export interface components {
          * @description The Duo activities: Phase 14's ten, then the games of "The Last Page".
          * @enum {string}
          */
-        ActivityKind: "this_or_that" | "would_you_rather" | "two_truths" | "guess_me" | "our_questions" | "first_hangout" | "campus_bingo" | "campus_memory" | "song_swap" | "movie_pick" | "who_more_likely" | "never_have_i_ever" | "stone_paper_scissors" | "name_place_animal_thing" | "book_cricket" | "tic_tac_toe" | "dots_and_boxes" | "drop_four" | "petals" | "rough_sketch";
+        ActivityKind: "this_or_that" | "would_you_rather" | "two_truths" | "guess_me" | "our_questions" | "first_hangout" | "campus_bingo" | "campus_memory" | "song_swap" | "movie_pick" | "who_more_likely" | "never_have_i_ever" | "stone_paper_scissors" | "name_place_animal_thing" | "book_cricket" | "tic_tac_toe" | "dots_and_boxes" | "drop_four" | "petals" | "rough_sketch" | "who_more_likely_after_dark" | "never_have_i_ever_after_dark" | "truth_or_dare" | "egg_race" | "swim_team";
         /**
          * ActivitySummary
          * @description A Duo's activities at a glance (Matches, the Duo snapshot).
@@ -3964,7 +3964,7 @@ export interface components {
          * @description What a shared moment records: a finished activity, or something from a room.
          * @enum {string}
          */
-        MomentKind: "this_or_that" | "would_you_rather" | "two_truths" | "guess_me" | "our_questions" | "first_hangout" | "campus_bingo" | "campus_memory" | "song_swap" | "movie_pick" | "who_more_likely" | "never_have_i_ever" | "stone_paper_scissors" | "name_place_animal_thing" | "book_cricket" | "tic_tac_toe" | "dots_and_boxes" | "drop_four" | "petals" | "rough_sketch" | "song_loved" | "movie_night";
+        MomentKind: "this_or_that" | "would_you_rather" | "two_truths" | "guess_me" | "our_questions" | "first_hangout" | "campus_bingo" | "campus_memory" | "song_swap" | "movie_pick" | "who_more_likely" | "never_have_i_ever" | "stone_paper_scissors" | "name_place_animal_thing" | "book_cricket" | "tic_tac_toe" | "dots_and_boxes" | "drop_four" | "petals" | "rough_sketch" | "who_more_likely_after_dark" | "never_have_i_ever_after_dark" | "truth_or_dare" | "egg_race" | "swim_team" | "song_loved" | "movie_night";
         /**
          * MomentOut
          * @description The moment a run left in the Duo (the app words it from the run).

@@ -42,6 +42,13 @@ export const GAME_MARKS: Readonly<Record<ActivityKind, ComponentType<MarkProps>>
   drop_four: DropFour,
   petals: Petals,
   rough_sketch: RoughSketch,
+  // After dark: stand-ins until each game's own mark is drawn in its task (the
+  // games aren't available until then, so no student sees these).
+  who_more_likely_after_dark: WhoMoreLikely,
+  never_have_i_ever_after_dark: NeverHaveIEver,
+  truth_or_dare: TwoTruths,
+  egg_race: DotsAndBoxes,
+  swim_team: DropFour,
   our_questions: Questions,
   first_hangout: FirstHangout,
   campus_bingo: CampusBingo,

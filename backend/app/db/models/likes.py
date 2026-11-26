@@ -98,6 +98,11 @@ class DuoMember(Base):
     last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     moments_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     muted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Their own After dark switch. The shelf is on only while both members' are;
+    # a member with no row yet counts as off (app.modules.duos.after_dark).
+    after_dark: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
     # How far they've read the conversation (a message seq; only moves forward).
     last_read_seq: Mapped[int] = mapped_column(
         BigInteger, nullable=False, default=0, server_default="0"

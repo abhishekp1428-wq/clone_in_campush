@@ -10,6 +10,8 @@ import {
   Dices,
   Disc3,
   Drama,
+  Droplets,
+  Egg,
   Grid3x3,
   Grip,
   Hash,
@@ -23,6 +25,7 @@ import {
   Landmark,
   Lightbulb,
   MessageCircleQuestion,
+  Moon,
   Popcorn,
   Scale,
   School,
@@ -60,6 +63,11 @@ export const ACTIVITY_ICONS: Readonly<Record<ActivityKind, LucideIcon>> = {
   drop_four: CircleDot,
   petals: Flower2,
   rough_sketch: Brush,
+  who_more_likely_after_dark: Pointer,
+  never_have_i_ever_after_dark: ShieldQuestion,
+  truth_or_dare: Moon,
+  egg_race: Egg,
+  swim_team: Droplets,
 };
 
 export const MOMENT_ICONS: Readonly<Record<MomentKind, LucideIcon>> = {

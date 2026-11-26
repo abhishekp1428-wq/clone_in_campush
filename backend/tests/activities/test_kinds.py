@@ -34,6 +34,37 @@ WAVE2_KINDS = (
     "petals",
     "rough_sketch",
 )
+AFTER_DARK_KINDS = (
+    "who_more_likely_after_dark",
+    "never_have_i_ever_after_dark",
+    "truth_or_dare",
+    "egg_race",
+    "swim_team",
+)
+
+
+async def test_after_dark_kinds_round_trip(auth: AuthHarness) -> None:
+    pair = await matched_pair(auth)
+    match_id = uuid.UUID(pair.duo_id)
+    for value in AFTER_DARK_KINDS:
+        auth.db.add(
+            ActivityRun(
+                match_id=match_id, kind=ActivityKind(value), started_by_id=pair.a.student.user_id
+            )
+        )
+        auth.db.add(
+            DuoMoment(match_id=match_id, kind=MomentKind(value), source_key=f"test:{value}")
+        )
+    await auth.db.commit()
+    auth.db.expire_all()
+    runs = (
+        await auth.db.scalars(select(ActivityRun.kind).where(ActivityRun.match_id == match_id))
+    ).all()
+    moments = (
+        await auth.db.scalars(select(DuoMoment.kind).where(DuoMoment.match_id == match_id))
+    ).all()
+    assert {kind.value for kind in runs} == set(AFTER_DARK_KINDS)
+    assert {kind.value for kind in moments} == set(AFTER_DARK_KINDS)
 
 
 async def test_new_kinds_round_trip(auth: AuthHarness) -> None:
