@@ -263,7 +263,7 @@ export const ACTIVITIES: Readonly<Record<ActivityKind, ActivityInfo>> = {
     length: "2 min",
     group: "afterDark",
     plays: "both",
-    available: false,
+    available: true,
     rules: [
       "Six questions. For each, point at **you** or **{name}**.",
       "Your pick stays sealed until {name} points too.",
@@ -279,7 +279,7 @@ export const ACTIVITIES: Readonly<Record<ActivityKind, ActivityInfo>> = {
     length: "2 min",
     group: "afterDark",
     plays: "both",
-    available: false,
+    available: true,
     rules: [
       "Six statements. Say whether **you have** or **you haven't**.",
       "Your answer stays sealed until {name} answers too.",
