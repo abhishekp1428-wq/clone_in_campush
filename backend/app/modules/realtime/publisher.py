@@ -6,6 +6,8 @@ committed changes into realtime envelopes (see ``hub.py``):
 - ``match.created`` → ``match:new`` to both members (the app re-reads its matches);
 - ``duo.ended`` → both members' connections leave the Duo's room, then
   ``duo:ended`` to both (no reason);
+- ``duo.after_dark`` (a member's After dark switch changed) → ``duo:after-dark``
+  to both, who re-read the Duo and its runs;
 - ``account.restricted`` → the student's connections get ``session:revoked``
   and close;
 - ``session.revoked`` (a logout) → that session's connections close;
@@ -52,6 +54,7 @@ from app.modules.chat.service import (
     MESSAGE_SENT,
     message_out,
 )
+from app.modules.duos.after_dark import DUO_AFTER_DARK
 from app.modules.duos.lifecycle import DUO_ENDED, MATCH_CREATED
 from app.modules.moderation.actions import ACCOUNT_RESTRICTED, MESSAGE_REMOVED
 from app.modules.realtime import rooms_events
@@ -82,6 +85,20 @@ def register(
         await publish(redis, {"kind": "leave_duo", "duo": duo_id})
         await to_users(
             redis, _members(message), event("duo:ended", at=message.created_at, duoId=duo_id)
+        )
+
+    async def duo_after_dark(message: OutboxMessage) -> None:
+        """A member's After dark switch changed: both phones re-read the Duo and its
+        runs (the shelf may have appeared or gone). Only the id travels."""
+        duo_id = uuid.UUID(str(message.payload["duoId"]))
+        async with database.session() as db:
+            match = await db.get(Match, duo_id)
+        if match is None or not _open(match):
+            return
+        await to_users(
+            redis,
+            [match.user_low_id, match.user_high_id],
+            event("duo:after-dark", at=message.created_at, duoId=str(duo_id)),
         )
 
     async def account_restricted(message: OutboxMessage) -> None:
@@ -247,6 +264,7 @@ def register(
 
     dispatcher.register(MATCH_CREATED, match_created)
     dispatcher.register(DUO_ENDED, duo_ended)
+    dispatcher.register(DUO_AFTER_DARK, duo_after_dark)
     dispatcher.register(ACCOUNT_RESTRICTED, account_restricted)
     dispatcher.register(SESSION_REVOKED, session_revoked)
     dispatcher.register(MESSAGE_SENT, message_sent)

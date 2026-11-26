@@ -19,6 +19,8 @@ from app.modules.auth.deps import RateLimiterDep
 from app.modules.discovery.router import ViewerDep
 from app.modules.duos import moments, service
 from app.modules.duos.schemas import (
+    AfterDarkIn,
+    AfterDarkOut,
     DuoMemberSettings,
     DuoMemberState,
     DuoSeen,
@@ -95,3 +97,19 @@ async def patch_member_settings(
 ) -> DuoMemberState:
     await limiter.hit(service.SETTINGS_LIMIT, str(student.user.id))
     return await service.set_muted(db, student.user.id, duo_id, body.muted)
+
+
+@router.put(
+    "/{duo_id}/after-dark",
+    response_model=AfterDarkOut,
+    summary="The student's own After dark switch; the shelf shows while both are on",
+)
+async def put_after_dark(
+    duo_id: uuid.UUID,
+    body: AfterDarkIn,
+    student: CurrentStudentDep,
+    db: SessionDep,
+    limiter: RateLimiterDep,
+) -> AfterDarkOut:
+    await limiter.hit(service.SETTINGS_LIMIT, str(student.user.id))
+    return await service.set_after_dark(db, student.user.id, duo_id, body.on)
