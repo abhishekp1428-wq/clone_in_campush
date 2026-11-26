@@ -147,5 +147,477 @@
       "Kite",
       "Paper plane"
     ]
+  },
+  "whoMoreLikelyAfterDark": {
+    "rounds": 6,
+    "questions": [
+      {
+        "id": "wmlad-01",
+        "prompt": "fall for someone over a shared umbrella"
+      },
+      {
+        "id": "wmlad-02",
+        "prompt": "send a good-morning text before the alarm goes off"
+      },
+      {
+        "id": "wmlad-03",
+        "prompt": "plan a surprise and give it away by accident"
+      },
+      {
+        "id": "wmlad-04",
+        "prompt": "blush when the other one says their name"
+      },
+      {
+        "id": "wmlad-05",
+        "prompt": "save a seat in the canteen for their crush every day"
+      },
+      {
+        "id": "wmlad-06",
+        "prompt": "write a love note and never send it"
+      },
+      {
+        "id": "wmlad-07",
+        "prompt": "remember the exact date of a first conversation"
+      },
+      {
+        "id": "wmlad-08",
+        "prompt": "pretend not to care, then reply in two seconds"
+      },
+      {
+        "id": "wmlad-09",
+        "prompt": "fall asleep in the middle of a late-night chat"
+      },
+      {
+        "id": "wmlad-10",
+        "prompt": "get butterflies from a single emoji"
+      },
+      {
+        "id": "wmlad-11",
+        "prompt": "make the first move"
+      },
+      {
+        "id": "wmlad-12",
+        "prompt": "stay up till 3 am talking about nothing"
+      },
+      {
+        "id": "wmlad-13",
+        "prompt": "borrow a hoodie and never give it back"
+      },
+      {
+        "id": "wmlad-14",
+        "prompt": "plan the perfect date and then panic about it"
+      },
+      {
+        "id": "wmlad-15",
+        "prompt": "say \"I like you\" first"
+      },
+      {
+        "id": "wmlad-16",
+        "prompt": "sweet-talk the canteen uncle for extra chutney"
+      },
+      {
+        "id": "wmlad-17",
+        "prompt": "read a message ten times before replying"
+      },
+      {
+        "id": "wmlad-18",
+        "prompt": "dedicate a song without saying it's a dedication"
+      },
+      {
+        "id": "wmlad-19",
+        "prompt": "hold hands first on a walk around campus"
+      },
+      {
+        "id": "wmlad-20",
+        "prompt": "write a crush's name in the back of a notebook"
+      },
+      {
+        "id": "wmlad-21",
+        "prompt": "keep every movie ticket from a date"
+      },
+      {
+        "id": "wmlad-22",
+        "prompt": "go on a long drive with no plan at all"
+      },
+      {
+        "id": "wmlad-23",
+        "prompt": "fall in love at a college fest"
+      },
+      {
+        "id": "wmlad-24",
+        "prompt": "get shy after sending a bold text"
+      }
+    ]
+  },
+  "neverHaveIEverAfterDark": {
+    "rounds": 6,
+    "statements": [
+      {
+        "id": "nhiad-01",
+        "prompt": "had a crush on someone in my own class"
+      },
+      {
+        "id": "nhiad-02",
+        "prompt": "rehearsed a text before sending it"
+      },
+      {
+        "id": "nhiad-03",
+        "prompt": "scrolled all the way back through a crush's profile"
+      },
+      {
+        "id": "nhiad-04",
+        "prompt": "pretended to understand a lecture to sit next to someone"
+      },
+      {
+        "id": "nhiad-05",
+        "prompt": "changed my route to bump into someone"
+      },
+      {
+        "id": "nhiad-06",
+        "prompt": "sent a message and deleted it in a panic"
+      },
+      {
+        "id": "nhiad-07",
+        "prompt": "had a crush on a senior"
+      },
+      {
+        "id": "nhiad-08",
+        "prompt": "said \"just friends\" and not meant it"
+      },
+      {
+        "id": "nhiad-09",
+        "prompt": "dressed up a little extra hoping someone would notice"
+      },
+      {
+        "id": "nhiad-10",
+        "prompt": "written a poem about someone"
+      },
+      {
+        "id": "nhiad-11",
+        "prompt": "waited a whole day for someone to text first"
+      },
+      {
+        "id": "nhiad-12",
+        "prompt": "blushed at a notification"
+      },
+      {
+        "id": "nhiad-13",
+        "prompt": "made a playlist for someone"
+      },
+      {
+        "id": "nhiad-14",
+        "prompt": "liked someone's old post by accident"
+      },
+      {
+        "id": "nhiad-15",
+        "prompt": "pretended to be busy so I wouldn't look too interested"
+      },
+      {
+        "id": "nhiad-16",
+        "prompt": "smiled at my phone in the middle of class"
+      },
+      {
+        "id": "nhiad-17",
+        "prompt": "saved a screenshot of a chat to read again later"
+      },
+      {
+        "id": "nhiad-18",
+        "prompt": "had a crush that lasted a whole semester"
+      },
+      {
+        "id": "nhiad-19",
+        "prompt": "asked a friend to find out if someone liked me"
+      },
+      {
+        "id": "nhiad-20",
+        "prompt": "gone to a fest just because someone else would be there"
+      },
+      {
+        "id": "nhiad-21",
+        "prompt": "imagined a first date in detail before it happened"
+      },
+      {
+        "id": "nhiad-22",
+        "prompt": "fallen for someone's voice first"
+      },
+      {
+        "id": "nhiad-23",
+        "prompt": "sent a flirty text to the wrong person"
+      },
+      {
+        "id": "nhiad-24",
+        "prompt": "stayed up all night talking to someone new"
+      },
+      {
+        "id": "nhiad-25",
+        "prompt": "kept a gift from a crush for years"
+      },
+      {
+        "id": "nhiad-26",
+        "prompt": "said \"I'm fine\" when I really missed someone"
+      },
+      {
+        "id": "nhiad-27",
+        "prompt": "made up an excuse to see someone again"
+      },
+      {
+        "id": "nhiad-28",
+        "prompt": "taken the long way back just to keep talking"
+      },
+      {
+        "id": "nhiad-29",
+        "prompt": "had a dream about someone and acted weird the next day"
+      },
+      {
+        "id": "nhiad-30",
+        "prompt": "fallen for a friend's friend"
+      }
+    ]
+  },
+  "truthOrDare": {
+    "truths": [
+      {
+        "id": "tod-t-01",
+        "prompt": "What was the first thing you noticed about me?"
+      },
+      {
+        "id": "tod-t-02",
+        "prompt": "What's a text of mine you read more than once?"
+      },
+      {
+        "id": "tod-t-03",
+        "prompt": "What's your idea of a perfect first date on campus?"
+      },
+      {
+        "id": "tod-t-04",
+        "prompt": "When did you first think we might get along?"
+      },
+      {
+        "id": "tod-t-05",
+        "prompt": "What's the most romantic thing anyone has done for you?"
+      },
+      {
+        "id": "tod-t-06",
+        "prompt": "What song makes you think of someone special?"
+      },
+      {
+        "id": "tod-t-07",
+        "prompt": "What's a small thing that makes you blush every time?"
+      },
+      {
+        "id": "tod-t-08",
+        "prompt": "What's the cheesiest line that has ever worked on you?"
+      },
+      {
+        "id": "tod-t-09",
+        "prompt": "What do you find most attractive in a person, apart from looks?"
+      },
+      {
+        "id": "tod-t-10",
+        "prompt": "What's something you're secretly good at?"
+      },
+      {
+        "id": "tod-t-11",
+        "prompt": "What's your biggest dating red flag?"
+      },
+      {
+        "id": "tod-t-12",
+        "prompt": "What's the green flag you notice first in a person?"
+      },
+      {
+        "id": "tod-t-13",
+        "prompt": "What was your first crush like, without saying who?"
+      },
+      {
+        "id": "tod-t-14",
+        "prompt": "What's one thing you'd want us to do together this semester?"
+      },
+      {
+        "id": "tod-t-15",
+        "prompt": "What's the bravest thing you've done for someone you liked?"
+      },
+      {
+        "id": "tod-t-16",
+        "prompt": "Do you believe in love at first sight?"
+      },
+      {
+        "id": "tod-t-17",
+        "prompt": "What's a nickname you secretly like being called?"
+      },
+      {
+        "id": "tod-t-18",
+        "prompt": "What's the last thing that made you smile at your phone?"
+      },
+      {
+        "id": "tod-t-19",
+        "prompt": "What kind of message makes your whole day?"
+      },
+      {
+        "id": "tod-t-20",
+        "prompt": "What would you plan for my birthday?"
+      },
+      {
+        "id": "tod-t-21",
+        "prompt": "What's your love language?"
+      },
+      {
+        "id": "tod-t-22",
+        "prompt": "What's one thing you find hard to say out loud?"
+      },
+      {
+        "id": "tod-t-23",
+        "prompt": "What's the most embarrassing thing you've done in front of a crush?"
+      },
+      {
+        "id": "tod-t-24",
+        "prompt": "Are you a good-morning-text person or a good-night-text person?"
+      },
+      {
+        "id": "tod-t-25",
+        "prompt": "What's a date idea you think is overrated?"
+      },
+      {
+        "id": "tod-t-26",
+        "prompt": "What made you like my profile?"
+      },
+      {
+        "id": "tod-t-27",
+        "prompt": "What would your friends say about me if they knew?"
+      },
+      {
+        "id": "tod-t-28",
+        "prompt": "What's a compliment you've never forgotten?"
+      },
+      {
+        "id": "tod-t-29",
+        "prompt": "What's something you want to know about me but haven't asked?"
+      },
+      {
+        "id": "tod-t-30",
+        "prompt": "What's a little habit of yours you think is charming?"
+      }
+    ],
+    "dares": [
+      {
+        "id": "tod-d-01",
+        "prompt": "Send a message using only emojis that describes your day."
+      },
+      {
+        "id": "tod-d-02",
+        "prompt": "Write a two-line poem about the person you're playing with and send it."
+      },
+      {
+        "id": "tod-d-03",
+        "prompt": "Describe your ideal first date in exactly three words, in the chat."
+      },
+      {
+        "id": "tod-d-04",
+        "prompt": "Add the last song you had on repeat to your Music Room queue."
+      },
+      {
+        "id": "tod-d-05",
+        "prompt": "Give the other person a nickname and use it for the rest of the game."
+      },
+      {
+        "id": "tod-d-06",
+        "prompt": "Write the message you'd send if you missed them right now, and send it."
+      },
+      {
+        "id": "tod-d-07",
+        "prompt": "Send a compliment that isn't about looks."
+      },
+      {
+        "id": "tod-d-08",
+        "prompt": "Tell them one thing you'd like to do together on campus."
+      },
+      {
+        "id": "tod-d-09",
+        "prompt": "Type your best pickup line and send it, no matter how cheesy."
+      },
+      {
+        "id": "tod-d-10",
+        "prompt": "Send three emojis that sum up how you feel about them."
+      },
+      {
+        "id": "tod-d-11",
+        "prompt": "Write a movie title about the two of you and send it."
+      },
+      {
+        "id": "tod-d-12",
+        "prompt": "Send a message the way a filmy hero would say it."
+      },
+      {
+        "id": "tod-d-13",
+        "prompt": "Pick a song for the two of you in the Music Room and say why."
+      },
+      {
+        "id": "tod-d-14",
+        "prompt": "Write a one-line review of this Duo and send it."
+      },
+      {
+        "id": "tod-d-15",
+        "prompt": "Describe them in exactly five words in the chat."
+      },
+      {
+        "id": "tod-d-16",
+        "prompt": "Send the most dramatic good-night message you can write."
+      },
+      {
+        "id": "tod-d-17",
+        "prompt": "Write a tiny letter as if it's the year 1995, and send it."
+      },
+      {
+        "id": "tod-d-18",
+        "prompt": "Send your most-used emoji, and explain why it's your favourite."
+      },
+      {
+        "id": "tod-d-19",
+        "prompt": "Write a haiku about the canteen and send it."
+      },
+      {
+        "id": "tod-d-20",
+        "prompt": "Send a message with no vowels and make them guess what it says."
+      },
+      {
+        "id": "tod-d-21",
+        "prompt": "Rate your own flirting skills out of ten, honestly, in the chat."
+      },
+      {
+        "id": "tod-d-22",
+        "prompt": "Tell them which film you'd want to watch together, and why."
+      },
+      {
+        "id": "tod-d-23",
+        "prompt": "Write the first line of a story about how you two met."
+      },
+      {
+        "id": "tod-d-24",
+        "prompt": "Plan a pretend date in three messages: where, what and when."
+      },
+      {
+        "id": "tod-d-25",
+        "prompt": "Send a good-morning message in the style of a forwarded family text."
+      },
+      {
+        "id": "tod-d-26",
+        "prompt": "Name the song that should play when they walk in, and send it."
+      },
+      {
+        "id": "tod-d-27",
+        "prompt": "Write them a two-line shayari and send it."
+      },
+      {
+        "id": "tod-d-28",
+        "prompt": "Send a message that only says something you like about them."
+      },
+      {
+        "id": "tod-d-29",
+        "prompt": "Write a two-line anthem for this Duo and send it."
+      },
+      {
+        "id": "tod-d-30",
+        "prompt": "Tell them the moment in this chat that made you smile the most."
+      }
+    ]
   }
 }

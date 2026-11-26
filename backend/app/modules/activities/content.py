@@ -88,9 +88,24 @@ class PetalsWord:
 
 
 @dataclass(frozen=True, slots=True)
+class PromptCard:
+    """An After dark card: its id and its words (shown only inside a run view)."""
+
+    id: str
+    prompt: str
+
+
+@dataclass(frozen=True, slots=True)
 class PrivateContent:
     petals_words: tuple[PetalsWord, ...]
     sketch_words: tuple[str, ...]
+    # After dark (spec, Content): two packs and the Truth or Dare deck.
+    likely_after_dark: tuple[PromptCard, ...] = ()
+    likely_after_dark_rounds: int = 0
+    never_after_dark: tuple[PromptCard, ...] = ()
+    never_after_dark_rounds: int = 0
+    truths: tuple[PromptCard, ...] = ()
+    dares: tuple[PromptCard, ...] = ()
 
 
 _GUESS_ME_FIELDS: Final[dict[str, SelectionCategory | None]] = {
@@ -235,7 +250,64 @@ def load_private(path: Path = PRIVATE_PACKAGE) -> PrivateContent:
         seen_sketch.add(key)
         sketch_words.append(word)
 
-    return PrivateContent(tuple(petals_words), tuple(sketch_words))
+    likely = _prompt_cards(raw, path, "whoMoreLikelyAfterDark", "questions", r"wmlad-\d{2}")
+    never = _prompt_cards(raw, path, "neverHaveIEverAfterDark", "statements", r"nhiad-\d{2}")
+    truths = _prompt_cards(raw, path, "truthOrDare", "truths", r"tod-t-\d{2}")
+    dares = _prompt_cards(raw, path, "truthOrDare", "dares", r"tod-d-\d{2}")
+    return PrivateContent(
+        tuple(petals_words),
+        tuple(sketch_words),
+        likely_after_dark=likely,
+        likely_after_dark_rounds=_rounds(raw, path, "whoMoreLikelyAfterDark", len(likely)),
+        never_after_dark=never,
+        never_after_dark_rounds=_rounds(raw, path, "neverHaveIEverAfterDark", len(never)),
+        truths=truths,
+        dares=dares,
+    )
+
+
+# An After dark card's words: long enough to be a card, short enough for a phone.
+PROMPT_MIN: Final = 8
+PROMPT_MAX: Final = 140
+
+
+def _prompt_cards(
+    raw: dict[str, Any], path: Path, game: str, key: str, id_pattern: str
+) -> tuple[PromptCard, ...]:
+    """One After dark list, checked. An error names where the problem is and never a
+    card's words, so a bad file can't put them in a log."""
+    rows = raw.get(game, {}).get(key) if isinstance(raw.get(game), dict) else None
+    where = f"{path.name}: {game}.{key}"
+    if not isinstance(rows, list) or not rows:
+        raise ValueError(f"{where}: invalid list")
+    cards: list[PromptCard] = []
+    seen_ids: set[str] = set()
+    seen_prompts: set[str] = set()
+    for index, row in enumerate(rows):
+        card_id = row.get("id") if isinstance(row, dict) else None
+        prompt = row.get("prompt") if isinstance(row, dict) else None
+        if not isinstance(card_id, str) or re.fullmatch(id_pattern, card_id) is None:
+            raise ValueError(f"{where}[{index}]: invalid id")
+        if (
+            not isinstance(prompt, str)
+            or not PROMPT_MIN <= len(prompt) <= PROMPT_MAX
+            or prompt != prompt.strip()
+            or any(ord(c) < 32 for c in prompt)
+        ):
+            raise ValueError(f"{where}[{index}]: invalid prompt")
+        if card_id in seen_ids or prompt.casefold() in seen_prompts:
+            raise ValueError(f"{where}[{index}]: duplicate card")
+        seen_ids.add(card_id)
+        seen_prompts.add(prompt.casefold())
+        cards.append(PromptCard(id=card_id, prompt=prompt))
+    return tuple(cards)
+
+
+def _rounds(raw: dict[str, Any], path: Path, game: str, available: int) -> int:
+    rounds = raw[game].get("rounds")
+    if not isinstance(rounds, int) or not 1 <= rounds <= available:
+        raise ValueError(f"{path.name}: {game}.rounds: more rounds than cards")
+    return rounds
 
 
 PRIVATE: Final = load_private()
