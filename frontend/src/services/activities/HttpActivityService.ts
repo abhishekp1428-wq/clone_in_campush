@@ -31,9 +31,9 @@ export type RunDto =
   | Schemas["DropFourRunOut"]
   | Schemas["PetalsRunOut"]
   | Schemas["SketchRunOut"]
-  // Read once their screens are in (W4-09, W4-11); until then they're kinds this build skips.
   | Schemas["TruthOrDareRunOut"]
-  | Schemas["RaceRunOut"];
+  | Schemas["RaceRunOut"]
+  | Schemas["SwimRunOut"];
 
 const choice = (value: number): Choice => (value === 1 ? 1 : 0);
 const time = (value: string | null | undefined): number | null =>
@@ -308,6 +308,44 @@ export function runOf(dto: RunDto): DuoActivityRun | null {
         guesses: dto.guesses,
         turn: dto.turn,
         guessed: dto.guessed,
+      };
+    case "truth_or_dare":
+      return {
+        ...base,
+        kind: "truth_or_dare",
+        turns: dto.turns.map((turn) => ({
+          number: turn.number,
+          by: turn.by,
+          choice: turn.choice,
+          card: turn.card,
+          outcome: turn.outcome ?? null,
+          text: turn.text ?? null,
+        })),
+        turn: dto.turn ?? null,
+        turnNumber: dto.turnNumber,
+      };
+    case "egg_race":
+      return {
+        ...base,
+        kind: "egg_race",
+        cols: dto.cols,
+        rows: dto.rows,
+        walls: dto.walls,
+        start: [dto.start[0] ?? 0, dto.start[1] ?? 0],
+        egg: [dto.egg[0] ?? 0, dto.egg[1] ?? 0],
+        mine: dto.mine ? { moves: dto.mine.moves, timeMs: dto.mine.timeMs } : null,
+        theirs: dto.theirs ? { moves: dto.theirs.moves, timeMs: dto.theirs.timeMs } : null,
+        partnerFinished: dto.partnerFinished,
+        winner: dto.winner ?? null,
+      };
+    case "swim_team":
+      return {
+        ...base,
+        kind: "swim_team",
+        role: dto.role,
+        seed: dto.seed,
+        submitted: dto.submitted,
+        distance: dto.distance ?? null,
       };
     default:
       return unknownKind(kind);

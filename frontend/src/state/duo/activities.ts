@@ -106,6 +106,24 @@ export function momentText(duo: Duo, run: DuoActivityRun, partnerName: string): 
       return petalsMoment(run, partnerName);
     case "rough_sketch":
       return sketchMoment(run, partnerName);
+    // After dark's moments never quote a card or an answer: only that you played.
+    case "truth_or_dare":
+      return { title: "You played Truth or Dare together.", detail: "Six turns" };
+    case "egg_race":
+      return {
+        title:
+          run.winner === "me"
+            ? "You found the egg first."
+            : run.winner === "them"
+              ? `${partnerName} found the egg first.`
+              : "You found the egg in the same time.",
+        detail: "Egg Race",
+      };
+    case "swim_team":
+      return {
+        title: `You swam ${Math.floor((run.distance ?? 0) / 1000)} m together.`,
+        detail: "Swim Team",
+      };
   }
 }
 
@@ -153,6 +171,11 @@ export function starterFor(run: DuoActivityRun, partnerName: string): Conversati
     case "drop_four":
     case "petals":
     case "rough_sketch":
+      return null;
+    // An After dark game is never put into the chat as a suggestion.
+    case "truth_or_dare":
+    case "egg_race":
+    case "swim_team":
       return null;
   }
 }

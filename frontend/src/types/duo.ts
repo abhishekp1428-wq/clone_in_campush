@@ -495,6 +495,56 @@ export interface RoughSketchRun extends RunBase {
   guessed: boolean | null;
 }
 
+/** One turn of Truth or Dare, from its pick on (the card is shown to both). */
+export interface TodTurn {
+  number: number;
+  by: Participant;
+  choice: "truth" | "dare";
+  card: string;
+  outcome: "answered" | "done" | "skipped" | null;
+  /** A truth's answer, shown to the other once sent. */
+  text: string | null;
+}
+
+export interface TruthOrDareRun extends RunBase {
+  kind: "truth_or_dare";
+  turns: TodTurn[];
+  /** Whose turn it is; null once all six are in. */
+  turn: Participant | null;
+  turnNumber: number;
+}
+
+export interface RaceResult {
+  moves: string;
+  timeMs: number;
+}
+
+export interface EggRaceRun extends RunBase {
+  kind: "egg_race";
+  cols: number;
+  rows: number;
+  /** One hex digit of walls a cell, row by row (1 up, 2 right, 4 down, 8 left). */
+  walls: string;
+  start: readonly [number, number];
+  egg: readonly [number, number];
+  mine: RaceResult | null;
+  /** Only once both of you have finished. */
+  theirs: RaceResult | null;
+  partnerFinished: boolean;
+  winner: Participant | "draw" | null;
+}
+
+export interface SwimTeamRun extends RunBase {
+  kind: "swim_team";
+  /** The side the viewer steers: the starter steers left. */
+  role: "left" | "right";
+  /** Where the lanes come from (the server's). */
+  seed: number;
+  submitted: boolean;
+  /** How far the two of you swam (mm), once it's complete. */
+  distance: number | null;
+}
+
 export type DuoActivityRun =
   | ThisOrThatRun
   | WouldYouRatherRun
@@ -515,7 +565,10 @@ export type DuoActivityRun =
   | DotsAndBoxesRun
   | DropFourRun
   | PetalsRun
-  | RoughSketchRun;
+  | RoughSketchRun
+  | TruthOrDareRun
+  | EggRaceRun
+  | SwimTeamRun;
 
 /** An answer, as the app sends it: what it is depends on the activity. */
 export type ActivityAnswer =
@@ -526,6 +579,10 @@ export type ActivityAnswer =
   | ({ type: "hangout" } & HangoutPicks)
   | { type: "bingo"; marks: string[] }
   | { type: "track"; trackId: string }
+  | { type: "tod_pick"; choice: "truth" | "dare" }
+  | { type: "tod_reply"; outcome: "answered" | "done" | "skipped"; text?: string }
+  | { type: "race"; moves: string; timeMs: number }
+  | { type: "swim_result"; distance: number; ticks: number; dropped: boolean }
   | { type: "movie"; movieId: string }
   | { type: "point"; at: Participant }
   | { type: "have"; have: boolean }
