@@ -61,6 +61,9 @@ def _line(kind: ActivityKind, mine: int, theirs: int) -> str:
     """The score as a short neutral line, the viewer's first."""
     if kind is ActivityKind.STONE_PAPER_SCISSORS:
         return f"{mine}\u2013{theirs}"
+    if kind is ActivityKind.EGG_RACE:
+        # Times in milliseconds, said in seconds: "38.0 s to 41.3 s".
+        return f"{mine / 1000:.1f} s to {theirs / 1000:.1f} s"
     return f"{mine} to {theirs}"
 
 

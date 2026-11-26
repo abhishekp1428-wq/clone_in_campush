@@ -13,6 +13,7 @@ from app.modules.activities.rules import (
     drop_four,
     npat,
     petals,
+    race,
     sketch,
     sps,
     truth,
@@ -47,6 +48,8 @@ def complete(run: ActivityRun, members: Sequence[uuid.UUID], answers: Answers) -
         return cricket.finished(run, answers)
     if run.kind is ActivityKind.TRUTH_OR_DARE:
         return truth.finished(run, answers)
+    if run.kind is ActivityKind.EGG_RACE:
+        return race.finished(run, answers)
     if run.kind is ActivityKind.TIC_TAC_TOE:
         return ttt.finished(run, answers)
     if run.kind is ActivityKind.DOTS_AND_BOXES:
@@ -98,6 +101,8 @@ def status_of(
         return "inProgress" if cricket.batting(run, answers) == viewer else "waitingForPartner"
     if run.kind is ActivityKind.TRUTH_OR_DARE:
         return "inProgress" if truth.mover(run, answers) == viewer else "waitingForPartner"
+    if run.kind is ActivityKind.EGG_RACE:
+        return "waitingForPartner" if answered(answers, viewer, race.ROUND) else "inProgress"
     if run.kind is ActivityKind.TIC_TAC_TOE:
         return "inProgress" if ttt.mover(run, answers) == viewer else "waitingForPartner"
     if run.kind is ActivityKind.DOTS_AND_BOXES:

@@ -15,6 +15,7 @@ from app.modules.activities.rules import (
     drop_four,
     npat,
     petals,
+    race,
     sketch,
     sps,
     truth,
@@ -35,6 +36,8 @@ def outcome_of(
         return cricket.outcome(run, answers)
     if run.kind is ActivityKind.TRUTH_OR_DARE:
         return truth.outcome(run, answers)
+    if run.kind is ActivityKind.EGG_RACE:
+        return race.outcome(run, answers)
     if run.kind is ActivityKind.TIC_TAC_TOE:
         return ttt.outcome(run, answers)
     if run.kind is ActivityKind.DOTS_AND_BOXES:

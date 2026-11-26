@@ -193,6 +193,7 @@
                 "names": "#/components/schemas/NameAnswer",
                 "open": "#/components/schemas/OpenAnswer",
                 "point": "#/components/schemas/PointAnswer",
+                "race": "#/components/schemas/RaceAnswer",
                 "sketch": "#/components/schemas/SketchAnswer",
                 "statements": "#/components/schemas/StatementsAnswer",
                 "text": "#/components/schemas/TextAnswer",
@@ -268,6 +269,9 @@
               },
               {
                 "$ref": "#/components/schemas/TodReplyAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/RaceAnswer"
               }
             ],
             "title": "Answer"
@@ -7501,6 +7505,231 @@
         "title": "QueueItemOut",
         "type": "object"
       },
+      "RaceAnswer": {
+        "additionalProperties": false,
+        "description": "Egg Race: the moves from the start to the egg (U, D, L, R), and the time from\nthe first move to the egg, in milliseconds.",
+        "properties": {
+          "moves": {
+            "pattern": "^[UDLR]{1,768}$",
+            "title": "Moves",
+            "type": "string"
+          },
+          "timeMs": {
+            "maximum": 3600000.0,
+            "minimum": 0.0,
+            "title": "Timems",
+            "type": "integer"
+          },
+          "type": {
+            "const": "race",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "moves",
+          "timeMs"
+        ],
+        "title": "RaceAnswer",
+        "type": "object"
+      },
+      "RaceResultOut": {
+        "additionalProperties": false,
+        "properties": {
+          "moves": {
+            "title": "Moves",
+            "type": "string"
+          },
+          "timeMs": {
+            "title": "Timems",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "moves",
+          "timeMs"
+        ],
+        "title": "RaceResultOut",
+        "type": "object"
+      },
+      "RaceRunOut": {
+        "additionalProperties": false,
+        "description": "Egg Race: the maze (one hex digit of walls a cell: 1 up, 2 right, 4 down, 8 left),\nthe viewer's own result, and the other's only once both have finished.",
+        "properties": {
+          "cols": {
+            "title": "Cols",
+            "type": "integer"
+          },
+          "completedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          },
+          "egg": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Egg",
+            "type": "array"
+          },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "egg_race",
+            "title": "Kind",
+            "type": "string"
+          },
+          "mine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RaceResultOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "moment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MomentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerFinished": {
+            "title": "Partnerfinished",
+            "type": "boolean"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          },
+          "start": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Start",
+            "type": "array"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "title": "Startedat",
+            "type": "string"
+          },
+          "startedBy": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "Startedby",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "inProgress",
+              "waitingForPartner",
+              "readyToReveal",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "theirs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RaceResultOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "walls": {
+            "title": "Walls",
+            "type": "string"
+          },
+          "winner": {
+            "anyOf": [
+              {
+                "enum": [
+                  "me",
+                  "them",
+                  "draw"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Winner"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "startedBy",
+          "startedAt",
+          "updatedAt",
+          "completedAt",
+          "ended",
+          "version",
+          "moment",
+          "kind",
+          "cols",
+          "rows",
+          "walls",
+          "start",
+          "egg",
+          "mine",
+          "theirs",
+          "partnerFinished",
+          "winner"
+        ],
+        "title": "RaceRunOut",
+        "type": "object"
+      },
       "ReactionOut": {
         "additionalProperties": false,
         "properties": {
@@ -7847,6 +8076,7 @@
                   "campus_memory": "#/components/schemas/WrittenRunOut",
                   "dots_and_boxes": "#/components/schemas/DotsRunOut",
                   "drop_four": "#/components/schemas/DropFourRunOut",
+                  "egg_race": "#/components/schemas/RaceRunOut",
                   "first_hangout": "#/components/schemas/HangoutRunOut",
                   "guess_me": "#/components/schemas/GuessMeRunOut",
                   "movie_pick": "#/components/schemas/MoviePickRunOut",
@@ -7925,6 +8155,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/TruthOrDareRunOut"
+                },
+                {
+                  "$ref": "#/components/schemas/RaceRunOut"
                 }
               ]
             },
@@ -17057,6 +17290,7 @@
                       "campus_memory": "#/components/schemas/WrittenRunOut",
                       "dots_and_boxes": "#/components/schemas/DotsRunOut",
                       "drop_four": "#/components/schemas/DropFourRunOut",
+                      "egg_race": "#/components/schemas/RaceRunOut",
                       "first_hangout": "#/components/schemas/HangoutRunOut",
                       "guess_me": "#/components/schemas/GuessMeRunOut",
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
@@ -17135,6 +17369,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/TruthOrDareRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RaceRunOut"
                     }
                   ],
                   "title": "Response Post Run V1 Duos  Duo Id  Activity Runs Post"
@@ -17286,6 +17523,7 @@
                       "campus_memory": "#/components/schemas/WrittenRunOut",
                       "dots_and_boxes": "#/components/schemas/DotsRunOut",
                       "drop_four": "#/components/schemas/DropFourRunOut",
+                      "egg_race": "#/components/schemas/RaceRunOut",
                       "first_hangout": "#/components/schemas/HangoutRunOut",
                       "guess_me": "#/components/schemas/GuessMeRunOut",
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
@@ -17364,6 +17602,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/TruthOrDareRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RaceRunOut"
                     }
                   ],
                   "title": "Response Get Run V1 Duos  Duo Id  Activity Runs  Run Id  Get"
@@ -17528,6 +17769,7 @@
                       "campus_memory": "#/components/schemas/WrittenRunOut",
                       "dots_and_boxes": "#/components/schemas/DotsRunOut",
                       "drop_four": "#/components/schemas/DropFourRunOut",
+                      "egg_race": "#/components/schemas/RaceRunOut",
                       "first_hangout": "#/components/schemas/HangoutRunOut",
                       "guess_me": "#/components/schemas/GuessMeRunOut",
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
@@ -17606,6 +17848,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/TruthOrDareRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RaceRunOut"
                     }
                   ],
                   "title": "Response Post Answer V1 Duos  Duo Id  Activity Runs  Run Id  Answers Post"
@@ -17778,6 +18023,7 @@
                       "campus_memory": "#/components/schemas/WrittenRunOut",
                       "dots_and_boxes": "#/components/schemas/DotsRunOut",
                       "drop_four": "#/components/schemas/DropFourRunOut",
+                      "egg_race": "#/components/schemas/RaceRunOut",
                       "first_hangout": "#/components/schemas/HangoutRunOut",
                       "guess_me": "#/components/schemas/GuessMeRunOut",
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
@@ -17856,6 +18102,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/TruthOrDareRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RaceRunOut"
                     }
                   ],
                   "title": "Response Post Choose V1 Duos  Duo Id  Activity Runs  Run Id  Choose Post"
@@ -18007,6 +18256,7 @@
                       "campus_memory": "#/components/schemas/WrittenRunOut",
                       "dots_and_boxes": "#/components/schemas/DotsRunOut",
                       "drop_four": "#/components/schemas/DropFourRunOut",
+                      "egg_race": "#/components/schemas/RaceRunOut",
                       "first_hangout": "#/components/schemas/HangoutRunOut",
                       "guess_me": "#/components/schemas/GuessMeRunOut",
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
@@ -18085,6 +18335,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/TruthOrDareRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RaceRunOut"
                     }
                   ],
                   "title": "Response Post End V1 Duos  Duo Id  Activity Runs  Run Id  End Post"
@@ -18236,6 +18489,7 @@
                       "campus_memory": "#/components/schemas/WrittenRunOut",
                       "dots_and_boxes": "#/components/schemas/DotsRunOut",
                       "drop_four": "#/components/schemas/DropFourRunOut",
+                      "egg_race": "#/components/schemas/RaceRunOut",
                       "first_hangout": "#/components/schemas/HangoutRunOut",
                       "guess_me": "#/components/schemas/GuessMeRunOut",
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
@@ -18314,6 +18568,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/TruthOrDareRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RaceRunOut"
                     }
                   ],
                   "title": "Response Post Reveal V1 Duos  Duo Id  Activity Runs  Run Id  Reveal Post"
@@ -18486,6 +18743,7 @@
                       "campus_memory": "#/components/schemas/WrittenRunOut",
                       "dots_and_boxes": "#/components/schemas/DotsRunOut",
                       "drop_four": "#/components/schemas/DropFourRunOut",
+                      "egg_race": "#/components/schemas/RaceRunOut",
                       "first_hangout": "#/components/schemas/HangoutRunOut",
                       "guess_me": "#/components/schemas/GuessMeRunOut",
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
@@ -18564,6 +18822,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/TruthOrDareRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RaceRunOut"
                     }
                   ],
                   "title": "Response Post Round V1 Duos  Duo Id  Activity Runs  Run Id  Rounds Post"
@@ -18726,6 +18987,7 @@
                       "campus_memory": "#/components/schemas/WrittenRunOut",
                       "dots_and_boxes": "#/components/schemas/DotsRunOut",
                       "drop_four": "#/components/schemas/DropFourRunOut",
+                      "egg_race": "#/components/schemas/RaceRunOut",
                       "first_hangout": "#/components/schemas/HangoutRunOut",
                       "guess_me": "#/components/schemas/GuessMeRunOut",
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
@@ -18804,6 +19066,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/TruthOrDareRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RaceRunOut"
                     }
                   ],
                   "title": "Response Post Save Plan V1 Duos  Duo Id  Activity Runs  Run Id  Save Plan Post"

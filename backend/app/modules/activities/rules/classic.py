@@ -20,6 +20,7 @@ from app.modules.activities.rules import (
     drop_four,
     npat,
     petals,
+    race,
     sketch,
     sps,
     truth,
@@ -142,6 +143,8 @@ def clean_answer(
     kind = run.kind
     if kind is ActivityKind.TRUTH_OR_DARE:
         return truth.clean(run, viewer, round_key, answer, answers)
+    if kind is ActivityKind.EGG_RACE:
+        return race.clean(run, viewer, round_key, answer, answers)
     if kind is ActivityKind.TIC_TAC_TOE:
         return ttt.clean(run, viewer, round_key, answer, answers, now=now)
     if kind is ActivityKind.DOTS_AND_BOXES:

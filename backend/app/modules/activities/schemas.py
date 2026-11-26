@@ -180,6 +180,15 @@ class WordGuessAnswer(ApiModel):
     text: str = Field(max_length=40)
 
 
+class RaceAnswer(ApiModel):
+    """Egg Race: the moves from the start to the egg (U, D, L, R), and the time from
+    the first move to the egg, in milliseconds."""
+
+    type: Literal["race"]
+    moves: str = Field(pattern=r"^[UDLR]{1,768}$")
+    time_ms: int = Field(ge=0, le=3_600_000)
+
+
 class TodPickAnswer(ApiModel):
     """Truth or Dare: the turn's choice. The server draws the card."""
 
@@ -217,7 +226,8 @@ Answer = Annotated[
     | SketchAnswer
     | WordGuessAnswer
     | TodPickAnswer
-    | TodReplyAnswer,
+    | TodReplyAnswer
+    | RaceAnswer,
     Field(discriminator="type"),
 ]
 
@@ -648,6 +658,27 @@ class TruthOrDareRunOut(RunBase):
     turn_number: int
 
 
+class RaceResultOut(ApiModel):
+    moves: str
+    time_ms: int
+
+
+class RaceRunOut(RunBase):
+    """Egg Race: the maze (one hex digit of walls a cell: 1 up, 2 right, 4 down, 8 left),
+    the viewer's own result, and the other's only once both have finished."""
+
+    kind: Literal["egg_race"]
+    cols: int
+    rows: int
+    walls: str
+    start: tuple[int, int]
+    egg: tuple[int, int]
+    mine: RaceResultOut | None
+    theirs: RaceResultOut | None
+    partner_finished: bool
+    winner: Literal["me", "them", "draw"] | None
+
+
 class SketchRunOut(RunBase):
     """Rough Sketch. The drawer always sees the word; the guesser sees it on completion.
     Strokes are only in single-run responses, not listed runs or realtime events."""
@@ -681,7 +712,8 @@ RunOut = Annotated[
     | DropFourRunOut
     | PetalsRunOut
     | SketchRunOut
-    | TruthOrDareRunOut,
+    | TruthOrDareRunOut
+    | RaceRunOut,
     Field(discriminator="kind"),
 ]
 

@@ -14,6 +14,7 @@ from app.modules.activities.rules import (
     drop_four,
     npat,
     petals,
+    race,
     sketch,
     sps,
     truth,
@@ -351,6 +352,8 @@ def view(
         return ttt.view(run, viewer, partner, answers, base)
     if run.kind is ActivityKind.TRUTH_OR_DARE:
         return truth.view(run, viewer, partner, answers, base)
+    if run.kind is ActivityKind.EGG_RACE:
+        return race.view(run, viewer, partner, answers, base)
     if run.kind is ActivityKind.DOTS_AND_BOXES:
         return dots.view(run, viewer, partner, answers, base)
     if run.kind is ActivityKind.DROP_FOUR:

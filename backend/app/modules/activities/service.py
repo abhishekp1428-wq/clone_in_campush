@@ -44,6 +44,7 @@ from app.modules.activities.rules import (
     dots,
     drop_four,
     petals,
+    race,
     sketch,
     truth,
     ttt,
@@ -313,6 +314,9 @@ async def _new_content(
         return {"questions": order[: CONTENT.choice_rounds[kind]]}
     if kind in after_dark_packs.PACKS:
         return after_dark_packs.pack_content(match, kind, earlier)
+    if kind is ActivityKind.EGG_RACE:
+        # A fresh maze every run, from the server's randomness (stored, never re-rolled).
+        return race.new_content(match, secrets.randbits(32))
     if kind is ActivityKind.TRUTH_OR_DARE:
         # Every earlier run (ended ones too): a card shown is a card used.
         played = await _earlier_of_kind(db, match, kind)
