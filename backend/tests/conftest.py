@@ -42,7 +42,9 @@ TEST_LIVENESS_ROLE_ARN = "arn:aws:iam::123456789012:role/campus-crush-liveness-c
 TEST_FIELD_KEYS = "t1:test-only-field-encryption-key-0123456789abcdef"
 # The docker compose object store (RustFS); tests use their own bucket.
 TEST_S3_ENDPOINT = os.environ.get("TEST_S3_ENDPOINT", "http://127.0.0.1:9000")
-TEST_MEDIA_BUCKET = "campus-crush-media-test"
+# Overridable, like the database and Redis above, so a second worktree's suite can
+# run beside this one without emptying its bucket.
+TEST_MEDIA_BUCKET = os.environ.get("TEST_MEDIA_BUCKET", "campus-crush-media-test")
 TEST_S3_ACCESS_KEY = "campus-crush-local"
 TEST_S3_SECRET_KEY = "campus-crush-local-only"
 
