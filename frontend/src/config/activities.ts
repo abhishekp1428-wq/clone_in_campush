@@ -229,7 +229,7 @@ export const ACTIVITIES: Readonly<Record<ActivityKind, ActivityInfo>> = {
     length: "3 min",
     group: "play",
     plays: "turns",
-    available: false,
+    available: true,
     rules: [
       "You pick a word for {name}, one of three on offer.",
       "{name} guesses a letter at a time. Each wrong letter pulls a **petal**.",
