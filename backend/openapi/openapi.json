@@ -139,6 +139,41 @@
         "title": "AdminRole",
         "type": "string"
       },
+      "AfterDarkIn": {
+        "additionalProperties": false,
+        "description": "The student's own After dark switch.",
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "AfterDarkIn",
+        "type": "object"
+      },
+      "AfterDarkOut": {
+        "additionalProperties": false,
+        "description": "Both switches as the viewer sees them: theirs is the quiet hint (decision 8).",
+        "properties": {
+          "mine": {
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "theirs": {
+            "title": "Theirs",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mine",
+          "theirs"
+        ],
+        "title": "AfterDarkOut",
+        "type": "object"
+      },
       "AnswerIn": {
         "additionalProperties": false,
         "description": "One sealed answer (AC2). ``clientCommandId`` names it: sending it again\nreturns the run as it is, without answering twice. ``roundKey`` says which\npart of the run it answers (a question id, ``answer``, ``statements``\u2026).",
@@ -2658,6 +2693,9 @@
           "activity": {
             "$ref": "#/components/schemas/ActivitySummary"
           },
+          "afterDark": {
+            "$ref": "#/components/schemas/AfterDarkOut"
+          },
           "conversation": {
             "$ref": "#/components/schemas/ConversationSummary"
           },
@@ -2713,7 +2751,8 @@
           "conversation",
           "activity",
           "games",
-          "savedPlanRunId"
+          "savedPlanRunId",
+          "afterDark"
         ],
         "title": "DuoSnapshot",
         "type": "object"
@@ -4109,7 +4148,7 @@
       },
       "LikelyRunOut": {
         "additionalProperties": false,
-        "description": "Who's More Likely: each points at one of the two; a round reveals when both have.",
+        "description": "Who's More Likely (and its After Dark pack): each points at one of the two; a\nround reveals when both have. ``prompts`` words the run's own cards for the After\nDark pack (the app has no copy of that deck); it's empty for the public pack.",
         "properties": {
           "completedAt": {
             "anyOf": [
@@ -4133,7 +4172,10 @@
             "type": "string"
           },
           "kind": {
-            "const": "who_more_likely",
+            "enum": [
+              "who_more_likely",
+              "who_more_likely_after_dark"
+            ],
             "title": "Kind",
             "type": "string"
           },
@@ -4152,6 +4194,13 @@
               "type": "string"
             },
             "title": "Partneranswered",
+            "type": "array"
+          },
+          "prompts": {
+            "items": {
+              "$ref": "#/components/schemas/app__modules__activities__schemas__PromptOut"
+            },
+            "title": "Prompts",
             "type": "array"
           },
           "questionIds": {
@@ -4220,6 +4269,7 @@
           "moment",
           "kind",
           "questionIds",
+          "prompts",
           "rounds",
           "sealed",
           "partnerAnswered"
@@ -5642,7 +5692,7 @@
       },
       "NeverRunOut": {
         "additionalProperties": false,
-        "description": "Never Have I Ever: each says whether they have; a round reveals when both have.",
+        "description": "Never Have I Ever (and its After Dark pack): each says whether they have; a\nround reveals when both have. ``prompts`` as for Who's More Likely.",
         "properties": {
           "completedAt": {
             "anyOf": [
@@ -5666,7 +5716,10 @@
             "type": "string"
           },
           "kind": {
-            "const": "never_have_i_ever",
+            "enum": [
+              "never_have_i_ever",
+              "never_have_i_ever_after_dark"
+            ],
             "title": "Kind",
             "type": "string"
           },
@@ -5685,6 +5738,13 @@
               "type": "string"
             },
             "title": "Partneranswered",
+            "type": "array"
+          },
+          "prompts": {
+            "items": {
+              "$ref": "#/components/schemas/app__modules__activities__schemas__PromptOut"
+            },
+            "title": "Prompts",
             "type": "array"
           },
           "questionIds": {
@@ -5753,6 +5813,7 @@
           "moment",
           "kind",
           "questionIds",
+          "prompts",
           "rounds",
           "sealed",
           "partnerAnswered"
@@ -6075,7 +6136,7 @@
           },
           "prompts": {
             "items": {
-              "$ref": "#/components/schemas/PromptOut"
+              "$ref": "#/components/schemas/app__modules__profiles__schemas__PromptOut"
             },
             "title": "Prompts",
             "type": "array"
@@ -7248,30 +7309,6 @@
         "title": "PromptIn",
         "type": "object"
       },
-      "PromptOut": {
-        "additionalProperties": false,
-        "properties": {
-          "answer": {
-            "title": "Answer",
-            "type": "string"
-          },
-          "isCustom": {
-            "title": "Iscustom",
-            "type": "boolean"
-          },
-          "question": {
-            "title": "Question",
-            "type": "string"
-          }
-        },
-        "required": [
-          "question",
-          "answer",
-          "isCustom"
-        ],
-        "title": "PromptOut",
-        "type": "object"
-      },
       "PublicProfileResponse": {
         "additionalProperties": false,
         "properties": {
@@ -7352,7 +7389,7 @@
           },
           "prompts": {
             "items": {
-              "$ref": "#/components/schemas/PromptOut"
+              "$ref": "#/components/schemas/app__modules__profiles__schemas__PromptOut"
             },
             "title": "Prompts",
             "type": "array"
@@ -7807,6 +7844,7 @@
                   "movie_pick": "#/components/schemas/MoviePickRunOut",
                   "name_place_animal_thing": "#/components/schemas/NameRunOut",
                   "never_have_i_ever": "#/components/schemas/NeverRunOut",
+                  "never_have_i_ever_after_dark": "#/components/schemas/NeverRunOut",
                   "our_questions": "#/components/schemas/WrittenRunOut",
                   "petals": "#/components/schemas/PetalsRunOut",
                   "rough_sketch": "#/components/schemas/SketchRunOut",
@@ -7816,6 +7854,7 @@
                   "tic_tac_toe": "#/components/schemas/TttRunOut",
                   "two_truths": "#/components/schemas/TwoTruthsRunOut",
                   "who_more_likely": "#/components/schemas/LikelyRunOut",
+                  "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
                   "would_you_rather": "#/components/schemas/ChoiceRunOut"
                 },
                 "propertyName": "kind"
@@ -10181,6 +10220,50 @@
           "partnerAnswered"
         ],
         "title": "WrittenRunOut",
+        "type": "object"
+      },
+      "app__modules__activities__schemas__PromptOut": {
+        "additionalProperties": false,
+        "description": "An After Dark card's words, for a pack whose deck the app doesn't have.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "prompt"
+        ],
+        "title": "PromptOut",
+        "type": "object"
+      },
+      "app__modules__profiles__schemas__PromptOut": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "isCustom": {
+            "title": "Iscustom",
+            "type": "boolean"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "answer",
+          "isCustom"
+        ],
+        "title": "PromptOut",
         "type": "object"
       }
     }
@@ -16720,6 +16803,7 @@
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
                       "name_place_animal_thing": "#/components/schemas/NameRunOut",
                       "never_have_i_ever": "#/components/schemas/NeverRunOut",
+                      "never_have_i_ever_after_dark": "#/components/schemas/NeverRunOut",
                       "our_questions": "#/components/schemas/WrittenRunOut",
                       "petals": "#/components/schemas/PetalsRunOut",
                       "rough_sketch": "#/components/schemas/SketchRunOut",
@@ -16729,6 +16813,7 @@
                       "tic_tac_toe": "#/components/schemas/TttRunOut",
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
+                      "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
                       "would_you_rather": "#/components/schemas/ChoiceRunOut"
                     },
                     "propertyName": "kind"
@@ -16943,6 +17028,7 @@
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
                       "name_place_animal_thing": "#/components/schemas/NameRunOut",
                       "never_have_i_ever": "#/components/schemas/NeverRunOut",
+                      "never_have_i_ever_after_dark": "#/components/schemas/NeverRunOut",
                       "our_questions": "#/components/schemas/WrittenRunOut",
                       "petals": "#/components/schemas/PetalsRunOut",
                       "rough_sketch": "#/components/schemas/SketchRunOut",
@@ -16952,6 +17038,7 @@
                       "tic_tac_toe": "#/components/schemas/TttRunOut",
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
+                      "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
                       "would_you_rather": "#/components/schemas/ChoiceRunOut"
                     },
                     "propertyName": "kind"
@@ -17179,6 +17266,7 @@
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
                       "name_place_animal_thing": "#/components/schemas/NameRunOut",
                       "never_have_i_ever": "#/components/schemas/NeverRunOut",
+                      "never_have_i_ever_after_dark": "#/components/schemas/NeverRunOut",
                       "our_questions": "#/components/schemas/WrittenRunOut",
                       "petals": "#/components/schemas/PetalsRunOut",
                       "rough_sketch": "#/components/schemas/SketchRunOut",
@@ -17188,6 +17276,7 @@
                       "tic_tac_toe": "#/components/schemas/TttRunOut",
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
+                      "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
                       "would_you_rather": "#/components/schemas/ChoiceRunOut"
                     },
                     "propertyName": "kind"
@@ -17423,6 +17512,7 @@
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
                       "name_place_animal_thing": "#/components/schemas/NameRunOut",
                       "never_have_i_ever": "#/components/schemas/NeverRunOut",
+                      "never_have_i_ever_after_dark": "#/components/schemas/NeverRunOut",
                       "our_questions": "#/components/schemas/WrittenRunOut",
                       "petals": "#/components/schemas/PetalsRunOut",
                       "rough_sketch": "#/components/schemas/SketchRunOut",
@@ -17432,6 +17522,7 @@
                       "tic_tac_toe": "#/components/schemas/TttRunOut",
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
+                      "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
                       "would_you_rather": "#/components/schemas/ChoiceRunOut"
                     },
                     "propertyName": "kind"
@@ -17646,6 +17737,7 @@
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
                       "name_place_animal_thing": "#/components/schemas/NameRunOut",
                       "never_have_i_ever": "#/components/schemas/NeverRunOut",
+                      "never_have_i_ever_after_dark": "#/components/schemas/NeverRunOut",
                       "our_questions": "#/components/schemas/WrittenRunOut",
                       "petals": "#/components/schemas/PetalsRunOut",
                       "rough_sketch": "#/components/schemas/SketchRunOut",
@@ -17655,6 +17747,7 @@
                       "tic_tac_toe": "#/components/schemas/TttRunOut",
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
+                      "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
                       "would_you_rather": "#/components/schemas/ChoiceRunOut"
                     },
                     "propertyName": "kind"
@@ -17869,6 +17962,7 @@
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
                       "name_place_animal_thing": "#/components/schemas/NameRunOut",
                       "never_have_i_ever": "#/components/schemas/NeverRunOut",
+                      "never_have_i_ever_after_dark": "#/components/schemas/NeverRunOut",
                       "our_questions": "#/components/schemas/WrittenRunOut",
                       "petals": "#/components/schemas/PetalsRunOut",
                       "rough_sketch": "#/components/schemas/SketchRunOut",
@@ -17878,6 +17972,7 @@
                       "tic_tac_toe": "#/components/schemas/TttRunOut",
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
+                      "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
                       "would_you_rather": "#/components/schemas/ChoiceRunOut"
                     },
                     "propertyName": "kind"
@@ -18113,6 +18208,7 @@
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
                       "name_place_animal_thing": "#/components/schemas/NameRunOut",
                       "never_have_i_ever": "#/components/schemas/NeverRunOut",
+                      "never_have_i_ever_after_dark": "#/components/schemas/NeverRunOut",
                       "our_questions": "#/components/schemas/WrittenRunOut",
                       "petals": "#/components/schemas/PetalsRunOut",
                       "rough_sketch": "#/components/schemas/SketchRunOut",
@@ -18122,6 +18218,7 @@
                       "tic_tac_toe": "#/components/schemas/TttRunOut",
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
+                      "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
                       "would_you_rather": "#/components/schemas/ChoiceRunOut"
                     },
                     "propertyName": "kind"
@@ -18347,6 +18444,7 @@
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
                       "name_place_animal_thing": "#/components/schemas/NameRunOut",
                       "never_have_i_ever": "#/components/schemas/NeverRunOut",
+                      "never_have_i_ever_after_dark": "#/components/schemas/NeverRunOut",
                       "our_questions": "#/components/schemas/WrittenRunOut",
                       "petals": "#/components/schemas/PetalsRunOut",
                       "rough_sketch": "#/components/schemas/SketchRunOut",
@@ -18356,6 +18454,7 @@
                       "tic_tac_toe": "#/components/schemas/TttRunOut",
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
+                      "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
                       "would_you_rather": "#/components/schemas/ChoiceRunOut"
                     },
                     "propertyName": "kind"
@@ -18536,6 +18635,148 @@
         "summary": "Pin a revealed first-hangout plan to the Duo (AC4)",
         "tags": [
           "activities"
+        ]
+      }
+    },
+    "/v1/duos/{duo_id}/after-dark": {
+      "put": {
+        "operationId": "put_after_dark_v1_duos__duo_id__after_dark_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "duo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Duo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AfterDarkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AfterDarkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The Duo has ended."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "The student's own After dark switch; the shelf shows while both are on",
+        "tags": [
+          "duos"
         ]
       }
     },

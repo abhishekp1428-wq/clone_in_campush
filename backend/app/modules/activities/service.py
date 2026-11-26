@@ -39,7 +39,7 @@ from app.db.models import ActivityAnswer, ActivityRun, DuoMoment, Match, Profile
 from app.infra.outbox import emit
 from app.modules.activities import rules
 from app.modules.activities.content import CONTENT
-from app.modules.activities.rules import dots, drop_four, petals, sketch, ttt
+from app.modules.activities.rules import after_dark_packs, dots, drop_four, petals, sketch, ttt
 from app.modules.activities.schemas import AnswerIn, RunOut, RunsPage
 from app.modules.activities.summary import NOT_ENDED
 from app.modules.duos import moments
@@ -300,6 +300,8 @@ async def _new_content(
             CONTENT.choice_questions[kind], f"{kind.value}:{match.id}", played
         )
         return {"questions": order[: CONTENT.choice_rounds[kind]]}
+    if kind in after_dark_packs.PACKS:
+        return after_dark_packs.pack_content(match, kind, earlier)
     if kind in (ActivityKind.WHO_MORE_LIKELY, ActivityKind.NEVER_HAVE_I_EVER):
         likely = kind is ActivityKind.WHO_MORE_LIKELY
         ids = CONTENT.likely_ids if likely else CONTENT.never_ids

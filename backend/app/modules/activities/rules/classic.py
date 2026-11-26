@@ -154,10 +154,16 @@ def clean_answer(
     if kind in CHOICE_KINDS and isinstance(answer, ChoiceAnswer):
         return {"choice": answer.choice}
 
-    if kind is ActivityKind.WHO_MORE_LIKELY and isinstance(answer, PointAnswer):
+    if kind in (
+        ActivityKind.WHO_MORE_LIKELY,
+        ActivityKind.WHO_MORE_LIKELY_AFTER_DARK,
+    ) and isinstance(answer, PointAnswer):
         return {"at": str(viewer if answer.at == "me" else _partner_of(run, viewer))}
 
-    if kind is ActivityKind.NEVER_HAVE_I_EVER and isinstance(answer, HaveAnswer):
+    if kind in (
+        ActivityKind.NEVER_HAVE_I_EVER,
+        ActivityKind.NEVER_HAVE_I_EVER_AFTER_DARK,
+    ) and isinstance(answer, HaveAnswer):
         return {"have": answer.have}
 
     if kind is ActivityKind.GUESS_ME and isinstance(answer, GuessAnswer):

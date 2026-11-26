@@ -284,11 +284,21 @@ class SealedLikelyOut(ApiModel):
     mine: Side
 
 
-class LikelyRunOut(RunBase):
-    """Who's More Likely: each points at one of the two; a round reveals when both have."""
+class PromptOut(ApiModel):
+    """An After Dark card's words, for a pack whose deck the app doesn't have."""
 
-    kind: Literal["who_more_likely"]
+    id: str
+    prompt: str
+
+
+class LikelyRunOut(RunBase):
+    """Who's More Likely (and its After Dark pack): each points at one of the two; a
+    round reveals when both have. ``prompts`` words the run's own cards for the After
+    Dark pack (the app has no copy of that deck); it's empty for the public pack."""
+
+    kind: Literal["who_more_likely", "who_more_likely_after_dark"]
     question_ids: list[str]
+    prompts: list[PromptOut]
     rounds: list[LikelyRoundOut]
     sealed: list[SealedLikelyOut]
     partner_answered: list[str]
@@ -306,10 +316,12 @@ class SealedNeverOut(ApiModel):
 
 
 class NeverRunOut(RunBase):
-    """Never Have I Ever: each says whether they have; a round reveals when both have."""
+    """Never Have I Ever (and its After Dark pack): each says whether they have; a
+    round reveals when both have. ``prompts`` as for Who's More Likely."""
 
-    kind: Literal["never_have_i_ever"]
+    kind: Literal["never_have_i_ever", "never_have_i_ever_after_dark"]
     question_ids: list[str]
+    prompts: list[PromptOut]
     rounds: list[NeverRoundOut]
     sealed: list[SealedNeverOut]
     partner_answered: list[str]

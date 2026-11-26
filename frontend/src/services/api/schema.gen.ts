@@ -977,6 +977,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/duos/{duo_id}/after-dark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** The student's own After dark switch; the shelf shows while both are on */
+        put: operations["put_after_dark_v1_duos__duo_id__after_dark_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/duos/{duo_id}/invitations": {
         parameters: {
             query?: never;
@@ -2034,6 +2051,24 @@ export interface components {
          */
         AdminRole: "moderator" | "support" | "admin";
         /**
+         * AfterDarkIn
+         * @description The student's own After dark switch.
+         */
+        AfterDarkIn: {
+            /** On */
+            on: boolean;
+        };
+        /**
+         * AfterDarkOut
+         * @description Both switches as the viewer sees them: theirs is the quiet hint (decision 8).
+         */
+        AfterDarkOut: {
+            /** Mine */
+            mine: boolean;
+            /** Theirs */
+            theirs: boolean;
+        };
+        /**
          * AnswerIn
          * @description One sealed answer (AC2). ``clientCommandId`` names it: sending it again
          *     returns the run as it is, without answering twice. ``roundKey`` says which
@@ -3026,6 +3061,7 @@ export interface components {
          */
         DuoSnapshot: {
             activity: components["schemas"]["ActivitySummary"];
+            afterDark: components["schemas"]["AfterDarkOut"];
             conversation: components["schemas"]["ConversationSummary"];
             /**
              * Createdat
@@ -3620,7 +3656,9 @@ export interface components {
         };
         /**
          * LikelyRunOut
-         * @description Who's More Likely: each points at one of the two; a round reveals when both have.
+         * @description Who's More Likely (and its After Dark pack): each points at one of the two; a
+         *     round reveals when both have. ``prompts`` words the run's own cards for the After
+         *     Dark pack (the app has no copy of that deck); it's empty for the public pack.
          */
         LikelyRunOut: {
             /** Completedat */
@@ -3636,10 +3674,12 @@ export interface components {
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            kind: "who_more_likely";
+            kind: "who_more_likely" | "who_more_likely_after_dark";
             moment: components["schemas"]["MomentOut"] | null;
             /** Partneranswered */
             partnerAnswered: string[];
+            /** Prompts */
+            prompts: components["schemas"]["app__modules__activities__schemas__PromptOut"][];
             /** Questionids */
             questionIds: string[];
             /** Rounds */
@@ -4239,7 +4279,8 @@ export interface components {
         };
         /**
          * NeverRunOut
-         * @description Never Have I Ever: each says whether they have; a round reveals when both have.
+         * @description Never Have I Ever (and its After Dark pack): each says whether they have; a
+         *     round reveals when both have. ``prompts`` as for Who's More Likely.
          */
         NeverRunOut: {
             /** Completedat */
@@ -4255,10 +4296,12 @@ export interface components {
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            kind: "never_have_i_ever";
+            kind: "never_have_i_ever" | "never_have_i_ever_after_dark";
             moment: components["schemas"]["MomentOut"] | null;
             /** Partneranswered */
             partnerAnswered: string[];
+            /** Prompts */
+            prompts: components["schemas"]["app__modules__activities__schemas__PromptOut"][];
             /** Questionids */
             questionIds: string[];
             /** Rounds */
@@ -4427,7 +4470,7 @@ export interface components {
             /** Program */
             program: string;
             /** Prompts */
-            prompts: components["schemas"]["PromptOut"][];
+            prompts: components["schemas"]["app__modules__profiles__schemas__PromptOut"][];
             /** Selfdescription */
             selfDescription: string;
             /** Semester */
@@ -4820,15 +4863,6 @@ export interface components {
             /** Question */
             question: string;
         };
-        /** PromptOut */
-        PromptOut: {
-            /** Answer */
-            answer: string;
-            /** Iscustom */
-            isCustom: boolean;
-            /** Question */
-            question: string;
-        };
         /** PublicProfileResponse */
         PublicProfileResponse: {
             /** Age */
@@ -4863,7 +4897,7 @@ export interface components {
             /** Photos */
             photos: components["schemas"]["PhotoOut"][];
             /** Prompts */
-            prompts: components["schemas"]["PromptOut"][];
+            prompts: components["schemas"]["app__modules__profiles__schemas__PromptOut"][];
             /** Username */
             username: string;
             /** Verified */
@@ -5922,6 +5956,25 @@ export interface components {
             updatedAt: string;
             /** Version */
             version: number;
+        };
+        /**
+         * PromptOut
+         * @description An After Dark card's words, for a pack whose deck the app doesn't have.
+         */
+        app__modules__activities__schemas__PromptOut: {
+            /** Id */
+            id: string;
+            /** Prompt */
+            prompt: string;
+        };
+        /** PromptOut */
+        app__modules__profiles__schemas__PromptOut: {
+            /** Answer */
+            answer: string;
+            /** Iscustom */
+            isCustom: boolean;
+            /** Question */
+            question: string;
         };
     };
     responses: never;
@@ -12181,6 +12234,122 @@ export interface operations {
             };
             /** @description Not ready: both members need to answer first (`not_ready`). */
             425: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    put_after_dark_v1_duos__duo_id__after_dark_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                duo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AfterDarkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AfterDarkOut"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description The Duo has ended. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
