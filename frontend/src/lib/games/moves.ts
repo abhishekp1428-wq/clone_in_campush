@@ -8,6 +8,8 @@ export function partnerMoved(run: DuoActivityRun): boolean {
     case "guess_me":
     case "who_more_likely":
     case "never_have_i_ever":
+    case "who_more_likely_after_dark":
+    case "never_have_i_ever_after_dark":
     case "name_place_animal_thing":
       return run.partnerAnswered.length > 0;
     case "stone_paper_scissors":

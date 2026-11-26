@@ -303,8 +303,10 @@ export interface SealedNever {
 }
 
 export interface WhoMoreLikelyRun extends RunBase {
-  kind: "who_more_likely";
+  kind: "who_more_likely" | "who_more_likely_after_dark";
   questionIds: string[];
+  /** The After Dark pack's own cards, by id (the app has no copy of that deck); empty otherwise. */
+  prompts?: Readonly<Record<string, string>>;
   /** Revealed rounds: both pointed. */
   rounds: LikelyRound[];
   sealed: SealedLikely[];
@@ -312,8 +314,10 @@ export interface WhoMoreLikelyRun extends RunBase {
 }
 
 export interface NeverHaveIEverRun extends RunBase {
-  kind: "never_have_i_ever";
+  kind: "never_have_i_ever" | "never_have_i_ever_after_dark";
   questionIds: string[];
+  /** As for Who's More Likely. */
+  prompts?: Readonly<Record<string, string>>;
   /** Revealed rounds: both answered. */
   rounds: NeverRound[];
   sealed: SealedNever[];

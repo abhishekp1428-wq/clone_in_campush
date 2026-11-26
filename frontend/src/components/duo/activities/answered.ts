@@ -19,7 +19,9 @@ export function answered(run: DuoActivityRun, roundKey: string): boolean {
     case "this_or_that":
     case "would_you_rather":
     case "who_more_likely":
-    case "never_have_i_ever": {
+    case "never_have_i_ever":
+    case "who_more_likely_after_dark":
+    case "never_have_i_ever_after_dark": {
       const ids: readonly { questionId: string }[] = [...run.rounds, ...run.sealed];
       return ids.some((answer) => answer.questionId === roundKey);
     }

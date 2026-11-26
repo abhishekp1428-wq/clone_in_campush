@@ -85,8 +85,10 @@ export function momentText(duo: Duo, run: DuoActivityRun, partnerName: string): 
       return movie ? moviePickedMoment(movie, run.together === true) : null;
     }
     case "who_more_likely":
+    case "who_more_likely_after_dark":
       return likelyMoment(run, partnerName);
     case "never_have_i_ever":
+    case "never_have_i_ever_after_dark":
       return neverMoment(run, partnerName);
     case "stone_paper_scissors":
       return spsMoment(run, partnerName);
@@ -136,6 +138,10 @@ export function starterFor(run: DuoActivityRun, partnerName: string): Conversati
       return likelyStarter(run, partnerName);
     case "never_have_i_ever":
       return neverStarter(run, partnerName);
+    // An After dark card is never put into the chat as a suggestion.
+    case "who_more_likely_after_dark":
+    case "never_have_i_ever_after_dark":
+      return null;
     case "name_place_animal_thing":
       return npatStarter(run);
     case "movie_pick":

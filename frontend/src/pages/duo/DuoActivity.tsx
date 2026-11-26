@@ -56,6 +56,10 @@ const LOADERS: Readonly<Partial<Record<ActivityKind, () => Promise<{ default: Sc
   drop_four: () => import("@/components/duo/activities/DropFour").then((m) => ({ default: m.DropFour })),
   petals: () => import("@/components/duo/activities/Petals").then((m) => ({ default: m.Petals })),
   rough_sketch: () => import("@/components/duo/activities/RoughSketch").then((m) => ({ default: m.RoughSketch })),
+  who_more_likely_after_dark: () =>
+    import("@/components/duo/activities/LikelyGame").then((m) => ({ default: m.LikelyAfterDarkGame })),
+  never_have_i_ever_after_dark: () =>
+    import("@/components/duo/activities/NeverGame").then((m) => ({ default: m.NeverAfterDarkGame })),
 };
 
 /** Activity kind → screen, its code fetched the first time it's shown (or warmed by its cover). */

@@ -16,7 +16,11 @@ import { scaledRing, useSize } from "./inkRing";
 import type { ActivityScreenProps } from "./types";
 import { useRun } from "./useRun";
 
-export type SealedKind = "who_more_likely" | "never_have_i_ever";
+export type SealedKind =
+  | "who_more_likely"
+  | "never_have_i_ever"
+  | "who_more_likely_after_dark"
+  | "never_have_i_ever_after_dark";
 export type SealedRound = LikelyRound | NeverRound;
 /** One of the viewer's own answers, as the server keeps it. */
 export type SealedPick = Participant | boolean;
@@ -32,8 +36,11 @@ export interface SealedRoundsGameProps extends ActivityScreenProps {
   kind: SealedKind;
   /** The two ways to answer, top to bottom. */
   options: readonly [SealedOption, SealedOption];
-  /** The question's words, whole ("Who's more likely to …?"). */
-  question(id: string): string;
+  /**
+   * The question's words, whole ("Who's more likely to …?"). `prompts` are the run's own
+   * cards, for an After Dark pack whose deck the app doesn't have.
+   */
+  question(id: string, prompts?: Readonly<Record<string, string>>): string;
   /** What a revealed round says, in names. */
   revealLine(round: SealedRound): string;
   /** The answer a chosen option seals. */
@@ -147,7 +154,7 @@ export function SealedRoundsGame({
       <Summary
         runId={run.id}
         rounds={rounds}
-        question={question}
+        question={(id) => question(id, run.prompts)}
         revealLine={revealLine}
         error={error}
         onAgain={restart}
@@ -176,7 +183,7 @@ export function SealedRoundsGame({
     );
   }
 
-  const prompt = question(currentId);
+  const prompt = question(currentId, run.prompts);
   const sealedPick = sealed.find((s) => s.questionId === currentId)?.mine;
   const minePick =
     phase === "reveal" || phase === "countdown"

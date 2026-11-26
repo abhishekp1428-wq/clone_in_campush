@@ -8,7 +8,9 @@ import type { ActivityAnswer, ActivityKind, Duo, DuoActivityRun } from "@/types"
 import { answered } from "./answered";
 import type { UnseenFinish } from "./types";
 
-export type RunOf<K extends ActivityKind> = Extract<DuoActivityRun, { kind: K }>;
+/** The run type of `K`: one run type can cover two kinds (an After Dark pack and its public pack). */
+type RunWith<R, K> = R extends { kind: infer RK } ? (K extends RK ? R : never) : never;
+export type RunOf<K extends ActivityKind> = K extends ActivityKind ? RunWith<DuoActivityRun, K> : never;
 
 function isKind<K extends ActivityKind>(kind: K) {
   return (run: DuoActivityRun): run is RunOf<K> => run.kind === kind;
