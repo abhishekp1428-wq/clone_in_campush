@@ -7,7 +7,17 @@ from collections.abc import Sequence
 
 from app.db.enums import ActivityKind, ActivityRunStatus
 from app.db.models import ActivityRun
-from app.modules.activities.rules import cricket, dots, drop_four, npat, petals, sketch, sps, ttt
+from app.modules.activities.rules import (
+    cricket,
+    dots,
+    drop_four,
+    npat,
+    petals,
+    sketch,
+    sps,
+    truth,
+    ttt,
+)
 from app.modules.activities.rules.common import (
     CHOICE_KINDS,
     GUESS,
@@ -35,6 +45,8 @@ def complete(run: ActivityRun, members: Sequence[uuid.UUID], answers: Answers) -
         return npat.finished(members, answers)
     if run.kind is ActivityKind.BOOK_CRICKET:
         return cricket.finished(run, answers)
+    if run.kind is ActivityKind.TRUTH_OR_DARE:
+        return truth.finished(run, answers)
     if run.kind is ActivityKind.TIC_TAC_TOE:
         return ttt.finished(run, answers)
     if run.kind is ActivityKind.DOTS_AND_BOXES:
@@ -84,6 +96,8 @@ def status_of(
         return "inProgress" if npat.has_work(viewer, answers) else "waitingForPartner"
     if run.kind is ActivityKind.BOOK_CRICKET:
         return "inProgress" if cricket.batting(run, answers) == viewer else "waitingForPartner"
+    if run.kind is ActivityKind.TRUTH_OR_DARE:
+        return "inProgress" if truth.mover(run, answers) == viewer else "waitingForPartner"
     if run.kind is ActivityKind.TIC_TAC_TOE:
         return "inProgress" if ttt.mover(run, answers) == viewer else "waitingForPartner"
     if run.kind is ActivityKind.DOTS_AND_BOXES:

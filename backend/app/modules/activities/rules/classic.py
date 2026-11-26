@@ -14,7 +14,17 @@ from typing import Any
 from app.db.enums import ActivityKind, SelectionCategory
 from app.db.models import ActivityRun
 from app.modules.activities.content import CONTENT, HANGOUT_CATEGORIES
-from app.modules.activities.rules import cricket, dots, drop_four, npat, petals, sketch, sps, ttt
+from app.modules.activities.rules import (
+    cricket,
+    dots,
+    drop_four,
+    npat,
+    petals,
+    sketch,
+    sps,
+    truth,
+    ttt,
+)
 from app.modules.activities.rules.common import (
     CHOICE_KINDS,
     GUESS,
@@ -130,6 +140,8 @@ def clean_answer(
     """The answer as it's stored, or a problem saying why it doesn't fit. ``rand`` and
     ``now`` are for the games that draw or time something; the classic kinds ignore both."""
     kind = run.kind
+    if kind is ActivityKind.TRUTH_OR_DARE:
+        return truth.clean(run, viewer, round_key, answer, answers)
     if kind is ActivityKind.TIC_TAC_TOE:
         return ttt.clean(run, viewer, round_key, answer, answers, now=now)
     if kind is ActivityKind.DOTS_AND_BOXES:

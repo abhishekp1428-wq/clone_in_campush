@@ -197,6 +197,8 @@
                 "statements": "#/components/schemas/StatementsAnswer",
                 "text": "#/components/schemas/TextAnswer",
                 "throw": "#/components/schemas/ThrowAnswer",
+                "tod_pick": "#/components/schemas/TodPickAnswer",
+                "tod_reply": "#/components/schemas/TodReplyAnswer",
                 "track": "#/components/schemas/TrackAnswer",
                 "word_guess": "#/components/schemas/WordGuessAnswer",
                 "word_pick": "#/components/schemas/WordPickAnswer"
@@ -260,6 +262,12 @@
               },
               {
                 "$ref": "#/components/schemas/WordGuessAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/TodPickAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/TodReplyAnswer"
               }
             ],
             "title": "Answer"
@@ -7852,6 +7860,7 @@
                   "stone_paper_scissors": "#/components/schemas/SpsRunOut",
                   "this_or_that": "#/components/schemas/ChoiceRunOut",
                   "tic_tac_toe": "#/components/schemas/TttRunOut",
+                  "truth_or_dare": "#/components/schemas/TruthOrDareRunOut",
                   "two_truths": "#/components/schemas/TwoTruthsRunOut",
                   "who_more_likely": "#/components/schemas/LikelyRunOut",
                   "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
@@ -7913,6 +7922,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/SketchRunOut"
+                },
+                {
+                  "$ref": "#/components/schemas/TruthOrDareRunOut"
                 }
               ]
             },
@@ -9282,6 +9294,136 @@
         "title": "ThrowAnswer",
         "type": "object"
       },
+      "TodPickAnswer": {
+        "additionalProperties": false,
+        "description": "Truth or Dare: the turn's choice. The server draws the card.",
+        "properties": {
+          "choice": {
+            "enum": [
+              "truth",
+              "dare"
+            ],
+            "title": "Choice",
+            "type": "string"
+          },
+          "type": {
+            "const": "tod_pick",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "choice"
+        ],
+        "title": "TodPickAnswer",
+        "type": "object"
+      },
+      "TodReplyAnswer": {
+        "additionalProperties": false,
+        "description": "Truth or Dare: a truth answered (with ``text``) or skipped; a dare done or\nskipped (no text).",
+        "properties": {
+          "outcome": {
+            "enum": [
+              "answered",
+              "done",
+              "skipped"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "type": {
+            "const": "tod_reply",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "outcome"
+        ],
+        "title": "TodReplyAnswer",
+        "type": "object"
+      },
+      "TodTurnOut": {
+        "additionalProperties": false,
+        "description": "One turn of Truth or Dare, from its pick on: the card is shown to both.",
+        "properties": {
+          "by": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "card": {
+            "title": "Card",
+            "type": "string"
+          },
+          "choice": {
+            "enum": [
+              "truth",
+              "dare"
+            ],
+            "title": "Choice",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "answered",
+                  "done",
+                  "skipped"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "number",
+          "by",
+          "choice",
+          "card",
+          "outcome",
+          "text"
+        ],
+        "title": "TodTurnOut",
+        "type": "object"
+      },
       "TrackAnswer": {
         "additionalProperties": false,
         "description": "Song Swap: the track picked for the other member.",
@@ -9428,6 +9570,123 @@
           "moment"
         ],
         "title": "TrackReactionsOut",
+        "type": "object"
+      },
+      "TruthOrDareRunOut": {
+        "additionalProperties": false,
+        "description": "Truth or Dare: the turns picked so far, and whose turn (null once all six are in).\nThe run's deck stays on the server; a card appears only once it's picked.",
+        "properties": {
+          "completedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "truth_or_dare",
+            "title": "Kind",
+            "type": "string"
+          },
+          "moment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MomentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "startedAt": {
+            "format": "date-time",
+            "title": "Startedat",
+            "type": "string"
+          },
+          "startedBy": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "Startedby",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "inProgress",
+              "waitingForPartner",
+              "readyToReveal",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "turn": {
+            "anyOf": [
+              {
+                "enum": [
+                  "me",
+                  "them"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn"
+          },
+          "turnNumber": {
+            "title": "Turnnumber",
+            "type": "integer"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/TodTurnOut"
+            },
+            "title": "Turns",
+            "type": "array"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "startedBy",
+          "startedAt",
+          "updatedAt",
+          "completedAt",
+          "ended",
+          "version",
+          "moment",
+          "kind",
+          "turns",
+          "turn",
+          "turnNumber"
+        ],
+        "title": "TruthOrDareRunOut",
         "type": "object"
       },
       "TttRunOut": {
@@ -16811,6 +17070,7 @@
                       "stone_paper_scissors": "#/components/schemas/SpsRunOut",
                       "this_or_that": "#/components/schemas/ChoiceRunOut",
                       "tic_tac_toe": "#/components/schemas/TttRunOut",
+                      "truth_or_dare": "#/components/schemas/TruthOrDareRunOut",
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
                       "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
@@ -16872,6 +17132,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/SketchRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TruthOrDareRunOut"
                     }
                   ],
                   "title": "Response Post Run V1 Duos  Duo Id  Activity Runs Post"
@@ -17036,6 +17299,7 @@
                       "stone_paper_scissors": "#/components/schemas/SpsRunOut",
                       "this_or_that": "#/components/schemas/ChoiceRunOut",
                       "tic_tac_toe": "#/components/schemas/TttRunOut",
+                      "truth_or_dare": "#/components/schemas/TruthOrDareRunOut",
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
                       "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
@@ -17097,6 +17361,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/SketchRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TruthOrDareRunOut"
                     }
                   ],
                   "title": "Response Get Run V1 Duos  Duo Id  Activity Runs  Run Id  Get"
@@ -17274,6 +17541,7 @@
                       "stone_paper_scissors": "#/components/schemas/SpsRunOut",
                       "this_or_that": "#/components/schemas/ChoiceRunOut",
                       "tic_tac_toe": "#/components/schemas/TttRunOut",
+                      "truth_or_dare": "#/components/schemas/TruthOrDareRunOut",
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
                       "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
@@ -17335,6 +17603,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/SketchRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TruthOrDareRunOut"
                     }
                   ],
                   "title": "Response Post Answer V1 Duos  Duo Id  Activity Runs  Run Id  Answers Post"
@@ -17520,6 +17791,7 @@
                       "stone_paper_scissors": "#/components/schemas/SpsRunOut",
                       "this_or_that": "#/components/schemas/ChoiceRunOut",
                       "tic_tac_toe": "#/components/schemas/TttRunOut",
+                      "truth_or_dare": "#/components/schemas/TruthOrDareRunOut",
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
                       "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
@@ -17581,6 +17853,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/SketchRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TruthOrDareRunOut"
                     }
                   ],
                   "title": "Response Post Choose V1 Duos  Duo Id  Activity Runs  Run Id  Choose Post"
@@ -17745,6 +18020,7 @@
                       "stone_paper_scissors": "#/components/schemas/SpsRunOut",
                       "this_or_that": "#/components/schemas/ChoiceRunOut",
                       "tic_tac_toe": "#/components/schemas/TttRunOut",
+                      "truth_or_dare": "#/components/schemas/TruthOrDareRunOut",
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
                       "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
@@ -17806,6 +18082,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/SketchRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TruthOrDareRunOut"
                     }
                   ],
                   "title": "Response Post End V1 Duos  Duo Id  Activity Runs  Run Id  End Post"
@@ -17970,6 +18249,7 @@
                       "stone_paper_scissors": "#/components/schemas/SpsRunOut",
                       "this_or_that": "#/components/schemas/ChoiceRunOut",
                       "tic_tac_toe": "#/components/schemas/TttRunOut",
+                      "truth_or_dare": "#/components/schemas/TruthOrDareRunOut",
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
                       "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
@@ -18031,6 +18311,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/SketchRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TruthOrDareRunOut"
                     }
                   ],
                   "title": "Response Post Reveal V1 Duos  Duo Id  Activity Runs  Run Id  Reveal Post"
@@ -18216,6 +18499,7 @@
                       "stone_paper_scissors": "#/components/schemas/SpsRunOut",
                       "this_or_that": "#/components/schemas/ChoiceRunOut",
                       "tic_tac_toe": "#/components/schemas/TttRunOut",
+                      "truth_or_dare": "#/components/schemas/TruthOrDareRunOut",
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
                       "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
@@ -18277,6 +18561,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/SketchRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TruthOrDareRunOut"
                     }
                   ],
                   "title": "Response Post Round V1 Duos  Duo Id  Activity Runs  Run Id  Rounds Post"
@@ -18452,6 +18739,7 @@
                       "stone_paper_scissors": "#/components/schemas/SpsRunOut",
                       "this_or_that": "#/components/schemas/ChoiceRunOut",
                       "tic_tac_toe": "#/components/schemas/TttRunOut",
+                      "truth_or_dare": "#/components/schemas/TruthOrDareRunOut",
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
                       "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
@@ -18513,6 +18801,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/SketchRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TruthOrDareRunOut"
                     }
                   ],
                   "title": "Response Post Save Plan V1 Duos  Duo Id  Activity Runs  Run Id  Save Plan Post"

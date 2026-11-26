@@ -8,7 +8,17 @@ from typing import Any, Literal
 
 from app.db.enums import ActivityKind, ActivityRunStatus
 from app.db.models import ActivityRun, DuoMoment
-from app.modules.activities.rules import cricket, dots, drop_four, npat, petals, sketch, sps, ttt
+from app.modules.activities.rules import (
+    cricket,
+    dots,
+    drop_four,
+    npat,
+    petals,
+    sketch,
+    sps,
+    truth,
+    ttt,
+)
 from app.modules.activities.rules.after_dark_packs import prompts_for
 from app.modules.activities.rules.common import (
     CHOICE_KIND,
@@ -339,6 +349,8 @@ def view(
 
     if run.kind is ActivityKind.TIC_TAC_TOE:
         return ttt.view(run, viewer, partner, answers, base)
+    if run.kind is ActivityKind.TRUTH_OR_DARE:
+        return truth.view(run, viewer, partner, answers, base)
     if run.kind is ActivityKind.DOTS_AND_BOXES:
         return dots.view(run, viewer, partner, answers, base)
     if run.kind is ActivityKind.DROP_FOUR:

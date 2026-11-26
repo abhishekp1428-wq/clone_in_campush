@@ -180,6 +180,22 @@ class WordGuessAnswer(ApiModel):
     text: str = Field(max_length=40)
 
 
+class TodPickAnswer(ApiModel):
+    """Truth or Dare: the turn's choice. The server draws the card."""
+
+    type: Literal["tod_pick"]
+    choice: Literal["truth", "dare"]
+
+
+class TodReplyAnswer(ApiModel):
+    """Truth or Dare: a truth answered (with ``text``) or skipped; a dare done or
+    skipped (no text)."""
+
+    type: Literal["tod_reply"]
+    outcome: Literal["answered", "done", "skipped"]
+    text: str | None = Field(default=None, max_length=2000)
+
+
 Answer = Annotated[
     ChoiceAnswer
     | PointAnswer
@@ -199,7 +215,9 @@ Answer = Annotated[
     | WordPickAnswer
     | LetterAnswer
     | SketchAnswer
-    | WordGuessAnswer,
+    | WordGuessAnswer
+    | TodPickAnswer
+    | TodReplyAnswer,
     Field(discriminator="type"),
 ]
 
@@ -608,6 +626,28 @@ class SketchGuessOut(ApiModel):
     right: bool
 
 
+class TodTurnOut(ApiModel):
+    """One turn of Truth or Dare, from its pick on: the card is shown to both."""
+
+    number: int
+    by: Side
+    choice: Literal["truth", "dare"]
+    card: str
+    outcome: Literal["answered", "done", "skipped"] | None
+    # A truth's answer, shown to the other once it's sent.
+    text: str | None
+
+
+class TruthOrDareRunOut(RunBase):
+    """Truth or Dare: the turns picked so far, and whose turn (null once all six are in).
+    The run's deck stays on the server; a card appears only once it's picked."""
+
+    kind: Literal["truth_or_dare"]
+    turns: list[TodTurnOut]
+    turn: Side | None
+    turn_number: int
+
+
 class SketchRunOut(RunBase):
     """Rough Sketch. The drawer always sees the word; the guesser sees it on completion.
     Strokes are only in single-run responses, not listed runs or realtime events."""
@@ -640,7 +680,8 @@ RunOut = Annotated[
     | DotsRunOut
     | DropFourRunOut
     | PetalsRunOut
-    | SketchRunOut,
+    | SketchRunOut
+    | TruthOrDareRunOut,
     Field(discriminator="kind"),
 ]
 

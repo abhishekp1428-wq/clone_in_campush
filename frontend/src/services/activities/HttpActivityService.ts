@@ -30,7 +30,9 @@ export type RunDto =
   | Schemas["DotsRunOut"]
   | Schemas["DropFourRunOut"]
   | Schemas["PetalsRunOut"]
-  | Schemas["SketchRunOut"];
+  | Schemas["SketchRunOut"]
+  // Read once its screen is in (W4-09); until then it's a kind this build skips.
+  | Schemas["TruthOrDareRunOut"];
 
 const choice = (value: number): Choice => (value === 1 ? 1 : 0);
 const time = (value: string | null | undefined): number | null =>
