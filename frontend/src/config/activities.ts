@@ -213,7 +213,7 @@ export const ACTIVITIES: Readonly<Record<ActivityKind, ActivityInfo>> = {
     length: "3 min",
     group: "play",
     plays: "both",
-    available: false,
+    available: true,
     rules: [
       "Drop a disc into a column. It falls to the lowest free spot.",
       "Four of yours in a line wins: across, down or slanting.",
