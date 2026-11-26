@@ -109,8 +109,8 @@ describe("HttpActivityService", () => {
       kind: "who_more_likely_after_dark",
       questionIds: ["wmlad-03", "wmlad-07"],
       prompts: [
-        { id: "wmlad-03", prompt: "plan a surprise and give it away by accident" },
-        { id: "wmlad-07", prompt: "remember the exact date of a first conversation" },
+        { id: "wmlad-03", prompt: "test card one, not from the deck" },
+        { id: "wmlad-07", prompt: "test card two, not from the deck" },
       ],
       rounds: [],
       sealed: [],
@@ -119,8 +119,8 @@ describe("HttpActivityService", () => {
     expect(run).toMatchObject({
       kind: "who_more_likely_after_dark",
       prompts: {
-        "wmlad-03": "plan a surprise and give it away by accident",
-        "wmlad-07": "remember the exact date of a first conversation",
+        "wmlad-03": "test card one, not from the deck",
+        "wmlad-07": "test card two, not from the deck",
       },
     });
     expect(
@@ -128,12 +128,12 @@ describe("HttpActivityService", () => {
         ...base,
         kind: "never_have_i_ever_after_dark",
         questionIds: ["nhiad-01"],
-        prompts: [{ id: "nhiad-01", prompt: "had a crush on someone in my own class" }],
+        prompts: [{ id: "nhiad-01", prompt: "test card three, not from the deck" }],
         rounds: [],
         sealed: [],
         partnerAnswered: [],
       }),
-    ).toMatchObject({ kind: "never_have_i_ever_after_dark", prompts: { "nhiad-01": "had a crush on someone in my own class" } });
+    ).toMatchObject({ kind: "never_have_i_ever_after_dark", prompts: { "nhiad-01": "test card three, not from the deck" } });
   });
 
   it("reads Who's More Likely and Never Have I Ever like the other question games", () => {

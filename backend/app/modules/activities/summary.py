@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.enums import ActivityKind, ActivityRunStatus
 from app.db.models import ActivityRun, Match
 from app.modules.activities.schemas import ActivitySummary, GameSummary, LastResult, LastScore
+from app.modules.duos.after_dark import AFTER_DARK_KINDS, both_on_many
 
 # A run that wasn't ended (by End game or after two weeks quiet): only these count as
 # played, as earlier plays of a kind, or as having used their questions.
@@ -28,13 +29,18 @@ async def summaries(db: AsyncSession, matches: Sequence[Match]) -> dict[uuid.UUI
     found = {match_id: ActivitySummary(runs=0, ready_at=None) for match_id in ids}
     if not ids:
         return found
+    # A Duo's After dark runs count only while both members have it on.
+    shown = await both_on_many(db, ids)
     rows = await db.execute(
         select(
             ActivityRun.match_id,
             func.count(),
             func.max(ActivityRun.ready_at).filter(ActivityRun.status == ActivityRunStatus.READY),
         )
-        .where(ActivityRun.match_id.in_(ids))
+        .where(
+            ActivityRun.match_id.in_(ids),
+            or_(ActivityRun.kind.not_in(AFTER_DARK_KINDS), ActivityRun.match_id.in_(shown)),
+        )
         .group_by(ActivityRun.match_id)
     )
     for match_id, count, ready_at in rows.tuples().all():
@@ -85,7 +91,9 @@ async def games(
     db: AsyncSession, match_id: uuid.UUID, viewer: uuid.UUID
 ) -> dict[ActivityKind, GameSummary]:
     """Per game the Duo has finished (an ended run doesn't count): how many times,
-    and the last result as ``viewer`` sees it. One query."""
+    and the last result as ``viewer`` sees it. One query (and After dark's, only while
+    both members have it on)."""
+    hidden = AFTER_DARK_KINDS if not await both_on_many(db, [match_id]) else frozenset()
     counted = (
         select(
             ActivityRun.kind,
@@ -104,6 +112,7 @@ async def games(
             ActivityRun.match_id == match_id,
             ActivityRun.status == ActivityRunStatus.COMPLETED,
             NOT_ENDED,
+            ActivityRun.kind.not_in(hidden),
         )
         .subquery()
     )

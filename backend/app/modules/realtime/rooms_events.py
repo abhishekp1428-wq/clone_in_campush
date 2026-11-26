@@ -28,6 +28,7 @@ from app.db.database import Database
 from app.db.enums import MatchStatus, MediaKind
 from app.db.models import DuoInvitation, DuoMediaState, DuoQueueItem, Match
 from app.infra.outbox import OutboxDispatcher, OutboxMessage
+from app.modules.duos import after_dark
 from app.modules.realtime.hub import to_users
 from app.modules.realtime.protocol import event
 from app.modules.rooms import invitations, media, music
@@ -66,6 +67,8 @@ def register(dispatcher: OutboxDispatcher, redis: Redis, database: Database) -> 
             found = await db.get(DuoInvitation, invitation_id, populate_existing=True)
             if found is None:
                 return None
+            if found.activity in await after_dark.hidden_kinds(db, match.id):
+                return None  # an After dark game's, while either member has it off
             shown = invitations.view(found, member, datetime.now(UTC))
             return event(name, at=message.created_at, duoId=str(match.id), invitation=_dump(shown))
 

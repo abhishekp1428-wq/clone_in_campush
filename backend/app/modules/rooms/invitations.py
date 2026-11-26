@@ -27,6 +27,7 @@ from app.core.rate_limit import Limit
 from app.db.enums import ActivityKind, DuoRoom, InvitationStatus
 from app.db.models import DuoInvitation
 from app.infra.outbox import emit
+from app.modules.duos import after_dark
 from app.modules.duos.service import member_duo
 from app.modules.likes import allowances
 from app.modules.rooms.schemas import InvitationCreate, InvitationOut, InvitationView
@@ -144,14 +145,18 @@ async def expire_due(
 
 
 async def recent(db: AsyncSession, match_id: uuid.UUID) -> list[DuoInvitation]:
-    """Pending invitations, and the latest others (newest first)."""
+    """Pending invitations, and the latest others (newest first); an After dark
+    game's only while both members have it on."""
+    query = select(DuoInvitation).where(DuoInvitation.match_id == match_id)
+    hidden = await after_dark.hidden_kinds(db, match_id)
+    if hidden:
+        query = query.where(
+            DuoInvitation.activity.is_(None) | DuoInvitation.activity.not_in(hidden)
+        )
     return list(
         (
             await db.scalars(
-                select(DuoInvitation)
-                .where(DuoInvitation.match_id == match_id)
-                .order_by(DuoInvitation.created_at.desc(), DuoInvitation.id)
-                .limit(RECENT)
+                query.order_by(DuoInvitation.created_at.desc(), DuoInvitation.id).limit(RECENT)
             )
         ).all()
     )
@@ -167,6 +172,8 @@ async def send(
             "invitation_invalid", "That activity is in another room.", {"activity": "wrong_room"}
         )
     match, _partner = await member_duo(db, viewer, duo_id, lock=True)
+    if body.activity is not None:
+        await after_dark.refuse_if_off(db, match.id, body.activity)
     now = datetime.now(UTC)
     await expire_due(db, match.id, now)
     await allowances.spend(db, viewer, "feature_use", now)
@@ -182,6 +189,12 @@ async def send(
         )
         .with_for_update()
     )
+    if pending is not None and pending.activity in await after_dark.hidden_kinds(db, match.id):
+        # A hidden After dark invitation (either member switched it off): neither of
+        # them can see or answer it, so it can't hold the room. It lapses, as an old
+        # one would, rather than refusing a new invitation over something unseen.
+        pending.status = InvitationStatus.EXPIRED
+        pending = None
     if pending is not None:
         if pending.from_user_id != viewer:
             await db.commit()
@@ -223,6 +236,8 @@ async def _theirs(
     )
     if invitation is None:
         raise invitation_not_found()
+    if invitation.activity is not None:
+        await after_dark.refuse_if_off(db, match.id, invitation.activity)
     if invitation.from_user_id == viewer:
         raise conflict("own_invitation", "That invitation is yours: the other person answers it.")
     return invitation

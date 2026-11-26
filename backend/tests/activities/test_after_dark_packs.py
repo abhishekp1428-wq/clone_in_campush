@@ -41,9 +41,7 @@ async def test_a_pack_run_uses_the_private_cards(auth: AuthHarness, kind: str) -
 
 
 @pytest.mark.parametrize("kind", [LIKELY, NEVER])
-async def test_the_view_carries_the_prompts_of_this_run_only(
-    auth: AuthHarness, kind: str
-) -> None:
+async def test_the_view_carries_the_prompts_of_this_run_only(auth: AuthHarness, kind: str) -> None:
     pair = await matched_pair(auth)
     await both_on(auth, pair)
     async with client_of(auth, pair.a) as alice, client_of(auth, pair.b) as bob:

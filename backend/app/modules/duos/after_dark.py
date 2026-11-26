@@ -57,7 +57,7 @@ async def on_for(db: AsyncSession, match_id: uuid.UUID) -> dict[uuid.UUID, bool]
     rows = await db.execute(
         select(DuoMember.user_id, DuoMember.after_dark).where(DuoMember.match_id == match_id)
     )
-    return {user_id: on for user_id, on in rows.tuples().all()}
+    return dict(rows.tuples().all())
 
 
 async def both_on_many(db: AsyncSession, match_ids: Sequence[uuid.UUID]) -> set[uuid.UUID]:

@@ -61,10 +61,10 @@ describe("the After Dark packs", () => {
       ...base,
       kind: "who_more_likely_after_dark",
       questionIds: ["wmlad-03"],
-      prompts: { "wmlad-03": "plan a surprise and give it away by accident" },
+      prompts: { "wmlad-03": "test card one, not from the deck" },
     };
     render(<LikelyAfterDarkGame {...props()} />);
-    expect(screen.getByText("Who's more likely to plan a surprise and give it away by accident?")).toBeInTheDocument();
+    expect(screen.getByText("Who's more likely to test card one, not from the deck?")).toBeInTheDocument();
     expect(asked).toContain("who_more_likely_after_dark");
   });
 
@@ -74,10 +74,10 @@ describe("the After Dark packs", () => {
       ...base,
       kind: "never_have_i_ever_after_dark",
       questionIds: ["nhiad-01"],
-      prompts: { "nhiad-01": "had a crush on someone in my own class" },
+      prompts: { "nhiad-01": "test card three, not from the deck" },
     };
     render(<NeverAfterDarkGame {...props()} />);
-    expect(screen.getByText("Never have I ever had a crush on someone in my own class")).toBeInTheDocument();
+    expect(screen.getByText("Never have I ever test card three, not from the deck")).toBeInTheDocument();
     expect(asked).toContain("never_have_i_ever_after_dark");
   });
 });

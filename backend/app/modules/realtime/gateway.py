@@ -43,6 +43,7 @@ from app.db.enums import ActivityKind, MatchStatus, MediaKind
 from app.db.models import Match
 from app.modules.auth.sessions import refresh_session, resolve_session, session_is_live
 from app.modules.colleges.service import membership_of
+from app.modules.duos import after_dark
 from app.modules.duos.service import member_duo
 from app.modules.realtime.hub import Connection, RealtimeHub, to_duo
 from app.modules.realtime.presence import (
@@ -84,6 +85,8 @@ from app.modules.rooms.invitations import ACTIVITY_ROOM
 from app.modules.rooms.schemas import MediaCommand
 
 log = get_logger(__name__)
+
+AFTER_DARK_VALUES = frozenset(kind.value for kind in after_dark.AFTER_DARK_KINDS)
 
 router = APIRouter(tags=["realtime"])
 
@@ -327,7 +330,7 @@ class _Session:
                 duoId=str(duo_id),
                 state=now.state,
                 room=now.room,
-                activity=now.activity,
+                activity=await self._shown_activity(duo_id, now.activity),
             )
         )
 
@@ -451,6 +454,17 @@ class _Session:
             ),
         )
 
+    async def _shown_activity(self, duo_id: uuid.UUID, activity: str | None) -> str | None:
+        """The game a member is in, as presence may name it: an After dark game is
+        left unnamed while either member has it off (they're just "in the games")."""
+        if activity is None:
+            return None
+        if activity not in AFTER_DARK_VALUES:
+            return activity
+        async with self.app.state.db.session() as db:
+            shown = await after_dark.both_on(db, duo_id)
+        return activity if shown else None
+
     async def _announce(self, duos: list[uuid.UUID] | None = None) -> None:
         """Tells the other member of each of the student's Duos where they are now."""
         user_id = self.connection.user_id
@@ -477,7 +491,7 @@ class _Session:
                         duoId=str(duo_id),
                         state=now.state,
                         room=now.room,
-                        activity=now.activity,
+                        activity=await self._shown_activity(duo_id, now.activity),
                     ),
                     except_user=user_id,
                 )

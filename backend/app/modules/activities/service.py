@@ -39,10 +39,18 @@ from app.db.models import ActivityAnswer, ActivityRun, DuoMoment, Match, Profile
 from app.infra.outbox import emit
 from app.modules.activities import rules
 from app.modules.activities.content import CONTENT
-from app.modules.activities.rules import after_dark_packs, dots, drop_four, petals, sketch, ttt
+from app.modules.activities.rules import (
+    after_dark_packs,
+    dots,
+    drop_four,
+    petals,
+    sketch,
+    truth,
+    ttt,
+)
 from app.modules.activities.schemas import AnswerIn, RunOut, RunsPage
 from app.modules.activities.summary import NOT_ENDED
-from app.modules.duos import moments
+from app.modules.duos import after_dark, moments
 from app.modules.duos.lifecycle import partner_of
 from app.modules.duos.service import member_duo
 from app.modules.likes import allowances
@@ -219,6 +227,9 @@ async def _locked_run(db: AsyncSession, match: Match, run_id: uuid.UUID) -> Acti
     )
     if run is None:
         raise run_not_found()
+    # Every member-facing change to a run comes through here: an After dark one is
+    # refused while either member has it off (app.modules.duos.after_dark).
+    await after_dark.refuse_if_off(db, match.id, run.kind)
     return run
 
 
@@ -302,6 +313,10 @@ async def _new_content(
         return {"questions": order[: CONTENT.choice_rounds[kind]]}
     if kind in after_dark_packs.PACKS:
         return after_dark_packs.pack_content(match, kind, earlier)
+    if kind is ActivityKind.TRUTH_OR_DARE:
+        # Every earlier run (ended ones too): a card shown is a card used.
+        played = await _earlier_of_kind(db, match, kind)
+        return truth.new_content(match, viewer, played, rand=secrets.randbelow)
     if kind in (ActivityKind.WHO_MORE_LIKELY, ActivityKind.NEVER_HAVE_I_EVER):
         likely = kind is ActivityKind.WHO_MORE_LIKELY
         ids = CONTENT.likely_ids if likely else CONTENT.never_ids
@@ -355,6 +370,8 @@ async def start(
 ) -> tuple[RunOut, bool]:
     """The Duo's open run of ``kind``, or a new one (True: created now)."""
     match, partner = await member_duo(db, viewer, duo_id)
+    # Before anything is spent: an After dark game can't start while it's off.
+    await after_dark.refuse_if_off(db, match.id, kind)
     open_run = await _open_run(db, match.id, kind)
     created = False
     if open_run is None:
@@ -789,6 +806,9 @@ async def list_runs(
 ) -> RunsPage:
     match, partner = await member_duo(db, viewer, duo_id)
     query = select(ActivityRun).where(ActivityRun.match_id == match.id)
+    hidden = await after_dark.hidden_kinds(db, match.id)
+    if hidden:
+        query = query.where(ActivityRun.kind.not_in(hidden))
     if kind is not None:
         query = query.where(ActivityRun.kind == kind)
     if open_only is True:
@@ -811,4 +831,5 @@ async def get_run(
     )
     if run is None:
         raise run_not_found()
+    await after_dark.refuse_if_off(db, match.id, run.kind)
     return (await views(db, cipher, viewer, partner, [run]))[0]

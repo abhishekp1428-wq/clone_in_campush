@@ -54,7 +54,7 @@ from app.modules.chat.service import (
     MESSAGE_SENT,
     message_out,
 )
-from app.modules.duos.after_dark import DUO_AFTER_DARK
+from app.modules.duos.after_dark import DUO_AFTER_DARK, hidden_kinds
 from app.modules.duos.lifecycle import DUO_ENDED, MATCH_CREATED
 from app.modules.moderation.actions import ACCOUNT_RESTRICTED, MESSAGE_REMOVED
 from app.modules.realtime import rooms_events
@@ -230,6 +230,8 @@ def register(
             if run is None or not _open(match):
                 return  # gone since (the Duo ended)
             assert match is not None
+            if run.kind in await hidden_kinds(db, match.id):
+                return  # an After dark game, while either member has it off
             duo_id = str(match.id)
             for member in (match.user_low_id, match.user_high_id):
                 if change == "answered":

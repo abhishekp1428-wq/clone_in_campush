@@ -164,7 +164,7 @@ def test_a_malformed_after_dark_file_is_refused(tmp_path: Path, case: str) -> No
     refused = BAD[case](raw)
     path = tmp_path / "private_content.json"
     path.write_text(json.dumps(raw), encoding="utf-8")
-    with pytest.raises(ValueError) as error:
+    with pytest.raises(ValueError, match=r"private_content\.json") as error:
         load_private(path)
     # The error names where, never what: a card's words stay out of logs.
     assert refused not in str(error.value) or refused in PACKS_KEYS

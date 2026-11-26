@@ -177,7 +177,14 @@ async def moments_page(
     only ever visible to the two people who made it.
     """
     match, _partner = await member_duo(db, viewer_id, duo_id)
-    page = await moments.timeline(db, match.id, before=before, before_id=before_id, limit=limit)
+    page = await moments.timeline(
+        db,
+        match.id,
+        before=before,
+        before_id=before_id,
+        limit=limit,
+        hidden_kinds=await after_dark.hidden_moments(db, match.id),
+    )
     last = page.items[-1] if page.has_more and page.items else None
     return SharedMomentsPage(
         items=[SharedMomentOut.of(moment) for moment in page.items],
