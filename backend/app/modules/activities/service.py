@@ -46,6 +46,7 @@ from app.modules.activities.rules import (
     petals,
     race,
     sketch,
+    swim,
     truth,
     ttt,
 )
@@ -314,6 +315,9 @@ async def _new_content(
         return {"questions": order[: CONTENT.choice_rounds[kind]]}
     if kind in after_dark_packs.PACKS:
         return after_dark_packs.pack_content(match, kind, earlier)
+    if kind is ActivityKind.SWIM_TEAM:
+        # The lanes' seed: the server's randomness, stored, and new for every swim.
+        return swim.new_content(match, viewer, secrets.randbits(31))
     if kind is ActivityKind.EGG_RACE:
         # A fresh maze every run, from the server's randomness (stored, never re-rolled).
         return race.new_content(match, secrets.randbits(32))

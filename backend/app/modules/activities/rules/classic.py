@@ -23,6 +23,7 @@ from app.modules.activities.rules import (
     race,
     sketch,
     sps,
+    swim,
     truth,
     ttt,
 )
@@ -145,6 +146,8 @@ def clean_answer(
         return truth.clean(run, viewer, round_key, answer, answers)
     if kind is ActivityKind.EGG_RACE:
         return race.clean(run, viewer, round_key, answer, answers)
+    if kind is ActivityKind.SWIM_TEAM:
+        return swim.clean(run, viewer, round_key, answer, answers)
     if kind is ActivityKind.TIC_TAC_TOE:
         return ttt.clean(run, viewer, round_key, answer, answers, now=now)
     if kind is ActivityKind.DOTS_AND_BOXES:

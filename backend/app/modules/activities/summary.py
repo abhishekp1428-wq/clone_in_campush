@@ -71,6 +71,11 @@ def _last_result(
     kind: ActivityKind, outcome: dict[str, Any] | None, viewer: uuid.UUID, at: datetime
 ) -> LastResult:
     """The stored outcome as the viewer sees it; no outcome means a date only."""
+    if kind is ActivityKind.SWIM_TEAM and outcome and "distance" in outcome:
+        # Swum together: no winner, just how far.
+        return LastResult(
+            winner=None, summary=f"{int(outcome['distance']) // 1000} m together", score=None, at=at
+        )
     if not outcome or "winner" not in outcome:
         return LastResult(winner=None, summary=None, score=None, at=at)
     winner = outcome["winner"]

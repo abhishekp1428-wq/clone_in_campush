@@ -17,6 +17,7 @@ from app.modules.activities.rules import (
     race,
     sketch,
     sps,
+    swim,
     truth,
     ttt,
 )
@@ -354,6 +355,8 @@ def view(
         return truth.view(run, viewer, partner, answers, base)
     if run.kind is ActivityKind.EGG_RACE:
         return race.view(run, viewer, partner, answers, base)
+    if run.kind is ActivityKind.SWIM_TEAM:
+        return swim.view(run, viewer, partner, answers, base)
     if run.kind is ActivityKind.DOTS_AND_BOXES:
         return dots.view(run, viewer, partner, answers, base)
     if run.kind is ActivityKind.DROP_FOUR:

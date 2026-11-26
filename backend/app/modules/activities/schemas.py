@@ -189,6 +189,17 @@ class RaceAnswer(ApiModel):
     time_ms: int = Field(ge=0, le=3_600_000)
 
 
+class SwimResultAnswer(ApiModel):
+    """Swim Team: how far the two of you swam (millimetres) and in how many ticks
+    (30 a second; at most 30 minutes). ``dropped``: the other phone went silent and
+    this one is ending the swim where it got to."""
+
+    type: Literal["swim_result"]
+    distance: int = Field(ge=0, le=10_000_000)
+    ticks: int = Field(ge=0, le=54_000)
+    dropped: bool = False
+
+
 class TodPickAnswer(ApiModel):
     """Truth or Dare: the turn's choice. The server draws the card."""
 
@@ -227,7 +238,8 @@ Answer = Annotated[
     | WordGuessAnswer
     | TodPickAnswer
     | TodReplyAnswer
-    | RaceAnswer,
+    | RaceAnswer
+    | SwimResultAnswer,
     Field(discriminator="type"),
 ]
 
@@ -679,6 +691,17 @@ class RaceRunOut(RunBase):
     winner: Literal["me", "them", "draw"] | None
 
 
+class SwimRunOut(RunBase):
+    """Swim Team: which side the viewer steers, the lanes' seed, whether their result
+    is in, and the distance the two of you swam once the run is complete."""
+
+    kind: Literal["swim_team"]
+    role: Literal["left", "right"]
+    seed: int
+    submitted: bool
+    distance: int | None
+
+
 class SketchRunOut(RunBase):
     """Rough Sketch. The drawer always sees the word; the guesser sees it on completion.
     Strokes are only in single-run responses, not listed runs or realtime events."""
@@ -713,7 +736,8 @@ RunOut = Annotated[
     | PetalsRunOut
     | SketchRunOut
     | TruthOrDareRunOut
-    | RaceRunOut,
+    | RaceRunOut
+    | SwimRunOut,
     Field(discriminator="kind"),
 ]
 

@@ -202,3 +202,23 @@ async def test_last_result_reads_seconds_viewer_first(auth: AuthHarness) -> None
     as_member(auth, pair.b)
     last = (await get_duo(auth, pair.duo_id)).json()["games"][KIND]["last"]
     assert (last["winner"], last["summary"]) == ("them", "41.3 s to 38.0 s")
+
+
+def test_the_apps_maze_fixture_is_the_servers() -> None:
+    """The app's maze tests read a maze this server made; it must still be the one."""
+    import json
+    from pathlib import Path
+
+    fixture = json.loads(
+        (
+            Path(__file__).resolve().parents[3]
+            / "frontend"
+            / "src"
+            / "lib"
+            / "games"
+            / "maze.fixture.json"
+        ).read_text(encoding="utf-8")
+    )
+    assert fixture["walls"] == race.generate(fixture["seed"])
+    assert (fixture["cols"], fixture["rows"]) == (race.COLS, race.ROWS)
+    assert race.replay(fixture["walls"], fixture["solution"]) == race.EGG

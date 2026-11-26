@@ -18,6 +18,7 @@ from app.modules.activities.rules import (
     race,
     sketch,
     sps,
+    swim,
     truth,
     ttt,
 )
@@ -38,6 +39,8 @@ def outcome_of(
         return truth.outcome(run, answers)
     if run.kind is ActivityKind.EGG_RACE:
         return race.outcome(run, answers)
+    if run.kind is ActivityKind.SWIM_TEAM:
+        return swim.outcome(run, answers)
     if run.kind is ActivityKind.TIC_TAC_TOE:
         return ttt.outcome(run, answers)
     if run.kind is ActivityKind.DOTS_AND_BOXES:

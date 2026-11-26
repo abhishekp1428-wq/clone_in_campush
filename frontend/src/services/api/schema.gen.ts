@@ -2076,7 +2076,7 @@ export interface components {
          */
         AnswerIn: {
             /** Answer */
-            answer: components["schemas"]["ChoiceAnswer"] | components["schemas"]["PointAnswer"] | components["schemas"]["HaveAnswer"] | components["schemas"]["GuessAnswer"] | components["schemas"]["StatementsAnswer"] | components["schemas"]["TextAnswer"] | components["schemas"]["HangoutAnswer"] | components["schemas"]["BingoAnswer"] | components["schemas"]["TrackAnswer"] | components["schemas"]["MovieAnswer"] | components["schemas"]["ThrowAnswer"] | components["schemas"]["OpenAnswer"] | components["schemas"]["NameAnswer"] | components["schemas"]["BallAnswer"] | components["schemas"]["MoveAnswer"] | components["schemas"]["WordPickAnswer"] | components["schemas"]["LetterAnswer"] | components["schemas"]["SketchAnswer"] | components["schemas"]["WordGuessAnswer"] | components["schemas"]["TodPickAnswer"] | components["schemas"]["TodReplyAnswer"] | components["schemas"]["RaceAnswer"];
+            answer: components["schemas"]["ChoiceAnswer"] | components["schemas"]["PointAnswer"] | components["schemas"]["HaveAnswer"] | components["schemas"]["GuessAnswer"] | components["schemas"]["StatementsAnswer"] | components["schemas"]["TextAnswer"] | components["schemas"]["HangoutAnswer"] | components["schemas"]["BingoAnswer"] | components["schemas"]["TrackAnswer"] | components["schemas"]["MovieAnswer"] | components["schemas"]["ThrowAnswer"] | components["schemas"]["OpenAnswer"] | components["schemas"]["NameAnswer"] | components["schemas"]["BallAnswer"] | components["schemas"]["MoveAnswer"] | components["schemas"]["WordPickAnswer"] | components["schemas"]["LetterAnswer"] | components["schemas"]["SketchAnswer"] | components["schemas"]["WordGuessAnswer"] | components["schemas"]["TodPickAnswer"] | components["schemas"]["TodReplyAnswer"] | components["schemas"]["RaceAnswer"] | components["schemas"]["SwimResultAnswer"];
             /** Clientcommandid */
             clientCommandId: string;
             /** Roundkey */
@@ -5168,7 +5168,7 @@ export interface components {
          */
         RunsPage: {
             /** Items */
-            items: (components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"])[];
+            items: (components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"] | components["schemas"]["SwimRunOut"])[];
         };
         /** SceneReactionCreate */
         SceneReactionCreate: {
@@ -5654,6 +5654,83 @@ export interface components {
             pricePaise: number;
             /** Swaps */
             swaps: number;
+        };
+        /**
+         * SwimResultAnswer
+         * @description Swim Team: how far the two of you swam (millimetres) and in how many ticks
+         *     (30 a second; at most 30 minutes). ``dropped``: the other phone went silent and
+         *     this one is ending the swim where it got to.
+         */
+        SwimResultAnswer: {
+            /** Distance */
+            distance: number;
+            /**
+             * Dropped
+             * @default false
+             */
+            dropped: boolean;
+            /** Ticks */
+            ticks: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "swim_result";
+        };
+        /**
+         * SwimRunOut
+         * @description Swim Team: which side the viewer steers, the lanes' seed, whether their result
+         *     is in, and the distance the two of you swam once the run is complete.
+         */
+        SwimRunOut: {
+            /** Completedat */
+            completedAt: string | null;
+            /** Distance */
+            distance: number | null;
+            /** Ended */
+            ended: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "swim_team";
+            moment: components["schemas"]["MomentOut"] | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "left" | "right";
+            /** Seed */
+            seed: number;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /**
+             * Startedby
+             * @enum {string}
+             */
+            startedBy: "me" | "them";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "inProgress" | "waitingForPartner" | "readyToReveal" | "completed";
+            /** Submitted */
+            submitted: boolean;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Version */
+            version: number;
         };
         /**
          * TextAnswer
@@ -11517,7 +11594,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"];
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"] | components["schemas"]["SwimRunOut"];
                 };
             };
             /** @description The request is not valid. */
@@ -11630,7 +11707,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"];
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"] | components["schemas"]["SwimRunOut"];
                 };
             };
             /** @description The request is not valid. */
@@ -11754,7 +11831,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"];
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"] | components["schemas"]["SwimRunOut"];
                 };
             };
             /** @description The request is not valid. */
@@ -11881,7 +11958,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"];
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"] | components["schemas"]["SwimRunOut"];
                 };
             };
             /** @description The request is not valid. */
@@ -11994,7 +12071,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"];
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"] | components["schemas"]["SwimRunOut"];
                 };
             };
             /** @description The request is not valid. */
@@ -12107,7 +12184,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"];
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"] | components["schemas"]["SwimRunOut"];
                 };
             };
             /** @description The request is not valid. */
@@ -12234,7 +12311,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"];
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"] | components["schemas"]["SwimRunOut"];
                 };
             };
             /** @description The request is not valid. */
@@ -12357,7 +12434,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"];
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"] | components["schemas"]["SwimRunOut"];
                 };
             };
             /** @description The request is not valid. */

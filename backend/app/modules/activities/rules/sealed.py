@@ -16,6 +16,7 @@ from app.modules.activities.rules import (
     race,
     sketch,
     sps,
+    swim,
     truth,
     ttt,
 )
@@ -50,6 +51,8 @@ def complete(run: ActivityRun, members: Sequence[uuid.UUID], answers: Answers) -
         return truth.finished(run, answers)
     if run.kind is ActivityKind.EGG_RACE:
         return race.finished(run, answers)
+    if run.kind is ActivityKind.SWIM_TEAM:
+        return swim.finished(run, answers)
     if run.kind is ActivityKind.TIC_TAC_TOE:
         return ttt.finished(run, answers)
     if run.kind is ActivityKind.DOTS_AND_BOXES:
@@ -103,6 +106,8 @@ def status_of(
         return "inProgress" if truth.mover(run, answers) == viewer else "waitingForPartner"
     if run.kind is ActivityKind.EGG_RACE:
         return "waitingForPartner" if answered(answers, viewer, race.ROUND) else "inProgress"
+    if run.kind is ActivityKind.SWIM_TEAM:
+        return "waitingForPartner" if answered(answers, viewer, swim.ROUND) else "inProgress"
     if run.kind is ActivityKind.TIC_TAC_TOE:
         return "inProgress" if ttt.mover(run, answers) == viewer else "waitingForPartner"
     if run.kind is ActivityKind.DOTS_AND_BOXES:
