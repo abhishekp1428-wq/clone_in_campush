@@ -435,7 +435,8 @@ describe("opening a game whose finish you didn't see (Ruling 31)", { timeout: 15
 
   it("opens an unseen finished Tic-tac-toe run on its screen, not the cover", async () => {
     open("tic_tac_toe", fresh({ runs: [ticTacToeDone()] }));
-    expect(await screen.findByText("This game isn't open yet.", {}, REAL_SCREEN)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "You take it." }, REAL_SCREEN)).toBeInTheDocument();
+    expect(screen.getByText("You won")).toBeInTheDocument();
     expect(cover()).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Start" })).not.toBeInTheDocument();
   });

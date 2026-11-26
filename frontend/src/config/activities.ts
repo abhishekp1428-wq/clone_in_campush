@@ -197,7 +197,7 @@ export const ACTIVITIES: Readonly<Record<ActivityKind, ActivityInfo>> = {
     length: "1 min",
     group: "play",
     plays: "both",
-    available: false,
+    available: true,
     rules: [
       "Three in a line wins: across, down or corner to corner.",
       "**X** goes first: whoever starts your first game, then you swap every game.",
