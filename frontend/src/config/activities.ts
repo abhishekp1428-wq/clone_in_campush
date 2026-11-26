@@ -311,7 +311,7 @@ export const ACTIVITIES: Readonly<Record<ActivityKind, ActivityInfo>> = {
     length: "1 min",
     group: "afterDark",
     plays: "turns",
-    available: false,
+    available: true,
     rules: [
       "You both get the **same maze**. Swipe to find the egg.",
       "The clock starts on your first move.",

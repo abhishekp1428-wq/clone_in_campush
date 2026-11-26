@@ -63,6 +63,7 @@ const LOADERS: Readonly<Partial<Record<ActivityKind, () => Promise<{ default: Sc
   never_have_i_ever_after_dark: () =>
     import("@/components/duo/activities/NeverGame").then((m) => ({ default: m.NeverAfterDarkGame })),
   truth_or_dare: () => import("@/components/duo/activities/TruthOrDare").then((m) => ({ default: m.TruthOrDare })),
+  egg_race: () => import("@/components/duo/activities/EggRace").then((m) => ({ default: m.EggRace })),
 };
 
 /** Activity kind → screen, its code fetched the first time it's shown (or warmed by its cover). */
