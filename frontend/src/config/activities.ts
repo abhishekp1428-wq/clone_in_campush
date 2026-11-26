@@ -327,7 +327,7 @@ export const ACTIVITIES: Readonly<Record<ActivityKind, ActivityInfo>> = {
     length: "1 min",
     group: "afterDark",
     plays: "live",
-    available: false,
+    available: true,
     rules: [
       "You steer **left**, {name} steers **right**. Both at once is a burst.",
       "Dodge everything in the lane, together.",
