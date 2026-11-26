@@ -147,7 +147,7 @@ def clean_answer(
     if kind is ActivityKind.EGG_RACE:
         return race.clean(run, viewer, round_key, answer, answers)
     if kind is ActivityKind.SWIM_TEAM:
-        return swim.clean(run, viewer, round_key, answer, answers)
+        return swim.clean(run, viewer, round_key, answer, answers, now=now)
     if kind is ActivityKind.TIC_TAC_TOE:
         return ttt.clean(run, viewer, round_key, answer, answers, now=now)
     if kind is ActivityKind.DOTS_AND_BOXES:

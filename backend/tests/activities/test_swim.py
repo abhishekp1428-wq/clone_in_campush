@@ -6,10 +6,11 @@ server refuses a distance faster than the swimmer can go (spec, Swim Team)."""
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.db.models import ActivityRun
 from app.modules.activities.rules import swim
@@ -26,11 +27,19 @@ def result(distance: int, ticks: int, *, dropped: bool = False) -> dict[str, Any
     return {"type": "swim_result", "distance": distance, "ticks": ticks, "dropped": dropped}
 
 
-async def _started(auth: AuthHarness) -> tuple[Any, dict[str, Any]]:
+async def _started(auth: AuthHarness, *, backdate: bool = True) -> tuple[Any, dict[str, Any]]:
+    """A Swim Team run; by default started an hour ago, so any result fits in time."""
     pair = await matched_pair(auth)
     await both_on(auth, pair)
     async with client_of(auth, pair.a) as alice:
         run = await start(alice, pair.duo_id, KIND)
+    if backdate:
+        await auth.db.execute(
+            update(ActivityRun)
+            .where(ActivityRun.id == uuid.UUID(run["id"]))
+            .values(created_at=datetime.now(UTC) - timedelta(hours=1))
+        )
+        await auth.db.commit()
     return pair, run
 
 
@@ -133,3 +142,14 @@ def test_the_speed_limit_is_the_apps_simulation() -> None:
 
     assert constant("MAX_SPEED_PER_TICK") == swim.MAX_SPEED_PER_TICK
     assert constant("TICKS_PER_SECOND") == swim.TICKS_PER_SECOND
+
+
+async def test_a_swim_cant_be_longer_than_the_time_since_it_began(auth: AuthHarness) -> None:
+    """A modified phone can't post a long swim the moment the run starts."""
+    pair, run = await _started(auth, backdate=False)
+    async with client_of(auth, pair.a) as alice:
+        forged = await send_answer(
+            alice, pair.duo_id, run["id"], "result", result(5_000_000, 54_000, dropped=True)
+        )
+    assert forged.status_code == 422
+    assert forged.json()["fields"] == {"ticks": "too_many"}

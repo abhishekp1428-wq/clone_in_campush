@@ -16,7 +16,7 @@ from tests.after_dark.conftest import both_on, switch
 from tests.auth.conftest import AuthHarness
 from tests.chat.conftest import client_of
 from tests.duos.conftest import Pair, matched_pair
-from tests.realtime.conftest import Socket, ready, subscribed
+from tests.realtime.conftest import Socket, deliver, ready, subscribed
 
 KIND = "swim_team"
 
@@ -64,10 +64,6 @@ async def test_both_ready_starts_once_for_both(auth: AuthHarness) -> None:
     assert 2.5 <= starts_in.total_seconds() <= 3.5
     assert began["runId"] == run_id
     assert isinstance(began["seed"], int)
-
-
-async def test_ready_expires_after_30_seconds(auth: AuthHarness) -> None:
-    assert swim_state.READY_SECONDS == 30
 
 
 async def test_input_is_relayed_to_the_other_only_and_not_stored(auth: AuthHarness) -> None:
@@ -166,3 +162,62 @@ async def test_game_commands_while_after_dark_is_off_are_refused(auth: AuthHarne
         await alice.send(type="game:ready", duoId=pair.duo_id, runId=run_id)
         refused = await alice.next("error")
         assert (refused["code"], refused["command"]) == ("after_dark_off", "game:ready")
+
+
+async def test_a_phone_back_after_its_ready_lapsed_still_gets_the_swim(auth: AuthHarness) -> None:
+    """A reconnect more than 30 s in: the ready keys have lapsed, but the swim stands."""
+    await subscribed(auth.app)
+    pair, run_id = await _swim(auth)
+    async with (
+        ready(auth.app, pair.a.student.cookies) as alice,
+        ready(auth.app, pair.b.student.cookies) as bob,
+    ):
+        await _join(alice, pair.duo_id)
+        await _join(bob, pair.duo_id)
+        began = await _both_ready(pair, run_id, alice, bob)
+        redis = auth.app.state.redis.client
+        await redis.delete(*[key async for key in redis.scan_iter(f"swim:{run_id}:ready:*")])
+        await alice.send(type="game:ready", duoId=pair.duo_id, runId=run_id)
+        again = await alice.next("game:start")
+        assert (again["seed"], again["startAt"]) == (began["seed"], began["startAt"])
+        await bob.silent("game:start", for_seconds=0.3)  # only the phone that came back
+
+
+async def test_ready_lapses_after_30_seconds(auth: AuthHarness) -> None:
+    await subscribed(auth.app)
+    pair, run_id = await _swim(auth)
+    async with ready(auth.app, pair.a.student.cookies) as alice:
+        await _join(alice, pair.duo_id)
+        await alice.send(type="game:ready", duoId=pair.duo_id, runId=run_id)
+        await alice.silent("game:start", for_seconds=0.3)
+        ttl = await auth.app.state.redis.client.ttl(f"swim:{run_id}:ready:{pair.a.student.user_id}")
+    assert 0 < ttl <= swim_state.READY_SECONDS
+
+
+async def test_ready_comes_from_the_game_screen(auth: AuthHarness) -> None:
+    await subscribed(auth.app)
+    pair, run_id = await _swim(auth)
+    async with ready(auth.app, pair.a.student.cookies) as alice:
+        await alice.send(type="duo:join", duoId=pair.duo_id)
+        await alice.next("duo:joined")  # in the Duo, but not in the games room
+        await alice.send(type="game:ready", duoId=pair.duo_id, runId=run_id)
+        refused = await alice.next("error")
+    assert (refused["code"], refused["command"]) == ("not_in_game", "game:ready")
+
+
+async def test_steering_stops_once_the_duo_ends(auth: AuthHarness) -> None:
+    await subscribed(auth.app)
+    pair, run_id = await _swim(auth)
+    async with (
+        ready(auth.app, pair.a.student.cookies) as alice,
+        ready(auth.app, pair.b.student.cookies) as bob,
+    ):
+        await _join(alice, pair.duo_id)
+        await _join(bob, pair.duo_id)
+        await _both_ready(pair, run_id, alice, bob)
+        async with client_of(auth, pair.b) as bob_http:
+            assert (await bob_http.post(f"/v1/matches/{pair.duo_id}/unmatch")).status_code == 204
+        await deliver(auth)
+        await alice.next("duo:ended")
+        await alice.send(type="game:input", duoId=pair.duo_id, runId=run_id, tick=5, steer=1)
+        await bob.silent("game:input", for_seconds=0.5)

@@ -123,7 +123,10 @@ def clean(
         if isinstance(answer, TodPickAnswer) and answer.choice == stored.get("choice"):
             return stored
         if isinstance(answer, TodReplyAnswer) and answer.outcome == stored.get("outcome"):
-            return stored
+            # The same words too (as stored, trimmed): a retry is the same answer.
+            text = (answer.text or "").strip() or None
+            if text == stored.get("text"):
+                return stored
         raise answer_invalid("answer")
     n = current(run, answers)
     pick_turn = _PICK.fullmatch(round_key)

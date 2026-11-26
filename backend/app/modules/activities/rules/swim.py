@@ -14,6 +14,7 @@ accepted. There's no winner: the two of you swim together.
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 from typing import Any, Final
 
 from app.core.logging import get_logger
@@ -41,8 +42,19 @@ def members_of(run: ActivityRun) -> tuple[uuid.UUID, uuid.UUID]:
     return uuid.UUID(str(left)), uuid.UUID(str(right))
 
 
+# A phone's clock and the server's disagree a little; a swim can't be longer than this
+# much past the time since its run began.
+CLOCK_SLACK_SECONDS: Final = 5
+
+
 def clean(
-    run: ActivityRun, viewer: uuid.UUID, round_key: str, answer: Answer, answers: Answers
+    run: ActivityRun,
+    viewer: uuid.UUID,
+    round_key: str,
+    answer: Answer,
+    answers: Answers,
+    *,
+    now: datetime,
 ) -> dict[str, Any]:
     if viewer not in members_of(run):
         raise not_your_part()
@@ -56,6 +68,10 @@ def clean(
         if stored == cleaned:
             return stored
         raise answer_invalid("answer")
+    # No longer than the time since the run began: a result posted at once is no swim.
+    elapsed = (now - run.created_at).total_seconds() + CLOCK_SLACK_SECONDS
+    if answer.ticks > max(0, elapsed) * TICKS_PER_SECOND:
+        raise answer_invalid("ticks", "too_many")
     if answer.distance > answer.ticks * MAX_SPEED_PER_TICK:
         raise answer_invalid("distance", "too_far")
     return cleaned

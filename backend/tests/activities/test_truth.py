@@ -267,3 +267,23 @@ def test_truth_or_dare_is_an_after_dark_kind() -> None:
     from app.modules.duos.after_dark import AFTER_DARK_KINDS
 
     assert ActivityKind.TRUTH_OR_DARE in AFTER_DARK_KINDS
+
+
+async def test_a_retried_reply_with_other_words_is_refused(auth: AuthHarness) -> None:
+    pair = await matched_pair(auth)
+    await both_on(auth, pair)
+    async with client_of(auth, pair.a) as alice:
+        run = await start(alice, pair.duo_id, KIND)
+        await answered(alice, pair.duo_id, run["id"], "t1-pick", pick("truth"))
+        first = await send_answer(
+            alice, pair.duo_id, run["id"], "t1", reply("answered", "The canteen."), "cmd-reply-1"
+        )
+        assert first.status_code == 201
+        same = await send_answer(
+            alice, pair.duo_id, run["id"], "t1", reply("answered", "The canteen."), "cmd-reply-1"
+        )
+        assert same.status_code == 200
+        other = await send_answer(
+            alice, pair.duo_id, run["id"], "t1", reply("answered", "The library."), "cmd-reply-1"
+        )
+    assert other.status_code == 422

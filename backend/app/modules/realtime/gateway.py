@@ -459,6 +459,10 @@ class _Session:
         if command.duo_id not in conn.duos:
             self._game_error("duo_not_joined", "game:ready", command.duo_id)
             return
+        # Ready comes from the game screen: the student is in the Duo's games room.
+        if conn.room != (command.duo_id, "games"):
+            self._game_error("not_in_game", "game:ready", command.duo_id)
+            return
         allowed = await self._allowed(command.duo_id, "game:ready")
         if allowed is None:
             return
@@ -481,10 +485,25 @@ class _Session:
             seed = int(run.content["seed"])
         members = (conn.user_id, partner)
         self._seats[command.run_id] = _Seat(command.duo_id, members, partner, time.monotonic())
+        now = datetime.now(UTC)
+        # A phone coming back (a reconnect, however long after): the swim already
+        # started, so it gets that start, alone, whatever became of the ready keys.
+        under_way = await swim_state.started(self.redis, command.run_id)
+        if under_way is not None:
+            conn.send(
+                event(
+                    "game:start",
+                    duoId=str(command.duo_id),
+                    runId=str(command.run_id),
+                    seed=under_way["seed"],
+                    startAt=under_way["startAt"],
+                    serverTime=now.isoformat(),
+                )
+            )
+            return
         await swim_state.mark_ready(self.redis, command.run_id, conn.user_id)
         if not await swim_state.all_ready(self.redis, command.run_id, members):
             return
-        now = datetime.now(UTC)
         began, fresh = await swim_state.start(
             self.redis,
             command.run_id,
@@ -504,10 +523,20 @@ class _Session:
 
     async def _seat(self, command: GameInput | GameLeave) -> _Seat | None:
         seat = self._seats.get(command.run_id)
-        if seat is None or seat.duo_id != command.duo_id:
+        # Only while still in the Duo: one that ended (unmatched, blocked) leaves it at once.
+        if (
+            seat is None
+            or seat.duo_id != command.duo_id
+            or command.duo_id not in self.connection.duos
+        ):
+            self._seats.pop(command.run_id, None)
             self._game_error("game_not_started", command.type, command.duo_id)
             return None
         if time.monotonic() - seat.checked >= AFTER_DARK_RECHECK_SECONDS:
+            # Still members who may interact, and After dark still on for both.
+            if await self._allowed(command.duo_id, command.type) is None:
+                self._seats.pop(command.run_id, None)
+                return None
             async with self.app.state.db.session() as db:
                 on = await after_dark.both_on(db, command.duo_id)
             if not on:

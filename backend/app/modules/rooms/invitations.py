@@ -194,6 +194,7 @@ async def send(
         # them can see or answer it, so it can't hold the room. It lapses, as an old
         # one would, rather than refusing a new invitation over something unseen.
         pending.status = InvitationStatus.EXPIRED
+        _changed(db, pending, "updated")
         pending = None
     if pending is not None:
         if pending.from_user_id != viewer:
