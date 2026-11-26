@@ -295,7 +295,7 @@ export const ACTIVITIES: Readonly<Record<ActivityKind, ActivityInfo>> = {
     length: "5 min",
     group: "afterDark",
     plays: "turns",
-    available: false,
+    available: true,
     rules: [
       "Take turns: pick **truth** or **dare**, and get a card.",
       "Answer the truth, or do the dare right here in the app.",
