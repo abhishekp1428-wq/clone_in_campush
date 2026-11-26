@@ -1,5 +1,5 @@
 import type { DiscoveryCard, ReportReason } from "@/services/discovery/DiscoveryService";
-import type { ActivitySummary, ConversationSummary, DuoGames, DuoId, MomentKind } from "@/types";
+import type { ActivitySummary, AfterDark, ConversationSummary, DuoGames, DuoId, MomentKind } from "@/types";
 
 /** The student's own state in a Duo (never shown to the other person). */
 export interface DuoMemberState {
@@ -24,6 +24,8 @@ export interface DuoSnapshot {
   games: DuoGames;
   /** The first-hangout run pinned as "our plan", if any. */
   savedPlanRunId: string | null;
+  /** Both After dark switches: the shelf shows only while both are on. */
+  afterDark: AfterDark;
 }
 
 /**
@@ -75,6 +77,8 @@ export interface DuoService {
   /** The student has now seen the Duo and/or its newest moments (server time). */
   markSeen(duoId: DuoId, seen: { duo?: boolean; moments?: boolean }): Promise<DuoMemberState>;
   setMuted(duoId: DuoId, muted: boolean): Promise<DuoMemberState>;
+  /** The student's own After dark switch; the server answers with both. */
+  setAfterDark(duoId: DuoId, on: boolean): Promise<AfterDark>;
   /** Reports the other person in this Duo to moderators. The Duo carries on. */
   report(duoId: DuoId, reason: ReportReason, detail: string): Promise<void>;
 }

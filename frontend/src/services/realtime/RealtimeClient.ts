@@ -43,6 +43,8 @@ export type ServerEvent =
     }
   | { type: "match:new"; duoId: DuoId; at: string }
   | { type: "duo:ended"; duoId: DuoId; at: string }
+  /** A member's After dark switch changed: re-read the Duo and its runs. */
+  | { type: "duo:after-dark"; duoId: DuoId; at: string }
   | { type: "session:revoked"; at: string }
   | { type: "error"; code: string; command: string; duoId?: DuoId; at: string }
   | { type: "typing" | "typing:stop"; duoId: DuoId; at: string }
@@ -153,6 +155,7 @@ const SERVER_EVENTS: ReadonlySet<string> = new Set([
   "presence:update",
   "match:new",
   "duo:ended",
+  "duo:after-dark",
   "session:revoked",
   "error",
   "typing",

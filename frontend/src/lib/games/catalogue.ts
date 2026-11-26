@@ -1,7 +1,7 @@
 import { ACTIVITIES, type ActivityInfo } from "@/config/activities";
 import { GAME_GROUPS, type GameGroup } from "@/config/games";
 import { NAME_GAME_ROUNDS } from "@/data/duoActivities";
-import { latestRun } from "@/lib/duo";
+import { afterDarkOn, latestRun } from "@/lib/duo";
 import { partnerMoved } from "./moves";
 import type { ActivityKind, Duo, DuoActivityRun, DuoPresence } from "@/types";
 
@@ -25,15 +25,19 @@ export const PLAYS: Readonly<Record<ActivityInfo["plays"], string>> = {
   turns: "turn by turn",
 };
 
-/** The games, grouped; with the partner around, the ones you can play right now come first. */
+/**
+ * The games, grouped; with the partner around, the ones you can play right now come
+ * first. The After dark group is there only while both of you have it on.
+ */
 export function gameCatalogue(
-  _duo: Duo,
+  duo: Duo,
   presence: DuoPresence,
   groupsOf: readonly GameGroup[] = GAME_GROUPS,
 ): CatalogueGroup[] {
   const together = presence.state === "online" || presence.state === "in_activity";
   const groups: CatalogueGroup[] = [];
   for (const group of groupsOf) {
+    if (group.id === "afterDark" && !afterDarkOn(duo)) continue;
     const kinds = group.kinds.filter((kind) => ACTIVITIES[kind].available);
     if (kinds.length === 0) continue;
     if (together) kinds.sort((a, b) => Number(isLiveCapable(b)) - Number(isLiveCapable(a)));

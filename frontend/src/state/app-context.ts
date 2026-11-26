@@ -113,6 +113,8 @@ export interface AppContextValue {
   markMomentsSeen(duoId: DuoId): void;
   /** Saved on the server; rejects (and moves the switch back) if that fails. */
   setDuoMuted(duoId: DuoId, muted: boolean): Promise<void>;
+  /** The viewer's own After dark switch, saved on the server; rejects (and moves back) on failure. */
+  setDuoAfterDark(duoId: DuoId, on: boolean): Promise<void>;
   unmatch(duoId: DuoId): void;
 
   // Conversation

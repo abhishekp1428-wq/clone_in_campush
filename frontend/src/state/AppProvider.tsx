@@ -86,6 +86,7 @@ import {
   applyBlock,
   applyMarkMomentsSeen,
   applyMarkSeen,
+  applyAfterDark,
   applyMute,
   applySetStarter,
   applyUnmatch,
@@ -742,6 +743,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           me: snapshot.me,
           activity: snapshot.activity,
           games: snapshot.games,
+          afterDark: snapshot.afterDark,
         });
         commit(
           wordWaiting(
@@ -1614,6 +1616,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
               return rest;
             });
             return;
+          case "duo:after-dark":
+            // The shelf may have appeared or gone for both: the Duo (both switches,
+            // games played) and its runs, as the server now shows them.
+            void syncDuo(event.duoId)
+              .then(() => loadActivities(event.duoId))
+              .catch(() => undefined);
+            return;
           case "presence:update":
             setPresence((current) => ({
               ...current,
@@ -1627,7 +1636,28 @@ export function AppProvider({ children }: { children: ReactNode }) {
             return;
         }
       }),
-    [commit, refreshMatches, enterSession, openConversation, setTyping, applyRun, loadActivities, loadRooms, reloadMedia],
+    [commit, refreshMatches, enterSession, openConversation, setTyping, applyRun, loadActivities, loadRooms, reloadMedia, syncDuo],
+  );
+
+  /**
+   * The viewer's own After dark switch: it moves at once and moves back on failure.
+   * The server answers with both switches, and the Duo's runs are read again, since
+   * the shelf may have just appeared or gone.
+   */
+  const setDuoAfterDark = useCallback(
+    async (duoId: DuoId, on: boolean) => {
+      const before = findDuo(socialRef.current, duoId)?.afterDark;
+      if (before) commit(applyAfterDark(socialRef.current, duoId, { ...before, mine: on }));
+      try {
+        const saved = await duoService.setAfterDark(duoId, on);
+        commit(applyAfterDark(socialRef.current, duoId, saved));
+      } catch (error) {
+        if (before) commit(applyAfterDark(socialRef.current, duoId, before));
+        throw error;
+      }
+      await loadActivities(duoId).catch(() => undefined);
+    },
+    [commit, loadActivities],
   );
 
   // The server closed the connection saying "sign in": check with a REST call.
@@ -1698,6 +1728,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       markDuoSeen,
       markMomentsSeen,
       setDuoMuted,
+      setDuoAfterDark,
       unmatch,
       sendMessage,
       retryMessage,
@@ -1771,6 +1802,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       markDuoSeen,
       markMomentsSeen,
       setDuoMuted,
+      setDuoAfterDark,
       unmatch,
       sendMessage,
       retryMessage,

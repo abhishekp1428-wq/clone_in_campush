@@ -678,6 +678,15 @@ export interface DuoPresence {
 
 export type DuoStatus = "active" | "ended";
 
+/**
+ * Each member's After dark switch, as the server has them. The shelf shows only
+ * while both are on; `theirs` is the quiet hint in Duo settings.
+ */
+export interface AfterDark {
+  mine: boolean;
+  theirs: boolean;
+}
+
 export interface Duo {
   id: DuoId;
   /** The other participant; the viewer is implicit. */
@@ -693,6 +702,8 @@ export interface Duo {
   /** When the viewer unmatched; set only for ended Duos. */
   endedAt: number | null;
   muted: boolean;
+  /** Both After dark switches (the server's; never saved on the device). */
+  afterDark: AfterDark;
   /** The conversation as loaded from the server (the chat loads it; never saved here). */
   messages: Message[];
   /** Activity runs as loaded from the server when the Duo opens (never saved here). */

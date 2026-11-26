@@ -5,6 +5,7 @@ import { ACTIVITIES, isActivityKind } from "@/config/activities";
 import { ROOMS } from "@/config/rooms";
 import type {
   ActivityKind,
+  AfterDark,
   Duo,
   DuoActivityRun,
   DuoInvitation,
@@ -281,6 +282,28 @@ export function presenceFromEvent(event: {
 }
 
 /** Not heard from the server (yet): offline. */
+/**
+ * Where the After dark switch stands, in words. The other person's switch is only
+ * ever a quiet line here (spec decision 8): no badge, no nudge.
+ */
+export function afterDarkLine({ mine, theirs }: AfterDark, name: string): string {
+  if (mine && theirs) return "On for both of you. Either of you can switch it off.";
+  if (mine) return `On for you. It shows up once ${name} switches it on too.`;
+  if (theirs) return `${name} turned this on.`;
+  return "Flirty games, just for you two. They show up only once you've both switched this on.";
+}
+
+/** One of the After dark games (shown and played only while both have it on). */
+export function isAfterDark(kind: ActivityKind): boolean {
+  return ACTIVITIES[kind].group === "afterDark";
+}
+
+/** The After dark shelf shows only while both members have switched it on. */
+export function afterDarkOn(duo: Pick<Duo, "afterDark">): boolean {
+  // Missing reads as off: the safe way round, whatever sent it.
+  return duo.afterDark?.mine === true && duo.afterDark?.theirs === true;
+}
+
 export const UNKNOWN_PRESENCE: DuoPresence = { state: "offline", room: null, activity: null };
 
 export function presenceLine(presence: DuoPresence, name: string): string {

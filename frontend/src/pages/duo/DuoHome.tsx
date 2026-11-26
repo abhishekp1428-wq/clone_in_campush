@@ -299,7 +299,15 @@ export default function DuoHome() {
         open={settingsOpen}
         name={partner.name}
         muted={duo.muted}
+        afterDark={duo.afterDark}
         onClose={() => setSettingsOpen(false)}
+        onToggleAfterDark={(on) => {
+          app.setDuoAfterDark(duo.id, on).then(
+            () => toast({ title: on ? "After dark on" : "After dark off" }),
+            (error: unknown) =>
+              toast({ title: "Couldn't change that right now", description: describeError(error) }),
+          );
+        }}
         onToggleMute={(muted) => {
           app.setDuoMuted(duo.id, muted).then(
             () => toast({ title: muted ? "Notifications muted" : "Notifications on" }),

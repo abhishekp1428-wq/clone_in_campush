@@ -27,6 +27,7 @@ export type {
   DuoPresenceState,
   DuoRoomId,
   DuoStatus,
+  AfterDark,
   FirstHangoutRun,
   GuessMePrompt,
   GuessMeRound,

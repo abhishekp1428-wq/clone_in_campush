@@ -1,0 +1,80 @@
+import { describe, expect, it, vi } from "vitest";
+import type * as ActivitiesConfig from "@/config/activities";
+import { afterDarkOn } from "@/lib/duo";
+import { tonightsGame } from "@/lib/duoRecommendations";
+import { gameCatalogue } from "@/lib/games/catalogue";
+import { parseDuo } from "@/lib/parseDuo";
+import { newDuo } from "@/state/duo/model";
+import { withServerDuo, type SocialState } from "@/state/social";
+import type { ActivityKind, Duo, DuoPresence, ProfileId } from "@/types";
+
+// Every game available, so only the After dark rule decides what's listed.
+vi.mock("@/config/activities", async (importOriginal) => {
+  const actual = await importOriginal<typeof ActivitiesConfig>();
+  const activities = { ...actual.ACTIVITIES };
+  for (const kind of Object.keys(activities) as ActivityKind[]) {
+    activities[kind] = { ...activities[kind], available: true };
+  }
+  return { ...actual, ACTIVITIES: activities };
+});
+
+const AFTER_DARK: readonly ActivityKind[] = [
+  "who_more_likely_after_dark",
+  "never_have_i_ever_after_dark",
+  "truth_or_dare",
+  "egg_race",
+  "swim_team",
+];
+const here: DuoPresence = { state: "online", room: null, activity: null };
+
+function duoWith(mine: boolean, theirs: boolean): Duo {
+  return { ...newDuo("duo-1", "p" as ProfileId, 1), afterDark: { mine, theirs } };
+}
+
+describe("After dark in the app", () => {
+  it("is on only while both of you have it on", () => {
+    expect(afterDarkOn(duoWith(false, false))).toBe(false);
+    expect(afterDarkOn(duoWith(true, false))).toBe(false);
+    expect(afterDarkOn(duoWith(false, true))).toBe(false);
+    expect(afterDarkOn(duoWith(true, true))).toBe(true);
+  });
+
+  it("starts off for a new Duo", () => {
+    expect(newDuo("duo-1", "p" as ProfileId, 1).afterDark).toEqual({ mine: false, theirs: false });
+  });
+
+  it("lists after dark games only when both are on", () => {
+    const groups = (duo: Duo) => gameCatalogue(duo, here).map(({ group }) => group.id);
+    expect(groups(duoWith(true, false))).not.toContain("afterDark");
+    expect(groups(duoWith(false, true))).not.toContain("afterDark");
+    const on = gameCatalogue(duoWith(true, true), here);
+    expect(on.find(({ group }) => group.id === "afterDark")?.kinds).toEqual(expect.arrayContaining([...AFTER_DARK]));
+  });
+
+  it("never makes an after dark game tonight's pick", () => {
+    const viewer = null;
+    const partner = { interests: [], vibes: [], hangouts: [], rhythm: null, intent: null } as never;
+    for (let day = 0; day < 60; day += 1) {
+      const pick = tonightsGame(viewer, partner, duoWith(true, true), here, day * 86_400_000, "Kavya");
+      expect(AFTER_DARK).not.toContain(pick.kind);
+    }
+  });
+
+  it("takes both switches from the server", () => {
+    const state = { duos: [] } as unknown as SocialState;
+    const next = withServerDuo(state, {
+      duoId: "duo-1",
+      profileId: "p" as ProfileId,
+      createdAt: 1,
+      me: null,
+      activity: null,
+      afterDark: { mine: true, theirs: false },
+    });
+    expect(next.duos[0]?.afterDark).toEqual({ mine: true, theirs: false });
+  });
+
+  it("never trusts a switch saved on this device: it's the server's", () => {
+    const saved = { ...duoWith(true, true) } as unknown as Record<string, unknown>;
+    expect(parseDuo(saved)?.afterDark).toEqual({ mine: false, theirs: false });
+  });
+});

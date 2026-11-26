@@ -9,6 +9,7 @@ import { isRecord } from "@/lib/parse";
 import type { DuoMemberState, ServerMoment } from "@/services/duos/DuoService";
 import type {
   ActivitySummary,
+  AfterDark,
   ConversationStarter,
   ConversationSummary,
   Duo,
@@ -24,6 +25,7 @@ import type {
 import { withServerRun, withServerRuns } from "./duo/activities";
 import { withServerMoments } from "./duo/moments";
 import {
+  AFTER_DARK_OFF,
   EMPTY_ACTIVITY,
   EMPTY_CONVERSATION,
   EMPTY_MOVIE,
@@ -107,6 +109,8 @@ export interface ServerDuo {
   activity: ActivitySummary | null;
   /** What it has played of each game; absent when the answer didn't include it. */
   games?: DuoGames;
+  /** Both After dark switches; absent when the answer didn't include them. */
+  afterDark?: AfterDark;
 }
 
 /** How Duos were keyed on this device before the server had them. */
@@ -140,6 +144,7 @@ export function withServerDuo(state: SocialState, server: ServerDuo): SocialStat
   }
   if (server.activity) duo = { ...duo, activity: server.activity };
   if (server.games) duo = { ...duo, games: server.games };
+  if (server.afterDark) duo = { ...duo, afterDark: server.afterDark };
   if (found && sameDuo(found, duo)) return state;
   if (index === -1) return { ...state, duos: [duo, ...state.duos] };
   return { ...state, duos: state.duos.map((existing, i) => (i === index ? duo : existing)) };
@@ -161,6 +166,8 @@ function sameDuo(prev: Duo, next: Duo): boolean {
     prev.id === next.id &&
     prev.status === next.status &&
     prev.muted === next.muted &&
+    prev.afterDark?.mine === next.afterDark?.mine &&
+    prev.afterDark?.theirs === next.afterDark?.theirs &&
     prev.lastSeenAt === next.lastSeenAt &&
     prev.momentsSeenAt === next.momentsSeenAt &&
     prev.messages === next.messages &&
@@ -205,6 +212,7 @@ export function applyUnmatch(state: SocialState, duoId: DuoId, now: number): Soc
     runs: [],
     activity: EMPTY_ACTIVITY,
     games: {},
+    afterDark: AFTER_DARK_OFF,
     moments: [],
     starter: null,
     savedPlanRunId: null,
@@ -217,6 +225,15 @@ export function applyUnmatch(state: SocialState, duoId: DuoId, now: number): Soc
 
 export function applyMute(state: SocialState, duoId: DuoId, muted: boolean): SocialState {
   return updateDuo(state, duoId, (duo) => (duo.muted === muted ? duo : { ...duo, muted }));
+}
+
+/** Both After dark switches, as the server answered (or the viewer's own, ahead of it). */
+export function applyAfterDark(state: SocialState, duoId: DuoId, afterDark: AfterDark): SocialState {
+  return updateDuo(state, duoId, (duo) =>
+    duo.afterDark?.mine === afterDark.mine && duo.afterDark?.theirs === afterDark.theirs
+      ? duo
+      : { ...duo, afterDark },
+  );
 }
 
 export function applyMarkSeen(state: SocialState, duoId: DuoId, now: number): SocialState {

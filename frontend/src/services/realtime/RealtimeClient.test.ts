@@ -199,6 +199,16 @@ describe("RealtimeClient", () => {
     expect(events.map((event) => event.type)).toEqual(["ready"]);
   });
 
+  it("passes on a change to After dark, so the Duo is read again", () => {
+    const events: ServerEvent[] = [];
+    client.on((event) => events.push(event));
+    client.start();
+    latest().ready();
+    const changed = { type: "duo:after-dark", duoId: DUO, at: "2026-11-26T10:00:00Z" };
+    latest().onmessage?.(new MessageEvent("message", { data: JSON.stringify(changed) }));
+    expect(events.at(-1)).toEqual(changed);
+  });
+
   it("keeps trying however long the outage lasts", () => {
     // A phone goes through dead spots all day. Giving up after a few tries left
     // chat and the Duo silently frozen until the app was reopened.

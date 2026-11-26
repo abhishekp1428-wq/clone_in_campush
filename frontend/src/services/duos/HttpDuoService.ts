@@ -5,7 +5,7 @@ import type { ReportReason } from "@/services/discovery/DiscoveryService";
 import { toConversation } from "@/services/chat/HttpChatService";
 import { toCard } from "@/services/discovery/HttpDiscoveryService";
 import { isActivityKind } from "@/config/activities";
-import type { DuoGames, DuoId } from "@/types";
+import type { AfterDark, DuoGames, DuoId } from "@/types";
 import type { DuoMemberState, DuoService, DuoSnapshot, MomentsPage } from "./DuoService";
 
 type Schemas = components["schemas"];
@@ -43,6 +43,11 @@ export function toGames(dto: Schemas["DuoSnapshot"]["games"] | undefined): DuoGa
   return games;
 }
 
+/** Both switches; a server that didn't send them (one deployed before them) means off. */
+export function toAfterDark(dto: Schemas["AfterDarkOut"] | undefined): AfterDark {
+  return { mine: dto?.mine === true, theirs: dto?.theirs === true };
+}
+
 export class HttpDuoService implements DuoService {
   async get(duoId: DuoId, signal?: AbortSignal): Promise<DuoSnapshot> {
     const dto = await api.get<Schemas["DuoSnapshot"]>(`/v1/duos/${encodeURIComponent(duoId)}`, {
@@ -58,6 +63,7 @@ export class HttpDuoService implements DuoService {
       activity: toActivitySummary(dto.activity),
       games: toGames(dto.games),
       savedPlanRunId: dto.savedPlanRunId ?? null,
+      afterDark: toAfterDark(dto.afterDark),
     };
   }
 
@@ -112,6 +118,17 @@ export class HttpDuoService implements DuoService {
       { idempotencyKey: crypto.randomUUID(), retries: 2 },
     );
     return toMemberState(dto);
+  }
+
+  async setAfterDark(duoId: DuoId, on: boolean): Promise<AfterDark> {
+    const body: Schemas["AfterDarkIn"] = { on };
+    // Setting a value, so a resend is harmless.
+    const dto = await api.put<Schemas["AfterDarkOut"]>(
+      `/v1/duos/${encodeURIComponent(duoId)}/after-dark`,
+      body,
+      { idempotencyKey: crypto.randomUUID(), retries: 2 },
+    );
+    return toAfterDark(dto);
   }
 
   async report(duoId: DuoId, reason: ReportReason, detail: string): Promise<void> {
