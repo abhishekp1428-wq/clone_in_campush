@@ -132,6 +132,24 @@ describe("Truth or Dare", () => {
     expect(screen.getByText("Kavya answered: The canteen.")).toBeInTheDocument();
   });
 
+  it("shows the other person's last turn on the viewer's own turn", () => {
+    show(
+      run({
+        turn: "me",
+        turnNumber: 2,
+        turns: [turn({ number: 1, by: "them", outcome: "answered", text: "The canteen." })],
+      }),
+    );
+    // On the page itself, not only in the read-aloud region.
+    expect(screen.getAllByText("The canteen.").some((node) => !node.closest("[aria-live]"))).toBe(true);
+    expect(screen.getAllByText(CARD).length).toBeGreaterThan(0);
+  });
+
+  it("says a dare was done, or a card skipped, without counting", () => {
+    show(run({ turn: "me", turnNumber: 2, turns: [turn({ number: 1, by: "them", choice: "dare", outcome: "done" })] }));
+    expect(screen.getAllByText("Kavya did the dare.").some((node) => !node.closest("[aria-live]"))).toBe(true);
+  });
+
   it("waits while it's their turn, naming the kind of card only", () => {
     show(run({ turn: "them", turnNumber: 2, turns: [turn({ outcome: "skipped" }), turn({ number: 2, by: "them", choice: "dare" })] }));
     expect(screen.getByText("Kavya is on a dare…")).toBeInTheDocument();

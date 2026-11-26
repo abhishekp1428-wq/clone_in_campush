@@ -104,10 +104,14 @@ export function TruthOrDare({ duo, partner, presence, onClose, onTalk, unseen }:
     </p>
   );
 
+  // Their last turn, shown on yours: a truth's answer is the other person's to read.
+  const theirs = state.phase !== "waiting" && last?.by === "them" && last.outcome !== null ? last : undefined;
+
   return shell(
     <div className="flex flex-1 flex-col px-5 pb-4">
       {announce}
       {progress}
+      {theirs && <TheirTurn turn={theirs} name={partner.name} />}
       {state.phase === "pick" && (
         <Pick
           busy={busy}
@@ -139,6 +143,19 @@ export function TruthOrDare({ duo, partner, presence, onClose, onTalk, unseen }:
       </div>
     </div>,
     leave,
+  );
+}
+
+/** The other person's last turn: their card, and what they did with it. */
+function TheirTurn({ turn, name }: { turn: TodTurn; name: string }) {
+  const what =
+    turn.outcome === "answered" ? `${name} answered:` : turn.outcome === "done" ? `${name} did the dare.` : `${name} skipped that one.`;
+  return (
+    <div className="mt-4 border-l-[3px] border-muted-foreground px-3.5 py-2">
+      <span className={cn("block text-xs text-muted-foreground", WRAP_WORDS)}>{turn.card}</span>
+      <p className={cn("mt-0.5", turn.outcome === "answered" ? "text-xs text-muted-foreground" : "font-semibold")}>{what}</p>
+      {turn.outcome === "answered" && <p className={cn("font-semibold", WRAP_WORDS)}>{turn.text}</p>}
+    </div>
   );
 }
 
