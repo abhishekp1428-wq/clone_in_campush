@@ -1620,7 +1620,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             // The shelf may have appeared or gone for both: the Duo (both switches,
             // games played) and its runs, as the server now shows them.
             void syncDuo(event.duoId)
-              .then(() => loadActivities(event.duoId))
+              .then(() => Promise.all([loadActivities(event.duoId), loadRooms(event.duoId)]))
               .catch(() => undefined);
             return;
           case "presence:update":
@@ -1655,9 +1655,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (before) commit(applyAfterDark(socialRef.current, duoId, before));
         throw error;
       }
-      await loadActivities(duoId).catch(() => undefined);
+      await Promise.all([loadActivities(duoId), loadRooms(duoId)]).catch(() => undefined);
     },
-    [commit, loadActivities],
+    [commit, loadActivities, loadRooms],
   );
 
   // The server closed the connection saying "sign in": check with a REST call.

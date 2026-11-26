@@ -85,11 +85,14 @@ export function momentText(duo: Duo, run: DuoActivityRun, partnerName: string): 
       return movie ? moviePickedMoment(movie, run.together === true) : null;
     }
     case "who_more_likely":
-    case "who_more_likely_after_dark":
       return likelyMoment(run, partnerName);
     case "never_have_i_ever":
-    case "never_have_i_ever_after_dark":
       return neverMoment(run, partnerName);
+    // After dark's moments never quote a card: only that you played it, together.
+    case "who_more_likely_after_dark":
+      return { title: "You played Who's More Likely: After Dark together.", detail: "After dark" };
+    case "never_have_i_ever_after_dark":
+      return { title: "You played Never Have I Ever: After Dark together.", detail: "After dark" };
     case "stone_paper_scissors":
       return spsMoment(run, partnerName);
     case "name_place_animal_thing":

@@ -13,7 +13,7 @@ vi.mock("framer-motion", async (importOriginal) => ({
   useReducedMotion: () => true,
 }));
 
-const answer = vi.fn(async () => null);
+const answer = vi.fn(async (..._args: unknown[]): Promise<unknown> => ({}));
 const handle: { run: EggRaceRun | undefined } = { run: undefined };
 vi.mock("./useRun", () => ({
   useRun: () => ({ ...handle, error: null, limit: null, busy: false, answer, end: vi.fn(), restart: vi.fn() }),
@@ -48,9 +48,8 @@ const race = (over: Partial<EggRaceRun> = {}): EggRaceRun => ({
 const duo: Duo = newDuo("duo-1", "p" as ProfileId, 1);
 const NAME = { U: "Up", R: "Right", D: "Down", L: "Left" } as const;
 
-function show(r: EggRaceRun) {
-  handle.run = r;
-  const props: ActivityScreenProps = {
+function props(): ActivityScreenProps {
+  return {
     duo,
     profile: {} as ActivityScreenProps["profile"],
     viewer: null,
@@ -61,7 +60,18 @@ function show(r: EggRaceRun) {
     onClose: vi.fn(),
     onTalk: vi.fn(),
   };
-  return render(<EggRace {...props} />);
+}
+
+function show(r: EggRaceRun) {
+  handle.run = r;
+  return render(<EggRace {...props()} />);
+}
+
+function playToTheEgg() {
+  for (const move of fixture.solution) {
+    press(move as keyof typeof NAME);
+    act(() => vi.advanceTimersByTime(100));
+  }
 }
 
 const press = (move: keyof typeof NAME) => fireEvent.click(screen.getByRole("button", { name: NAME[move] }));
@@ -134,5 +144,28 @@ describe("Egg Race", () => {
     expect(screen.getByRole("heading", { name: "You found it first." })).toBeInTheDocument();
     expect(screen.getByText("38.0 s")).toBeInTheDocument();
     expect(screen.getByText("41.3 s")).toBeInTheDocument();
+  });
+
+  it("starts the next maze afresh on a rematch", () => {
+    const view = show(race());
+    playToTheEgg();
+    expect(answer).toHaveBeenCalledTimes(1);
+    handle.run = race({ id: "run-2" });
+    view.rerender(<EggRace {...props()} />);
+    expect(screen.getByText("0:00.0")).toBeInTheDocument();
+    press(fixture.solution[0] as keyof typeof NAME);
+    expect(screen.queryByText(/^Row 1, column 1\./)).not.toBeInTheDocument();
+  });
+
+  it("offers to send again when the path didn't reach the server", async () => {
+    answer.mockResolvedValueOnce(null);
+    show(race());
+    playToTheEgg();
+    await act(async () => undefined);
+    const again = screen.getByRole("button", { name: "Send again" });
+    answer.mockResolvedValueOnce({});
+    fireEvent.click(again);
+    expect(answer).toHaveBeenCalledTimes(2);
+    expect(answer.mock.calls[1]).toEqual(answer.mock.calls[0]);
   });
 });

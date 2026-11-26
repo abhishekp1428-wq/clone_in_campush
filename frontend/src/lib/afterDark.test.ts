@@ -5,8 +5,8 @@ import { tonightsGame } from "@/lib/duoRecommendations";
 import { gameCatalogue } from "@/lib/games/catalogue";
 import { parseDuo } from "@/lib/parseDuo";
 import { newDuo } from "@/state/duo/model";
-import { withServerDuo, type SocialState } from "@/state/social";
-import type { ActivityKind, Duo, DuoPresence, ProfileId } from "@/types";
+import { applyAfterDark, withServerDuo, type SocialState } from "@/state/social";
+import type { ActivityKind, Duo, DuoActivityRun, DuoInvitation, DuoPresence, ProfileId, SharedMoment } from "@/types";
 
 // Every game available, so only the After dark rule decides what's listed.
 vi.mock("@/config/activities", async (importOriginal) => {
@@ -76,5 +76,40 @@ describe("After dark in the app", () => {
   it("never trusts a switch saved on this device: it's the server's", () => {
     const saved = { ...duoWith(true, true) } as unknown as Record<string, unknown>;
     expect(parseDuo(saved)?.afterDark).toEqual({ mine: false, theirs: false });
+  });
+
+  it("drops every After dark run, moment and invitation from the phone once it's off", () => {
+    const run = (id: string, kind: ActivityKind) => ({ id, kind }) as unknown as DuoActivityRun;
+    const moment = (id: string, type: ActivityKind) => ({ id, type, runId: id }) as unknown as SharedMoment;
+    const invite = (id: string, activity: ActivityKind | null) => ({ id, activity }) as unknown as DuoInvitation;
+    const full: Duo = {
+      ...duoWith(true, true),
+      runs: [run("r1", "truth_or_dare"), run("r2", "this_or_that")],
+      moments: [moment("m1", "egg_race"), moment("m2", "tic_tac_toe")],
+      invitations: [invite("i1", "swim_team"), invite("i2", null)],
+    };
+    const state = { duos: [full] } as unknown as SocialState;
+    const keep = (next: SocialState) => {
+      const duo = next.duos[0]!;
+      return [duo.runs.map((r) => r.id), duo.moments.map((m) => m.id), duo.invitations.map((i) => i.id)];
+    };
+    // The other phone switched off: the server says so.
+    const synced = withServerDuo(state, {
+      duoId: "duo-1",
+      profileId: "p" as ProfileId,
+      createdAt: 1,
+      me: null,
+      activity: null,
+      afterDark: { mine: true, theirs: false },
+    });
+    expect(keep(synced)).toEqual([["r2"], ["m2"], ["i2"]]);
+    // This phone switched off.
+    expect(keep(applyAfterDark(state, "duo-1", { mine: false, theirs: true }))).toEqual([["r2"], ["m2"], ["i2"]]);
+    // On for both: nothing is dropped.
+    expect(keep(applyAfterDark(state, "duo-1", { mine: true, theirs: true }))).toEqual([
+      ["r1", "r2"],
+      ["m1", "m2"],
+      ["i1", "i2"],
+    ]);
   });
 });

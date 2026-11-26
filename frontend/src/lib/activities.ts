@@ -361,22 +361,17 @@ export function neverStatement(id: string): NeverStatement | undefined {
   return NEVER_HAVE_I_EVER_STATEMENTS.find((statement) => statement.id === id);
 }
 
-/**
- * The rounds whose question is still in the content (the server's ids may outlive it).
- * An After Dark pack's cards come with its run instead, and have no starter.
- */
+/** The rounds whose question is still in the content (the server's ids may outlive it). */
 function knownLikely(run: WhoMoreLikelyRun) {
   return run.rounds.flatMap((round) => {
-    const own = run.prompts?.[round.questionId];
-    const question = own ? { id: round.questionId, prompt: own, starter: "" } : likelyQuestion(round.questionId);
+    const question = likelyQuestion(round.questionId);
     return question ? [{ round, question }] : [];
   });
 }
 
 function knownNever(run: NeverHaveIEverRun) {
   return run.rounds.flatMap((round) => {
-    const own = run.prompts?.[round.questionId];
-    const statement = own ? { id: round.questionId, text: own, starter: "" } : neverStatement(round.questionId);
+    const statement = neverStatement(round.questionId);
     return statement ? [{ round, statement }] : [];
   });
 }

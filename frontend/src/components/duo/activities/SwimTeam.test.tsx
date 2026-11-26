@@ -68,9 +68,8 @@ const swim = (over: Partial<SwimTeamRun> = {}): SwimTeamRun => ({
 });
 const duo: Duo = newDuo(DUO, "p" as ProfileId, 1);
 
-function show(r: SwimTeamRun, here = true) {
-  handle.run = r;
-  const props: ActivityScreenProps = {
+function props(here = true): ActivityScreenProps {
+  return {
     duo,
     profile: {} as ActivityScreenProps["profile"],
     viewer: null,
@@ -81,7 +80,11 @@ function show(r: SwimTeamRun, here = true) {
     onClose: vi.fn(),
     onTalk: vi.fn(),
   };
-  return render(<SwimTeam {...props} />);
+}
+
+function show(r: SwimTeamRun, here = true) {
+  handle.run = r;
+  return render(<SwimTeam {...props(here)} />);
 }
 
 function hear(event: ServerEvent) {
@@ -90,8 +93,11 @@ function hear(event: ServerEvent) {
   });
 }
 
+let startsAt = 0;
+
 /** Both ready: the server starts the swim three seconds ahead. */
 function start() {
+  startsAt = Date.now() + 3000;
   fireEvent.click(screen.getByRole("button", { name: "Ready" }));
   const now = new Date(Date.now()).toISOString();
   hear({
@@ -105,12 +111,13 @@ function start() {
   });
 }
 
-/** Kavya's phone: its once-a-second keepalive, for `seconds` seconds. */
-function kavyaHere(seconds: number) {
+/** Kavya's phone: its once-a-second keepalive, for `seconds` seconds, a few ticks ahead as hers are. */
+function kavyaHere(seconds: number, { stale = false } = {}) {
   for (let s = 0; s < seconds; s += 1) {
     act(() => vi.advanceTimersByTime(1000));
     const now = new Date(Date.now()).toISOString();
-    hear({ type: "game:input", duoId: DUO, runId: RUN, tick: 0, steer: 0, serverTime: now, at: now });
+    const tick = stale ? 0 : Math.max(0, Math.floor(((Date.now() - startsAt) * 30) / 1000)) + 4;
+    hear({ type: "game:input", duoId: DUO, runId: RUN, tick, steer: 0, serverTime: now, at: now });
   }
 }
 
@@ -205,5 +212,67 @@ describe("Swim Team", () => {
   it("finishes with how far you swam together", () => {
     show(swim({ status: "completed", completedAt: 2, submitted: true, distance: 212_700 }));
     expect(screen.getByRole("heading", { name: "212 m together." })).toBeInTheDocument();
+  });
+
+  it("carries on when the other phone comes back within twenty seconds", () => {
+    show(swim());
+    start();
+    kavyaHere(3);
+    act(() => vi.advanceTimersByTime(6000));
+    expect(screen.getByText(/Waiting for Kavya…/)).toBeInTheDocument();
+    // Still saying it's here while paused, so the other phone carries on too.
+    expect(live.gameInput.mock.calls.length).toBeGreaterThan(0);
+    kavyaHere(1);
+    expect(screen.queryByText(/Waiting for Kavya…/)).not.toBeInTheDocument();
+    // The paused seconds aren't swum all at once: it picks up where it stopped.
+    expect(answer).not.toHaveBeenCalled();
+  });
+
+  it("says it's ready again after the connection comes back", () => {
+    show(swim());
+    start();
+    kavyaHere(3);
+    live.gameReady.mockClear();
+    hear({ type: "duo:joined", duoId: DUO, version: 1, at: new Date(Date.now()).toISOString() });
+    expect(live.gameReady).toHaveBeenCalledWith(DUO, RUN);
+  });
+
+  it("says it's ready again while it waits, so the server never forgets", () => {
+    show(swim());
+    fireEvent.click(screen.getByRole("button", { name: "Ready" }));
+    live.gameReady.mockClear();
+    act(() => vi.advanceTimersByTime(21_000));
+    expect(live.gameReady).toHaveBeenCalledWith(DUO, RUN);
+  });
+
+  it("waits for the other phone to reach a hit before calling it", () => {
+    show(swim());
+    start();
+    kavyaHere(12, { stale: true });
+    expect(answer).not.toHaveBeenCalledWith("result", expect.objectContaining({ dropped: false }));
+  });
+
+  it("starts afresh on a rematch", () => {
+    const view = show(swim());
+    start();
+    kavyaHere(12);
+    expect(answer).toHaveBeenCalledTimes(1);
+    handle.run = swim({ id: "run-2" });
+    view.rerender(<SwimTeam {...props()} />);
+    expect(screen.getByRole("button", { name: "Ready" })).toBeEnabled();
+  });
+
+  it("steers from the keyboard too", () => {
+    show(swim());
+    start();
+    kavyaHere(3);
+    live.gameInput.mockClear();
+    const mine = screen.getByRole("button", { name: /Left · you/ });
+    fireEvent.keyDown(mine, { key: " " });
+    act(() => vi.advanceTimersByTime(250));
+    expect(live.gameInput.mock.calls.some((call) => call[3] === 1)).toBe(true);
+    fireEvent.keyUp(mine, { key: " " });
+    act(() => vi.advanceTimersByTime(250));
+    expect(live.gameInput.mock.calls.at(-1)?.[3]).toBe(0);
   });
 });

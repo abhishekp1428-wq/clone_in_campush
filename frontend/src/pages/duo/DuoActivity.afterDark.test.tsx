@@ -72,6 +72,11 @@ describe("an After dark game's page", () => {
     expect(screen.queryByRole("button", { name: /play|start/i })).not.toBeInTheDocument();
   });
 
+  it("doesn't name the game while it's off", () => {
+    open("truth_or_dare", { mine: true, theirs: false });
+    expect(screen.queryByText("Truth or Dare")).not.toBeInTheDocument();
+  });
+
   it("goes back to the games from there", () => {
     open("truth_or_dare", { mine: true, theirs: false });
     fireEvent.click(screen.getByRole("button", { name: "Back to games" }));

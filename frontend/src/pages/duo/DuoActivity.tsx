@@ -182,7 +182,7 @@ function ActivityPage({ activity }: { activity: string | undefined }) {
   const info = ACTIVITIES[kind];
   if (off) {
     return (
-      <GameShell title={info.title} kind={kind} partner={partner} presence={presence} onClose={back}>
+      <GameShell title="After dark" partner={partner} presence={presence} onClose={back}>
         <AfterDarkOff onBack={() => navigate(duoRoomPath(duo.id, "games"))} />
       </GameShell>
     );

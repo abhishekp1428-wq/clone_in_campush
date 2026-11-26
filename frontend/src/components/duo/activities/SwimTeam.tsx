@@ -33,6 +33,8 @@ const SEND_EVERY_MS = 200;
 const KEEPALIVE_MS = 1_000;
 /** "Kavya is steering right" is read out at most this often. */
 const SAY_EVERY_MS = 2_000;
+/** While waiting for the other phone, "ready" is said again this often (the server forgets it after 30 s). */
+const READY_AGAIN_MS = 20_000;
 
 type Phase = "ready" | "waiting" | "countdown" | "swimming" | "paused" | "done";
 
@@ -70,13 +72,41 @@ export function SwimTeam({ duo, partner, presence, live, onClose, onTalk, unseen
   const phaseRef = useRef<Phase>("ready");
   const finished = useRef(false);
   const canvas = useRef<HTMLCanvasElement>(null);
+  // The other phone's latest tick: a hit is called only once it has caught up to it,
+  // since its late steer could still have swum round it.
+  const theirTick = useRef(-1);
+  // When the swim paused: the clock stands still until the other phone is back.
+  const pausedAt = useRef<number | null>(null);
 
   const moveTo = useCallback((next: Phase) => {
     phaseRef.current = next;
     setPhase(next);
   }, []);
 
-  const tickNow = () => Math.max(0, Math.floor(((Date.now() - startsAt.current) * TICKS_PER_SECOND) / 1000));
+  // A rematch is a new run: everything of the last swim goes.
+  useEffect(() => {
+    game.current = null;
+    finished.current = false;
+    theirTick.current = -1;
+    pausedAt.current = null;
+    steer.current = 0;
+    window.clearTimeout(sendTimer.current);
+    setDistance(0);
+    setSaid("");
+    moveTo("ready");
+  }, [runId, moveTo]);
+
+  const tickNow = () =>
+    Math.max(0, Math.floor((((pausedAt.current ?? Date.now()) - startsAt.current) * TICKS_PER_SECOND) / 1000));
+
+  /** Back from a pause: the clock carries on from where it stood. */
+  const resume = useCallback(() => {
+    if (pausedAt.current !== null) {
+      startsAt.current += Date.now() - pausedAt.current;
+      pausedAt.current = null;
+    }
+    if (phaseRef.current === "paused") moveTo("swimming");
+  }, [moveTo]);
 
   const finish = useCallback(
     (dropped: boolean) => {
@@ -104,7 +134,7 @@ export function SwimTeam({ duo, partner, presence, live, onClose, onTalk, unseen
       if (steer.current === value) return;
       steer.current = value;
       const phaseNow = phaseRef.current;
-      if (phaseNow !== "swimming" && phaseNow !== "countdown") return;
+      if (phaseNow !== "swimming" && phaseNow !== "countdown" && phaseNow !== "paused") return;
       window.clearTimeout(sendTimer.current);
       const wait = SEND_EVERY_MS - (Date.now() - sentAt.current);
       if (wait <= 0) send();
@@ -118,6 +148,14 @@ export function SwimTeam({ duo, partner, presence, live, onClose, onTalk, unseen
     if (!runId) return;
     return realtime.on((event) => {
       if (!("duoId" in event) || event.duoId !== duo.id) return;
+      const inSwim = phaseRef.current === "countdown" || phaseRef.current === "swimming" || phaseRef.current === "paused";
+      // Back on the connection (a new socket knows nothing of this swim), or the server
+      // has lost it: say ready again; the server answers with the swim's own start.
+      const lostSeat = event.type === "error" && event.command.startsWith("game:") && event.code === "game_not_started";
+      if ((event.type === "duo:joined" || lostSeat) && inSwim) {
+        realtime.gameReady(duo.id, runId);
+        return;
+      }
       if (event.type === "game:start" && event.runId === runId) {
         if (game.current) return; // said again after a reconnect: already swimming
         game.current = new Lockstep(event.seed);
@@ -129,7 +167,9 @@ export function SwimTeam({ duo, partner, presence, live, onClose, onTalk, unseen
         moveTo("countdown");
       } else if (event.type === "game:input" && event.runId === runId) {
         game.current?.input(other, event.tick, event.steer);
+        theirTick.current = Math.max(theirTick.current, event.tick);
         heard.current = Date.now();
+        resume();
         if (event.steer === 1 && Date.now() - lastSaid.current >= SAY_EVERY_MS) {
           lastSaid.current = Date.now();
           setSaid(`${partner.name} is steering ${other}`);
@@ -138,7 +178,14 @@ export function SwimTeam({ duo, partner, presence, live, onClose, onTalk, unseen
         finish(true);
       }
     });
-  }, [duo.id, runId, other, partner.name, finish, moveTo]);
+  }, [duo.id, runId, other, partner.name, finish, moveTo, resume]);
+
+  // Waiting for the other phone: say ready again now and then, so it's never forgotten.
+  useEffect(() => {
+    if (phase !== "waiting" || !runId) return;
+    const timer = window.setInterval(() => realtime.gameReady(duo.id, runId), READY_AGAIN_MS);
+    return () => window.clearInterval(timer);
+  }, [phase, duo.id, runId]);
 
   // The clock: count down, step, pause on silence, keep alive, draw.
   useEffect(() => {
@@ -153,19 +200,23 @@ export function SwimTeam({ duo, partner, presence, live, onClose, onTalk, unseen
       }
       const silent = now - Math.max(heard.current, startsAt.current);
       if (silent >= END_AFTER_MS) return finish(true);
+      // Still here, even while paused, so the other phone knows to carry on.
+      if (now - sentAt.current >= KEEPALIVE_MS) send();
       if (silent >= PAUSE_AFTER_MS) {
+        if (pausedAt.current === null) pausedAt.current = now;
         if (phaseRef.current !== "paused") moveTo("paused");
         return;
       }
+      resume();
       if (phaseRef.current !== "swimming") moveTo("swimming");
       current.advanceTo(tickNow());
       setDistance(current.state.distance);
-      if (now - sentAt.current >= KEEPALIVE_MS) send();
-      if (current.state.hit) return finish(false);
+      // A hit counts once the other phone's steering has reached it.
+      if (current.state.hit && theirTick.current >= current.state.tick) return finish(false);
       if (typeof document === "undefined" || !document.hidden) draw(canvas.current, current, reduce);
     }, FRAME_MS);
     return () => window.clearInterval(timer);
-  }, [phase, finish, moveTo, send, reduce]);
+  }, [phase, finish, moveTo, send, reduce, resume]);
 
   // Leaving mid-swim ends it for the other phone too.
   useEffect(
@@ -251,11 +302,21 @@ export function SwimTeam({ duo, partner, presence, live, onClose, onTalk, unseen
   }
 
   const mine = role === "left";
+  const held = (key: string) => key === " " || key === "Enter";
   const hold = {
     onPointerDown: () => press(1),
     onPointerUp: () => press(0),
     onPointerLeave: () => press(0),
     onPointerCancel: () => press(0),
+    // Keyboard and switch access: held down while the key is.
+    onKeyDown: (event: React.KeyboardEvent) => {
+      if (!held(event.key)) return;
+      event.preventDefault();
+      if (!event.repeat) press(1);
+    },
+    onKeyUp: (event: React.KeyboardEvent) => {
+      if (held(event.key)) press(0);
+    },
   };
   return shell(
     <div className="flex flex-1 flex-col px-5 pb-4">

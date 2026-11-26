@@ -4,9 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { GameShell } from "@/components/duo/games/GameShell";
 import { ACTIVITIES } from "@/config/activities";
 import { canMove, parseWalls, replay, whereText, type Direction } from "@/lib/games/maze";
+import { cn } from "@/lib/utils";
 import type { EggRaceRun } from "@/types";
 import { useLeave, useTalk } from "./gameHooks";
-import { GameFinish, Problem, RunOpening } from "./gameParts";
+import { GameFinish, PILL, Problem, RunOpening } from "./gameParts";
 import type { ActivityScreenProps } from "./types";
 import { useRun } from "./useRun";
 
@@ -141,8 +142,30 @@ export function EggRace({ duo, partner, presence, onClose, onTalk, unseen }: Act
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [bumps, setBumps] = useState(0);
+  // The path, once it reached the egg: sent, and kept to send again if that failed.
+  const [unsent, setUnsent] = useState<{ moves: string; timeMs: number } | null>(null);
   const sent = useRef(false);
   const swipe = useRef<{ x: number; y: number } | null>(null);
+
+  // A rematch is a new run: a new maze, from the start, with the clock stopped.
+  const runKey = run?.id ?? null;
+  useEffect(() => {
+    sent.current = false;
+    setMoves("");
+    setStartedAt(null);
+    setBumps(0);
+    setUnsent(null);
+  }, [runKey]);
+
+  /** Sends the finished path; if it didn't get through, keeps it to send again (same command). */
+  const submit = useCallback(
+    async (path: { moves: string; timeMs: number }) => {
+      setUnsent(null);
+      const landed = await answer("run", { type: "race", moves: path.moves, timeMs: path.timeMs });
+      if (landed === null) setUnsent(path);
+    },
+    [answer],
+  );
 
   const playing = run !== undefined && run !== null && !run.ended && run.status !== "completed" && run.mine === null;
   const walls = useMemo(() => (run ? parseWalls(run.walls, run.cols, run.rows) : null), [run]);
@@ -169,10 +192,10 @@ export function EggRace({ duo, partner, presence, onClose, onTalk, unseen }: Act
       const end = replay(walls, run.cols, next);
       if (end && end[0] === run.egg[0] && end[1] === run.egg[1]) {
         sent.current = true;
-        void answer("run", { type: "race", moves: next, timeMs: Date.now() - first });
+        void submit({ moves: next, timeMs: Date.now() - first });
       }
     },
-    [playing, walls, run, at, startedAt, moves, answer],
+    [playing, walls, run, at, startedAt, moves, submit],
   );
 
   useEffect(() => {
@@ -298,6 +321,11 @@ export function EggRace({ duo, partner, presence, onClose, onTalk, unseen }: Act
       </div>
       <div className="mt-auto pt-4">
         <Problem error={error} />
+        {unsent && (
+          <button type="button" onClick={() => void submit(unsent)} className={cn(PILL, "bg-primary text-ink tap")}>
+            Send again
+          </button>
+        )}
       </div>
     </div>,
     leave,

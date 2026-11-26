@@ -5,6 +5,8 @@
 // rules can be reasoned about (and tested) without React. AppProvider owns the
 // timers and calls into these. Duo-level rules live in state/duo/ (model,
 // activities, rooms, scheduler); this file is their entry point.
+import { isActivityKind } from "@/config/activities";
+import { afterDarkOn, isAfterDark } from "@/lib/duo";
 import { isRecord } from "@/lib/parse";
 import type { DuoMemberState, ServerMoment } from "@/services/duos/DuoService";
 import type {
@@ -144,8 +146,9 @@ export function withServerDuo(state: SocialState, server: ServerDuo): SocialStat
   }
   if (server.activity) duo = { ...duo, activity: server.activity };
   if (server.games) duo = { ...duo, games: server.games };
-  if (server.afterDark) duo = { ...duo, afterDark: server.afterDark };
-  if (found && sameDuo(found, duo)) return state;
+  if (server.afterDark) duo = withoutAfterDarkUnlessOn({ ...duo, afterDark: server.afterDark });
+  const dropped = found !== undefined && (duo.runs !== found.runs || duo.moments !== found.moments || duo.invitations !== found.invitations);
+  if (found && !dropped && sameDuo(found, duo)) return state;
   if (index === -1) return { ...state, duos: [duo, ...state.duos] };
   return { ...state, duos: state.duos.map((existing, i) => (i === index ? duo : existing)) };
 }
@@ -231,9 +234,30 @@ export function applyMute(state: SocialState, duoId: DuoId, muted: boolean): Soc
 export function applyAfterDark(state: SocialState, duoId: DuoId, afterDark: AfterDark): SocialState {
   return updateDuo(state, duoId, (duo) =>
     duo.afterDark?.mine === afterDark.mine && duo.afterDark?.theirs === afterDark.theirs
-      ? duo
-      : { ...duo, afterDark },
+      ? withoutAfterDarkUnlessOn(duo)
+      : withoutAfterDarkUnlessOn({ ...duo, afterDark }),
   );
+}
+
+/**
+ * While either of you has After dark off, this phone keeps nothing of it either:
+ * its runs, moments and invitations go (the server keeps them, and sends them
+ * again once both are on). Unchanged lists stay the same objects.
+ */
+export function withoutAfterDarkUnlessOn(duo: Duo): Duo {
+  if (afterDarkOn(duo)) return duo;
+  const runs = duo.runs.filter((run) => !isAfterDark(run.kind));
+  const moments = duo.moments.filter((moment) => !(isActivityKind(moment.type) && isAfterDark(moment.type)));
+  const invitations = duo.invitations.filter((invitation) => !invitation.activity || !isAfterDark(invitation.activity));
+  if (runs.length === duo.runs.length && moments.length === duo.moments.length && invitations.length === duo.invitations.length) {
+    return duo;
+  }
+  return {
+    ...duo,
+    runs: runs.length === duo.runs.length ? duo.runs : runs,
+    moments: moments.length === duo.moments.length ? duo.moments : moments,
+    invitations: invitations.length === duo.invitations.length ? duo.invitations : invitations,
+  };
 }
 
 export function applyMarkSeen(state: SocialState, duoId: DuoId, now: number): SocialState {

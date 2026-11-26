@@ -89,6 +89,34 @@ describe("Truth or Dare, Egg Race and Swim Team runs", () => {
     expect(momentFor(swim({ status: "completed", distance: 212_700 }), "Kavya")?.title).toBe("You swam 212 m together.");
   });
 
+  it("word the After Dark packs' moments without their cards", () => {
+    const packBase = { ...base, status: "completed" as const, completedAt: 2, sealed: [], partnerAnswered: [] };
+    const likely = momentFor(
+      {
+        ...packBase,
+        kind: "who_more_likely_after_dark",
+        questionIds: ["wmlad-01"],
+        prompts: { "wmlad-01": CARD },
+        rounds: [{ questionId: "wmlad-01", mine: "me", theirs: "me" }],
+      },
+      "Kavya",
+    );
+    const never = momentFor(
+      {
+        ...packBase,
+        kind: "never_have_i_ever_after_dark",
+        questionIds: ["nhiad-01"],
+        prompts: { "nhiad-01": CARD },
+        rounds: [{ questionId: "nhiad-01", mine: true, theirs: true }],
+      },
+      "Kavya",
+    );
+    for (const moment of [likely, never]) {
+      expect(moment).not.toBeNull();
+      expect(JSON.stringify(moment)).not.toContain(CARD);
+    }
+  });
+
   it("never put an After dark game in the chat as a suggestion", () => {
     expect(starterFor(tod({ status: "completed" }), "Kavya")).toBeNull();
     expect(starterFor(egg({ status: "completed" }), "Kavya")).toBeNull();
