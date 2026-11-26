@@ -245,7 +245,7 @@ export const ACTIVITIES: Readonly<Record<ActivityKind, ActivityInfo>> = {
     length: "3 min",
     group: "play",
     plays: "turns",
-    available: false,
+    available: true,
     rules: [
       "You get a word and **sixty seconds** to draw it.",
       "{name} watches it come together, then has **three guesses**.",
