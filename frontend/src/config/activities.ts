@@ -181,7 +181,7 @@ export const ACTIVITIES: Readonly<Record<ActivityKind, ActivityInfo>> = {
     length: "5 min",
     group: "play",
     plays: "both",
-    available: false,
+    available: true,
     rules: [
       "Take turns drawing a line between two dots.",
       "Close a box and it's yours, your initial inside. Then **go again**.",
