@@ -468,7 +468,7 @@ scale.
    Games screen, cover, motion primitives, marks; Who's More Likely, Never
    Have I Ever, Stone Paper Scissors, Name Place Animal Thing, Book Cricket.
 2. Turn games: Tic-tac-toe, Dots & Boxes, Drop Four, Petals, Rough Sketch.
-3. Desk games: Carrom, Pen Fight (physics).
+3. Desk games: Carrom, Pen Fight (physics). **Parked on 2026-11-24**: see [`docs/06-ideas-and-backlog/duo-wave3-desk-games.md`](../../06-ideas-and-backlog/duo-wave3-desk-games.md).
 4. After dark: opt-in, the two After Dark packs, Truth or Dare, Egg Race,
    Swim Team (realtime).
 5. Landing page and docs; final whole-Duo verification.
