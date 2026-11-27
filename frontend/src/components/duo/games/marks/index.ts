@@ -3,6 +3,13 @@
 // place of icons or thumbnails (spec: "Game marks").
 import type { ComponentType } from "react";
 import type { ActivityKind } from "@/types";
+import {
+  EggRace,
+  NeverHaveIEverAfterDark,
+  SwimTeam,
+  TruthOrDare,
+  WhoMoreLikelyAfterDark,
+} from "./AfterDark";
 import { BookCricket } from "./BookCricket";
 import { CampusBingo } from "./CampusBingo";
 import { CampusMemory } from "./CampusMemory";
@@ -42,6 +49,11 @@ export const GAME_MARKS: Readonly<Record<ActivityKind, ComponentType<MarkProps>>
   drop_four: DropFour,
   petals: Petals,
   rough_sketch: RoughSketch,
+  who_more_likely_after_dark: WhoMoreLikelyAfterDark,
+  never_have_i_ever_after_dark: NeverHaveIEverAfterDark,
+  truth_or_dare: TruthOrDare,
+  egg_race: EggRace,
+  swim_team: SwimTeam,
   our_questions: Questions,
   first_hangout: FirstHangout,
   campus_bingo: CampusBingo,

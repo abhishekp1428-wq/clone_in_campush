@@ -8,7 +8,20 @@ from typing import Any, Literal
 
 from app.db.enums import ActivityKind, ActivityRunStatus
 from app.db.models import ActivityRun, DuoMoment
-from app.modules.activities.rules import cricket, dots, drop_four, npat, petals, sketch, sps, ttt
+from app.modules.activities.rules import (
+    cricket,
+    dots,
+    drop_four,
+    npat,
+    petals,
+    race,
+    sketch,
+    sps,
+    swim,
+    truth,
+    ttt,
+)
+from app.modules.activities.rules.after_dark_packs import prompts_for
 from app.modules.activities.rules.common import (
     CHOICE_KIND,
     CHOICE_KINDS,
@@ -115,7 +128,7 @@ def view(
             partner_answered=[key for key in keys if key in theirs and key not in mine],
         )
 
-    if run.kind is ActivityKind.WHO_MORE_LIKELY:
+    if run.kind in (ActivityKind.WHO_MORE_LIKELY, ActivityKind.WHO_MORE_LIKELY_AFTER_DARK):
         keys = round_keys(run, viewer)
 
         def pointed(key: str, answer: dict[str, Any]) -> Side:
@@ -123,8 +136,13 @@ def view(
 
         return LikelyRunOut(
             **base,
-            kind="who_more_likely",
+            kind=(
+                "who_more_likely_after_dark"
+                if run.kind is ActivityKind.WHO_MORE_LIKELY_AFTER_DARK
+                else "who_more_likely"
+            ),
             question_ids=keys,
+            prompts=prompts_for(run),
             rounds=[
                 LikelyRoundOut(
                     question_id=key,
@@ -142,12 +160,17 @@ def view(
             partner_answered=[key for key in keys if key in theirs and key not in mine],
         )
 
-    if run.kind is ActivityKind.NEVER_HAVE_I_EVER:
+    if run.kind in (ActivityKind.NEVER_HAVE_I_EVER, ActivityKind.NEVER_HAVE_I_EVER_AFTER_DARK):
         keys = round_keys(run, viewer)
         return NeverRunOut(
             **base,
-            kind="never_have_i_ever",
+            kind=(
+                "never_have_i_ever_after_dark"
+                if run.kind is ActivityKind.NEVER_HAVE_I_EVER_AFTER_DARK
+                else "never_have_i_ever"
+            ),
             question_ids=keys,
+            prompts=prompts_for(run),
             rounds=[
                 NeverRoundOut(question_id=key, mine=mine[key]["have"], theirs=theirs[key]["have"])
                 for key in keys
@@ -328,6 +351,12 @@ def view(
 
     if run.kind is ActivityKind.TIC_TAC_TOE:
         return ttt.view(run, viewer, partner, answers, base)
+    if run.kind is ActivityKind.TRUTH_OR_DARE:
+        return truth.view(run, viewer, partner, answers, base)
+    if run.kind is ActivityKind.EGG_RACE:
+        return race.view(run, viewer, partner, answers, base)
+    if run.kind is ActivityKind.SWIM_TEAM:
+        return swim.view(run, viewer, partner, answers, base)
     if run.kind is ActivityKind.DOTS_AND_BOXES:
         return dots.view(run, viewer, partner, answers, base)
     if run.kind is ActivityKind.DROP_FOUR:

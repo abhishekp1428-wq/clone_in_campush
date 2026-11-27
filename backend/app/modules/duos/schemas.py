@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from pydantic import model_validator
+from pydantic import StrictBool, model_validator
 
 from app.core.schemas import ApiModel
 from app.db.enums import ActivityKind, MomentKind
@@ -49,6 +49,21 @@ class DuoSnapshot(ApiModel):
     games: dict[ActivityKind, GameSummary]
     # The first-hangout run pinned as "our plan" (AC4), if any.
     saved_plan_run_id: uuid.UUID | None
+    # Each member's After dark switch; the shelf shows only while both are on.
+    after_dark: AfterDarkOut
+
+
+class AfterDarkOut(ApiModel):
+    """Both switches as the viewer sees them: theirs is the quiet hint (decision 8)."""
+
+    mine: bool
+    theirs: bool
+
+
+class AfterDarkIn(ApiModel):
+    """The student's own After dark switch."""
+
+    on: StrictBool
 
 
 class DuoSeen(ApiModel):

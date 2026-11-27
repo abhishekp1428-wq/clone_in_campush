@@ -1,9 +1,11 @@
-import { Ban, Bell, ChevronRight, Flag, HeartOff, UserRound } from "lucide-react";
+import { Ban, Bell, ChevronRight, Flag, HeartOff, Moon, UserRound } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Confirm, ReportFlow } from "@/components/safety/SafetyFlows";
 import { BottomSheet } from "@/components/ui/BottomSheet";
+import { afterDarkLine } from "@/lib/duo";
 import { cn } from "@/lib/utils";
 import type { ReportReason } from "@/services";
+import type { AfterDark } from "@/types";
 
 type Mode = "menu" | "report" | "block" | "unmatch";
 
@@ -11,8 +13,11 @@ interface DuoSettingsSheetProps {
   open: boolean;
   name: string;
   muted: boolean;
+  /** Both After dark switches; the viewer changes only their own. */
+  afterDark: AfterDark;
   onClose: () => void;
   onToggleMute: (muted: boolean) => void;
+  onToggleAfterDark: (on: boolean) => void;
   onViewProfile: () => void;
   /** Sends a report about the partner to the server. */
   onReport: (reason: ReportReason, detail: string) => Promise<void>;
@@ -20,13 +25,15 @@ interface DuoSettingsSheetProps {
   onUnmatch: () => void;
 }
 
-/** Mute · View profile · Report · Block · Unmatch, with confirmations for the last two. */
+/** Mute · After dark · View profile · Report · Block · Unmatch, with confirmations for the last two. */
 export function DuoSettingsSheet({
   open,
   name,
   muted,
+  afterDark,
   onClose,
   onToggleMute,
+  onToggleAfterDark,
   onViewProfile,
   onReport,
   onBlock,
@@ -52,6 +59,16 @@ export function DuoSettingsSheet({
               <Bell className="h-4 w-4 text-muted-foreground" aria-hidden />
               <span className="flex-1 text-sm font-medium">Mute notifications</span>
               <Switch checked={muted} onChange={onToggleMute} label="Mute notifications" />
+            </label>
+            <label className="flex min-h-14 cursor-pointer items-start gap-3 border-t border-border px-4 py-3">
+              <Moon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium">After dark</span>
+                <span className="mt-0.5 block text-[0.79rem] leading-snug text-muted-foreground">
+                  {afterDarkLine(afterDark, name)}
+                </span>
+              </span>
+              <Switch checked={afterDark.mine} onChange={onToggleAfterDark} label="After dark" />
             </label>
             <Row icon={<UserRound className="h-4 w-4 text-muted-foreground" aria-hidden />} onClick={onViewProfile}>
               View {name}'s profile

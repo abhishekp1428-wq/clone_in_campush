@@ -1,7 +1,8 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { duoChatPath, duoPath } from "@/app/routes";
+import { duoChatPath, duoPath, duoRoomPath } from "@/app/routes";
+import { AfterDarkOff } from "@/components/duo/activities/AfterDarkOff";
 import { unseenFinish } from "@/components/duo/activities/finishSeen";
 import type { ActivityScreenProps } from "@/components/duo/activities/types";
 import { useDuoContext } from "@/components/duo/duoContext";
@@ -11,6 +12,7 @@ import { ACTIVITIES, isActivityKind } from "@/config/activities";
 import { CAN_GO_BACK, useBackNavigation } from "@/hooks/useBackNavigation";
 import { useRoomPresence } from "@/hooks/useRoomPresence";
 import { useSendInvitation } from "@/hooks/useSendInvitation";
+import { afterDarkOn, isAfterDark } from "@/lib/duo";
 import { isGame, openRun } from "@/lib/games/catalogue";
 import { GAME_IN } from "@/lib/motion";
 import { isRecord } from "@/lib/parse";
@@ -56,6 +58,13 @@ const LOADERS: Readonly<Partial<Record<ActivityKind, () => Promise<{ default: Sc
   drop_four: () => import("@/components/duo/activities/DropFour").then((m) => ({ default: m.DropFour })),
   petals: () => import("@/components/duo/activities/Petals").then((m) => ({ default: m.Petals })),
   rough_sketch: () => import("@/components/duo/activities/RoughSketch").then((m) => ({ default: m.RoughSketch })),
+  who_more_likely_after_dark: () =>
+    import("@/components/duo/activities/LikelyGame").then((m) => ({ default: m.LikelyAfterDarkGame })),
+  never_have_i_ever_after_dark: () =>
+    import("@/components/duo/activities/NeverGame").then((m) => ({ default: m.NeverAfterDarkGame })),
+  truth_or_dare: () => import("@/components/duo/activities/TruthOrDare").then((m) => ({ default: m.TruthOrDare })),
+  egg_race: () => import("@/components/duo/activities/EggRace").then((m) => ({ default: m.EggRace })),
+  swim_team: () => import("@/components/duo/activities/SwimTeam").then((m) => ({ default: m.SwimTeam })),
 };
 
 /** Activity kind → screen, its code fetched the first time it's shown (or warmed by its cover). */
@@ -102,8 +111,10 @@ function ActivityPage({ activity }: { activity: string | undefined }) {
   const back = useBackNavigation(duoPath(duo.id));
   const kind = isActivityKind(activity) ? activity : null;
   const game = kind !== null && isGame(kind);
+  // An After dark game while either of you has it off: neither plays nor names it.
+  const off = kind !== null && isAfterDark(kind) && !afterDarkOn(duo);
   // In a game, the other person sees which one ("Kavya's in Book Cricket"), cover included.
-  useRoomPresence(duo.id, kind ? ACTIVITIES[kind].room : null, game ? kind : null);
+  useRoomPresence(duo.id, kind ? ACTIVITIES[kind].room : null, game && !off ? kind : null);
   // A game's code starts coming while its cover is read, so Start rarely waits for it.
   useEffect(() => {
     if (game) void LOADERS[kind]?.().catch(() => undefined);
@@ -169,6 +180,13 @@ function ActivityPage({ activity }: { activity: string | undefined }) {
 
   if (!kind) return unknown;
   const info = ACTIVITIES[kind];
+  if (off) {
+    return (
+      <GameShell title="After dark" partner={partner} presence={presence} onClose={back}>
+        <AfterDarkOff onBack={() => navigate(duoRoomPath(duo.id, "games"))} />
+      </GameShell>
+    );
+  }
   // A game opens on its own page, ruled lines drawing while it comes. The rest
   // (talk and hang-out activities) are still their room's screens, so they
   // wait in their room's colours.

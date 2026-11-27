@@ -180,6 +180,42 @@ class WordGuessAnswer(ApiModel):
     text: str = Field(max_length=40)
 
 
+class RaceAnswer(ApiModel):
+    """Egg Race: the moves from the start to the egg (U, D, L, R), and the time from
+    the first move to the egg, in milliseconds."""
+
+    type: Literal["race"]
+    moves: str = Field(pattern=r"^[UDLR]{1,768}$")
+    time_ms: int = Field(ge=0, le=3_600_000)
+
+
+class SwimResultAnswer(ApiModel):
+    """Swim Team: how far the two of you swam (millimetres) and in how many ticks
+    (30 a second; at most 30 minutes). ``dropped``: the other phone went silent and
+    this one is ending the swim where it got to."""
+
+    type: Literal["swim_result"]
+    distance: int = Field(ge=0, le=10_000_000)
+    ticks: int = Field(ge=0, le=54_000)
+    dropped: bool = False
+
+
+class TodPickAnswer(ApiModel):
+    """Truth or Dare: the turn's choice. The server draws the card."""
+
+    type: Literal["tod_pick"]
+    choice: Literal["truth", "dare"]
+
+
+class TodReplyAnswer(ApiModel):
+    """Truth or Dare: a truth answered (with ``text``) or skipped; a dare done or
+    skipped (no text)."""
+
+    type: Literal["tod_reply"]
+    outcome: Literal["answered", "done", "skipped"]
+    text: str | None = Field(default=None, max_length=2000)
+
+
 Answer = Annotated[
     ChoiceAnswer
     | PointAnswer
@@ -199,7 +235,11 @@ Answer = Annotated[
     | WordPickAnswer
     | LetterAnswer
     | SketchAnswer
-    | WordGuessAnswer,
+    | WordGuessAnswer
+    | TodPickAnswer
+    | TodReplyAnswer
+    | RaceAnswer
+    | SwimResultAnswer,
     Field(discriminator="type"),
 ]
 
@@ -284,11 +324,21 @@ class SealedLikelyOut(ApiModel):
     mine: Side
 
 
-class LikelyRunOut(RunBase):
-    """Who's More Likely: each points at one of the two; a round reveals when both have."""
+class PromptOut(ApiModel):
+    """An After Dark card's words, for a pack whose deck the app doesn't have."""
 
-    kind: Literal["who_more_likely"]
+    id: str
+    prompt: str
+
+
+class LikelyRunOut(RunBase):
+    """Who's More Likely (and its After Dark pack): each points at one of the two; a
+    round reveals when both have. ``prompts`` words the run's own cards for the After
+    Dark pack (the app has no copy of that deck); it's empty for the public pack."""
+
+    kind: Literal["who_more_likely", "who_more_likely_after_dark"]
     question_ids: list[str]
+    prompts: list[PromptOut]
     rounds: list[LikelyRoundOut]
     sealed: list[SealedLikelyOut]
     partner_answered: list[str]
@@ -306,10 +356,12 @@ class SealedNeverOut(ApiModel):
 
 
 class NeverRunOut(RunBase):
-    """Never Have I Ever: each says whether they have; a round reveals when both have."""
+    """Never Have I Ever (and its After Dark pack): each says whether they have; a
+    round reveals when both have. ``prompts`` as for Who's More Likely."""
 
-    kind: Literal["never_have_i_ever"]
+    kind: Literal["never_have_i_ever", "never_have_i_ever_after_dark"]
     question_ids: list[str]
+    prompts: list[PromptOut]
     rounds: list[NeverRoundOut]
     sealed: list[SealedNeverOut]
     partner_answered: list[str]
@@ -596,6 +648,60 @@ class SketchGuessOut(ApiModel):
     right: bool
 
 
+class TodTurnOut(ApiModel):
+    """One turn of Truth or Dare, from its pick on: the card is shown to both."""
+
+    number: int
+    by: Side
+    choice: Literal["truth", "dare"]
+    card: str
+    outcome: Literal["answered", "done", "skipped"] | None
+    # A truth's answer, shown to the other once it's sent.
+    text: str | None
+
+
+class TruthOrDareRunOut(RunBase):
+    """Truth or Dare: the turns picked so far, and whose turn (null once all six are in).
+    The run's deck stays on the server; a card appears only once it's picked."""
+
+    kind: Literal["truth_or_dare"]
+    turns: list[TodTurnOut]
+    turn: Side | None
+    turn_number: int
+
+
+class RaceResultOut(ApiModel):
+    moves: str
+    time_ms: int
+
+
+class RaceRunOut(RunBase):
+    """Egg Race: the maze (one hex digit of walls a cell: 1 up, 2 right, 4 down, 8 left),
+    the viewer's own result, and the other's only once both have finished."""
+
+    kind: Literal["egg_race"]
+    cols: int
+    rows: int
+    walls: str
+    start: tuple[int, int]
+    egg: tuple[int, int]
+    mine: RaceResultOut | None
+    theirs: RaceResultOut | None
+    partner_finished: bool
+    winner: Literal["me", "them", "draw"] | None
+
+
+class SwimRunOut(RunBase):
+    """Swim Team: which side the viewer steers, the lanes' seed, whether their result
+    is in, and the distance the two of you swam once the run is complete."""
+
+    kind: Literal["swim_team"]
+    role: Literal["left", "right"]
+    seed: int
+    submitted: bool
+    distance: int | None
+
+
 class SketchRunOut(RunBase):
     """Rough Sketch. The drawer always sees the word; the guesser sees it on completion.
     Strokes are only in single-run responses, not listed runs or realtime events."""
@@ -628,7 +734,10 @@ RunOut = Annotated[
     | DotsRunOut
     | DropFourRunOut
     | PetalsRunOut
-    | SketchRunOut,
+    | SketchRunOut
+    | TruthOrDareRunOut
+    | RaceRunOut
+    | SwimRunOut,
     Field(discriminator="kind"),
 ]
 

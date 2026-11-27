@@ -53,8 +53,11 @@ export function hangoutOpen(duo: Duo): boolean {
   );
 }
 
+// After dark is never suggested: it's there for whoever goes looking, never pushed.
 const candidateGames = (): ActivityKind[] =>
-  GAME_GROUPS.flatMap((group) => group.kinds).filter((kind) => ACTIVITIES[kind].available);
+  GAME_GROUPS.filter((group) => group.id !== "afterDark")
+    .flatMap((group) => group.kinds)
+    .filter((kind) => ACTIVITIES[kind].available);
 
 // As the server counts `games`: an ended game wasn't played.
 const hasPlayed = (duo: Duo, kind: ActivityKind) =>

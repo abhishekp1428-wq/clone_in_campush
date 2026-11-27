@@ -18,9 +18,12 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import os
+import re
 import shutil
 import subprocess
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 
 import redis
@@ -40,6 +43,11 @@ E2E_DATABASE = "campus_crush_e2e"
 E2E_REDIS_DB = "/14"
 E2E_BUCKET = "campus-crush-media-e2e"
 E2E_OUTBOX = ".e2e-mail"
+# A second lane, so two worktrees can run browser tests at once without one
+# emptying the other's Redis database or removing its accounts mid-run.
+LANE_NAME = re.compile(r"[a-z0-9]{1,8}")
+# Never a lane's: 0 is development's, 14 the default lane's, 15 pytest's.
+LANE_REDIS_DBS = range(1, 14)
 SPEC_CAMPUSES = (
     ("e2e-discover", "E2E Discover College", "e2e-discover.ac.in"),
     ("e2e-likes", "E2E Likes College", "e2e-likes.ac.in"),
@@ -51,6 +59,24 @@ SPEC_CAMPUSES = (
     ("e2e-rooms", "E2E Rooms College", "e2e-rooms.ac.in"),
     ("e2e-campus", "E2E Campus College", "e2e-campus.ac.in"),
 )
+
+
+def e2e_stores(env: Mapping[str, str]) -> tuple[str, str, str]:
+    """The database, Redis database (as the URL's ``/n``) and bucket this run must use.
+
+    Without ``E2E_LANE`` they are the default lane's. With it, each is the lane's own
+    (``campus_crush_e2e_<lane>``, ``E2E_LANE_REDIS_DB``, ``campus-crush-media-e2e-<lane>``),
+    and anything that could be another lane's or development's is refused.
+    """
+    lane = env.get("E2E_LANE")
+    if lane is None:
+        return E2E_DATABASE, E2E_REDIS_DB, E2E_BUCKET
+    if not LANE_NAME.fullmatch(lane):
+        sys.exit("refusing to run: E2E_LANE must be 1 to 8 lowercase letters or digits")
+    raw = env.get("E2E_LANE_REDIS_DB", "")
+    if not raw.isdigit() or int(raw) not in LANE_REDIS_DBS:
+        sys.exit("refusing to run: E2E_LANE_REDIS_DB must be a Redis database from 1 to 13")
+    return f"{E2E_DATABASE}_{lane}", f"/{int(raw)}", f"{E2E_BUCKET}-{lane}"
 
 
 async def reset_accounts(settings: Settings) -> None:
@@ -78,13 +104,15 @@ def main() -> None:
     settings = load_settings()
     database_url = settings.database_url.get_secret_value()
     redis_url = settings.redis_url.get_secret_value()
-    # Guard rails: this script clears state, so it only runs against the E2E stores.
-    if not database_url.rsplit("?", 1)[0].endswith(f"/{E2E_DATABASE}"):
-        sys.exit(f"refusing to run: DATABASE_URL must point at {E2E_DATABASE}")
-    if not redis_url.endswith(E2E_REDIS_DB):
-        sys.exit(f"refusing to run: REDIS_URL must use Redis database {E2E_REDIS_DB[1:]}")
-    if settings.media_bucket != E2E_BUCKET or not settings.media_s3_endpoint_url:
-        sys.exit(f"refusing to run: MEDIA_BUCKET must be {E2E_BUCKET} in the local store")
+    # Guard rails: this script clears state, so it only runs against the E2E stores
+    # (the default lane's, or E2E_LANE's own).
+    e2e_database, e2e_redis_db, e2e_bucket = e2e_stores(os.environ)
+    if not database_url.rsplit("?", 1)[0].endswith(f"/{e2e_database}"):
+        sys.exit(f"refusing to run: DATABASE_URL must point at {e2e_database}")
+    if not redis_url.endswith(e2e_redis_db):
+        sys.exit(f"refusing to run: REDIS_URL must use Redis database {e2e_redis_db[1:]}")
+    if settings.media_bucket != e2e_bucket or not settings.media_s3_endpoint_url:
+        sys.exit(f"refusing to run: MEDIA_BUCKET must be {e2e_bucket} in the local store")
     outbox = Path(settings.email_outbox_dir)
     if settings.email_transport != "outbox" or outbox.name != E2E_OUTBOX:
         sys.exit(f"refusing to run: email must go to the outbox, in a folder named {E2E_OUTBOX}")

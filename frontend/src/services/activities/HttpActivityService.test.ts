@@ -34,6 +34,7 @@ describe("HttpActivityService", () => {
       ended: true,
       kind: "who_more_likely",
       questionIds: ["wml-a"],
+      prompts: [],
       rounds: [],
       sealed: [],
       partnerAnswered: [],
@@ -102,12 +103,46 @@ describe("HttpActivityService", () => {
     ).toMatchObject({ rounds: [{ mine: "a", theirs: null, partnerPicked: false }], chosenId: null });
   });
 
+  it("reads an After Dark pack with its own cards, by id", () => {
+    const run = toRun({
+      ...base,
+      kind: "who_more_likely_after_dark",
+      questionIds: ["wmlad-03", "wmlad-07"],
+      prompts: [
+        { id: "wmlad-03", prompt: "test card one, not from the deck" },
+        { id: "wmlad-07", prompt: "test card two, not from the deck" },
+      ],
+      rounds: [],
+      sealed: [],
+      partnerAnswered: [],
+    });
+    expect(run).toMatchObject({
+      kind: "who_more_likely_after_dark",
+      prompts: {
+        "wmlad-03": "test card one, not from the deck",
+        "wmlad-07": "test card two, not from the deck",
+      },
+    });
+    expect(
+      toRun({
+        ...base,
+        kind: "never_have_i_ever_after_dark",
+        questionIds: ["nhiad-01"],
+        prompts: [{ id: "nhiad-01", prompt: "test card three, not from the deck" }],
+        rounds: [],
+        sealed: [],
+        partnerAnswered: [],
+      }),
+    ).toMatchObject({ kind: "never_have_i_ever_after_dark", prompts: { "nhiad-01": "test card three, not from the deck" } });
+  });
+
   it("reads Who's More Likely and Never Have I Ever like the other question games", () => {
     expect(
       toRun({
         ...base,
         kind: "who_more_likely",
         questionIds: ["wml-a", "wml-b"],
+        prompts: [],
         rounds: [{ questionId: "wml-a", mine: "me", theirs: "them" }],
         sealed: [{ questionId: "wml-b", mine: "them" }],
         partnerAnswered: [],
@@ -122,6 +157,7 @@ describe("HttpActivityService", () => {
         ...base,
         kind: "never_have_i_ever",
         questionIds: ["nhie-a"],
+        prompts: [],
         rounds: [{ questionId: "nhie-a", mine: true, theirs: false }],
         sealed: [],
         partnerAnswered: ["nhie-b"],

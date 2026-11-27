@@ -10,8 +10,9 @@
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const API_PORT = 8010;
-// Overridable: a second `npm run dev` lands on 5174 while one already holds 5173.
+// Both overridable: a second `npm run dev` lands on 5174 while one already holds
+// 5173, and a second worktree runs its own lane beside this one (E2E_LANE below).
+export const API_PORT = Number(process.env.E2E_API_PORT ?? 8010);
 export const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 5174);
 export const WEB_ORIGIN = `http://localhost:${WEB_PORT}`;
 
@@ -26,8 +27,17 @@ export const E2E_MAIL_DIR = join(BACKEND_DIR, ".e2e-mail");
  * The API's environment: its own database, Redis logical database and photo
  * bucket, so browser tests never touch development data. `serve_e2e.py`
  * refuses to start if any of the three points elsewhere.
+ *
+ * A second lane (`E2E_LANE`, with `E2E_LANE_REDIS_DB`, `E2E_DATABASE_URL`,
+ * `E2E_REDIS_URL`, `E2E_MEDIA_BUCKET` and its own ports) runs beside the default
+ * one without wiping it: `serve_e2e.py` holds the lane to its own three stores.
  */
+const lane: Record<string, string> = process.env.E2E_LANE
+  ? { E2E_LANE: process.env.E2E_LANE, E2E_LANE_REDIS_DB: process.env.E2E_LANE_REDIS_DB ?? "" }
+  : {};
+
 export const apiEnv = {
+  ...lane,
   APP_ENV: "local",
   DATABASE_URL:
     process.env.E2E_DATABASE_URL ??
@@ -43,7 +53,7 @@ export const apiEnv = {
   AUTH_VERIFY_IP_LIMIT: "1000",
   GOOGLE_CLIENT_ID: "",
   // Photos: the browser uploads to and loads from the local store directly.
-  MEDIA_BUCKET: "campus-crush-media-e2e",
+  MEDIA_BUCKET: process.env.E2E_MEDIA_BUCKET ?? "campus-crush-media-e2e",
   MEDIA_REGION: "us-east-1",
   MEDIA_S3_ENDPOINT_URL: process.env.E2E_S3_ENDPOINT ?? "http://127.0.0.1:9000",
   MEDIA_ACCESS_KEY_ID: "campus-crush-local",

@@ -30,11 +30,18 @@ export type RunDto =
   | Schemas["DotsRunOut"]
   | Schemas["DropFourRunOut"]
   | Schemas["PetalsRunOut"]
-  | Schemas["SketchRunOut"];
+  | Schemas["SketchRunOut"]
+  | Schemas["TruthOrDareRunOut"]
+  | Schemas["RaceRunOut"]
+  | Schemas["SwimRunOut"];
 
 const choice = (value: number): Choice => (value === 1 ? 1 : 0);
 const time = (value: string | null | undefined): number | null =>
   value ? Date.parse(value) : null;
+
+/** An After Dark pack's cards, by id; the server sends only this run's own. */
+const toPrompts = (prompts: readonly { id: string; prompt: string }[]): Readonly<Record<string, string>> =>
+  Object.fromEntries(prompts.map((card) => [card.id, card.prompt]));
 
 // The kinds a newer server has sent that this build doesn't know: each is said once.
 const unknownKinds = new Set<string>();
@@ -159,19 +166,23 @@ export function runOf(dto: RunDto): DuoActivityRun | null {
         together: dto.together ?? null,
       };
     case "who_more_likely":
+    case "who_more_likely_after_dark":
       return {
         ...base,
-        kind: "who_more_likely",
+        kind: dto.kind,
         questionIds: dto.questionIds,
+        prompts: toPrompts(dto.prompts),
         rounds: dto.rounds.map((r) => ({ questionId: r.questionId, mine: r.mine, theirs: r.theirs })),
         sealed: dto.sealed.map((s) => ({ questionId: s.questionId, mine: s.mine })),
         partnerAnswered: dto.partnerAnswered,
       };
     case "never_have_i_ever":
+    case "never_have_i_ever_after_dark":
       return {
         ...base,
-        kind: "never_have_i_ever",
+        kind: dto.kind,
         questionIds: dto.questionIds,
+        prompts: toPrompts(dto.prompts),
         rounds: dto.rounds.map((r) => ({ questionId: r.questionId, mine: r.mine, theirs: r.theirs })),
         sealed: dto.sealed.map((s) => ({ questionId: s.questionId, mine: s.mine })),
         partnerAnswered: dto.partnerAnswered,
@@ -297,6 +308,44 @@ export function runOf(dto: RunDto): DuoActivityRun | null {
         guesses: dto.guesses,
         turn: dto.turn,
         guessed: dto.guessed,
+      };
+    case "truth_or_dare":
+      return {
+        ...base,
+        kind: "truth_or_dare",
+        turns: dto.turns.map((turn) => ({
+          number: turn.number,
+          by: turn.by,
+          choice: turn.choice,
+          card: turn.card,
+          outcome: turn.outcome ?? null,
+          text: turn.text ?? null,
+        })),
+        turn: dto.turn ?? null,
+        turnNumber: dto.turnNumber,
+      };
+    case "egg_race":
+      return {
+        ...base,
+        kind: "egg_race",
+        cols: dto.cols,
+        rows: dto.rows,
+        walls: dto.walls,
+        start: [dto.start[0] ?? 0, dto.start[1] ?? 0],
+        egg: [dto.egg[0] ?? 0, dto.egg[1] ?? 0],
+        mine: dto.mine ? { moves: dto.mine.moves, timeMs: dto.mine.timeMs } : null,
+        theirs: dto.theirs ? { moves: dto.theirs.moves, timeMs: dto.theirs.timeMs } : null,
+        partnerFinished: dto.partnerFinished,
+        winner: dto.winner ?? null,
+      };
+    case "swim_team":
+      return {
+        ...base,
+        kind: "swim_team",
+        role: dto.role,
+        seed: dto.seed,
+        submitted: dto.submitted,
+        distance: dto.distance ?? null,
       };
     default:
       return unknownKind(kind);

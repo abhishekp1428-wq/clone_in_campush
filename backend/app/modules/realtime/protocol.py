@@ -15,6 +15,12 @@ Every frame is one JSON object with a ``type``. The app sends commands:
   paused, sent it, or left), so the dots go at once rather than fading.
 - ``{"type": "movie:reaction", "duoId": …, "emoji": …}``: a reaction during a
   screening, passed on to the other member and never stored.
+- Swim Team (After dark, live): ``{"type": "game:ready", "duoId", "runId"}`` (this
+  phone is on the game screen and ready), ``{"type": "game:input", "duoId", "runId",
+  "tick", "steer"}`` (its steer changed, or the once-a-second keepalive; its own
+  budget of ``GAME_INPUT_PER_SECOND``, outside the general one) and
+  ``{"type": "game:leave", "duoId", "runId"}``. Each is refused with an ``error``
+  for a run that isn't the Duo's open Swim Team, or while After dark is off.
 
 The server sends events, each with the server's time ``at``:
 
@@ -26,6 +32,10 @@ The server sends events, each with the server's time ``at``:
   without a reason), ``session:revoked`` (then the connection closes with 4401);
 - ``typing``, ``typing:stop``, ``message:new``, ``message:reaction``,
   ``message:read`` (Phase 13); ``movie:reaction`` (the emoji, to the other member);
+- Swim Team: ``game:start`` (to both, once both are ready: ``seed``, ``startAt``
+  three seconds ahead and ``serverTime``), ``game:input`` (to the other member only:
+  ``tick``, ``steer`` and ``serverTime``) and ``game:ended`` (``reason`` "left").
+  Nothing of a swim is stored but its result (``POST …/answers``).
 - Campus: ``campus:post:likes`` (to a post's author: the new count, never who),
   ``campus:invite`` / ``campus:invite:cancelled`` (to the author asked to play),
   ``campus:invite:declined`` (to the inviter), ``campus:game:started`` and
@@ -51,6 +61,10 @@ OUTBOUND_QUEUE = 256
 MAX_CONNECTIONS_PER_USER = 10
 REVALIDATE_SECONDS = 60.0
 TYPING_EVERY_SECONDS = 3.0
+# Swim Team's steering, per student: the app sends at most 5 a second (changes and a
+# once-a-second keepalive); 8 leaves room for a burst without tripping the 60 per 10 s.
+GAME_INPUT_PER_SECOND = 8
+GAME_TICK_MAX = 30 * 60 * 30  # 30 ticks a second, 30 minutes
 
 # Close codes (4000 to 4999 are the application's; the app decides what to do by them).
 CLOSE_UNAUTHORIZED = 4401  # not signed in, signed out, or the account was restricted: sign in
@@ -130,6 +144,26 @@ class MediaCommandMessage(ApiModel):
     from_item_id: uuid.UUID | None = None
 
 
+class GameReady(ApiModel):
+    type: Literal["game:ready"]
+    duo_id: uuid.UUID
+    run_id: uuid.UUID
+
+
+class GameInput(ApiModel):
+    type: Literal["game:input"]
+    duo_id: uuid.UUID
+    run_id: uuid.UUID
+    tick: int = Field(ge=0, le=GAME_TICK_MAX)
+    steer: Literal[0, 1]
+
+
+class GameLeave(ApiModel):
+    type: Literal["game:leave"]
+    duo_id: uuid.UUID
+    run_id: uuid.UUID
+
+
 Command = Annotated[
     Ping
     | Visibility
@@ -140,7 +174,10 @@ Command = Annotated[
     | Typing
     | TypingStopped
     | MovieReaction
-    | MediaCommandMessage,
+    | MediaCommandMessage
+    | GameReady
+    | GameInput
+    | GameLeave,
     Field(discriminator="type"),
 ]
 COMMAND: TypeAdapter[Command] = TypeAdapter(Command)

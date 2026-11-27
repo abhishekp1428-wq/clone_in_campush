@@ -79,6 +79,7 @@ async def timeline(
     before: datetime | None = None,
     before_id: uuid.UUID | None = None,
     limit: int = PAGE_DEFAULT,
+    hidden_kinds: frozenset[MomentKind] = frozenset(),
 ) -> Timeline:
     """The Duo's moments, newest first, a page at a time.
 
@@ -89,6 +90,9 @@ async def timeline(
     ``before`` still pages correctly, just without that tie-break.
     """
     query = select(DuoMoment).where(DuoMoment.match_id == match_id)
+    # The caller's (After dark's moments, while either member has it off).
+    if hidden_kinds:
+        query = query.where(DuoMoment.kind.not_in(hidden_kinds))
     if before is not None:
         if before_id is not None:
             query = query.where(tuple_(DuoMoment.created_at, DuoMoment.id) < (before, before_id))
