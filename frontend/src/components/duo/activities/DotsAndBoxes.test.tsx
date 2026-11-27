@@ -109,6 +109,17 @@ const lineButton = (at: number, owner: Participant | null = null) =>
   screen.getByRole("button", { name: lineName(at, owner, "Kavya") });
 const liveRegion = (container: HTMLElement) => container.querySelector('p.sr-only[aria-live="polite"]');
 
+describe("Dots & Boxes while a move sends", () => {
+  it("keeps the targets steady: no flicker to disabled, and a tap picks nothing", () => {
+    handle.run = run();
+    handle.busy = true;
+    render(game());
+    expect(lineButton(0)).toHaveAttribute("aria-disabled", "false");
+    fireEvent.click(lineButton(0));
+    expect(lineButton(0)).toHaveAttribute("aria-pressed", "false");
+  });
+});
+
 let animateFrames: Keyframe[][] = [];
 const originalAnimate = Element.prototype.animate;
 

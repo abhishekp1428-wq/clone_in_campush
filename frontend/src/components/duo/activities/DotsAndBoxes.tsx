@@ -13,7 +13,7 @@ import { starterFor } from "@/state/duo/activities";
 import { useApp } from "@/state/useApp";
 import type { DotsAndBoxesRun, DotsMove, TurnMove } from "@/types";
 import { useLeave, useTalk } from "./gameHooks";
-import { GAME_ENDED, GameFinish, PILL, Problem, RunOpening } from "./gameParts";
+import { GAME_ENDED, GameFinish, PILL, Problem, RunOpening, TurnLine } from "./gameParts";
 import type { ActivityScreenProps } from "./types";
 import { useRun } from "./useRun";
 import { useSteppedAway, useTurnMove } from "./useTurnMove";
@@ -42,6 +42,8 @@ export function DotsAndBoxes({ duo, partner, me, presence, live, onClose, onTalk
   const talk = useTalk(duo.id, onTalk);
   const [seenRun, setSeenRun] = useState<SeenRun | null>(null);
   const [holdingRun, setHoldingRun] = useState<string | null>(null);
+  // The run whose finish was held on screen: its last move was already read out.
+  const [heldRun, setHeldRun] = useState<string | null>(null);
 
   // Only a run that was open on this screen gets the live finish hold. An
   // unseen/reloaded finish starts at its server result without replaying it.
@@ -50,7 +52,10 @@ export function DotsAndBoxes({ duo, partner, me, presence, live, onClose, onTalk
     if (holdingRun !== null) setHoldingRun(null);
   } else if (run && seenRun && seenRun.status !== "completed" && run.status === "completed") {
     setSeenRun({ id: run.id, status: run.status });
-    if (!run.ended && !reduce) setHoldingRun(run.id);
+    if (!run.ended && !reduce) {
+      setHoldingRun(run.id);
+      setHeldRun(run.id);
+    }
   } else if (run && seenRun && seenRun.status !== run.status) {
     setSeenRun({ id: run.id, status: run.status });
   }
@@ -64,7 +69,13 @@ export function DotsAndBoxes({ duo, partner, me, presence, live, onClose, onTalk
 
   const tap = useRef(turn.tap);
   tap.current = turn.tap;
-  const activate = useCallback((at: number) => void tap.current(at), []);
+  // While a move sends the targets stay as they are (no flicker to disabled); a tap does nothing.
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
+  const activate = useCallback((at: number) => {
+    if (busyRef.current) return;
+    void tap.current(at);
+  }, []);
 
   const shell = (children: ReactNode, hasRun = false, announcement = "") => (
     <GameShell
@@ -100,11 +111,11 @@ export function DotsAndBoxes({ duo, partner, me, presence, live, onClose, onTalk
     phase === "ended"
       ? GAME_ENDED
       : phase === "finish"
-        ? [latest, finishWords].filter(Boolean).join(" ")
+        ? [heldRun === run.id ? "" : latest, finishWords].filter(Boolean).join(" ")
         : phase === "play"
           ? latest
           : "";
-  const canPlay = phase === "play" && run.status !== "completed" && run.turn === "me" && !busy;
+  const canPlay = phase === "play" && run.status !== "completed" && run.turn === "me";
   const board = (
     <DotsBoard
       run={run}
@@ -146,33 +157,13 @@ export function DotsAndBoxes({ duo, partner, me, presence, live, onClose, onTalk
         <>
           <VsBlock run={run} me={me} partner={partner} />
           {board}
-          <p className="mx-5 mt-[18px] min-h-[3.25rem] text-balance text-center">
-            {status.heading && (
-              <span
-                className={cn(
-                  "block font-title text-[1.0625rem] leading-snug",
-                  run.turn === "me" && "text-primary-ink",
-                )}
-              >
-                {status.heading}
-              </span>
-            )}
-            {status.detail && (
-              <span className="mt-1.5 flex items-center justify-center gap-[7px] text-[0.875rem] text-muted-foreground">
-                <i
-                  aria-hidden
-                  className={cn("h-2 w-2 shrink-0 rounded-full", live ? "bg-success" : "bg-muted-foreground")}
-                />
-                {status.detail}
-              </span>
-            )}
-          </p>
+          <TurnLine heading={status.heading} detail={status.detail} mine={run.turn === "me"} live={live} />
           <div className="mt-auto px-4 pt-6">
             <Problem error={error} />
             <button
               type="button"
               onClick={() => void turn.play()}
-              disabled={!canPlay || turn.picked === null}
+              disabled={!canPlay || turn.picked === null || busy}
               className={cn(PILL, "bg-primary text-ink tap disabled:opacity-45")}
             >
               Draw this line

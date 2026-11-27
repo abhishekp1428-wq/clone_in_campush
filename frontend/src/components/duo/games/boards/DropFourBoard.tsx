@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { memo, useCallback } from "react";
-import { MUTED, PAPER, THEM, YOU, YOU_LETTERS } from "@/components/duo/games/marks/papers";
+import { INK, MUTED, PAPER, THEM, YOU } from "@/components/duo/games/marks/papers";
 import { InkPath } from "@/components/motion/InkPath";
 import { columnName } from "@/lib/games/dropFour";
 import { initialsOf } from "@/lib/games/turns";
@@ -64,7 +64,7 @@ const Disc = memo(function Disc({ column, row, owner, mine, theirs, reduce }: Di
         textAnchor="middle"
         className="font-shout"
         fontSize={20}
-        fill={owner === "me" ? YOU_LETTERS : PAPER}
+        fill={owner === "me" ? INK : PAPER}
         initial={false}
         animate={{ opacity: owner === null ? 0 : 1 }}
         transition={reduce ? { duration: 0 } : INK_TIMING}

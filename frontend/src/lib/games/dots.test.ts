@@ -73,11 +73,18 @@ describe("Dots & Boxes words and geometry", () => {
     expect(dotsMoveLine(move("me", 4), "Kavya", false)).toBe(
       "You drew the line between dot 6 and dot 7.",
     );
+    // Each closing names its line, so two closings in a row are two different sentences.
     expect(dotsMoveLine(move("them", 21, [0]), "Kavya", false)).toBe(
-      "Kavya closed a box and goes again.",
+      "Kavya drew the line between dot 2 and dot 7 and closed a box. They go again.",
+    );
+    expect(dotsMoveLine(move("them", 22, [1]), "Kavya", false)).toBe(
+      "Kavya drew the line between dot 3 and dot 8 and closed a box. They go again.",
+    );
+    expect(dotsMoveLine(move("me", 21, [0]), "Kavya", false)).toBe(
+      "You drew the line between dot 2 and dot 7 and closed a box. You go again.",
     );
     expect(dotsMoveLine(move("me", 21, [0, 1]), "Kavya", false)).toBe(
-      "You closed two boxes and go again.",
+      "You drew the line between dot 2 and dot 7 and closed two boxes. You go again.",
     );
     expect(dotsMoveLine(move("them", 39, [15]), "Kavya", true)).toBe(
       "Kavya closed the last box.",

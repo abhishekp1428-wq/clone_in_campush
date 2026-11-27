@@ -104,16 +104,13 @@ export function dotsMoveLine(move: DotsMove, partnerName: string, last: boolean)
       ? `${player} closed the last two boxes.`
       : `${player} closed the last box.`;
   }
-  if (move.closed.length > 1) {
-    return move.by === "me"
-      ? "You closed two boxes and go again."
-      : `${partnerName} closed two boxes and goes again.`;
-  }
-  if (move.closed.length === 1) {
-    return move.by === "me" ? "You closed a box and go again." : `${partnerName} closed a box and goes again.`;
-  }
+  // Every sentence names its line, so two closings in a row still read as two (a
+  // live region that doesn't change says nothing).
   const [first, second] = lineDots(move.at);
-  return `${player} drew the line between dot ${first} and dot ${second}.`;
+  const drew = `${player} drew the line between dot ${first} and dot ${second}`;
+  if (move.closed.length === 0) return `${drew}.`;
+  const boxes = move.closed.length > 1 ? "two boxes" : "a box";
+  return `${drew} and closed ${boxes}. ${move.by === "me" ? "You" : "They"} go again.`;
 }
 
 type TurnLineOptions = {

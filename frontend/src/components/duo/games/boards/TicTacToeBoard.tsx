@@ -108,7 +108,7 @@ const CellButton = memo(function CellButton({
         if (!disabled) onActivate(at);
       }}
       onKeyDown={keyDown}
-      className="min-h-11 min-w-11 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className="min-h-11 min-w-11 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
     />
   );
 });

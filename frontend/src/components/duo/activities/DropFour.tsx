@@ -12,7 +12,7 @@ import { starterFor } from "@/state/duo/activities";
 import { useApp } from "@/state/useApp";
 import type { DropFourRun } from "@/types";
 import { useLeave, useTalk } from "./gameHooks";
-import { GAME_ENDED, GameFinish, PILL, Problem, RunOpening } from "./gameParts";
+import { GAME_ENDED, GameFinish, PILL, Problem, RunOpening, TurnLine } from "./gameParts";
 import type { ActivityScreenProps } from "./types";
 import { useRun } from "./useRun";
 import { useSteppedAway, useTurnMove } from "./useTurnMove";
@@ -35,13 +35,18 @@ export function DropFour({ duo, partner, me, presence, live, onClose, onTalk, un
   const talk = useTalk(duo.id, onTalk);
   const [seenRun, setSeenRun] = useState<SeenRun | null>(null);
   const [holdingRun, setHoldingRun] = useState<string | null>(null);
+  // The run whose finish was held on screen: its last move was already read out.
+  const [heldRun, setHeldRun] = useState<string | null>(null);
 
   if (run && seenRun?.id !== run.id) {
     setSeenRun({ id: run.id, status: run.status });
     if (holdingRun !== null) setHoldingRun(null);
   } else if (run && seenRun && seenRun.status !== "completed" && run.status === "completed") {
     setSeenRun({ id: run.id, status: run.status });
-    if (!run.ended && !reduce) setHoldingRun(run.id);
+    if (!run.ended && !reduce) {
+      setHoldingRun(run.id);
+      setHeldRun(run.id);
+    }
   } else if (run && seenRun && seenRun.status !== run.status) {
     setSeenRun({ id: run.id, status: run.status });
   }
@@ -96,7 +101,7 @@ export function DropFour({ duo, partner, me, presence, live, onClose, onTalk, un
     phase === "ended"
       ? GAME_ENDED
       : phase === "finish"
-        ? [latest, finishWords].filter(Boolean).join(" ")
+        ? [heldRun === run.id ? "" : latest, finishWords].filter(Boolean).join(" ")
         : phase === "play"
           ? latest
           : "";
@@ -144,27 +149,7 @@ export function DropFour({ duo, partner, me, presence, live, onClose, onTalk, un
         <>
           {legend}
           {board}
-          <p className="mx-5 mt-[18px] min-h-[3.25rem] text-balance text-center">
-            {status.heading && (
-              <span
-                className={cn(
-                  "block font-title text-[1.0625rem] leading-snug",
-                  run.turn === "me" && "text-primary-ink",
-                )}
-              >
-                {status.heading}
-              </span>
-            )}
-            {status.detail && (
-              <span className="mt-1.5 flex items-center justify-center gap-[7px] text-[0.875rem] text-muted-foreground">
-                <i
-                  aria-hidden
-                  className={cn("h-2 w-2 shrink-0 rounded-full", live ? "bg-success" : "bg-muted-foreground")}
-                />
-                {status.detail}
-              </span>
-            )}
-          </p>
+          <TurnLine heading={status.heading} detail={status.detail} mine={run.turn === "me"} live={live} />
           <div className="mt-auto px-4 pt-6">
             <Problem error={error} />
             <button
@@ -187,13 +172,13 @@ export function DropFour({ duo, partner, me, presence, live, onClose, onTalk, un
 function Legend({ mine, partnerName, theirs }: { mine: string; partnerName: string; theirs: string }) {
   return (
     <div role="group" aria-label="Players" className="mx-5 mt-1.5 flex items-center justify-between gap-3">
-      <span className="flex min-w-0 items-center gap-2 font-shout text-[1.25rem] text-primary-ink">
+      <span className="flex shrink-0 items-center gap-2 font-shout text-[1.25rem] text-primary-ink">
         <span>You</span>
         {mine !== "You" && <b>{mine}</b>}
       </span>
-      <span className="flex min-w-0 items-center gap-2 font-shout text-[1.25rem] text-foreground">
-        <span className="truncate">{partnerName}</span>
-        <b>{theirs}</b>
+      <span className="flex min-w-0 items-center justify-end gap-2 font-shout text-[1.25rem] text-foreground">
+        <span className="min-w-0 truncate">{partnerName}</span>
+        <b className="shrink-0">{theirs}</b>
       </span>
     </div>
   );

@@ -31,6 +31,45 @@ export const WRAP_WORDS = "[overflow-wrap:break-word] [word-break:normal]";
 
 const NBSP = "\u00a0";
 
+/**
+ * Under a turn game's board: whose turn it is (rani only when it's yours), and
+ * a line about the other person with their live/away dot. The dot is inline, so
+ * it starts the sentence on whichever line the sentence starts.
+ */
+export function TurnLine({
+  heading,
+  detail,
+  mine,
+  live,
+}: {
+  heading: string;
+  detail: string;
+  mine: boolean;
+  live: boolean;
+}) {
+  return (
+    <p className={cn("mx-5 mt-[18px] min-h-[3.25rem] text-balance text-center", WRAP_WORDS)}>
+      {heading && (
+        <span className={cn("block font-title text-[1.0625rem] leading-snug", mine && "text-primary-ink")}>
+          {heading}
+        </span>
+      )}
+      {detail && (
+        <span className="mt-1.5 block text-[0.875rem] text-muted-foreground">
+          <i
+            aria-hidden
+            className={cn(
+              "mr-[7px] inline-block h-2 w-2 rounded-full align-[0.08em]",
+              live ? "bg-success" : "bg-muted-foreground",
+            )}
+          />
+          {detail}
+        </span>
+      )}
+    </p>
+  );
+}
+
 /** The message from a call that failed: plain centred text beside the action it belongs to. */
 export function Problem({ error }: { error: string | null }) {
   return error ? (

@@ -1,4 +1,4 @@
-import { MarkFrame, PAPER, Paper, THEM, YOU, YOU_LETTERS, type MarkProps } from "./papers";
+import { INK, MarkFrame, PAPER, Paper, THEM, YOU, type MarkProps } from "./papers";
 
 /** The two pens, stacked in a little Drop Four board. */
 export function DropFour({ title, className }: MarkProps) {
@@ -16,7 +16,7 @@ export function DropFour({ title, className }: MarkProps) {
         <circle cx="20" cy="44" r="6" />
       </g>
       <circle cx="32" cy="44" r="6" fill={YOU} />
-      <text x="32" y="47" textAnchor="middle" className="font-shout" fontSize="8" fill={YOU_LETTERS}>Y</text>
+      <text x="32" y="47" textAnchor="middle" className="font-shout" fontSize="8" fill={INK}>Y</text>
       <circle cx="44" cy="44" r="6" fill={THEM} stroke={PAPER} strokeWidth="1" />
       <text x="44" y="47" textAnchor="middle" className="font-shout" fontSize="8" fill={PAPER}>K</text>
     </MarkFrame>

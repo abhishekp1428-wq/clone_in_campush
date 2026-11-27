@@ -513,7 +513,9 @@ describe("Drop Four screen", () => {
     const initials = Array.from(container.querySelectorAll("text"), (node) => node.textContent);
     expect(initials).toHaveLength(42);
     expect(initials).toEqual(columns.flatMap((column) => column.map((owner) => (owner === "me" ? mine : theirs))));
-    const mineInitial = container.querySelector('text[fill="hsl(var(--primary-ink))"]');
+    // Ink on your rani disc (5.1:1); dark rani on rani would be about 1.8:1.
+    const mineInitial = container.querySelector('text[fill="hsl(var(--ink))"]');
+    expect(container.querySelector('text[fill="hsl(var(--primary-ink))"]')).toBeNull();
     const theirInitial = container.querySelector('text[fill="hsl(var(--paper))"]');
     expect(mineInitial).not.toBeNull();
     expect(theirInitial).not.toBeNull();
@@ -530,6 +532,15 @@ describe("Drop Four screen", () => {
     const legend = screen.getByRole("group", { name: "Players" });
     expect(legend.firstElementChild?.textContent).toBe("You");
     expect(legend.firstElementChild?.querySelector("b")).toBeNull();
+  });
+
+  it("keeps a long name from running into your initial: yours never shrinks, theirs truncates", () => {
+    handle.run = run();
+    render(game({ partner: { role: "them", name: "Bob Kapoorswaminathan", photo: undefined } }));
+    const legend = screen.getByRole("group", { name: "Players" });
+    expect(legend.firstElementChild).toHaveClass("shrink-0");
+    expect(screen.getByText("Bob Kapoorswaminathan")).toHaveClass("min-w-0", "truncate");
+    expect(legend.lastElementChild?.querySelector("b")).toHaveClass("shrink-0");
   });
 
   it("shows the picked column's ghost disc and three ticks", () => {

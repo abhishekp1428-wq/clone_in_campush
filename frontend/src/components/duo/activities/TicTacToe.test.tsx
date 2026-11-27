@@ -341,6 +341,18 @@ describe("Tic-tac-toe screen", () => {
     expect(screen.getByText("The game is saved.")).toBeInTheDocument();
   });
 
+  it("uses the shared turn line: rani only on your turn, the presence dot in the sentence", () => {
+    handle.run = run({ turn: "them" });
+    const view = render(game({ live: true }));
+    expect(screen.getByText("Kavya's move.")).not.toHaveClass("text-primary-ink");
+    expect(screen.getByText("Kavya is choosing…").querySelector("i[aria-hidden]")).toHaveClass("bg-success");
+    view.unmount();
+
+    handle.run = run({ turn: "me" });
+    render(game({ live: true }));
+    expect(screen.getByText("Your move.")).toHaveClass("text-primary-ink");
+  });
+
   it("shows the server's result, never its own", () => {
     handle.run = completed({
       board: ["me", "me", "me", null, null, null, null, null, null],
@@ -426,7 +438,7 @@ describe("Tic-tac-toe screen", () => {
       board: [null, null, null, "me", "them", null, null, null, null],
       moves: [move("me", 3), move("them", 4)],
     });
-    const { rerender } = render(game());
+    const { rerender, container } = render(game());
     const last = cell(5);
     fireEvent.click(last);
     fireEvent.click(last);
@@ -445,12 +457,24 @@ describe("Tic-tac-toe screen", () => {
     expect(screen.queryByRole("heading", { name: "You take it." })).not.toBeInTheDocument();
     await act(async () => vi.advanceTimersByTimeAsync(1));
     expect(screen.getByRole("heading", { name: "You take it." })).toBeInTheDocument();
+    // The move was read out during the hold; the finish says only the result.
+    expect(liveRegion(container)?.textContent).toBe("You take it.");
 
     vi.useRealTimers();
     motion.reduce = true;
     handle.run = completed();
     rerender(game());
     expect(screen.getByRole("heading", { name: "You take it." })).toBeInTheDocument();
+  });
+
+  it("keeps the targets steady while a move sends: no flicker to disabled", () => {
+    handle.run = run();
+    handle.busy = true;
+    render(game());
+    expect(cell(0)).toHaveAttribute("aria-disabled", "false");
+    fireEvent.click(cell(0));
+    // A tap while sending picks nothing.
+    expect(cell(0)).toHaveAttribute("aria-pressed", "false");
   });
 
   it("shows your mark in the header aside", () => {

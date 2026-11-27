@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { turnLine } from "@/lib/games/turns";
 import type { TicTacToeRun } from "@/types";
 import { useLeave, useTalk } from "./gameHooks";
-import { GAME_ENDED, GameFinish, PILL, Problem, RunOpening } from "./gameParts";
+import { GAME_ENDED, GameFinish, PILL, Problem, RunOpening, TurnLine } from "./gameParts";
 import type { ActivityScreenProps } from "./types";
 import { useRun } from "./useRun";
 import { useSteppedAway, useTurnMove } from "./useTurnMove";
@@ -36,6 +36,8 @@ export function TicTacToe({ duo, partner, presence, live, onClose, onTalk, unsee
   const talk = useTalk(duo.id, onTalk);
   const [seenRun, setSeenRun] = useState<SeenRun | null>(null);
   const [holdingRun, setHoldingRun] = useState<string | null>(null);
+  // The run whose finish was held on screen: its last move was already read out.
+  const [heldRun, setHeldRun] = useState<string | null>(null);
 
   // Only a run that was open on this screen gets the live finish hold. An
   // unseen/reloaded finish starts at its server result without replaying it.
@@ -44,7 +46,10 @@ export function TicTacToe({ duo, partner, presence, live, onClose, onTalk, unsee
     if (holdingRun !== null) setHoldingRun(null);
   } else if (run && seenRun && seenRun.status !== "completed" && run.status === "completed") {
     setSeenRun({ id: run.id, status: run.status });
-    if (!run.ended && !reduce) setHoldingRun(run.id);
+    if (!run.ended && !reduce) {
+      setHoldingRun(run.id);
+      setHeldRun(run.id);
+    }
   } else if (run && seenRun && seenRun.status !== run.status) {
     setSeenRun({ id: run.id, status: run.status });
   }
@@ -58,7 +63,13 @@ export function TicTacToe({ duo, partner, presence, live, onClose, onTalk, unsee
 
   const tap = useRef(turn.tap);
   tap.current = turn.tap;
-  const activate = useCallback((at: number) => void tap.current(at), []);
+  // While a move sends the targets stay as they are (no flicker to disabled); a tap does nothing.
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
+  const activate = useCallback((at: number) => {
+    if (busyRef.current) return;
+    void tap.current(at);
+  }, []);
   const noAction = useCallback(() => undefined, []);
 
   const shell = (children: ReactNode, hasRun = false, announcement = "") => (
@@ -95,12 +106,12 @@ export function TicTacToe({ duo, partner, presence, live, onClose, onTalk, unsee
     phase === "ended"
       ? GAME_ENDED
       : phase === "finish"
-        ? [latest, finishWords].filter(Boolean).join(" ")
+        ? [heldRun === run.id ? "" : latest, finishWords].filter(Boolean).join(" ")
         : phase === "play"
           ? latest
           : "";
   const legend = <Legend mark={run.mark} partnerName={partner.name} />;
-  const canPlay = phase === "play" && run.status !== "completed" && run.turn === "me" && !busy;
+  const canPlay = phase === "play" && run.status !== "completed" && run.turn === "me";
 
   return shell(
     <div className="flex flex-1 flex-col">
@@ -128,16 +139,13 @@ export function TicTacToe({ duo, partner, presence, live, onClose, onTalk, unsee
             canPlay={canPlay}
             onActivate={activate}
           />
-          <p className="mx-5 mt-3 min-h-[3.25rem] text-balance text-center [overflow-wrap:break-word]">
-            {status.heading && <span className="block font-title text-[1.125rem] text-primary-ink">{status.heading}</span>}
-            {status.detail && <span className="block text-[0.906rem] text-muted-foreground">{status.detail}</span>}
-          </p>
+          <TurnLine heading={status.heading} detail={status.detail} mine={run.turn === "me"} live={live} />
           <div className="mt-auto px-4 pt-6">
             <Problem error={error} />
             <button
               type="button"
               onClick={() => void turn.play()}
-              disabled={!canPlay || turn.picked === null}
+              disabled={!canPlay || turn.picked === null || busy}
               className={cn(PILL, "bg-primary text-ink tap disabled:opacity-45")}
             >
               Play here
