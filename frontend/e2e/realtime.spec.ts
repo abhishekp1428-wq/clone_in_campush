@@ -33,24 +33,27 @@ test("two students in one Duo see each other live, and a block ends it at once",
   await likeByApi(bob, aliceId);
   const duoId = (await likeByApi(page, bobId)).matchId ?? "";
 
+  const bobContext = bob.context();
+  await bob.close();
+
   // Alice opens the Duo first: Bob isn't around.
   await page.goto(`/duo/${duoId}`);
   await expect(presence(page, "Bob Kapoor isn't here right now")).toBeVisible();
 
   // Bob opens it too: each sees the other arrive, live.
-  await bob.goto(`/duo/${duoId}`);
+  const bobAgain = await bobContext.newPage();
+  await bobAgain.goto(`/duo/${duoId}`);
   await expect(presence(page, "Bob Kapoor's here now")).toBeVisible();
-  await expect(presence(bob, "Alice Rao's here now")).toBeVisible();
+  await expect(presence(bobAgain, "Alice Rao's here now")).toBeVisible();
 
   // Bob opens Games: Alice sees he's looking for something to play.
-  await bob.goto(`/duo/${duoId}/room/games`);
+  await bobAgain.goto(`/duo/${duoId}/room/games`);
   await expect(presence(page, "Bob Kapoor's picking a game")).toBeVisible();
-  await bob.goBack();
+  await bobAgain.goBack();
   await expect(presence(page, "Bob Kapoor's here now")).toBeVisible();
 
   // Bob closes the app: he's gone.
-  const bobContext = bob.context();
-  await bob.close();
+  await bobAgain.close();
   await expect(presence(page, "Bob Kapoor isn't here right now")).toBeVisible();
 
   // Bob blocks Alice (from a new tab): her open Duo ends there and then.
