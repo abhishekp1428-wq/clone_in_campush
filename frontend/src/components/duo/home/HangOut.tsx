@@ -3,6 +3,7 @@ import { ROOMS } from "@/config/rooms";
 import { useNarrowerThanText } from "@/hooks/useNarrowerThanText";
 import { roomInvite, type RoomInvite } from "@/lib/duo";
 import { movieById } from "@/lib/media";
+import { firstName } from "@/lib/campus";
 import { cn } from "@/lib/utils";
 import type { Duo, DuoPresence, DuoRoomId } from "@/types";
 import { SectionHead } from "./SectionHead";
@@ -166,7 +167,8 @@ function Invite({
       aria-label={`Invite ${partnerName} to the ${ROOMS[room].title}`}
       className={cn(line, "font-bold text-primary-ink")}
     >
-      Invite {partnerName}
+      {/* Their first name: the tile is a third of the screen wide. The label says it in full. */}
+      Invite {firstName(partnerName)}
     </button>
   );
 }

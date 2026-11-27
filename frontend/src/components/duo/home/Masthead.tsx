@@ -2,7 +2,7 @@ import { ArrowRight } from "lucide-react";
 import { Fragment, useState } from "react";
 import { CAMPUS_RHYTHMS, HANGOUTS, INTENTS, ONBOARDING_INTERESTS, ONBOARDING_VIBES } from "@/config/onboarding";
 import { Photo } from "@/components/ui/Photo";
-import { contentWidth, useMeasured } from "@/hooks/useNarrowerThanText";
+import { contentWidth, useMeasured, useNarrowerThanText } from "@/hooks/useNarrowerThanText";
 import { andYouSince, herePresence } from "@/lib/duo";
 import { sharedChips, type SharedSignal } from "@/lib/sharedContext";
 import { cn } from "@/lib/utils";
@@ -105,13 +105,21 @@ interface MastheadProps {
 export function Masthead({ partner, me, signals, presence, matchedAt, now, staple, onViewProfile }: MastheadProps) {
   const here = herePresence(presence, partner.name);
   const chips = sharedChips(signals, 3).map(midSentence);
+  // Side by side leaves the lines about 200px: stacked once that's too narrow for
+  // the text as drawn (Android's larger text sizes, a small phone).
+  const row = useNarrowerThanText<HTMLDivElement>(18);
   return (
     <section className="@container" style={{ paddingTop: MAST_TOP, paddingInline: MAST_PAD_X }}>
       <MastName name={partner.name} />
       <p className={MAST_SUB}>{andYouSince(matchedAt, now)}</p>
 
       <div
-        className="grid grid-cols-[136px_minmax(0,1fr)] items-start gap-4 @max-[300px]:grid-cols-1 @max-[300px]:gap-3"
+        ref={row.ref}
+        data-narrow={row.narrow || undefined}
+        className={cn(
+          "grid grid-cols-[136px_minmax(0,1fr)] items-start gap-4 @max-[300px]:grid-cols-1 @max-[300px]:gap-3",
+          row.narrow && "grid-cols-1 gap-3",
+        )}
         style={{ marginTop: MAST_ROW_TOP }}
       >
         <button
@@ -127,7 +135,8 @@ export function Masthead({ partner, me, signals, presence, matchedAt, now, stapl
           </span>
         </button>
 
-        <div className="min-w-0 pt-0.5">
+        {/* A name longer than the whole line still breaks rather than running off it. */}
+        <div className="min-w-0 pt-0.5 [overflow-wrap:anywhere]">
           <p
             className={cn(
               "flex items-start gap-2 text-[0.9375rem] leading-[1.35]",

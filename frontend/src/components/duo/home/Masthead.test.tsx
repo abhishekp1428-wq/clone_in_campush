@@ -2,7 +2,8 @@ import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TEXT_ZOOM_EVENT } from "@/hooks/useNarrowerThanText";
 import { afterLayout, layOut } from "@/test/layout";
-import { MastName } from "./Masthead";
+import { UNKNOWN_PRESENCE } from "@/lib/duo";
+import { Masthead, MastName } from "./Masthead";
 
 /** The fit the name is drawn at now, read back from its font size (1 when unfitted). */
 const fitOf = (el: Element | null) => Number(/([\d.]+) \*/.exec((el as HTMLElement | null)?.style.fontSize ?? "")?.[1] ?? 1);
@@ -87,5 +88,36 @@ describe("the masthead's name", () => {
       window.dispatchEvent(new Event(TEXT_ZOOM_EVENT));
     });
     expect(fitOf(heading())).toBeCloseTo(0.857, 2);
+  });
+});
+
+describe("the masthead's photos and lines", () => {
+  const masthead = () => (
+    <Masthead
+      partner={{ role: "them", name: "Bob Kapoorswaminathan", photo: undefined }}
+      me={{ role: "me", name: "Alice Rao", photo: undefined }}
+      signals={[]}
+      presence={UNKNOWN_PRESENCE}
+      matchedAt={0}
+      now={0}
+      staple={false}
+      onViewProfile={() => undefined}
+    />
+  );
+  const row = () => screen.getByRole("button", { name: "View Bob Kapoorswaminathan's profile" }).parentElement;
+
+  it("sits side by side on a phone at normal text", async () => {
+    layOut(350, 16);
+    render(masthead());
+    await afterLayout();
+    expect(row()).not.toHaveAttribute("data-narrow");
+  });
+
+  it("stacks at Android's 200% text, so a long name never runs off the edge", async () => {
+    layOut(350, 32);
+    render(masthead());
+    await afterLayout();
+    expect(row()).toHaveAttribute("data-narrow");
+    expect(row()?.lastElementChild).toHaveClass("[overflow-wrap:anywhere]");
   });
 });
