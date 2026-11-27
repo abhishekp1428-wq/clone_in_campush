@@ -240,9 +240,39 @@ describe("Petals screen", () => {
     rerender(game());
     expect(screen.getByRole("alert")).toHaveTextContent("Couldn't connect.");
 
+    // Waiting for their word, and watching them guess yours.
+    for (const phase of [guessing({ pattern: null, hint: null, turn: "them" }), picked()]) {
+      handle.run = phase;
+      handle.error = null;
+      rerender(game());
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      endFromMenu();
+      await settle();
+      rerender(game());
+      expect(screen.getByRole("alert")).toHaveTextContent("Couldn't connect.");
+    }
+
     end.mockResolvedValue(picked({ status: "completed", ended: true, completedAt: COMPLETED_AT, turn: null }));
     endFromMenu();
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it("asks for a word for their first name, in a heading capped like the others", () => {
+    handle.run = run();
+    render(game({ partner: { role: "them", name: "Bob Kapoorswaminathan", photo: undefined } }));
+    const heading = screen.getByRole("heading", { name: "Pick a word for Bob." });
+    expect(heading.className).toContain("text-[clamp(28px,10vw,2.3rem)]");
+    expect(heading.className).toContain("[overflow-wrap:break-word]");
+    expect(screen.getByRole("button", { name: "Give Bob Kapoorswaminathan this word" })).toBeInTheDocument();
+  });
+
+  it("keeps the keys steady while a guess sends: no flicker to disabled", () => {
+    handle.run = guessing();
+    handle.busy = true;
+    render(game());
+    expect(screen.getByRole("button", { name: "A" })).toHaveAttribute("aria-disabled", "false");
+    fireEvent.click(screen.getByRole("button", { name: "A" }));
+    expect(answer).not.toHaveBeenCalled();
   });
 
   it("offers no End game on a finished run, and opens on the finish", () => {

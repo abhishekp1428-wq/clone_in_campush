@@ -14,11 +14,12 @@ import { Daisy } from "@/components/duo/games/boards/Daisy";
 import { gridStep, useRovingFocus } from "@/components/duo/games/boards/rovingFocus";
 import { InkPath } from "@/components/motion/InkPath";
 import { useTextScale } from "@/hooks/useNarrowerThanText";
-import { GAME_ENDED, GameFinish, PILL, Problem, RunOpening } from "@/components/duo/activities/gameParts";
+import { GAME_ENDED, GameFinish, PILL, Problem, RunOpening, WRAP_WORDS } from "@/components/duo/activities/gameParts";
 import { GameShell } from "@/components/duo/games/GameShell";
 import { useSize, scaledRing } from "@/components/duo/activities/inkRing";
 import { useLeave, useOneAtATime, moveRadio, useTalk } from "@/components/duo/activities/gameHooks";
 import { ACTIVITIES } from "@/config/activities";
+import { firstName } from "@/lib/campus";
 import { keyName, petalsFinish, petalsGuessLine, petalsWaitLine, hintLine, offerLine, offersLabel, pickHeading, PICK_DETAIL, giveLabel, wordGivenLine, blanksName, petalsLeftLine } from "@/lib/games/petals";
 import { FINISH_HOLD_MS, INK, SPRING, DEAL_STAGGER } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -69,6 +70,8 @@ export function Petals({ duo, partner, presence, live, onClose, onTalk, unseen }
   const [wordGiven, setWordGiven] = useState("");
   const [seenRun, setSeenRun] = useState<SeenRun | null>(null);
   const [holdingRun, setHoldingRun] = useState<string | null>(null);
+  // The run whose finish was held on screen: its last guess was already read out.
+  const [heldRun, setHeldRun] = useState<string | null>(null);
   const answerRef = useRef(answer);
   const runRef = useRef(run);
   const busyRef = useRef(busy);
@@ -81,7 +84,10 @@ export function Petals({ duo, partner, presence, live, onClose, onTalk, unseen }
     if (holdingRun !== null) setHoldingRun(null);
   } else if (run && seenRun && seenRun.status !== "completed" && run.status === "completed") {
     setSeenRun({ id: run.id, status: run.status });
-    if (!run.ended && !reduce) setHoldingRun(run.id);
+    if (!run.ended && !reduce) {
+      setHoldingRun(run.id);
+      setHeldRun(run.id);
+    }
   } else if (run && seenRun && seenRun.status !== run.status) {
     setSeenRun({ id: run.id, status: run.status });
   }
@@ -198,13 +204,15 @@ export function Petals({ duo, partner, presence, live, onClose, onTalk, unseen }
   const phase = over && !holding ? (run.ended ? "ended" : "finish") : run.offers !== null && run.setter === "me" ? "picking" : run.pattern === null ? "waiting" : run.setter === "me" ? "watching" : "guessing";
   const setter = run.setter === "me";
   const finished = petalsFinish(run, partner.name);
-  const canPick = phase === "picking" && run.turn === "me" && !busy;
-  const canGuess = phase === "guessing" && run.turn === "me" && !busy;
+  // Not tied to `busy`: while a send is out the keys and cards stay as they are
+  // (no flicker to disabled); sendLetter and giveWord ignore a tap until it lands.
+  const canPick = phase === "picking" && run.turn === "me";
+  const canGuess = phase === "guessing" && run.turn === "me";
   const announcement =
     phase === "ended"
       ? GAME_ENDED
       : phase === "finish"
-        ? [latestGuess, finished?.heading].filter(Boolean).join(" ")
+        ? [heldRun === run.id ? "" : latestGuess, finished?.heading].filter(Boolean).join(" ")
         : latestGuess || wordGiven;
 
   const offer = run.offers;
@@ -250,8 +258,14 @@ export function Petals({ duo, partner, presence, live, onClose, onTalk, unseen }
         </GameFinish>
       ) : phase === "picking" ? (
         <>
-          <h1 className="mx-5 mt-[26px] text-balance text-center font-display text-[2.3rem] leading-[1.05]">
-            {pickHeading(partner.name)}
+          {/* Their first name: a display heading has no room for a long full name. */}
+          <h1
+            className={cn(
+              "mx-5 mt-[26px] text-balance text-center font-display text-[clamp(28px,10vw,2.3rem)] leading-[1.05]",
+              WRAP_WORDS,
+            )}
+          >
+            {pickHeading(firstName(partner.name))}
           </h1>
           <p className="mx-5 mt-1.5 text-center text-[0.906rem] text-muted-foreground">{PICK_DETAIL}</p>
           <OfferCards
@@ -267,7 +281,7 @@ export function Petals({ duo, partner, presence, live, onClose, onTalk, unseen }
             <button
               type="button"
               onClick={giveWord}
-              disabled={!canPick || pickedOffer === null}
+              disabled={!canPick || pickedOffer === null || busy}
               className={cn(PILL, "bg-primary text-ink tap disabled:opacity-45")}
             >
               {giveLabel(partner.name)}
@@ -278,6 +292,9 @@ export function Petals({ duo, partner, presence, live, onClose, onTalk, unseen }
         <>
           {daisy}
           <WaitLine heading={wait.heading} detail={wait.detail} />
+          <div className="mt-auto px-4 pt-6">
+            <Problem error={error} />
+          </div>
         </>
       ) : (
         <>
@@ -294,13 +311,10 @@ export function Petals({ duo, partner, presence, live, onClose, onTalk, unseen }
             />
           )}
           <p className="mt-3.5 text-center text-[0.875rem] text-muted-foreground">{petalsLeftLine(run.wrong)}</p>
-          {phase === "watching" ? (
-            <WaitLine heading={wait.heading} detail={wait.detail} />
-          ) : (
-            <div className="mt-auto px-4 pt-6">
-              <Problem error={error} />
-            </div>
-          )}
+          {phase === "watching" && <WaitLine heading={wait.heading} detail={wait.detail} />}
+          <div className="mt-auto px-4 pt-6">
+            <Problem error={error} />
+          </div>
         </>
       )}
     </div>,
@@ -611,7 +625,10 @@ function WordStrip({ run }: { run: PetalsRun }) {
           <span
             key={`${index}-${letter}`}
             aria-hidden
-            className="on-paper bg-paper soft-shadow relative flex h-[42px] w-[min(34px,8.4cqw)] items-center justify-center rounded-[5px] font-shout text-[length:calc(min(28px,7cqw)*var(--unzoom,1))]"
+            className={cn(
+              "on-paper bg-paper soft-shadow relative flex h-[42px] w-[min(34px,8.4cqw)] items-center justify-center rounded-[5px] font-shout text-[length:calc(min(28px,7cqw)*var(--unzoom,1))]",
+              !found && "text-muted-foreground",
+            )}
           >
             {letter}
             <svg aria-hidden viewBox="0 0 32 44" className="pointer-events-none absolute inset-0 h-full w-full">
