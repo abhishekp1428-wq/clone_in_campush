@@ -43,6 +43,14 @@ export type ServerEvent =
     }
   | { type: "match:new"; duoId: DuoId; at: string }
   | { type: "duo:ended"; duoId: DuoId; at: string }
+  /** A member's After dark switch changed: re-read the Duo and its runs. */
+  | { type: "duo:after-dark"; duoId: DuoId; at: string }
+  /** Swim Team: both phones are ready; the swim starts at `startAt` (server time). */
+  | { type: "game:start"; duoId: DuoId; runId: string; seed: number; startAt: string; serverTime: string; at: string }
+  /** Swim Team: the other phone's steer, stamped with the server's time. */
+  | { type: "game:input"; duoId: DuoId; runId: string; tick: number; steer: 0 | 1; serverTime: string; at: string }
+  /** Swim Team: the other phone left the swim. */
+  | { type: "game:ended"; duoId: DuoId; runId: string; reason: "left"; at: string }
   | { type: "session:revoked"; at: string }
   | { type: "error"; code: string; command: string; duoId?: DuoId; at: string }
   | { type: "typing" | "typing:stop"; duoId: DuoId; at: string }
@@ -119,7 +127,11 @@ type Command =
   | { type: "room:leave"; duoId: DuoId; room: DuoRoomId }
   | { type: "typing" | "typing:stop"; duoId: DuoId }
   | { type: "movie:reaction"; duoId: DuoId; emoji: MovieEmoji }
-  | ({ type: "media:command"; duoId: DuoId; media: "music" | "movie" } & MediaCommand);
+  | ({ type: "media:command"; duoId: DuoId; media: "music" | "movie" } & MediaCommand)
+  // Swim Team (After dark, live): ready, a steer (or the once-a-second keepalive), leaving.
+  | { type: "game:ready"; duoId: DuoId; runId: string }
+  | { type: "game:input"; duoId: DuoId; runId: string; tick: number; steer: 0 | 1 }
+  | { type: "game:leave"; duoId: DuoId; runId: string };
 
 export const PING_MS = 25_000;
 /** "Typing" is said at most this often per Duo (the server drops anything more). */
@@ -153,6 +165,10 @@ const SERVER_EVENTS: ReadonlySet<string> = new Set([
   "presence:update",
   "match:new",
   "duo:ended",
+  "duo:after-dark",
+  "game:start",
+  "game:input",
+  "game:ended",
   "session:revoked",
   "error",
   "typing",
@@ -328,6 +344,21 @@ export class RealtimeClient {
   mediaCommand(duoId: DuoId, media: "music" | "movie", command: MediaCommand): boolean {
     if (!this.duos.has(duoId)) return false;
     return this.send({ type: "media:command", duoId, media, ...command });
+  }
+
+  /** Swim Team: this phone is on the game screen and ready. */
+  gameReady(duoId: DuoId, runId: string): boolean {
+    return this.send({ type: "game:ready", duoId, runId });
+  }
+
+  /** Swim Team: this phone's steer from `tick` on (scheduled a few ticks ahead). */
+  gameInput(duoId: DuoId, runId: string, tick: number, steer: 0 | 1): boolean {
+    return this.send({ type: "game:input", duoId, runId, tick, steer });
+  }
+
+  /** Swim Team: this phone is leaving the swim (it ends for the other one too). */
+  gameLeave(duoId: DuoId, runId: string): boolean {
+    return this.send({ type: "game:leave", duoId, runId });
   }
 
   setVisible(visible: boolean): void {

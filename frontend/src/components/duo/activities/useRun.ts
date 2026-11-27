@@ -8,7 +8,9 @@ import type { ActivityAnswer, ActivityKind, Duo, DuoActivityRun } from "@/types"
 import { answered } from "./answered";
 import type { UnseenFinish } from "./types";
 
-export type RunOf<K extends ActivityKind> = Extract<DuoActivityRun, { kind: K }>;
+/** The run type of `K`: one run type can cover two kinds (an After Dark pack and its public pack). */
+type RunWith<R, K> = R extends { kind: infer RK } ? (K extends RK ? R : never) : never;
+export type RunOf<K extends ActivityKind> = K extends ActivityKind ? RunWith<DuoActivityRun, K> : never;
 
 function isKind<K extends ActivityKind>(kind: K) {
   return (run: DuoActivityRun): run is RunOf<K> => run.kind === kind;
@@ -55,7 +57,15 @@ export function useRun<K extends ActivityKind>(
   kind: K,
   { start = true, unseen }: { start?: boolean; unseen?: UnseenFinish } = {},
 ): RunHandle<K> {
-  const { startActivity, answerActivity, endActivity, refreshActivity } = useApp();
+  const { startActivity, answerActivity, endActivity, refreshActivity, syncDuo } = useApp();
+  // After dark switched off by the other person: the server refuses, and the Duo
+  // read again turns the page to "After dark is off in this Duo." at once.
+  const offNow = useCallback(
+    (failure: unknown) => {
+      if (isApiError(failure) && failure.code === "after_dark_off") void syncDuo(duo.id).catch(() => undefined);
+    },
+    [syncDuo, duo.id],
+  );
   const showing = unseen?.runId ?? null;
   const onAgain = unseen?.onAgain;
   const [runId, setRunId] = useState<string | null>(showing);
@@ -65,6 +75,7 @@ export function useRun<K extends ActivityKind>(
   const [attempt, setAttempt] = useState(0);
   // The answer on its way: sent again (after a failure) under the same command id.
   const pending = useRef<{ key: string; commandId: string } | null>(null);
+  const refreshFailure = useRef<string | null>(null);
   // The answer whose call failed: its error stands until the run shows the
   // answer landed after all.
   const [lost, setLost] = useState<{ runId: string; roundKey: string } | null>(null);
@@ -86,6 +97,7 @@ export function useRun<K extends ActivityKind>(
       },
       (failure: unknown) => {
         if (!current) return;
+        offNow(failure);
         setError(describeError(failure));
         setLimit(planLimitOf(failure));
       },
@@ -93,7 +105,7 @@ export function useRun<K extends ActivityKind>(
     return () => {
       current = false;
     };
-  }, [duo.id, kind, start, showing, attempt, startActivity]);
+  }, [duo.id, kind, start, showing, attempt, startActivity, offNow]);
 
   const run = duo.runs.find((candidate): candidate is RunOf<K> => candidate.id === runId && matches(candidate));
 
@@ -111,6 +123,7 @@ export function useRun<K extends ActivityKind>(
 
   /** One call with the busy and error handling: the run it gave back, or null if it failed. */
   const send = useCallback(async (call: () => Promise<DuoActivityRun>): Promise<DuoActivityRun | null> => {
+    refreshFailure.current = null;
     setBusy(true);
     setError(null);
     setLost(null);
@@ -119,13 +132,14 @@ export function useRun<K extends ActivityKind>(
       setRunId(next.id);
       return next;
     } catch (failure) {
+      offNow(failure);
       setError(describeError(failure));
       setLimit(planLimitOf(failure));
       return null;
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [offNow]);
 
   const guarded = useCallback(
     async (call: () => Promise<DuoActivityRun>): Promise<RunOf<K> | null> => {
@@ -189,12 +203,20 @@ export function useRun<K extends ActivityKind>(
     if (!runId) return null;
     try {
       const next = await refreshActivity(duo.id, runId);
+      if (refreshFailure.current === runId) {
+        refreshFailure.current = null;
+        if (!lost) setError(null);
+      }
       return matches(next) ? next : null;
     } catch (failure) {
-      if (!lost) setError(describeError(failure));
+      offNow(failure);
+      if (!lost) {
+        refreshFailure.current = runId;
+        setError(describeError(failure));
+      }
       return null;
     }
-  }, [runId, refreshActivity, duo.id, matches, lost]);
+  }, [runId, refreshActivity, duo.id, matches, lost, offNow]);
 
   const restart = useCallback(() => {
     if (onAgain) {
@@ -205,6 +227,7 @@ export function useRun<K extends ActivityKind>(
     setError(null);
     setLimit(null);
     setLost(null);
+    refreshFailure.current = null;
     setAttempt((count) => count + 1);
   }, [onAgain]);
 

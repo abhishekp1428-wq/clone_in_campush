@@ -1,4 +1,26 @@
 import type { ActivityKind, LastResult, Participant } from "@/types";
+import { ACTIVITIES } from "@/config/activities";
+
+const NBSP = "\u00a0";
+
+export interface Finish {
+  heading: string;
+  stubTitle: string;
+  stubLine: string;
+}
+
+/** A shared result, with the server's winner and score expressed in game words. */
+export function scoredFinish(
+  kind: ActivityKind,
+  winner: Participant | "draw",
+  score: { mine: number; theirs: number } | null,
+  partnerName: string,
+): Finish {
+  const stubTitle = winner === "draw" ? "A draw" : winner === "me" ? "You won" : `${partnerName} won`;
+  const title = ACTIVITIES[kind].title;
+  const stubLine = score === null ? title : `${title} · ${scoreFor(kind, score, winner).replace(/ /g, NBSP)}`;
+  return { heading: finishHeading(winner, partnerName), stubTitle, stubLine };
+}
 
 /** The winner's number first: "23 to 22", or "3\u20131" for Stone Paper Scissors. A draw's numbers are level. */
 export function scoreFor(

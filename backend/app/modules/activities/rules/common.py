@@ -37,6 +37,8 @@ REVEAL_KINDS: Final = frozenset(
 SEALED_ROUND_KINDS: Final = CHOICE_KINDS | {
     ActivityKind.WHO_MORE_LIKELY,
     ActivityKind.NEVER_HAVE_I_EVER,
+    ActivityKind.WHO_MORE_LIKELY_AFTER_DARK,
+    ActivityKind.NEVER_HAVE_I_EVER_AFTER_DARK,
 }
 CHOICE_KIND: Final[dict[ActivityKind, Literal["this_or_that", "would_you_rather"]]] = {
     ActivityKind.THIS_OR_THAT: "this_or_that",

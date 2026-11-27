@@ -21,6 +21,7 @@ import type {
   ProfileId,
   StonePaperScissorsRun,
   ThisOrThatRun,
+  TicTacToeRun,
   WhoMoreLikelyRun,
 } from "@/types";
 import DuoActivity from "./DuoActivity";
@@ -379,6 +380,18 @@ const neverDone = (): NeverHaveIEverRun => ({
   partnerAnswered: [],
 });
 
+const ticTacToeDone = (): TicTacToeRun => ({
+  ...done,
+  id: runId("ttt"),
+  kind: "tic_tac_toe",
+  mark: "x",
+  board: ["me", "me", "me", null, "them", null, null, "them", null],
+  moves: [],
+  turn: null,
+  line: [0, 1, 2],
+  winner: "me",
+});
+
 const cover = () => screen.queryByRole("button", { name: "Start" });
 
 // These open the real game screens, each its own lazily loaded module: on a busy machine the first
@@ -418,6 +431,14 @@ describe("opening a game whose finish you didn't see (Ruling 31)", { timeout: 15
     open("stone_paper_scissors", duo);
     expect(cover()).toBeInTheDocument();
     expect(screen.queryByRole("heading", { level: 1, name: "You take it." })).not.toBeInTheDocument();
+  });
+
+  it("opens an unseen finished Tic-tac-toe run on its screen, not the cover", async () => {
+    open("tic_tac_toe", fresh({ runs: [ticTacToeDone()] }));
+    expect(await screen.findByRole("heading", { level: 1, name: "You take it." }, REAL_SCREEN)).toBeInTheDocument();
+    expect(await screen.findByText("You won", {}, REAL_SCREEN)).toBeInTheDocument();
+    expect(cover()).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start" })).not.toBeInTheDocument();
   });
 
   // The sealed games' finish is their own summary, not GameFinish: it records itself.

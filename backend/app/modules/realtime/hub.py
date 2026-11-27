@@ -145,6 +145,8 @@ class RealtimeHub:
         # Frames received per student, across all their sockets here: a rate
         # per socket let one account open ten and send ten times as much.
         self._frames: dict[uuid.UUID, deque[float]] = {}
+        # Swim Team's steering has its own budget, per student (GAME_INPUT_PER_SECOND).
+        self._game_inputs: dict[uuid.UUID, deque[float]] = {}
         self._listener: asyncio.Task[None] | None = None
         self._subscribed = asyncio.Event()
 
@@ -158,10 +160,15 @@ class RealtimeHub:
             if not connections:
                 del self._by_user[connection.user_id]
                 self._frames.pop(connection.user_id, None)
+                self._game_inputs.pop(connection.user_id, None)
 
     def frames_of(self, user_id: uuid.UUID) -> deque[float]:
         """When this student's recent frames arrived, shared by their sockets here."""
         return self._frames.setdefault(user_id, deque())
+
+    def game_inputs_of(self, user_id: uuid.UUID) -> deque[float]:
+        """When this student's recent steering arrived, shared by their sockets here."""
+        return self._game_inputs.setdefault(user_id, deque())
 
     def count(self, user_id: uuid.UUID) -> int:
         return len(self._by_user.get(user_id, ()))

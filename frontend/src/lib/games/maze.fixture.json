@@ -1,0 +1,15 @@
+{
+  "seed": 7,
+  "cols": 12,
+  "rows": 16,
+  "walls": "bd5155395553c53a93aa939693c6aec6aec3ac394555417aabaa95553a96a86ac3d56ac3ac7c3a9552968513c2c3d2c3aba87abc3e96c6ae9687c56b916969291392ae96d6c2aeaa83c5553ac56aac55396c397ac3956c3d4692d6c55545556e",
+  "solution": "DRRDRUURRRDDRUURRRRDLDRDDLDRDLDRDLDLLULULURRRUUULLLLLLDDDRDRDDLDLDLDRRRRDLDRDRRRRURD",
+  "start": [
+    0,
+    0
+  ],
+  "egg": [
+    11,
+    15
+  ]
+}

@@ -22,7 +22,7 @@ from __future__ import annotations
 import json
 import secrets
 import uuid
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -39,9 +39,20 @@ from app.db.models import ActivityAnswer, ActivityRun, DuoMoment, Match, Profile
 from app.infra.outbox import emit
 from app.modules.activities import rules
 from app.modules.activities.content import CONTENT
+from app.modules.activities.rules import (
+    after_dark_packs,
+    dots,
+    drop_four,
+    petals,
+    race,
+    sketch,
+    swim,
+    truth,
+    ttt,
+)
 from app.modules.activities.schemas import AnswerIn, RunOut, RunsPage
 from app.modules.activities.summary import NOT_ENDED
-from app.modules.duos import moments
+from app.modules.duos import after_dark, moments
 from app.modules.duos.lifecycle import partner_of
 from app.modules.duos.service import member_duo
 from app.modules.likes import allowances
@@ -91,7 +102,11 @@ def _decrypt(cipher: FieldCipher, row: ActivityAnswer) -> dict[str, Any] | None:
 
 
 async def _answers(
-    db: AsyncSession, cipher: FieldCipher, run_ids: Sequence[uuid.UUID]
+    db: AsyncSession,
+    cipher: FieldCipher,
+    run_ids: Sequence[uuid.UUID],
+    *,
+    unread: Callable[[ActivityAnswer], bool] | None = None,
 ) -> dict[uuid.UUID, dict[tuple[uuid.UUID, str], dict[str, Any]]]:
     found: dict[uuid.UUID, dict[tuple[uuid.UUID, str], dict[str, Any]]] = {
         run_id: {} for run_id in run_ids
@@ -100,6 +115,9 @@ async def _answers(
         return found
     rows = await db.scalars(select(ActivityAnswer).where(ActivityAnswer.run_id.in_(run_ids)))
     for row in rows.all():
+        if unread is not None and unread(row):
+            found[row.run_id][(row.user_id, row.round_key)] = {}
+            continue
         value = _decrypt(cipher, row)
         if value is not None:
             found[row.run_id][(row.user_id, row.round_key)] = value
@@ -126,13 +144,31 @@ async def views(
     view can't be built is left out (logged by id and kind, never with an answer), so one
     bad run can't hide every other game. Anywhere else that run is an error."""
     ids = [run.id for run in runs]
-    answers = await _answers(db, cipher, ids)
+    if listed:
+        drawings = {run.id for run in runs if run.kind is ActivityKind.ROUGH_SKETCH}
+        answers = await _answers(
+            db,
+            cipher,
+            ids,
+            unread=lambda row: row.run_id in drawings and row.round_key == "sketch",
+        )
+    else:
+        answers = await _answers(db, cipher, ids)
     moments = await _moments(db, ids)
     if listed:
         built: list[RunOut] = []
         for run in runs:
             try:
-                built.append(rules.view(run, viewer, partner, answers[run.id], moments.get(run.id)))
+                built.append(
+                    rules.view(
+                        run,
+                        viewer,
+                        partner,
+                        answers[run.id],
+                        moments.get(run.id),
+                        listed=listed,
+                    )
+                )
             except Exception as exc:
                 # The type only: an exception's message can quote an answer.
                 log.warning(
@@ -142,16 +178,32 @@ async def views(
                     error_type=type(exc).__name__,
                 )
         return built
-    return [rules.view(run, viewer, partner, answers[run.id], moments.get(run.id)) for run in runs]
+    return [
+        rules.view(
+            run,
+            viewer,
+            partner,
+            answers[run.id],
+            moments.get(run.id),
+            listed=listed,
+        )
+        for run in runs
+    ]
 
 
 async def view_for(
-    db: AsyncSession, cipher: FieldCipher, run: ActivityRun, viewer: uuid.UUID
-) -> RunOut:
+    db: AsyncSession,
+    cipher: FieldCipher,
+    run: ActivityRun,
+    viewer: uuid.UUID,
+    *,
+    listed: bool = False,
+) -> RunOut | None:
     """``run`` as one of its Duo's members sees it (the realtime gateway uses this)."""
     match = await db.get(Match, run.match_id)
     assert match is not None
-    return (await views(db, cipher, viewer, partner_of(match, viewer), [run]))[0]
+    shown = await views(db, cipher, viewer, partner_of(match, viewer), [run], listed=listed)
+    return shown[0] if shown else None
 
 
 def _changed(
@@ -177,6 +229,9 @@ async def _locked_run(db: AsyncSession, match: Match, run_id: uuid.UUID) -> Acti
     )
     if run is None:
         raise run_not_found()
+    # Every member-facing change to a run comes through here: an After dark one is
+    # refused while either member has it off (app.modules.duos.after_dark).
+    await after_dark.refuse_if_off(db, match.id, run.kind)
     return run
 
 
@@ -220,8 +275,29 @@ async def _profile_answers(
 async def _new_content(
     db: AsyncSession, match: Match, kind: ActivityKind, viewer: uuid.UUID
 ) -> dict[str, Any]:
-    """What the server picks for a new run: unplayed questions first, from a
-    starting point of the Duo's own. An ended run played nothing."""
+    """What the server picks for a new run.
+
+    Wave 1's unplayed questions ignore ended runs; Wave 2's per-kind history includes
+    them so a board role or private word isn't repeated just because a run was ended.
+    """
+    if kind in {
+        ActivityKind.TIC_TAC_TOE,
+        ActivityKind.DOTS_AND_BOXES,
+        ActivityKind.DROP_FOUR,
+        ActivityKind.PETALS,
+        ActivityKind.ROUGH_SKETCH,
+    }:
+        earlier_games = await _earlier_of_kind(db, match, kind)
+        if kind is ActivityKind.TIC_TAC_TOE:
+            return ttt.new_content(match, viewer, earlier_games)
+        if kind is ActivityKind.DOTS_AND_BOXES:
+            return dots.new_content(match, viewer, earlier_games)
+        if kind is ActivityKind.DROP_FOUR:
+            return drop_four.new_content(match, viewer, earlier_games)
+        if kind is ActivityKind.PETALS:
+            return petals.new_content(match, viewer, earlier_games, rand=secrets.randbelow)
+        return sketch.new_content(match, viewer, earlier_games, rand=secrets.randbelow)
+
     earlier = list(
         (
             await db.scalars(
@@ -237,6 +313,18 @@ async def _new_content(
             CONTENT.choice_questions[kind], f"{kind.value}:{match.id}", played
         )
         return {"questions": order[: CONTENT.choice_rounds[kind]]}
+    if kind in after_dark_packs.PACKS:
+        return after_dark_packs.pack_content(match, kind, earlier)
+    if kind is ActivityKind.SWIM_TEAM:
+        # The lanes' seed: the server's randomness, stored, and new for every swim.
+        return swim.new_content(match, viewer, secrets.randbits(31))
+    if kind is ActivityKind.EGG_RACE:
+        # A fresh maze every run, from the server's randomness (stored, never re-rolled).
+        return race.new_content(match, secrets.randbits(32))
+    if kind is ActivityKind.TRUTH_OR_DARE:
+        # Every earlier run (ended ones too): a card shown is a card used.
+        played = await _earlier_of_kind(db, match, kind)
+        return truth.new_content(match, viewer, played, rand=secrets.randbelow)
     if kind in (ActivityKind.WHO_MORE_LIKELY, ActivityKind.NEVER_HAVE_I_EVER):
         likely = kind is ActivityKind.WHO_MORE_LIKELY
         ids = CONTENT.likely_ids if likely else CONTENT.never_ids
@@ -273,11 +361,25 @@ async def _new_content(
     return {}
 
 
+async def _earlier_of_kind(
+    db: AsyncSession, match: Match, kind: ActivityKind
+) -> list[dict[str, Any]]:
+    """Every prior run of a Wave 2 game, including ended runs, oldest first."""
+    rows = await db.scalars(
+        select(ActivityRun.content)
+        .where(ActivityRun.match_id == match.id, ActivityRun.kind == kind)
+        .order_by(ActivityRun.created_at, ActivityRun.id)
+    )
+    return list(rows.all())
+
+
 async def start(
     db: AsyncSession, cipher: FieldCipher, viewer: uuid.UUID, duo_id: uuid.UUID, kind: ActivityKind
 ) -> tuple[RunOut, bool]:
     """The Duo's open run of ``kind``, or a new one (True: created now)."""
     match, partner = await member_duo(db, viewer, duo_id)
+    # Before anything is spent: an After dark game can't start while it's off.
+    await after_dark.refuse_if_off(db, match.id, kind)
     open_run = await _open_run(db, match.id, kind)
     created = False
     if open_run is None:
@@ -712,6 +814,9 @@ async def list_runs(
 ) -> RunsPage:
     match, partner = await member_duo(db, viewer, duo_id)
     query = select(ActivityRun).where(ActivityRun.match_id == match.id)
+    hidden = await after_dark.hidden_kinds(db, match.id)
+    if hidden:
+        query = query.where(ActivityRun.kind.not_in(hidden))
     if kind is not None:
         query = query.where(ActivityRun.kind == kind)
     if open_only is True:
@@ -734,4 +839,5 @@ async def get_run(
     )
     if run is None:
         raise run_not_found()
+    await after_dark.refuse_if_off(db, match.id, run.kind)
     return (await views(db, cipher, viewer, partner, [run]))[0]

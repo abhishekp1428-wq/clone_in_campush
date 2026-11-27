@@ -2,6 +2,7 @@
 // here is pure: (duo, …, now) → duo.
 import { ACTIVITIES } from "@/config/activities";
 import type {
+  AfterDark,
   ActivityKind,
   ActivitySummary,
   ConversationSummary,
@@ -25,6 +26,8 @@ export const EMPTY_CONVERSATION: ConversationSummary = {
 
 /** No activities yet (or not heard from the server yet). */
 export const EMPTY_ACTIVITY: ActivitySummary = { runs: 0, readyAt: null };
+/** Both switches off: a new Duo, an ended one, and one the server hasn't answered for yet. */
+export const AFTER_DARK_OFF: AfterDark = { mine: false, theirs: false };
 
 /** Shared playback nobody has started (version 0: anything from the server is newer). */
 const STILL = { playing: false, positionMs: 0, at: 0, version: 0, by: null } as const;
@@ -55,6 +58,7 @@ export function newDuo(id: DuoId, profileId: ProfileId, now: number): Duo {
     status: "active",
     endedAt: null,
     muted: false,
+    afterDark: AFTER_DARK_OFF,
     messages: [],
     runs: [],
     moments: [],

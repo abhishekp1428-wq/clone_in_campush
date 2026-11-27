@@ -192,6 +192,18 @@ class ActivityKind(StrEnum):
     STONE_PAPER_SCISSORS = "stone_paper_scissors"
     NAME_PLACE_ANIMAL_THING = "name_place_animal_thing"
     BOOK_CRICKET = "book_cricket"
+    TIC_TAC_TOE = "tic_tac_toe"
+    DOTS_AND_BOXES = "dots_and_boxes"
+    DROP_FOUR = "drop_four"
+    PETALS = "petals"
+    ROUGH_SKETCH = "rough_sketch"
+    # After dark: shown and playable only while both members have it switched on
+    # (app.modules.duos.after_dark).
+    WHO_MORE_LIKELY_AFTER_DARK = "who_more_likely_after_dark"
+    NEVER_HAVE_I_EVER_AFTER_DARK = "never_have_i_ever_after_dark"
+    TRUTH_OR_DARE = "truth_or_dare"
+    EGG_RACE = "egg_race"
+    SWIM_TEAM = "swim_team"
 
 
 class ActivityRunStatus(StrEnum):
@@ -221,6 +233,16 @@ class MomentKind(StrEnum):
     STONE_PAPER_SCISSORS = "stone_paper_scissors"
     NAME_PLACE_ANIMAL_THING = "name_place_animal_thing"
     BOOK_CRICKET = "book_cricket"
+    TIC_TAC_TOE = "tic_tac_toe"
+    DOTS_AND_BOXES = "dots_and_boxes"
+    DROP_FOUR = "drop_four"
+    PETALS = "petals"
+    ROUGH_SKETCH = "rough_sketch"
+    WHO_MORE_LIKELY_AFTER_DARK = "who_more_likely_after_dark"
+    NEVER_HAVE_I_EVER_AFTER_DARK = "never_have_i_ever_after_dark"
+    TRUTH_OR_DARE = "truth_or_dare"
+    EGG_RACE = "egg_race"
+    SWIM_TEAM = "swim_team"
     SONG_LOVED = "song_loved"
     MOVIE_NIGHT = "movie_night"
 

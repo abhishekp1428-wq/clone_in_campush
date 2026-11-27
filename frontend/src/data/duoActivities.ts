@@ -163,6 +163,16 @@ export const STONE_PAPER_SCISSORS_MAX_ROUNDS = content.stonePaperScissors.maxRou
 export const BOOK_CRICKET_LEGAL_BALLS = content.bookCricket.legalBalls;
 export const BOOK_CRICKET_MAX_BALLS = content.bookCricket.maxBalls;
 
+/** Petals: wrong guesses before the flower is bare, and offered words. */
+export const PETALS_WRONG_LETTERS = content.petals.wrongLetters;
+export const PETALS_OFFERS = content.petals.offers;
+
+/** Rough Sketch: drawing limits and the guesser's chances. */
+export const ROUGH_SKETCH_GUESSES = content.roughSketch.guesses;
+export const ROUGH_SKETCH_MAX_POINTS = content.roughSketch.maxPoints;
+export const ROUGH_SKETCH_MAX_COORDINATE = content.roughSketch.maxCoordinate;
+export const ROUGH_SKETCH_DRAW_SECONDS = content.roughSketch.drawSeconds;
+
 // ------------------------------------------------------------ Campus room
 
 export interface BingoItem {

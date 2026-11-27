@@ -8,7 +8,7 @@ import { GAME_MARKS } from "../games/marks";
 import { TEXT_ACTION } from "./SectionHead";
 
 /** A line's one word ("Go", "Join"): 44px each way, as the line has room for it. */
-const LINE_ACTION = "min-h-11 min-w-11 justify-center";
+const LINE_ACTION = "min-h-11 min-w-11 shrink-0 justify-center";
 
 /** The one word for doing what's waiting, by kind of move (and, when it's owed, by game). */
 const OWED_ACTION: Readonly<Partial<Record<ActivityKind, string>>> = {

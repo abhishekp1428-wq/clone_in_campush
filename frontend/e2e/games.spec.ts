@@ -61,6 +61,55 @@ const shown = (page: Page, text: string) => page.locator("p:not([aria-live])").f
 
 const finishActions = (page: Page) => page.getByRole("button", { name: "Rematch", exact: true });
 
+test("two students play Tic-tac-toe to the end", async ({ page, browser }) => {
+  test.setTimeout(180_000);
+  const { bob, duoId } = await matchedPair(page, browser);
+
+  await openGames(page, duoId);
+  await openGames(bob, duoId);
+  const aliceBoard = page.getByRole("group", { name: "The board" });
+  const bobBoard = bob.getByRole("group", { name: "The board" });
+  await openFromRow(page, "Tic-tac-toe", aliceBoard);
+  await openFromRow(bob, "Tic-tac-toe", bobBoard);
+  await expect(page.getByRole("group", { name: "Players" })).toContainText("X");
+  await expect(bob.getByRole("group", { name: "Players" })).toContainText("O");
+
+  const play = async (who: Page, at: number) => {
+    const rowNumber = Math.floor(at / 3) + 1;
+    const columnNumber = (at % 3) + 1;
+    const cell = who.getByRole("button", { name: `Row ${rowNumber}, column ${columnNumber}, empty`, exact: true });
+    await cell.click();
+    await expect(cell).toHaveAttribute("aria-pressed", "true");
+    await cell.click();
+  };
+
+  await play(page, 0);
+  await expect(bob.getByRole("button", { name: `Row 1, column 1, ${ALICE}'s X`, exact: true })).toBeVisible();
+  await play(bob, 3);
+  await expect(page.getByRole("button", { name: `Row 2, column 1, ${BOB}'s O`, exact: true })).toBeVisible();
+  await play(page, 1);
+  await expect(bob.getByRole("button", { name: `Row 1, column 2, ${ALICE}'s X`, exact: true })).toBeVisible();
+  await play(bob, 4);
+  await expect(page.getByRole("button", { name: `Row 2, column 2, ${BOB}'s O`, exact: true })).toBeVisible();
+  await play(page, 2);
+
+  await expect(page.getByRole("heading", { name: "You take it.", level: 1 })).toBeVisible();
+  await expect(bob.getByRole("heading", { name: `${ALICE} takes it.`, level: 1 })).toBeVisible();
+  await expect(page.getByText("You won", { exact: true })).toBeVisible();
+  await expect(bob.getByText(`${ALICE} won`, { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Back to games", exact: true }).click();
+  await bob.getByRole("button", { name: "Back to games", exact: true }).click();
+  await openGames(page, duoId);
+  await openGames(bob, duoId);
+  await expect(row(page, "Tic-tac-toe")).toHaveAccessibleDescription(/^Played once\b/);
+  await expect(row(page, "Tic-tac-toe")).toHaveAccessibleDescription(/Last time: you won/);
+  await expect(row(bob, "Tic-tac-toe")).toHaveAccessibleDescription(/^Played once\b/);
+  await expect(row(bob, "Tic-tac-toe")).toHaveAccessibleDescription(new RegExp(`Last time: ${ALICE} won`));
+
+  await bob.context().close();
+});
+
 /** Whether `page` can open the book now: it's this student's innings and no page is turning. */
 async function canBat(page: Page): Promise<boolean> {
   const button = page.getByRole("button", { name: "Open the book", exact: true });

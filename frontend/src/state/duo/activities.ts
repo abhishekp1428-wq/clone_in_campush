@@ -34,6 +34,11 @@ import {
 import { npatMoment, npatStarter } from "@/lib/games/npat";
 import { spsMoment } from "@/lib/games/sps";
 import { cricketMoment } from "@/lib/games/cricket";
+import { tttMoment } from "@/lib/games/ttt";
+import { dotsMoment } from "@/lib/games/dots";
+import { dropFourMoment } from "@/lib/games/dropFour";
+import { petalsMoment } from "@/lib/games/petals";
+import { sketchMoment } from "@/lib/games/sketch";
 import { movieById } from "@/lib/media";
 import type {
   ConversationStarter,
@@ -83,12 +88,45 @@ export function momentText(duo: Duo, run: DuoActivityRun, partnerName: string): 
       return likelyMoment(run, partnerName);
     case "never_have_i_ever":
       return neverMoment(run, partnerName);
+    // After dark's moments never quote a card: only that you played it, together.
+    case "who_more_likely_after_dark":
+      return { title: "You played Who's More Likely: After Dark together.", detail: "After dark" };
+    case "never_have_i_ever_after_dark":
+      return { title: "You played Never Have I Ever: After Dark together.", detail: "After dark" };
     case "stone_paper_scissors":
       return spsMoment(run, partnerName);
     case "name_place_animal_thing":
       return npatMoment(run, partnerName);
     case "book_cricket":
       return cricketMoment(run, partnerName);
+    case "tic_tac_toe":
+      return tttMoment(run, partnerName);
+    case "dots_and_boxes":
+      return dotsMoment(run, partnerName);
+    case "drop_four":
+      return dropFourMoment(run, partnerName);
+    case "petals":
+      return petalsMoment(run, partnerName);
+    case "rough_sketch":
+      return sketchMoment(run, partnerName);
+    // After dark's moments never quote a card or an answer: only that you played.
+    case "truth_or_dare":
+      return { title: "You played Truth or Dare together.", detail: "Six turns" };
+    case "egg_race":
+      return {
+        title:
+          run.winner === "me"
+            ? "You found the egg first."
+            : run.winner === "them"
+              ? `${partnerName} found the egg first.`
+              : "You found the egg in the same time.",
+        detail: "Egg Race",
+      };
+    case "swim_team":
+      return {
+        title: `You swam ${Math.floor((run.distance ?? 0) / 1000)} m together.`,
+        detail: "Swim Team",
+      };
   }
 }
 
@@ -121,11 +159,26 @@ export function starterFor(run: DuoActivityRun, partnerName: string): Conversati
       return likelyStarter(run, partnerName);
     case "never_have_i_ever":
       return neverStarter(run, partnerName);
+    // An After dark card is never put into the chat as a suggestion.
+    case "who_more_likely_after_dark":
+    case "never_have_i_ever_after_dark":
+      return null;
     case "name_place_animal_thing":
       return npatStarter(run);
     case "movie_pick":
     case "stone_paper_scissors":
     case "book_cricket":
+      return null;
+    case "tic_tac_toe":
+    case "dots_and_boxes":
+    case "drop_four":
+    case "petals":
+    case "rough_sketch":
+      return null;
+    // An After dark game is never put into the chat as a suggestion.
+    case "truth_or_dare":
+    case "egg_race":
+    case "swim_team":
       return null;
   }
 }
@@ -143,35 +196,55 @@ export function starterFor(run: DuoActivityRun, partnerName: string): Conversati
 export function withServerRun(duo: Duo, run: DuoActivityRun, partnerName: string | null): Duo {
   const existing = duo.runs.find((known) => known.id === run.id);
   if (existing && existing.version > run.version) return duo;
+  const incoming =
+    run.kind === "rough_sketch" &&
+    existing?.kind === "rough_sketch" &&
+    run.strokes === null &&
+    existing.strokes !== null
+      ? { ...run, strokes: existing.strokes }
+      : run;
+  const sketchUpgrade =
+    incoming.kind === "rough_sketch" &&
+    existing?.kind === "rough_sketch" &&
+    incoming.version === existing.version &&
+    existing.strokes === null &&
+    incoming.strokes !== null;
   // The same version is the same change seen twice (its live event and the answer's
   // response): the copy already here stays, so nothing re-renders for it, unless a
   // moment that waited for the partner's name can be worded now.
-  const again = existing !== undefined && existing.version === run.version;
+  const again = existing !== undefined && existing.version === incoming.version;
   let next: Duo = again
-    ? duo
+    ? sketchUpgrade
+      ? {
+          ...duo,
+          runs: duo.runs.map((known) => (known.id === incoming.id ? incoming : known)),
+        }
+      : duo
     : {
         ...duo,
-        runs: existing ? duo.runs.map((known) => (known.id === run.id ? run : known)) : [...duo.runs, run],
-        lastActivityAt: Math.max(duo.lastActivityAt, run.updatedAt),
+        runs: existing
+          ? duo.runs.map((known) => (known.id === incoming.id ? incoming : known))
+          : [...duo.runs, incoming],
+        lastActivityAt: Math.max(duo.lastActivityAt, incoming.updatedAt),
       };
-  if (!again && run.kind === "first_hangout") {
-    if (run.saved) next = { ...next, savedPlanRunId: run.id };
-    else if (next.savedPlanRunId === run.id) next = { ...next, savedPlanRunId: null };
+  if (!again && incoming.kind === "first_hangout") {
+    if (incoming.saved) next = { ...next, savedPlanRunId: incoming.id };
+    else if (next.savedPlanRunId === incoming.id) next = { ...next, savedPlanRunId: null };
   }
-  if (run.status !== "completed") return next;
+  if (incoming.status !== "completed") return next;
 
   if (partnerName === null) return next;
 
-  const firstSight = run.moment !== null && !duo.moments.some((moment) => moment.runId === run.id);
-  if (run.moment && firstSight) {
-    const text = momentText(next, run, partnerName);
+  const firstSight = incoming.moment !== null && !duo.moments.some((moment) => moment.runId === incoming.id);
+  if (incoming.moment && firstSight) {
+    const text = momentText(next, incoming, partnerName);
     if (text) {
       const moment: SharedMoment = {
-        id: run.moment.id,
-        room: roomOf(run.kind),
-        type: run.kind,
-        runId: run.id,
-        createdAt: run.moment.createdAt,
+        id: incoming.moment.id,
+        room: roomOf(incoming.kind),
+        type: incoming.kind,
+        runId: incoming.id,
+        createdAt: incoming.moment.createdAt,
         ...text,
       };
       next = { ...next, moments: [...next.moments, moment] };
@@ -179,7 +252,7 @@ export function withServerRun(duo: Duo, run: DuoActivityRun, partnerName: string
   }
   // A starter only for a finish the viewer witnessed (not for old runs loaded later).
   if (existing && existing.status !== "completed") {
-    next = { ...next, starter: starterFor(run, partnerName) ?? next.starter };
+    next = { ...next, starter: starterFor(incoming, partnerName) ?? next.starter };
   }
   return next;
 }

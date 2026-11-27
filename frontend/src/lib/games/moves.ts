@@ -8,6 +8,8 @@ export function partnerMoved(run: DuoActivityRun): boolean {
     case "guess_me":
     case "who_more_likely":
     case "never_have_i_ever":
+    case "who_more_likely_after_dark":
+    case "never_have_i_ever_after_dark":
     case "name_place_animal_thing":
       return run.partnerAnswered.length > 0;
     case "stone_paper_scissors":
@@ -24,5 +26,21 @@ export function partnerMoved(run: DuoActivityRun): boolean {
       return run.batting === "me";
     case "movie_pick":
       return run.rounds.some((round) => round.partnerPicked);
+    case "tic_tac_toe":
+    case "dots_and_boxes":
+    case "drop_four":
+      return run.turn === "me" && (run.moves.length > 0 || run.startedBy === "them");
+    case "petals":
+      return run.turn === "me" && (run.pattern !== null || run.guesses.length > 0 || run.startedBy === "them");
+    case "rough_sketch":
+      return run.turn === "me" && (run.hasDrawing || run.guesses.length > 0 || run.startedBy === "them");
+    case "truth_or_dare":
+      return run.turn === "me" && run.turns.some((turn) => turn.by === "them");
+    case "egg_race":
+      // They found the egg; you haven't run it yet.
+      return run.partnerFinished && run.mine === null;
+    case "swim_team":
+      // Played live, together: there's no move to wait on.
+      return false;
   }
 }

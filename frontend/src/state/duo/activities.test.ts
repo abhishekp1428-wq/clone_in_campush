@@ -12,6 +12,8 @@ import type {
   NeverHaveIEverRun,
   OurQuestionsRun,
   SongSwapRun,
+  RoughSketchRun,
+  SketchStroke,
   StonePaperScissorsRun,
   ThisOrThatRun,
 } from "@/types";
@@ -59,6 +61,53 @@ const revealed = (overrides: Partial<OurQuestionsRun> = {}) =>
   });
 
 describe("server runs in a Duo", () => {
+  it("keeps a loaded drawing when a newer or equal server copy omits strokes", () => {
+    const strokes: SketchStroke[] = [{ points: [[1, 2, 3], [4, 5, 6]] }];
+    const sketch = (over: Partial<RoughSketchRun> = {}): RoughSketchRun => ({
+      ...base,
+      id: "run-sketch",
+      kind: "rough_sketch",
+      status: "inProgress",
+      version: 3,
+      drawer: "me",
+      word: "Cutting chai",
+      hasDrawing: true,
+      strokes,
+      guesses: [],
+      turn: "them",
+      guessed: null,
+      ...over,
+    });
+    const heldWithDrawing = withServerRun(duo(), sketch(), "Aarushi");
+    const sameVersionWithoutDrawing = withServerRun(
+      heldWithDrawing,
+      sketch({ strokes: null }),
+      "Aarushi",
+    );
+    expect(sameVersionWithoutDrawing.runs[0]).toMatchObject({ strokes });
+
+    const newerWithoutDrawing = withServerRun(
+      heldWithDrawing,
+      sketch({ version: 4, strokes: null, guesses: [{ text: "chai", right: true }] }),
+      "Aarushi",
+    );
+    expect(newerWithoutDrawing.runs[0]).toMatchObject({
+      version: 4,
+      strokes,
+      guesses: [{ text: "chai", right: true }],
+    });
+
+    const noDrawingYet = withServerRun(duo(), sketch({ strokes: null, hasDrawing: false }), "Aarushi");
+    expect(withServerRun(noDrawingYet, sketch(), "Aarushi").runs[0]).toMatchObject({ strokes });
+    expect(withServerRun(heldWithDrawing, sketch({ version: 4 }), "Aarushi").runs[0]).toMatchObject({
+      version: 4,
+      strokes,
+    });
+    expect(withServerRun(heldWithDrawing, sketch({ version: 2, strokes: null }), "Aarushi")).toBe(
+      heldWithDrawing,
+    );
+  });
+
   it("suggests no opener for a game that was ended, even with a round to talk about", () => {
     const never = (over: Partial<NeverHaveIEverRun> = {}): NeverHaveIEverRun => ({
       ...base,

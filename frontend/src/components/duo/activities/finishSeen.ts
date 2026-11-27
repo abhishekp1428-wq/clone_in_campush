@@ -31,6 +31,11 @@ const FINISHING: ReadonlySet<ActivityKind> = new Set<ActivityKind>([
   "stone_paper_scissors",
   "name_place_animal_thing",
   "book_cricket",
+  "tic_tac_toe",
+  "dots_and_boxes",
+  "drop_four",
+  "petals",
+  "rough_sketch",
 ]);
 
 /** The run finished with a finish to show: played to its end, not ended early. */

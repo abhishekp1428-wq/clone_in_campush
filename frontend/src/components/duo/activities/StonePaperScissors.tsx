@@ -10,6 +10,7 @@ import { THROWS, throwName, verdictLine } from "@/lib/games/sps";
 import { DEAL_STAGGER, INK, SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { starterFor } from "@/state/duo/activities";
+import { scoredFinish } from "@/lib/games/results";
 import type { SpsRound, Throw } from "@/types";
 import { RevealCountdown } from "./ActivityShell";
 import { moveRadio, useHoldSealed, useLeave, useOneAtATime, useTalk } from "./gameHooks";
@@ -215,12 +216,9 @@ export function StonePaperScissors({ duo, partner, presence, live, onClose, onTa
       </p>
       {phase === "finish" || phase === "ended" ? (
         <GameFinish
-          kind={KIND}
+          finish={phase === "ended" || run.winner === null ? null : scoredFinish(KIND, run.winner, run.score, partner.name)}
           runId={run.id}
-          winner={phase === "ended" ? null : run.winner}
-          score={run.score}
           at={run.completedAt ?? run.updatedAt}
-          partnerName={partner.name}
           error={error}
           reduce={reduce}
           onAgain={restart}

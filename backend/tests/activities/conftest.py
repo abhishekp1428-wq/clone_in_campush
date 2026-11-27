@@ -80,3 +80,26 @@ def choice(value: int) -> dict[str, Any]:
 
 def guess(value: int) -> dict[str, Any]:
     return {"type": "guess", "guess": value}
+
+
+def move(at: int) -> dict[str, Any]:
+    return {"type": "move", "at": at}
+
+
+def word_pick(choice: int) -> dict[str, Any]:
+    return {"type": "word_pick", "choice": choice}
+
+
+def letter(value: str) -> dict[str, Any]:
+    return {"type": "letter", "letter": value}
+
+
+def sketch(strokes: list[list[list[int]]]) -> dict[str, Any]:
+    return {
+        "type": "sketch",
+        "strokes": [{"points": points} for points in strokes],
+    }
+
+
+def word_guess(value: str) -> dict[str, Any]:
+    return {"type": "word_guess", "text": value}

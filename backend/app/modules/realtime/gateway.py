@@ -31,6 +31,7 @@ import uuid
 from collections import deque
 from contextlib import suppress
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, FastAPI, WebSocket
@@ -39,12 +40,14 @@ from sqlalchemy import or_, select
 
 from app.core.errors import AppError
 from app.core.logging import get_logger
-from app.db.enums import ActivityKind, MatchStatus, MediaKind
-from app.db.models import Match
+from app.db.enums import ActivityKind, ActivityRunStatus, MatchStatus, MediaKind
+from app.db.models import ActivityRun, Match
 from app.modules.auth.sessions import refresh_session, resolve_session, session_is_live
 from app.modules.colleges.service import membership_of
+from app.modules.duos import after_dark
 from app.modules.duos.service import member_duo
-from app.modules.realtime.hub import Connection, RealtimeHub, to_duo
+from app.modules.realtime import swim as swim_state
+from app.modules.realtime.hub import Connection, RealtimeHub, to_duo, to_users
 from app.modules.realtime.presence import (
     REFRESH_SECONDS,
     ConnectionPresence,
@@ -60,6 +63,7 @@ from app.modules.realtime.protocol import (
     CLOSE_UNAUTHORIZED,
     CLOSE_UNSUPPORTED,
     COMMAND,
+    GAME_INPUT_PER_SECOND,
     IDLE_TIMEOUT_SECONDS,
     MAX_CONNECTIONS_PER_USER,
     MAX_FRAME_BYTES,
@@ -69,6 +73,9 @@ from app.modules.realtime.protocol import (
     TYPING_EVERY_SECONDS,
     DuoJoin,
     DuoLeave,
+    GameInput,
+    GameLeave,
+    GameReady,
     MediaCommandMessage,
     MovieReaction,
     Ping,
@@ -84,6 +91,22 @@ from app.modules.rooms.invitations import ACTIVITY_ROOM
 from app.modules.rooms.schemas import MediaCommand
 
 log = get_logger(__name__)
+
+AFTER_DARK_VALUES = frozenset(kind.value for kind in after_dark.AFTER_DARK_KINDS)
+# How long a live game trusts its last After dark check before asking the database again.
+AFTER_DARK_RECHECK_SECONDS = 5.0
+
+
+@dataclass
+class _Seat:
+    """A Swim Team run this connection said it's ready for: who's in it, and when
+    After dark was last confirmed on for it."""
+
+    duo_id: uuid.UUID
+    members: tuple[uuid.UUID, uuid.UUID]
+    partner: uuid.UUID
+    checked: float
+
 
 router = APIRouter(tags=["realtime"])
 
@@ -159,6 +182,8 @@ class _Session:
         self.presence = PresenceStore(self.redis)
         # Shared with the student's other sockets on this instance.
         self._recent: deque[float] = self.hub.frames_of(connection.user_id)
+        self._steering: deque[float] = self.hub.game_inputs_of(connection.user_id)
+        self._seats: dict[uuid.UUID, _Seat] = {}
         self._typed: dict[uuid.UUID, float] = {}
 
     # --- the connection's life -------------------------------------------------------------------
@@ -214,14 +239,21 @@ class _Session:
             if len(text.encode("utf-8")) > MAX_FRAME_BYTES:
                 conn.close(CLOSE_TOO_BIG)
                 return
-            if self._rate_exceeded():
-                log.warning("realtime_rate_limited", connection=conn.id)
-                conn.close(CLOSE_RATE_LIMITED)
-                return
             try:
                 command = COMMAND.validate_json(text)
             except ValidationError:
                 conn.close(CLOSE_POLICY)
+                return
+            # Steering has its own budget (8 a second), so a swim can't trip the
+            # general one; everything else counts against the general one.
+            limited = (
+                self._steering_exceeded()
+                if isinstance(command, GameInput)
+                else self._rate_exceeded()
+            )
+            if limited:
+                log.warning("realtime_rate_limited", connection=conn.id)
+                conn.close(CLOSE_RATE_LIMITED)
                 return
             await self._handle(command)
 
@@ -266,6 +298,13 @@ class _Session:
         self._recent.append(now)
         return len(self._recent) > RATE_MAX_MESSAGES
 
+    def _steering_exceeded(self) -> bool:
+        now = time.monotonic()
+        while self._steering and now - self._steering[0] > 1.0:
+            self._steering.popleft()
+        self._steering.append(now)
+        return len(self._steering) > GAME_INPUT_PER_SECOND
+
     # --- commands --------------------------------------------------------------------------------
 
     async def _handle(self, command: Any) -> None:
@@ -294,6 +333,12 @@ class _Session:
             await self._movie_reaction(command)
         elif isinstance(command, MediaCommandMessage):
             await self._media(command)
+        elif isinstance(command, GameReady):
+            await self._game_ready(command)
+        elif isinstance(command, GameInput):
+            await self._game_input(command)
+        elif isinstance(command, GameLeave):
+            await self._game_leave(command)
         elif isinstance(command, RoomLeave) and conn.room == (command.duo_id, command.room):
             conn.room = None
             conn.activity = None
@@ -327,7 +372,7 @@ class _Session:
                 duoId=str(duo_id),
                 state=now.state,
                 room=now.room,
-                activity=now.activity,
+                activity=await self._shown_activity(duo_id, now.activity),
             )
         )
 
@@ -402,6 +447,140 @@ class _Session:
                 except_user=conn.user_id,
             )
 
+    # --- Swim Team (After dark, live) ------------------------------------------------------------
+
+    def _game_error(self, code: str, command: str, duo_id: uuid.UUID) -> None:
+        self.connection.send(event("error", code=code, command=command, duoId=str(duo_id)))
+
+    async def _game_ready(self, command: GameReady) -> None:
+        """This phone is on the game screen and ready. Once both are (within
+        ``READY_SECONDS``), both get one ``game:start``, three seconds ahead."""
+        conn = self.connection
+        if command.duo_id not in conn.duos:
+            self._game_error("duo_not_joined", "game:ready", command.duo_id)
+            return
+        # Ready comes from the game screen: the student is in the Duo's games room.
+        if conn.room != (command.duo_id, "games"):
+            self._game_error("not_in_game", "game:ready", command.duo_id)
+            return
+        allowed = await self._allowed(command.duo_id, "game:ready")
+        if allowed is None:
+            return
+        _version, partner = allowed
+        async with self.app.state.db.session() as db:
+            run = await db.scalar(
+                select(ActivityRun).where(
+                    ActivityRun.id == command.run_id,
+                    ActivityRun.match_id == command.duo_id,
+                    ActivityRun.kind == ActivityKind.SWIM_TEAM,
+                    ActivityRun.status != ActivityRunStatus.COMPLETED,
+                )
+            )
+            if run is None:
+                self._game_error("run_not_found", "game:ready", command.duo_id)
+                return
+            if not await after_dark.both_on(db, command.duo_id):
+                self._game_error("after_dark_off", "game:ready", command.duo_id)
+                return
+            seed = int(run.content["seed"])
+        members = (conn.user_id, partner)
+        self._seats[command.run_id] = _Seat(command.duo_id, members, partner, time.monotonic())
+        now = datetime.now(UTC)
+        # A phone coming back (a reconnect, however long after): the swim already
+        # started, so it gets that start, alone, whatever became of the ready keys.
+        under_way = await swim_state.started(self.redis, command.run_id)
+        if under_way is not None:
+            conn.send(
+                event(
+                    "game:start",
+                    duoId=str(command.duo_id),
+                    runId=str(command.run_id),
+                    seed=under_way["seed"],
+                    startAt=under_way["startAt"],
+                    serverTime=now.isoformat(),
+                )
+            )
+            return
+        await swim_state.mark_ready(self.redis, command.run_id, conn.user_id)
+        if not await swim_state.all_ready(self.redis, command.run_id, members):
+            return
+        began, fresh = await swim_state.start(
+            self.redis,
+            command.run_id,
+            seed,
+            now + timedelta(seconds=swim_state.START_DELAY_SECONDS),
+        )
+        envelope = event(
+            "game:start",
+            duoId=str(command.duo_id),
+            runId=str(command.run_id),
+            seed=began["seed"],
+            startAt=began["startAt"],
+            serverTime=now.isoformat(),
+        )
+        # Started now: both hear it. Started already (a phone came back): only this one.
+        await to_users(self.redis, list(members) if fresh else [conn.user_id], envelope)
+
+    async def _seat(self, command: GameInput | GameLeave) -> _Seat | None:
+        seat = self._seats.get(command.run_id)
+        # Only while still in the Duo: one that ended (unmatched, blocked) leaves it at once.
+        if (
+            seat is None
+            or seat.duo_id != command.duo_id
+            or command.duo_id not in self.connection.duos
+        ):
+            self._seats.pop(command.run_id, None)
+            self._game_error("game_not_started", command.type, command.duo_id)
+            return None
+        if time.monotonic() - seat.checked >= AFTER_DARK_RECHECK_SECONDS:
+            # Still members who may interact, and After dark still on for both.
+            if await self._allowed(command.duo_id, command.type) is None:
+                self._seats.pop(command.run_id, None)
+                return None
+            async with self.app.state.db.session() as db:
+                on = await after_dark.both_on(db, command.duo_id)
+            if not on:
+                self._seats.pop(command.run_id, None)
+                self._game_error("after_dark_off", command.type, command.duo_id)
+                return None
+            seat.checked = time.monotonic()
+        return seat
+
+    async def _game_input(self, command: GameInput) -> None:
+        """A steer, passed to the other phone with the server's time. Not stored."""
+        seat = await self._seat(command)
+        if seat is None:
+            return
+        if await swim_state.started(self.redis, command.run_id) is None:
+            self._game_error("game_not_started", "game:input", command.duo_id)
+            return
+        await to_users(
+            self.redis,
+            [seat.partner],
+            event(
+                "game:input",
+                duoId=str(command.duo_id),
+                runId=str(command.run_id),
+                tick=command.tick,
+                steer=command.steer,
+                serverTime=datetime.now(UTC).isoformat(),
+            ),
+        )
+
+    async def _game_leave(self, command: GameLeave) -> None:
+        """This phone left the swim: it's over for the other one too."""
+        seat = self._seats.pop(command.run_id, None)
+        if seat is None or seat.duo_id != command.duo_id:
+            return
+        await swim_state.clear(self.redis, command.run_id, seat.members)
+        await to_users(
+            self.redis,
+            [seat.partner],
+            event(
+                "game:ended", duoId=str(command.duo_id), runId=str(command.run_id), reason="left"
+            ),
+        )
+
     async def _media(self, command: MediaCommandMessage) -> None:
         """Shared playback, applied by the server; both members hear ``media:state``."""
         conn = self.connection
@@ -451,6 +630,17 @@ class _Session:
             ),
         )
 
+    async def _shown_activity(self, duo_id: uuid.UUID, activity: str | None) -> str | None:
+        """The game a member is in, as presence may name it: an After dark game is
+        left unnamed while either member has it off (they're just "in the games")."""
+        if activity is None:
+            return None
+        if activity not in AFTER_DARK_VALUES:
+            return activity
+        async with self.app.state.db.session() as db:
+            shown = await after_dark.both_on(db, duo_id)
+        return activity if shown else None
+
     async def _announce(self, duos: list[uuid.UUID] | None = None) -> None:
         """Tells the other member of each of the student's Duos where they are now."""
         user_id = self.connection.user_id
@@ -477,7 +667,7 @@ class _Session:
                         duoId=str(duo_id),
                         state=now.state,
                         room=now.room,
-                        activity=now.activity,
+                        activity=await self._shown_activity(duo_id, now.activity),
                     ),
                     except_user=user_id,
                 )

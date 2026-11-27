@@ -2,15 +2,23 @@ import { describe, expect, it } from "vitest";
 import { newDuo } from "@/state/duo/model";
 import type {
   BookCricketRun,
+  ActivityKind,
   Duo,
   DuoActivityRun,
   DuoInvitation,
   DuoPresence,
+  DotsAndBoxesRun,
+  DropFourRun,
   DuoRoomId,
   OurQuestionsRun,
+  Participant,
+  PetalsRun,
   ProfileId,
+  RoughSketchRun,
+  TicTacToeRun,
   SharedMoment,
   StonePaperScissorsRun,
+  TurnMove,
 } from "@/types";
 import {
   andYouSince,
@@ -44,7 +52,140 @@ const invite = (over: Partial<DuoInvitation> = {}): DuoInvitation => ({
 const duo = (runs: DuoActivityRun[] = [], invitations: DuoInvitation[] = []): Duo =>
   ({ runs, invitations, games: {} }) as unknown as Duo;
 
+type TurnOverrides = {
+  status?: DuoActivityRun["status"];
+  startedBy?: Participant;
+  turn?: Participant | null;
+  moves?: TurnMove[];
+  pattern?: (string | null)[] | null;
+  hasDrawing?: boolean;
+};
+
+function turnRun(kind: ActivityKind, over: TurnOverrides = {}): DuoActivityRun {
+  const runBase = {
+    ...base,
+    id: `run-${kind}`,
+    status: over.status ?? "inProgress",
+    startedBy: over.startedBy ?? "me",
+    startedAt: 1,
+    updatedAt: 1,
+    completedAt: over.status === "completed" ? 2 : null,
+    ended: false,
+    version: 1,
+    moment: null,
+  };
+  const turn = over.turn === undefined ? "me" : over.turn;
+  const moves = over.moves ?? [];
+  if (kind === "tic_tac_toe") {
+    return { ...runBase, kind, mark: "x", board: Array<Participant | null>(9).fill(null), moves, turn, line: null, winner: null } satisfies TicTacToeRun;
+  }
+  if (kind === "dots_and_boxes") {
+    return {
+      ...runBase,
+      kind,
+      lines: Array<Participant | null>(40).fill(null),
+      boxes: Array<Participant | null>(16).fill(null),
+      moves: moves.map((move) => ({ ...move, closed: [] })),
+      turn,
+      score: { mine: 0, theirs: 0 },
+      winner: null,
+    } satisfies DotsAndBoxesRun;
+  }
+  if (kind === "drop_four") {
+    return { ...runBase, kind, columns: Array.from({ length: 7 }, () => []), moves, turn, line: null, winner: null } satisfies DropFourRun;
+  }
+  if (kind === "petals") {
+    return {
+      ...runBase,
+      kind,
+      setter: "me",
+      offers: null,
+      word: null,
+      hint: null,
+      pattern: over.pattern ?? null,
+      guesses: [],
+      wrong: 0,
+      turn,
+      winner: null,
+    } satisfies PetalsRun;
+  }
+  if (kind === "rough_sketch") {
+    return {
+      ...runBase,
+      kind,
+      drawer: "me",
+      word: null,
+      hasDrawing: over.hasDrawing ?? false,
+      strokes: null,
+      guesses: [],
+      turn,
+      guessed: null,
+    } satisfies RoughSketchRun;
+  }
+  throw new Error(`Not a turn game: ${kind}`);
+}
+
 describe("yourMoves", () => {
+  it("shows a turn game only when the AD-14 move is owed", () => {
+    const names: Readonly<Record<string, string>> = {
+      tic_tac_toe: "Tic-tac-toe",
+      dots_and_boxes: "Dots & Boxes",
+      drop_four: "Drop Four",
+      petals: "Petals",
+      rough_sketch: "Rough Sketch",
+    };
+    const kinds: ActivityKind[] = [
+      "tic_tac_toe",
+      "dots_and_boxes",
+      "drop_four",
+      "petals",
+      "rough_sketch",
+    ];
+    const move: TurnMove = { by: "me", at: 4, madeAt: 10 };
+    for (const kind of kinds) {
+      const acted =
+        kind === "petals"
+          ? { pattern: ["P"] }
+          : kind === "rough_sketch"
+            ? { hasDrawing: true }
+            : { moves: [move] };
+      const expectedTurn = {
+        kind: "turn",
+        title: `Your turn in ${names[kind]}`,
+        detail: "",
+        room: "games",
+        activity: kind,
+      };
+      expect(yourMoves(duo([turnRun(kind, { turn: "me", ...acted })]), "Kavya", NOW)).toEqual([
+        expectedTurn,
+      ]);
+      expect(
+        yourMoves(duo([turnRun(kind, { turn: "me", startedBy: "them" })]), "Kavya", NOW),
+      ).toEqual([expectedTurn]);
+      expect(
+        yourMoves(duo([turnRun(kind, { turn: "me", startedBy: "me" })]), "Kavya", NOW),
+      ).toEqual([
+        {
+          kind: "resume",
+          title: `${names[kind]} \u00b7 in progress`,
+          detail: "",
+          room: "games",
+          activity: kind,
+        },
+      ]);
+      expect(
+        yourMoves(
+          duo([turnRun(kind, { status: "waitingForPartner", turn: "them" })]),
+          "Kavya",
+          NOW,
+        ),
+      ).toEqual([]);
+      expect(
+        yourMoves(duo([turnRun(kind, { status: "completed", turn: null })]), "Kavya", NOW),
+      ).toEqual([]);
+    }
+  });
+
   it("is empty when nothing is waiting", () => {
     expect(yourMoves(duo(), "Kavya", NOW)).toEqual([]);
   });

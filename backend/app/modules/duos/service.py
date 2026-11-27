@@ -25,12 +25,14 @@ from app.core.errors import AppError, gone, not_found
 from app.core.rate_limit import Limit
 from app.db.enums import MatchStatus
 from app.db.models import DuoMember, Match
+from app.infra.outbox import emit
 from app.modules.activities import summary as activity_summary
 from app.modules.chat.summary import summaries
 from app.modules.discovery.service import Viewer, cards, partner_rows, traits_of
 from app.modules.discovery.shared_context import shared_signals
-from app.modules.duos import lifecycle, moments
+from app.modules.duos import after_dark, lifecycle, moments
 from app.modules.duos.schemas import (
+    AfterDarkOut,
     DuoMemberState,
     DuoSeen,
     DuoSnapshot,
@@ -94,6 +96,7 @@ async def snapshot(
         activity=(await activity_summary.summaries(db, [match]))[match.id],
         games=await activity_summary.games(db, match.id, viewer.user_id),
         saved_plan_run_id=await activity_summary.saved_plan(db, match.id),
+        after_dark=await after_dark_of(db, match, viewer.user_id),
     )
 
 
@@ -131,6 +134,34 @@ async def set_muted(
     return await _update_member(db, match.id, viewer_id, {"muted": muted})
 
 
+async def after_dark_of(db: AsyncSession, match: Match, viewer_id: uuid.UUID) -> AfterDarkOut:
+    switches = await after_dark.on_for(db, match.id)
+    partner = lifecycle.partner_of(match, viewer_id)
+    return AfterDarkOut(mine=switches.get(viewer_id, False), theirs=switches.get(partner, False))
+
+
+async def set_after_dark(
+    db: AsyncSession, viewer_id: uuid.UUID, duo_id: uuid.UUID, on: bool
+) -> AfterDarkOut:
+    """The student's own After dark switch. A change is the Duo's (the other member
+    sees the hint, and the shelf may appear or go for both), so it takes the Duo's
+    lock, moves its version and tells both phones, in one transaction."""
+    match, _partner = await member_duo(db, viewer_id, duo_id, lock=True)
+    current = (await after_dark.on_for(db, match.id)).get(viewer_id, False)
+    if current != on:
+        await db.execute(
+            insert(DuoMember)
+            .values(match_id=match.id, user_id=viewer_id, muted=False, after_dark=on)
+            .on_conflict_do_update(
+                index_elements=[DuoMember.match_id, DuoMember.user_id], set_={"after_dark": on}
+            )
+        )
+        match.version += 1
+        emit(db, after_dark.DUO_AFTER_DARK, {"duoId": str(match.id)})
+    await db.commit()
+    return await after_dark_of(db, match, viewer_id)
+
+
 async def moments_page(
     db: AsyncSession,
     viewer_id: uuid.UUID,
@@ -146,7 +177,14 @@ async def moments_page(
     only ever visible to the two people who made it.
     """
     match, _partner = await member_duo(db, viewer_id, duo_id)
-    page = await moments.timeline(db, match.id, before=before, before_id=before_id, limit=limit)
+    page = await moments.timeline(
+        db,
+        match.id,
+        before=before,
+        before_id=before_id,
+        limit=limit,
+        hidden_kinds=await after_dark.hidden_moments(db, match.id),
+    )
     last = page.items[-1] if page.has_more and page.items else None
     return SharedMomentsPage(
         items=[SharedMomentOut.of(moment) for moment in page.items],

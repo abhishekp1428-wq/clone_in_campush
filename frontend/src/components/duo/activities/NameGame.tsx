@@ -8,6 +8,7 @@ import { finishHeading } from "@/lib/games/results";
 import { INK, LIFT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { starterFor } from "@/state/duo/activities";
+import { scoredFinish } from "@/lib/games/results";
 import type { NameField, NameRound } from "@/types";
 import { useLeave, useTalk } from "./gameHooks";
 import { GAME_ENDED, GameFinish, PILL, Problem, RunOpening } from "./gameParts";
@@ -231,12 +232,9 @@ export function NameGame({ duo, partner, presence, onClose, onTalk, unseen }: Ac
     const lastSheet = found.finished ? rounds[rounds.length - 1] : undefined;
     body = (
       <GameFinish
-        kind={KIND}
+        finish={phase === "ended" || run.winner === null ? null : scoredFinish(KIND, run.winner, run.totals, partner.name)}
         runId={run.id}
-        winner={phase === "ended" ? null : run.winner}
-        score={run.totals}
         at={run.completedAt ?? run.updatedAt}
-        partnerName={partner.name}
         error={error}
         reduce={reduce}
         onAgain={restart}

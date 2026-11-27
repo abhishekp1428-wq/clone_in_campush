@@ -5,6 +5,7 @@ its own is still an error."""
 from __future__ import annotations
 
 import json
+import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -12,8 +13,9 @@ import pytest
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from app.db.models import ActivityRun
-from app.modules.activities import rules
+from app.db.enums import ActivityKind
+from app.db.models import ActivityAnswer, ActivityRun
+from app.modules.activities import rules, service
 from app.modules.activities.schemas import RunOut
 from tests.activities.conftest import answered, runs_url, start, text
 from tests.auth.conftest import AuthHarness, open_harness
@@ -34,10 +36,10 @@ def _broken(monkeypatch: pytest.MonkeyPatch, run_id: str) -> None:
     """The view of ``run_id`` raises, as a lookup on one of its answers would."""
     real = rules.view
 
-    def view(run: ActivityRun, *rest: Any) -> RunOut:
+    def view(run: ActivityRun, *rest: Any, **named: Any) -> RunOut:
         if str(run.id) == run_id:
             raise KeyError(SECRET)
-        return real(run, *rest)
+        return real(run, *rest, **named)
 
     monkeypatch.setattr(rules, "view", view)
 
@@ -123,3 +125,47 @@ async def test_a_run_whose_view_fails_is_still_an_error_on_its_own(
         assert (alone.status_code, alone.json()["code"]) == (500, "internal_error")
         resumed = await alice.post(runs_url(pair.duo_id), json={"kind": "our_questions"})
         assert resumed.status_code == 500
+
+
+async def test_an_unread_answer_is_a_placeholder_and_never_decrypted(
+    db_engine: AsyncEngine,
+    media_bucket: str,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    async for auth in open_harness(db_engine):
+        pair = await matched_pair(auth)
+        run = ActivityRun(
+            match_id=uuid.UUID(pair.duo_id),
+            kind=ActivityKind("rough_sketch"),
+            started_by_id=pair.a.student.user_id,
+            content={},
+        )
+        auth.db.add(run)
+        await auth.db.flush()
+        auth.db.add(
+            ActivityAnswer(
+                run_id=run.id,
+                user_id=pair.a.student.user_id,
+                round_key="sketch",
+                client_command_id="unread-test-01",
+                payload=b"not-a-ciphertext",
+            )
+        )
+        await auth.db.commit()
+        capsys.readouterr()
+
+        unread = await service._answers(
+            auth.db,
+            auth.app.state.field_cipher,
+            [run.id],
+            unread=lambda row: row.round_key == "sketch",
+        )
+        assert unread == {run.id: {(pair.a.student.user_id, "sketch"): {}}}
+        output = capsys.readouterr()
+        assert "activity_answer_unreadable" not in output.out + output.err
+
+        control = await service._answers(auth.db, auth.app.state.field_cipher, [run.id])
+        assert control == {run.id: {}}
+        output = capsys.readouterr()
+    logs = output.out + output.err
+    assert logs.count("activity_answer_unreadable") == 1

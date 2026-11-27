@@ -38,6 +38,17 @@ export type ActivityKind =
   | "stone_paper_scissors"
   | "name_place_animal_thing"
   | "book_cricket"
+  | "tic_tac_toe"
+  | "dots_and_boxes"
+  | "drop_four"
+  | "petals"
+  | "rough_sketch"
+  // After dark: listed only while both members have it switched on
+  | "who_more_likely_after_dark"
+  | "never_have_i_ever_after_dark"
+  | "truth_or_dare"
+  | "egg_race"
+  | "swim_team"
   // Questions room
   | "our_questions"
   // First hangout room
@@ -292,8 +303,10 @@ export interface SealedNever {
 }
 
 export interface WhoMoreLikelyRun extends RunBase {
-  kind: "who_more_likely";
+  kind: "who_more_likely" | "who_more_likely_after_dark";
   questionIds: string[];
+  /** The After Dark pack's own cards, by id (the app has no copy of that deck); empty otherwise. */
+  prompts?: Readonly<Record<string, string>>;
   /** Revealed rounds: both pointed. */
   rounds: LikelyRound[];
   sealed: SealedLikely[];
@@ -301,8 +314,10 @@ export interface WhoMoreLikelyRun extends RunBase {
 }
 
 export interface NeverHaveIEverRun extends RunBase {
-  kind: "never_have_i_ever";
+  kind: "never_have_i_ever" | "never_have_i_ever_after_dark";
   questionIds: string[];
+  /** As for Who's More Likely. */
+  prompts?: Readonly<Record<string, string>>;
   /** Revealed rounds: both answered. */
   rounds: NeverRound[];
   sealed: SealedNever[];
@@ -392,6 +407,144 @@ export interface BookCricketRun extends RunBase {
   winner: Participant | "draw" | null;
 }
 
+/** A turn-based move as the server recorded it. */
+export interface TurnMove {
+  by: Participant;
+  at: number;
+  /** Epoch ms. */
+  madeAt: number;
+}
+
+export type TttMark = "x" | "o";
+
+export interface TicTacToeRun extends RunBase {
+  kind: "tic_tac_toe";
+  mark: TttMark;
+  board: (Participant | null)[];
+  moves: TurnMove[];
+  turn: Participant | null;
+  line: number[] | null;
+  winner: Participant | "draw" | null;
+}
+
+export interface DotsMove extends TurnMove {
+  closed: number[];
+}
+
+export interface DotsAndBoxesRun extends RunBase {
+  kind: "dots_and_boxes";
+  lines: (Participant | null)[];
+  boxes: (Participant | null)[];
+  moves: DotsMove[];
+  turn: Participant | null;
+  score: { mine: number; theirs: number };
+  winner: Participant | "draw" | null;
+}
+
+export interface DropFourRun extends RunBase {
+  kind: "drop_four";
+  columns: Participant[][];
+  moves: TurnMove[];
+  turn: Participant | null;
+  line: { column: number; row: number }[] | null;
+  winner: Participant | "draw" | null;
+}
+
+export interface PetalsOffer {
+  word: string;
+  hint: string;
+}
+
+export interface PetalsGuess {
+  letter: string;
+  hit: boolean;
+}
+
+export interface PetalsRun extends RunBase {
+  kind: "petals";
+  setter: Participant;
+  offers: PetalsOffer[] | null;
+  word: string | null;
+  hint: string | null;
+  pattern: (string | null)[] | null;
+  guesses: PetalsGuess[];
+  wrong: number;
+  turn: Participant | null;
+  winner: Participant | null;
+}
+
+export type SketchPoint = [x: number, y: number, t: number];
+
+export interface SketchStroke {
+  points: SketchPoint[];
+}
+
+export interface SketchGuess {
+  text: string;
+  right: boolean;
+}
+
+export interface RoughSketchRun extends RunBase {
+  kind: "rough_sketch";
+  drawer: Participant;
+  word: string | null;
+  hasDrawing: boolean;
+  strokes: SketchStroke[] | null;
+  guesses: SketchGuess[];
+  turn: Participant | null;
+  guessed: boolean | null;
+}
+
+/** One turn of Truth or Dare, from its pick on (the card is shown to both). */
+export interface TodTurn {
+  number: number;
+  by: Participant;
+  choice: "truth" | "dare";
+  card: string;
+  outcome: "answered" | "done" | "skipped" | null;
+  /** A truth's answer, shown to the other once sent. */
+  text: string | null;
+}
+
+export interface TruthOrDareRun extends RunBase {
+  kind: "truth_or_dare";
+  turns: TodTurn[];
+  /** Whose turn it is; null once all six are in. */
+  turn: Participant | null;
+  turnNumber: number;
+}
+
+export interface RaceResult {
+  moves: string;
+  timeMs: number;
+}
+
+export interface EggRaceRun extends RunBase {
+  kind: "egg_race";
+  cols: number;
+  rows: number;
+  /** One hex digit of walls a cell, row by row (1 up, 2 right, 4 down, 8 left). */
+  walls: string;
+  start: readonly [number, number];
+  egg: readonly [number, number];
+  mine: RaceResult | null;
+  /** Only once both of you have finished. */
+  theirs: RaceResult | null;
+  partnerFinished: boolean;
+  winner: Participant | "draw" | null;
+}
+
+export interface SwimTeamRun extends RunBase {
+  kind: "swim_team";
+  /** The side the viewer steers: the starter steers left. */
+  role: "left" | "right";
+  /** Where the lanes come from (the server's). */
+  seed: number;
+  submitted: boolean;
+  /** How far the two of you swam (mm), once it's complete. */
+  distance: number | null;
+}
+
 export type DuoActivityRun =
   | ThisOrThatRun
   | WouldYouRatherRun
@@ -407,7 +560,15 @@ export type DuoActivityRun =
   | NeverHaveIEverRun
   | StonePaperScissorsRun
   | NameGameRun
-  | BookCricketRun;
+  | BookCricketRun
+  | TicTacToeRun
+  | DotsAndBoxesRun
+  | DropFourRun
+  | PetalsRun
+  | RoughSketchRun
+  | TruthOrDareRun
+  | EggRaceRun
+  | SwimTeamRun;
 
 /** An answer, as the app sends it: what it is depends on the activity. */
 export type ActivityAnswer =
@@ -418,13 +579,22 @@ export type ActivityAnswer =
   | ({ type: "hangout" } & HangoutPicks)
   | { type: "bingo"; marks: string[] }
   | { type: "track"; trackId: string }
+  | { type: "tod_pick"; choice: "truth" | "dare" }
+  | { type: "tod_reply"; outcome: "answered" | "done" | "skipped"; text?: string }
+  | { type: "race"; moves: string; timeMs: number }
+  | { type: "swim_result"; distance: number; ticks: number; dropped: boolean }
   | { type: "movie"; movieId: string }
   | { type: "point"; at: Participant }
   | { type: "have"; have: boolean }
   | { type: "throw"; throw: Throw }
   | { type: "open" }
   | { type: "names"; name: string; place: string; animal: string; thing: string }
-  | { type: "ball" };
+  | { type: "ball" }
+  | { type: "move"; at: number }
+  | { type: "word_pick"; choice: number }
+  | { type: "letter"; letter: string }
+  | { type: "sketch"; strokes: SketchStroke[] }
+  | { type: "word_guess"; text: string };
 
 /** A Duo's activities at a glance, as the server last said (Matches, the Duo home). */
 export interface ActivitySummary {
@@ -565,6 +735,15 @@ export interface DuoPresence {
 
 export type DuoStatus = "active" | "ended";
 
+/**
+ * Each member's After dark switch, as the server has them. The shelf shows only
+ * while both are on; `theirs` is the quiet hint in Duo settings.
+ */
+export interface AfterDark {
+  mine: boolean;
+  theirs: boolean;
+}
+
 export interface Duo {
   id: DuoId;
   /** The other participant; the viewer is implicit. */
@@ -580,6 +759,8 @@ export interface Duo {
   /** When the viewer unmatched; set only for ended Duos. */
   endedAt: number | null;
   muted: boolean;
+  /** Both After dark switches (the server's; never saved on the device). */
+  afterDark: AfterDark;
   /** The conversation as loaded from the server (the chat loads it; never saved here). */
   messages: Message[];
   /** Activity runs as loaded from the server when the Duo opens (never saved here). */

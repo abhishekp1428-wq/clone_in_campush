@@ -1,19 +1,139 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { ACTIVITIES } from "@/config/activities";
+import type * as ActivitiesConfig from "@/config/activities";
+import { GAME_GROUPS } from "@/config/games";
 import type { GameGroup } from "@/config/games";
 import { NAME_GAME_ROUNDS } from "@/data/duoActivities";
-import type { BookCricketRun, Duo, DuoPresence, NameGameRun, StonePaperScissorsRun, TwoTruthsRun } from "@/types";
-import { gameCatalogue, gameState, isGame, openRun } from "./catalogue";
+import type {
+  ActivityKind,
+  BookCricketRun,
+  Duo,
+  DuoActivityRun,
+  DuoPresence,
+  DotsAndBoxesRun,
+  DropFourRun,
+  NameGameRun,
+  Participant,
+  PetalsRun,
+  RoughSketchRun,
+  StonePaperScissorsRun,
+  TicTacToeRun,
+  TurnMove,
+  TwoTruthsRun,
+} from "@/types";
+import { gameCatalogue, gameState, isGame, openRun, partnerMoved } from "./catalogue";
+
+vi.mock("@/config/activities", async (importOriginal) => {
+  const actual = await importOriginal<typeof ActivitiesConfig>();
+  const activities = { ...actual.ACTIVITIES };
+  for (const kind of Object.keys(activities) as ActivityKind[]) {
+    activities[kind] = { ...activities[kind], available: kind !== "drop_four" };
+  }
+  return { ...actual, ACTIVITIES: activities };
+});
 
 function duo(over: Partial<Duo> = {}): Duo {
   return { runs: [], games: {}, ...over } as unknown as Duo;
 }
 const presence = (state: DuoPresence["state"]): DuoPresence => ({ state, room: null, activity: null });
 
+type TurnOverrides = {
+  status?: DuoActivityRun["status"];
+  startedBy?: Participant;
+  turn?: Participant | null;
+  moves?: TurnMove[];
+  pattern?: (string | null)[] | null;
+  petalsGuesses?: PetalsRun["guesses"];
+  hasDrawing?: boolean;
+  sketchGuesses?: RoughSketchRun["guesses"];
+};
+
+function turnRun(kind: ActivityKind, over: TurnOverrides = {}): DuoActivityRun {
+  const base = {
+    id: `run-${kind}`,
+    status: over.status ?? "inProgress",
+    startedBy: over.startedBy ?? "me",
+    startedAt: 1,
+    updatedAt: 1,
+    completedAt: over.status === "completed" ? 2 : null,
+    ended: false,
+    version: 1,
+    moment: null,
+  };
+  const turn = over.turn === undefined ? "me" : over.turn;
+  const moves = over.moves ?? [];
+  if (kind === "tic_tac_toe") {
+    return {
+      ...base,
+      kind,
+      mark: "x",
+      board: Array<Participant | null>(9).fill(null),
+      moves,
+      turn,
+      line: null,
+      winner: null,
+    } satisfies TicTacToeRun;
+  }
+  if (kind === "dots_and_boxes") {
+    return {
+      ...base,
+      kind,
+      lines: Array<Participant | null>(40).fill(null),
+      boxes: Array<Participant | null>(16).fill(null),
+      moves: moves.map((move) => ({ ...move, closed: [] })),
+      turn,
+      score: { mine: 0, theirs: 0 },
+      winner: null,
+    } satisfies DotsAndBoxesRun;
+  }
+  if (kind === "drop_four") {
+    return {
+      ...base,
+      kind,
+      columns: Array.from({ length: 7 }, () => []),
+      moves,
+      turn,
+      line: null,
+      winner: null,
+    } satisfies DropFourRun;
+  }
+  if (kind === "petals") {
+    return {
+      ...base,
+      kind,
+      setter: "me",
+      offers: null,
+      word: null,
+      hint: null,
+      pattern: over.pattern ?? null,
+      guesses: over.petalsGuesses ?? [],
+      wrong: 0,
+      turn,
+      winner: null,
+    } satisfies PetalsRun;
+  }
+  if (kind === "rough_sketch") {
+    return {
+      ...base,
+      kind,
+      drawer: "me",
+      word: null,
+      hasDrawing: over.hasDrawing ?? false,
+      strokes: null,
+      guesses: over.sketchGuesses ?? [],
+      turn,
+      guessed: null,
+    } satisfies RoughSketchRun;
+  }
+  throw new Error(`Not a turn game: ${kind}`);
+}
+
 describe("gameCatalogue", () => {
   it("keeps the config's groups and only available games", () => {
     const groups = gameCatalogue(duo(), presence("offline"));
     expect(groups.map((g) => g.group.id)).toEqual(["know", "play"]);
-    expect(groups[1]?.kinds).toEqual(["stone_paper_scissors", "name_place_animal_thing", "book_cricket"]);
+    const play = GAME_GROUPS.find((group) => group.id === "play");
+    expect(groups[1]?.kinds).toEqual(play?.kinds.filter((kind) => kind !== "drop_four"));
   });
   it("leaves the order alone when the partner isn't around", () => {
     const know = gameCatalogue(duo(), presence("away"))[0]?.kinds ?? [];
@@ -50,6 +170,42 @@ function sps(over: Partial<StonePaperScissorsRun>): StonePaperScissorsRun {
 }
 
 describe("gameState", () => {
+  it("uses the same whose-move rule for all five turn games", () => {
+    const kinds: ActivityKind[] = [
+      "tic_tac_toe",
+      "dots_and_boxes",
+      "drop_four",
+      "petals",
+      "rough_sketch",
+    ];
+    const turnMove: TurnMove = { by: "me", at: 4, madeAt: 10 };
+    const acted = (kind: ActivityKind) => {
+      if (kind === "petals") return { pattern: ["P"] };
+      if (kind === "rough_sketch") return { hasDrawing: true };
+      return { moves: [turnMove] };
+    };
+    for (const kind of kinds) {
+      const completed = turnRun(kind, { status: "completed", turn: null });
+      const itsMove = turnRun(kind, { turn: "me", ...acted(kind) });
+      const startedByPartner = turnRun(kind, { turn: "me", startedBy: "them" });
+      const theirMove = turnRun(kind, { status: "waitingForPartner", turn: "them" });
+      const yourMove = turnRun(kind, { turn: "me", startedBy: "me" });
+
+      expect(partnerMoved(itsMove)).toBe(true);
+      expect(gameState(duo({ runs: [itsMove] }), kind, "Kavya").label).toBe("Your turn");
+      expect(partnerMoved(startedByPartner)).toBe(true);
+      expect(gameState(duo({ runs: [startedByPartner] }), kind, "Kavya").label).toBe("Your turn");
+      expect(partnerMoved(yourMove)).toBe(false);
+      expect(gameState(duo({ runs: [yourMove] }), kind, "Kavya").label).toBe("Your move");
+      expect(partnerMoved(theirMove)).toBe(false);
+      expect(gameState(duo({ runs: [theirMove] }), kind, "Kavya").label).toBe("Kavya's turn");
+      expect(partnerMoved(completed)).toBe(false);
+      expect(gameState(duo({ runs: [completed] }), kind, "Kavya").label).toBe(
+        ACTIVITIES[kind].length,
+      );
+    }
+  });
+
   it("is New for a game never played", () => {
     expect(gameState(duo(), "book_cricket", "Kavya")).toEqual({ label: "New", tone: "new" });
   });

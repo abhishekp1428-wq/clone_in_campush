@@ -67,7 +67,9 @@ class ActivityRun(Base):
     started_by_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
-    # What the server picked: question ids, options. Never an answer.
+    # What the server picked: question ids, options. Never an answer, but it may
+    # hold secret words (Petals' offers, Rough Sketch's word): never serialize it
+    # whole; each game's view decides what a member may see.
     content: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     # Settled at the end, e.g. the film a movie pick chose.
     outcome: Mapped[dict[str, Any] | None] = mapped_column(JSONB)

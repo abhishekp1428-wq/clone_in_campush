@@ -18,7 +18,17 @@
           "never_have_i_ever",
           "stone_paper_scissors",
           "name_place_animal_thing",
-          "book_cricket"
+          "book_cricket",
+          "tic_tac_toe",
+          "dots_and_boxes",
+          "drop_four",
+          "petals",
+          "rough_sketch",
+          "who_more_likely_after_dark",
+          "never_have_i_ever_after_dark",
+          "truth_or_dare",
+          "egg_race",
+          "swim_team"
         ],
         "title": "ActivityKind",
         "type": "string"
@@ -129,6 +139,41 @@
         "title": "AdminRole",
         "type": "string"
       },
+      "AfterDarkIn": {
+        "additionalProperties": false,
+        "description": "The student's own After dark switch.",
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "AfterDarkIn",
+        "type": "object"
+      },
+      "AfterDarkOut": {
+        "additionalProperties": false,
+        "description": "Both switches as the viewer sees them: theirs is the quiet hint (decision 8).",
+        "properties": {
+          "mine": {
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "theirs": {
+            "title": "Theirs",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mine",
+          "theirs"
+        ],
+        "title": "AfterDarkOut",
+        "type": "object"
+      },
       "AnswerIn": {
         "additionalProperties": false,
         "description": "One sealed answer (AC2). ``clientCommandId`` names it: sending it again\nreturns the run as it is, without answering twice. ``roundKey`` says which\npart of the run it answers (a question id, ``answer``, ``statements``\u2026).",
@@ -142,14 +187,23 @@
                 "guess": "#/components/schemas/GuessAnswer",
                 "hangout": "#/components/schemas/HangoutAnswer",
                 "have": "#/components/schemas/HaveAnswer",
+                "letter": "#/components/schemas/LetterAnswer",
+                "move": "#/components/schemas/MoveAnswer",
                 "movie": "#/components/schemas/MovieAnswer",
                 "names": "#/components/schemas/NameAnswer",
                 "open": "#/components/schemas/OpenAnswer",
                 "point": "#/components/schemas/PointAnswer",
+                "race": "#/components/schemas/RaceAnswer",
+                "sketch": "#/components/schemas/SketchAnswer",
                 "statements": "#/components/schemas/StatementsAnswer",
+                "swim_result": "#/components/schemas/SwimResultAnswer",
                 "text": "#/components/schemas/TextAnswer",
                 "throw": "#/components/schemas/ThrowAnswer",
-                "track": "#/components/schemas/TrackAnswer"
+                "tod_pick": "#/components/schemas/TodPickAnswer",
+                "tod_reply": "#/components/schemas/TodReplyAnswer",
+                "track": "#/components/schemas/TrackAnswer",
+                "word_guess": "#/components/schemas/WordGuessAnswer",
+                "word_pick": "#/components/schemas/WordPickAnswer"
               },
               "propertyName": "type"
             },
@@ -195,6 +249,33 @@
               },
               {
                 "$ref": "#/components/schemas/BallAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/MoveAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/WordPickAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/LetterAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/SketchAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/WordGuessAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/TodPickAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/TodReplyAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/RaceAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/SwimResultAnswer"
               }
             ],
             "title": "Answer"
@@ -561,6 +642,25 @@
           "photoUrl"
         ],
         "title": "BlockedProfile",
+        "type": "object"
+      },
+      "BoxesOut": {
+        "additionalProperties": false,
+        "properties": {
+          "mine": {
+            "title": "Mine",
+            "type": "integer"
+          },
+          "theirs": {
+            "title": "Theirs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mine",
+          "theirs"
+        ],
+        "title": "BoxesOut",
         "type": "object"
       },
       "CampusFeedOut": {
@@ -1785,6 +1885,25 @@
         "title": "DeliveredUpTo",
         "type": "object"
       },
+      "DiscOut": {
+        "additionalProperties": false,
+        "properties": {
+          "column": {
+            "title": "Column",
+            "type": "integer"
+          },
+          "row": {
+            "title": "Row",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "column",
+          "row"
+        ],
+        "title": "DiscOut",
+        "type": "object"
+      },
       "DiscoveryCard": {
         "additionalProperties": false,
         "properties": {
@@ -1945,6 +2064,218 @@
           }
         },
         "title": "DiscoveryPreferences",
+        "type": "object"
+      },
+      "DotsMoveOut": {
+        "additionalProperties": false,
+        "description": "A line, and the boxes it closed (none, one or two, ascending).",
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "integer"
+          },
+          "by": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "closed": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Closed",
+            "type": "array"
+          },
+          "madeAt": {
+            "format": "date-time",
+            "title": "Madeat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "by",
+          "at",
+          "madeAt",
+          "closed"
+        ],
+        "title": "DotsMoveOut",
+        "type": "object"
+      },
+      "DotsRunOut": {
+        "additionalProperties": false,
+        "description": "Dots & Boxes, 4x4 boxes. ``lines``: 40, across lines 0-19 then down lines 20-39.\n``boxes``: 16, row by row. Closing a box gives the mover another move.",
+        "properties": {
+          "boxes": {
+            "items": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "me",
+                    "them"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Boxes",
+            "type": "array"
+          },
+          "completedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "dots_and_boxes",
+            "title": "Kind",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "me",
+                    "them"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "moment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MomentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "moves": {
+            "items": {
+              "$ref": "#/components/schemas/DotsMoveOut"
+            },
+            "title": "Moves",
+            "type": "array"
+          },
+          "score": {
+            "$ref": "#/components/schemas/BoxesOut"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "title": "Startedat",
+            "type": "string"
+          },
+          "startedBy": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "Startedby",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "inProgress",
+              "waitingForPartner",
+              "readyToReveal",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "turn": {
+            "anyOf": [
+              {
+                "enum": [
+                  "me",
+                  "them"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "winner": {
+            "anyOf": [
+              {
+                "enum": [
+                  "me",
+                  "them"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "draw",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Winner"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "startedBy",
+          "startedAt",
+          "updatedAt",
+          "completedAt",
+          "ended",
+          "version",
+          "moment",
+          "kind",
+          "lines",
+          "boxes",
+          "moves",
+          "turn",
+          "score",
+          "winner"
+        ],
+        "title": "DotsRunOut",
         "type": "object"
       },
       "DraftAnswers": {
@@ -2122,6 +2453,168 @@
         "title": "DraftPrompt",
         "type": "object"
       },
+      "DropFourRunOut": {
+        "additionalProperties": false,
+        "description": "Drop Four, 7 columns x 6 rows. ``columns``: seven lists, each bottom first.",
+        "properties": {
+          "columns": {
+            "items": {
+              "items": {
+                "enum": [
+                  "me",
+                  "them"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "completedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "drop_four",
+            "title": "Kind",
+            "type": "string"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DiscOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "moment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MomentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "moves": {
+            "items": {
+              "$ref": "#/components/schemas/MoveOut"
+            },
+            "title": "Moves",
+            "type": "array"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "title": "Startedat",
+            "type": "string"
+          },
+          "startedBy": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "Startedby",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "inProgress",
+              "waitingForPartner",
+              "readyToReveal",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "turn": {
+            "anyOf": [
+              {
+                "enum": [
+                  "me",
+                  "them"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "winner": {
+            "anyOf": [
+              {
+                "enum": [
+                  "me",
+                  "them"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "draw",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Winner"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "startedBy",
+          "startedAt",
+          "updatedAt",
+          "completedAt",
+          "ended",
+          "version",
+          "moment",
+          "kind",
+          "columns",
+          "moves",
+          "turn",
+          "line",
+          "winner"
+        ],
+        "title": "DropFourRunOut",
+        "type": "object"
+      },
       "DuoMemberSettings": {
         "additionalProperties": false,
         "description": "The student's own settings for one Duo (DU3).",
@@ -2216,6 +2709,9 @@
           "activity": {
             "$ref": "#/components/schemas/ActivitySummary"
           },
+          "afterDark": {
+            "$ref": "#/components/schemas/AfterDarkOut"
+          },
           "conversation": {
             "$ref": "#/components/schemas/ConversationSummary"
           },
@@ -2271,7 +2767,8 @@
           "conversation",
           "activity",
           "games",
-          "savedPlanRunId"
+          "savedPlanRunId",
+          "afterDark"
         ],
         "title": "DuoSnapshot",
         "type": "object"
@@ -3483,6 +3980,28 @@
         "title": "LastScore",
         "type": "object"
       },
+      "LetterAnswer": {
+        "additionalProperties": false,
+        "description": "Petals: one guessed letter.",
+        "properties": {
+          "letter": {
+            "pattern": "^[A-Z]$",
+            "title": "Letter",
+            "type": "string"
+          },
+          "type": {
+            "const": "letter",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "letter"
+        ],
+        "title": "LetterAnswer",
+        "type": "object"
+      },
       "LikeQuotaOut": {
         "additionalProperties": false,
         "description": "The student's likes for the current period. The server decides; the app\nonly shows it. ``period_start``/``period_end`` are when the period began\nand when likes refill (a period begins with the first like after the last\none ended, so before that it shows the full allowance from now).",
@@ -3645,7 +4164,7 @@
       },
       "LikelyRunOut": {
         "additionalProperties": false,
-        "description": "Who's More Likely: each points at one of the two; a round reveals when both have.",
+        "description": "Who's More Likely (and its After Dark pack): each points at one of the two; a\nround reveals when both have. ``prompts`` words the run's own cards for the After\nDark pack (the app has no copy of that deck); it's empty for the public pack.",
         "properties": {
           "completedAt": {
             "anyOf": [
@@ -3669,7 +4188,10 @@
             "type": "string"
           },
           "kind": {
-            "const": "who_more_likely",
+            "enum": [
+              "who_more_likely",
+              "who_more_likely_after_dark"
+            ],
             "title": "Kind",
             "type": "string"
           },
@@ -3688,6 +4210,13 @@
               "type": "string"
             },
             "title": "Partneranswered",
+            "type": "array"
+          },
+          "prompts": {
+            "items": {
+              "$ref": "#/components/schemas/app__modules__activities__schemas__PromptOut"
+            },
+            "title": "Prompts",
             "type": "array"
           },
           "questionIds": {
@@ -3756,6 +4285,7 @@
           "moment",
           "kind",
           "questionIds",
+          "prompts",
           "rounds",
           "sealed",
           "partnerAnswered"
@@ -4507,6 +5037,16 @@
           "stone_paper_scissors",
           "name_place_animal_thing",
           "book_cricket",
+          "tic_tac_toe",
+          "dots_and_boxes",
+          "drop_four",
+          "petals",
+          "rough_sketch",
+          "who_more_likely_after_dark",
+          "never_have_i_ever_after_dark",
+          "truth_or_dare",
+          "egg_race",
+          "swim_team",
           "song_loved",
           "movie_night"
         ],
@@ -4537,6 +5077,59 @@
           "createdAt"
         ],
         "title": "MomentOut",
+        "type": "object"
+      },
+      "MoveAnswer": {
+        "additionalProperties": false,
+        "description": "Tic-tac-toe, Dots & Boxes, Drop Four: one move. ``at`` is a cell (0-8), a line\n(0-39) or a column (0-6); each game refuses what its own board doesn't have.",
+        "properties": {
+          "at": {
+            "maximum": 39.0,
+            "minimum": 0.0,
+            "title": "At",
+            "type": "integer"
+          },
+          "type": {
+            "const": "move",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "at"
+        ],
+        "title": "MoveAnswer",
+        "type": "object"
+      },
+      "MoveOut": {
+        "additionalProperties": false,
+        "description": "One move: who made it, where (a cell, line or column), and when the server took it.",
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "integer"
+          },
+          "by": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "madeAt": {
+            "format": "date-time",
+            "title": "Madeat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "by",
+          "at",
+          "madeAt"
+        ],
+        "title": "MoveOut",
         "type": "object"
       },
       "MovieAnswer": {
@@ -5115,7 +5708,7 @@
       },
       "NeverRunOut": {
         "additionalProperties": false,
-        "description": "Never Have I Ever: each says whether they have; a round reveals when both have.",
+        "description": "Never Have I Ever (and its After Dark pack): each says whether they have; a\nround reveals when both have. ``prompts`` as for Who's More Likely.",
         "properties": {
           "completedAt": {
             "anyOf": [
@@ -5139,7 +5732,10 @@
             "type": "string"
           },
           "kind": {
-            "const": "never_have_i_ever",
+            "enum": [
+              "never_have_i_ever",
+              "never_have_i_ever_after_dark"
+            ],
             "title": "Kind",
             "type": "string"
           },
@@ -5158,6 +5754,13 @@
               "type": "string"
             },
             "title": "Partneranswered",
+            "type": "array"
+          },
+          "prompts": {
+            "items": {
+              "$ref": "#/components/schemas/app__modules__activities__schemas__PromptOut"
+            },
+            "title": "Prompts",
             "type": "array"
           },
           "questionIds": {
@@ -5226,6 +5829,7 @@
           "moment",
           "kind",
           "questionIds",
+          "prompts",
           "rounds",
           "sealed",
           "partnerAnswered"
@@ -5548,7 +6152,7 @@
           },
           "prompts": {
             "items": {
-              "$ref": "#/components/schemas/PromptOut"
+              "$ref": "#/components/schemas/app__modules__profiles__schemas__PromptOut"
             },
             "title": "Prompts",
             "type": "array"
@@ -5609,6 +6213,247 @@
           "version"
         ],
         "title": "OwnProfileResponse",
+        "type": "object"
+      },
+      "PetalsGuessOut": {
+        "additionalProperties": false,
+        "properties": {
+          "hit": {
+            "title": "Hit",
+            "type": "boolean"
+          },
+          "letter": {
+            "title": "Letter",
+            "type": "string"
+          }
+        },
+        "required": [
+          "letter",
+          "hit"
+        ],
+        "title": "PetalsGuessOut",
+        "type": "object"
+      },
+      "PetalsOfferOut": {
+        "additionalProperties": false,
+        "properties": {
+          "hint": {
+            "title": "Hint",
+            "type": "string"
+          },
+          "word": {
+            "title": "Word",
+            "type": "string"
+          }
+        },
+        "required": [
+          "word",
+          "hint"
+        ],
+        "title": "PetalsOfferOut",
+        "type": "object"
+      },
+      "PetalsRunOut": {
+        "additionalProperties": false,
+        "description": "Petals. Offers are only for the setter before the pick; the word is hidden from\nthe guesser until completion. The hint and pattern are shared once picked.",
+        "properties": {
+          "completedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
+          "guesses": {
+            "items": {
+              "$ref": "#/components/schemas/PetalsGuessOut"
+            },
+            "title": "Guesses",
+            "type": "array"
+          },
+          "hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hint"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "petals",
+            "title": "Kind",
+            "type": "string"
+          },
+          "moment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MomentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "offers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PetalsOfferOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offers"
+          },
+          "pattern": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pattern"
+          },
+          "setter": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "Setter",
+            "type": "string"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "title": "Startedat",
+            "type": "string"
+          },
+          "startedBy": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "Startedby",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "inProgress",
+              "waitingForPartner",
+              "readyToReveal",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "turn": {
+            "anyOf": [
+              {
+                "enum": [
+                  "me",
+                  "them"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "winner": {
+            "anyOf": [
+              {
+                "enum": [
+                  "me",
+                  "them"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Winner"
+          },
+          "word": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Word"
+          },
+          "wrong": {
+            "title": "Wrong",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "startedBy",
+          "startedAt",
+          "updatedAt",
+          "completedAt",
+          "ended",
+          "version",
+          "moment",
+          "kind",
+          "setter",
+          "offers",
+          "word",
+          "hint",
+          "pattern",
+          "guesses",
+          "wrong",
+          "turn",
+          "winner"
+        ],
+        "title": "PetalsRunOut",
         "type": "object"
       },
       "PhotoOut": {
@@ -6480,30 +7325,6 @@
         "title": "PromptIn",
         "type": "object"
       },
-      "PromptOut": {
-        "additionalProperties": false,
-        "properties": {
-          "answer": {
-            "title": "Answer",
-            "type": "string"
-          },
-          "isCustom": {
-            "title": "Iscustom",
-            "type": "boolean"
-          },
-          "question": {
-            "title": "Question",
-            "type": "string"
-          }
-        },
-        "required": [
-          "question",
-          "answer",
-          "isCustom"
-        ],
-        "title": "PromptOut",
-        "type": "object"
-      },
       "PublicProfileResponse": {
         "additionalProperties": false,
         "properties": {
@@ -6584,7 +7405,7 @@
           },
           "prompts": {
             "items": {
-              "$ref": "#/components/schemas/PromptOut"
+              "$ref": "#/components/schemas/app__modules__profiles__schemas__PromptOut"
             },
             "title": "Prompts",
             "type": "array"
@@ -6686,6 +7507,231 @@
           "track"
         ],
         "title": "QueueItemOut",
+        "type": "object"
+      },
+      "RaceAnswer": {
+        "additionalProperties": false,
+        "description": "Egg Race: the moves from the start to the egg (U, D, L, R), and the time from\nthe first move to the egg, in milliseconds.",
+        "properties": {
+          "moves": {
+            "pattern": "^[UDLR]{1,768}$",
+            "title": "Moves",
+            "type": "string"
+          },
+          "timeMs": {
+            "maximum": 3600000.0,
+            "minimum": 0.0,
+            "title": "Timems",
+            "type": "integer"
+          },
+          "type": {
+            "const": "race",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "moves",
+          "timeMs"
+        ],
+        "title": "RaceAnswer",
+        "type": "object"
+      },
+      "RaceResultOut": {
+        "additionalProperties": false,
+        "properties": {
+          "moves": {
+            "title": "Moves",
+            "type": "string"
+          },
+          "timeMs": {
+            "title": "Timems",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "moves",
+          "timeMs"
+        ],
+        "title": "RaceResultOut",
+        "type": "object"
+      },
+      "RaceRunOut": {
+        "additionalProperties": false,
+        "description": "Egg Race: the maze (one hex digit of walls a cell: 1 up, 2 right, 4 down, 8 left),\nthe viewer's own result, and the other's only once both have finished.",
+        "properties": {
+          "cols": {
+            "title": "Cols",
+            "type": "integer"
+          },
+          "completedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          },
+          "egg": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Egg",
+            "type": "array"
+          },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "egg_race",
+            "title": "Kind",
+            "type": "string"
+          },
+          "mine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RaceResultOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "moment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MomentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partnerFinished": {
+            "title": "Partnerfinished",
+            "type": "boolean"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          },
+          "start": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Start",
+            "type": "array"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "title": "Startedat",
+            "type": "string"
+          },
+          "startedBy": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "Startedby",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "inProgress",
+              "waitingForPartner",
+              "readyToReveal",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "theirs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RaceResultOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "walls": {
+            "title": "Walls",
+            "type": "string"
+          },
+          "winner": {
+            "anyOf": [
+              {
+                "enum": [
+                  "me",
+                  "them",
+                  "draw"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Winner"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "startedBy",
+          "startedAt",
+          "updatedAt",
+          "completedAt",
+          "ended",
+          "version",
+          "moment",
+          "kind",
+          "cols",
+          "rows",
+          "walls",
+          "start",
+          "egg",
+          "mine",
+          "theirs",
+          "partnerFinished",
+          "winner"
+        ],
+        "title": "RaceRunOut",
         "type": "object"
       },
       "ReactionOut": {
@@ -7032,17 +8078,27 @@
                   "book_cricket": "#/components/schemas/CricketRunOut",
                   "campus_bingo": "#/components/schemas/BingoRunOut",
                   "campus_memory": "#/components/schemas/WrittenRunOut",
+                  "dots_and_boxes": "#/components/schemas/DotsRunOut",
+                  "drop_four": "#/components/schemas/DropFourRunOut",
+                  "egg_race": "#/components/schemas/RaceRunOut",
                   "first_hangout": "#/components/schemas/HangoutRunOut",
                   "guess_me": "#/components/schemas/GuessMeRunOut",
                   "movie_pick": "#/components/schemas/MoviePickRunOut",
                   "name_place_animal_thing": "#/components/schemas/NameRunOut",
                   "never_have_i_ever": "#/components/schemas/NeverRunOut",
+                  "never_have_i_ever_after_dark": "#/components/schemas/NeverRunOut",
                   "our_questions": "#/components/schemas/WrittenRunOut",
+                  "petals": "#/components/schemas/PetalsRunOut",
+                  "rough_sketch": "#/components/schemas/SketchRunOut",
                   "song_swap": "#/components/schemas/SongSwapRunOut",
                   "stone_paper_scissors": "#/components/schemas/SpsRunOut",
+                  "swim_team": "#/components/schemas/SwimRunOut",
                   "this_or_that": "#/components/schemas/ChoiceRunOut",
+                  "tic_tac_toe": "#/components/schemas/TttRunOut",
+                  "truth_or_dare": "#/components/schemas/TruthOrDareRunOut",
                   "two_truths": "#/components/schemas/TwoTruthsRunOut",
                   "who_more_likely": "#/components/schemas/LikelyRunOut",
+                  "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
                   "would_you_rather": "#/components/schemas/ChoiceRunOut"
                 },
                 "propertyName": "kind"
@@ -7086,6 +8142,30 @@
                 },
                 {
                   "$ref": "#/components/schemas/CricketRunOut"
+                },
+                {
+                  "$ref": "#/components/schemas/TttRunOut"
+                },
+                {
+                  "$ref": "#/components/schemas/DotsRunOut"
+                },
+                {
+                  "$ref": "#/components/schemas/DropFourRunOut"
+                },
+                {
+                  "$ref": "#/components/schemas/PetalsRunOut"
+                },
+                {
+                  "$ref": "#/components/schemas/SketchRunOut"
+                },
+                {
+                  "$ref": "#/components/schemas/TruthOrDareRunOut"
+                },
+                {
+                  "$ref": "#/components/schemas/RaceRunOut"
+                },
+                {
+                  "$ref": "#/components/schemas/SwimRunOut"
                 }
               ]
             },
@@ -7621,6 +8701,216 @@
         "title": "SharedSignalOut",
         "type": "object"
       },
+      "SketchAnswer": {
+        "additionalProperties": false,
+        "description": "Rough Sketch: the whole drawing, sent once (draw, then send).",
+        "properties": {
+          "strokes": {
+            "items": {
+              "$ref": "#/components/schemas/StrokeIn"
+            },
+            "maxItems": 600,
+            "minItems": 1,
+            "title": "Strokes",
+            "type": "array"
+          },
+          "type": {
+            "const": "sketch",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "strokes"
+        ],
+        "title": "SketchAnswer",
+        "type": "object"
+      },
+      "SketchGuessOut": {
+        "additionalProperties": false,
+        "properties": {
+          "right": {
+            "title": "Right",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "right"
+        ],
+        "title": "SketchGuessOut",
+        "type": "object"
+      },
+      "SketchRunOut": {
+        "additionalProperties": false,
+        "description": "Rough Sketch. The drawer always sees the word; the guesser sees it on completion.\nStrokes are only in single-run responses, not listed runs or realtime events.",
+        "properties": {
+          "completedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          },
+          "drawer": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "Drawer",
+            "type": "string"
+          },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
+          "guessed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guessed"
+          },
+          "guesses": {
+            "items": {
+              "$ref": "#/components/schemas/SketchGuessOut"
+            },
+            "title": "Guesses",
+            "type": "array"
+          },
+          "hasDrawing": {
+            "title": "Hasdrawing",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "rough_sketch",
+            "title": "Kind",
+            "type": "string"
+          },
+          "moment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MomentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "startedAt": {
+            "format": "date-time",
+            "title": "Startedat",
+            "type": "string"
+          },
+          "startedBy": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "Startedby",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "inProgress",
+              "waitingForPartner",
+              "readyToReveal",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "strokes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/StrokeOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strokes"
+          },
+          "turn": {
+            "anyOf": [
+              {
+                "enum": [
+                  "me",
+                  "them"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "word": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Word"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "startedBy",
+          "startedAt",
+          "updatedAt",
+          "completedAt",
+          "ended",
+          "version",
+          "moment",
+          "kind",
+          "drawer",
+          "word",
+          "hasDrawing",
+          "strokes",
+          "guesses",
+          "turn",
+          "guessed"
+        ],
+        "title": "SketchRunOut",
+        "type": "object"
+      },
       "SongSwapRunOut": {
         "additionalProperties": false,
         "description": "Track ids: ``mine`` is the member's pick for the other; ``theirs`` is for them.",
@@ -7993,6 +9283,51 @@
         "title": "StatementsAnswer",
         "type": "object"
       },
+      "StrokeIn": {
+        "additionalProperties": false,
+        "description": "One stroke: points as [x, y, t], board units 0-1000 and ms since the first touch.",
+        "properties": {
+          "points": {
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "maxItems": 600,
+            "minItems": 1,
+            "title": "Points",
+            "type": "array"
+          }
+        },
+        "required": [
+          "points"
+        ],
+        "title": "StrokeIn",
+        "type": "object"
+      },
+      "StrokeOut": {
+        "additionalProperties": false,
+        "properties": {
+          "points": {
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Points",
+            "type": "array"
+          }
+        },
+        "required": [
+          "points"
+        ],
+        "title": "StrokeOut",
+        "type": "object"
+      },
       "SubscriptionOut": {
         "additionalProperties": false,
         "properties": {
@@ -8152,6 +9487,160 @@
         "title": "SwapPackOut",
         "type": "object"
       },
+      "SwimResultAnswer": {
+        "additionalProperties": false,
+        "description": "Swim Team: how far the two of you swam (millimetres) and in how many ticks\n(30 a second; at most 30 minutes). ``dropped``: the other phone went silent and\nthis one is ending the swim where it got to.",
+        "properties": {
+          "distance": {
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Distance",
+            "type": "integer"
+          },
+          "dropped": {
+            "default": false,
+            "title": "Dropped",
+            "type": "boolean"
+          },
+          "ticks": {
+            "maximum": 54000.0,
+            "minimum": 0.0,
+            "title": "Ticks",
+            "type": "integer"
+          },
+          "type": {
+            "const": "swim_result",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "distance",
+          "ticks"
+        ],
+        "title": "SwimResultAnswer",
+        "type": "object"
+      },
+      "SwimRunOut": {
+        "additionalProperties": false,
+        "description": "Swim Team: which side the viewer steers, the lanes' seed, whether their result\nis in, and the distance the two of you swam once the run is complete.",
+        "properties": {
+          "completedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          },
+          "distance": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance"
+          },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "swim_team",
+            "title": "Kind",
+            "type": "string"
+          },
+          "moment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MomentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "role": {
+            "enum": [
+              "left",
+              "right"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "seed": {
+            "title": "Seed",
+            "type": "integer"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "title": "Startedat",
+            "type": "string"
+          },
+          "startedBy": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "Startedby",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "inProgress",
+              "waitingForPartner",
+              "readyToReveal",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "submitted": {
+            "title": "Submitted",
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "startedBy",
+          "startedAt",
+          "updatedAt",
+          "completedAt",
+          "ended",
+          "version",
+          "moment",
+          "kind",
+          "role",
+          "seed",
+          "submitted",
+          "distance"
+        ],
+        "title": "SwimRunOut",
+        "type": "object"
+      },
       "TextAnswer": {
         "additionalProperties": false,
         "description": "Our Questions, Campus Memories.",
@@ -8198,6 +9687,136 @@
           "throw"
         ],
         "title": "ThrowAnswer",
+        "type": "object"
+      },
+      "TodPickAnswer": {
+        "additionalProperties": false,
+        "description": "Truth or Dare: the turn's choice. The server draws the card.",
+        "properties": {
+          "choice": {
+            "enum": [
+              "truth",
+              "dare"
+            ],
+            "title": "Choice",
+            "type": "string"
+          },
+          "type": {
+            "const": "tod_pick",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "choice"
+        ],
+        "title": "TodPickAnswer",
+        "type": "object"
+      },
+      "TodReplyAnswer": {
+        "additionalProperties": false,
+        "description": "Truth or Dare: a truth answered (with ``text``) or skipped; a dare done or\nskipped (no text).",
+        "properties": {
+          "outcome": {
+            "enum": [
+              "answered",
+              "done",
+              "skipped"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "type": {
+            "const": "tod_reply",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "outcome"
+        ],
+        "title": "TodReplyAnswer",
+        "type": "object"
+      },
+      "TodTurnOut": {
+        "additionalProperties": false,
+        "description": "One turn of Truth or Dare, from its pick on: the card is shown to both.",
+        "properties": {
+          "by": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "card": {
+            "title": "Card",
+            "type": "string"
+          },
+          "choice": {
+            "enum": [
+              "truth",
+              "dare"
+            ],
+            "title": "Choice",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "answered",
+                  "done",
+                  "skipped"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "number",
+          "by",
+          "choice",
+          "card",
+          "outcome",
+          "text"
+        ],
+        "title": "TodTurnOut",
         "type": "object"
       },
       "TrackAnswer": {
@@ -8346,6 +9965,298 @@
           "moment"
         ],
         "title": "TrackReactionsOut",
+        "type": "object"
+      },
+      "TruthOrDareRunOut": {
+        "additionalProperties": false,
+        "description": "Truth or Dare: the turns picked so far, and whose turn (null once all six are in).\nThe run's deck stays on the server; a card appears only once it's picked.",
+        "properties": {
+          "completedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "truth_or_dare",
+            "title": "Kind",
+            "type": "string"
+          },
+          "moment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MomentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "startedAt": {
+            "format": "date-time",
+            "title": "Startedat",
+            "type": "string"
+          },
+          "startedBy": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "Startedby",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "inProgress",
+              "waitingForPartner",
+              "readyToReveal",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "turn": {
+            "anyOf": [
+              {
+                "enum": [
+                  "me",
+                  "them"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn"
+          },
+          "turnNumber": {
+            "title": "Turnnumber",
+            "type": "integer"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/TodTurnOut"
+            },
+            "title": "Turns",
+            "type": "array"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "startedBy",
+          "startedAt",
+          "updatedAt",
+          "completedAt",
+          "ended",
+          "version",
+          "moment",
+          "kind",
+          "turns",
+          "turn",
+          "turnNumber"
+        ],
+        "title": "TruthOrDareRunOut",
+        "type": "object"
+      },
+      "TttRunOut": {
+        "additionalProperties": false,
+        "description": "Tic-tac-toe. ``mark``: the viewer's (\"x\" moves first). ``board``: nine cells, row by\nrow. ``turn``: who moves next; null once completed. ``line``: the three winning\ncells, or null. ``winner``: null while playing and on an ended run.",
+        "properties": {
+          "board": {
+            "items": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "me",
+                    "them"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Board",
+            "type": "array"
+          },
+          "completedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "tic_tac_toe",
+            "title": "Kind",
+            "type": "string"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "mark": {
+            "enum": [
+              "x",
+              "o"
+            ],
+            "title": "Mark",
+            "type": "string"
+          },
+          "moment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MomentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "moves": {
+            "items": {
+              "$ref": "#/components/schemas/MoveOut"
+            },
+            "title": "Moves",
+            "type": "array"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "title": "Startedat",
+            "type": "string"
+          },
+          "startedBy": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "Startedby",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "inProgress",
+              "waitingForPartner",
+              "readyToReveal",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "turn": {
+            "anyOf": [
+              {
+                "enum": [
+                  "me",
+                  "them"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "winner": {
+            "anyOf": [
+              {
+                "enum": [
+                  "me",
+                  "them"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "draw",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Winner"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "startedBy",
+          "startedAt",
+          "updatedAt",
+          "completedAt",
+          "ended",
+          "version",
+          "moment",
+          "kind",
+          "mark",
+          "board",
+          "moves",
+          "turn",
+          "line",
+          "winner"
+        ],
+        "title": "TttRunOut",
         "type": "object"
       },
       "TwoTruthsRunOut": {
@@ -8796,6 +10707,51 @@
         "title": "VerifyPaymentOut",
         "type": "object"
       },
+      "WordGuessAnswer": {
+        "additionalProperties": false,
+        "description": "Rough Sketch: one guess at the word.",
+        "properties": {
+          "text": {
+            "maxLength": 40,
+            "title": "Text",
+            "type": "string"
+          },
+          "type": {
+            "const": "word_guess",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "text"
+        ],
+        "title": "WordGuessAnswer",
+        "type": "object"
+      },
+      "WordPickAnswer": {
+        "additionalProperties": false,
+        "description": "Petals: the setter's word, by its place among the three offered.",
+        "properties": {
+          "choice": {
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Choice",
+            "type": "integer"
+          },
+          "type": {
+            "const": "word_pick",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "choice"
+        ],
+        "title": "WordPickAnswer",
+        "type": "object"
+      },
       "WrittenRunOut": {
         "additionalProperties": false,
         "properties": {
@@ -8918,6 +10874,50 @@
           "partnerAnswered"
         ],
         "title": "WrittenRunOut",
+        "type": "object"
+      },
+      "app__modules__activities__schemas__PromptOut": {
+        "additionalProperties": false,
+        "description": "An After Dark card's words, for a pack whose deck the app doesn't have.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "prompt"
+        ],
+        "title": "PromptOut",
+        "type": "object"
+      },
+      "app__modules__profiles__schemas__PromptOut": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "isCustom": {
+            "title": "Iscustom",
+            "type": "boolean"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "answer",
+          "isCustom"
+        ],
+        "title": "PromptOut",
         "type": "object"
       }
     }
@@ -15450,17 +17450,27 @@
                       "book_cricket": "#/components/schemas/CricketRunOut",
                       "campus_bingo": "#/components/schemas/BingoRunOut",
                       "campus_memory": "#/components/schemas/WrittenRunOut",
+                      "dots_and_boxes": "#/components/schemas/DotsRunOut",
+                      "drop_four": "#/components/schemas/DropFourRunOut",
+                      "egg_race": "#/components/schemas/RaceRunOut",
                       "first_hangout": "#/components/schemas/HangoutRunOut",
                       "guess_me": "#/components/schemas/GuessMeRunOut",
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
                       "name_place_animal_thing": "#/components/schemas/NameRunOut",
                       "never_have_i_ever": "#/components/schemas/NeverRunOut",
+                      "never_have_i_ever_after_dark": "#/components/schemas/NeverRunOut",
                       "our_questions": "#/components/schemas/WrittenRunOut",
+                      "petals": "#/components/schemas/PetalsRunOut",
+                      "rough_sketch": "#/components/schemas/SketchRunOut",
                       "song_swap": "#/components/schemas/SongSwapRunOut",
                       "stone_paper_scissors": "#/components/schemas/SpsRunOut",
+                      "swim_team": "#/components/schemas/SwimRunOut",
                       "this_or_that": "#/components/schemas/ChoiceRunOut",
+                      "tic_tac_toe": "#/components/schemas/TttRunOut",
+                      "truth_or_dare": "#/components/schemas/TruthOrDareRunOut",
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
+                      "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
                       "would_you_rather": "#/components/schemas/ChoiceRunOut"
                     },
                     "propertyName": "kind"
@@ -15504,6 +17514,30 @@
                     },
                     {
                       "$ref": "#/components/schemas/CricketRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TttRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DotsRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DropFourRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PetalsRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SketchRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TruthOrDareRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RaceRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SwimRunOut"
                     }
                   ],
                   "title": "Response Post Run V1 Duos  Duo Id  Activity Runs Post"
@@ -15653,17 +17687,27 @@
                       "book_cricket": "#/components/schemas/CricketRunOut",
                       "campus_bingo": "#/components/schemas/BingoRunOut",
                       "campus_memory": "#/components/schemas/WrittenRunOut",
+                      "dots_and_boxes": "#/components/schemas/DotsRunOut",
+                      "drop_four": "#/components/schemas/DropFourRunOut",
+                      "egg_race": "#/components/schemas/RaceRunOut",
                       "first_hangout": "#/components/schemas/HangoutRunOut",
                       "guess_me": "#/components/schemas/GuessMeRunOut",
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
                       "name_place_animal_thing": "#/components/schemas/NameRunOut",
                       "never_have_i_ever": "#/components/schemas/NeverRunOut",
+                      "never_have_i_ever_after_dark": "#/components/schemas/NeverRunOut",
                       "our_questions": "#/components/schemas/WrittenRunOut",
+                      "petals": "#/components/schemas/PetalsRunOut",
+                      "rough_sketch": "#/components/schemas/SketchRunOut",
                       "song_swap": "#/components/schemas/SongSwapRunOut",
                       "stone_paper_scissors": "#/components/schemas/SpsRunOut",
+                      "swim_team": "#/components/schemas/SwimRunOut",
                       "this_or_that": "#/components/schemas/ChoiceRunOut",
+                      "tic_tac_toe": "#/components/schemas/TttRunOut",
+                      "truth_or_dare": "#/components/schemas/TruthOrDareRunOut",
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
+                      "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
                       "would_you_rather": "#/components/schemas/ChoiceRunOut"
                     },
                     "propertyName": "kind"
@@ -15707,6 +17751,30 @@
                     },
                     {
                       "$ref": "#/components/schemas/CricketRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TttRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DotsRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DropFourRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PetalsRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SketchRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TruthOrDareRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RaceRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SwimRunOut"
                     }
                   ],
                   "title": "Response Get Run V1 Duos  Duo Id  Activity Runs  Run Id  Get"
@@ -15869,17 +17937,27 @@
                       "book_cricket": "#/components/schemas/CricketRunOut",
                       "campus_bingo": "#/components/schemas/BingoRunOut",
                       "campus_memory": "#/components/schemas/WrittenRunOut",
+                      "dots_and_boxes": "#/components/schemas/DotsRunOut",
+                      "drop_four": "#/components/schemas/DropFourRunOut",
+                      "egg_race": "#/components/schemas/RaceRunOut",
                       "first_hangout": "#/components/schemas/HangoutRunOut",
                       "guess_me": "#/components/schemas/GuessMeRunOut",
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
                       "name_place_animal_thing": "#/components/schemas/NameRunOut",
                       "never_have_i_ever": "#/components/schemas/NeverRunOut",
+                      "never_have_i_ever_after_dark": "#/components/schemas/NeverRunOut",
                       "our_questions": "#/components/schemas/WrittenRunOut",
+                      "petals": "#/components/schemas/PetalsRunOut",
+                      "rough_sketch": "#/components/schemas/SketchRunOut",
                       "song_swap": "#/components/schemas/SongSwapRunOut",
                       "stone_paper_scissors": "#/components/schemas/SpsRunOut",
+                      "swim_team": "#/components/schemas/SwimRunOut",
                       "this_or_that": "#/components/schemas/ChoiceRunOut",
+                      "tic_tac_toe": "#/components/schemas/TttRunOut",
+                      "truth_or_dare": "#/components/schemas/TruthOrDareRunOut",
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
+                      "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
                       "would_you_rather": "#/components/schemas/ChoiceRunOut"
                     },
                     "propertyName": "kind"
@@ -15923,6 +18001,30 @@
                     },
                     {
                       "$ref": "#/components/schemas/CricketRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TttRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DotsRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DropFourRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PetalsRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SketchRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TruthOrDareRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RaceRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SwimRunOut"
                     }
                   ],
                   "title": "Response Post Answer V1 Duos  Duo Id  Activity Runs  Run Id  Answers Post"
@@ -16093,17 +18195,27 @@
                       "book_cricket": "#/components/schemas/CricketRunOut",
                       "campus_bingo": "#/components/schemas/BingoRunOut",
                       "campus_memory": "#/components/schemas/WrittenRunOut",
+                      "dots_and_boxes": "#/components/schemas/DotsRunOut",
+                      "drop_four": "#/components/schemas/DropFourRunOut",
+                      "egg_race": "#/components/schemas/RaceRunOut",
                       "first_hangout": "#/components/schemas/HangoutRunOut",
                       "guess_me": "#/components/schemas/GuessMeRunOut",
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
                       "name_place_animal_thing": "#/components/schemas/NameRunOut",
                       "never_have_i_ever": "#/components/schemas/NeverRunOut",
+                      "never_have_i_ever_after_dark": "#/components/schemas/NeverRunOut",
                       "our_questions": "#/components/schemas/WrittenRunOut",
+                      "petals": "#/components/schemas/PetalsRunOut",
+                      "rough_sketch": "#/components/schemas/SketchRunOut",
                       "song_swap": "#/components/schemas/SongSwapRunOut",
                       "stone_paper_scissors": "#/components/schemas/SpsRunOut",
+                      "swim_team": "#/components/schemas/SwimRunOut",
                       "this_or_that": "#/components/schemas/ChoiceRunOut",
+                      "tic_tac_toe": "#/components/schemas/TttRunOut",
+                      "truth_or_dare": "#/components/schemas/TruthOrDareRunOut",
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
+                      "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
                       "would_you_rather": "#/components/schemas/ChoiceRunOut"
                     },
                     "propertyName": "kind"
@@ -16147,6 +18259,30 @@
                     },
                     {
                       "$ref": "#/components/schemas/CricketRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TttRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DotsRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DropFourRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PetalsRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SketchRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TruthOrDareRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RaceRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SwimRunOut"
                     }
                   ],
                   "title": "Response Post Choose V1 Duos  Duo Id  Activity Runs  Run Id  Choose Post"
@@ -16296,17 +18432,27 @@
                       "book_cricket": "#/components/schemas/CricketRunOut",
                       "campus_bingo": "#/components/schemas/BingoRunOut",
                       "campus_memory": "#/components/schemas/WrittenRunOut",
+                      "dots_and_boxes": "#/components/schemas/DotsRunOut",
+                      "drop_four": "#/components/schemas/DropFourRunOut",
+                      "egg_race": "#/components/schemas/RaceRunOut",
                       "first_hangout": "#/components/schemas/HangoutRunOut",
                       "guess_me": "#/components/schemas/GuessMeRunOut",
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
                       "name_place_animal_thing": "#/components/schemas/NameRunOut",
                       "never_have_i_ever": "#/components/schemas/NeverRunOut",
+                      "never_have_i_ever_after_dark": "#/components/schemas/NeverRunOut",
                       "our_questions": "#/components/schemas/WrittenRunOut",
+                      "petals": "#/components/schemas/PetalsRunOut",
+                      "rough_sketch": "#/components/schemas/SketchRunOut",
                       "song_swap": "#/components/schemas/SongSwapRunOut",
                       "stone_paper_scissors": "#/components/schemas/SpsRunOut",
+                      "swim_team": "#/components/schemas/SwimRunOut",
                       "this_or_that": "#/components/schemas/ChoiceRunOut",
+                      "tic_tac_toe": "#/components/schemas/TttRunOut",
+                      "truth_or_dare": "#/components/schemas/TruthOrDareRunOut",
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
+                      "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
                       "would_you_rather": "#/components/schemas/ChoiceRunOut"
                     },
                     "propertyName": "kind"
@@ -16350,6 +18496,30 @@
                     },
                     {
                       "$ref": "#/components/schemas/CricketRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TttRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DotsRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DropFourRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PetalsRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SketchRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TruthOrDareRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RaceRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SwimRunOut"
                     }
                   ],
                   "title": "Response Post End V1 Duos  Duo Id  Activity Runs  Run Id  End Post"
@@ -16499,17 +18669,27 @@
                       "book_cricket": "#/components/schemas/CricketRunOut",
                       "campus_bingo": "#/components/schemas/BingoRunOut",
                       "campus_memory": "#/components/schemas/WrittenRunOut",
+                      "dots_and_boxes": "#/components/schemas/DotsRunOut",
+                      "drop_four": "#/components/schemas/DropFourRunOut",
+                      "egg_race": "#/components/schemas/RaceRunOut",
                       "first_hangout": "#/components/schemas/HangoutRunOut",
                       "guess_me": "#/components/schemas/GuessMeRunOut",
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
                       "name_place_animal_thing": "#/components/schemas/NameRunOut",
                       "never_have_i_ever": "#/components/schemas/NeverRunOut",
+                      "never_have_i_ever_after_dark": "#/components/schemas/NeverRunOut",
                       "our_questions": "#/components/schemas/WrittenRunOut",
+                      "petals": "#/components/schemas/PetalsRunOut",
+                      "rough_sketch": "#/components/schemas/SketchRunOut",
                       "song_swap": "#/components/schemas/SongSwapRunOut",
                       "stone_paper_scissors": "#/components/schemas/SpsRunOut",
+                      "swim_team": "#/components/schemas/SwimRunOut",
                       "this_or_that": "#/components/schemas/ChoiceRunOut",
+                      "tic_tac_toe": "#/components/schemas/TttRunOut",
+                      "truth_or_dare": "#/components/schemas/TruthOrDareRunOut",
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
+                      "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
                       "would_you_rather": "#/components/schemas/ChoiceRunOut"
                     },
                     "propertyName": "kind"
@@ -16553,6 +18733,30 @@
                     },
                     {
                       "$ref": "#/components/schemas/CricketRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TttRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DotsRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DropFourRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PetalsRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SketchRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TruthOrDareRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RaceRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SwimRunOut"
                     }
                   ],
                   "title": "Response Post Reveal V1 Duos  Duo Id  Activity Runs  Run Id  Reveal Post"
@@ -16723,17 +18927,27 @@
                       "book_cricket": "#/components/schemas/CricketRunOut",
                       "campus_bingo": "#/components/schemas/BingoRunOut",
                       "campus_memory": "#/components/schemas/WrittenRunOut",
+                      "dots_and_boxes": "#/components/schemas/DotsRunOut",
+                      "drop_four": "#/components/schemas/DropFourRunOut",
+                      "egg_race": "#/components/schemas/RaceRunOut",
                       "first_hangout": "#/components/schemas/HangoutRunOut",
                       "guess_me": "#/components/schemas/GuessMeRunOut",
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
                       "name_place_animal_thing": "#/components/schemas/NameRunOut",
                       "never_have_i_ever": "#/components/schemas/NeverRunOut",
+                      "never_have_i_ever_after_dark": "#/components/schemas/NeverRunOut",
                       "our_questions": "#/components/schemas/WrittenRunOut",
+                      "petals": "#/components/schemas/PetalsRunOut",
+                      "rough_sketch": "#/components/schemas/SketchRunOut",
                       "song_swap": "#/components/schemas/SongSwapRunOut",
                       "stone_paper_scissors": "#/components/schemas/SpsRunOut",
+                      "swim_team": "#/components/schemas/SwimRunOut",
                       "this_or_that": "#/components/schemas/ChoiceRunOut",
+                      "tic_tac_toe": "#/components/schemas/TttRunOut",
+                      "truth_or_dare": "#/components/schemas/TruthOrDareRunOut",
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
+                      "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
                       "would_you_rather": "#/components/schemas/ChoiceRunOut"
                     },
                     "propertyName": "kind"
@@ -16777,6 +18991,30 @@
                     },
                     {
                       "$ref": "#/components/schemas/CricketRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TttRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DotsRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DropFourRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PetalsRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SketchRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TruthOrDareRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RaceRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SwimRunOut"
                     }
                   ],
                   "title": "Response Post Round V1 Duos  Duo Id  Activity Runs  Run Id  Rounds Post"
@@ -16937,17 +19175,27 @@
                       "book_cricket": "#/components/schemas/CricketRunOut",
                       "campus_bingo": "#/components/schemas/BingoRunOut",
                       "campus_memory": "#/components/schemas/WrittenRunOut",
+                      "dots_and_boxes": "#/components/schemas/DotsRunOut",
+                      "drop_four": "#/components/schemas/DropFourRunOut",
+                      "egg_race": "#/components/schemas/RaceRunOut",
                       "first_hangout": "#/components/schemas/HangoutRunOut",
                       "guess_me": "#/components/schemas/GuessMeRunOut",
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
                       "name_place_animal_thing": "#/components/schemas/NameRunOut",
                       "never_have_i_ever": "#/components/schemas/NeverRunOut",
+                      "never_have_i_ever_after_dark": "#/components/schemas/NeverRunOut",
                       "our_questions": "#/components/schemas/WrittenRunOut",
+                      "petals": "#/components/schemas/PetalsRunOut",
+                      "rough_sketch": "#/components/schemas/SketchRunOut",
                       "song_swap": "#/components/schemas/SongSwapRunOut",
                       "stone_paper_scissors": "#/components/schemas/SpsRunOut",
+                      "swim_team": "#/components/schemas/SwimRunOut",
                       "this_or_that": "#/components/schemas/ChoiceRunOut",
+                      "tic_tac_toe": "#/components/schemas/TttRunOut",
+                      "truth_or_dare": "#/components/schemas/TruthOrDareRunOut",
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
+                      "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
                       "would_you_rather": "#/components/schemas/ChoiceRunOut"
                     },
                     "propertyName": "kind"
@@ -16991,6 +19239,30 @@
                     },
                     {
                       "$ref": "#/components/schemas/CricketRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TttRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DotsRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DropFourRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PetalsRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SketchRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TruthOrDareRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RaceRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SwimRunOut"
                     }
                   ],
                   "title": "Response Post Save Plan V1 Duos  Duo Id  Activity Runs  Run Id  Save Plan Post"
@@ -17113,6 +19385,148 @@
         "summary": "Pin a revealed first-hangout plan to the Duo (AC4)",
         "tags": [
           "activities"
+        ]
+      }
+    },
+    "/v1/duos/{duo_id}/after-dark": {
+      "put": {
+        "operationId": "put_after_dark_v1_duos__duo_id__after_dark_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "duo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Duo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AfterDarkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AfterDarkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The Duo has ended."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "The student's own After dark switch; the shelf shows while both are on",
+        "tags": [
+          "duos"
         ]
       }
     },

@@ -19,7 +19,9 @@ export function answered(run: DuoActivityRun, roundKey: string): boolean {
     case "this_or_that":
     case "would_you_rather":
     case "who_more_likely":
-    case "never_have_i_ever": {
+    case "never_have_i_ever":
+    case "who_more_likely_after_dark":
+    case "never_have_i_ever_after_dark": {
       const ids: readonly { questionId: string }[] = [...run.rounds, ...run.sealed];
       return ids.some((answer) => answer.questionId === roundKey);
     }
@@ -54,5 +56,32 @@ export function answered(run: DuoActivityRun, roundKey: string): boolean {
       const mine = run.innings.find((innings) => innings.batter === "me");
       return n !== null && (mine?.balls.length ?? 0) >= n;
     }
+    case "tic_tac_toe":
+    case "dots_and_boxes":
+    case "drop_four": {
+      const n = roundNumber(roundKey, "m");
+      return n !== null && run.moves.length >= n;
+    }
+    case "petals": {
+      if (roundKey === "word") return run.pattern !== null || run.word !== null;
+      const n = roundNumber(roundKey, "g");
+      return n !== null && run.guesses.length >= n;
+    }
+    case "rough_sketch": {
+      if (roundKey === "sketch") return run.hasDrawing;
+      const n = roundNumber(roundKey, "g");
+      return n !== null && run.guesses.length >= n;
+    }
+    case "truth_or_dare": {
+      // A pick shows as its turn; a reply as that turn's outcome.
+      const picked = roundNumber(roundKey, "t", "-pick");
+      if (picked !== null) return run.turns.length >= picked;
+      const n = roundNumber(roundKey, "t");
+      return n !== null && (run.turns[n - 1]?.outcome ?? null) !== null;
+    }
+    case "egg_race":
+      return roundKey === "run" && run.mine !== null;
+    case "swim_team":
+      return roundKey === "result" && run.submitted;
   }
 }

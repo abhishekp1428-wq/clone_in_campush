@@ -17,8 +17,28 @@ export const GAME_GROUPS: readonly GameGroup[] = [
   {
     id: "play",
     title: "Just play",
-    kinds: ["stone_paper_scissors", "name_place_animal_thing", "book_cricket"],
+    kinds: [
+      "stone_paper_scissors",
+      "name_place_animal_thing",
+      "book_cricket",
+      "dots_and_boxes",
+      "tic_tac_toe",
+      "drop_four",
+      "petals",
+      "rough_sketch",
+    ],
   },
   { id: "desk", title: "Desk games", kinds: [] },
-  { id: "afterDark", title: "After dark", kinds: [] },
+  // Shown only while both members have After dark on (lib/games/catalogue.ts).
+  {
+    id: "afterDark",
+    title: "After dark",
+    kinds: [
+      "who_more_likely_after_dark",
+      "never_have_i_ever_after_dark",
+      "truth_or_dare",
+      "egg_race",
+      "swim_team",
+    ],
+  },
 ];

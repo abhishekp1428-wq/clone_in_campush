@@ -14,7 +14,19 @@ from typing import Any
 from app.db.enums import ActivityKind, SelectionCategory
 from app.db.models import ActivityRun
 from app.modules.activities.content import CONTENT, HANGOUT_CATEGORIES
-from app.modules.activities.rules import cricket, npat, sps
+from app.modules.activities.rules import (
+    cricket,
+    dots,
+    drop_four,
+    npat,
+    petals,
+    race,
+    sketch,
+    sps,
+    swim,
+    truth,
+    ttt,
+)
 from app.modules.activities.rules.common import (
     CHOICE_KINDS,
     GUESS,
@@ -130,6 +142,22 @@ def clean_answer(
     """The answer as it's stored, or a problem saying why it doesn't fit. ``rand`` and
     ``now`` are for the games that draw or time something; the classic kinds ignore both."""
     kind = run.kind
+    if kind is ActivityKind.TRUTH_OR_DARE:
+        return truth.clean(run, viewer, round_key, answer, answers)
+    if kind is ActivityKind.EGG_RACE:
+        return race.clean(run, viewer, round_key, answer, answers)
+    if kind is ActivityKind.SWIM_TEAM:
+        return swim.clean(run, viewer, round_key, answer, answers, now=now)
+    if kind is ActivityKind.TIC_TAC_TOE:
+        return ttt.clean(run, viewer, round_key, answer, answers, now=now)
+    if kind is ActivityKind.DOTS_AND_BOXES:
+        return dots.clean(run, viewer, round_key, answer, answers, now=now)
+    if kind is ActivityKind.DROP_FOUR:
+        return drop_four.clean(run, viewer, round_key, answer, answers, now=now)
+    if kind is ActivityKind.PETALS:
+        return petals.clean(run, viewer, round_key, answer, answers, now=now)
+    if kind is ActivityKind.ROUGH_SKETCH:
+        return sketch.clean(run, viewer, round_key, answer, answers, now=now)
     if kind is ActivityKind.STONE_PAPER_SCISSORS:
         return sps.clean(run, viewer, round_key, answer, answers)
     if kind is ActivityKind.NAME_PLACE_ANIMAL_THING:
@@ -144,10 +172,16 @@ def clean_answer(
     if kind in CHOICE_KINDS and isinstance(answer, ChoiceAnswer):
         return {"choice": answer.choice}
 
-    if kind is ActivityKind.WHO_MORE_LIKELY and isinstance(answer, PointAnswer):
+    if kind in (
+        ActivityKind.WHO_MORE_LIKELY,
+        ActivityKind.WHO_MORE_LIKELY_AFTER_DARK,
+    ) and isinstance(answer, PointAnswer):
         return {"at": str(viewer if answer.at == "me" else _partner_of(run, viewer))}
 
-    if kind is ActivityKind.NEVER_HAVE_I_EVER and isinstance(answer, HaveAnswer):
+    if kind in (
+        ActivityKind.NEVER_HAVE_I_EVER,
+        ActivityKind.NEVER_HAVE_I_EVER_AFTER_DARK,
+    ) and isinstance(answer, HaveAnswer):
         return {"have": answer.have}
 
     if kind is ActivityKind.GUESS_ME and isinstance(answer, GuessAnswer):

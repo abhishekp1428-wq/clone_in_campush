@@ -19,8 +19,14 @@ Kinds and their rounds (``round_key``):
 - ``movie_pick``: rounds ``r1``, ``r2``…; each reveals once both have picked;
   the run completes when a member settles on a film.
 
+The five turn-based kinds are ``tic_tac_toe`` (``m1``-``m9``), ``dots_and_boxes``
+(``m1``-``m40``), ``drop_four`` (``m1``-``m42``), ``petals`` (``word``, then ``g1``-``g26``)
+and ``rough_sketch`` (``sketch``, then ``g1``-``g3``). The package also has ``turns`` for
+shared board-game move bookkeeping.
+
 The package: ``common`` (shared names), ``classic`` (content and answer checks),
-``sealed`` (ready/done/status), ``views`` (the DTO), ``outcome`` (what a run settled on).
+``sealed`` (ready/done/status), ``views`` (the DTO), ``outcome`` (what a run settled on),
+``turns`` (shared board-game move bookkeeping).
 """
 
 from app.modules.activities.rules.classic import (

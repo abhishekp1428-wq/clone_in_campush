@@ -7,12 +7,10 @@ import { motion } from "framer-motion";
 import { memo, type ReactNode, startTransition, useEffect, useState } from "react";
 import { GameLoading } from "@/components/duo/games/GameShell";
 import { ResultStub } from "@/components/duo/games/ResultStub";
-import { ACTIVITIES } from "@/config/activities";
 import { formatShortDate } from "@/lib/date";
-import { finishHeading, scoreFor } from "@/lib/games/results";
+import type { Finish } from "@/lib/games/results";
 import { INK } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import type { ActivityKind, Participant } from "@/types";
 import type { PlanLimit } from "./ActivityShell";
 import { markFinishSeen } from "./finishSeen";
 
@@ -32,6 +30,45 @@ export const KEPT = "Kept in your Duo.";
 export const WRAP_WORDS = "[overflow-wrap:break-word] [word-break:normal]";
 
 const NBSP = "\u00a0";
+
+/**
+ * Under a turn game's board: whose turn it is (rani only when it's yours), and
+ * a line about the other person with their live/away dot. The dot is inline, so
+ * it starts the sentence on whichever line the sentence starts.
+ */
+export function TurnLine({
+  heading,
+  detail,
+  mine,
+  live,
+}: {
+  heading: string;
+  detail: string;
+  mine: boolean;
+  live: boolean;
+}) {
+  return (
+    <p className={cn("mx-5 mt-[18px] min-h-[3.25rem] text-balance text-center", WRAP_WORDS)}>
+      {heading && (
+        <span className={cn("block font-title text-[1.0625rem] leading-snug", mine && "text-primary-ink")}>
+          {heading}
+        </span>
+      )}
+      {detail && (
+        <span className="mt-1.5 block text-[0.875rem] text-muted-foreground">
+          <i
+            aria-hidden
+            className={cn(
+              "mr-[7px] inline-block h-2 w-2 rounded-full align-[0.08em]",
+              live ? "bg-success" : "bg-muted-foreground",
+            )}
+          />
+          {detail}
+        </span>
+      )}
+    </p>
+  );
+}
 
 /** The message from a call that failed: plain centred text beside the action it belongs to. */
 export function Problem({ error }: { error: string | null }) {
@@ -75,16 +112,11 @@ export function RunOpening({
 }
 
 interface GameFinishProps {
-  kind: ActivityKind;
+  finish: Finish | null;
   /** The run it finishes: once it's on screen, this device has seen it (Ruling 31). */
   runId: string;
-  /** The server's result; null for a game that was ended early. */
-  winner: Participant | "draw" | null;
-  /** The server's score, the viewer's first. */
-  score: { mine: number; theirs: number };
   /** When it finished (epoch ms), for the stub's day. */
   at: number;
-  partnerName: string;
   error: string | null;
   reduce: boolean;
   /** Rematch: the next game of this kind. */
@@ -158,12 +190,9 @@ const FinishStub = memo(function FinishStub({ title, line, at }: { title: string
  * screen's column; the screen keeps its own live region.
  */
 export function GameFinish({
-  kind,
+  finish,
   runId,
-  winner,
-  score,
   at,
-  partnerName,
   error,
   reduce,
   onAgain,
@@ -174,8 +203,8 @@ export function GameFinish({
 }: GameFinishProps) {
   // An ended game has no finish to come back to.
   useEffect(() => {
-    if (winner !== null) markFinishSeen(runId);
-  }, [runId, winner]);
+    if (finish !== null) markFinishSeen(runId);
+  }, [runId, finish]);
 
   // The stub comes in the render after the heading's, so the finish's first frame is lighter.
   const [stubbed, setStubbed] = useState(false);
@@ -183,7 +212,7 @@ export function GameFinish({
 
   const actions = <FinishActions error={error} onAgain={onAgain} onTalk={onTalk} onDone={onDone} />;
 
-  if (winner === null) {
+  if (finish === null) {
     return (
       <>
         {/* The screen's live region says it. */}
@@ -195,12 +224,11 @@ export function GameFinish({
     );
   }
 
-  const heading = finishHeading(winner, partnerName);
   return (
     <>
       {top}
       <motion.h1
-        key={heading}
+        key={finish.heading}
         initial={reduce ? false : { opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={INK}
@@ -209,13 +237,13 @@ export function GameFinish({
           WRAP_WORDS,
         )}
       >
-        {heading}
+        {finish.heading}
       </motion.h1>
       {children}
       {stubbed && (
         <FinishStub
-          title={winner === "draw" ? "A draw" : winner === "me" ? "You won" : `${partnerName} won`}
-          line={`${ACTIVITIES[kind].title} · ${scoreFor(kind, score, winner).replace(/ /g, NBSP)}`}
+          title={finish.stubTitle}
+          line={finish.stubLine}
           at={at}
         />
       )}

@@ -199,6 +199,44 @@ describe("RealtimeClient", () => {
     expect(events.map((event) => event.type)).toEqual(["ready"]);
   });
 
+  it("passes on a change to After dark, so the Duo is read again", () => {
+    const events: ServerEvent[] = [];
+    client.on((event) => events.push(event));
+    client.start();
+    latest().ready();
+    const changed = { type: "duo:after-dark", duoId: DUO, at: "2026-11-26T10:00:00Z" };
+    latest().onmessage?.(new MessageEvent("message", { data: JSON.stringify(changed) }));
+    expect(events.at(-1)).toEqual(changed);
+  });
+
+  it("plays Swim Team over the connection: ready, steering and leaving", () => {
+    client.start();
+    latest().ready();
+    const RUN = "9d1c2b3a-4f5e-4a6b-8c7d-1e2f3a4b5c6d";
+    client.gameReady(DUO, RUN);
+    client.gameInput(DUO, RUN, 94, 1);
+    client.gameLeave(DUO, RUN);
+    expect(latest().sent.slice(-3)).toEqual([
+      { type: "game:ready", duoId: DUO, runId: RUN },
+      { type: "game:input", duoId: DUO, runId: RUN, tick: 94, steer: 1 },
+      { type: "game:leave", duoId: DUO, runId: RUN },
+    ]);
+  });
+
+  it("passes on Swim Team's events", () => {
+    const events: ServerEvent[] = [];
+    client.on((event) => events.push(event));
+    client.start();
+    latest().ready();
+    const start = { type: "game:start", duoId: DUO, runId: "r", seed: 7, startAt: "x", serverTime: "y", at: "z" };
+    const input = { type: "game:input", duoId: DUO, runId: "r", tick: 3, steer: 0, serverTime: "y", at: "z" };
+    const ended = { type: "game:ended", duoId: DUO, runId: "r", reason: "left", at: "z" };
+    for (const event of [start, input, ended]) {
+      latest().onmessage?.(new MessageEvent("message", { data: JSON.stringify(event) }));
+    }
+    expect(events.slice(-3)).toEqual([start, input, ended]);
+  });
+
   it("keeps trying however long the outage lasts", () => {
     // A phone goes through dead spots all day. Giving up after a few tries left
     // chat and the Duo silently frozen until the app was reopened.
