@@ -1,11 +1,11 @@
 import { useReducedMotion } from "framer-motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SketchPad, SketchView } from "@/components/duo/games/boards/SketchPad";
-import { GameShell } from "@/components/duo/games/GameShell";
+import { GameLoading, GameShell } from "@/components/duo/games/GameShell";
 import { ACTIVITIES } from "@/config/activities";
 import { ROUGH_SKETCH_DRAW_SECONDS, ROUGH_SKETCH_GUESSES, ROUGH_SKETCH_MAX_POINTS } from "@/data/duoActivities";
 import { cn } from "@/lib/utils";
-import { GameFinish, GAME_ENDED, PILL, Problem, RunOpening } from "./gameParts";
+import { GameFinish, GAME_ENDED, PILL, Problem, RunOpening, WRAP_WORDS } from "./gameParts";
 import { useLeave, useOneAtATime, useTalk } from "./gameHooks";
 import { useSteppedAway } from "./useTurnMove";
 import { useRun } from "./useRun";
@@ -47,7 +47,7 @@ export function RoughSketch({ duo, partner, presence, live, onClose, onTalk, uns
   }, [loadedDrawing, run]);
 
   useEffect(() => {
-    if (!run || !run.hasDrawing || run.strokes !== null || loadedDrawing?.id === run.id) return;
+    if (!run || run.ended || !run.hasDrawing || run.strokes !== null || loadedDrawing?.id === run.id) return;
     if (refreshTried.current.has(run.id)) return;
     refreshTried.current.add(run.id);
     const runId = run.id;
@@ -203,7 +203,8 @@ export function RoughSketch({ duo, partner, presence, live, onClose, onTalk, uns
   }
 
   const errorView = openingDrawing?.id === run.id && openingDrawing.failed ? error ?? "The drawing couldn't be opened." : error;
-  const needsDrawing = run.hasDrawing && displayedStrokes === null;
+  // An ended run shows no drawing (GameFinish leaves it out), so it never waits for one.
+  const needsDrawing = run.hasDrawing && displayedStrokes === null && !run.ended;
   const menu = run.status === "inProgress" && !run.ended ? { onEnd: leave } : undefined;
   const finish = sketchFinish(run, partner.name);
   const gameFinish = run.ended || run.status === "completed";
@@ -227,7 +228,7 @@ export function RoughSketch({ duo, partner, presence, live, onClose, onTalk, uns
       menu={menu}
       aside={aside}
     >
-      <p className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</p>
+      <p className="sr-only" aria-live="polite" aria-atomic="true">{run.ended ? GAME_ENDED : announcement}</p>
 
       {needsDrawing ? (
         <div className="flex flex-1 flex-col">
@@ -239,7 +240,7 @@ export function RoughSketch({ duo, partner, presence, live, onClose, onTalk, uns
               </button>
             </div>
           ) : (
-            <div className="m-auto"><p role="status" className="py-10 text-center text-[0.969rem] text-muted-foreground">Opening the drawing…</p></div>
+            <GameLoading label="Opening the drawing…" />
           )}
         </div>
       ) : gameFinish ? (
@@ -269,7 +270,9 @@ export function RoughSketch({ duo, partner, presence, live, onClose, onTalk, uns
         </GameFinish>
       ) : run.drawer === "me" && !run.hasDrawing ? (
         <div className="flex flex-1 flex-col">
-          <h1 className="mx-5 mt-5 text-center font-display text-[clamp(28px,10vw,2.3rem)] leading-[1.05]">{wordHeading}</h1>
+          <h1 className={cn("mx-5 mt-[26px] text-balance text-center font-display text-[clamp(28px,10vw,2.3rem)] leading-[1.05]", WRAP_WORDS)}>
+            {wordHeading}
+          </h1>
           <p className="mt-2 text-center text-[0.969rem] text-muted-foreground">{DRAW_PROMPT}</p>
           <div className="flex flex-1 flex-col justify-center">
             <div className="flex flex-wrap gap-2 px-4">
@@ -278,7 +281,7 @@ export function RoughSketch({ duo, partner, presence, live, onClose, onTalk, uns
                 type="button"
                 onClick={() => void sendDrawing()}
                 disabled={draft.length === 0 || busy}
-                className={cn(PILL, "w-auto flex-auto whitespace-nowrap bg-primary px-4 text-ink disabled:opacity-50")}
+                className={cn(PILL, "w-auto flex-auto whitespace-nowrap bg-primary px-4 text-ink tap disabled:opacity-45")}
               >
                 Send it
               </button>
@@ -309,6 +312,7 @@ export function RoughSketch({ duo, partner, presence, live, onClose, onTalk, uns
       ) : (
         <div className="flex flex-1 flex-col">
           <SketchView
+            key={`${run.id}:${replayKey}`}
             strokes={loaded}
             pen="THEM"
             replay={replay}
@@ -348,7 +352,7 @@ export function RoughSketch({ duo, partner, presence, live, onClose, onTalk, uns
               onChange={(event) => setGuessDraft({ key: guessKey, text: event.currentTarget.value })}
               className="field-paper min-h-12 w-full rounded-full px-[18px] text-[1rem] font-semibold"
             />
-            <button type="submit" disabled={!guessText.trim() || busy || run.turn !== "me"} className={cn(PILL, "bg-primary text-ink disabled:opacity-50")}>
+            <button type="submit" disabled={!guessText.trim() || busy || run.turn !== "me"} className={cn(PILL, "bg-primary text-ink tap disabled:opacity-45")}>
               Guess
             </button>
           </form>
@@ -371,13 +375,15 @@ function WaitMessage({ wait }: { wait: { heading: string; detail: string } }) {
 function GuessList({ run, lineForLatestGuess }: { run: RoughSketchRun; lineForLatestGuess: string }) {
   if (run.guesses.length === 0) return null;
   return (
-    <ol aria-label="Guesses" className="mx-5 mt-3 flex flex-col gap-1 text-center text-[0.9375rem]">
-      {run.guesses.map((guess, index) => (
-        <li key={`${index}:${guess.text}`} className={cn(run.drawer === "me" ? "text-foreground" : "text-primary-ink", !guess.right && "line-through")}>
-          {guess.text}
-        </li>
-      ))}
-      <li className="sr-only">{lineForLatestGuess}</li>
-    </ol>
+    <>
+      <ol aria-label="Guesses" className="mx-5 mt-3 flex flex-col gap-1 text-center text-[0.9375rem]">
+        {run.guesses.map((guess, index) => (
+          <li key={`${index}:${guess.text}`} className={cn(run.drawer === "me" ? "text-foreground" : "text-primary-ink", !guess.right && "line-through")}>
+            {guess.text}
+          </li>
+        ))}
+      </ol>
+      <p className="sr-only">{lineForLatestGuess}</p>
+    </>
   );
 }

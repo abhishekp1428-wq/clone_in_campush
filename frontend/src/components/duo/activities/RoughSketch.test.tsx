@@ -191,11 +191,21 @@ describe("Rough Sketch", () => {
     ];
     for (const makeRun of phases) {
       handle.run = makeRun();
-      handle.error = "The game could not be ended.";
+      handle.error = null;
+      // The error arrives only from the failed End game itself.
+      end.mockImplementationOnce(async () => {
+        handle.error = "The game could not be ended.";
+        return null;
+      });
       const view = render(game());
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Game menu" }));
       fireEvent.click(screen.getByRole("button", { name: "End game" }));
       fireEvent.click(screen.getByRole("button", { name: "End game" }));
+      await act(async () => {});
+      view.rerender(game());
+      expect(end).toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
       expect(screen.getByRole("alert")).toHaveTextContent("The game could not be ended.");
       view.unmount();
     }
@@ -352,6 +362,34 @@ describe("Rough Sketch", () => {
     fireEvent.keyDown(replay, { key: "Enter", code: "Enter", charCode: 13 });
     fireEvent.click(replay);
     await waitFor(() => expect(inkCalls().length).toBeGreaterThan(0));
+  });
+
+  it("Watch it again starts the drawing over from blank every time", () => {
+    motion.reduce = false;
+    watchInk();
+    handle.run = guessed({ guesses: [{ text: "chai", right: false }] });
+    const { container } = render(game());
+    const drawing = () => container.querySelector('svg[role="img"]');
+    fireEvent.click(screen.getByRole("button", { name: "Watch it again" }));
+    const first = drawing();
+    expect(first).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Watch it again" }));
+    // A fresh drawing: no finished stroke from the last replay is left showing.
+    expect(drawing()).not.toBe(first);
+  });
+
+  it("tells a screen reader an ended game won't count, even on first sight", () => {
+    handle.run = guessed({ status: "completed", ended: true, turn: null, completedAt: NOW });
+    const { container } = render(game());
+    expect(liveRegion(container)).toHaveTextContent("This game was ended. It won't count.");
+  });
+
+  it("lands an ended run on its finish without waiting for the drawing", () => {
+    handle.run = guessed({ status: "completed", ended: true, turn: null, completedAt: NOW, strokes: null });
+    render(game());
+    expect(refresh).not.toHaveBeenCalled();
+    expect(screen.queryByText("Opening the drawing…")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Rematch" })).toBeInTheDocument();
   });
 
   it("words the wait truthfully, with her real name", () => {
