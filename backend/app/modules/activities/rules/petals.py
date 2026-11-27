@@ -28,6 +28,7 @@ from app.modules.activities.schemas import (
     PetalsRunOut,
     WordPickAnswer,
 )
+from app.modules.duos.lifecycle import partner_of
 
 WORD_KEY: Final = "word"
 
@@ -84,7 +85,7 @@ def guesses_of(run: ActivityRun, answers: Answers) -> list[str]:
 def new_content(
     match: Match, viewer: uuid.UUID, earlier: Sequence[Mapping[str, Any]], *, rand: Rand
 ) -> dict[str, Any]:
-    other = match.user_high_id if viewer == match.user_low_id else match.user_low_id
+    other = partner_of(match, viewer)
     seen = {offer["word"] for previous in earlier for offer in previous.get("offers", [])}
     pool = [word for word in PRIVATE.petals_words if word.word not in seen]
     if len(pool) < CONTENT.petals_offers:

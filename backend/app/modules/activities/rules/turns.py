@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -32,7 +33,8 @@ def move_key(n: int) -> str:
 def moves_of(run: ActivityRun, answers: Answers) -> list[Move]:
     first, second = order_of(run)
     moves: list[Move] = []
-    for number in range(1, 43):
+    # Up to the first missing key: the engine is shared, so no one board's size caps it.
+    for number in itertools.count(1):
         key = move_key(number)
         first_answer = answers.get((first, key))
         second_answer = answers.get((second, key))

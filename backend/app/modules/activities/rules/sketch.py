@@ -87,7 +87,13 @@ def fold(text: str) -> str:
     return "".join(char for char in without_marks.casefold() if "a" <= char <= "z")
 
 
+# A shorter "singular" (the "bu" of "Bus") is a stump, not a guess at the word.
+MIN_SINGULAR: Final = 3
+
+
 def _is_plural_of(plural: str, singular: str) -> bool:
+    if len(singular) < MIN_SINGULAR:
+        return False
     if plural == singular + "s" or plural == singular + "es":
         return True
     return singular.endswith("y") and plural == singular[:-1] + "ies"

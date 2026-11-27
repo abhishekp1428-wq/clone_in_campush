@@ -55,6 +55,14 @@ def test_moves_come_in_key_order_and_stop_at_a_gap() -> None:
     assert moves == [Move(A, 4, datetime.fromisoformat(T)), Move(B, 0, datetime.fromisoformat(T))]
 
 
+def test_moves_are_not_capped_by_any_one_board() -> None:
+    # The engine is shared; no board's size (Drop Four's 42) limits how far it reads.
+    answers: Answers = {
+        (A if n % 2 else B, move_key(n)): {"at": 0, "madeAt": T} for n in range(1, 51)
+    }
+    assert len(moves_of(_run(), answers)) == 50
+
+
 def test_clean_move_refuses_in_order() -> None:
     run = _run()
     answers: Answers = {(A, "m1"): {"at": 4, "madeAt": T}}

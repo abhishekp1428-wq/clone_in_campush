@@ -17,8 +17,10 @@ from app.modules.duos.lifecycle import partner_of
 
 BOX_ROWS: Final = 4
 BOX_COLUMNS: Final = 4
-HORIZONTAL_LINES: Final = BOX_ROWS * (BOX_COLUMNS + 1)
-LINES: Final = HORIZONTAL_LINES * 2
+# Horizontal lines come first (row by row), then vertical ones.
+HORIZONTAL_LINES: Final = (BOX_ROWS + 1) * BOX_COLUMNS
+VERTICAL_LINES: Final = BOX_ROWS * (BOX_COLUMNS + 1)
+LINES: Final = HORIZONTAL_LINES + VERTICAL_LINES
 BOXES: Final = BOX_ROWS * BOX_COLUMNS
 
 

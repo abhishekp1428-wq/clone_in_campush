@@ -28,6 +28,13 @@ def test_dots_ids() -> None:
     assert dots.boxes_of(39) == (15,)
 
 
+def test_dots_line_counts_hold_for_any_board() -> None:
+    horizontal = (dots.BOX_ROWS + 1) * dots.BOX_COLUMNS
+    vertical = dots.BOX_ROWS * (dots.BOX_COLUMNS + 1)
+    assert horizontal == dots.HORIZONTAL_LINES
+    assert dots.LINES == horizontal + vertical == 40
+
+
 def test_dots_every_line_in_order_ends_level() -> None:
     a, b = uuid.uuid4(), uuid.uuid4()
 
@@ -228,6 +235,41 @@ async def test_dots_full_game_completes_level(auth: AuthHarness) -> None:
     assert game_summary["last"]["summary"] == "8 to 8"
     assert game_summary["last"]["score"] == {"mine": 8, "theirs": 8}
     assert game_summary["last"]["at"]
+
+
+# A full board that the starter takes 9 to 7 (found by replaying shuffles).
+DECISIVE = [
+    7, 6, 34, 13, 32, 9, 3, 28, 8, 1, 10, 17, 37, 20, 35, 16, 19, 36, 15, 22,
+    14, 18, 39, 0, 4, 26, 33, 31, 2, 23, 38, 29, 25, 5, 21, 27, 11, 30, 12, 24,
+]  # fmt: skip
+
+
+async def test_dots_decisive_game_stores_and_shows_the_winner(auth: AuthHarness) -> None:
+    pair = await matched_pair(auth)
+    async with client_of(auth, pair.a) as alice, client_of(auth, pair.b) as bob:
+        run = await start(alice, pair.duo_id, "dots_and_boxes")
+        await _play_lines(alice, bob, pair.duo_id, run["id"], DECISIVE)
+        alice_run = await run_of(alice, pair.duo_id, run["id"])
+        bob_run = await run_of(bob, pair.duo_id, run["id"])
+        stored_outcome = await auth.db.scalar(
+            select(ActivityRun.outcome).where(ActivityRun.id == run["id"])
+        )
+        alice_games = (await _games(alice, pair.duo_id))["dots_and_boxes"]
+        bob_games = (await _games(bob, pair.duo_id))["dots_and_boxes"]
+
+    assert alice_run["status"] == "completed"
+    assert alice_run["winner"] == "me"
+    assert alice_run["score"] == {"mine": 9, "theirs": 7}
+    assert bob_run["winner"] == "them"
+    assert bob_run["score"] == {"mine": 7, "theirs": 9}
+    assert stored_outcome == {
+        "winner": str(pair.a.student.user_id),
+        "score": {str(pair.a.student.user_id): 9, str(pair.b.student.user_id): 7},
+    }
+    assert alice_games["last"]["winner"] == "me"
+    assert alice_games["last"]["summary"] == "9 to 7"
+    assert bob_games["last"]["winner"] == "them"
+    assert bob_games["last"]["summary"] == "7 to 9"
 
 
 async def test_dots_retry_of_the_last_line_after_the_end_is_a_retry(auth: AuthHarness) -> None:

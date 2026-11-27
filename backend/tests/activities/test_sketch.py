@@ -125,6 +125,9 @@ def test_sketch_guess_matching() -> None:
         ("samos", "Samosa"),
         ("chai", "Samosa"),
         ("", "Samosa"),
+        # A one- or two-letter "singular" isn't a guess at the word.
+        ("bu", "Bus"),
+        ("b", "Bs"),
     ):
         assert not sketch.matches(guess, word)
 

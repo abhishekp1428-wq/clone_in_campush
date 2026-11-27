@@ -1,4 +1,6 @@
-"""Tic-tac-toe rules. Filled by W2-02."""
+"""Tic-tac-toe rules: two players take turns on a 3x3 board through the shared
+turn engine (``turns``); three in a line wins, and a full board with no line is a
+draw. X opens, and the players swap who's X every game (Ruling 25)."""
 
 from __future__ import annotations
 
