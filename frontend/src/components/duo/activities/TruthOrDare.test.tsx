@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import type * as FramerMotion from "framer-motion";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UNKNOWN_PRESENCE } from "@/lib/duo";
+import { afterLayout, layOut } from "@/test/layout";
 import { newDuo } from "@/state/duo/model";
 import type { Duo, ProfileId, TodTurn, TruthOrDareRun } from "@/types";
 import { TruthOrDare } from "./TruthOrDare";
@@ -75,6 +76,45 @@ beforeEach(() => {
 });
 
 describe("Truth or Dare", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    document.documentElement.style.fontSize = "";
+  });
+
+  // Measured on Android: "Truth" is 7.6rem wide, so two cards side by side fit
+  // only while the row is about 20rem of text as drawn (it overflowed at 130%).
+  it("puts the two chits side by side while their words fit, and stacks them once they don't", async () => {
+    layOut(371, 16);
+    const first = show(run({}));
+    await afterLayout();
+    const row = () => screen.getByRole("button", { name: /Truth/ }).parentElement;
+    expect(row()).not.toHaveAttribute("data-narrow");
+    first.unmount();
+
+    layOut(371, 20.8); // Android's text at 130%
+    show(run({}));
+    await afterLayout();
+    expect(row()).toHaveAttribute("data-narrow");
+  });
+
+  it("draws each chit's small line in a colour that reads on its card", () => {
+    show(run({}));
+    const truth = screen.getByRole("button", { name: /Truth/ });
+    const dare = screen.getByRole("button", { name: /Dare/ });
+    // Paper takes its paper tokens; marigold carries ink (gold-ink is for dark ground).
+    expect(truth).toHaveClass("on-paper");
+    expect(screen.getByText("Do it here, in the app")).not.toHaveClass("text-gold-ink");
+    expect(dare.querySelector(".text-gold-ink")).toBeNull();
+  });
+
+  it("draws the card as paper, so a dare's label is dark marigold, not the light one", () => {
+    show(run({ turns: [turn({ choice: "dare" })] }));
+    const label = screen.getByText("Dare", { selector: "span" });
+    expect(label).toHaveClass("text-gold-ink");
+    expect(label.closest(".on-paper")).not.toBeNull();
+  });
+
   it("offers the turn's player two chits", () => {
     show(run({}));
     expect(screen.getByText("Truth or dare?")).toBeInTheDocument();

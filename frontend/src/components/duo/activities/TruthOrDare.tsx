@@ -2,6 +2,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { useId, useState, type ReactNode } from "react";
 import { GameShell } from "@/components/duo/games/GameShell";
 import { ACTIVITIES } from "@/config/activities";
+import { useNarrowerThanText } from "@/hooks/useNarrowerThanText";
 import { TEXT_MAX, TURNS, canSend, todState } from "@/lib/games/truth";
 import { INK } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -159,16 +160,28 @@ function TheirTurn({ turn, name }: { turn: TodTurn; name: string }) {
   );
 }
 
+/**
+ * Side by side while "Truth" (7.6rem of display type) fits on its half of the
+ * row: about 20rem of text as drawn. Past that (Android's 130% text and up, a
+ * small phone) the chits stack, so the word never runs off its card.
+ */
+const CHITS_SIDE_BY_SIDE_REM = 20;
+
 function Pick({ busy, onPick }: { busy: boolean; onPick: (choice: "truth" | "dare") => void }) {
+  const row = useNarrowerThanText<HTMLDivElement>(CHITS_SIDE_BY_SIDE_REM);
   return (
     <>
       <h1 className="mt-5 text-center font-title text-[1.3rem] leading-tight">Truth or dare?</h1>
-      <div className="mt-6 grid grid-cols-2 gap-4">
+      <div
+        ref={row.ref}
+        data-narrow={row.narrow || undefined}
+        className={cn("mt-6 grid gap-4", row.narrow ? "grid-cols-1 gap-5" : "grid-cols-2")}
+      >
         <button
           type="button"
           disabled={busy}
           onClick={() => onPick("truth")}
-          className="flex min-h-[9.5rem] -rotate-3 flex-col items-center justify-center gap-2 rounded-[4px] bg-paper px-3 py-4 text-ink card-shadow tap"
+          className="on-paper flex min-h-[9.5rem] -rotate-3 flex-col items-center justify-center gap-2 rounded-[4px] bg-paper px-3 py-4 text-ink card-shadow tap"
         >
           <span className="font-display text-[2.4rem] leading-none text-primary-ink">Truth</span>
           <span className="text-[0.8125rem] font-semibold text-muted-foreground">Answer in a few words</span>
@@ -180,7 +193,7 @@ function Pick({ busy, onPick }: { busy: boolean; onPick: (choice: "truth" | "dar
           className="flex min-h-[9.5rem] rotate-[2.5deg] flex-col items-center justify-center gap-2 rounded-[4px] bg-gold px-3 py-4 text-ink card-shadow tap"
         >
           <span className="font-display text-[2.4rem] leading-none">Dare</span>
-          <span className="text-[0.8125rem] font-semibold text-gold-ink">Do it here, in the app</span>
+          <span className="text-[0.8125rem] font-semibold text-ink/80">Do it here, in the app</span>
         </button>
       </div>
       <p className="mt-6 text-center text-sm text-muted-foreground">Any card can be skipped. Nobody keeps count.</p>
@@ -195,7 +208,7 @@ function Card({ turn, reduce }: { turn: TodTurn; reduce: boolean }) {
       initial={reduce ? false : { opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={INK}
-      className="mt-5 -rotate-1 rounded-md bg-paper px-[1.1rem] pb-4 pt-[1.1rem] text-ink card-shadow"
+      className="on-paper mt-5 -rotate-1 rounded-md bg-paper px-[1.1rem] pb-4 pt-[1.1rem] text-ink card-shadow"
     >
       <span
         className={cn(
