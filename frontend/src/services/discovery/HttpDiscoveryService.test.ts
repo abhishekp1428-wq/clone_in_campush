@@ -174,6 +174,19 @@ describe("HttpDiscoveryService", () => {
       expect([none.status, none.pick]).toEqual(["none", null]);
     });
 
+    it("takes ready without a pick (one is yet to be made) and used without one (the student turned them away)", async () => {
+      const bodies = [
+        { status: "ready", pick: null, nextAt: NEXT, missing: [] },
+        { status: "used", pick: null, nextAt: NEXT, missing: [] },
+      ];
+      stubApi({ "GET /v1/discovery/pick": () => jsonResponse(200, bodies.shift()) });
+      const service = new HttpDiscoveryService();
+      const ready = await service.pickState();
+      expect([ready.status, ready.pick]).toEqual(["ready", null]);
+      const used = await service.pickState();
+      expect([used.status, used.pick]).toEqual(["used", null]);
+    });
+
     it("makes a pick with an idempotency key, reused by a retry", async () => {
       const fetchMock = stubApi({
         "POST /v1/discovery/pick": () =>
@@ -201,7 +214,6 @@ describe("HttpDiscoveryService", () => {
 
     it.each([
       ["an unknown status", { status: "maybe", pick: null, nextAt: NEXT }],
-      ["ready without a pick", { status: "ready", pick: null, nextAt: NEXT }],
       ["a bad date", { status: "used", pick: pick(), nextAt: "soon" }],
       ["two counts", { status: "ready", pick: pick({ counts: [1, 2] }), nextAt: NEXT }],
       ["a fractional count", { status: "ready", pick: pick({ counts: [1.5, 2, 3] }), nextAt: NEXT }],

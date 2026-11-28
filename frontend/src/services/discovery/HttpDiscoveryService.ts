@@ -122,8 +122,9 @@ export function toPickState(dto: unknown): PickState {
   if (missing !== undefined && missing !== null && !Array.isArray(missing)) return badPick();
   const items: unknown[] = missing ?? [];
   if (!items.every((item): item is PickMissing => isOneOf(item, PICK_MISSING))) return badPick();
+  // No pick is a real answer: "ready" has yet to make one, and "used" has none
+  // to show when the student turned that person away (blocked or reported).
   const hasPick = dto.pick !== undefined && dto.pick !== null;
-  if ((status === "ready" || status === "used") && !hasPick) return badPick();
   return {
     status,
     pick: hasPick ? toPick(dto.pick) : null,

@@ -21,7 +21,10 @@ export interface SetMeUpPick {
 
 export interface PickState {
   status: PickStatus;
-  /** Present for "ready" and "used". */
+  /**
+   * This period's pick, when there is one to show: "used" carries it (null when
+   * the student turned that person away); "ready" has yet to make one.
+   */
   pick: SetMeUpPick | null;
   /** Epoch ms: when the next pick is allowed. */
   nextAt: number;
