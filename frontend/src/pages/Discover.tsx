@@ -11,6 +11,7 @@ import { LikesSheet, type LikesSheetMode } from "@/components/discovery/LikesShe
 import { MatchMoment } from "@/components/discovery/MatchMoment";
 import { PassToast } from "@/components/discovery/PassToast";
 import { ProfileDetail } from "@/components/discovery/ProfileDetail";
+import { SetMeUp } from "@/components/discovery/SetMeUp";
 import {
   SwipeCard,
   type SwipeCardHandle,
@@ -56,6 +57,7 @@ export default function Discover() {
   const [match, setMatch] = useState<DiscoveryCard | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [likesSheet, setLikesSheet] = useState<LikesSheetMode | null>(null);
+  const [setMeUpOpen, setSetMeUpOpen] = useState(false);
   const [passKey, setPassKey] = useState<number | null>(null);
   // First arrival: the intro plays, reveals the cards as it fades, then unmounts.
   const [intro, setIntro] = useState<"playing" | "revealing" | "done">(
@@ -213,7 +215,7 @@ export default function Discover() {
   };
 
   // Keyboard: ← pass, → like, ↑ view, U undo.
-  const overlayOpen = Boolean(viewId || match || filtersOpen || likesSheet);
+  const overlayOpen = Boolean(viewId || match || filtersOpen || likesSheet || setMeUpOpen);
   const keyActions = useRef({ top, undo, openView, overlayOpen });
   useEffect(() => {
     keyActions.current = { top, undo, openView, overlayOpen };
@@ -247,6 +249,7 @@ export default function Discover() {
       <DiscoverHeader
         likesRemaining={likeQuota?.remaining ?? null}
         onLikes={() => setLikesSheet("info")}
+        onSetMeUp={() => setSetMeUpOpen(true)}
       />
 
       {/* Card area: takes whatever height is left; the empty state sizes it instead.
@@ -282,6 +285,7 @@ export default function Discover() {
               onAdjustFilters={() => setFiltersOpen(true)}
               onClearFilters={clearFilters}
               onComeBackLater={() => navigate(ROUTES.matches)}
+              onSetMeUp={() => setSetMeUpOpen(true)}
             />
           )
         ) : (
@@ -352,6 +356,19 @@ export default function Discover() {
         mode={likesSheet}
         quota={likeQuota}
         onClose={() => setLikesSheet(null)}
+      />
+      <SetMeUp
+        open={setMeUpOpen}
+        onClose={() => setSetMeUpOpen(false)}
+        onLiked={(card, outcome) => {
+          // Liked through the pick: they don't come up in the deck to be liked again.
+          deck.remove(card.profile.id);
+          if (outcome === "matched") {
+            setSetMeUpOpen(false);
+            setMatch(card);
+            setFlag("firstMatchSeen");
+          }
+        }}
       />
       <MatchMoment
         profile={match?.profile ?? null}

@@ -8,6 +8,8 @@ interface DeckEmptyStateProps {
   onAdjustFilters: () => void;
   onClearFilters: () => void;
   onComeBackLater: () => void;
+  /** Opens Set me up: when the deck has run out, one person picked for them. */
+  onSetMeUp: () => void;
 }
 
 const COPY: Record<DeckEmptyKind, { title: string; body: string }> = {
@@ -31,6 +33,7 @@ export function DeckEmptyState({
   onAdjustFilters,
   onClearFilters,
   onComeBackLater,
+  onSetMeUp,
 }: DeckEmptyStateProps) {
   const { title, body } = COPY[kind];
   const Icon = kind === "filtered" ? SlidersHorizontal : kind === "none" ? Sparkles : Compass;
@@ -68,14 +71,24 @@ export function DeckEmptyState({
           </>
         ) : (
           // Everyone's been seen (or nobody's here yet): filters aren't why, so
-          // they aren't offered. The one way on is the people already here.
-          <button
-            type="button"
-            onClick={onComeBackLater}
-            className="min-h-11 rounded-full bg-foreground px-5 text-sm font-semibold text-background tap"
-          >
-            Come back later
-          </button>
+          // they aren't offered. Set me up leads (the server says plainly when
+          // nobody new fits); otherwise the way on is the people already here.
+          <>
+            <button
+              type="button"
+              onClick={onSetMeUp}
+              className="min-h-11 rounded-full bg-primary px-5 text-sm font-semibold text-ink tap"
+            >
+              Set me up
+            </button>
+            <button
+              type="button"
+              onClick={onComeBackLater}
+              className="min-h-11 rounded-full px-5 text-sm font-semibold text-foreground/75 ring-1 ring-border transition hover:bg-muted tap"
+            >
+              Come back later
+            </button>
+          </>
         )}
       </div>
     </motion.div>
