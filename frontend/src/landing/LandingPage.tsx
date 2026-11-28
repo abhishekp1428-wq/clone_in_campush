@@ -107,10 +107,10 @@ function Page() {
             </Later>
             {/* Not in `Later`: it's measured against the scroll position as it arrives. */}
             <Mutual />
-            <Later phone={830} wide={1255}>
+            <Later phone={2035} wide={1365}>
               <Rooms />
             </Later>
-            <Later phone={1060} wide={750}>
+            <Later phone={1088} wide={761}>
               <Ritual />
             </Later>
             <Later phone={1695} wide={1275}>

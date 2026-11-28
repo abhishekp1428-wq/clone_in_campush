@@ -23,6 +23,20 @@ describe("lastResultLine", () => {
     expect(lastResultLine("book_cricket", null, "Kavya")).toBeNull();
     expect(lastResultLine("this_or_that", last(null, null), "Kavya")).toBeNull();
   });
+  it("says an Egg Race's times in seconds, the winner's first", () => {
+    const race = (winner: LastResult["winner"], mine: number, theirs: number): LastResult => ({
+      winner,
+      summary: `${(mine / 1000).toFixed(1)} s to ${(theirs / 1000).toFixed(1)} s`,
+      score: { mine, theirs },
+      at: 1,
+    });
+    expect(lastResultLine("egg_race", race("me", 38123, 41300), "Kavya")).toBe("Last time: you won, 38.1 s to 41.3 s");
+    expect(lastResultLine("egg_race", race("them", 41300, 38123), "Kavya")).toBe("Last time: Kavya won, 38.1 s to 41.3 s");
+  });
+  it("says a game without a winner by the server's line, like Swim Team's distance", () => {
+    const swum: LastResult = { winner: null, summary: "212 m together", score: null, at: 1 };
+    expect(lastResultLine("swim_team", swum, "Kavya")).toBe("Last time: 212 m together");
+  });
   it("names the winner alone when there is no score", () => {
     expect(lastResultLine("this_or_that", last("me", null), "Kavya")).toBe("Last time: you won");
     expect(lastResultLine("this_or_that", last("them", null), "Kavya")).toBe("Last time: Kavya won");

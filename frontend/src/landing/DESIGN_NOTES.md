@@ -37,6 +37,26 @@ the deck is what someone wants to swipe, so it scrolls with the page.
 
 The same pinned pattern was removed from the FAQ for the same reason.
 
+## The Duo section
+
+"What you can do in a Duo" (`sections/Rooms.tsx`) replaced the old room posters
+when the Duo became a notebook page with games in it. It shows two true things:
+a Duo home drawn on one ruled sheet, its real sections in the app's order (Your
+move, Play, Hang out, Talk, Kept), with nobody's name or face on it; and every
+game, shelf by shelf, read from `config/games.ts` and drawn with the app's own
+marks, so a game added to the app turns up here and a shelf with nothing on it
+yet isn't shown. No sample person sits in this section: a Duo is private, and
+showing one in use would mean inventing what two people said to each other.
+
+**Why After dark isn't named.** The page says the shelf exists and gives its
+rule (only once you've both switched it on, and either of you can switch it
+off), and stops there. Its games are flirtier, and this page is what a campus
+poster sends anyone to, including the cautious first-year deciding whether it's
+safe to join. Listing them would make the adult shelf a selling point and put it
+in front of people who never chose it; inside the app it's never suggested
+either. The rule is the part worth knowing before you join. The FAQ's three Duo
+answers (`config/duoFaq.ts`) are shared with the Help page and say the same.
+
 ## Constraints kept
 
 - No fabricated social proof. Sample people are labelled drawings, and the footer says so.

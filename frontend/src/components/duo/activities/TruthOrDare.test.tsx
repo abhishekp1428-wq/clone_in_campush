@@ -202,6 +202,37 @@ describe("Truth or Dare", () => {
     expect(screen.getByRole("button", { name: "Rematch" })).toBeInTheDocument();
   });
 
+  // Turn 6 is always the other person's (turns alternate from the starter): their
+  // last reply completes the run, and the finish is where the starter reads it.
+  it("shows the other person's sixth answer on the finish, not only to a screen reader", () => {
+    show(
+      run({
+        status: "completed",
+        turn: null,
+        turnNumber: 6,
+        completedAt: 2,
+        turns: [turn({ number: 6, by: "them", outcome: "answered", text: "The first day in the canteen." })],
+      }),
+    );
+    expect(screen.getByText("Six turns, all in.")).toBeInTheDocument();
+    expect(
+      screen.getAllByText("The first day in the canteen.").some((node) => !node.closest("[aria-live]")),
+    ).toBe(true);
+  });
+
+  it("shows nothing extra on the finish when the last turn was the viewer's own", () => {
+    show(
+      run({
+        status: "completed",
+        turn: null,
+        turnNumber: 6,
+        completedAt: 2,
+        turns: [turn({ number: 6, by: "me", outcome: "answered", text: "My own answer." })],
+      }),
+    );
+    expect(screen.queryByText("My own answer.")).not.toBeInTheDocument();
+  });
+
   it("says why an answer didn't go, in the middle of the page", () => {
     handle.error = "After dark is off in this Duo.";
     show(run({}));

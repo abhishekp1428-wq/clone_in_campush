@@ -41,7 +41,8 @@ from sqlalchemy import or_, select
 from app.core.errors import AppError
 from app.core.logging import get_logger
 from app.db.enums import ActivityKind, ActivityRunStatus, MatchStatus, MediaKind
-from app.db.models import ActivityRun, Match
+from app.db.models import ActivityAnswer, ActivityRun, Match
+from app.modules.activities.rules import swim as swim_rules
 from app.modules.auth.sessions import refresh_session, resolve_session, session_is_live
 from app.modules.colleges.service import membership_of
 from app.modules.duos import after_dark
@@ -481,6 +482,18 @@ class _Session:
                 return
             if not await after_dark.both_on(db, command.duo_id):
                 self._game_error("after_dark_off", "game:ready", command.duo_id)
+                return
+            # This phone already sent its result: its swim is over, and an old start
+            # handed back now would only swim nothing (and send 0 m).
+            submitted = await db.scalar(
+                select(ActivityAnswer.run_id).where(
+                    ActivityAnswer.run_id == run.id,
+                    ActivityAnswer.user_id == conn.user_id,
+                    ActivityAnswer.round_key == swim_rules.ROUND,
+                )
+            )
+            if submitted is not None:
+                self._game_error("already_submitted", "game:ready", command.duo_id)
                 return
             seed = int(run.content["seed"])
         members = (conn.user_id, partner)

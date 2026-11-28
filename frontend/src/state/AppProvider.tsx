@@ -1432,7 +1432,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
             if (readyCount.current > 1) {
               refreshMatches().catch(() => undefined);
               for (const duoId of loadedChats.current) openConversation(duoId).catch(() => undefined);
-              for (const duoId of loadedActivities.current) loadActivities(duoId).catch(() => undefined);
+              // The Duo first: an After dark switch flipped while away (its event missed)
+              // decides which runs stay shown, as on `duo:after-dark`.
+              for (const duoId of loadedActivities.current) {
+                void syncDuo(duoId)
+                  .then(() => loadActivities(duoId))
+                  .catch(() => undefined);
+              }
               for (const duoId of loadedRooms.current) loadRooms(duoId).catch(() => undefined);
             }
             return;

@@ -111,5 +111,5 @@ async def put_after_dark(
     db: SessionDep,
     limiter: RateLimiterDep,
 ) -> AfterDarkOut:
-    await limiter.hit(service.SETTINGS_LIMIT, str(student.user.id))
+    await limiter.hit(service.AFTER_DARK_LIMIT, str(student.user.id))
     return await service.set_after_dark(db, student.user.id, duo_id, body.on)

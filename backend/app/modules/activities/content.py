@@ -209,6 +209,11 @@ def load(path: Path = PACKAGE) -> Content:
 CONTENT: Final = load()
 
 
+# Truth or Dare's turns (rules/truth.py TURNS, which a test holds equal): a run deals
+# this many truths and this many dares.
+TRUTH_OR_DARE_DEAL: Final = 6
+
+
 def load_private(path: Path = PRIVATE_PACKAGE) -> PrivateContent:
     """Load the sealed Petals and Rough Sketch word pools without echoing entries."""
     raw = json.loads(path.read_text(encoding="utf-8"))
@@ -254,6 +259,10 @@ def load_private(path: Path = PRIVATE_PACKAGE) -> PrivateContent:
     never = _prompt_cards(raw, path, "neverHaveIEverAfterDark", "statements", r"nhiad-\d{2}")
     truths = _prompt_cards(raw, path, "truthOrDare", "truths", r"tod-t-\d{2}")
     dares = _prompt_cards(raw, path, "truthOrDare", "dares", r"tod-d-\d{2}")
+    # A run deals this many of each; all six turns may pick the same kind.
+    for key, cards in (("truths", truths), ("dares", dares)):
+        if len(cards) < TRUTH_OR_DARE_DEAL:
+            raise ValueError(f"{path.name}: truthOrDare.{key}: fewer cards than turns")
     return PrivateContent(
         tuple(petals_words),
         tuple(sketch_words),

@@ -3,6 +3,7 @@ import { ROUTES } from "@/app/routes";
 import { DocSection, DocumentPage, Faq } from "@/components/layout/DocumentPage";
 import { APK_CERTIFICATE_SHA256 } from "@/config/app";
 import { COLLEGE_EMAIL_DOMAIN, COLLEGE_NAME } from "@/config/campus";
+import { DUO_FAQ } from "@/config/duoFaq";
 import { PLANS } from "@/config/plans";
 
 // An email address is one long word: at large text it breaks rather than running off the screen.
@@ -128,14 +129,16 @@ export default function Help() {
       <DocSection title="Duos">
         <Faq q="What's a Duo?">
           <p>
-            The private space you share with a match: rooms for music, films, games, questions,
-            planning a first hangout and campus things, a conversation, and the moments you collect
-            along the way.
+            The private space you share with a match: games to play together, live or one move at a
+            time, rooms for music, films and planning a first hangout, your conversation, and the
+            moments you keep along the way.
           </p>
         </Faq>
-        <Faq q="Who can see our Duo?">
-          <p>Only the two of you. Nothing in a Duo is shown anywhere else on Campus Crush.</p>
-        </Faq>
+        {DUO_FAQ.map(({ q, a }) => (
+          <Faq key={q} q={q}>
+            <p>{a}</p>
+          </Faq>
+        ))}
         <Faq q="How do I end a Duo?">
           <p>
             Open the Duo, tap ••• for Duo settings, then Unmatch. The conversation, rooms and

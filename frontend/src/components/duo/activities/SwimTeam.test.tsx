@@ -262,6 +262,58 @@ describe("Swim Team", () => {
     expect(screen.getByRole("button", { name: "Ready" })).toBeEnabled();
   });
 
+  it("keeps a result that didn't go, and sends the same again", async () => {
+    show(swim());
+    start();
+    kavyaHere(3);
+    act(() => vi.advanceTimersByTime(20_500));
+    expect(answer).toHaveBeenCalledTimes(1);
+    const sent = answer.mock.calls[0];
+    // The answer came back null: it didn't land.
+    await act(async () => undefined);
+    fireEvent.click(screen.getByRole("button", { name: "Send again" }));
+    expect(answer).toHaveBeenCalledTimes(2);
+    expect(answer.mock.calls[1]).toEqual(sent);
+  });
+
+  it("offers End game while it waits for the other phone's result", async () => {
+    show(swim());
+    start();
+    kavyaHere(3);
+    act(() => vi.advanceTimersByTime(20_500));
+    await act(async () => undefined);
+    expect(screen.getByRole("button", { name: "Game menu" })).toBeInTheDocument();
+  });
+
+  it("opens on waiting, not Ready, when this phone already sent its result", () => {
+    show(swim({ submitted: true }));
+    expect(screen.queryByRole("button", { name: "Ready" })).not.toBeInTheDocument();
+    expect(screen.getByText("Waiting for Kavya's phone to agree…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Game menu" })).toBeInTheDocument();
+    expect(live.gameReady).not.toHaveBeenCalled();
+  });
+
+  it("never swims a start from long ago: it clears it and waits for a fresh one", () => {
+    show(swim());
+    fireEvent.click(screen.getByRole("button", { name: "Ready" }));
+    live.gameReady.mockClear();
+    const now = new Date(Date.now()).toISOString();
+    hear({
+      type: "game:start",
+      duoId: DUO,
+      runId: RUN,
+      seed: SEED,
+      startAt: new Date(Date.now() - 5 * 60_000).toISOString(),
+      serverTime: now,
+      at: now,
+    });
+    expect(live.gameLeave).toHaveBeenCalledWith(DUO, RUN);
+    expect(live.gameReady).toHaveBeenCalledWith(DUO, RUN);
+    act(() => vi.advanceTimersByTime(25_000));
+    expect(answer).not.toHaveBeenCalled();
+    expect(screen.getByText("Waiting for Kavya…")).toBeInTheDocument();
+  });
+
   it("steers from the keyboard too", () => {
     show(swim());
     start();

@@ -42,14 +42,21 @@ def _ids(match: Match) -> list[str]:
 
 async def started(db: AsyncSession, match: Match, *, liked_by: uuid.UUID) -> None:
     """A match was just made (or made again after a block was lifted): each person
-    gets fresh Duo state, and the other one hears about it."""
+    gets fresh Duo state, and the other one hears about it. After dark starts off
+    for both every time: consent is given in this Duo, never carried over from an
+    earlier one (so its old After dark games stay hidden until both switch it on)."""
     for user_id in members(match):
         await db.execute(
             insert(DuoMember)
-            .values(match_id=match.id, user_id=user_id, muted=False)
+            .values(match_id=match.id, user_id=user_id, muted=False, after_dark=False)
             .on_conflict_do_update(
                 index_elements=[DuoMember.match_id, DuoMember.user_id],
-                set_={"last_seen_at": None, "moments_seen_at": None, "muted": False},
+                set_={
+                    "last_seen_at": None,
+                    "moments_seen_at": None,
+                    "muted": False,
+                    "after_dark": False,
+                },
             )
         )
     emit(

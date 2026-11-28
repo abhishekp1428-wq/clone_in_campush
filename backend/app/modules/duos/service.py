@@ -46,6 +46,9 @@ from app.modules.moderation.policy import can_interact
 SEEN_LIMIT = Limit("duo-seen", max_hits=240, window_seconds=60)
 # Mute is a switch a person flips now and then.
 SETTINGS_LIMIT = Limit("duo-settings", max_hits=60, window_seconds=60)
+# After dark too, but each change tells the other phone (which re-reads the Duo and its
+# runs): flipping it fast would flood them, so it has a smaller allowance of its own.
+AFTER_DARK_LIMIT = Limit("duo-after-dark", max_hits=10, window_seconds=60)
 
 
 def duo_not_found() -> AppError:

@@ -78,7 +78,13 @@ async def post_run(
     limiter: RateLimiterDep,
 ) -> RunOut:
     await limiter.hit(service.START_LIMIT, str(student.user.id))
-    run, created = await service.start(db, cipher, student.user.id, duo_id, body.kind)
+
+    async def count_new(match_id: uuid.UUID) -> None:
+        await limiter.hit(service.DUO_DAILY_START_LIMIT, str(match_id))
+
+    run, created = await service.start(
+        db, cipher, student.user.id, duo_id, body.kind, before_new=count_new
+    )
     if not created:
         response.status_code = status.HTTP_200_OK
     return run

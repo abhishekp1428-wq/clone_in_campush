@@ -411,23 +411,31 @@ async def make_match(db: AsyncSession, liker: uuid.UUID, other: uuid.UUID) -> Ma
     A mutual like is one way here; accepting a chat request from a Campus game
     is the other (``chat.requests``). Both open the same Duo, so there is only
     ever one kind of conversation to keep working.
+
+    An already-active Duo is left as it is (a chat request accepted after the
+    pair matched by likes): only a Duo made now, or made again, starts fresh,
+    so nobody's After dark switch or mute is reset under them.
     """
     low, high = _pair(liker, other)
-    await db.execute(
+    inserted = await db.scalar(
         insert(Match)
         .values(user_low_id=low, user_high_id=high, status=MatchStatus.ACTIVE)
         .on_conflict_do_nothing(index_elements=[Match.user_low_id, Match.user_high_id])
+        .returning(Match.id)
     )
     match = await _match_between(db, liker, other)
     if match is None:  # just inserted or already there
         raise RuntimeError("match missing after insert")
+    made = inserted is not None
     if match.status is not MatchStatus.ACTIVE:
         match.status = MatchStatus.ACTIVE
         match.ended_at = None
         match.end_reason = None
         match.ended_by_id = None
         match.version += 1
-    await lifecycle.started(db, match, liked_by=liker)
+        made = True
+    if made:
+        await lifecycle.started(db, match, liked_by=liker)
     return match
 
 

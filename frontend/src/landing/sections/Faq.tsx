@@ -2,10 +2,11 @@ import { Plus } from "lucide-react";
 import { Link } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { COLLEGE_EMAIL_DOMAIN } from "@/config/campus";
+import { DUO_FAQ } from "@/config/duoFaq";
 import { cn } from "@/lib/utils";
 import { CONTAINER, FIELD, TYPE } from "../tokens";
 
-const FAQS = [
+const FAQS: readonly { q: string; a: string }[] = [
   {
     q: "Who can join?",
     a: `Students aged 18 and over, using the email address their campus gave them. We're starting with one campus — addresses ending in @${COLLEGE_EMAIL_DOMAIN} — and more will follow.`,
@@ -22,11 +23,12 @@ const FAQS = [
     q: "What does someone see when I like them?",
     a: "You appear at the top of their Matches, among the people who like them. If they like you back, it's a match. If you pass on someone, they're never told.",
   },
+  ...DUO_FAQ,
   {
     q: "Can I use it in a browser?",
     a: "Not in a browser tab. Campus Crush runs as an app on your phone, and that's where you join and log in. On Android, download it, or add this site to your home screen and your phone installs it as an app. On iPhone, add it to your home screen from Safari the same way.",
   },
-] as const;
+];
 
 export function Faq() {
   const f = FIELD.board;

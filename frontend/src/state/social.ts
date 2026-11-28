@@ -478,7 +478,10 @@ export function withoutMessage(state: SocialState, duoId: DuoId, messageId: stri
 
 // ---------------------------------------------------------------- activities
 
-/** Runs the server just listed for a Duo (when it opens). */
+/**
+ * Runs the server just listed for a Duo (when it opens). A listing started before
+ * After dark went off can land after it: its After dark runs stay off the phone.
+ */
 export function withActivityRuns(
   state: SocialState,
   duoId: DuoId,
@@ -486,7 +489,7 @@ export function withActivityRuns(
   partnerName: string | null,
 ): SocialState {
   return updateDuo(state, duoId, (duo) =>
-    duo.status === "active" ? withServerRuns(duo, runs, partnerName) : duo,
+    duo.status === "active" ? withoutAfterDarkUnlessOn(withServerRuns(duo, runs, partnerName)) : duo,
   );
 }
 
@@ -498,11 +501,14 @@ export function withSharedMoments(
   partnerName: string | null,
 ): SocialState {
   return updateDuo(state, duoId, (duo) =>
-    duo.status === "active" ? withServerMoments(duo, moments, partnerName) : duo,
+    duo.status === "active" ? withoutAfterDarkUnlessOn(withServerMoments(duo, moments, partnerName)) : duo,
   );
 }
 
-/** One run as the server showed it (an answer's response, a live event). */
+/**
+ * One run as the server showed it (an answer's response, a live event). An answer
+ * sent before After dark went off can come back after it: that run stays off the phone.
+ */
 export function withActivityRun(
   state: SocialState,
   duoId: DuoId,
@@ -510,7 +516,7 @@ export function withActivityRun(
   partnerName: string | null,
 ): SocialState {
   return updateDuo(state, duoId, (duo) =>
-    duo.status === "active" ? withServerRun(duo, run, partnerName) : duo,
+    duo.status === "active" ? withoutAfterDarkUnlessOn(withServerRun(duo, run, partnerName)) : duo,
   );
 }
 

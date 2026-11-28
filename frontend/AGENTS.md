@@ -29,8 +29,9 @@ before making structural changes, `../docs/03-engineering/build-phases/` for the
 
 - **The app only runs installed on a phone** (`canRunApp()` in `lib/platform.ts`):
   the Android app, or the web app added to a home screen. In any browser, on any
-  device, `/` is the website, `/help`, `/privacy` and `/guidelines` are public web
-  pages, and every other path redirects to the install sheet. There is no login or
+  device, `/` is the website, `/help`, `/privacy`, `/terms`, `/refunds`,
+  `/guidelines` and `/contact` are public web pages, and every other path
+  redirects to the install sheet. There is no login or
   sign-up on the website, so don't add links to them in `src/landing`. Only `/admin`
   stays on the web. The phone frame on a wide screen is for developers on
   `npm run dev` (`import.meta.env.DEV`) and never ships. To see what a visitor sees,
@@ -101,12 +102,44 @@ before making structural changes, `../docs/03-engineering/build-phases/` for the
   person. Never call it AI, never show a score for it, and never choose or
   re-roll a pick in the app. Duo rules are pure functions in `src/state/duo/` and
   `src/state/social.ts`; derived Duo views belong in `src/lib/` (`duo`,
-  `duoRecommendations`, `activities`). Never show a compatibility score,
+  `duoRecommendations`, `activities`, `games/`). Never show a compatibility score,
   relationship level, streak or ranking, and never nag: recommendations always
   give a plain, human reason.
 - New Duo rooms and activities plug into the framework described in
   ARCHITECTURE.md ("Duos: rooms, activities and moments"). Record a shared
   moment only for something the two of them actually did together.
+- **Games played, never a record.** A game shows how many times the two of them
+  have played it and the last result, and nothing more: no win/loss record, tally,
+  streak or ranking that outlives one game. Both come from the server's `games` on
+  the Duo (`duo.games[kind]`, worded by `lib/games/results.ts`); never count runs
+  on the device, which only loads the latest ones. An ended game (End game, or
+  two weeks quiet) doesn't count and keeps no moment.
+- **Games are decided by the server.** It deals the questions, words, letters and
+  pages, checks every move and whose turn it is, and settles the result; the app
+  shows what it says and never decides a move for either person. Moves go through
+  `useRun` (and `useTurnMove` for the turn games) into `activityService`, and
+  the other person's arrive as `activity:*` events. Swim Team's lockstep runs over
+  the live connection (`game:ready`, `game:input`, `game:leave`; `game:start`,
+  `game:input`, `game:ended`) through `realtime` in `src/services`. As everywhere,
+  no `fetch` in a component or hook.
+- **Where game code lives.** Pure rules and predictions in `src/lib/games/` (a
+  module for each game with rules of its own, with its tests; the server's in
+  `backend/app/modules/activities/rules/` are the authority). Boards in
+  `components/duo/games/boards/`, drawings in `components/duo/games/marks/`.
+  Every game opens on its `GameCover`; a new game plays on `GameShell` (This or
+  That, Would You Rather, Guess Me, Two Truths and Campus Bingo still use
+  `ActivityShell`) and uses `TurnLine`, `GameFinish` and `Problem` from
+  `components/duo/activities/gameParts.tsx` rather than its own versions.
+- **After dark needs both.** Its games appear only while both members have
+  switched it on (`afterDarkOn` in `lib/duo.ts`); either can switch it off, and
+  while either has, every After dark game, answer and moment is hidden from both.
+  Never suggest it, badge it or nudge the other person: their switch is a quiet
+  line in Duo settings. Its cards are server-only
+  (`backend/app/modules/activities/private_content.json`, with the Petals and
+  Rough Sketch words, which would give answers away), never in the shared content
+  package or the app bundle; the app sees one only inside a run, when the rules
+  allow. The public site may say the shelf exists and its rule, but never names
+  its games.
 - A Duo is private to its two people. Nothing in it — conversations, moments,
   activity results, songs, films — is shown anywhere outside that Duo.
 - Media is local and demo-only: tracks are synthesised (`SynthPlayer`),

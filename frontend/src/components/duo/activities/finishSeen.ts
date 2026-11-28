@@ -36,6 +36,11 @@ const FINISHING: ReadonlySet<ActivityKind> = new Set<ActivityKind>([
   "drop_four",
   "petals",
   "rough_sketch",
+  "who_more_likely_after_dark",
+  "never_have_i_ever_after_dark",
+  "truth_or_dare",
+  "egg_race",
+  "swim_team",
 ]);
 
 /** The run finished with a finish to show: played to its end, not ended early. */

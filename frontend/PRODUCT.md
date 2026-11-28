@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-React 18, TypeScript (strict), Vite 8, React Router 7, Tailwind CSS 3, framer-motion 11, lucide-react, Capacitor for the Android build. FastAPI backend in `../backend`. See `ARCHITECTURE.md`.
+React 19, TypeScript (strict), Vite 8, React Router 7, Tailwind CSS 4, framer-motion 14, lucide-react, Capacitor for the Android build. FastAPI backend in `../backend`. See `ARCHITECTURE.md`.
 
 ## Users
 
@@ -43,7 +43,11 @@ The flow, verified from the code:
 - **Campus:** today's photos from everyone at the college, by name, in a 4:5 frame, with stories. Posts are gone after 24 hours. Only the author sees the like count. You can invite someone to a live round of This or That from a post; it's never saved. Nothing here becomes a like, a match or a Duo.
 - **Discover:** one card at a time, ordered by what you share, with Pass, Undo, Like and View. It never scrolls. **Set me up** (the button in its header, also offered when filters hide everyone, because it ignores them) is one person, picked by the server from what you two share: a short reveal of four lines, then their card with Like or Not now. Free and Crush get one pick a week, Crush+ one a day, and the same pick is shown until the next one is due. Liking it, from the sheet or in the deck, is free on Free and costs a swap on Crush and Crush+. It needs a complete profile (three photos, a bio of at least 40 characters, two prompts); until then it lists what is missing and sends you to Edit profile.
 - **Matches:** people who like you at the top, then matches, active Duos, conversations and past matches.
-- **Duo:** the private space two matched students share. Rooms: Music, Movie, Games (This or That, Two Truths, Guess Me, Would You Rather), Questions, First Hangout, Campus, Moments. The ritual is choose, lock in, 3·2·1, reveal. Music and films are a fictional demo catalogue made on the device; the UI says so.
+- **Duo:** the private space two matched students share, the last page of a notebook they both write on. The home leads with the person, then **Your move** (only when something is waiting: an invitation, their move, a reveal, a game you started), **Play** (tonight's game with a plain reason, a few more, and all of them), **Hang out** (Music, Movie, and Plan a hangout, which stays closed with a line saying so until the two of you have done something together), **Talk** (the conversation, tonight's question, a campus memory) and **Kept** (what you've done together, as stubs).
+  - **Games** lists every game in groups. Get to know each other: This or That, Would You Rather, Who's More Likely, Never Have I Ever, Guess Me, Two Truths, Campus Bingo. Just play: Stone Paper Scissors, Name Place Animal Thing, Book Cricket, Dots & Boxes, Tic-tac-toe, Drop Four, Petals, Rough Sketch. Each opens on a cover with its rules. Most play live when you're both there or turn by turn when you're not; Guess Me, Two Truths, Campus Bingo, Petals and Rough Sketch are turn by turn only. The server decides every move, turn and result. Sealed answers still reveal together, some with the 3·2·1.
+  - A game shows only how many times you've played it and how the last one went ("Last time: Kavya won, 23 to 22"). No win/loss record, streak or ranking. Either of you can **End game** from its menu: it won't count and keeps nothing.
+  - **After dark** is a shelf of flirtier games (cheekier packs of Who's More Likely and Never Have I Ever, Truth or Dare, Egg Race, and Swim Team, which is live only) that appears only while both of you have switched it on in Duo settings. Either can switch it off, and while it's off for either, its games, answers and moments are hidden from both (kept on the server, not served). The other person sees only a quiet line ("Kavya turned this on"); nobody is pushed.
+  - Music and films are a fictional demo catalogue made on the device; the UI says so.
 - **Chats:** every conversation in one place, opening straight into the messages. Matches keeps the people who matched but haven't spoken yet.
 - **Safety:** report and block, and private red flags that are never shown to anyone.
 - **Plans** (`config/plans.ts`, mirroring the server): Free ₹0 (7 swaps to start, which don't refill), Crush ₹49/week (15 swaps a week), Crush+ ₹99/month (60 swaps across 30 days, 15 a week). One plan at a time: a second can't be bought until the current one ends, and running out is answered by an add-on pack of swaps. Campus is open on every plan and never counted.
@@ -60,7 +64,7 @@ The product rules in `AGENTS.md` bind every surface: no compatibility scores, st
 
 ## Evidence on Hand
 
-- Real content to draw on: `src/data/duoActivities.json` (questions and starters), `config/rooms.ts`, `config/plans.ts`, `config/onboarding.ts`, `docs/02-product-and-design/campus-feed/README.md`.
+- Real content to draw on: `src/data/duoActivities.json` (questions and starters), `config/activities.ts` and `config/games.ts` (every game and its group), `config/rooms.ts`, `config/plans.ts`, `config/onboarding.ts`, `docs/02-product-and-design/campus-feed/README.md`.
 - **Never fabricate:** users, student counts, partner colleges, testimonials, press, ratings, success stories, compatibility claims, AI-matching claims.
 - **Sample people (user brief, 2026-11-07):** fictional people, profiles and conversations may be used on the landing page to show how the product works. They must always be labelled as samples and never appear as testimonials or real users. They never appear inside the app, which shows only real students.
 

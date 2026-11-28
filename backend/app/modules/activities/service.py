@@ -20,9 +20,10 @@ Every call is for the Duo's two members while it's open and they can interact
 from __future__ import annotations
 
 import json
+import math
 import secrets
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -38,7 +39,7 @@ from app.db.enums import ActivityKind, ActivityRunStatus, MomentKind, SelectionC
 from app.db.models import ActivityAnswer, ActivityRun, DuoMoment, Match, Profile, ProfileSelection
 from app.infra.outbox import emit
 from app.modules.activities import rules
-from app.modules.activities.content import CONTENT
+from app.modules.activities.content import CONTENT, PRIVATE
 from app.modules.activities.rules import (
     after_dark_packs,
     dots,
@@ -65,6 +66,9 @@ ACTIVITY_CHANGED = "activity.changed"
 ANSWER_PURPOSE = "activity-answer"
 
 START_LIMIT = Limit("activity-start", max_hits=60, window_seconds=60)
+# New games a Duo can start in a day (UTC), on every plan, unlimited ones too: far
+# more than two people play, and a ceiling on one member starting and ending in a loop.
+DUO_DAILY_START_LIMIT = Limit("activity-start-duo-day", max_hits=200, window_seconds=24 * 60 * 60)
 ANSWER_LIMIT = Limit("activity-answer", max_hits=120, window_seconds=60)
 IDLE_AFTER = timedelta(days=14)
 # The most idle runs one transaction of the sweep ends; the job takes batches until
@@ -222,15 +226,22 @@ def _changed(
 
 
 async def _locked_run(db: AsyncSession, match: Match, run_id: uuid.UUID) -> ActivityRun:
-    run = await db.scalar(
-        select(ActivityRun)
-        .where(ActivityRun.id == run_id, ActivityRun.match_id == match.id)
-        .with_for_update()
-    )
-    if run is None:
+    where = (ActivityRun.id == run_id, ActivityRun.match_id == match.id)
+    # A run's kind never changes, so it's read before any lock.
+    kind = await db.scalar(select(ActivityRun.kind).where(*where))
+    if kind is None:
         raise run_not_found()
     # Every member-facing change to a run comes through here: an After dark one is
-    # refused while either member has it off (app.modules.duos.after_dark).
+    # refused while either member has it off (app.modules.duos.after_dark). Its
+    # switches are read under a share lock on the Duo, which a switch takes for
+    # update: a switch-off under way finishes first (and this is refused), or this
+    # change does (and the switch waits), never both at once. The Duo is locked
+    # before the run, the order every other path takes them in.
+    if kind in after_dark.AFTER_DARK_KINDS:
+        await db.execute(select(Match.id).where(Match.id == match.id).with_for_update(read=True))
+    run = await db.scalar(select(ActivityRun).where(*where).with_for_update())
+    if run is None:  # pragma: no cover - runs are never deleted from an open Duo
+        raise run_not_found()
     await after_dark.refuse_if_off(db, match.id, run.kind)
     return run
 
@@ -322,7 +333,7 @@ async def _new_content(
         # A fresh maze every run, from the server's randomness (stored, never re-rolled).
         return race.new_content(match, secrets.randbits(32))
     if kind is ActivityKind.TRUTH_OR_DARE:
-        # Every earlier run (ended ones too): a card shown is a card used.
+        # The latest runs (ended ones too): a card shown is a card used.
         played = await _earlier_of_kind(db, match, kind)
         return truth.new_content(match, viewer, played, rand=secrets.randbelow)
     if kind in (ActivityKind.WHO_MORE_LIKELY, ActivityKind.NEVER_HAVE_I_EVER):
@@ -361,28 +372,66 @@ async def _new_content(
     return {}
 
 
+def _history_window(kind: ActivityKind) -> int:
+    """How many of the latest runs a game's picker uses, ended ones included: only the
+    last game's order for Tic-tac-toe; for the word and card games, as many runs as it
+    takes to use their whole pool once (anything older could only be repeated anyway).
+    Never the Duo's whole history, which one member can grow by starting and ending."""
+    if kind is ActivityKind.TIC_TAC_TOE:
+        return 1
+    if kind is ActivityKind.PETALS:
+        return math.ceil(len(PRIVATE.petals_words) / CONTENT.petals_offers)
+    if kind is ActivityKind.ROUGH_SKETCH:
+        return len(PRIVATE.sketch_words)
+    if kind is ActivityKind.TRUTH_OR_DARE:
+        return math.ceil(max(len(PRIVATE.truths), len(PRIVATE.dares)) / truth.TURNS)
+    return 0  # Dots & Boxes and Drop Four: the starter goes first, whatever came before
+
+
 async def _earlier_of_kind(
     db: AsyncSession, match: Match, kind: ActivityKind
 ) -> list[dict[str, Any]]:
-    """Every prior run of a Wave 2 game, including ended runs, oldest first."""
+    """The latest prior runs of a game that its picker uses (``_history_window``),
+    ended runs included, oldest first."""
+    window = _history_window(kind)
+    if window == 0:
+        return []
     rows = await db.scalars(
         select(ActivityRun.content)
         .where(ActivityRun.match_id == match.id, ActivityRun.kind == kind)
-        .order_by(ActivityRun.created_at, ActivityRun.id)
+        .order_by(ActivityRun.created_at.desc(), ActivityRun.id.desc())
+        .limit(window)
     )
-    return list(rows.all())
+    return list(reversed(rows.all()))
 
 
 async def start(
-    db: AsyncSession, cipher: FieldCipher, viewer: uuid.UUID, duo_id: uuid.UUID, kind: ActivityKind
+    db: AsyncSession,
+    cipher: FieldCipher,
+    viewer: uuid.UUID,
+    duo_id: uuid.UUID,
+    kind: ActivityKind,
+    *,
+    before_new: Callable[[uuid.UUID], Awaitable[None]] | None = None,
 ) -> tuple[RunOut, bool]:
-    """The Duo's open run of ``kind``, or a new one (True: created now)."""
+    """The Duo's open run of ``kind``, or a new one (True: created now).
+
+    ``before_new(duo_id)`` runs only for a member, and only when a new run is about
+    to be made (resuming the open one never calls it), before anything is spent: the
+    router counts the Duo's daily starts there, so nobody else can spend them."""
     match, partner = await member_duo(db, viewer, duo_id)
-    # Before anything is spent: an After dark game can't start while it's off.
+    # Before anything is spent: an After dark game can't start while it's off. Its
+    # switches are read under the same share lock on the Duo that _locked_run takes
+    # (and before any run is touched, the same order): a switch-off under way
+    # finishes first and this start is refused, or the start does and the switch waits.
+    if kind in after_dark.AFTER_DARK_KINDS:
+        await db.execute(select(Match.id).where(Match.id == match.id).with_for_update(read=True))
     await after_dark.refuse_if_off(db, match.id, kind)
     open_run = await _open_run(db, match.id, kind)
     created = False
     if open_run is None:
+        if before_new is not None:
+            await before_new(match.id)
         await allowances.spend(db, viewer, "feature_use")
         content = await _new_content(db, match, kind, viewer)
         run_id = await db.scalar(

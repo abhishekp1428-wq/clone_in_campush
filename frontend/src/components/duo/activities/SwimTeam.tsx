@@ -17,6 +17,7 @@ import {
 } from "@/lib/games/swim";
 import { realtime } from "@/services";
 import { cn } from "@/lib/utils";
+import type { ActivityAnswer } from "@/types";
 import { useLeave, useTalk } from "./gameHooks";
 import { GameFinish, PILL, Problem, RunOpening } from "./gameParts";
 import type { ActivityScreenProps } from "./types";
@@ -37,6 +38,7 @@ const SAY_EVERY_MS = 2_000;
 const READY_AGAIN_MS = 20_000;
 
 type Phase = "ready" | "waiting" | "countdown" | "swimming" | "paused" | "done";
+type SwimResult = Extract<ActivityAnswer, { type: "swim_result" }>;
 
 const metres = (mm: number) => `${Math.floor(mm / 1000)} m`;
 
@@ -57,6 +59,8 @@ export function SwimTeam({ duo, partner, presence, live, onClose, onTalk, unseen
   const [countdown, setCountdown] = useState(3);
   const [distance, setDistance] = useState(0);
   const [said, setSaid] = useState("");
+  // The result, once the swim is over: sent, and kept to send again if that failed.
+  const [unsent, setUnsent] = useState<SwimResult | null>(null);
 
   const runId = run?.id ?? null;
   const role: Side = run?.role ?? "left";
@@ -93,6 +97,7 @@ export function SwimTeam({ duo, partner, presence, live, onClose, onTalk, unseen
     window.clearTimeout(sendTimer.current);
     setDistance(0);
     setSaid("");
+    setUnsent(null);
     moveTo("ready");
   }, [runId, moveTo]);
 
@@ -108,6 +113,15 @@ export function SwimTeam({ duo, partner, presence, live, onClose, onTalk, unseen
     if (phaseRef.current === "paused") moveTo("swimming");
   }, [moveTo]);
 
+  /** Sends the result; if it didn't get through, keeps it to send again (the same command). */
+  const submit = useCallback(
+    async (result: SwimResult) => {
+      setUnsent(null);
+      if ((await answer("result", result)) === null) setUnsent(result);
+    },
+    [answer],
+  );
+
   const finish = useCallback(
     (dropped: boolean) => {
       if (finished.current || !game.current || !runId) return;
@@ -115,9 +129,9 @@ export function SwimTeam({ duo, partner, presence, live, onClose, onTalk, unseen
       window.clearTimeout(sendTimer.current);
       moveTo("done");
       const state = game.current.state;
-      void answer("result", { type: "swim_result", distance: state.distance, ticks: state.tick, dropped });
+      void submit({ type: "swim_result", distance: state.distance, ticks: state.tick, dropped });
     },
-    [answer, moveTo, runId],
+    [submit, moveTo, runId],
   );
 
   const send = useCallback(() => {
@@ -158,9 +172,17 @@ export function SwimTeam({ duo, partner, presence, live, onClose, onTalk, unseen
       }
       if (event.type === "game:start" && event.runId === runId) {
         if (game.current) return; // said again after a reconnect: already swimming
-        game.current = new Lockstep(event.seed);
         // The server's start, on this phone's clock: the swim starts together.
-        startsAt.current = Date.parse(event.startAt) - Date.parse(event.serverTime) + Date.now();
+        const at = Date.parse(event.startAt) - Date.parse(event.serverTime) + Date.now();
+        if (Date.now() - at >= END_AFTER_MS) {
+          // A swim that began long ago without this phone is over: swimming it now would
+          // only send 0 m. Clear it, and be ready for a fresh one.
+          realtime.gameLeave(duo.id, runId);
+          realtime.gameReady(duo.id, runId);
+          return;
+        }
+        game.current = new Lockstep(event.seed);
+        startsAt.current = at;
         heard.current = startsAt.current;
         sentAt.current = startsAt.current;
         setCountdown(Math.max(1, Math.ceil((startsAt.current - Date.now()) / 1000)));
@@ -257,6 +279,24 @@ export function SwimTeam({ duo, partner, presence, live, onClose, onTalk, unseen
     );
   }
 
+  // This phone's result is in (sent just now, or before it left and came back): only the
+  // other phone's is to come. Never Ready again: that swim is over for this phone.
+  if (phase === "done" || run.submitted) {
+    return shell(
+      <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
+        <Problem error={error} />
+        <p className="font-semibold">{phase === "done" ? `${metres(distance)} together.` : "Your swim is in."}</p>
+        <p className="mt-1 text-muted-foreground">{`Waiting for ${partner.name}'s phone to agree…`}</p>
+        {unsent && (
+          <button type="button" onClick={() => void submit(unsent)} className={cn(PILL, "mt-5 bg-primary text-ink tap")}>
+            Send again
+          </button>
+        )}
+      </div>,
+      leave,
+    );
+  }
+
   const sides = `You steer ${role}, ${partner.name} steers ${other}. Both at once is a burst.`;
 
   if (phase === "ready" || phase === "waiting") {
@@ -288,16 +328,6 @@ export function SwimTeam({ duo, partner, presence, live, onClose, onTalk, unseen
         </div>
       </div>,
       leave,
-    );
-  }
-
-  if (phase === "done") {
-    return shell(
-      <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
-        <Problem error={error} />
-        <p className="font-semibold">{`${metres(distance)} together.`}</p>
-        <p className="mt-1 text-muted-foreground">{`Waiting for ${partner.name}'s phone to agree…`}</p>
-      </div>,
     );
   }
 
