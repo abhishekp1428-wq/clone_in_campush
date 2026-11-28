@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GameRow } from "@/components/duo/games/GameRow";
 import { ACTIVITIES } from "@/config/activities";
-import { UNKNOWN_PRESENCE } from "@/lib/duo";
+import { UNKNOWN_PRESENCE, afterDarkOn } from "@/lib/duo";
 import type * as Services from "@/services";
 import { profileCache } from "@/services";
 import { AppProvider } from "@/state/AppProvider";
@@ -269,6 +269,69 @@ describe("the games summary after a game finishes", () => {
     expect(screen.getByText(ACTIVITIES.stone_paper_scissors.tagline)).toBeInTheDocument();
     expect(snapshotReads(fetchMock)).toBe(0);
     warn.mockRestore();
+  });
+});
+
+describe("After dark across a reconnect", () => {
+  /** What this phone shows of After dark, and the two ways a Duo is read. */
+  function AfterDarkScreen() {
+    const { duos, syncDuo, loadActivities } = useApp();
+    const duo = duos.find((candidate) => candidate.id === DUO);
+    if (!duo) return <p>No Duo yet</p>;
+    return (
+      <>
+        <p>{afterDarkOn(duo) ? "After dark is on" : "After dark is off"}</p>
+        <button type="button" onClick={() => void syncDuo(DUO)}>
+          Open the Duo
+        </button>
+        <button type="button" onClick={() => void loadActivities(DUO).catch(() => undefined)}>
+          Load the games
+        </button>
+      </>
+    );
+  }
+
+  it("re-reads both switches, so one switched off while this phone was away hides the shelf", async () => {
+    let theirs = true;
+    stubApi({
+      "GET /v1/auth/session": () => jsonResponse(200, { authenticated: true, user: ALICE }),
+      "GET /v1/profile/me": () => jsonResponse(200, ownProfile()),
+      "GET /v1/matches": () =>
+        jsonResponse(200, {
+          items: [
+            {
+              matchId: DUO,
+              createdAt: "2026-09-24T08:30:00Z",
+              version: 1,
+              me: MEMBER,
+              conversation: CONVERSATION,
+              activity: { runs: 1, readyAt: null },
+              card: { profile: publicProfile(), signals: [] },
+            },
+          ],
+          nextCursor: null,
+        }),
+      [`GET /v1/duos/${DUO}`]: () => jsonResponse(200, { ...snapshot(0), afterDark: { mine: true, theirs } }),
+      [`GET /v1/duos/${DUO}/activity-runs`]: () => jsonResponse(200, { items: [] }),
+      [`GET /v1/duos/${DUO}/moments`]: () => jsonResponse(200, { items: [], nextCursor: null }),
+    });
+    render(
+      <AppProvider>
+        <AfterDarkScreen />
+      </AppProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Open the Duo" }));
+    expect(await screen.findByText("After dark is on")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Load the games" }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    // The first ready is the first connection; Kavya switches off while this phone is away.
+    act(() => live.send({ type: "ready" }));
+    theirs = false;
+    act(() => live.send({ type: "ready" }));
+    expect(await screen.findByText("After dark is off")).toBeInTheDocument();
   });
 });
 
