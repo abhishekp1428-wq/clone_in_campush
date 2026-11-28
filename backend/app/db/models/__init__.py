@@ -16,7 +16,7 @@ from app.db.models.campus import (
 )
 from app.db.models.chat import ChatRequest, DuoMessage, MessageHide, MessageReaction
 from app.db.models.colleges import College, CollegeDomain, CollegeMembership, CollegeVerification
-from app.db.models.discovery import Block, DiscoveryPreference, Pass, Report
+from app.db.models.discovery import Block, DiscoveryPreference, Pass, Report, SetMeUpPick
 from app.db.models.idcheck import IdCardCheck
 from app.db.models.identity import (
     AuthIdentity,
@@ -99,6 +99,7 @@ __all__ = [
     "QuotaPeriod",
     "Report",
     "ReviewerAccess",
+    "SetMeUpPick",
     "SwapBonus",
     "SwapPack",
     "User",

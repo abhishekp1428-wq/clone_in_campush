@@ -1,4 +1,4 @@
-"""Discover (D1 to D4), people who like you (L2) and blocks (B1 to B3).
+"""Discover (D1 to D4), Set me up, people who like you (L2) and blocks (B1 to B3).
 
 Every endpoint needs a verified student; the ones about other people also need
 the viewer's own finished profile. People are referred to by their profile's
@@ -11,7 +11,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Header, Query, status
 
 from app.core.deps import FieldCipherDep, RedisDep, SessionDep
 from app.core.errors import PROBLEM_RESPONSES
@@ -19,7 +19,7 @@ from app.core.origin import require_trusted_origin
 from app.core.rate_limit import Limit
 from app.db.enums import GenderPreference
 from app.modules.auth.deps import IpHashDep, per_account
-from app.modules.discovery import service
+from app.modules.discovery import pick, service
 from app.modules.discovery.schemas import (
     BlockedList,
     BlockedProfile,
@@ -29,6 +29,7 @@ from app.modules.discovery.schemas import (
     DiscoveryFilters,
     DiscoveryPreferences,
     LikesReceived,
+    PickStateOut,
     ProfileTarget,
     ProfileView,
 )
@@ -58,6 +59,10 @@ DECK = per_account(Limit("discover_deck", 60, 60), fail_open=True)
 DECISIONS = per_account(Limit("discover_decision", 120, 60))
 # Opening someone's card, the likes list and the blocked list.
 VIEWS = per_account(Limit("discover_view", 120, 60), fail_open=True)
+# Set me up: one bucket for both routes. Looking may go on without Redis;
+# making a pick spends the allowance, so it may not.
+PICK_LOOK = per_account(pick.PICK_LIMIT, fail_open=True)
+PICK_MAKE = per_account(pick.PICK_LIMIT)
 
 
 # --- Discover ----------------------------------------------------------------------------------
@@ -167,6 +172,32 @@ async def post_see_again(
     body: ProfileTarget, viewer: ViewerDep, db: SessionDep, redis: RedisDep
 ) -> None:
     await service.ask_to_see_again(db, redis, viewer, body.profile_id)
+
+
+@router.get(
+    "/discovery/pick",
+    response_model=PickStateOut,
+    summary="Set me up: this period's pick, or whether one can be made",
+    dependencies=[PICK_LOOK],
+)
+async def get_pick(viewer: ViewerDep, db: SessionDep, urls: MediaUrlsDep) -> PickStateOut:
+    return await pick.state(db, urls, viewer, pick._now())
+
+
+@router.post(
+    "/discovery/pick",
+    response_model=PickStateOut,
+    summary="Set me up: make this period's pick, or return the one already made",
+    dependencies=[PICK_MAKE],
+)
+async def post_pick(
+    viewer: ViewerDep,
+    db: SessionDep,
+    urls: MediaUrlsDep,
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+) -> PickStateOut:
+    key = pick.check_idempotency_key(idempotency_key)
+    return await pick.make(db, urls, viewer, pick._now(), idempotency_key=key)
 
 
 @router.get(

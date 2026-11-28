@@ -44,6 +44,8 @@ class Plan(Base):
             "message_char_limit IS NULL OR message_char_limit > 0",
             name="message_char_limit_positive",
         ),
+        CheckConstraint("pick_allowance >= 0", name="pick_allowance_non_negative"),
+        CheckConstraint("pick_period IN ('week', 'day')", name="pick_period_valid"),
     )
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
@@ -80,6 +82,15 @@ class Plan(Base):
     # Uses of everything else that isn't free to all: Duo rooms and activities.
     # Campus is open to everyone and never counted.
     feature_use_allowance: Mapped[int | None] = mapped_column(Integer)
+    # Set me up: how many picks a student gets in each calendar period, India
+    # time ("week" from Monday 00:00, "day" from 00:00). Calendar periods, not
+    # the rolling ones swaps use, so "your next pick is ready Monday" is true.
+    pick_allowance: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default="1"
+    )
+    pick_period: Mapped[str] = mapped_column(
+        String(8), nullable=False, default="week", server_default="week"
+    )
     badge: Mapped[str | None] = mapped_column(String(40))
     is_default: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)

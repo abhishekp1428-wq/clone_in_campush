@@ -451,11 +451,14 @@ _SHARED_COUNTS = (
 
 
 def _sql_score(
-    viewer: Viewer, now: datetime, asked_for: uuid.UUID | None
+    viewer: Viewer, now: datetime, asked_for: uuid.UUID | None, *, boosts: bool = True
 ) -> tuple[ColumnElement[int], Any | None]:
     """The deck's score as SQL: the doubled shared-signal weights
     (``shared_context``), plus the boosts. Returns the score and the
-    shared-selection counts it reads, to be outer-joined on the profile."""
+    shared-selection counts it reads, to be outer-joined on the profile.
+
+    ``boosts=False`` leaves out the three boosts, for Set me up (``pick``):
+    one pick, chosen on what the two share alone."""
     traits = viewer.traits
     mine = [
         (category, value)
@@ -502,20 +505,21 @@ def _sql_score(
     if traits.year:
         parts.append(case((Profile.year == traits.year, sc.SAME_YEAR), else_=0))
 
-    # The boosts, in the same doubled units.
-    liked_you = exists().where(
-        Like.from_user_id == Profile.user_id, Like.to_user_id == viewer.user_id
-    )
-    parts.append(case((liked_you, LIKED_YOU_BOOST), else_=0))
-    (recently, recent_points), (lately, late_points) = ACTIVE_BOOST
-    parts.append(
-        case(
-            (User.last_active_at >= now - recently, recent_points),
-            (User.last_active_at >= now - lately, late_points),
-            else_=0,
+    if boosts:
+        # The boosts, in the same doubled units.
+        liked_you = exists().where(
+            Like.from_user_id == Profile.user_id, Like.to_user_id == viewer.user_id
         )
-    )
-    parts.append(case((Profile.onboarding_completed_at >= now - NEW_FOR, NEW_BOOST), else_=0))
+        parts.append(case((liked_you, LIKED_YOU_BOOST), else_=0))
+        (recently, recent_points), (lately, late_points) = ACTIVE_BOOST
+        parts.append(
+            case(
+                (User.last_active_at >= now - recently, recent_points),
+                (User.last_active_at >= now - lately, late_points),
+                else_=0,
+            )
+        )
+        parts.append(case((Profile.onboarding_completed_at >= now - NEW_FOR, NEW_BOOST), else_=0))
     if asked_for is not None:
         parts.append(case((Profile.user_id == asked_for, ASKED_FOR_BOOST), else_=0))
 

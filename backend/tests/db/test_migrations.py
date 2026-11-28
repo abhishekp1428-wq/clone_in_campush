@@ -54,8 +54,9 @@ async def test_schema_round_trip(migrated_database: str, db_engine: AsyncEngine)
     # swap_packs, the add-on swaps bought on top of a plan, and chat_requests,
     # the ask to talk to somebody a Campus game was played with, and
     # music_tracks, the catalogue a post can be set to, and campus_post_views,
-    # who watched a story.
-    assert public_tables == 57
+    # who watched a story; and set_me_up_picks, the one person picked for a
+    # student each period.
+    assert public_tables == 58
     assert private_tables == 2
 
 
