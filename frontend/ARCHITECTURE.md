@@ -4,16 +4,16 @@ Campus Crush is a **mobile-only** React + TypeScript app on top of the FastAPI
 backend in `../backend` (documented in `../docs/03-engineering/build-phases/`). The server owns
 accounts, sessions, college and human verification, the profile and onboarding,
 photos, Discover, likes, the like quota, plans, matches, and the Duo's
-conversation, activities and rooms (invitations, the music queue, reactions,
-the film and shared play/pause/seek): the app shows what it says and never
+conversation, activities and games, and rooms (invitations, the music queue,
+reactions, the film and shared play/pause/seek): the app shows what it says and never
 decides those on the device. Still on the device: the list of a Duo's moments
 (until Phase 16) — see "What is still local". Nothing on the
 device acts for the other person in a Duo. The one exception to mobile-only is the public
 landing page (`src/landing/`), a responsive website shown to signed-out
 visitors at `/`.
 
-Stack: React 18, TypeScript (strict), Vite 8, React Router 7, Tailwind CSS 3,
-framer-motion 11, lucide-react icons, Radix Toast; Vitest and Testing Library;
+Stack: React 19, TypeScript (strict), Vite 8, React Router 7, Tailwind CSS 4,
+framer-motion 14, lucide-react icons, Radix Toast; Vitest and Testing Library;
 Playwright (Edge) for the end-to-end specs in `e2e/`.
 
 ## How the app starts
@@ -34,8 +34,8 @@ index.html → src/main.tsx → app/App.tsx
 only runs installed on a phone: the Android app (`isNativeApp`, Capacitor) or the web
 app on a home screen (`isInstalledWebApp`). A computer doesn't count even with the
 web app installed. In a browser, a visitor gets the website: `/` is the landing
-page, `/help`, `/privacy` and `/guidelines` are ordinary web pages (`WebReading`,
-no phone frame), and every other path redirects to `/#get`, which opens the install
+page, `/help`, `/privacy`, `/terms`, `/refunds`, `/guidelines` and `/contact` are
+ordinary web pages (`WebReading`, no phone frame), and every other path redirects to `/#get`, which opens the install
 sheet (`landing/components/GetApp.tsx`). `/admin` is unaffected.
 `import.meta.env.DEV` opens the gate for developers and is false in every production
 build, so that door doesn't exist on a deployed site. It decides what the interface
@@ -105,8 +105,8 @@ After onboarding the app has five tabs, and nothing else in the bottom nav:
 - **Profile** — you: profile, edit, preferences, likes & plan, settings.
 
 A **Duo** is the private space two matched students share, entered from a match
-(never a tab): a home, seven rooms to do things in, a conversation and the
-moments you've collected. A like on someone who already likes you makes the
+(never a tab): a home (the person, Your move, Play, Hang out, Talk, Kept), a
+Games screen with every game, the conversation and the moments you've kept. A like on someone who already likes you makes the
 match on the server, and the app opens its Duo. Nothing in a Duo is public — no scores, levels, streaks or
 rankings, and nothing is shared outside the two of them.
 
@@ -130,11 +130,11 @@ hard-code path strings.
 | `/chats`                      | Every conversation            | finished onboarding |
 | `/duo/:duoId`                 | Duo home                      | finished onboarding |
 | `/duo/:duoId/chat`            | Conversation in the Duo       | finished onboarding |
-| `/duo/:duoId/room/:room`      | A Duo room                    | finished onboarding |
-| `/duo/:duoId/play/:activity`  | A Duo activity                | finished onboarding |
+| `/duo/:duoId/room/:room`      | A Duo room (`games` is the Games screen) | finished onboarding |
+| `/duo/:duoId/play/:activity`  | A Duo activity (a game opens on its cover) | finished onboarding |
 | `/duo/:duoId/moments`         | Shared moments                | finished onboarding |
 | `/profile`, `/edit-profile`, `/settings`, `/preferences`, `/plan` | Profile area | finished onboarding |
-| `/help`, `/privacy`, `/guidelines` | Help & FAQs, Privacy, Community guidelines (`DocumentPage`) | public |
+| `/help`, `/privacy`, `/terms`, `/refunds`, `/guidelines`, `/contact` | Help & FAQs, Privacy, Terms of use, Cancellation and refunds, Community guidelines, Contact us (`DocumentPage`) | public |
 | `*`                           | 404                           | public              |
 
 `RequireOnboarding` redirects to `/welcome` until onboarding is complete.
@@ -164,11 +164,13 @@ src/
                 rail (shown on Matches), profile view + gallery, filters, likes sheet,
                 Match Moment, intro
     campus/    Post card, story viewer, the New post composer, actions sheet, invite banner
-    duo/        Duo header, settings sheet; home/ holds the Duo home's parts (hero, first-Duo
-                welcome, invitations, experiences, conversation preview, moments wall),
-                rooms/ a screen per room (music/ and movie/ hold their players and art),
-                moments/ the moment cards and detail, activities/ the activity shell, the
-                3·2·1 reveal and one screen per activity
+    duo/        Duo header, settings sheet; home/ holds the Duo home's parts (Masthead,
+                YourMove, PlaySection, HangOut, TalkSection, KeptStubs, the first-Duo
+                welcome), games/ the Games screen (GamesIndex, GameRow, TonightPage,
+                ChitBowl), GameCover, GameShell, boards/ and marks/ (each game drawn
+                mid-play), rooms/ a screen per room (music/ and movie/ hold their players
+                and art), moments/ the moment cards and detail, activities/ one screen per
+                activity, their shared parts (gameParts) and hooks (useRun, useTurnMove)
     safety/     Report and block flows
     plan/       Plan card (onboarding + Plan page)
   services/     Service interfaces, their HTTP implementations (api/ is the typed client) and
@@ -182,7 +184,8 @@ src/
                 useTimeouts, useImageFallback, useCustomOptions, useOverlayParam,
                 useBackNavigation, useSimulatedLoad (the Duo home only)
   lib/          Pure helpers: shared-context wording, card layouts, Duo views and room
-                recommendations, activity rules, media lookups, custom answers, username
+                recommendations, activity rules, games/ (each game's pure rules), media
+                lookups, custom answers, username
                 rules, intents (ids ↔ words, old answers migrated), the place line
                 ("MITS Gwalior · Hostel"), like-quota wording, dates, parsers,
                 motion presets, idle scheduling; image.ts prepares uploaded photos
@@ -353,23 +356,43 @@ categories.
 ## Duos: rooms, activities and moments
 
 A Duo opens for a match the server made, under the match's id; who is in it,
-whether it's still open, each person's seen and mute state, the conversation,
-the activities and the rooms are the server's.
+whether it's still open, each person's seen, mute and After dark state, the
+conversation, the activities and the rooms are the server's.
 
 A `Duo` (`types/duo.ts`) holds everything two people have together: the
-conversation, activity runs, shared moments, a suggested conversation starter,
-an optional saved plan, the music queue and screening state, invitations and
-which rooms have been visited. Duo views
+conversation, activity runs, how often each game has been played and how the
+last one went (`games`), shared moments, a suggested conversation starter, an optional saved plan, the music
+queue and screening state, invitations, both After dark switches and which rooms
+have been visited. Duo views
 (attention badges, Matches sections, what to resume, presence lines) are derived
 in `lib/duo.ts`; nothing is duplicated in storage.
 
-**Rooms** (`config/rooms.ts`) are the ways to spend time together: Music,
-Movie, Games, Questions, First Hangout, Campus and Shared Moments. Music, Games
-and Questions are offered to a brand-new Duo; the rest appear once it has done
-something. `lib/duoRecommendations.ts` picks the featured room and orders the
-rest, always with a plain reason ("You both picked coffee") — never a score.
-Each room is a screen in `components/duo/rooms/`, opened through
-`pages/duo/DuoRoom.tsx` with a card→room launch animation.
+**The home** (`pages/duo/DuoHome.tsx`, parts in `components/duo/home/`) reads
+top to bottom: the `Masthead` (their name, "and you, since…", the two photos
+stapled, presence, what you share); `YourMove`, only when something waits
+(`yourMoves` in `lib/duo.ts`: an invitation, then games they've moved in or that
+are ready to reveal, then your own under way, three at most); `PlaySection`,
+tonight's game with a plain reason (`tonightsGame` in `lib/duoRecommendations.ts`,
+never an After dark game) and a rail of a few more; `HangOut` (Music, Movie, and
+Plan a hangout, closed until `hangoutOpen`: an app-side pacing hint, not a rule
+the server enforces); `TalkSection` (the latest message, tonight's question, a
+campus memory); and `KeptStubs`.
+
+**Rooms** (`config/rooms.ts`) are still where the server files each activity
+(Music, Movie, Games, Questions, First Hangout, Campus, Shared Moments). Each
+room is a screen opened through `pages/duo/DuoRoom.tsx`; the Games room is the
+Games screen (`GamesIndex`). The Questions and Campus rooms keep their screens
+for old links, but their activities now sit in Talk and in Games.
+
+**The Games screen** (`components/duo/games/`): a presence line, your turns,
+tonight's page (`TonightPage`), then each group of `config/games.ts` as rows
+(`GameRow`), and the chit bowl (`ChitBowl`) for when you can't pick.
+`gameCatalogue` (`lib/games/catalogue.ts`) builds the groups: only available
+games, a group with nothing in it isn't shown (the parked Desk games group is
+empty), the After dark group only while it's on for both, and with the other
+person around, the games you can play live first. Every game is drawn as it
+looks mid-play (`GAME_MARKS` in `games/marks/`), and the drawing lifts from its
+row into the game's cover (`useLift`, `components/motion/LiftFrom.tsx`).
 
 Duo state transitions live in `state/duo/`: `model.ts` (the Duo itself,
 moments), `activities.ts` (server runs merged in, and what a finished run
@@ -384,21 +407,76 @@ Activities follow one framework:
   one package the server reads too (its copy, `backend/app/modules/activities/content.json`,
   must stay byte-identical: a backend test checks); `data/duoActivities.ts`
   gives it types. `lib/activities.ts` words results, moments and starters.
-- The server picks questions, seals answers and decides reveals and moments
-  (`backend/app/modules/activities/rules.py`). One run type per activity in
+- Content that would give answers away (the Petals and Rough Sketch words) and
+  After dark's cards live only on the server, in
+  `backend/app/modules/activities/private_content.json`; the app sees one only
+  inside a run's view, when the rules allow.
+- The server deals the questions, words, letters, pages and seeds (with
+  `secrets`, stored once in the run), checks every answer and move, and decides
+  turns, reveals, results and moments. The rules are a package,
+  `backend/app/modules/activities/rules/`, behind the entry points `service.py`
+  calls (`clean_answer`, `view`, `complete`, `round_keys`, `keeps_moment`):
+  `common.py` (shared names and refusals), `classic.py` (the first activities'
+  content and answer checks), `sealed.py` (when a run is ready, done or waiting,
+  and whether it keeps a moment), `turns.py` (the turn engine the board games
+  share), one module per game (`sps.py`, `npat.py`, `cricket.py`, `ttt.py`, `dots.py`,
+  `drop_four.py`, `petals.py`, `sketch.py`, `truth.py`, `race.py`, `swim.py`,
+  `after_dark_packs.py`), `views.py` (the only place a run becomes a DTO) and
+  `outcome.py` (what a finished run settled on). One run type per activity in
   `types/duo.ts`, as the viewer may see it, with statuses
   `inProgress → waitingForPartner → readyToReveal → completed` computed by the
   server for the viewer.
-- A screen per activity in `components/duo/activities/`, registered in
-  `pages/duo/DuoActivity.tsx`, using `useRun`, `ActivityShell` and
-  `RevealCountdown`.
+- **Games played and the last result** come from the Duo's `games`
+  (`{kind: {played, last}}`, `activities/summary.py`), because the app loads only
+  the latest 100 runs. A run ended early (End game in the `GameShell` menu, or
+  the 14-day idle sweep) completes with `outcome.ended`, keeps no moment and
+  doesn't count. There's no win/loss record anywhere.
+- A screen per activity in `components/duo/activities/`, registered by one line
+  in `LOADERS` in `pages/duo/DuoActivity.tsx` (lazy, and warmed while its cover
+  is read). A game opens on its `GameCover` (rules, games played, last result,
+  Play and Invite), unless it's under way or finished unseen. Screens start or
+  resume their run with `useRun`; the turn games make moves with `useTurnMove`;
+  new games play on `GameShell` (×, name, presence, ⋯ End game) with boards
+  from `components/duo/games/boards/`, and share `TurnLine`, `GameFinish` and
+  `Problem` from `activities/gameParts.tsx`. The first games (This or That,
+  Would You Rather, Guess Me, Two Truths, Campus Bingo) still play in
+  `ActivityShell` (the first two revealing with `RevealCountdown`). Each game's
+  pure rules are in `src/lib/games/`, tested, so the screens can draw and
+  predict; the server's are the authority.
 - A finished run's `SharedMoment` is the server's (one per run); it may also
   leave a `ConversationStarter` that the chat offers (never sends).
 
-**To add an activity:** add its kind to `ActivityKind` (app and server), its
-content to the JSON package (then copy it to the server), its rules and view to
-`rules.py`, its DTO to `schemas.py` and `toRun`, an entry in
-`config/activities.ts` (with its room), and a screen in `SCREENS`.
+**Live games.** A game is live when both are in it: `room:enter` names the game
+and `presence:update` carries it, so a screen knows "Kavya is here". Moves are
+ordinary answers, and the other person's arrive as `activity:*` events. Swim
+Team, the one live-only game, runs in lockstep over the live connection: each
+phone sends `game:ready`; once both are ready (within 30 s, kept in Valkey by
+`backend/app/modules/realtime/swim.py`) the server sends both `game:start` with a
+seed and a start time three seconds ahead; each phone sends `game:input` only when its
+steer changes, and the server relays it to the other phone, stamped with its
+time and stored nowhere (it has its own budget, 8 a second). Both phones run the
+same deterministic simulation (`lib/games/swim.ts`, rolling back for a late
+input). `game:leave` ends it for both (`game:ended`); a silent phone pauses the
+swim after 5 s and ends it after 20 s. The result is an ordinary answer.
+
+**After dark.** Each member has their own switch (`PUT /v1/duos/{id}/after-dark`,
+from Duo settings); the Duo carries `afterDark: {mine, theirs}`. The shelf is on
+only while both are (`afterDarkOn` in `lib/duo.ts`); the other person's switch is
+only a quiet line in settings (`afterDarkLine`). While either is off, the server
+leaves every After dark run, answer, moment, invitation, count and event out for
+both and refuses writes with `after_dark_off` (409); nothing is deleted
+(`backend/app/modules/duos/after_dark.py`). A switch changing sends
+`duo:after-dark`, and the app reads the Duo again. A direct link to an After dark
+game while it's off says "After dark is off in this Duo." (`AfterDarkOff`).
+
+**To add an activity:** add its kind to `ActivityKind` (app and server, with its
+`MomentKind`), its content to the JSON package (then copy it to the server) or,
+if it gives answers away, to `private_content.json`, its rules as a module in
+`rules/` wired into the entry points, its DTO to `schemas.py` and `toRun`, an
+entry in `config/activities.ts` (with its room, also in the server's
+`ACTIVITY_ROOM`) and, for a game, its group in `config/games.ts`, its drawing in
+`GAME_MARKS` and its tilt in `GAME_TILT`, and its screen in `LOADERS`. An After
+dark game also joins `AFTER_DARK_KINDS`.
 
 **To add a room:** extend `DuoRoomId`, add it to `ROOMS` and `ROOM_ORDER`, give
 it an icon and a screen in `DuoRoom.tsx`.
@@ -421,9 +499,12 @@ on `match:new` and after a reconnect, ends a Duo on `duo:ended`, and signs out o
 `session:revoked`. `DuoLayout` joins the Duo's live room while it's open.
 
 **Shared moments** are only recorded for things that actually happened together
-(a reveal, both loving the same song, a film chosen, a plan agreed) — never for
-opening a screen. Each carries its room, kind, title, detail and the run it came
-from, and the moments wall reads them straight off the Duo.
+(a reveal, a game played to the end, both loving the same song, a film chosen,
+a plan agreed) — never for opening a screen or a game ended early, and This or
+That and Would You Rather keep one only when something matched or it was the
+first. Each carries
+its room, kind, title, detail and the run it came from, and Kept on the home
+(`KeptStubs`) reads them straight off the Duo.
 
 All storage access goes through `services/storage.ts`, which tolerates
 unavailable or full storage.
@@ -432,21 +513,27 @@ unavailable or full storage.
 
 `src/landing/` is the public website a signed-out visitor sees at `/`, for
 example after following a link from a campus poster. It is one page with
-in-page anchors (How it works · Duo · Safety · Plans). Every button leads into
-the app: **Join** opens `/signup`, **Log in** opens `/login`.
+in-page anchors (Why it's different · Duo · Safety · Plans, `NAV_LINKS` in
+`landing/data.ts`). There's no sign-in on the website: every button (Get the app)
+opens the install sheet (`GetApp`), because the app only runs installed (see
+"How the app starts"). The footer links to Help, Privacy, Terms of use,
+Cancellation and refunds, Community guidelines and Contact us.
 
 - **It's a website, not the app.** It renders outside `MobileFrame`, the window
   scrolls, and responsive `sm:`/`md:`/`lg:` variants are expected here (phones
   first). `useLandingDocument` lets visitors pinch-zoom and turns on smooth
   anchor scrolling (not under reduced motion), then gives the app its own
   viewport back when they move into it.
-- **It describes the real product, and shows nobody.** No invented students,
-  sample photos or mock-up screens. Every room and plan named on the page is
-  read from the app's own config.
+- **It describes the real product.** Sample people may show how it works, but
+  only as labelled cut-paper drawings (`PaperPortrait`, `SampleTag`), never as
+  photos, testimonials or real students (PRODUCT.md and DESIGN.md, "Sample
+  people"). No mock-up screens. The Duo section ("What you can do in a Duo",
+  `sections/Rooms.tsx`) draws a Duo home's real sections and lists every game
+  straight from `config/games.ts` with the app's own marks; After dark is named
+  only as a shelf with its rule, never game by game.
 - **Honest copy.** No stats, testimonials, partner logos or "AI matching",
   and no scores, streaks or leaderboards. Plans are read from `config/plans.ts`,
-  and only likes are counted. There are no Privacy, Terms or Contact links
-  because those pages don't exist yet.
+  and only likes are counted.
 - **Its own look.** Type scale, spacing, easing and springs live in
   `landing/tokens.ts`. Headlines mark their italic accent with `*asterisks*`
   (`Headline`). There's no Three.js or smooth-scroll library: they cost a phone
@@ -488,7 +575,7 @@ interfaces:
 | `duoPartnerService`  | `MockDuoPartnerService`  | **Local preview**: the simulated other person in a Duo |
 | `chatService`        | `HttpChatService`        | A Duo's conversation: pages, sends, reactions, read (`/v1/duos/{id}/messages`) |
 | `settingsService`    | `HttpSettingsService`    | Settings the server keeps: read receipts (`/v1/me/settings`) |
-| `realtime`           | `RealtimeClient`         | The live connection (`/v1/realtime`): presence, `match:new`, `duo:ended`, `session:revoked` |
+| `realtime`           | `RealtimeClient`         | The live connection (`/v1/realtime`): presence, `match:new`, `duo:ended`, `session:revoked`, Swim Team's `game:*` |
 | `duoSync`            | `SocketDuoSync`          | `duo:*` events: this tab's own, and the other person's presence from the server |
 | `musicService`       | `MockMusicService`       | **Local preview**: demo tracks synthesised in the browser |
 | `movieService`       | `MockMovieService`       | **Local preview**: demo screenings drawn in the browser |

@@ -13,7 +13,7 @@ Colour carries meaning. Don't pick one because it looks nice; pick the job.
 | **Mor** (peacock) | `mor`, `success` | Live, right now, together: presence, success. |
 | **Blush paper** `#fff0eb` | `paper` | Anything read or written on: inputs, sheets, printed posts, captions. |
 | **Aubergine** `#21071c` | `background`, `ink` | The board. Never black. Also the words on bright paper. |
-| **Lilac** | `plum` | The fourth sheet, for variety on the wall. |
+| **Lilac** | `plum`, `desk` | The fourth sheet, for variety on the wall; and the desk a game's paper lies on (`--desk`, which `.on-paper` never re-scopes). |
 | **Clay** | `clay`, `glaze` | The chit bowl on the Games screen: the one thing there that isn't paper. |
 
 Rani carries **aubergine words, never white**: 5.1:1 against 3.5:1. Surfaces are calibrated in OKLCH at hue 335 (lightness 0.185, 0.232, 0.279), so steps look even. `src/lib/palette.test.ts` measures every text pairing against the real tokens and fails the build below 4.5:1.
@@ -21,6 +21,16 @@ Rani carries **aubergine words, never white**: 5.1:1 against 3.5:1. Surfaces are
 `.on-paper` turns a whole subtree onto blush paper by re-scoping the tokens, so its contents need no special cases. Use it for bottom sheets and printed surfaces. `.field-paper` is a strip of paper to write on.
 
 Avoid: tinted pills (`bg-primary/12`), gradients, glows, blurred blobs, glass. Use solid paper or nothing.
+
+### Two pens
+
+Inside a Duo two people write on the same page. **Your pen is rani, theirs is ink** (aubergine on paper): your X and their O, your initial in a box and theirs, your name and theirs on a score. Shape always backs colour, so a move reads without it. The pens are `YOU` and `THEM` in `components/duo/games/marks/papers.tsx` (`PEN_MINE` in the game screens). Marigold keeps (a finished game leaves a stub in Kept) and mor means they're here now, as everywhere else.
+
+## Games on paper
+
+Each game is played on the paper it would be played on in a classroom, lying on the lilac desk: ruled notebook paper with its soft pink margin (Name Place Animal Thing, Two Truths), graph paper (Tic-tac-toe, Dots & Boxes, Campus Bingo), plain blush (This or That, Drop Four, Stone Paper Scissors), a book's pages (Book Cricket), a folded chit (Never Have I Ever, Truth or Dare, and the bowl's chits in Pick a chit). The papers are drawn by `papers.tsx` (`Paper`, `RuledPaper`, `GraphPaper`, `Desk`).
+
+**Game marks.** Every game has an authored SVG drawing of itself mid-play, on its own paper and in the two pens (`components/duo/games/marks/`, `GAME_MARKS`). One drawing serves everywhere from 36px in a row to 150px on its cover, and on the landing page. No raster thumbnails, icons or 3D renders in their place.
 
 ## Type
 
@@ -47,7 +57,12 @@ Motion comes from how paper behaves, and is budgeted by how often it's seen.
 | Verb | Where | How |
 |---|---|---|
 | **Tear** | A match | `TearStub`: two clipped copies along a toothed edge; ADMIT flies to one person, TWO to the other |
-| **Stamp** | 3·2·1 reveals | Arrives at 2.2×, slams past flat, sits crooked |
+| **Stamp** | 3·2·1 reveals, Book Cricket's ball (SIX, OUT) | Arrives at 2.2×, slams past flat, sits crooked |
+| **Ink** | Every move in a game: an X, a line, a circled pick | `InkPath`: the stroke draws along its path (`stroke-dashoffset`, `pathLength` 1). 160ms (`INK_MS`): dozens a game, so nearly invisible |
+| **Flip** | Book Cricket's page | `PageFlip`: the right page turns on the spine (`rotateY`), the number lands at the end. 320ms (`FLIP_MS`) |
+| **Unfold** | Pick a chit, on the Games screen | `Unfold`: the chit opens from its fold (`scaleY` from 0.08) and settles 1° crooked. 420ms (`UNFOLD_MS`) |
+| **Lift** | Opening a game from a row | `useLift` (`motion/LiftFrom.tsx`): the mark grows from its row into the cover, measured rects rather than framer `layout`. A spring of about 280ms (`LIFT`), so it can be interrupted |
+| **Staple** | A new Duo's first visit | The staple lands on the two passport photos with the stamp's curve (2.2× → 1). 300ms, once |
 | **Slap** | Landing stickers | Overshoot on contact; peelable with a mouse |
 | **Cover** | Landing scroll | `SheetOver`: a sheet pivots from its top-left corner and settles flat |
 | **Iris** | Match Moment | Rani opens from the Like button with `clip-path` |
