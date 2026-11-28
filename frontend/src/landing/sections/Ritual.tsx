@@ -158,9 +158,10 @@ export function Ritual() {
             Choose. Lock in. 3·2·1.
           </h2>
           <p className={cn(TYPE.lead, f.muted, "mt-5 max-w-[30em]")}>
-            Every game works the same way. You both answer in secret, you count down, and the reveal
-            hands you something to talk about. Anything worth keeping stays in your Duo as a moment.
-            No streaks, no scores. Just the evening you had.
+            The answering games work the same way. You both answer in secret, you count down, and the
+            reveal hands you something to talk about. Anything worth keeping stays in your Duo as a
+            moment. A game shows its last result and how often you've played it, and nothing else: no
+            streaks, no records.
           </p>
           {/* Nothing is kept until you've played: the stub prints out of the board. */}
           <div className="mt-8 h-28 max-w-68 overflow-hidden">
