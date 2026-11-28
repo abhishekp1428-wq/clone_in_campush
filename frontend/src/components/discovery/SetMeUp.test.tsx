@@ -220,6 +220,9 @@ describe("the reveal", () => {
     const stub = screen.getByText("Your pick", { selector: "span" });
     expect(stub.closest(".stub")).toHaveClass("bg-marigold");
     expect(stub.closest(".animate-stamp")).not.toBeNull();
+    // Its width is in rem, so it grows with the text; the cap keeps it inside
+    // the sheet at Android's 200% text instead of running off both edges.
+    expect(stub.closest(".animate-stamp")?.parentElement).toHaveClass("w-[min(13rem,calc(100%-2rem))]");
     expect(screen.getByRole("button", { name: "Like" })).toBeInTheDocument();
   });
 });

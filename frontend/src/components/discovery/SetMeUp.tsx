@@ -411,7 +411,8 @@ function PickCard({ pick, lands }: { pick: SetMeUpPick; lands: boolean }) {
       // Room above for the half of the stub that overhangs the card.
       className="relative mt-12"
     >
-      <div className="absolute -top-11 left-1/2 z-10 w-52 -translate-x-1/2">
+      {/* 13rem grows with the text: capped so it stays inside the sheet at large text sizes. */}
+      <div className="absolute -top-11 left-1/2 z-10 w-[min(13rem,calc(100%-2rem))] -translate-x-1/2">
         <div
           className={lands ? "animate-stamp" : "-rotate-3"}
           // Inline, because .animate-stamp's shorthand outranks a delay utility.
