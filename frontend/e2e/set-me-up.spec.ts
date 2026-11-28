@@ -11,14 +11,25 @@ import { expect, test } from "./support/test";
 /** The spec's own campus (added by the E2E server), so only its students meet. */
 const CAMPUS = "e2e-setmeup.ac.in";
 
-const COMPLETE = {
-  interests: ["Music", "Books", "Food"],
-  bio: "Chai first, plans second. Always up for a long walk and a longer playlist.",
-};
+const BIO = "Chai first, plans second. Always up for a long walk and a longer playlist.";
+/**
+ * The interests a pair shares, one set per attempt: on a CI retry the first
+ * attempt's students are still on the campus, and a pair sharing a set none of
+ * them has can't be outranked by one of them.
+ */
+const INTERESTS = [
+  ["Music", "Books", "Food"],
+  ["Gaming", "Art", "Fashion"],
+];
 
 /** Three photos, a bio of 40+ characters and two prompts: what Set me up asks for. */
-async function completeStudent(browser: Parameters<typeof apiStudent>[0], name: string, identity: string) {
-  const page = await apiStudent(browser, CAMPUS, { name, identity, ...COMPLETE });
+async function completeStudent(
+  browser: Parameters<typeof apiStudent>[0],
+  name: string,
+  identity: string,
+  interests: string[],
+) {
+  const page = await apiStudent(browser, CAMPUS, { name, identity, interests, bio: BIO });
   await giveProfilePhotos(page, 3);
   return page;
 }
@@ -37,7 +48,8 @@ async function openSetMeUp(page: Page) {
 test("a student with too little on their profile is asked to finish it first", async ({ page }) => {
   await signUpByApi(page, campusEmail(CAMPUS));
   // Two photos and the default one-line bio: not enough to go on.
-  await createProfile(page, uniqueHandle(), { name: "Short Profile" });
+  const handle = uniqueHandle();
+  await createProfile(page, handle, { name: `Short ${handle.slice(3)}` });
   await openDiscover(page);
   await openSetMeUp(page);
   await expect(sheet(page).getByRole("heading", { name: "Finish your profile first" })).toBeVisible();
@@ -46,16 +58,22 @@ test("a student with too little on their profile is asked to finish it first", a
   await expect(sheet(page).getByRole("button", { name: "Edit profile" })).toBeVisible();
 });
 
-test("the pick is shown, liked for free, matched by a like back, and stored", async ({ browser }) => {
+test("the pick is shown, liked for free, matched by a like back, and stored", async ({ browser }, testInfo) => {
   test.setTimeout(240_000);
-  const alice = await completeStudent(browser, "Alice Rao", "woman");
-  const bob = await completeStudent(browser, "Bob Kapoor", "man");
+  // Names of this run's own, so a retry never finds the first attempt's pair.
+  const run = uniqueHandle().slice(3);
+  const ALICE = `Alice ${run}`;
+  const BOB = `Bob ${run}`;
+  const interests = INTERESTS[testInfo.retry % INTERESTS.length] ?? [];
+  const alice = await completeStudent(browser, ALICE, "woman", interests);
+  const bob = await completeStudent(browser, BOB, "man", interests);
 
   await openDiscover(alice);
   await openSetMeUp(alice);
-  // The reveal plays, then lands on the card of the one person who fits.
+  // The reveal plays, then lands on the card of the best fit: Bob shares all
+  // three of her interests, and nobody else on the campus shares as many.
   await expect(sheet(alice).getByText("Your pick.", { exact: true }).first()).toBeVisible({ timeout: 20_000 });
-  const card = sheet(alice).getByRole("heading", { name: /^Bob Kapoor, / });
+  const card = sheet(alice).getByRole("heading", { name: new RegExp(`^${BOB}, `) });
   await expect(card).toBeVisible({ timeout: 20_000 });
   await expect(sheet(alice).getByText("Free", { exact: true })).toBeVisible();
   await sheet(alice).getByRole("button", { name: "Like", exact: true }).click();
@@ -63,22 +81,23 @@ test("the pick is shown, liked for free, matched by a like back, and stored", as
 
   // Bob likes her back from Discover: a match.
   await openDiscover(bob);
-  await expect(bob.getByLabel(/^Alice Rao, /).first()).toBeVisible({ timeout: 20_000 });
+  await expect(bob.getByLabel(new RegExp(`^${ALICE}, `)).first()).toBeVisible({ timeout: 20_000 });
   await bob.getByRole("button", { name: "Like", exact: true }).click();
   await expect(bob.getByRole("heading", { name: "You matched." })).toBeVisible();
 
   // Both see the match.
   await alice.goto("/matches");
-  await expect(alice.getByRole("button", { name: /^Bob Kapoor, \d+\..*Open Duo$/ })).toBeVisible();
+  await expect(alice.getByRole("button", { name: new RegExp(`^${BOB}, \\d+\\..*Open Duo$`) })).toBeVisible();
   await bob.goto("/matches");
-  await expect(bob.getByRole("button", { name: /^Alice Rao, \d+\..*Open Duo$/ })).toBeVisible();
+  await expect(bob.getByRole("button", { name: new RegExp(`^${ALICE}, \\d+\\..*Open Duo$`) })).toBeVisible();
 
   // Asking again shows the same pick, not a new one.
   await openDiscover(alice);
   await openSetMeUp(alice);
-  await expect(sheet(alice).getByRole("heading", { name: /^Bob Kapoor, / })).toBeVisible({ timeout: 20_000 });
+  await expect(sheet(alice).getByRole("heading", { name: new RegExp(`^${BOB}, `) })).toBeVisible({ timeout: 20_000 });
   await expect(sheet(alice).getByText("You liked them")).toBeVisible();
-  await expect(sheet(alice).getByText("Your next pick is ready Monday.")).toBeVisible();
+  // Free picks weekly from Monday, India time: Monday, or tomorrow on a Sunday.
+  await expect(sheet(alice).getByText(/^Your next pick is ready (Monday|tomorrow)\.$/)).toBeVisible();
 
   await Promise.all([alice, bob].map((student) => student.context().close()));
 });
