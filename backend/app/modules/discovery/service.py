@@ -224,9 +224,12 @@ async def viewer_for(db: AsyncSession, user_id: uuid.UUID, college: College) -> 
 # --- who can be seen ---------------------------------------------------------------------------
 
 
-def _visible(viewer_id: uuid.UUID, college_id: uuid.UUID) -> list[ColumnElement[bool]]:
+def _reachable(viewer_id: uuid.UUID, college_id: uuid.UUID) -> list[ColumnElement[bool]]:
+    """The other person's half of ``_visible``: what they (or moderation)
+    decide, never the viewer. A finished, usable, verified account on the
+    campus with a photo to show, who hasn't blocked the viewer or gone Incognito
+    without liking them. Set me up voids a pick when this stops holding."""
     return [
-        Profile.user_id != viewer_id,
         Profile.onboarding_completed_at.is_not(None),
         account_usable(),
         User.human_verified_at.is_not(None),
@@ -236,8 +239,7 @@ def _visible(viewer_id: uuid.UUID, college_id: uuid.UUID) -> list[ColumnElement[
             ProfilePhoto.media_asset_id == MediaAsset.id,
             MediaAsset.status == MediaStatus.READY,
         ),
-        not_blocked_between(viewer_id, Profile.user_id),
-        ~exists().where(Report.reporter_id == viewer_id, Report.subject_user_id == Profile.user_id),
+        ~exists().where(Block.blocker_id == Profile.user_id, Block.blocked_id == viewer_id),
         # Incognito (decision D3): candidate is hidden unless they already liked the viewer
         ~exists().where(
             UserSettings.user_id == Profile.user_id,
@@ -247,6 +249,16 @@ def _visible(viewer_id: uuid.UUID, college_id: uuid.UUID) -> list[ColumnElement[
                 Like.to_user_id == viewer_id,
             ),
         ),
+    ]
+
+
+def _visible(viewer_id: uuid.UUID, college_id: uuid.UUID) -> list[ColumnElement[bool]]:
+    return [
+        Profile.user_id != viewer_id,
+        *_reachable(viewer_id, college_id),
+        # The viewer's own half: they haven't blocked or reported them.
+        ~exists().where(Block.blocker_id == viewer_id, Block.blocked_id == Profile.user_id),
+        ~exists().where(Report.reporter_id == viewer_id, Report.subject_user_id == Profile.user_id),
     ]
 
 

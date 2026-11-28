@@ -23,15 +23,18 @@ from sqlalchemy import func, select, update
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
-from app.db.enums import EntitlementSource, UserStatus
+from app.db.enums import EntitlementSource, MediaStatus, UserStatus
 from app.db.models import (
     Block,
     College,
+    CollegeMembership,
     Entitlement,
     Like,
+    MediaAsset,
     Notification,
     Plan,
     Profile,
+    ProfilePhoto,
     ProfilePrompt,
     QuotaPeriod,
     SetMeUpPick,
@@ -42,7 +45,9 @@ from app.modules.discovery import pick
 from app.modules.discovery.service import _sql_score, viewer_for
 from app.modules.likes import service as likes_service
 from tests.auth.conftest import AuthHarness
+from tests.db.factories import make_college
 from tests.discovery.conftest import (
+    OTHER_COLLEGE_DOMAIN,
     Student,
     act_as,
     feed_ids,
@@ -396,6 +401,52 @@ async def test_void_when_the_other_person_blocks(auth: AuthHarness, clock: Clock
     assert sorted(row.void_at is None for row in stored) == [False, False, False, False, True]
 
 
+async def test_void_when_the_other_person_drops_out_of_the_deck(
+    auth: AuthHarness, clock: Clock
+) -> None:
+    """Whatever takes them out of the deck voids the pick too: no photo left to
+    show, verification gone, no longer on the campus."""
+    await candidates(auth, 4)
+    student = await asker(auth)
+    college, _domain = await make_college(auth.db, OTHER_COLLEGE_DOMAIN, slug="elsewhere")
+    elsewhere = college.id
+
+    async def no_photo(other: uuid.UUID) -> None:
+        await auth.db.execute(
+            update(MediaAsset)
+            .where(
+                MediaAsset.id.in_(
+                    select(ProfilePhoto.media_asset_id).where(ProfilePhoto.user_id == other)
+                )
+            )
+            .values(status=MediaStatus.REJECTED)
+        )
+
+    async def unverified(other: uuid.UUID) -> None:
+        await auth.db.execute(update(User).where(User.id == other).values(human_verified_at=None))
+
+    async def left_campus(other: uuid.UUID) -> None:
+        await auth.db.execute(
+            update(CollegeMembership)
+            .where(CollegeMembership.user_id == other)
+            .values(college_id=elsewhere)
+        )
+
+    for spoil in (no_photo, unverified, left_campus):
+        other = await user_of(auth, picked_id(await made(auth)))
+        await spoil(other)
+        await auth.db.commit()
+        state = await get_pick(auth)
+        assert state["status"] == "ready", (spoil.__name__, state)
+        assert state["pick"] is None
+        (row,) = [r for r in await rows(auth, student) if r.picked_user_id == other]
+        assert row.void_at is not None
+    # Each void pick left the allowance unspent.
+    assert (await made(auth))["status"] == "used"
+    stored = await rows(auth, student)
+    assert sorted(row.void_at is None for row in stored) == [False, False, False, True]
+
+
 async def test_used_when_the_asker_acted_elsewhere(auth: AuthHarness, clock: Clock) -> None:
     await candidates(auth, 2)
     student = await asker(auth)
@@ -567,6 +618,40 @@ async def test_free_like_on_free_at_zero_swaps(auth: AuthHarness, clock: Clock) 
     assert stored.liked_at is not None
     state = await get_pick(auth)
     assert state["pick"]["liked"] is True
+
+
+async def test_liking_the_pick_from_the_deck_is_free_on_free(
+    auth: AuthHarness, clock: Clock
+) -> None:
+    """The pick usually sits near the top of Discover: liking them there (or
+    anywhere) is the same free like the sheet offered."""
+    await candidates(auth, 2)
+    student = await asker(auth)
+    picked = picked_id(await made(auth))
+    for _ in range(7):
+        await liked(auth, await likeable(auth))
+    assert (await quota(auth))["remaining"] == 0
+
+    result = await liked(auth, picked)  # source "deck"
+    assert result["outcome"] == "liked"
+    after = await quota(auth)
+    assert (after["used"], after["remaining"]) == (7, 0)
+    assert (await rows(auth, student))[0].liked_at is not None
+    state = await get_pick(auth)
+    assert state["pick"]["liked"] is True
+
+
+async def test_liking_the_pick_from_the_deck_marks_it_on_paid_plans(
+    auth: AuthHarness, clock: Clock
+) -> None:
+    await candidates(auth, 2)
+    student = await asker(auth)
+    await on_plan(auth, student, "crush_weekly", MONDAY - DAY, MONDAY + 3 * WEEK)
+    picked = picked_id(await made(auth))
+    before = (await quota(auth))["used"]
+    assert (await liked(auth, picked))["outcome"] == "liked"
+    assert (await quota(auth))["used"] == before + 1  # a swap, as from the sheet
+    assert (await rows(auth, student))[0].liked_at is not None
 
 
 async def test_pick_like_spends_a_swap_on_crush_and_crush_plus(

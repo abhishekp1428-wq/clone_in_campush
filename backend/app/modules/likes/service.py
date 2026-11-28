@@ -466,14 +466,18 @@ async def like(
 
     other_id = await visible_account(db, viewer.user_id, viewer.college.id, public_id)
     await _lock_pair(db, viewer.user_id, other_id)
-    chosen: SetMeUpPick | None = None
-    if source == "pick":
-        # pick imports this module, so it is imported here, not at the top.
-        from app.modules.discovery import pick
+    # Their current Set me up pick, wherever the like comes from: the pick
+    # usually sits near the top of the deck, and liking them there is the same
+    # like the sheet offered. Only a like sent as the pick must be the pick.
+    # pick imports this module, so it is imported here, not at the top.
+    from app.modules.discovery import pick
 
-        chosen = await pick.current_pick(db, viewer.user_id, now)
-        if chosen is None or chosen.picked_user_id != other_id:
-            raise conflict("not_your_pick", "That isn't the person Set me up chose for you.")
+    current = await pick.current_pick(db, viewer.user_id, viewer.college.id, now)
+    chosen: SetMeUpPick | None = (
+        current if current is not None and current.picked_user_id == other_id else None
+    )
+    if source == "pick" and chosen is None:
+        raise conflict("not_your_pick", "That isn't the person Set me up chose for you.")
     passed = await db.scalar(
         select(exists().where(Pass.from_user_id == viewer.user_id, Pass.to_user_id == other_id))
     )

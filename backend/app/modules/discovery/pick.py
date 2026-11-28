@@ -21,10 +21,12 @@ any phone, returns the same person with the same numbers. Two taps at once
 queue on a lock on the student's row, so they make one pick. When nobody fits,
 nothing is stored and nothing is spent.
 
-**A pick stops counting** (``void_at``) when the other person makes it invalid:
-they block the student, lose their account, or go Incognito without having
-liked the student. What the student does themselves (liking, passing,
-matching, blocking, reporting) leaves it spent.
+**A pick stops counting** (``void_at``) when the other person makes it invalid,
+which is whenever the deck could no longer show them for a reason that is
+theirs (``_reachable``): they block the student, lose their account, go
+Incognito without having liked the student, have no photo left, lose their
+verification or leave the campus. What the student does themselves (liking,
+passing, matching, blocking, reporting) leaves it spent.
 
 The person picked is never told, and nothing about picks reaches anyone else.
 """
@@ -35,7 +37,7 @@ import hashlib
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import ColumnElement, delete, exists, false, func, or_, select, update
+from sqlalchemy import ColumnElement, delete, exists, false, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -53,13 +55,13 @@ from app.db.models import (
     Report,
     SetMeUpPick,
     User,
-    UserSettings,
 )
 from app.modules.discovery.schemas import MissingItem, PickOut, PickStateOut
 from app.modules.discovery.service import (
     _GENDER,
     Viewer,
     _profiles,
+    _reachable,
     _show_me,
     _sql_score,
     _sql_tiebreak,
@@ -72,7 +74,6 @@ from app.modules.discovery.service import (
 from app.modules.discovery.shared_context import shared_signals
 from app.modules.likes import service as likes
 from app.modules.media.service import MediaUrls
-from app.modules.moderation.policy import account_usable
 from app.modules.profiles.rules import CAMPUS_TZ
 from app.modules.profiles.service import load_bundle
 
@@ -112,23 +113,28 @@ def period_of(plan: Plan, now: datetime) -> tuple[datetime, datetime]:
     return start.astimezone(UTC), end.astimezone(UTC)
 
 
-def _spoiled(user_id: uuid.UUID) -> ColumnElement[bool]:
-    """A pick the other person has made invalid: they blocked the student, their
-    account is no longer usable, or they went Incognito and hadn't liked them."""
-    picked = SetMeUpPick.picked_user_id
-    return or_(
-        exists().where(Block.blocker_id == picked, Block.blocked_id == user_id),
-        ~exists().where(User.id == picked, account_usable()),
-        exists().where(
-            UserSettings.user_id == picked,
-            UserSettings.incognito.is_(True),
-            ~exists().where(Like.from_user_id == picked, Like.to_user_id == user_id),
-        ),
+def _spoiled(user_id: uuid.UUID, college_id: uuid.UUID) -> ColumnElement[bool]:
+    """A pick the other person has made invalid: the deck could no longer show
+    them to the student, for a reason that is theirs (or moderation's) and not
+    the student's. They blocked the student, lost their account, went Incognito
+    without having liked them, have no photo left to show, lost their
+    verification, or left the campus."""
+    return ~exists(
+        _profiles(
+            (Profile.user_id,),
+            Profile.user_id == SetMeUpPick.picked_user_id,
+            *_reachable(user_id, college_id),
+        )
     )
 
 
 async def _live(
-    db: AsyncSession, user_id: uuid.UUID, start: datetime, end: datetime, now: datetime
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    college_id: uuid.UUID,
+    start: datetime,
+    end: datetime,
+    now: datetime,
 ) -> tuple[list[SetMeUpPick], bool]:
     """The period's picks that still count, newest first, after voiding the ones
     the other person spoiled; and whether any were voided."""
@@ -140,7 +146,7 @@ async def _live(
     )
     voided = await db.execute(
         update(SetMeUpPick)
-        .where(*in_period, _spoiled(user_id))
+        .where(*in_period, _spoiled(user_id, college_id))
         .values(void_at=now)
         .execution_options(synchronize_session=False)
         .returning(SetMeUpPick.id)
@@ -155,11 +161,13 @@ async def _live(
     return list(found.all()), changed
 
 
-async def current_pick(db: AsyncSession, user_id: uuid.UUID, now: datetime) -> SetMeUpPick | None:
+async def current_pick(
+    db: AsyncSession, user_id: uuid.UUID, college_id: uuid.UUID, now: datetime
+) -> SetMeUpPick | None:
     """The student's live pick in their current plan's current period, if any."""
     plan = await likes.effective_plan(db, user_id, now)
     start, end = period_of(plan, now)
-    live, _changed = await _live(db, user_id, start, end, now)
+    live, _changed = await _live(db, user_id, college_id, start, end, now)
     return live[0] if live else None
 
 
@@ -316,7 +324,7 @@ async def _state(
     was voided just now."""
     plan = await likes.effective_plan(db, viewer.user_id, now)
     start, end = period_of(plan, now)
-    live, changed = await _live(db, viewer.user_id, start, end, now)
+    live, changed = await _live(db, viewer.user_id, viewer.college.id, start, end, now)
     pick = await _pick_out(db, urls, viewer, plan, live[0]) if live else None
     if len(live) >= plan.pick_allowance:
         return PickStateOut(status="used", pick=pick, next_at=end), plan, end, changed
