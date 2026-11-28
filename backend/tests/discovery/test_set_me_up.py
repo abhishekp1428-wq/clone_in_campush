@@ -20,7 +20,6 @@ from typing import Any
 import httpx
 import pytest
 from sqlalchemy import func, select, update
-from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from app.db.enums import EntitlementSource, MediaStatus, UserStatus
@@ -542,7 +541,7 @@ async def test_deck_order_unchanged(auth: AuthHarness) -> None:
 
     def sql(**switch: bool) -> str:
         score, _shared = _sql_score(me, now, None, **switch)
-        return str(score.compile(dialect=postgresql.dialect()))
+        return str(score.compile(dialect=auth.db.get_bind().dialect))
 
     assert sql() == sql(boosts=True)
     assert sql(boosts=False) != sql()

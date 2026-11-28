@@ -61,7 +61,18 @@ async function openFromRow(page: Page, title: string, inPlay: ReturnType<Page["g
   await expect(inPlay).toBeVisible();
 }
 
+const welcomeClosed = new WeakSet<Page>();
+
 async function openSettings(page: Page, duoId: string) {
+  // The first Duo's welcome opens by itself 750 ms after the home loads, or once
+  // the settings sheet closes: on a slow machine it lands over the settings
+  // button, so close it whenever it shows.
+  if (!welcomeClosed.has(page)) {
+    welcomeClosed.add(page);
+    await page.addLocatorHandler(page.getByRole("heading", { name: "Welcome to your Duo." }), async () => {
+      await page.getByRole("button", { name: "Let's start" }).click();
+    });
+  }
   await page.goto(`/duo/${duoId}`);
   await page.getByRole("button", { name: "Duo settings" }).click();
   await expect(page.getByRole("switch", { name: "After dark" })).toBeVisible();
