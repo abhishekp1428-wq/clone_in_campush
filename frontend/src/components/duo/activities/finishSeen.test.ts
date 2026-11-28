@@ -52,6 +52,17 @@ beforeEach(() => window.localStorage.clear());
 afterEach(() => vi.restoreAllMocks());
 
 describe("hasFinish", () => {
+  // Every one of these screens ends on GameFinish (or the sealed summary): all five come back to it.
+  it.each([
+    "who_more_likely_after_dark",
+    "never_have_i_ever_after_dark",
+    "truth_or_dare",
+    "egg_race",
+    "swim_team",
+  ] as const)("is an After dark game, %s, played to its end", (kind) => {
+    expect(hasFinish({ ...sps(), kind } as unknown as Duo["runs"][number])).toBe(true);
+  });
+
   it("is a Wave 1 game played to its end", () => {
     expect(hasFinish(sps())).toBe(true);
     expect(hasFinish(sps({ winner: "draw" }))).toBe(true);

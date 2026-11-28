@@ -14,6 +14,7 @@ import type {
   DiscoveryProfile,
   Duo,
   DuoActivityRun,
+  EggRaceRun,
   NameFieldResult,
   NameGameRun,
   NameRound,
@@ -392,6 +393,21 @@ const ticTacToeDone = (): TicTacToeRun => ({
   winner: "me",
 });
 
+const eggRaceDone = (): EggRaceRun => ({
+  ...done,
+  id: runId("egg"),
+  kind: "egg_race",
+  cols: 2,
+  rows: 1,
+  walls: "00",
+  start: [0, 0],
+  egg: [1, 0],
+  mine: { moves: "R", timeMs: 38_100 },
+  theirs: { moves: "R", timeMs: 41_300 },
+  partnerFinished: true,
+  winner: "me",
+});
+
 const cover = () => screen.queryByRole("button", { name: "Start" });
 
 // These open the real game screens, each its own lazily loaded module: on a busy machine the first
@@ -439,6 +455,15 @@ describe("opening a game whose finish you didn't see (Ruling 31)", { timeout: 15
     expect(await screen.findByText("You won", {}, REAL_SCREEN)).toBeInTheDocument();
     expect(cover()).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Start" })).not.toBeInTheDocument();
+  });
+
+  // After dark too: whoever found the egg first and left comes back to both times and both paths.
+  it("opens an unseen finished Egg Race run on its finish, not the cover", async () => {
+    open("egg_race", fresh({ runs: [eggRaceDone()], afterDark: { mine: true, theirs: true } }));
+    expect(await screen.findByRole("heading", { level: 1, name: "You found it first." }, REAL_SCREEN)).toBeInTheDocument();
+    expect(screen.getByText("41.3 s")).toBeInTheDocument();
+    expect(cover()).not.toBeInTheDocument();
+    expect(app.startActivity).not.toHaveBeenCalled();
   });
 
   // The sealed games' finish is their own summary, not GameFinish: it records itself.

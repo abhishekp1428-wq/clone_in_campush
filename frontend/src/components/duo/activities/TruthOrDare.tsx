@@ -81,6 +81,8 @@ export function TruthOrDare({ duo, partner, presence, onClose, onTalk, unseen }:
 
   const state = todState(run);
   if (state.phase === "finished") {
+    // Turn 6 is always the other person's: their reply ends the game, and this is where it's read.
+    const final = last?.by === "them" && last.outcome !== null ? last : undefined;
     return shell(
       <div className="flex flex-1 flex-col">
         {announce}
@@ -93,7 +95,13 @@ export function TruthOrDare({ duo, partner, presence, onClose, onTalk, unseen }:
           onAgain={restart}
           onTalk={() => talk(null)}
           onDone={onClose}
-        />
+        >
+          {final && (
+            <div className="mx-5">
+              <TheirTurn turn={final} name={partner.name} />
+            </div>
+          )}
+        </GameFinish>
       </div>,
     );
   }
