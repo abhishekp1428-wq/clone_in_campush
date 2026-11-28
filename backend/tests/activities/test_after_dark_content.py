@@ -16,7 +16,13 @@ from typing import Any
 
 import pytest
 
-from app.modules.activities.content import PRIVATE, PRIVATE_PACKAGE, load_private
+from app.modules.activities.content import (
+    PRIVATE,
+    PRIVATE_PACKAGE,
+    TRUTH_OR_DARE_DEAL,
+    load_private,
+)
+from app.modules.activities.rules import truth
 
 ROOT = Path(__file__).resolve().parents[3]
 FRONTEND = ROOT / "frontend"
@@ -148,7 +154,20 @@ def _too_long(raw: dict[str, Any]) -> str:
     return "x" * 141
 
 
+def _short_deck(key: str) -> Callable[[dict[str, Any]], str]:
+    """Five of one kind: Truth or Dare's six turns may all pick it, so a sixth is needed."""
+
+    def cut(raw: dict[str, Any]) -> str:
+        rows = raw["truthOrDare"][key]
+        del rows[5:]
+        return str(rows[0]["prompt"])
+
+    return cut
+
+
 BAD: dict[str, Callable[[dict[str, Any]], str]] = {
+    "fewer than six truths": _short_deck("truths"),
+    "fewer than six dares": _short_deck("dares"),
     "no likely pack": lambda raw: _drop(raw, "whoMoreLikelyAfterDark"),
     "no truth or dare deck": lambda raw: _drop(raw, "truthOrDare"),
     "duplicate likely id": lambda raw: _duplicate(raw, "whoMoreLikelyAfterDark", "questions"),
@@ -171,3 +190,7 @@ def test_a_malformed_after_dark_file_is_refused(tmp_path: Path, case: str) -> No
 
 
 PACKS_KEYS = {"whoMoreLikelyAfterDark", "truthOrDare"}
+
+
+def test_the_loader_knows_how_many_cards_truth_or_dare_deals() -> None:
+    assert TRUTH_OR_DARE_DEAL == truth.TURNS

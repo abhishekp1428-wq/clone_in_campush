@@ -13,7 +13,7 @@ from app.db.models import OutboxEvent
 from app.modules.duos import after_dark
 from app.modules.duos import service as duo_service
 from tests.auth.conftest import AuthHarness
-from tests.duos.conftest import as_member, get_duo, matched_pair
+from tests.duos.conftest import as_member, get_duo, like, matched_pair
 from tests.realtime.conftest import deliver, ready, subscribed
 
 
@@ -30,6 +30,34 @@ async def test_a_new_duo_has_after_dark_off_for_both(auth: AuthHarness) -> None:
         as_member(auth, member)
         snapshot = (await get_duo(auth, pair.duo_id)).json()
         assert snapshot["afterDark"] == {"mine": False, "theirs": False}
+
+
+async def test_a_duo_made_again_after_an_unblock_starts_with_after_dark_off(
+    auth: AuthHarness,
+) -> None:
+    """Consent given now, not carried over a block: both switches are off again, and the
+    old After dark runs stay hidden until both switch it on in the new Duo."""
+    pair = await matched_pair(auth)
+    for member in (pair.a, pair.b):
+        as_member(auth, member)
+        await switch(auth, pair.duo_id, True)
+    run = await auth.client.post(
+        f"/v1/duos/{pair.duo_id}/activity-runs", json={"kind": "truth_or_dare"}
+    )
+    assert run.status_code == 201, run.text
+    as_member(auth, pair.a)
+    await auth.client.post("/v1/blocks", json={"profileId": pair.b.student.public_id})
+    await auth.client.delete(f"/v1/blocks/{pair.b.student.public_id}")
+    assert (await like(auth, pair.b.student))["matchId"] == pair.duo_id
+    for member in (pair.a, pair.b):
+        as_member(auth, member)
+        assert (await get_duo(auth, pair.duo_id)).json()["afterDark"] == {
+            "mine": False,
+            "theirs": False,
+        }
+        runs = (await auth.client.get(f"/v1/duos/{pair.duo_id}/activity-runs")).json()
+        assert [item["kind"] for item in runs["items"]] == []
+    assert await after_dark.both_on(auth.db, uuid.UUID(pair.duo_id)) is False
 
 
 async def test_switching_on_shows_mine_to_me_and_theirs_to_them(auth: AuthHarness) -> None:
@@ -127,7 +155,21 @@ async def test_the_switch_is_rate_limited(
 ) -> None:
     pair = await matched_pair(auth)
     as_member(auth, pair.a)
-    monkeypatch.setattr(duo_service, "SETTINGS_LIMIT", Limit("duo-settings", 1, 60))
+    monkeypatch.setattr(duo_service, "AFTER_DARK_LIMIT", Limit("duo-after-dark", 1, 60))
     await switch(auth, pair.duo_id, True)
     limited = await auth.client.put(f"/v1/duos/{pair.duo_id}/after-dark", json={"on": False})
     assert limited.status_code == 429
+
+
+async def test_flipping_the_switch_is_held_to_ten_a_minute(auth: AuthHarness) -> None:
+    """Each change tells the other phone: flipping it every second would flood them."""
+    pair = await matched_pair(auth)
+    as_member(auth, pair.a)
+    for flip in range(10):
+        await switch(auth, pair.duo_id, flip % 2 == 0)
+    limited = await auth.client.put(f"/v1/duos/{pair.duo_id}/after-dark", json={"on": True})
+    assert limited.status_code == 429
+    assert limited.json()["code"] == "rate_limited"
+    # Mute is its own setting, with its own allowance.
+    muted = await auth.client.patch(f"/v1/duos/{pair.duo_id}/member-settings", json={"muted": True})
+    assert muted.status_code == 200
