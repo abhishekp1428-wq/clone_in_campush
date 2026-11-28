@@ -120,6 +120,33 @@ describe("a game's cover", () => {
     expect(onPlay).toHaveBeenCalledOnce();
   });
 
+  it("never promises turn by turn for a live-only game: you both need to be here, so Invite comes first", () => {
+    for (const presence of [
+      presenceOf("offline"),
+      presenceOf("away"),
+      { state: "in_activity", room: "movie", activity: null } satisfies DuoPresence,
+    ]) {
+      const view = render(
+        <GameCover
+          kind="swim_team"
+          duo={fresh({ afterDark: { mine: true, theirs: true } })}
+          partner={partner}
+          presence={presence}
+          now={NOW}
+          onPlay={vi.fn()}
+          onInvite={vi.fn()}
+          onClose={vi.fn()}
+        />,
+      );
+      expect(screen.getByText("You both need to be here. Invite them over.")).toBeInTheDocument();
+      expect(screen.queryByText(/play (theirs|their turn)/)).not.toBeInTheDocument();
+      const buttons = within(view.container).getAllByRole("button").map((b) => b.textContent);
+      expect(buttons.indexOf("Invite Kavya")).toBeGreaterThan(-1);
+      expect(buttons.indexOf("Invite Kavya")).toBeLessThan(buttons.indexOf("Start"));
+      view.unmount();
+    }
+  });
+
   it("plays with Kavya when she's here", () => {
     const { onPlay } = cover("book_cricket", presenceOf("online"));
     expect(screen.getByText("Kavya's here now.")).toBeInTheDocument();

@@ -50,9 +50,13 @@ interface Seat {
   together: boolean;
 }
 
+/** A live-only game (Swim Team) can't be started now and played later: this is said instead. */
+const LIVE_ONLY = "You both need to be here. Invite them over.";
+
 /** Whether they can play this with you now, in the cover's words. */
 function seatOf(presence: DuoPresence, name: string, kind: ActivityKind): Seat {
   if (presence.reconnecting) return { lead: "Reconnecting…", rest: "", here: false, together: false };
+  const liveOnly = ACTIVITIES[kind].plays === "live";
   switch (presence.state) {
     case "in_activity":
       if (presence.activity === kind) {
@@ -66,7 +70,7 @@ function seatOf(presence: DuoPresence, name: string, kind: ActivityKind): Seat {
       if (presence.room && presence.room !== "games") {
         return {
           lead: `${herePresence(presence, name).line}.`,
-          rest: "Invite them over, or start and they'll play theirs later.",
+          rest: liveOnly ? LIVE_ONLY : "Invite them over, or start and they'll play theirs later.",
           here: true,
           together: false,
         };
@@ -77,14 +81,14 @@ function seatOf(presence: DuoPresence, name: string, kind: ActivityKind): Seat {
     case "away":
       return {
         lead: `${name} stepped away.`,
-        rest: "Start, and they'll play their turn when they're back.",
+        rest: liveOnly ? LIVE_ONLY : "Start, and they'll play their turn when they're back.",
         here: false,
         together: false,
       };
     case "offline":
       return {
         lead: `${name} isn't here right now.`,
-        rest: "Start, and they'll play theirs whenever they're next here.",
+        rest: liveOnly ? LIVE_ONLY : "Start, and they'll play theirs whenever they're next here.",
         here: false,
         together: false,
       };
@@ -257,6 +261,37 @@ export function GameCover({
   const invited = invitedToGame(duo, kind, now);
   const played = duo.games[kind]?.played ?? 0;
   const last = lastResultLine(kind, duo.games[kind]?.last ?? null, partner.name);
+  // A live-only game needs them here: the invitation leads, and Start follows it.
+  const inviteFirst = info.plays === "live";
+  const startButton = (
+    <button
+      key="start"
+      type="button"
+      onClick={onPlay}
+      className={cn(
+        PILL,
+        "min-w-[8rem] flex-auto",
+        inviteFirst ? "text-foreground ring-[1.5px] ring-inset ring-border" : "bg-primary text-ink",
+      )}
+    >
+      Start
+    </button>
+  );
+  const inviteButton = (
+    <button
+      key="invite"
+      type="button"
+      onClick={onInvite}
+      disabled={invited}
+      className={cn(
+        PILL,
+        "min-w-[8rem] flex-auto disabled:opacity-45",
+        inviteFirst ? "bg-primary text-ink" : "text-foreground ring-[1.5px] ring-inset ring-border",
+      )}
+    >
+      <span className="truncate">{invited ? "Invited" : `Invite ${partner.name}`}</span>
+    </button>
+  );
 
   return (
     <div className="mx-auto flex min-h-app w-full max-w-md flex-col">
@@ -341,22 +376,9 @@ export function GameCover({
             <span className="truncate">Play with {partner.name}</span>
           </button>
         ) : (
-          // Side by side while both fit; a long name puts Invite on its own line.
+          // Side by side while both fit; a long name puts the second on its own line.
           <div className="flex flex-wrap gap-2.5">
-            <button type="button" onClick={onPlay} className={cn(PILL, "min-w-[8rem] flex-auto bg-primary text-ink")}>
-              Start
-            </button>
-            <button
-              type="button"
-              onClick={onInvite}
-              disabled={invited}
-              className={cn(
-                PILL,
-                "min-w-[8rem] flex-auto text-foreground ring-[1.5px] ring-inset ring-border disabled:opacity-45",
-              )}
-            >
-              <span className="truncate">{invited ? "Invited" : `Invite ${partner.name}`}</span>
-            </button>
+            {inviteFirst ? [inviteButton, startButton] : [startButton, inviteButton]}
           </div>
         )}
       </div>
