@@ -8,7 +8,7 @@ interface DeckEmptyStateProps {
   onAdjustFilters: () => void;
   onClearFilters: () => void;
   onComeBackLater: () => void;
-  /** Opens Set me up: when the deck has run out, one person picked for them. */
+  /** Opens Set me up, offered when filters hide everyone (the pick ignores filters). */
   onSetMeUp: () => void;
 }
 
@@ -68,27 +68,27 @@ export function DeckEmptyState({
             >
               Clear filters
             </button>
-          </>
-        ) : (
-          // Everyone's been seen (or nobody's here yet): filters aren't why, so
-          // they aren't offered. Set me up leads (the server says plainly when
-          // nobody new fits); otherwise the way on is the people already here.
-          <>
+            {/* Set me up ignores filters, so it can find someone the filters
+                hide: an alternative to loosening them, never the lead. */}
             <button
               type="button"
               onClick={onSetMeUp}
-              className="min-h-11 rounded-full bg-primary px-5 text-sm font-semibold text-ink tap"
+              className="min-h-11 rounded-full px-5 text-sm font-semibold text-foreground/75 transition hover:bg-muted tap"
             >
               Set me up
             </button>
-            <button
-              type="button"
-              onClick={onComeBackLater}
-              className="min-h-11 rounded-full px-5 text-sm font-semibold text-foreground/75 ring-1 ring-border transition hover:bg-muted tap"
-            >
-              Come back later
-            </button>
           </>
+        ) : (
+          // Everyone's been seen (or nobody's here yet): filters aren't why, so
+          // they aren't offered, and Set me up picks from these same people, so
+          // it could only say nobody new fits. The way on is the people here.
+          <button
+            type="button"
+            onClick={onComeBackLater}
+            className="min-h-11 rounded-full bg-foreground px-5 text-sm font-semibold text-background tap"
+          >
+            Come back later
+          </button>
         )}
       </div>
     </motion.div>
