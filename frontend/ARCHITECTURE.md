@@ -345,6 +345,16 @@ categories.
   back and never decides whether a like is allowed. At zero, Like explains when
   likes refill, and browsing continues. Passing, viewing and Duos never spend a
   like. Plans are bought through Razorpay (`paymentService`).
+- **Set me up** is one pick a period, chosen on the server
+  (`backend/app/modules/discovery/pick.py`, behind `GET` and `POST
+  /v1/discovery/pick`; the app reads it with `discoveryService.pickState` and
+  makes it with `discoveryService.makePick`). The state comes back as ready,
+  used (a pick is there), incomplete (with what is missing) or none. A pick is stored for
+  its period, so a retry or a second opening returns the same person. The
+  `SetMeUp` sheet (`components/discovery/SetMeUp.tsx`, opened from Discover's
+  header) plays the reveal and shows the card; Like goes through
+  `likesService.like` with `source: "pick"`, which makes it free on Free and a
+  swap on paid plans.
 - Each card has a fixed layout (`cardVariantFor` in `lib/discovery.ts`: photo-,
   prompt-, shared-context- or gallery-led).
 - The card stack fills the height between the header and the action bar;
