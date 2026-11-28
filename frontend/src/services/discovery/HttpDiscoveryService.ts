@@ -99,12 +99,17 @@ function toPick(dto: unknown): SetMeUpPick {
   const { counts, cost, liked } = dto;
   if (!Array.isArray(counts) || counts.length !== 3) return badPick();
   if (!isOneOf(cost, PICK_COSTS) || typeof liked !== "boolean") return badPick();
-  return {
-    card: toCard(dto.card as CardDto),
-    counts: [toCount(counts[0]), toCount(counts[1]), toCount(counts[2])],
-    cost,
-    liked,
-  };
+  if (!isRecord(dto.card.profile) || !Array.isArray(dto.card.signals)) return badPick();
+  // Everything else is checked before the card is built: toCard writes the
+  // profile into the cache, and a bad body must leave no trace there.
+  const parsed: SetMeUpPick["counts"] = [toCount(counts[0]), toCount(counts[1]), toCount(counts[2])];
+  let card: DiscoveryCard;
+  try {
+    card = toCard(dto.card as CardDto);
+  } catch {
+    return badPick();
+  }
+  return { card, counts: parsed, cost, liked };
 }
 
 /** The pick state; a body that isn't one is an error, never a guess. */

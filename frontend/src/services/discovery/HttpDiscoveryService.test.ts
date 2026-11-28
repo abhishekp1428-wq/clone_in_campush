@@ -185,6 +185,20 @@ describe("HttpDiscoveryService", () => {
       expect(headers["Idempotency-Key"]).toBe("key-12345678");
     });
 
+    it("leaves the profile cache alone when the pick is malformed", async () => {
+      const other = "9a1d6f5e-4c3a-4b8e-9a1d-2e3f4a5b6c7e";
+      stubApi({
+        "GET /v1/discovery/pick": () =>
+          jsonResponse(200, {
+            status: "ready",
+            pick: pick({ counts: [1, 2], card: { profile: publicProfile(other), signals: [] } }),
+            nextAt: NEXT,
+          }),
+      });
+      await expect(new HttpDiscoveryService().pickState()).rejects.toMatchObject({ code: "bad_response" });
+      expect(profileCache.get(other)).toBeUndefined();
+    });
+
     it.each([
       ["an unknown status", { status: "maybe", pick: null, nextAt: NEXT }],
       ["ready without a pick", { status: "ready", pick: null, nextAt: NEXT }],
@@ -194,6 +208,9 @@ describe("HttpDiscoveryService", () => {
       ["an unknown cost", { status: "ready", pick: pick({ cost: "gold" }), nextAt: NEXT }],
       ["liked as text", { status: "ready", pick: pick({ liked: "yes" }), nextAt: NEXT }],
       ["an unknown missing item", { status: "incomplete", pick: null, nextAt: NEXT, missing: ["face"] }],
+      ["an empty card", { status: "ready", pick: pick({ card: {} }), nextAt: NEXT }],
+      ["a card without signals", { status: "ready", pick: pick({ card: { profile: publicProfile() } }), nextAt: NEXT }],
+      ["a card with a broken profile", { status: "ready", pick: pick({ card: { profile: {}, signals: [] } }), nextAt: NEXT }],
       ["not an object", "ready"],
     ])("rejects %s instead of defaulting", async (_name, body) => {
       stubApi({ "GET /v1/discovery/pick": () => jsonResponse(200, body) });
