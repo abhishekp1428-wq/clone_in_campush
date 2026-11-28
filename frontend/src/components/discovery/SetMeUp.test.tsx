@@ -32,6 +32,9 @@ vi.mock("@/services", async (importOriginal) => {
   };
 });
 
+const toasts = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("@/components/ui/use-toast", () => ({ useToast: () => ({ toast: toasts.toast }) }));
+
 const app = vi.hoisted(() => ({
   likeProfile: vi.fn<(...args: unknown[]) => Promise<"liked" | "matched" | "noLikes">>(),
   refreshQuota: vi.fn(),
@@ -136,6 +139,7 @@ beforeEach(() => {
   server.pickState.mockReset();
   server.makePick.mockReset();
   app.likeProfile.mockReset();
+  toasts.toast.mockReset();
 });
 
 afterEach(() => {
@@ -286,6 +290,43 @@ describe("the pick's buttons", () => {
     expect(screen.getByText("Out of swaps")).toBeInTheDocument();
   });
 
+  it("re-reads the state when the pick changed while the sheet was open, and says so plainly", async () => {
+    // Picked late in the period, liked after it rolled over: no longer the pick.
+    app.likeProfile.mockRejectedValue(
+      new ApiError({
+        kind: "http",
+        status: 409,
+        code: "not_your_pick",
+        title: "That isn't the person Set me up chose for you.",
+      }),
+    );
+    const asha: DiscoveryCard = { ...discoveryCard("0192f5c0-0000-7000-8000-00000000a5a1", "Asha"), signals: signals() };
+    const { onLiked } = await revealed();
+    server.pickState.mockResolvedValue(state({ status: "used", pick: pick({ card: asha }) }));
+    fireEvent.click(screen.getByRole("button", { name: "Like" }));
+    await settle();
+    expect(server.pickState).toHaveBeenCalledTimes(2);
+    expect(screen.getByText("Your pick changed while this was open.")).toBeInTheDocument();
+    expect(screen.getByText("Asha,")).toBeInTheDocument();
+    expect(screen.queryByText("Kabir,")).not.toBeInTheDocument();
+    expect(toasts.toast).not.toHaveBeenCalled();
+    expect(onLiked).not.toHaveBeenCalled();
+    // The new pick can be liked as usual.
+    expect(screen.getByRole("button", { name: "Like" })).toBeEnabled();
+  });
+
+  it("still words any other failed like as a toast", async () => {
+    app.likeProfile.mockRejectedValue(
+      new ApiError({ kind: "network", status: 0, code: "network_error", title: "offline" }),
+    );
+    await revealed();
+    fireEvent.click(screen.getByRole("button", { name: "Like" }));
+    await settle();
+    expect(toasts.toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Couldn't send that like" }));
+    expect(server.pickState).toHaveBeenCalledOnce();
+    expect(screen.queryByText("Your pick changed while this was open.")).not.toBeInTheDocument();
+  });
+
   it('shows "You liked them" instead of the buttons when they already did', async () => {
     await revealed(pick({ liked: true }));
     expect(screen.getByText("You liked them")).toBeInTheDocument();
@@ -360,8 +401,20 @@ describe("closing and opening again", () => {
 });
 
 describe("a pick already made this period", () => {
+  // The day comes from the server's nextAt, in India time, never from the plan's name.
+  const SATURDAY = Date.parse("2026-11-28T10:00:00Z"); // 15:30 in India
+  const SUNDAY_NIGHT = Date.parse("2026-11-29T17:00:00Z"); // 22:30 in India
+  const SUNDAY_MIDNIGHT = Date.parse("2026-11-28T18:30:00Z"); // 00:00 Sunday in India
+  const MONDAY_MIDNIGHT = Date.parse("2026-11-29T18:30:00Z"); // 00:00 Monday in India
+
+  function at(now: number) {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(now);
+  }
+
   it("shows the stored pick without the reveal, and when the next one comes (Free)", async () => {
-    server.pickState.mockResolvedValue(state({ status: "used", pick: pick() }));
+    at(SATURDAY);
+    server.pickState.mockResolvedValue(state({ status: "used", pick: pick(), nextAt: MONDAY_MIDNIGHT }));
     await open();
     expect(server.makePick).not.toHaveBeenCalled();
     expect(screen.getByText("Kabir,")).toBeInTheDocument();
@@ -371,20 +424,39 @@ describe("a pick already made this period", () => {
     expect(screen.getByText("Plans page")).toBeInTheDocument();
   });
 
+  it("on a Sunday night, Free's next pick is tomorrow", async () => {
+    at(SUNDAY_NIGHT);
+    server.pickState.mockResolvedValue(state({ status: "used", pick: pick(), nextAt: MONDAY_MIDNIGHT }));
+    await open();
+    expect(screen.getByText("Your next pick is ready tomorrow.")).toBeInTheDocument();
+    expect(screen.getByText("Crush+ sets you up every day.")).toBeInTheDocument();
+  });
+
   it("on Crush+, the next one is tomorrow, with nothing to upgrade to", async () => {
+    at(SATURDAY);
     app.plan = "crush_plus_monthly";
-    server.pickState.mockResolvedValue(state({ status: "used", pick: pick() }));
+    server.pickState.mockResolvedValue(state({ status: "used", pick: pick(), nextAt: SUNDAY_MIDNIGHT }));
     await open();
     expect(screen.getByText("Your next pick is ready tomorrow.")).toBeInTheDocument();
     expect(screen.queryByText("Crush+ sets you up every day.")).not.toBeInTheDocument();
   });
 
   it("on Crush, Monday and the Crush+ line", async () => {
+    at(SATURDAY);
     app.plan = "crush_weekly";
-    server.pickState.mockResolvedValue(state({ status: "used", pick: null }));
+    server.pickState.mockResolvedValue(state({ status: "used", pick: null, nextAt: MONDAY_MIDNIGHT }));
     await open();
     expect(screen.getByText("Your next pick is ready Monday.")).toBeInTheDocument();
     expect(screen.getByText("Crush+ sets you up every day.")).toBeInTheDocument();
+  });
+
+  it("says when the next one comes even before the plan is known, without the Crush+ line", async () => {
+    at(SATURDAY);
+    app.plan = null;
+    server.pickState.mockResolvedValue(state({ status: "used", pick: pick(), nextAt: MONDAY_MIDNIGHT }));
+    await open();
+    expect(screen.getByText("Your next pick is ready Monday.")).toBeInTheDocument();
+    expect(screen.queryByText("Crush+ sets you up every day.")).not.toBeInTheDocument();
   });
 });
 

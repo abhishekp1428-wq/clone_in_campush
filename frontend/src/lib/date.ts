@@ -70,6 +70,27 @@ export function formatTimeAgo(time: number, now: number = Date.now()): string {
   return formatShortDate(time);
 }
 
+/** India Standard Time: UTC+5:30 all year (India has no daylight saving). */
+const CAMPUS_OFFSET_MS = 5.5 * MS_PER_HOUR;
+const campusDayNumber = (time: number) =>
+  Math.floor((time + CAMPUS_OFFSET_MS) / (24 * MS_PER_HOUR));
+let campusWeekday: Intl.DateTimeFormat | undefined;
+
+/**
+ * The day `time` falls on, by the calendar in India (the campus's time, as the
+ * server keeps it): "today", "tomorrow", or the weekday, e.g. "Monday".
+ */
+export function campusDay(time: number, now: number = Date.now()): string {
+  const days = campusDayNumber(time) - campusDayNumber(now);
+  if (days <= 0) return "today";
+  if (days === 1) return "tomorrow";
+  campusWeekday ??= new Intl.DateTimeFormat("en-IN", {
+    weekday: "long",
+    timeZone: "Asia/Kolkata",
+  });
+  return campusWeekday.format(time);
+}
+
 /** List timestamp: a clock time today, "Yesterday", a weekday this week, else a date. */
 export function formatListTime(time: number, now: number = Date.now()): string {
   const days = Math.round((startOfDay(now) - startOfDay(time)) / (24 * MS_PER_HOUR));

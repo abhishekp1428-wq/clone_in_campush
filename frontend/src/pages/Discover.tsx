@@ -363,6 +363,10 @@ export default function Discover() {
         onLiked={(card, outcome) => {
           // Liked through the pick: they don't come up in the deck to be liked again.
           deck.remove(card.profile.id);
+          // A like is a decision, as in the deck: the server forgets the last
+          // pass, so Undo stops offering it.
+          setLastPassId(null);
+          setPassKey(null);
           if (outcome === "matched") {
             setSetMeUpOpen(false);
             setMatch(card);

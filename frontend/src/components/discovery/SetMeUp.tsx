@@ -10,12 +10,13 @@ import { InlineError, PageError } from "@/components/ui/Feedback";
 import { Stub } from "@/components/ui/Stub";
 import { useToast } from "@/components/ui/use-toast";
 import { STAGE_LABEL, usePlanPurchase } from "@/hooks/usePlanPurchase";
+import { campusDay } from "@/lib/date";
 import { cardVariantFor } from "@/lib/discovery";
 import { SPRING } from "@/lib/motion";
 import { whySummary } from "@/lib/sharedContext";
 import { cn } from "@/lib/utils";
 import { discoveryService, type DiscoveryCard } from "@/services";
-import { describeError } from "@/services/api";
+import { describeError, isApiError } from "@/services/api";
 import { useApp } from "@/state/useApp";
 import type { PickMissing, PickState, PlanId, SetMeUpPick } from "@/types";
 import { ProfileCardFace } from "./ProfileCardFace";
@@ -38,6 +39,9 @@ const CHECKLIST: Record<PickMissing, string> = {
 };
 
 const NOBODY = "Nobody new fits right now. Your pick is still yours: try again when more of campus joins.";
+const CHANGED = "Your pick changed while this was open.";
+/** The one plan that sets you up every day (the server's pick period decides; this only words the upsell). */
+const DAILY_PLAN: PlanId = "crush_plus_monthly";
 
 type Phase =
   | { step: "reading" }
@@ -70,6 +74,8 @@ export function SetMeUp({ open, onClose, onLiked }: SetMeUpProps) {
   const [likeState, setLikeState] = useState<"idle" | "liking" | "liked">("idle");
   /** The server refused the like for want of swaps. */
   const [refused, setRefused] = useState(false);
+  /** The like was refused because the pick changed (the period rolled over) while the sheet was open. */
+  const [changed, setChanged] = useState(false);
   /** One key per opening: a retried pick is the same pick. */
   const key = useRef("");
   /**
@@ -91,6 +97,7 @@ export function SetMeUp({ open, onClose, onLiked }: SetMeUpProps) {
       setStage(1);
       setLikeState("idle");
       setRefused(false);
+      setChanged(false);
     }
   }
 
@@ -183,7 +190,19 @@ export function SetMeUp({ open, onClose, onLiked }: SetMeUpProps) {
         onLiked(card, outcome);
       },
       (error: unknown) => {
-        if (opening.current === mine) setLikeState("idle");
+        const here = opening.current === mine;
+        if (here) setLikeState("idle");
+        if (isApiError(error) && error.code === "not_your_pick") {
+          // The period rolled over (or the plan changed) while the sheet was
+          // open: this isn't their pick any more. Read the state again, as a
+          // new opening would, with a new key for any pick it makes.
+          if (here) {
+            setChanged(true);
+            key.current = crypto.randomUUID();
+            read();
+          } else toast({ title: "Couldn't send that like", description: CHANGED });
+          return;
+        }
         toast({ title: "Couldn't send that like", description: describeError(error) });
       },
     );
@@ -269,11 +288,14 @@ export function SetMeUp({ open, onClose, onLiked }: SetMeUpProps) {
         </p>
       ) : (
         <>
+          {changed && <p className="mb-4 text-center text-sm text-muted-foreground">{CHANGED}</p>}
           {fresh && pick && (
             <Reveal counts={pick.counts} shown={playing ? Math.min(stage, LINE_COUNT) : LINE_COUNT} typed={playing} />
           )}
           {pick && landed && <PickCard pick={pick} lands={playing} />}
-          {!fresh && <NextPick plan={plan ?? likeQuota?.planId ?? null} onLeave={onClose} />}
+          {!fresh && shown && (
+            <NextPick nextAt={shown.nextAt} plan={plan ?? likeQuota?.planId ?? null} onLeave={onClose} />
+          )}
           {pick && landed && outOfSwaps && !liked && <SwapOffer onBought={() => setRefused(false)} />}
         </>
       )}
@@ -414,18 +436,26 @@ function PickCard({ pick, lands }: { pick: SetMeUpPick; lands: boolean }) {
   );
 }
 
-/** When the next pick comes; never a countdown. Free and Crush hear about Crush+ once. */
-function NextPick({ plan, onLeave }: { plan: PlanId | null; onLeave: () => void }) {
-  if (plan === null) return null;
-  const daily = plan === "crush_plus_monthly";
+/**
+ * When the next pick comes, from the server's `nextAt` in India time; never a
+ * countdown. A plan known not to be daily hears about Crush+ once.
+ */
+function NextPick({
+  nextAt,
+  plan,
+  onLeave,
+}: {
+  nextAt: number;
+  plan: PlanId | null;
+  onLeave: () => void;
+}) {
+  const upsell = plan !== null && plan !== DAILY_PLAN;
   return (
     <div className="mt-5 text-center">
-      <p className="text-sm text-muted-foreground">
-        {daily ? "Your next pick is ready tomorrow." : "Your next pick is ready Monday."}
-      </p>
-      {!daily && (
+      <p className="text-sm text-muted-foreground">Your next pick is ready {campusDay(nextAt)}.</p>
+      {upsell && (
         <Link
-          to={`${ROUTES.plan}?plan=crush_plus_monthly`}
+          to={`${ROUTES.plan}?plan=${DAILY_PLAN}`}
           onClick={onLeave}
           className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-ink underline underline-offset-4"
         >

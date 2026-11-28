@@ -352,9 +352,14 @@ categories.
   used (a pick is there), incomplete (with what is missing) or none. A pick is stored for
   its period, so a retry or a second opening returns the same person. The
   `SetMeUp` sheet (`components/discovery/SetMeUp.tsx`, opened from Discover's
-  header) plays the reveal and shows the card; Like goes through
-  `likesService.like` with `source: "pick"`, which makes it free on Free and a
-  swap on paid plans.
+  header, or from the empty state when filters hide everyone, since the pick
+  ignores filters) plays the reveal and shows the card; Like goes through
+  `likesService.like` with `source: "pick"`. The server treats any like of the
+  current pick, from the sheet or the deck, as the pick's like: free on Free, a
+  swap on paid plans. `source: "pick"` only adds that it must be the pick, so a
+  pick that changed while the sheet was open comes back `not_your_pick` and the
+  sheet reads the state again. "Your next pick is ready …" is worded from the
+  server's `nextAt`, in India time.
 - Each card has a fixed layout (`cardVariantFor` in `lib/discovery.ts`: photo-,
   prompt-, shared-context- or gallery-led).
 - The card stack fills the height between the header and the action bar;
