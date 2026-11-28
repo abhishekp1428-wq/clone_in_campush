@@ -67,22 +67,15 @@ export function DeckEmptyState({
             </button>
           </>
         ) : (
-          <>
-            <button
-              type="button"
-              onClick={onAdjustFilters}
-              className="min-h-11 rounded-full bg-foreground px-5 text-sm font-semibold text-background tap"
-            >
-              Adjust filters
-            </button>
-            <button
-              type="button"
-              onClick={onComeBackLater}
-              className="min-h-11 rounded-full px-5 text-sm font-semibold text-foreground/75 ring-1 ring-border transition hover:bg-muted tap"
-            >
-              Come back later
-            </button>
-          </>
+          // Everyone's been seen (or nobody's here yet): filters aren't why, so
+          // they aren't offered. The one way on is the people already here.
+          <button
+            type="button"
+            onClick={onComeBackLater}
+            className="min-h-11 rounded-full bg-foreground px-5 text-sm font-semibold text-background tap"
+          >
+            Come back later
+          </button>
         )}
       </div>
     </motion.div>
