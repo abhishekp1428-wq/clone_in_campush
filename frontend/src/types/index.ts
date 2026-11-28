@@ -104,6 +104,13 @@ export type {
   ProfilePreviewModel,
   RedFlagId,
 } from "./onboarding";
+export type {
+  PickCost,
+  PickMissing,
+  PickState,
+  PickStatus,
+  SetMeUpPick,
+} from "./pick";
 export type { LikeQuota, Plan, PlanId, PlanPeriod } from "./plan";
 export type {
   AppSettings,

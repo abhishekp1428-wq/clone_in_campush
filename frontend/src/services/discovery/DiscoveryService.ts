@@ -1,5 +1,5 @@
 import type { SharedSignal } from "@/lib/sharedContext";
-import type { DiscoveryPreferences, DiscoveryProfile, ProfileId } from "@/types";
+import type { DiscoveryPreferences, DiscoveryProfile, PickState, ProfileId } from "@/types";
 
 /** Another student in Discover, with the reasons they're there (most useful first). */
 export interface DiscoveryCard {
@@ -63,6 +63,17 @@ export interface DiscoveryService {
    * On Free only the newest comes back; `hidden` counts the rest.
    */
   likesReceived(): Promise<{ cards: DiscoveryCard[]; hidden: number }>;
+  /**
+   * Set me up: this period's pick, or whether one can be made. Read once per
+   * sheet open (it shares a rate limit with `makePick`). Never "none".
+   */
+  pickState(signal?: AbortSignal): Promise<PickState>;
+  /**
+   * Makes this period's pick, or returns the one already made; "none" when
+   * nobody fits. The key makes a retried tap one pick. Rejects with
+   * `profile_incomplete` when the profile isn't ready for it.
+   */
+  makePick(key: string): Promise<PickState>;
   block(id: ProfileId): Promise<void>;
   unblock(id: ProfileId): Promise<void>;
   blocked(): Promise<BlockedProfile[]>;

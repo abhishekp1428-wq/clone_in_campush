@@ -35,6 +35,7 @@ import { toast } from "@/components/ui/use-toast";
 import { indiaDay, readStored, writeStored } from "@/lib/checkIn";
 import { chatLock } from "@/state/chatLock";
 import { runOf } from "@/services/activities/HttpActivityService";
+import type { LikeSource } from "@/services/likes/LikesService";
 import {
   toInvitation,
   toPlayback,
@@ -647,8 +648,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [profileLoaded, owner, refreshMatches]);
 
   const likeProfile = useCallback(
-    async (profile: DiscoveryProfile) => {
-      const result = await likesService.like(profile.id);
+    async (profile: DiscoveryProfile, options?: { source?: LikeSource }) => {
+      const result = await likesService.like(profile.id, options?.source);
       setLikeQuota(result.quota);
       if (result.outcome === "matched" && result.matchId) {
         profileCache.remember(profile);

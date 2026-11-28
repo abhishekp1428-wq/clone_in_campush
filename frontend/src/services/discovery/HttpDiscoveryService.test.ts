@@ -127,4 +127,79 @@ describe("HttpDiscoveryService", () => {
     await service.savePreferences(await service.getPreferences());
     expect(sentBody(fetchMock.mock.calls[2]?.[1])).toEqual(saved);
   });
+
+  describe("Set me up", () => {
+    const NEXT = "2026-12-01T18:30:00Z";
+    const pick = (overrides: Record<string, unknown> = {}) => ({
+      card: { profile: publicProfile(), signals: [{ kind: "interests", values: ["Music", "Books"] }] },
+      counts: [40, 12, null],
+      cost: "swap",
+      liked: false,
+      ...overrides,
+    });
+
+    it("maps a ready pick: the deck's card, counts with a few as null, cost, liked, nextAt", async () => {
+      const fetchMock = stubApi({
+        "GET /v1/discovery/pick": () =>
+          jsonResponse(200, { status: "ready", pick: pick({ cost: "free", liked: true }), nextAt: NEXT, missing: [] }),
+      });
+      const state = await new HttpDiscoveryService().pickState();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(state.status).toBe("ready");
+      expect(state.nextAt).toBe(Date.parse(NEXT));
+      expect(state.missing).toEqual([]);
+      expect(state.pick).toMatchObject({ counts: [40, 12, null], cost: "free", liked: true });
+      expect(state.pick?.card.profile.name).toBe("Kabir");
+      expect(state.pick?.card.signals.map((s) => s.kind)).toEqual(["interests"]);
+      expect(profileCache.get(ID)?.name).toBe("Kabir");
+    });
+
+    it("maps used, incomplete (with what is missing) and none", async () => {
+      const bodies = [
+        { status: "used", pick: pick(), nextAt: NEXT },
+        { status: "incomplete", pick: null, nextAt: NEXT, missing: ["photos", "bio", "prompts"] },
+        { status: "none", nextAt: NEXT },
+      ];
+      stubApi({ "GET /v1/discovery/pick": () => jsonResponse(200, bodies.shift()) });
+      const service = new HttpDiscoveryService();
+      const used = await service.pickState();
+      expect([used.status, used.pick?.liked, used.missing]).toEqual(["used", false, []]);
+      const incomplete = await service.pickState();
+      expect([incomplete.status, incomplete.pick, incomplete.missing]).toEqual([
+        "incomplete",
+        null,
+        ["photos", "bio", "prompts"],
+      ]);
+      const none = await service.pickState();
+      expect([none.status, none.pick]).toEqual(["none", null]);
+    });
+
+    it("makes a pick with an idempotency key, reused by a retry", async () => {
+      const fetchMock = stubApi({
+        "POST /v1/discovery/pick": () =>
+          jsonResponse(200, { status: "ready", pick: pick(), nextAt: NEXT, missing: [] }),
+      });
+      const state = await new HttpDiscoveryService().makePick("key-12345678");
+      expect(state.status).toBe("ready");
+      const headers = fetchMock.mock.calls[0]?.[1]?.headers as Record<string, string>;
+      expect(headers["Idempotency-Key"]).toBe("key-12345678");
+    });
+
+    it.each([
+      ["an unknown status", { status: "maybe", pick: null, nextAt: NEXT }],
+      ["ready without a pick", { status: "ready", pick: null, nextAt: NEXT }],
+      ["a bad date", { status: "used", pick: pick(), nextAt: "soon" }],
+      ["two counts", { status: "ready", pick: pick({ counts: [1, 2] }), nextAt: NEXT }],
+      ["a fractional count", { status: "ready", pick: pick({ counts: [1.5, 2, 3] }), nextAt: NEXT }],
+      ["an unknown cost", { status: "ready", pick: pick({ cost: "gold" }), nextAt: NEXT }],
+      ["liked as text", { status: "ready", pick: pick({ liked: "yes" }), nextAt: NEXT }],
+      ["an unknown missing item", { status: "incomplete", pick: null, nextAt: NEXT, missing: ["face"] }],
+      ["not an object", "ready"],
+    ])("rejects %s instead of defaulting", async (_name, body) => {
+      stubApi({ "GET /v1/discovery/pick": () => jsonResponse(200, body) });
+      await expect(new HttpDiscoveryService().pickState()).rejects.toMatchObject({
+        code: "bad_response",
+      });
+    });
+  });
 });
