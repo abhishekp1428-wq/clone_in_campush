@@ -182,6 +182,19 @@ describe("Rough Sketch", () => {
     second.unmount();
   });
 
+  it("offers End game while you wait on Kavya, so the game never holds the slot for two weeks", () => {
+    for (const waiting of [
+      run({ status: "waitingForPartner", hasDrawing: true, strokes, turn: "them" }),
+      guessed({ status: "waitingForPartner", turn: "them", guesses: [{ text: "pakora", right: false }] }),
+    ]) {
+      handle.run = waiting;
+      const view = render(game());
+      fireEvent.click(screen.getByRole("button", { name: "Game menu" }));
+      expect(screen.getByRole("button", { name: "End game" })).toBeInTheDocument();
+      view.unmount();
+    }
+  });
+
   it("shows a failed End game in every phase that offers it", async () => {
     const phases = [
       () => run(),

@@ -205,7 +205,8 @@ export function RoughSketch({ duo, partner, presence, live, onClose, onTalk, uns
   const errorView = openingDrawing?.id === run.id && openingDrawing.failed ? error ?? "The drawing couldn't be opened." : error;
   // An ended run shows no drawing (GameFinish leaves it out), so it never waits for one.
   const needsDrawing = run.hasDrawing && displayedStrokes === null && !run.ended;
-  const menu = run.status === "inProgress" && !run.ended ? { onEnd: leave } : undefined;
+  // Every phase before the finish, waiting on the other person too, so a game nobody comes back to can be ended.
+  const menu = run.status !== "completed" && !run.ended ? { onEnd: leave } : undefined;
   const finish = sketchFinish(run, partner.name);
   const gameFinish = run.ended || run.status === "completed";
   const guesser = run.drawer === "them";

@@ -5,7 +5,7 @@ import { tonightsGame } from "@/lib/duoRecommendations";
 import { gameCatalogue } from "@/lib/games/catalogue";
 import { parseDuo } from "@/lib/parseDuo";
 import { newDuo } from "@/state/duo/model";
-import { applyAfterDark, withServerDuo, type SocialState } from "@/state/social";
+import { applyAfterDark, withActivityRun, withActivityRuns, withServerDuo, type SocialState } from "@/state/social";
 import type { ActivityKind, Duo, DuoActivityRun, DuoInvitation, DuoPresence, ProfileId, SharedMoment } from "@/types";
 
 // Every game available, so only the After dark rule decides what's listed.
@@ -111,5 +111,33 @@ describe("After dark in the app", () => {
       ["m1", "m2"],
       ["i1", "i2"],
     ]);
+  });
+
+  it("never lets a late run response or listing put a hidden After dark run back", () => {
+    const run = (id: string, kind: ActivityKind) =>
+      ({
+        id,
+        kind,
+        status: "inProgress",
+        version: 1,
+        startedBy: "me",
+        startedAt: 1,
+        updatedAt: 1,
+        completedAt: null,
+        ended: false,
+        moment: null,
+      }) as unknown as DuoActivityRun;
+    const off = { ...duoWith(true, false), status: "active" as const };
+    const state = { duos: [off] } as unknown as SocialState;
+    const ids = (next: SocialState) => next.duos[0]!.runs.map((r) => r.id);
+    // An answer sent before the switch went off comes back after it.
+    expect(ids(withActivityRun(state, "duo-1", run("r1", "truth_or_dare"), "Kavya"))).toEqual([]);
+    // A listing started before the switch.
+    expect(
+      ids(withActivityRuns(state, "duo-1", [run("r1", "truth_or_dare"), run("r2", "this_or_that")], "Kavya")),
+    ).toEqual(["r2"]);
+    // On for both, they're kept.
+    const on = { duos: [{ ...off, afterDark: { mine: true, theirs: true } }] } as unknown as SocialState;
+    expect(ids(withActivityRun(on, "duo-1", run("r1", "truth_or_dare"), "Kavya"))).toEqual(["r1"]);
   });
 });
