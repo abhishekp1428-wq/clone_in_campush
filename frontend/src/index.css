@@ -731,22 +731,11 @@
   38% { transform: translateY(-.13em) rotate(-5deg); }
   72% { transform: translateY(.025em) rotate(2deg); }
 }
-/* A poster passing the middle of a thumb-flicked row sways on its pin. */
-@keyframes poster-sway {
-  from { transform: rotate(-3.5deg) translateY(10px); }
-  50% { transform: none; }
-  to { transform: rotate(3.5deg) translateY(10px); }
-}
 .animate-stamp { animation: stamp .3s cubic-bezier(.23,1,.32,1) both; }
 .walk-letter {
   display: inline-block;
   animation: step .52s cubic-bezier(.23,1,.32,1) both;
   animation-delay: calc(.35s + var(--i) * 36ms);
-}
-@supports (animation-timeline: view(inline)) {
-  @media (max-width: 1023px) {
-    :root[data-reduced-motion="no-preference"] .poster-sway { animation: poster-sway linear both; animation-timeline: view(inline); }
-  }
 }
 
 @keyframes sheet-up { from { transform: translateY(2.5rem); opacity: 0; } to { transform: translateY(0); opacity: 1; } }

@@ -305,8 +305,8 @@ There are 16 questions. Several carry more than one answer or need care:
   suggestions. Because "is it free?" is a question only a service can answer,
   the step reports upward through `onBlockedChange` and Continue waits for it.
 - **College & course.** College, program, year, semester and graduation year on
-  one screen. The college arrives already filled in from the verified college
-  email; the semesters offered are only the ones the chosen year covers
+  one screen. The college arrives already filled in from the campus email
+  address the student joined with; the semesters offered are only the ones the chosen year covers
   (`semestersForYear`), and the graduation year is suggested from that same
   answer (`suggestedGraduationYear`) until the student picks their own.
 - **Where are you based?** The city, pre-filled with the campus's
