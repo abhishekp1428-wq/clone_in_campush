@@ -72,17 +72,39 @@ export function SetMeUp({ open, onClose, onLiked }: SetMeUpProps) {
   const [refused, setRefused] = useState(false);
   /** One key per opening: a retried pick is the same pick. */
   const key = useRef("");
-  const alive = useRef(false);
+  /**
+   * Which opening this is. Every answer checks it before touching the sheet,
+   * so a request from an earlier opening (closed, then opened again before it
+   * came back) never lands on this one.
+   */
+  const opening = useRef(0);
   const reading = useRef<AbortController | null>(null);
 
+  // A new opening starts clean in the same render it opens in, so it never
+  // shows the last one's card or checklist for a frame. (Closing leaves the
+  // content alone: the sheet slides away with it.)
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setPhase({ step: "reading" });
+      setStage(1);
+      setLikeState("idle");
+      setRefused(false);
+    }
+  }
+
   const makePick = useCallback(() => {
+    const mine = opening.current;
     setPhase({ step: "picking" });
     discoveryService.makePick(key.current).then(
       (state) => {
-        if (alive.current) setPhase({ step: "shown", state, fresh: true });
+        if (opening.current === mine) setPhase({ step: "shown", state, fresh: true });
       },
       (error: unknown) => {
-        if (alive.current) setPhase({ step: "failed", retry: "pick", message: describeError(error) });
+        if (opening.current === mine) {
+          setPhase({ step: "failed", retry: "pick", message: describeError(error) });
+        }
       },
     );
   }, []);
@@ -91,31 +113,30 @@ export function SetMeUp({ open, onClose, onLiked }: SetMeUpProps) {
     reading.current?.abort();
     const controller = new AbortController();
     reading.current = controller;
+    const mine = opening.current;
     setPhase({ step: "reading" });
     discoveryService.pickState(controller.signal).then(
       (state) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || opening.current !== mine) return;
         if (state.status === "ready") makePick();
         else setPhase({ step: "shown", state, fresh: false });
       },
       (error: unknown) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || opening.current !== mine) return;
         setPhase({ step: "failed", retry: "read", message: describeError(error) });
       },
     );
   }, [makePick]);
 
-  // Each opening starts over: one read, and a new key for the pick it may make.
+  // Each opening: one read, and a new key for the pick it may make.
   useEffect(() => {
     if (!open) return;
-    alive.current = true;
+    opening.current += 1;
     key.current = crypto.randomUUID();
-    setStage(1);
-    setLikeState("idle");
-    setRefused(false);
     read();
     return () => {
-      alive.current = false;
+      // Closing ends this opening: whatever it still has in flight is ignored.
+      opening.current += 1;
       reading.current?.abort();
     };
   }, [open, read]);
@@ -144,20 +165,25 @@ export function SetMeUp({ open, onClose, onLiked }: SetMeUpProps) {
   const like = () => {
     if (!pick || likeState !== "idle" || outOfSwaps) return;
     const { card } = pick;
+    const mine = opening.current;
     setLikeState("liking");
     likeProfile(card.profile, { source: "pick" }).then(
       (outcome) => {
-        if (!alive.current) return;
+        const here = opening.current === mine;
         if (outcome === "noLikes") {
-          setRefused(true);
-          setLikeState("idle");
+          if (here) {
+            setRefused(true);
+            setLikeState("idle");
+          }
           return;
         }
-        setLikeState("liked");
+        if (here) setLikeState("liked");
+        // Even after the sheet has closed: the server has the like, so Discover
+        // still takes them out of the deck and still plays a match.
         onLiked(card, outcome);
       },
       (error: unknown) => {
-        if (alive.current) setLikeState("idle");
+        if (opening.current === mine) setLikeState("idle");
         toast({ title: "Couldn't send that like", description: describeError(error) });
       },
     );
@@ -195,7 +221,8 @@ export function SetMeUp({ open, onClose, onLiked }: SetMeUpProps) {
           <button
             type="button"
             onClick={onClose}
-            className="min-h-12 rounded-full text-sm font-semibold text-foreground/80 ring-1 ring-border transition hover:bg-muted tap"
+            disabled={likeState === "liking"}
+            className="min-h-12 rounded-full text-sm font-semibold text-foreground/80 ring-1 ring-border transition hover:bg-muted tap disabled:opacity-60"
           >
             Not now
           </button>
@@ -298,7 +325,11 @@ function Reveal({
   shown: number;
   typed: boolean;
 }) {
-  const lines = revealLines(counts).slice(0, shown);
+  // The live region is in the page, empty, a commit before its first line, so
+  // a screen reader announces the lines rather than finding them already there.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  const lines = ready ? revealLines(counts).slice(0, shown) : [];
   return (
     <ol className="space-y-1" aria-live="polite">
       {lines.map((line, i) => {

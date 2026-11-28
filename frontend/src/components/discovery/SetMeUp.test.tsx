@@ -91,17 +91,35 @@ async function settle() {
 async function open(props: { onClose?: () => void; onLiked?: () => void } = {}) {
   const onClose = props.onClose ?? vi.fn();
   const onLiked = props.onLiked ?? vi.fn();
-  render(
+  const sheet = (isOpen: boolean) => (
     <MemoryRouter initialEntries={[ROUTES.discover]}>
       <Routes>
-        <Route path={ROUTES.discover} element={<SetMeUp open onClose={onClose} onLiked={onLiked} />} />
+        <Route
+          path={ROUTES.discover}
+          element={<SetMeUp open={isOpen} onClose={onClose} onLiked={onLiked} />}
+        />
         <Route path={ROUTES.editProfile} element={<p>Edit profile page</p>} />
         <Route path={ROUTES.plan} element={<p>Plans page</p>} />
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter>
   );
+  const view = render(sheet(true));
   await settle();
-  return { onClose, onLiked };
+  /** Closes the sheet (as the backdrop or a swipe would) or opens it again. */
+  const setOpen = async (isOpen: boolean) => {
+    view.rerender(sheet(isOpen));
+    await settle();
+  };
+  return { onClose, onLiked, setOpen };
+}
+
+/** A promise the test settles when it chooses. */
+function deferred<T>() {
+  let resolve: (value: T) => void = () => undefined;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
 }
 
 const LINES = [
@@ -273,6 +291,71 @@ describe("the pick's buttons", () => {
     expect(screen.getByText("You liked them")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Like" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Not now" })).not.toBeInTheDocument();
+  });
+});
+
+describe("closing and opening again", () => {
+  function revealed() {
+    server.pickState.mockResolvedValue(state({ status: "ready" }));
+    server.makePick.mockResolvedValue(state({ status: "used", pick: pick() }));
+    return open();
+  }
+
+  it("keeps Not now still while a like is on its way", async () => {
+    app.likeProfile.mockReturnValue(new Promise(() => undefined));
+    await revealed();
+    fireEvent.click(screen.getByRole("button", { name: "Like" }));
+    expect(screen.getByRole("button", { name: "Not now" })).toBeDisabled();
+  });
+
+  it.each(["matched", "liked"] as const)(
+    "still hands Discover a like (%s) that lands after the sheet was closed",
+    async (outcome) => {
+      const like = deferred<"liked" | "matched" | "noLikes">();
+      app.likeProfile.mockReturnValue(like.promise);
+      const { onLiked, setOpen } = await revealed();
+      fireEvent.click(screen.getByRole("button", { name: "Like" }));
+      await setOpen(false);
+      await act(async () => {
+        like.resolve(outcome);
+        await like.promise;
+      });
+      expect(onLiked).toHaveBeenCalledWith(card, outcome);
+    },
+  );
+
+  it("never lets a pick from an earlier opening land on this one", async () => {
+    const earlier = deferred<PickState>();
+    const asha: DiscoveryCard = { ...discoveryCard("0192f5c0-0000-7000-8000-0000000a5a00", "Asha"), signals: signals() };
+    server.pickState.mockResolvedValue(state({ status: "ready" }));
+    server.makePick
+      .mockReturnValueOnce(earlier.promise)
+      .mockResolvedValueOnce(state({ status: "used", pick: pick() }));
+    const { setOpen } = await open();
+    expect(server.makePick).toHaveBeenCalledOnce();
+    await setOpen(false);
+    await setOpen(true);
+    expect(server.pickState).toHaveBeenCalledTimes(2);
+    expect(server.makePick).toHaveBeenCalledTimes(2);
+    // Each opening is its own tap, with its own key.
+    expect(server.makePick.mock.calls[1]?.[0]).not.toBe(server.makePick.mock.calls[0]?.[0]);
+    expect(screen.getByText("Kabir,")).toBeInTheDocument();
+    await act(async () => {
+      earlier.resolve(state({ status: "used", pick: pick({ card: asha }) }));
+      await earlier.promise;
+    });
+    expect(screen.queryByText("Asha,")).not.toBeInTheDocument();
+    expect(screen.getByText("Kabir,")).toBeInTheDocument();
+  });
+
+  it("opens again on a clean sheet, never last time's card", async () => {
+    const { setOpen } = await revealed();
+    expect(screen.getByText("Kabir,")).toBeInTheDocument();
+    await setOpen(false);
+    server.pickState.mockReturnValue(new Promise(() => undefined));
+    await setOpen(true);
+    expect(screen.queryByText("Kabir,")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Checking your pick…");
   });
 });
 
