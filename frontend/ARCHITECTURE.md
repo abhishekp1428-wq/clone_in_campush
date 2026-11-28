@@ -4,10 +4,11 @@ Campus Crush is a **mobile-only** React + TypeScript app on top of the FastAPI
 backend in `../backend` (documented in `../docs/03-engineering/build-phases/`). The server owns
 accounts, sessions, college and human verification, the profile and onboarding,
 photos, Discover, likes, the like quota, plans, matches, and the Duo's
-conversation, activities and games, and rooms (invitations, the music queue,
-reactions, the film and shared play/pause/seek): the app shows what it says and never
-decides those on the device. Still on the device: the list of a Duo's moments
-(until Phase 16) — see "What is still local". Nothing on the
+conversation, activities and games, moments, and rooms (invitations, the music
+queue, reactions, the film and shared play/pause/seek): the app shows what it says
+and never decides those on the device. A Duo's moments load from the server with
+the Duo (`GET /v1/duos/{id}/moments`) and are never read back from the device —
+see "What is still local" for what is. Nothing on the
 device acts for the other person in a Duo. The one exception to mobile-only is the public
 landing page (`src/landing/`), a responsive website shown to signed-out
 visitors at `/`.
@@ -240,8 +241,10 @@ Most of it is a view of the server:
   once as the next version (`withCommand`); the server's state then wins (the
   higher version). `useSharedPlayback`, in the Duo layout, keeps the device's
   players with the shared state once the viewer has tapped play.
-- **The social state, still on this device** (per student): moments, room
-  visits, the subtitles choice and a few one-time flags. Duos saved by a
+- **The social state, still on this device** (per student): room visits, when
+  the Duo's moments were last seen, the subtitles choice and a few one-time
+  flags. The moments themselves are the server's (`parseDuo` never reads them
+  back). Duos saved by a
   build before Phase 14 held what the simulated partner "did"; that history is
   cleared once (`parseDuo`, the `sealed` mark).
 
@@ -342,8 +345,10 @@ categories.
   `useDiscoverDeck` asks for the next page before the deck runs out.
 - **Pass** (with Undo of the last pass), block, unblock and report are server
   calls. The card leaves at once and comes back if the call fails.
-- **Likes** (`likesService.like`) spend one of the plan's likes on the server (7 a
-  week on Free, 25 a week on Crush+, 100 a month on Crush+ Monthly), which also
+- **Likes** (`likesService.like`) spend one of the plan's likes on the server
+  (Free: 7 to start, which don't refill; Crush: 15 a week; Crush+: 60 across 30
+  days, 15 a week — the server's `plans` table decides, `config/plans.ts`
+  mirrors it), which also
   detects a mutual like and makes the match. The app shows the count it gets
   back and never decides whether a like is allowed. At zero, Like explains when
   likes refill, and browsing continues. Passing, viewing and Duos never spend a
@@ -721,10 +726,11 @@ These rules keep it that way:
 
 ## What is still local, and known issues
 
-- **A Duo's moments list is kept on this device until Phase 16.** Everything
-  the other person says or does comes from the server, and so do the rooms
-  (Phases 12 to 15). Moments are the server's (one per source) but the list on
-  the Duo home is kept here until Phase 16 brings the timeline.
+- **What stays on this device** is small: room visits, when the Duo's moments
+  were last seen, the subtitles choice and a few one-time flags. Everything the
+  other person says or does comes from the server, and so do the rooms and the
+  moments (one per source, loaded with the Duo; After dark ones only while both
+  have it on).
 - **Media is demo media.** Tracks are synthesised with Web Audio and a
   "screening" is a canvas animation with a quiet synth score — there is no
   streaming, no external account and nothing licensed. The room says so.
