@@ -25,7 +25,8 @@ committed changes into realtime envelopes (see ``hub.py``):
   which round, never what), ``activity:ready`` (both are in), or the run as each
   member sees it (``activity:started``, ``activity:revealed``,
   ``activity:completed``, ``activity:updated``). The view is built here from the
-  sealed answers, so nothing unrevealed can reach the other member.
+  sealed answers, so nothing unrevealed can reach the other member. A Swim Team
+  run's completion also clears its live start (``realtime.swim``).
 
 Delivery is at least once (the outbox), so a student may hear an event twice;
 the app treats each as "re-read", which is harmless to repeat. A failure to
@@ -40,7 +41,7 @@ from redis.asyncio import Redis
 
 from app.core.crypto import FieldCipher
 from app.db.database import Database
-from app.db.enums import MatchStatus, MessageReactionKind
+from app.db.enums import ActivityKind, MatchStatus, MessageReactionKind
 from app.db.models import ActivityRun, DuoMessage, Match
 from app.infra.outbox import OutboxDispatcher, OutboxMessage
 from app.modules.activities.service import ACTIVITY_CHANGED, view_for
@@ -58,6 +59,7 @@ from app.modules.duos.after_dark import DUO_AFTER_DARK, hidden_kinds
 from app.modules.duos.lifecycle import DUO_ENDED, MATCH_CREATED
 from app.modules.moderation.actions import ACCOUNT_RESTRICTED, MESSAGE_REMOVED
 from app.modules.realtime import rooms_events
+from app.modules.realtime import swim as swim_state
 from app.modules.realtime.hub import publish, to_users
 from app.modules.realtime.protocol import event
 
@@ -226,6 +228,11 @@ def register(
         actor = None if payload.get("by") is None else uuid.UUID(str(payload["by"]))
         async with database.session() as db:
             run = await db.get(ActivityRun, uuid.UUID(str(payload["runId"])))
+            if run is not None and change == "completed" and run.kind is ActivityKind.SWIM_TEAM:
+                # A swim over (both results, a drop, End game, the idle sweep): its live
+                # start goes, so steering stops being relayed and no phone is handed it
+                # again. Whatever else becomes of this event.
+                await swim_state.clear(redis, run.id, ())
             match = await db.get(Match, run.match_id) if run else None
             if run is None or not _open(match):
                 return  # gone since (the Duo ended)

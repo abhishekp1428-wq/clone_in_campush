@@ -9,9 +9,11 @@ import uuid
 from datetime import datetime
 from typing import Any
 
+import pytest
+
 from app.modules.realtime import swim as swim_state
 from app.modules.realtime.protocol import CLOSE_RATE_LIMITED, GAME_INPUT_PER_SECOND
-from tests.activities.conftest import start
+from tests.activities.conftest import answered, runs_url, start
 from tests.after_dark.conftest import both_on, switch
 from tests.auth.conftest import AuthHarness
 from tests.chat.conftest import client_of
@@ -203,6 +205,60 @@ async def test_ready_comes_from_the_game_screen(auth: AuthHarness) -> None:
         await alice.send(type="game:ready", duoId=pair.duo_id, runId=run_id)
         refused = await alice.next("error")
     assert (refused["code"], refused["command"]) == ("not_in_game", "game:ready")
+
+
+def _result(*, dropped: bool) -> dict[str, Any]:
+    return {"type": "swim_result", "distance": 0, "ticks": 0, "dropped": dropped}
+
+
+async def test_a_phone_that_already_sent_its_result_is_not_started_again(
+    auth: AuthHarness,
+) -> None:
+    """Coming back after sending a result: no old start to swim (and no 0 m to send)."""
+    await subscribed(auth.app)
+    pair, run_id = await _swim(auth)
+    async with (
+        ready(auth.app, pair.a.student.cookies) as alice,
+        ready(auth.app, pair.b.student.cookies) as bob,
+    ):
+        await _join(alice, pair.duo_id)
+        await _join(bob, pair.duo_id)
+        await _both_ready(pair, run_id, alice, bob)
+        async with client_of(auth, pair.a) as alice_http:
+            await answered(alice_http, pair.duo_id, run_id, "result", _result(dropped=False))
+        await alice.send(type="game:ready", duoId=pair.duo_id, runId=run_id)
+        refused = await alice.next("error")
+        assert (refused["code"], refused["command"]) == ("already_submitted", "game:ready")
+        await alice.silent("game:start", for_seconds=0.3)
+
+
+@pytest.mark.parametrize("finish", ["result", "end"])
+async def test_steering_stops_once_the_run_is_over(auth: AuthHarness, finish: str) -> None:
+    await subscribed(auth.app)
+    pair, run_id = await _swim(auth)
+    async with (
+        ready(auth.app, pair.a.student.cookies) as alice,
+        ready(auth.app, pair.b.student.cookies) as bob,
+    ):
+        await _join(alice, pair.duo_id)
+        await _join(bob, pair.duo_id)
+        await _both_ready(pair, run_id, alice, bob)
+        async with client_of(auth, pair.b) as bob_http:
+            if finish == "result":
+                done = await answered(
+                    bob_http, pair.duo_id, run_id, "result", _result(dropped=True)
+                )
+            else:
+                response = await bob_http.post(runs_url(pair.duo_id, run_id, "end"))
+                assert response.status_code == 200, response.text
+                done = response.json()
+        assert done["status"] == "completed"
+        await deliver(auth)
+        await alice.send(type="game:input", duoId=pair.duo_id, runId=run_id, tick=5, steer=1)
+        refused = await alice.next("error")
+        assert (refused["code"], refused["command"]) == ("game_not_started", "game:input")
+        await bob.silent("game:input", for_seconds=0.5)
+    assert await auth.app.state.redis.client.exists(f"swim:{run_id}:started") == 0
 
 
 async def test_steering_stops_once_the_duo_ends(auth: AuthHarness) -> None:

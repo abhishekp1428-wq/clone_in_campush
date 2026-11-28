@@ -5,7 +5,9 @@ Only what lockstep needs, and only for as long as it needs it:
 - ``swim:<run>:ready:<user>``: that phone said ``game:ready``; it lapses after
   ``READY_SECONDS``, so both must be ready within that long of each other;
 - ``swim:<run>:started``: ``{seed, startAt}``, set once (``SET NX``) when both are
-  ready, so two ready messages arriving together still start one swim.
+  ready, so two ready messages arriving together still start one swim. It goes
+  when either phone leaves (``game:leave``) or the run completes (the publisher,
+  on ``activity.changed``), so a finished swim is never handed out or relayed.
 
 Steering is never stored: each ``game:input`` is passed straight to the other phone.
 """
