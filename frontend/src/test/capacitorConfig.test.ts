@@ -35,6 +35,27 @@ describe("capacitor.config.ts", () => {
   it("draws the clock and status icons light, over the app's dark board, whatever the phone's theme", () => {
     expect(extConfig.plugins).toMatchObject({ SystemBars: { style: "DARK" } });
   });
+
+  // Some phones' WebViews report a smaller status bar inset than the bar really
+  // is, so a page padded by env(safe-area-inset-top) slid under the clock. The
+  // app pads itself natively instead (MainActivity), from Android's own
+  // measurements, and Capacitor's own inset handling stays out of the way.
+  it("leaves the system bars to MainActivity, which keeps the app clear of them on every phone", () => {
+    expect(extConfig.plugins).toMatchObject({ SystemBars: { insetsHandling: "disable" } });
+    const activity = readFileSync(
+      resolve(frontend, "android", "app", "src", "main", "java", "com", "campuscrush", "app", "MainActivity.java"),
+      "utf8",
+    );
+    expect(activity).toContain("padClearOfSystemBars");
+  });
+
+  it("paints the strips behind the clock and the gesture bar in the board's aubergine, not the theme's white", () => {
+    const res = resolve(frontend, "android", "app", "src", "main", "res", "values");
+    const styles = readFileSync(resolve(res, "styles.xml"), "utf8");
+    const colors = readFileSync(resolve(res, "colors.xml"), "utf8");
+    expect(styles).toMatch(/<item name="android:windowBackground">@color\/board<\/item>/);
+    expect(colors).toMatch(/<color name="board">#21081D<\/color>/i);
+  });
 });
 
 describe("capacitor.config.ts for a release", () => {
@@ -48,6 +69,6 @@ describe("capacitor.config.ts for a release", () => {
     });
     const { extConfig } = (JSON.parse(out) as { app: { extConfig: Record<string, unknown> } }).app;
     expect(extConfig.server).toMatchObject({ url: "https://campuscrush.cc", cleartext: false, allowNavigation: ["*.razorpay.com"] });
-    expect(extConfig.plugins).toMatchObject({ SystemBars: { style: "DARK", insetsHandling: "native" } });
+    expect(extConfig.plugins).toMatchObject({ SystemBars: { style: "DARK", insetsHandling: "disable" } });
   }, 30_000);
 });

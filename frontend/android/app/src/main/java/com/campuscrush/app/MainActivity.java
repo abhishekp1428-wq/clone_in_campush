@@ -9,6 +9,9 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
 import java.net.URISyntaxException;
@@ -50,6 +53,32 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         getBridge().setWebViewClient(new PaymentJourney());
         getOnBackPressedDispatcher().addCallback(this, new BackThroughTheApp());
+        padClearOfSystemBars();
+    }
+
+    /**
+     * Keeps the page clear of the status bar, the camera cutout, the gesture
+     * bar and an open keyboard, from Android's own measurements, on every
+     * phone. The app draws edge to edge (Android 15 insists), and leaving the
+     * page to pad itself with env(safe-area-inset-*) put it under the clock
+     * on phones whose WebView reports a smaller inset than the bar really is.
+     * So the window is padded instead (the strips show the theme's window
+     * background, the board), and the WebView is told its insets are 0, so
+     * nothing is counted twice. Set to 0 rather than consumed: consuming them
+     * stops the WebView recalculating its insets (crbug.com/461332423).
+     * Capacitor's own handling is off (SystemBars insetsHandling "disable").
+     */
+    private void padClearOfSystemBars() {
+        int sides = WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout();
+        ViewCompat.setOnApplyWindowInsetsListener(getWindow().getDecorView(), (view, insets) -> {
+            Insets bars = insets.getInsets(sides);
+            // The keyboard covers the gesture bar when it's docked; a floating
+            // keyboard is "visible" with no height, and the gesture bar stays.
+            int keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
+            view.setPadding(bars.left, bars.top, bars.right, Math.max(keyboard, bars.bottom));
+            return new WindowInsetsCompat.Builder(insets).setInsets(sides, Insets.NONE).build();
+        });
+        ViewCompat.requestApplyInsets(getWindow().getDecorView());
     }
 
     /**
