@@ -72,7 +72,7 @@ async def post_like(
 ) -> LikeResult:
     key = service.check_idempotency_key(idempotency_key)
     await limiter.hit(service.LIKE_LIMIT, str(viewer.user_id))
-    done = await service.like(db, viewer, body.profile_id, key)
+    done = await service.like(db, viewer, body.profile_id, key, body.source)
     if done.spent:
         # A like is a decision: the last pass can no longer be undone.
         await discovery.forget_undo(redis, viewer.user_id)

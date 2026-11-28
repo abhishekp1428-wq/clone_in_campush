@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The board, hsl(311 63% 8%) in src/index.css: behind the clock and the
+         gesture bar, where MainActivity keeps the page clear of them. -->
+    <color name="board">#21081D</color>
+</resources>

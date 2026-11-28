@@ -8,6 +8,13 @@ import type { PlanId } from "@/types";
 
 export type PurchaseStage = "idle" | "starting" | "paying" | "verifying";
 
+/** What a button says while a purchase is at each stage. */
+export const STAGE_LABEL: Partial<Record<PurchaseStage, string>> = {
+  starting: "Setting up…",
+  paying: "Waiting for payment…",
+  verifying: "Confirming your payment…",
+};
+
 /**
  * Buying a plan.
  *

@@ -22,7 +22,7 @@ import type {
   ProfilePhoto,
   UserProfile,
 } from "@/types";
-import type { LikeOutcome } from "@/services/likes/LikesService";
+import type { LikeOutcome, LikeSource } from "@/services/likes/LikesService";
 import type { MovieEmoji, RealtimeStatus } from "@/services/realtime/RealtimeClient";
 import type { MediaCommand } from "@/services/rooms/RoomsService";
 import type { SocialFlags } from "./social";
@@ -90,7 +90,10 @@ export interface AppContextValue {
   /** Re-reads the like quota and plan from the server. */
   refreshQuota: () => void;
   /** Likes someone on the server; the outcome decides what the screen does next. */
-  likeProfile(profile: DiscoveryProfile): Promise<LikeOutcome>;
+  likeProfile(
+    profile: DiscoveryProfile,
+    options?: { source?: LikeSource },
+  ): Promise<LikeOutcome>;
   /** Reads the matches from the server again (new ones made on the other side). */
   refreshMatches(): Promise<void>;
   /** Blocks someone on the server; their Duo goes too. */

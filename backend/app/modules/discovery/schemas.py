@@ -8,6 +8,7 @@ moderation state or ranking numbers.
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 from typing import Literal
 
 from pydantic import Field
@@ -86,6 +87,37 @@ class LikesReceived(ApiModel):
     items: list[DiscoveryCard]
     # More people who like the student, not shown on their plan (Free sees one).
     hidden: int = 0
+
+
+# --- Set me up ---------------------------------------------------------------------------------
+
+# "ready": a pick can be made now; "used": this period's pick is made (it comes
+# with it); "incomplete": the asker's profile needs more first; "none": nobody
+# new fits, and nothing was spent.
+PickStatus = Literal["ready", "used", "incomplete", "none"]
+MissingItem = Literal["photos", "bio", "prompts"]
+
+
+class PickOut(ApiModel):
+    """The person picked, on the deck's own card with its reasons."""
+
+    card: DiscoveryCard
+    # The reveal's numbers: everyone who could be picked, those sharing an
+    # interest, those here for the same thing. Null when under three ("a few"),
+    # so a number never points at a person.
+    counts: list[int | None] = Field(min_length=3, max_length=3)
+    # What liking them costs on the student's plan: nothing, or one swap.
+    cost: Literal["free", "swap"]
+    liked: bool
+
+
+class PickStateOut(ApiModel):
+    status: PickStatus
+    pick: PickOut | None = None
+    # When the next period starts (a new pick can be made then).
+    next_at: datetime
+    # What the profile still needs, on "incomplete".
+    missing: list[MissingItem] = Field(default_factory=list)
 
 
 class BlockedProfile(ApiModel):

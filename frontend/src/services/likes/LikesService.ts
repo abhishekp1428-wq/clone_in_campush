@@ -2,6 +2,9 @@ import type { DiscoveryCard } from "@/services/discovery/DiscoveryService";
 import type { DuoMemberState } from "@/services/duos/DuoService";
 import type { ActivitySummary, ConversationSummary, LikeQuota, ProfileId } from "@/types";
 
+/** Where the like was made: Discover's deck (the default) or the Set me up pick. */
+export type LikeSource = "deck" | "pick";
+
 /** liked: it counts (or already did); matched: they like the student too; noLikes: none left. */
 export type LikeOutcome = "liked" | "matched" | "noLikes";
 
@@ -35,7 +38,7 @@ export interface ServerMatch {
  */
 export interface LikesService {
   /** Likes someone. Retries of one tap reuse its key, so a like is never spent twice. */
-  like(id: ProfileId): Promise<LikeResult>;
+  like(id: ProfileId, source?: LikeSource): Promise<LikeResult>;
   quota(): Promise<LikeQuota>;
   matches(): Promise<ServerMatch[]>;
   unmatch(matchId: string): Promise<void>;

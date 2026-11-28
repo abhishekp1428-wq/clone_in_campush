@@ -1,8 +1,18 @@
 import { isIntentId } from "@/lib/intent";
 import { describeSignal } from "@/lib/sharedContext";
-import { api, isApiError } from "@/services/api";
+import { ApiError, api, isApiError } from "@/services/api";
 import type { components } from "@/services/api/schema.gen";
-import type { DiscoveryPreferences, DiscoveryProfile, ProfileId } from "@/types";
+import { isFiniteNumber, isOneOf, isRecord } from "@/lib/parse";
+import type {
+  DiscoveryPreferences,
+  DiscoveryProfile,
+  PickCost,
+  PickMissing,
+  PickState,
+  PickStatus,
+  ProfileId,
+  SetMeUpPick,
+} from "@/types";
 import type {
   BlockedProfile,
   DiscoveryCard,
@@ -63,6 +73,63 @@ function toPreferences(dto: PreferencesDto): DiscoveryPreferences {
       vibes: filters.vibes ?? [],
       rhythms: filters.rhythms ?? [],
     },
+  };
+}
+
+const PICK_STATUSES: readonly PickStatus[] = ["ready", "used", "incomplete", "none"];
+const PICK_MISSING: readonly PickMissing[] = ["photos", "bio", "prompts"];
+const PICK_COSTS: readonly PickCost[] = ["free", "swap"];
+
+function badPick(): never {
+  throw new ApiError({
+    kind: "http",
+    status: 200,
+    code: "bad_response",
+    title: "The server's answer wasn't what we expected.",
+  });
+}
+
+const toCount = (value: unknown): number | null => {
+  if (value === null) return null;
+  return isFiniteNumber(value) && Number.isInteger(value) && value >= 0 ? value : badPick();
+};
+
+function toPick(dto: unknown): SetMeUpPick {
+  if (!isRecord(dto) || !isRecord(dto.card)) return badPick();
+  const { counts, cost, liked } = dto;
+  if (!Array.isArray(counts) || counts.length !== 3) return badPick();
+  if (!isOneOf(cost, PICK_COSTS) || typeof liked !== "boolean") return badPick();
+  if (!isRecord(dto.card.profile) || !Array.isArray(dto.card.signals)) return badPick();
+  // Everything else is checked before the card is built: toCard writes the
+  // profile into the cache, and a bad body must leave no trace there.
+  const parsed: SetMeUpPick["counts"] = [toCount(counts[0]), toCount(counts[1]), toCount(counts[2])];
+  let card: DiscoveryCard;
+  try {
+    card = toCard(dto.card as CardDto);
+  } catch {
+    return badPick();
+  }
+  return { card, counts: parsed, cost, liked };
+}
+
+/** The pick state; a body that isn't one is an error, never a guess. */
+export function toPickState(dto: unknown): PickState {
+  if (!isRecord(dto)) return badPick();
+  const { status, nextAt, missing } = dto;
+  if (!isOneOf(status, PICK_STATUSES) || typeof nextAt !== "string") return badPick();
+  const at = Date.parse(nextAt);
+  if (Number.isNaN(at)) return badPick();
+  if (missing !== undefined && missing !== null && !Array.isArray(missing)) return badPick();
+  const items: unknown[] = missing ?? [];
+  if (!items.every((item): item is PickMissing => isOneOf(item, PICK_MISSING))) return badPick();
+  // No pick is a real answer: "ready" has yet to make one, and "used" has none
+  // to show when the student turned that person away (blocked or reported).
+  const hasPick = dto.pick !== undefined && dto.pick !== null;
+  return {
+    status,
+    pick: hasPick ? toPick(dto.pick) : null,
+    nextAt: at,
+    missing: items as PickMissing[],
   };
 }
 
@@ -133,6 +200,17 @@ export class HttpDiscoveryService implements DiscoveryService {
   async likesReceived(): Promise<{ cards: DiscoveryCard[]; hidden: number }> {
     const dto = await api.get<Schemas["LikesReceived"]>("/v1/likes/received");
     return { cards: dto.items.map(toCard), hidden: dto.hidden ?? 0 };
+  }
+
+  async pickState(signal?: AbortSignal): Promise<PickState> {
+    return toPickState(await api.get<unknown>("/v1/discovery/pick", { signal }));
+  }
+
+  async makePick(key: string): Promise<PickState> {
+    // The key makes a retried tap the same pick, so the client may resend it.
+    return toPickState(
+      await api.post<unknown>("/v1/discovery/pick", undefined, { idempotencyKey: key, retries: 2 }),
+    );
   }
 
   async block(id: ProfileId): Promise<void> {

@@ -78,10 +78,11 @@ const config: CapacitorConfig = {
   },
   plugins: {
     SystemBars: {
-      // The app pads itself with env(safe-area-inset-*). `native` makes the
-      // WebView report those correctly: edge to edge on current WebViews, and
-      // inset by Android itself on older ones where env() reads 0.
-      insetsHandling: "native",
+      // MainActivity keeps the page clear of the status bar, the camera
+      // cutout and the gesture bar, from Android's own measurements. Edge to
+      // edge with env(safe-area-inset-*) put the page under the clock on
+      // phones whose WebView reports a smaller inset than the bar really is.
+      insetsHandling: "disable",
       initialViewportFitValueHint: "cover",
       // The app is always on the dark board, whatever the phone's own theme:
       // light clock and icons. The default follows the phone's theme, which

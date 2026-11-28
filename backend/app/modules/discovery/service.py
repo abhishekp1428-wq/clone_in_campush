@@ -224,9 +224,12 @@ async def viewer_for(db: AsyncSession, user_id: uuid.UUID, college: College) -> 
 # --- who can be seen ---------------------------------------------------------------------------
 
 
-def _visible(viewer_id: uuid.UUID, college_id: uuid.UUID) -> list[ColumnElement[bool]]:
+def _reachable(viewer_id: uuid.UUID, college_id: uuid.UUID) -> list[ColumnElement[bool]]:
+    """The other person's half of ``_visible``: what they (or moderation)
+    decide, never the viewer. A finished, usable, verified account on the
+    campus with a photo to show, who hasn't blocked the viewer or gone Incognito
+    without liking them. Set me up voids a pick when this stops holding."""
     return [
-        Profile.user_id != viewer_id,
         Profile.onboarding_completed_at.is_not(None),
         account_usable(),
         User.human_verified_at.is_not(None),
@@ -236,8 +239,7 @@ def _visible(viewer_id: uuid.UUID, college_id: uuid.UUID) -> list[ColumnElement[
             ProfilePhoto.media_asset_id == MediaAsset.id,
             MediaAsset.status == MediaStatus.READY,
         ),
-        not_blocked_between(viewer_id, Profile.user_id),
-        ~exists().where(Report.reporter_id == viewer_id, Report.subject_user_id == Profile.user_id),
+        ~exists().where(Block.blocker_id == Profile.user_id, Block.blocked_id == viewer_id),
         # Incognito (decision D3): candidate is hidden unless they already liked the viewer
         ~exists().where(
             UserSettings.user_id == Profile.user_id,
@@ -247,6 +249,16 @@ def _visible(viewer_id: uuid.UUID, college_id: uuid.UUID) -> list[ColumnElement[
                 Like.to_user_id == viewer_id,
             ),
         ),
+    ]
+
+
+def _visible(viewer_id: uuid.UUID, college_id: uuid.UUID) -> list[ColumnElement[bool]]:
+    return [
+        Profile.user_id != viewer_id,
+        *_reachable(viewer_id, college_id),
+        # The viewer's own half: they haven't blocked or reported them.
+        ~exists().where(Block.blocker_id == viewer_id, Block.blocked_id == Profile.user_id),
+        ~exists().where(Report.reporter_id == viewer_id, Report.subject_user_id == Profile.user_id),
     ]
 
 
@@ -451,11 +463,14 @@ _SHARED_COUNTS = (
 
 
 def _sql_score(
-    viewer: Viewer, now: datetime, asked_for: uuid.UUID | None
+    viewer: Viewer, now: datetime, asked_for: uuid.UUID | None, *, boosts: bool = True
 ) -> tuple[ColumnElement[int], Any | None]:
     """The deck's score as SQL: the doubled shared-signal weights
     (``shared_context``), plus the boosts. Returns the score and the
-    shared-selection counts it reads, to be outer-joined on the profile."""
+    shared-selection counts it reads, to be outer-joined on the profile.
+
+    ``boosts=False`` leaves out the three boosts, for Set me up (``pick``):
+    one pick, chosen on what the two share alone."""
     traits = viewer.traits
     mine = [
         (category, value)
@@ -502,20 +517,21 @@ def _sql_score(
     if traits.year:
         parts.append(case((Profile.year == traits.year, sc.SAME_YEAR), else_=0))
 
-    # The boosts, in the same doubled units.
-    liked_you = exists().where(
-        Like.from_user_id == Profile.user_id, Like.to_user_id == viewer.user_id
-    )
-    parts.append(case((liked_you, LIKED_YOU_BOOST), else_=0))
-    (recently, recent_points), (lately, late_points) = ACTIVE_BOOST
-    parts.append(
-        case(
-            (User.last_active_at >= now - recently, recent_points),
-            (User.last_active_at >= now - lately, late_points),
-            else_=0,
+    if boosts:
+        # The boosts, in the same doubled units.
+        liked_you = exists().where(
+            Like.from_user_id == Profile.user_id, Like.to_user_id == viewer.user_id
         )
-    )
-    parts.append(case((Profile.onboarding_completed_at >= now - NEW_FOR, NEW_BOOST), else_=0))
+        parts.append(case((liked_you, LIKED_YOU_BOOST), else_=0))
+        (recently, recent_points), (lately, late_points) = ACTIVE_BOOST
+        parts.append(
+            case(
+                (User.last_active_at >= now - recently, recent_points),
+                (User.last_active_at >= now - lately, late_points),
+                else_=0,
+            )
+        )
+        parts.append(case((Profile.onboarding_completed_at >= now - NEW_FOR, NEW_BOOST), else_=0))
     if asked_for is not None:
         parts.append(case((Profile.user_id == asked_for, ASKED_FOR_BOOST), else_=0))
 

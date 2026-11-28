@@ -74,6 +74,7 @@ from app.db.models import (
     Plan,
     Profile,
     QuotaPeriod,
+    SetMeUpPick,
     User,
 )
 from app.modules.activities import summary as activity_summary
@@ -239,7 +240,7 @@ def _untouched(plan: Plan, now: datetime, allowance: int | None, bonus: int) -> 
 
 async def quota(db: AsyncSession, user_id: uuid.UUID, now: datetime | None = None) -> LikeQuotaOut:
     """The student's quota right now (L3). Reading never starts a period."""
-    now = now or datetime.now(UTC)
+    now = now or _now()
     plan = await effective_plan(db, user_id, now)
     bonus = await bonus_swaps(db, user_id)
     if plan.likes_per_period is None:  # unlimited: nothing is ever spent
@@ -430,6 +431,10 @@ async def make_match(db: AsyncSession, liker: uuid.UUID, other: uuid.UUID) -> Ma
     return match
 
 
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
 @dataclass(frozen=True)
 class LikeDone:
     result: LikeResult
@@ -437,10 +442,17 @@ class LikeDone:
 
 
 async def like(
-    db: AsyncSession, viewer: Viewer, public_id: uuid.UUID, idempotency_key: str
+    db: AsyncSession,
+    viewer: Viewer,
+    public_id: uuid.UUID,
+    idempotency_key: str,
+    source: str = "deck",
 ) -> LikeDone:
-    now = datetime.now(UTC)
-    request_hash = _request_hash({"profileId": str(public_id)})
+    now = _now()
+    body: dict[str, Any] = {"profileId": str(public_id)}
+    if source != "deck":
+        body["source"] = source
+    request_hash = _request_hash(body)
     # One like at a time per student: the quota can't be spent twice at once.
     # NO KEY UPDATE, so other students' likes of them (which reference this row)
     # don't wait on it: two people liking each other would otherwise deadlock.
@@ -454,6 +466,18 @@ async def like(
 
     other_id = await visible_account(db, viewer.user_id, viewer.college.id, public_id)
     await _lock_pair(db, viewer.user_id, other_id)
+    # Their current Set me up pick, wherever the like comes from: the pick
+    # usually sits near the top of the deck, and liking them there is the same
+    # like the sheet offered. Only a like sent as the pick must be the pick.
+    # pick imports this module, so it is imported here, not at the top.
+    from app.modules.discovery import pick
+
+    current = await pick.current_pick(db, viewer.user_id, viewer.college.id, now)
+    chosen: SetMeUpPick | None = (
+        current if current is not None and current.picked_user_id == other_id else None
+    )
+    if source == "pick" and chosen is None:
+        raise conflict("not_your_pick", "That isn't the person Set me up chose for you.")
     passed = await db.scalar(
         select(exists().where(Pass.from_user_id == viewer.user_id, Pass.to_user_id == other_id))
     )
@@ -470,10 +494,12 @@ async def like(
     )
     spent = False
     plan = await effective_plan(db, viewer.user_id, now)
+    # Liking the pick costs nothing on Free (its swaps are for the deck).
+    free_pick = chosen is not None and plan.is_default
     if not already:
         # A plan with no ceiling spends nothing, but the like is still new, and
         # `spent` is what decides whether this call makes the match.
-        if plan.likes_per_period is not None and not liked_back:
+        if plan.likes_per_period is not None and not liked_back and not free_pick:
             period = await _period_for_like(db, viewer.user_id, now)
             if not await _spend(db, period) and not await _spend_bonus(db, viewer.user_id):
                 result = LikeResult(
@@ -485,6 +511,8 @@ async def like(
         db.add(Like(from_user_id=viewer.user_id, to_user_id=other_id))
         await db.flush()
         spent = True
+    if chosen is not None and chosen.liked_at is None and (spent or already):
+        chosen.liked_at = now
 
     match: Match | None = None
     if liked_back and spent:

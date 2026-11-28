@@ -7,18 +7,12 @@ import { useToast } from "@/components/ui/use-toast";
 import { periodLabel, PLAN_IDS, planFor, PLANS } from "@/config/plans";
 import { useBackNavigation } from "@/hooks/useBackNavigation";
 import { SwapPacks } from "@/components/plan/SwapPacks";
-import { usePlanPurchase } from "@/hooks/usePlanPurchase";
+import { STAGE_LABEL, usePlanPurchase } from "@/hooks/usePlanPurchase";
 import { formatResetDay } from "@/lib/likeQuota";
 import { useApp } from "@/state/useApp";
 import type { PlanId } from "@/types";
 import { InlineError } from "@/components/ui/Feedback";
 import { paymentFailure } from "@/lib/paymentReturn";
-
-const STAGE_LABEL: Record<string, string> = {
-  starting: "Setting up…",
-  paying: "Waiting for payment…",
-  verifying: "Confirming your payment…",
-};
 
 /**
  * Likes & plan: the quota the server counts, and buying a plan.

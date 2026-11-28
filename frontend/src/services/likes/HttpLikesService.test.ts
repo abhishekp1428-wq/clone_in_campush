@@ -58,6 +58,14 @@ describe("HttpLikesService", () => {
     expect(keyOf(second)).not.toBe(keyOf(first)); // a second tap is a second request
   });
 
+  it("tells the server a like came from the pick", async () => {
+    const fetchMock = stubApi({
+      "POST /v1/likes": () => jsonResponse(200, { outcome: "liked", quota: quota(7), matchId: null }),
+    });
+    await new HttpLikesService().like(ID, "pick");
+    expect(sentBody(fetchMock.mock.calls[0]?.[1])).toEqual({ profileId: ID, source: "pick" });
+  });
+
   it("retries one tap with the same key, so the server never spends twice", async () => {
     vi.useFakeTimers();
     const responses = [

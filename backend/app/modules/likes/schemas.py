@@ -62,7 +62,8 @@ class LikeQuotaOut(ApiModel):
 
 
 class LikeRequest(ProfileTarget):
-    pass
+    # "pick": liking the person Set me up chose. Free on the Free plan.
+    source: Literal["deck", "pick"] = "deck"
 
 
 class LikeResult(ApiModel):

@@ -1,4 +1,5 @@
-"""Discovery: preferences, passes, blocks and reports (modules ``discovery`` / safety)."""
+"""Discovery: preferences, passes, blocks, reports and Set me up picks (modules
+``discovery`` / safety)."""
 
 from __future__ import annotations
 
@@ -6,8 +7,17 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, String, UniqueConstraint
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+    text,
+)
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, created_at_column, str_enum, updated_at_column, uuid_pk
@@ -101,3 +111,36 @@ class Report(Base):
     )
     created_at: Mapped[datetime] = created_at_column()
     updated_at: Mapped[datetime] = updated_at_column()
+
+
+class SetMeUpPick(Base):
+    """One person the server picked for a student ("Set me up").
+
+    Never the same person twice for one student (the unique pair). ``counts``
+    are the three numbers the reveal shows, as they were sent: candidates,
+    those sharing an interest, those here for the same thing, each NULL when it
+    was under three. ``void_at`` is set when the pick stopped being valid
+    through the other person (they blocked the student, lost their account or
+    went Incognito); a void pick doesn't count against the allowance. Nothing
+    here is ever shown to the person picked.
+    """
+
+    __tablename__ = "set_me_up_picks"
+    __table_args__ = (
+        UniqueConstraint("user_id", "picked_user_id"),
+        CheckConstraint("user_id <> picked_user_id", name="not_self"),
+        CheckConstraint("cardinality(counts) = 3", name="three_counts"),
+        Index("ix_set_me_up_picks_user_id_created_at", "user_id", text("created_at DESC")),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    picked_user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    created_at: Mapped[datetime] = created_at_column()
+    counts: Mapped[list[int | None]] = mapped_column(ARRAY(Integer), nullable=False)
+    liked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    void_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

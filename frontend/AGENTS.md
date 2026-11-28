@@ -96,7 +96,10 @@ before making structural changes, `../docs/03-engineering/build-phases/` for the
   private: never render them anywhere but their owner's own onboarding step.
 - Discover's order and reasons are the server's: the app words its
   `{kind, values}` signals (`lib/sharedContext.ts`) and never computes a
-  ranking. Duo rules are pure functions in `src/state/duo/` and
+  ranking. Set me up's pick is the server's too (`discoveryService.pickState`
+  and `makePick`): one pick per period, stored, so asking again shows the same
+  person. Never call it AI, never show a score for it, and never choose or
+  re-roll a pick in the app. Duo rules are pure functions in `src/state/duo/` and
   `src/state/social.ts`; derived Duo views belong in `src/lib/` (`duo`,
   `duoRecommendations`, `activities`). Never show a compatibility score,
   relationship level, streak or ranking, and never nag: recommendations always

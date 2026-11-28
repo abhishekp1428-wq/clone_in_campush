@@ -8,6 +8,8 @@ interface DeckEmptyStateProps {
   onAdjustFilters: () => void;
   onClearFilters: () => void;
   onComeBackLater: () => void;
+  /** Opens Set me up, offered when filters hide everyone (the pick ignores filters). */
+  onSetMeUp: () => void;
 }
 
 const COPY: Record<DeckEmptyKind, { title: string; body: string }> = {
@@ -31,6 +33,7 @@ export function DeckEmptyState({
   onAdjustFilters,
   onClearFilters,
   onComeBackLater,
+  onSetMeUp,
 }: DeckEmptyStateProps) {
   const { title, body } = COPY[kind];
   const Icon = kind === "filtered" ? SlidersHorizontal : kind === "none" ? Sparkles : Compass;
@@ -65,24 +68,27 @@ export function DeckEmptyState({
             >
               Clear filters
             </button>
+            {/* Set me up ignores filters, so it can find someone the filters
+                hide: an alternative to loosening them, never the lead. */}
+            <button
+              type="button"
+              onClick={onSetMeUp}
+              className="min-h-11 rounded-full px-5 text-sm font-semibold text-foreground/75 transition hover:bg-muted tap"
+            >
+              Set me up
+            </button>
           </>
         ) : (
-          <>
-            <button
-              type="button"
-              onClick={onAdjustFilters}
-              className="min-h-11 rounded-full bg-foreground px-5 text-sm font-semibold text-background tap"
-            >
-              Adjust filters
-            </button>
-            <button
-              type="button"
-              onClick={onComeBackLater}
-              className="min-h-11 rounded-full px-5 text-sm font-semibold text-foreground/75 ring-1 ring-border transition hover:bg-muted tap"
-            >
-              Come back later
-            </button>
-          </>
+          // Everyone's been seen (or nobody's here yet): filters aren't why, so
+          // they aren't offered, and Set me up picks from these same people, so
+          // it could only say nobody new fits. The way on is the people here.
+          <button
+            type="button"
+            onClick={onComeBackLater}
+            className="min-h-11 rounded-full bg-foreground px-5 text-sm font-semibold text-background tap"
+          >
+            Come back later
+          </button>
         )}
       </div>
     </motion.div>

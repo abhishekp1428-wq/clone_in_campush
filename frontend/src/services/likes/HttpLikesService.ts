@@ -6,7 +6,7 @@ import { toCard } from "@/services/discovery/HttpDiscoveryService";
 import { toConversation } from "@/services/chat/HttpChatService";
 import { toMemberState } from "@/services/duos/HttpDuoService";
 import type { LikeQuota, PlanId } from "@/types";
-import type { LikeResult, LikesService, ServerMatch } from "./LikesService";
+import type { LikeResult, LikeSource, LikesService, ServerMatch } from "./LikesService";
 
 type Schemas = components["schemas"];
 type QuotaDto = Schemas["LikeQuotaOut"];
@@ -28,10 +28,10 @@ export function toQuota(dto: QuotaDto): LikeQuota {
 }
 
 export class HttpLikesService implements LikesService {
-  async like(id: string): Promise<LikeResult> {
+  async like(id: string, source: LikeSource = "deck"): Promise<LikeResult> {
     // One key per tap: the client's own retries (timeouts, dropped responses)
     // resend it, and the server answers them all with the first result.
-    const result = await api.post<Schemas["LikeResult"]>("/v1/likes", { profileId: id }, {
+    const result = await api.post<Schemas["LikeResult"]>("/v1/likes", source === "pick" ? { profileId: id, source } : { profileId: id }, {
       idempotencyKey: crypto.randomUUID(),
       retries: 2,
     });
