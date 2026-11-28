@@ -53,3 +53,33 @@ async def test_an_answer_waits_for_a_switch_off_under_way_and_is_then_refused(
     async with client_of(auth, pair.a) as alice:
         listed = await alice.get(runs_url(pair.duo_id))
     assert listed.json()["items"] == []
+
+
+async def test_a_start_waits_for_a_switch_off_under_way_and_is_then_refused(
+    auth: AuthHarness,
+) -> None:
+    pair = await matched_pair(auth)
+    await both_on(auth, pair)
+    duo_id = uuid.UUID(pair.duo_id)
+    # Bob switching off, as set_after_dark does it: the Duo's row locked, his switch
+    # off, not yet committed.
+    await auth.db.execute(select(Match.id).where(Match.id == duo_id).with_for_update())
+    await auth.db.execute(
+        update(DuoMember)
+        .where(DuoMember.match_id == duo_id, DuoMember.user_id == pair.b.student.user_id)
+        .values(after_dark=False)
+    )
+    async with client_of(auth, pair.a) as alice:
+        starting = asyncio.create_task(
+            alice.post(runs_url(pair.duo_id), json={"kind": "truth_or_dare"})
+        )
+        await asyncio.sleep(1.0)
+        # Alice's start can't go through while the switch is being changed...
+        assert not starting.done()
+        await auth.db.commit()
+        response = await asyncio.wait_for(starting, timeout=10)
+        # ...and once it's off, it's refused: no run was made, and no cards dealt.
+        assert response.status_code == 409, response.text
+        assert response.json()["code"] == "after_dark_off"
+        listed = await alice.get(runs_url(pair.duo_id))
+    assert listed.json()["items"] == []

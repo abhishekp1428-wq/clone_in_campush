@@ -3,16 +3,20 @@ other as a quiet hint, and on for the Duo only while both have switched it on.""
 
 from __future__ import annotations
 
+import time
+import types
 import uuid
 
 import pytest
 from sqlalchemy import select
 
+from app.core import rate_limit
 from app.core.rate_limit import Limit
 from app.db.models import OutboxEvent
 from app.modules.duos import after_dark
 from app.modules.duos import service as duo_service
 from tests.auth.conftest import AuthHarness
+from tests.campus.conftest import act_as, make_student, post_photo
 from tests.duos.conftest import as_member, get_duo, like, matched_pair
 from tests.realtime.conftest import deliver, ready, subscribed
 
@@ -58,6 +62,49 @@ async def test_a_duo_made_again_after_an_unblock_starts_with_after_dark_off(
         runs = (await auth.client.get(f"/v1/duos/{pair.duo_id}/activity-runs")).json()
         assert [item["kind"] for item in runs["items"]] == []
     assert await after_dark.both_on(auth.db, uuid.UUID(pair.duo_id)) is False
+
+
+async def test_a_chat_request_accepted_in_an_active_duo_leaves_its_switches_alone(
+    auth: AuthHarness,
+) -> None:
+    """Asked to talk after a Campus game, then matched by likes before the ask was
+    answered: saying yes opens nothing new, so nobody's After dark (or mute) is reset."""
+    author = await make_student(auth, name="Ishaan Rao")
+    post = await post_photo(auth)
+    player = await make_student(auth, name="Meera Joshi")
+    invited = await auth.client.post("/v1/campus/games/invites", json={"postId": post["id"]})
+    assert invited.status_code == 201, invited.text
+    act_as(auth, author)
+    accepted = await auth.client.post(f"/v1/campus/games/invites/{invited.json()['id']}/accept")
+    assert accepted.status_code == 200, accepted.text
+    act_as(auth, player)
+    asked = await auth.client.post(
+        "/v1/chat-requests", json={"gameId": accepted.json()["id"], "text": "chai sometime?"}
+    )
+    assert asked.status_code == 201, asked.text
+    # They match by likes before the ask is answered.
+    assert (await like(auth, author))["outcome"] == "liked"
+    act_as(auth, author)
+    duo_id = (await like(auth, player))["matchId"]
+    assert duo_id
+    for student in (author, player):
+        act_as(auth, student)
+        await switch(auth, duo_id, True)
+    muted = await auth.client.patch(f"/v1/duos/{duo_id}/member-settings", json={"muted": True})
+    assert muted.status_code == 200, muted.text
+
+    act_as(auth, author)
+    [request] = (await auth.client.get("/v1/chat-requests")).json()["items"]
+    yes = await auth.client.post(f"/v1/chat-requests/{request['id']}", json={"accept": True})
+    assert yes.status_code == 200, yes.text
+    assert yes.json()["duoId"] == duo_id
+
+    for student in (author, player):
+        act_as(auth, student)
+        snapshot = (await get_duo(auth, duo_id)).json()
+        assert snapshot["afterDark"] == {"mine": True, "theirs": True}
+    assert snapshot["me"]["muted"] is True  # the player's own mute, as they left it
+    assert await after_dark.both_on(auth.db, uuid.UUID(duo_id)) is True
 
 
 async def test_switching_on_shows_mine_to_me_and_theirs_to_them(auth: AuthHarness) -> None:
@@ -161,8 +208,16 @@ async def test_the_switch_is_rate_limited(
     assert limited.status_code == 429
 
 
-async def test_flipping_the_switch_is_held_to_ten_a_minute(auth: AuthHarness) -> None:
+async def test_flipping_the_switch_is_held_to_ten_a_minute(
+    auth: AuthHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Each change tells the other phone: flipping it every second would flood them."""
+    assert Limit("duo-after-dark", max_hits=10, window_seconds=60) == duo_service.AFTER_DARK_LIMIT
+    # The limiter's windows are fixed and start on the minute: eleven calls that
+    # crossed one would start counting again. Its clock is held at the start of a
+    # minute, so every call lands in the same window.
+    frozen = int(time.time()) // 60 * 60
+    monkeypatch.setattr(rate_limit, "time", types.SimpleNamespace(time=lambda: frozen))
     pair = await matched_pair(auth)
     as_member(auth, pair.a)
     for flip in range(10):

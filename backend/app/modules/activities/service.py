@@ -420,7 +420,12 @@ async def start(
     to be made (resuming the open one never calls it), before anything is spent: the
     router counts the Duo's daily starts there, so nobody else can spend them."""
     match, partner = await member_duo(db, viewer, duo_id)
-    # Before anything is spent: an After dark game can't start while it's off.
+    # Before anything is spent: an After dark game can't start while it's off. Its
+    # switches are read under the same share lock on the Duo that _locked_run takes
+    # (and before any run is touched, the same order): a switch-off under way
+    # finishes first and this start is refused, or the start does and the switch waits.
+    if kind in after_dark.AFTER_DARK_KINDS:
+        await db.execute(select(Match.id).where(Match.id == match.id).with_for_update(read=True))
     await after_dark.refuse_if_off(db, match.id, kind)
     open_run = await _open_run(db, match.id, kind)
     created = False
