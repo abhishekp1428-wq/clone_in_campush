@@ -29,15 +29,18 @@ from app.db.models import (
     College,
     Entitlement,
     Like,
+    Notification,
     Plan,
     Profile,
     ProfilePrompt,
+    QuotaPeriod,
     SetMeUpPick,
     User,
     UserSettings,
 )
 from app.modules.discovery import pick
 from app.modules.discovery.service import _sql_score, viewer_for
+from app.modules.likes import service as likes_service
 from tests.auth.conftest import AuthHarness
 from tests.discovery.conftest import (
     Student,
@@ -47,7 +50,7 @@ from tests.discovery.conftest import (
     make_student,
     set_preferences,
 )
-from tests.likes.conftest import Target, likeable
+from tests.likes.conftest import Target, like, likeable, liked, quota
 
 pytestmark = pytest.mark.integration
 
@@ -77,6 +80,7 @@ class Clock:
 def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
     frozen = Clock(MONDAY)
     monkeypatch.setattr(pick, "_now", lambda: frozen.now)
+    monkeypatch.setattr(likes_service, "_now", lambda: frozen.now)
     return frozen
 
 
@@ -517,3 +521,146 @@ async def test_rate_limited(auth: AuthHarness, clock: Clock) -> None:
         )
         == 0
     )
+
+
+# --- liking the pick ----------------------------------------------------------------------------
+
+
+async def like_pick(auth: AuthHarness, public_id: str, source: str = "pick") -> httpx.Response:
+    return await auth.client.post(
+        "/v1/likes",
+        json={"profileId": public_id, "source": source},
+        headers={"Idempotency-Key": uuid.uuid4().hex},
+    )
+
+
+async def liked_pick(auth: AuthHarness, public_id: str) -> dict[str, Any]:
+    response = await like_pick(auth, public_id)
+    assert response.status_code == 200, response.text
+    body: dict[str, Any] = response.json()
+    return body
+
+
+async def test_free_like_on_free_at_zero_swaps(auth: AuthHarness, clock: Clock) -> None:
+    await candidates(auth, 2)
+    student = await asker(auth)
+    picked = picked_id(await made(auth))
+    for _ in range(7):
+        await liked(auth, await likeable(auth))
+    assert (await quota(auth))["remaining"] == 0
+    assert (await like(auth, await likeable(auth))).json()["outcome"] == "no_likes"
+
+    result = await liked_pick(auth, picked)
+    assert result["outcome"] == "liked"
+    assert (await quota(auth))["used"] == 7
+    assert (
+        await auth.db.scalar(
+            select(func.count())
+            .select_from(Like)
+            .where(
+                Like.from_user_id == student.user_id, Like.to_user_id == await user_of(auth, picked)
+            )
+        )
+        == 1
+    )
+    stored = (await rows(auth, student))[0]
+    assert stored.liked_at is not None
+    state = await get_pick(auth)
+    assert state["pick"]["liked"] is True
+
+
+async def test_pick_like_spends_a_swap_on_crush_and_crush_plus(
+    auth: AuthHarness, clock: Clock
+) -> None:
+    await candidates(auth, 4)
+    student = await asker(auth)
+    await on_plan(auth, student, "crush_weekly", MONDAY - DAY, MONDAY + 3 * WEEK)
+    first = picked_id(await made(auth))
+    await liked(auth, await likeable(auth))
+    before = (await quota(auth))["used"]
+    assert (await liked_pick(auth, first))["outcome"] == "liked"
+    assert (await quota(auth))["used"] == before + 1
+
+    # Crush+ sets you up every day, and a like is still a swap.
+    await on_plan(auth, student, "crush_plus_monthly", MONDAY + WEEK, MONDAY + 5 * WEEK)
+    clock.now = MONDAY + WEEK + DAY
+    second = picked_id(await made(auth))
+    await liked(auth, await likeable(auth))
+    before = (await quota(auth))["used"]
+    assert (await liked_pick(auth, second))["outcome"] == "liked"
+    assert (await quota(auth))["used"] == before + 1
+
+
+async def test_pick_like_with_no_swaps_left_on_crush_is_no_likes(
+    auth: AuthHarness, clock: Clock
+) -> None:
+    await candidates(auth, 3)
+    student = await asker(auth)
+    await on_plan(auth, student, "crush_weekly", MONDAY - DAY, MONDAY + 3 * WEEK)
+    picked = picked_id(await made(auth))
+    await liked(auth, await likeable(auth))
+    await auth.db.execute(update(QuotaPeriod).values(used=QuotaPeriod.allowance))
+    await auth.db.commit()
+
+    result = await liked_pick(auth, picked)
+    assert result["outcome"] == "no_likes"
+    assert (
+        await auth.db.scalar(
+            select(func.count())
+            .select_from(Like)
+            .where(Like.to_user_id == await user_of(auth, picked))
+        )
+        == 0
+    )
+    assert (await rows(auth, student))[0].liked_at is None
+
+
+async def test_source_pick_for_someone_else_is_refused(auth: AuthHarness, clock: Clock) -> None:
+    others = await candidates(auth, 3)
+    await asker(auth)
+    # No pick yet.
+    response = await like_pick(auth, others[0].public_id)
+    assert response.status_code == 409, response.text
+    assert response.json()["code"] == "not_your_pick"
+
+    picked = picked_id(await made(auth))
+    stranger = next(o for o in others if o.public_id != picked)
+    response = await like_pick(auth, stranger.public_id)
+    assert response.status_code == 409, response.text
+    assert response.json()["code"] == "not_your_pick"
+    assert (await like(auth, stranger)).status_code == 200  # the deck still works
+    assert (await quota(auth))["used"] == 1
+
+
+async def test_picked_person_sees_an_ordinary_like(auth: AuthHarness, clock: Clock) -> None:
+    await candidates(auth, 2)
+    student = await asker(auth)
+    picked = picked_id(await made(auth))
+    other = await likeable(auth)
+    await liked_pick(auth, picked)
+    await liked(auth, other)
+
+    async def notice(user_id: uuid.UUID) -> tuple[Any, ...]:
+        row = await auth.db.scalar(select(Notification).where(Notification.user_id == user_id))
+        assert row is not None
+        return row.kind, row.title, row.body, row.collapsed_count
+
+    assert await notice(await user_of(auth, picked)) == await notice(other.user_id)
+
+    # Nothing of the pick is stored on the like: it is the deck's own row.
+    likes = (await auth.db.scalars(select(Like).where(Like.from_user_id == student.user_id))).all()
+    assert len(likes) == 2
+    assert {tuple(sorted(row.__dict__.keys())) for row in likes}.__len__() == 1
+
+
+async def test_pick_like_back_makes_a_match(auth: AuthHarness, clock: Clock) -> None:
+    await candidates(auth, 2)
+    student = await asker(auth)
+    picked = picked_id(await made(auth))
+    auth.db.add(Like(from_user_id=await user_of(auth, picked), to_user_id=student.user_id))
+    await auth.db.commit()
+
+    result = await liked_pick(auth, picked)
+    assert result["outcome"] == "matched"
+    assert result["matchId"] is not None
+    assert (await quota(auth))["used"] == 0
