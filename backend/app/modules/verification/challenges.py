@@ -1,7 +1,10 @@
 """The moves of the human check, and how the server judges them.
 
-The server picks three different moves at random for every check, so a photo
-or a recording made earlier can't follow them. The phone guides the student
+The server picks three different moves at random for every check, so a single
+photo, or a video recorded in a fixed order, can't follow them. It does not
+stop someone who already holds a photo of each move and sends them through the
+API by hand: the college email and the ID card check behind it are what stop
+fake accounts. The check promises a real person, not who. The phone guides the student
 through them with the same face model and stricter lines than the ones here
 (frontend ``src/lib/faceChallenge.ts``), so a photo the phone accepted passes
 here even after JPEG compression has nudged its numbers a little.

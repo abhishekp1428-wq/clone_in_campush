@@ -203,6 +203,21 @@ describe("CameraStep", () => {
     ]);
   });
 
+  it("starts a new check, rather than resending, when the server refuses the photos", async () => {
+    const fetchMock = stubApi({
+      ...SIGNED_IN,
+      [START]: started,
+      [RESULT]: () => problemResponse(422, "invalid_photo"),
+    });
+    renderStep();
+    await doTheMoves();
+    expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("live check")).toBeInTheDocument();
+    expect(screen.queryByText(/^moves:/)).not.toBeInTheDocument();
+    expect(counting(fetchMock, RESULT)).toBe(1);
+  });
+
   it("stops offering retries once the daily limit is reached", async () => {
     stubApi({ ...SIGNED_IN, [START]: () => problemResponse(429, "rate_limited", { retryAfter: 3600 }) });
     renderStep();

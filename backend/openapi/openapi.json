@@ -4343,7 +4343,7 @@
         "properties": {
           "photos": {
             "items": {
-              "maxLength": 400000,
+              "maxLength": 250000,
               "minLength": 1,
               "type": "string"
             },

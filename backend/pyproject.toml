@@ -20,7 +20,11 @@ dependencies = [
   "requests>=2.34.2",
   "cryptography>=50.0.1",
   "pillow>=11.3",
+  # The human check's face model. It imports OpenCV for a drawing helper;
+  # the headless build is the same `cv2` without the desktop libraries a
+  # server image doesn't have (see [tool.uv] below).
   "mediapipe>=1.2.3",
+  "opencv-python-headless>=4.10",
 ]
 
 [dependency-groups]
@@ -38,6 +42,9 @@ dev = [
 
 [tool.uv]
 package = false
+# MediaPipe asks for the desktop OpenCV build, which needs X11 and OpenGL at
+# import; opencv-python-headless (above) provides the same module instead.
+override-dependencies = ["opencv-contrib-python ; sys_platform == 'never'"]
 
 [tool.ruff]
 line-length = 100

@@ -11,6 +11,9 @@ Rules:
   returns the recorded decision, so a session can't be replayed, re-decided or
   attached to someone else.
 * A session must be finished within ``SESSION_TTL`` of starting.
+* A session's photos are read once at a time: a second request for the same
+  session while the first is being judged is told to wait, and results are
+  rate limited per student, so nobody can queue up the face model's time.
 * ``human_verified_at`` is set only by a passed check. College verification is
   separate.
 """
@@ -21,12 +24,13 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
+from redis.exceptions import RedisError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import record_audit
 from app.core.config import Settings
-from app.core.errors import conflict, not_found
+from app.core.errors import AppError, conflict, not_found, service_unavailable
 from app.core.logging import get_logger
 from app.core.rate_limit import Limit, RateLimiter
 from app.db.enums import LivenessStatus
@@ -38,6 +42,20 @@ log = get_logger(__name__)
 
 # Three moves take well under a minute; this leaves room for a slow phone.
 SESSION_TTL = timedelta(minutes=3)
+# How long one request may hold a session while its photos are read.
+JUDGING_SECONDS = 60
+# Results asked for per student per hour (each check needs one, a retry two).
+RESULT_LIMIT = Limit("liveness_result", 60, 3600)
+
+
+def _judging_key(session_id: uuid.UUID) -> str:
+    return f"liveness:judging:{session_id}"
+
+
+def _in_progress() -> AppError:
+    return AppError(
+        409, "liveness_in_progress", "Still checking. Try again in a moment.", retry_after=1
+    )
 
 
 @dataclass(frozen=True)
@@ -99,6 +117,7 @@ async def decide(
     session_id: uuid.UUID,
     photos: list[bytes],
     checker: LivenessChecker,
+    limiter: RateLimiter,
     ip_hash: str | None,
 ) -> Decision:
     # A session that cannot be found must never resolve to "verified": that is
@@ -113,17 +132,48 @@ async def decide(
     if session.status is not LivenessStatus.CREATED:  # already decided: replay the decision
         return Decision(session.status, session.failure_reason, user.human_verified_at is not None)
 
+    await limiter.hit(RESULT_LIMIT, str(user_id))
     now = datetime.now(UTC)
     reason: str | None
+    claimed = False
     if now > session.expires_at:
         status, reason = LivenessStatus.EXPIRED, "expired"
     else:
+        try:
+            claimed = bool(
+                await limiter.client.set(_judging_key(session_id), "1", nx=True, ex=JUDGING_SECONDS)
+            )
+        except RedisError as exc:
+            raise service_unavailable(
+                "liveness_unavailable", "The check isn't responding. Try again."
+            ) from exc
+        if not claimed:
+            raise _in_progress()
         # The photos are judged with no transaction open: reading them takes a
         # moment of CPU, and row locks shouldn't be held across it.
         moves = [Challenge(move) for move in session.challenges]
         await db.rollback()
         reason = await checker.judge(moves, photos)
         status = LivenessStatus.SUCCEEDED if reason is None else LivenessStatus.FAILED
+    try:
+        return await _record(db, user_id, session_id, status, reason, ip_hash)
+    finally:
+        if claimed:
+            try:
+                await limiter.client.delete(_judging_key(session_id))
+            except RedisError:
+                log.warning("liveness_claim_not_released")  # it lapses on its own
+
+
+async def _record(
+    db: AsyncSession,
+    user_id: uuid.UUID,
+    session_id: uuid.UUID,
+    status: LivenessStatus,
+    reason: str | None,
+    ip_hash: str | None,
+) -> Decision:
+    mine = (LivenessSession.id == session_id, LivenessSession.user_id == user_id)
 
     session = await db.scalar(select(LivenessSession).where(*mine).with_for_update())
     user = await db.get(User, user_id, with_for_update=True, populate_existing=True)

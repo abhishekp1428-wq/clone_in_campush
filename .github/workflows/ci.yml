@@ -133,6 +133,12 @@ jobs:
                  frontend/android frontend/brand frontend/scripts frontend/*.md
       - name: API image
         run: docker build --tag campus-crush-api:ci backend
+      # Building isn't running: the human check's face model loads native
+      # libraries at start, and a missing one only shows when the API starts.
+      - name: API image loads the face model
+        run: >-
+          docker run --rm --entrypoint python campus-crush-api:ci -c
+          "from app.modules.verification.faces import MediaPipeFaceReader; r = MediaPipeFaceReader(); r.warm(); r.close(); print('face model ready')"
       - name: Web image (the publish stage the server runs)
         run: docker build --target publish --tag campus-crush-web:ci frontend
 

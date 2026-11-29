@@ -31,21 +31,32 @@ class LivenessChecker(Protocol):
         ...
 
 
+# Checks read at once in this process. The model reads one photo at a time
+# anyway; this keeps the rest waiting here, not each holding a worker thread.
+CHECKS_AT_ONCE = 2
+
+
 class FaceChallengeChecker:
     kind = LivenessProvider.FACE_CHALLENGE
 
     def __init__(self, reader: FaceReader | None = None) -> None:
         self.reader: FaceReader = reader or MediaPipeFaceReader()
+        self._turns = asyncio.Semaphore(CHECKS_AT_ONCE)
 
     def warm(self) -> None:
         if isinstance(self.reader, MediaPipeFaceReader):
             self.reader.warm()
 
+    def close(self) -> None:
+        if isinstance(self.reader, MediaPipeFaceReader):
+            self.reader.close()
+
     async def judge(self, challenges: list[Challenge], photos: list[bytes]) -> str | None:
         if len(photos) != len(challenges) + 1 or len(set(photos)) != len(photos):
             return "bad_frames"
         try:
-            readings = await asyncio.to_thread(lambda: [self.reader.read(p) for p in photos])
+            async with self._turns:
+                readings = await asyncio.to_thread(lambda: [self.reader.read(p) for p in photos])
         except FrameError:
             return "bad_frames"
         return judge(challenges, readings)

@@ -275,13 +275,16 @@ async def test_a_forged_client_result_changes_nothing(auth: AuthHarness) -> None
     reader = _checking(auth)
     _, session = await _start(auth)
     reader.readings.extend([FaceReading(faces=0)] * 4)
-    # The endpoint takes photos, not a verdict: anything else in the body is ignored.
+    # The endpoint takes photos, not a verdict: a body claiming one is refused.
     response = await auth.client.post(
         _result_url(session["id"]),
         json={"photos": _photos(4), "status": "succeeded", "humanVerified": True},
     )
-    assert response.json()["status"] == "failed"
+    assert response.status_code == 422
     assert (await auth.client.get("/v1/me")).json()["humanVerified"] is False
+    # The photos alone are judged on their own.
+    _, decision = await _decide(auth, session["id"])
+    assert decision == {"status": "failed", "reason": "no_face", "humanVerified": False}
 
 
 async def test_sessions_from_another_checker_are_not_decided(auth: AuthHarness) -> None:
@@ -313,3 +316,21 @@ async def test_starts_are_rate_limited_per_student(limited: AuthHarness) -> None
         assert status == 201
     status, body = await _start(limited)
     assert (status, body["code"]) == (429, "rate_limited")
+
+
+async def test_a_session_already_being_judged_is_told_to_wait(auth: AuthHarness) -> None:
+    await auth.sign_in(_email())
+    session = await _start_judged(auth)
+    reader: ScriptedReader = auth.app.state.liveness_checker.reader
+    redis = auth.app.state.rate_limiter.client
+    key = f"liveness:judging:{session['id']}"
+    await redis.set(key, "1", ex=60)  # another request is reading this check's photos
+    response = await auth.client.post(_result_url(session["id"]), json={"photos": _photos(4)})
+    assert response.status_code == 409
+    assert response.json()["code"] == "liveness_in_progress"
+    assert reader.read_photos == []
+
+    await redis.delete(key)
+    _, decision = await _decide(auth, session["id"])
+    assert decision["status"] == "succeeded"
+    assert await redis.exists(key) == 0  # let go once decided

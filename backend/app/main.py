@@ -135,6 +135,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     task.cancel()
                     with suppress(asyncio.CancelledError):
                         await task
+            if isinstance(app.state.liveness_checker, FaceChallengeChecker):
+                app.state.liveness_checker.close()
             await app.state.redis.close()
             await app.state.db.dispose()
             log.info("shutdown_complete")

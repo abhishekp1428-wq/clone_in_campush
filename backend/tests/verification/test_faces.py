@@ -4,6 +4,7 @@ Mona Lisa, from Wikimedia Commons), never a real person's photo."""
 from __future__ import annotations
 
 import io
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -21,10 +22,11 @@ def _jpeg(image: Image.Image) -> bytes:
 
 
 @pytest.fixture(scope="module")
-def reader() -> MediaPipeFaceReader:
+def reader() -> Iterator[MediaPipeFaceReader]:
     loaded = MediaPipeFaceReader()
     loaded.warm()
-    return loaded
+    yield loaded
+    loaded.close()
 
 
 @pytest.fixture(scope="module")
@@ -100,3 +102,10 @@ def test_measure_reads_the_nose_against_the_face_edges() -> None:
     assert reading.blink == pytest.approx(0.7)
     assert reading.smile == pytest.approx(0.1)
     assert reading.size == pytest.approx(0.4)
+
+
+def test_a_progressive_jpeg_is_refused() -> None:
+    out = io.BytesIO()
+    Image.new("RGB", (640, 480), (90, 80, 70)).save(out, "JPEG", progressive=True)
+    with pytest.raises(FrameError, match="not a JPEG the app takes"):
+        decode(out.getvalue())

@@ -36,9 +36,9 @@ NOSE_TIP = 1
 FACE_RIGHT_EDGE = 234  # the student's right cheek, at the face's outline
 FACE_LEFT_EDGE = 454
 
-# A phone sends 640x480 or so; anything outside this isn't from the app.
+# A phone sends 640x480 or so (800 at most); anything outside this isn't from the app.
 MIN_SIDE = 240
-MAX_SIDE = 1920
+MAX_SIDE = 1280
 # Two faces are looked for, so a second person in the photo is seen.
 MAX_FACES = 2
 
@@ -62,10 +62,14 @@ class FaceReader(Protocol):
 
 def decode(photo: bytes) -> Image.Image:
     """A JPEG of a sensible size, as RGB pixels. Anything else is refused."""
+    if not photo.startswith(b"\xff\xd8"):  # every JPEG starts with this marker
+        raise FrameError("not a JPEG")
     try:
-        with Image.open(io.BytesIO(photo)) as opened:
-            if opened.format != "JPEG":
-                raise FrameError("not a JPEG")
+        # Only the JPEG reader looks at the bytes; the phone never sends a
+        # progressive JPEG, and one with many scans is slow to decode.
+        with Image.open(io.BytesIO(photo), formats=["JPEG"]) as opened:
+            if opened.info.get("progressive") or opened.info.get("progression"):
+                raise FrameError("not a JPEG the app takes")
             width, height = opened.size
             if min(width, height) < MIN_SIDE or max(width, height) > MAX_SIDE:
                 raise FrameError("the photo is too small or too large")
@@ -129,6 +133,14 @@ class MediaPipeFaceReader:
         """Loads the model now, so the first student doesn't wait for it."""
         with self._lock:
             self._ready()
+
+    def close(self) -> None:
+        """Lets the model go. Left to the garbage collector at exit, MediaPipe
+        tears itself down after its own C library has gone, and says so."""
+        with self._lock:
+            if self._landmarker is not None:
+                self._landmarker.close()
+                self._landmarker = None
 
     def read(self, photo: bytes) -> FaceReading:
         import mediapipe as mp

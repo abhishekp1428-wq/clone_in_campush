@@ -123,13 +123,21 @@ export function CameraStep({ onDone, onClose }: { onDone: () => void; onClose: (
         }
       } catch (error) {
         if (controller.signal.aborted) return;
-        // The server may have decided already: sending again returns that decision.
-        setPhase({ kind: "error", message: describeError(error), retry: () => void decide(checked, photos) });
+        // A dropped connection or a busy server: the check may even have been
+        // decided, and sending the same photos again returns that decision.
+        // Anything else won't change on a resend, so the retry is a new check.
+        const resend =
+          !isApiError(error) || error.isRetryable || error.code === "liveness_in_progress";
+        setPhase({
+          kind: "error",
+          message: describeError(error),
+          retry: resend ? () => void decide(checked, photos) : again,
+        });
       } finally {
         window.clearTimeout(slow);
       }
     },
-    [completeHumanVerification],
+    [again, completeHumanVerification],
   );
 
   const finished = useCallback(

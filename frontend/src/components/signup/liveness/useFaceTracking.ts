@@ -29,10 +29,11 @@ const LOAD_TIMEOUT_MS = 20_000;
 /** This many failed readings in a row and the model is given up on. */
 const MAX_FAILURES = 10;
 /** The frame the model reads (and the photos) is at most this wide or tall. */
-const MAX_SIDE = 960;
+const MAX_SIDE = 800;
 /** Brightness is read from a thumbnail of the frame. */
 const SAMPLE = { width: 64, height: 48 } as const;
-const JPEG_QUALITY = 0.85;
+/** Four photos at this stay well inside the server's size limits. */
+const JPEG_QUALITY = 0.8;
 
 /**
  * Runs the face model on the live preview. Each frame is drawn once, read for

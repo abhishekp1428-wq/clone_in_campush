@@ -11,8 +11,9 @@ from pydantic import Field
 from app.core.schemas import ApiModel
 
 Move = Literal["turn_left", "turn_right", "blink", "smile"]
-# A 640x480 JPEG from the phone is 30 to 80 KB; base64 adds a third.
-Photo = Annotated[str, Field(min_length=1, max_length=400_000)]
+# A 640x480 JPEG from the phone is 30 to 80 KB; base64 adds a third. Four at
+# this most still fit the API's 1 MiB request limit.
+Photo = Annotated[str, Field(min_length=1, max_length=250_000)]
 
 
 class LivenessSessionResponse(ApiModel):
