@@ -7,21 +7,6 @@ import PAGES from "./src/config/pages.json" with { type: "json" };
 
 const SITE = "https://campuscrush.cc";
 
-/**
- * The face detector inside AWS's liveness package, for the get-ready camera
- * that runs before AWS's check (src/components/signup/liveness/faceDetector.ts).
- * The package's `exports` don't offer it, so this points at the file. Using
- * this copy rather than installing another means one detector in the bundle,
- * the one Amazon's own check uses. vitest.config.ts carries the same alias,
- * and faceDetector.test.ts fails if an upgrade moves the file.
- */
-export const AMPLIFY_FACE_DETECTION = fileURLToPath(
-  new URL(
-    "./node_modules/@aws-amplify/ui-react-liveness/dist/esm/packages/react-liveness/node_modules/@tensorflow-models/face-detection/dist/face-detection.esm.mjs",
-    import.meta.url,
-  ),
-);
-
 const escapeHtml = (value: string) =>
   value
     .replaceAll("&", "&amp;")
@@ -118,7 +103,6 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: {
         "@": fileURLToPath(new URL("./src", import.meta.url)),
-        "amplify-face-detection": AMPLIFY_FACE_DETECTION,
       },
     },
     server: { proxy },
@@ -128,20 +112,8 @@ export default defineConfig(({ mode }) => {
         output: {
           // Long-lived vendor chunks stay cached across app releases.
           //
-          // There is deliberately NO group for AWS's Face Liveness component and
-          // its face-detection runtime (@aws-amplify, @aws-sdk, @smithy,
-          // @tensorflow…). One existed, and it broke the sign-up camera check
-          // for everyone: the group moved those packages into a `liveness`
-          // chunk, but their own CommonJS dependencies — `long`, which
-          // TensorFlow calls at module scope — did not match its test and
-          // stayed behind in the lazy chunk that imports it. The two chunks
-          // then imported each other, so `long`'s wrapper was still
-          // uninitialized while the liveness chunk was evaluating, and the
-          // import died with "u is not a function" before the camera ever
-          // opened. The group bought nothing anyway: with it gone the first
-          // page load is the same four chunks and the same 191,774 bytes,
-          // because the lazy `import()` in CameraStep already keeps all of it
-          // off the landing page. Measure before adding it back.
+          // The sign-up check's face model runtime (@mediapipe) has no group:
+          // the lazy import() in CameraStep keeps it off every other page.
           codeSplitting: {
             groups: [
               {

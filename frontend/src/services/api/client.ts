@@ -28,7 +28,7 @@ export function onUnauthorized(listener: UnauthorizedListener): () => void {
   return () => listeners.delete(listener);
 }
 
-function apiOrigin(): string {
+export function apiOrigin(): string {
   return (import.meta.env.VITE_API_ORIGIN ?? "").replace(/\/+$/, "");
 }
 

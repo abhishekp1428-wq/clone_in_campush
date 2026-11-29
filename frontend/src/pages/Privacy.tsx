@@ -65,11 +65,11 @@ export default function Privacy() {
           in with Google works only for accounts your campus manages.
         </p>
         <p>
-          The live check uses your camera only while it's on screen. The video goes straight to
-          Amazon Web Services' face liveness service, which checks that a real person is there. It
-          doesn't identify you. Campus Crush keeps only the result (passed or not, with a
-          confidence score), never the video or a picture from it, and the camera turns off as soon
-          as the check ends.
+          The live check uses your camera only while it's on screen. It asks you to make three quick
+          moves (turn your head, blink, smile) and takes a photo at each one. The photos go to Campus
+          Crush's own server, which checks that a real, live person made the moves, and are deleted
+          as soon as they've been checked: they're never stored. It doesn't identify you. We keep
+          only the result (passed or not), and the camera turns off as soon as the check ends.
         </p>
       </DocSection>
 
@@ -135,7 +135,7 @@ export default function Privacy() {
       <DocSection title="Who else handles your information">
         <p>A few companies help run Campus Crush, each only for its part:</p>
         <ul className="list-disc space-y-1.5 pl-5">
-          <li>Amazon Web Services, in Mumbai: photos, the live check, photo checks and email.</li>
+          <li>Amazon Web Services, in Mumbai: photos, photo checks and email.</li>
           <li>Oracle Cloud, in Mumbai: the server and its database.</li>
           <li>Razorpay: payments.</li>
           <li>Google: only if you choose "Continue with Google".</li>

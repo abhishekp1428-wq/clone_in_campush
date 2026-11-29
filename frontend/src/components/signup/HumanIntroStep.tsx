@@ -5,12 +5,9 @@ import { PaperFace } from "./liveness/PaperFace";
 const NOTES: readonly { title: string; body: string }[] = [
   { title: "Find good light", body: "Face a lamp or a window, not away from one." },
   { title: "Hold your phone upright", body: "At eye level, about an arm's length away." },
-  // Said plainly, and before it happens. AWS's own start screen carried this
-  // warning; the check now skips that screen (RekognitionCheck), so this is
-  // the warning. The colours are how the check tells a live face from a photo.
   {
-    title: "Fit the oval",
-    body: "Then the screen flashes colours for a few seconds. Take care if flashing light affects you.",
+    title: "Fit the oval, then three quick moves",
+    body: "Turn your head, blink or smile when the screen asks. It takes about 20 seconds.",
   },
 ];
 
@@ -45,8 +42,8 @@ export function HumanIntroStep({ onContinue }: { onContinue: () => void }) {
       </ol>
 
       <p className="mt-6 text-xs leading-relaxed text-muted-foreground">
-        Amazon Rekognition checks a short video for a live person. Only the result
-        comes back to us: no images are kept, and nothing goes on your profile.
+        The check takes a photo at each move and our server looks for a live person in
+        them, then deletes them. No images are kept, and nothing goes on your profile.
       </p>
 
       {/* Stays in reach however long the page is: the board shows through

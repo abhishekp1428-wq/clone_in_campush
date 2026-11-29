@@ -70,12 +70,12 @@ export async function joinWithEmail(page: Page, email = newStudentEmail()): Prom
   return email;
 }
 
-/** From "Your campus account is verified." to the full-screen get-ready camera. */
+/** From "Your campus account is verified." to the full-screen check camera. */
 export async function startHumanCheck(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: "Show us you're real" })).toBeVisible();
   await page.getByRole("button", { name: "Start the check" }).click();
-  await expect(page.getByText("Step 1 of 2 · Get ready")).toBeVisible();
+  await expect(page.getByText("Live check", { exact: true })).toBeVisible();
 }
 
 /**
@@ -85,12 +85,10 @@ export async function startHumanCheck(page: Page): Promise<void> {
  */
 export async function passHumanCheck(page: Page): Promise<void> {
   await startHumanCheck(page);
-  // The fake camera shows no face and the guide's model can't be downloaded
-  // here (support/test.ts), so the guide stands aside and offers to start.
-  // The fake camera can take a while to start when the machine is busy.
-  await page.getByRole("button", { name: "Start anyway" }).click({ timeout: 30_000 });
-  await expect(page.getByText("Local development check")).toBeVisible({ timeout: 30_000 });
-  await page.getByRole("button", { name: "Finish check" }).click();
+  // The fake camera shows no face, so the moves can't run; the development
+  // build offers to finish without the camera, and the server's local
+  // stand-in decides. The fake camera can take a while to start when busy.
+  await page.getByRole("button", { name: "Finish without the camera (local only)" }).click({ timeout: 30_000 });
   await expect(page.getByRole("heading", { name: "Check passed" })).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Continue" }).click();
 

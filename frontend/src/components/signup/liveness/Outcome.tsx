@@ -3,8 +3,8 @@ import { ArrowRight, Check, Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Verified } from "@/components/ui/Bits";
 
-// What the check says between Amazon's camera and the next step. Every line
-// is plain centred text on the board, never a card (DESIGN.md).
+// What the check says between the camera and the next step. Every line is
+// plain centred text on the board, never a card (DESIGN.md).
 
 const PILL =
   "mt-8 flex min-h-12 items-center justify-center gap-2 rounded-full bg-primary px-8 text-sm font-semibold text-ink transition-[filter] hover:brightness-105 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-ink tap";
@@ -20,8 +20,8 @@ function Centre({ children }: { children: ReactNode }) {
 }
 
 /**
- * Only stages that really happen: Amazon's component said the video is done,
- * then the API asks Amazon for the verdict and records it in the same call.
+ * Only stages that really happen: the phone caught every move, then the
+ * server reads the photos, decides and records it in the same call.
  */
 export function Processing({ slow }: { slow: boolean }) {
   return (
@@ -32,13 +32,13 @@ export function Processing({ slow }: { slow: boolean }) {
           <span className="flex h-7 w-7 items-center justify-center rounded-full bg-success text-ink">
             <Check className="h-4 w-4" strokeWidth={3} aria-hidden />
           </span>
-          Video sent to Amazon
+          Moves caught
         </li>
         <li className="flex items-center gap-3 text-base">
           <span className="flex h-7 w-7 items-center justify-center rounded-full ring-2 ring-paper/30">
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
           </span>
-          Amazon's verdict
+          Checking the photos
         </li>
       </ol>
       {/* The line's height is kept while it's empty, so nothing above it
@@ -50,7 +50,7 @@ export function Processing({ slow }: { slow: boolean }) {
   );
 }
 
-/** A starting point: the check is waiting on the session the countdown asked for. */
+/** The check is waiting on the server's session (local development's skip). */
 export function Starting() {
   return (
     <Centre>
@@ -76,7 +76,7 @@ export function Passed({ onContinue }: { onContinue: () => void }) {
       </motion.div>
       <h1 className="mt-6 font-display text-3xl leading-tight">Check passed</h1>
       <p className="mt-2 max-w-[30ch] text-pretty text-sm text-paper/80">
-        Amazon saw a real person. One more step: your ID card.
+        We saw a real person. One more step: your ID card.
       </p>
       <button type="button" onClick={onContinue} className={PILL}>
         Continue <ArrowRight className="h-4 w-4" aria-hidden />
@@ -94,9 +94,10 @@ interface TroubleProps {
   detail?: string | null;
   /** Shrikhand for a result; the working-screen title face for a problem. */
   loud?: boolean;
+  children?: ReactNode;
 }
 
-export function Trouble({ title, body, tips, action, detail, loud = false }: TroubleProps) {
+export function Trouble({ title, body, tips, action, detail, loud = false, children }: TroubleProps) {
   return (
     <Centre>
       <h1 className={loud ? "font-display text-3xl leading-tight" : "font-title text-2xl leading-tight"}>
@@ -118,6 +119,7 @@ export function Trouble({ title, body, tips, action, detail, loud = false }: Tro
           {action.label}
         </button>
       )}
+      {children}
       {detail && (
         <p className="mt-6 max-w-[34ch] wrap-break-word text-[0.75rem] leading-relaxed text-paper/60">
           If it keeps happening, send us this: {detail}

@@ -1,7 +1,9 @@
-// Phase 6 milestone: auth → college → liveness, against the real API, database,
-// Redis and email. The API runs its local-development liveness provider (AWS
-// Rekognition can't run locally); the server still creates, decides and
-// records every check, and nothing but its decision lets a student in.
+// Phase 6 milestone: auth → college → human check, against the real API,
+// database, Redis and email. The browser's fake camera shows no face, so the
+// moves can't be made here: the API runs its local-development checker and the
+// development build offers to finish without the camera. The server still
+// creates, decides and records every check, and nothing but its decision lets
+// a student in. The face model itself does load and run here (see the last test).
 import { joinWithEmail, passHumanCheck, startHumanCheck } from "./support/auth";
 import { expect, test } from "./support/test";
 
@@ -88,12 +90,14 @@ test("the check is one full screen: nothing scrolls, and the way out is in reach
     return scroller ? scroller.scrollHeight <= window.innerHeight : true;
   });
   expect(fits).toBe(true);
-  await expect(page.getByRole("button", { name: "Start anyway" })).toBeInViewport({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Finish without the camera (local only)" })).toBeInViewport({
+    timeout: 30_000,
+  });
   await page.getByRole("button", { name: "Close the check" }).click();
   await expect(page.getByRole("heading", { name: "Show us you're real" })).toBeVisible();
 });
 
-test("no session is spent until the countdown", async ({ page }) => {
+test("the face model runs, and no check is started until a face is in place", async ({ page }) => {
   const started: string[] = [];
   page.on("request", (request) => {
     if (request.method() === "POST" && request.url().endsWith("/v1/verification/liveness/sessions")) {
@@ -102,10 +106,12 @@ test("no session is spent until the countdown", async ({ page }) => {
   });
   await joinWithEmail(page);
   await startHumanCheck(page);
-  const startAnyway = page.getByRole("button", { name: "Start anyway" });
-  await expect(startAnyway).toBeVisible({ timeout: 30_000 });
+  // The model loaded from our own server and read the fake camera: no face.
+  await expect(page.getByRole("status").filter({ hasText: "Position your face inside the frame" })).toBeVisible({
+    timeout: 60_000,
+  });
   expect(started).toHaveLength(0);
-  await startAnyway.click();
-  await expect(page.getByText("Local development check")).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Finish without the camera (local only)" }).click();
+  await expect(page.getByRole("heading", { name: "Check passed" })).toBeVisible({ timeout: 30_000 });
   expect(started).toHaveLength(1);
 });

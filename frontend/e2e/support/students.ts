@@ -33,12 +33,13 @@ export async function signUpByApi(page: Page, email: string): Promise<void> {
   await page.goto("/help"); // any page of the app: the API calls need its origin
   const { challengeId } = await post<{ challengeId: string }>(page, "/v1/auth/email/start", { email });
   await post(page, "/v1/auth/email/verify", { challengeId, code: await latestCode(email) });
-  // The E2E server runs the local-development liveness provider; the server
-  // still starts, decides and records the check.
+  // The E2E server runs the local-development checker, which needs no photos;
+  // the server still starts, decides and records the check.
   const { id } = await post<{ id: string }>(page, "/v1/verification/liveness/sessions");
   const result = await post<{ humanVerified: boolean }>(
     page,
     `/v1/verification/liveness/sessions/${id}/result`,
+    { photos: [] },
   );
   expect(result.humanVerified).toBe(true);
 }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
- * The front camera for the get-ready step.
+ * The front camera for the check.
  *
  * `paused`: the page was hidden (phone locked, another app opened), so the
  * camera was let go; it's asked for again when the page comes back. A camera
@@ -20,7 +20,7 @@ export function cameraProblem(error: unknown): "denied" | "missing" | "busy" {
   return "busy";
 }
 
-/** Small on purpose: the detector reads a downscaled frame, and Amazon asks for its own. */
+/** Small on purpose: the model reads it a dozen times a second, and the photos stay light. */
 const CONSTRAINTS: MediaStreamConstraints = {
   video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
   audio: false,
@@ -28,8 +28,8 @@ const CONSTRAINTS: MediaStreamConstraints = {
 
 /**
  * Waits before asking again when the camera says it's busy or not there. A
- * camera the page itself let go a moment ago (the get-ready step handing over,
- * or coming back from Amazon's check) can still be closing, and for a few
+ * camera the page itself let go a moment ago (a check that just ended, or the
+ * page coming back into view) can still be closing, and for a few
  * hundred milliseconds that answers NotReadableError on Android, or even
  * NotFoundError (seen in Edge under load). A refusal is never retried.
  */
@@ -42,7 +42,7 @@ export function useCamera(): {
   status: CameraStatus;
   stream: MediaStream | null;
   retry: () => void;
-  /** Lets the camera go for good, before Amazon's check opens its own. */
+  /** Lets the camera go for good, once the moves are done. */
   release: () => void;
 } {
   const [status, setStatus] = useState<CameraStatus>("asking");

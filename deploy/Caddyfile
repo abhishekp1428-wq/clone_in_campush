@@ -164,18 +164,17 @@ Policy: https://campuscrush.cc/terms
 		}
 
 		# **Report-Only on purpose.** This policy names every outside service the
-		# app uses, and getting one wrong blocks it. Two of them are the live
-		# check (Amazon Rekognition over a WebSocket, plus a face model fetched
-		# from a CDN) and Razorpay Checkout, neither of which can be exercised
-		# from a browser on a laptop: the first needs a camera on a real phone,
-		# the second needs live keys. Report-Only never blocks anything and logs
+		# app uses, and getting one wrong blocks it. Razorpay Checkout can't be
+		# exercised from a browser on a laptop: it needs live keys. Report-Only
+		# never blocks anything and logs
 		# each violation to the browser console, so the policy can be proved
 		# against a real sign-up and a real payment first. Turn it on by renaming
 		# this one header to Content-Security-Policy, and nothing else.
 		#
 		# script-src carries no 'unsafe-inline': the page has no inline script
 		# (the browser check is /legacy-check.js), which is what makes the
-		# policy worth having. 'wasm-unsafe-eval' is the live check's face model.
+		# policy worth having. 'wasm-unsafe-eval' is the live check's face model
+		# (MediaPipe's WebAssembly runtime, served from this site).
 		# There is no upgrade-insecure-requests: it is ignored in Report-Only, and
 		# the site is HTTPS with HSTS, which already forbids the plain-text kind.
 		# style-src keeps 'unsafe-inline' because framer-motion animates by
@@ -188,7 +187,7 @@ Policy: https://campuscrush.cc/terms
 		# the Reporting API's report-to. A week of real use with none, or only
 		# ones understood, is the evidence to enforce (DEPLOY_ORACLE.md).
 		header Reporting-Endpoints "csp=\"https://{$SITE_DOMAIN}/v1/csp-reports\""
-		header Content-Security-Policy-Report-Only "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'wasm-unsafe-eval' https://checkout.razorpay.com https://accounts.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.amazonaws.com; media-src 'self' blob: https://*.amazonaws.com; font-src 'self'; worker-src 'self' blob:; connect-src 'self' https://*.amazonaws.com wss://*.amazonaws.com https://*.razorpay.com https://storage.googleapis.com https://cdn.jsdelivr.net; frame-src https://checkout.razorpay.com https://api.razorpay.com https://accounts.google.com; report-uri /v1/csp-reports; report-to csp"
+		header Content-Security-Policy-Report-Only "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'wasm-unsafe-eval' https://checkout.razorpay.com https://accounts.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.amazonaws.com; media-src 'self' blob: https://*.amazonaws.com; font-src 'self'; worker-src 'self' blob:; connect-src 'self' https://*.amazonaws.com https://*.razorpay.com; frame-src https://checkout.razorpay.com https://api.razorpay.com https://accounts.google.com; report-uri /v1/csp-reports; report-to csp"
 
 		# Vite fingerprints these filenames, so they are safe to keep forever.
 		@immutable path /assets/*
