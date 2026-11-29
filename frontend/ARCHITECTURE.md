@@ -282,8 +282,10 @@ campus domain can ask for a code; the server refuses the rest on the first
 screen and its message names the domain to use.
 
 - **Sign-up:** email → code → the server records the campus the address
-  proves → the live check (`livenessService`: Amazon Rekognition Face Liveness
-  when deployed, the server's local stand-in in development) → onboarding.
+  proves → the live check (`livenessService`: three random moves the server
+  picks, caught as photos by MediaPipe's face model on the phone and judged
+  by the same model on the server, which deletes them; the server's local
+  stand-in in development) → onboarding.
   Route guards follow the session's flags (`RequireHumanVerified`,
   `RequireOnboarding`); every endpoint checks the same things again.
 - **Log out** ends the server session. The device keeps the student's Duos for

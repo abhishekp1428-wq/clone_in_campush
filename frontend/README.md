@@ -46,8 +46,9 @@ production build. To see what a real visitor gets, run `npm run build` then
   server emails a one-time code; locally it's printed in the API's terminal
   (the `email_written` line) and kept in `backend/.mail/`.
 - **Human check:** locally the API uses its development stand-in, so the check
-  shows "Local development check" and passes when you finish it. Deployed, it's
-  Amazon Rekognition Face Liveness.
+  offers "Finish without the camera (local only)" and passes. With a webcam you
+  can try the real moves; set `LIVENESS_PROVIDER=face_challenge` in the API's
+  `.env` to have the server judge them as it does when deployed.
 - **Your profile:** 16 questions, saved on the server as you go (a refresh or
   another device resumes where you stopped). Photos upload to object storage
   and are processed there; you need two.
