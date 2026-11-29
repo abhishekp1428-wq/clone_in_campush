@@ -20,6 +20,7 @@ dependencies = [
   "requests>=2.34.2",
   "cryptography>=50.0.1",
   "pillow>=11.3",
+  "mediapipe>=1.2.3",
 ]
 
 [dependency-groups]
@@ -30,7 +31,7 @@ dev = [
   "ruff>=0.6",
   "mypy>=1.11",
   "pytest-cov>=5.0",
-  "boto3-stubs[rekognition,s3,sesv2,sts]>=1.43.101",
+  "boto3-stubs[rekognition,s3,sesv2]>=1.43.101",
   "types-requests>=2.33.0.20260906",
   "httpx-ws>=0.7",
 ]
@@ -65,7 +66,7 @@ warn_unreachable = true
 exclude = ["^migrations/versions/", "^\\.venv/"]
 
 [[tool.mypy.overrides]]
-module = ["asyncpg.*"]
+module = ["asyncpg.*", "mediapipe.*"]
 ignore_missing_imports = true
 
 [tool.pydantic-mypy]

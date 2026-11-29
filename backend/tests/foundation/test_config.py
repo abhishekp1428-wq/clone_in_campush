@@ -10,7 +10,6 @@ from pydantic import ValidationError
 from app.core.config import AppEnv, Settings
 from tests.conftest import (
     TEST_DATABASE_URL,
-    TEST_LIVENESS_ROLE_ARN,
     TEST_REDIS_URL,
     deployed_overrides,
     make_settings,
@@ -146,9 +145,7 @@ def test_private_backing_services_skip_tls_but_must_really_be_private(env: str) 
 
 def test_development_and_local_accept_plain_connections() -> None:
     real_providers = {
-        "liveness_provider": "aws_rekognition",
-        "liveness_region": "ap-south-1",
-        "liveness_client_role_arn": TEST_LIVENESS_ROLE_ARN,
+        "liveness_provider": "face_challenge",
         "media_moderation_provider": "aws_rekognition",
         "media_moderation_region": "ap-south-1",
         # Only local and test may use the outbox.

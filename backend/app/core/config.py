@@ -31,7 +31,6 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from app.core.crypto import parse_keyring
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
-_ROLE_ARN = re.compile(r"^arn:aws[a-z-]*:iam::\d{12}:role/[\w+=,.@/-]{1,512}$")
 _BUCKET = re.compile(r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")
 MEBIBYTE = 1024 * 1024
 # What the settings ship with, so local development needs no Razorpay account.
@@ -180,15 +179,11 @@ class Settings(BaseSettings):
     google_client_id: str | None = None
 
     # --- human verification (Phase 6) ------------------------------------------------------
-    # `aws_rekognition` (Amazon Rekognition Face Liveness) everywhere except local
-    # development and tests, which may use the explicit `local_dev` stand-in.
-    liveness_provider: Literal["aws_rekognition", "local_dev"] = "local_dev"
-    liveness_region: str | None = None
-    # Role the API assumes to give the browser short-lived credentials that can
-    # only call rekognition:StartFaceLivenessSession.
-    liveness_client_role_arn: str | None = None
-    liveness_confidence_threshold: float = Field(default=80.0, ge=50.0, le=100.0)
-    liveness_attempt_limit: int = Field(default=10, ge=1, le=100)
+    # `face_challenge` (the server's own check: random moves, judged here with
+    # MediaPipe) everywhere except local development and tests, which may use the
+    # explicit `local_dev` stand-in.
+    liveness_provider: Literal["face_challenge", "local_dev"] = "local_dev"
+    liveness_attempt_limit: int = Field(default=30, ge=1, le=100)
     liveness_attempt_window_seconds: int = Field(default=86_400, ge=60, le=604_800)
 
     # --- profiles (Phase 7) --------------------------------------------------------------
@@ -299,8 +294,6 @@ class Settings(BaseSettings):
         "google_client_id",
         "session_cookie_domain",
         "ses_region",
-        "liveness_region",
-        "liveness_client_role_arn",
         "media_s3_endpoint_url",
         "media_access_key_id",
         "media_secret_access_key",
@@ -313,21 +306,13 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _validate_liveness(self) -> Self:
-        if self.liveness_provider == "local_dev":
-            if self.app_env not in (AppEnv.LOCAL, AppEnv.TEST):
-                raise ValueError(
-                    f"LIVENESS_PROVIDER=local_dev is only for local and test, not {self.app_env}"
-                )
-        else:
-            if not self.liveness_region:
-                raise ValueError("LIVENESS_PROVIDER=aws_rekognition requires LIVENESS_REGION")
-            if not self.liveness_client_role_arn or not _ROLE_ARN.match(
-                self.liveness_client_role_arn
-            ):
-                raise ValueError(
-                    "LIVENESS_PROVIDER=aws_rekognition requires LIVENESS_CLIENT_ROLE_ARN "
-                    "(arn:aws:iam::<account>:role/<name>)"
-                )
+        if self.liveness_provider == "local_dev" and self.app_env not in (
+            AppEnv.LOCAL,
+            AppEnv.TEST,
+        ):
+            raise ValueError(
+                f"LIVENESS_PROVIDER=local_dev is only for local and test, not {self.app_env}"
+            )
         return self
 
     @field_validator("media_bucket")

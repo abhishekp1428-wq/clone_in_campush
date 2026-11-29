@@ -47,7 +47,7 @@ from app.modules.media.service import MediaUrls
 from app.modules.media.worker import MediaProcessor, check_video_support
 from app.modules.payments.razorpay import RazorpayGateway
 from app.modules.realtime.hub import RealtimeHub
-from app.modules.verification.providers import build_liveness_provider
+from app.modules.verification.providers import FaceChallengeChecker, build_liveness_checker
 
 log = get_logger(__name__)
 
@@ -76,7 +76,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.google_verifier = (
             GoogleTokenVerifier(settings.google_client_id) if settings.google_client_id else None
         )
-        app.state.liveness_provider = build_liveness_provider(settings)
+        app.state.liveness_checker = build_liveness_checker(settings)
+        if isinstance(app.state.liveness_checker, FaceChallengeChecker):
+            # The face model loads once, before the first student needs it.
+            await asyncio.to_thread(app.state.liveness_checker.warm)
         app.state.payment_gateway = RazorpayGateway(settings)
         app.state.field_cipher = FieldCipher(settings.field_keyring)
         app.state.media_storage = ObjectStorage(settings)

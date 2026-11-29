@@ -38,7 +38,6 @@ TEST_ORIGIN = "http://localhost:5173"
 TEST_AUTH_SECRET = "test-only-auth-secret-0123456789abcdef"
 # Where the outbox transport writes test emails (most tests capture them in memory).
 TEST_EMAIL_OUTBOX = str(Path(tempfile.gettempdir()) / "campus-crush-test-mail")
-TEST_LIVENESS_ROLE_ARN = "arn:aws:iam::123456789012:role/campus-crush-liveness-client"
 TEST_FIELD_KEYS = "t1:test-only-field-encryption-key-0123456789abcdef"
 # The docker compose object store (RustFS); tests use their own bucket.
 TEST_S3_ENDPOINT = os.environ.get("TEST_S3_ENDPOINT", "http://127.0.0.1:9000")
@@ -75,9 +74,7 @@ def deployed_overrides(env: str = "production") -> dict[str, Any]:
         "auth_secret": "9f2c1e7a4b8d3f60c5a1e9b7d2f4a8c6e1b3d5f7a9c2e4b6d8f0a1c3e5b7d9f1",
         "email_transport": "ses",
         "ses_region": "ap-south-1",
-        "liveness_provider": "aws_rekognition",
-        "liveness_region": "ap-south-1",
-        "liveness_client_role_arn": TEST_LIVENESS_ROLE_ARN,
+        "liveness_provider": "face_challenge",
         "field_encryption_keys": "k1:Qm9vc3RlZC1yYW5kb20ta2V5LW1hdGVyaWFsLWZvci1wcm9kdWN0aW9u",
         "media_bucket": f"campus-crush-media-{env}",
         "media_region": "ap-south-1",

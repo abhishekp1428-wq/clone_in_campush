@@ -1,32 +1,33 @@
-"""/v1/verification/liveness: start a check, then ask the server for its decision."""
+"""/v1/verification/liveness: start a check, then send its photos for the server's decision."""
 
 from __future__ import annotations
 
+import base64
+import binascii
 import math
 import uuid
 from datetime import UTC, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, cast
 
 from fastapi import APIRouter, Depends, Request, status
+from fastapi.responses import FileResponse
 
 from app.core.deps import SessionDep, SettingsDep
-from app.core.errors import PROBLEM_RESPONSES
+from app.core.errors import PROBLEM_RESPONSES, AppError
 from app.core.origin import require_trusted_origin
 from app.db.enums import LivenessProvider, LivenessStatus
 from app.modules.auth.deps import IpHashDep, RateLimiterDep
 from app.modules.colleges.deps import CurrentMemberDep
-from app.modules.verification.providers import LivenessProviderClient
+from app.modules.verification.faces import MODEL_PATH
+from app.modules.verification.providers import LivenessChecker
 from app.modules.verification.schemas import (
-    LivenessCredentials,
+    LivenessResultRequest,
     LivenessResultResponse,
     LivenessSessionResponse,
+    Move,
 )
 from app.modules.verification.service import decide, start_check
 
-_PROVIDER: dict[LivenessProvider, Literal["aws_rekognition", "local_dev"]] = {
-    LivenessProvider.AWS_REKOGNITION: "aws_rekognition",
-    LivenessProvider.LOCAL_DEV: "local_dev",
-}
 _OUTCOME: dict[LivenessStatus, Literal["succeeded", "failed", "expired"]] = {
     LivenessStatus.SUCCEEDED: "succeeded",
     LivenessStatus.FAILED: "failed",
@@ -41,63 +42,78 @@ router = APIRouter(
 )
 
 
-def get_liveness_provider(request: Request) -> LivenessProviderClient:
-    provider: LivenessProviderClient = request.app.state.liveness_provider
-    return provider
+def get_liveness_checker(request: Request) -> LivenessChecker:
+    checker: LivenessChecker = request.app.state.liveness_checker
+    return checker
 
 
-LivenessProviderDep = Annotated[LivenessProviderClient, Depends(get_liveness_provider)]
+LivenessCheckerDep = Annotated[LivenessChecker, Depends(get_liveness_checker)]
+
+
+def _photos(body: LivenessResultRequest | None) -> list[bytes]:
+    if body is None:
+        return []
+    try:
+        return [base64.b64decode(photo, validate=True) for photo in body.photos]
+    except (binascii.Error, ValueError) as exc:
+        raise AppError(422, "invalid_photo", "A photo from the check couldn't be read.") from exc
+
+
+@router.get(
+    "/face-model",
+    response_class=FileResponse,
+    summary="The face model the phone guides the check with (the server judges with it too)",
+)
+async def face_model() -> FileResponse:
+    return FileResponse(
+        MODEL_PATH,
+        media_type="application/octet-stream",
+        headers={"Cache-Control": "public, max-age=604800"},
+    )
 
 
 @router.post(
     "/sessions",
     status_code=status.HTTP_201_CREATED,
     response_model=LivenessSessionResponse,
-    summary="Start a liveness check (verified college members who aren't verified yet)",
+    summary="Start a human check (verified college members who aren't verified yet)",
 )
 async def create_session(
     member: CurrentMemberDep,
     db: SessionDep,
     settings: SettingsDep,
-    provider: LivenessProviderDep,
+    checker: LivenessCheckerDep,
     limiter: RateLimiterDep,
     ip_hash: IpHashDep,
 ) -> LivenessSessionResponse:
-    started = await start_check(db, member.user.id, provider, limiter, settings, ip_hash)
-    credentials = started.provider.credentials
+    session = await start_check(db, member.user.id, checker, limiter, settings, ip_hash)
     now = datetime.now(UTC)
+    provider: Literal["face_challenge", "local_dev"] = (
+        "local_dev" if session.provider is LivenessProvider.LOCAL_DEV else "face_challenge"
+    )
     return LivenessSessionResponse(
-        id=started.session.id,
-        provider=_PROVIDER[started.session.provider],
-        provider_session_id=started.session.provider_session_id,
-        region=started.provider.region,
-        credentials=LivenessCredentials(
-            access_key_id=credentials.access_key_id,
-            secret_access_key=credentials.secret_access_key,
-            session_token=credentials.session_token,
-            expiration=credentials.expiration,
-        )
-        if credentials
-        else None,
-        expires_at=started.session.expires_at,
-        expires_in_seconds=max(0, math.ceil((started.session.expires_at - now).total_seconds())),
+        id=session.id,
+        provider=provider,
+        challenges=cast(list[Move], session.challenges),
+        expires_at=session.expires_at,
+        expires_in_seconds=max(0, math.ceil((session.expires_at - now).total_seconds())),
     )
 
 
 @router.post(
     "/sessions/{session_id}/result",
     response_model=LivenessResultResponse,
-    summary="The server's decision for a finished check (asks the provider itself)",
+    summary="Send the check's photos; the server judges them, records its decision and drops them",
 )
 async def session_result(
     session_id: uuid.UUID,
     member: CurrentMemberDep,
     db: SessionDep,
-    settings: SettingsDep,
-    provider: LivenessProviderDep,
+    checker: LivenessCheckerDep,
     ip_hash: IpHashDep,
+    body: LivenessResultRequest | None = None,
 ) -> LivenessResultResponse:
-    decision = await decide(db, member.user.id, session_id, provider, settings, ip_hash)
+    decision = await decide(db, member.user.id, session_id, _photos(body), checker, ip_hash)
     return LivenessResultResponse(
         status=_OUTCOME[decision.status],
         reason=decision.reason,

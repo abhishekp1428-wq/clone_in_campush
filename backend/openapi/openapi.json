@@ -4338,35 +4338,21 @@
         "title": "LiveResponse",
         "type": "object"
       },
-      "LivenessCredentials": {
+      "LivenessResultRequest": {
         "additionalProperties": false,
-        "description": "Short-lived AWS credentials that can only start this kind of check.",
         "properties": {
-          "accessKeyId": {
-            "title": "Accesskeyid",
-            "type": "string"
-          },
-          "expiration": {
-            "format": "date-time",
-            "title": "Expiration",
-            "type": "string"
-          },
-          "secretAccessKey": {
-            "title": "Secretaccesskey",
-            "type": "string"
-          },
-          "sessionToken": {
-            "title": "Sessiontoken",
-            "type": "string"
+          "photos": {
+            "items": {
+              "maxLength": 400000,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 4,
+            "title": "Photos",
+            "type": "array"
           }
         },
-        "required": [
-          "accessKeyId",
-          "secretAccessKey",
-          "sessionToken",
-          "expiration"
-        ],
-        "title": "LivenessCredentials",
+        "title": "LivenessResultRequest",
         "type": "object"
       },
       "LivenessResultResponse": {
@@ -4408,15 +4394,18 @@
       "LivenessSessionResponse": {
         "additionalProperties": false,
         "properties": {
-          "credentials": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/LivenessCredentials"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "challenges": {
+            "items": {
+              "enum": [
+                "turn_left",
+                "turn_right",
+                "blink",
+                "smile"
+              ],
+              "type": "string"
+            },
+            "title": "Challenges",
+            "type": "array"
           },
           "expiresAt": {
             "format": "date-time",
@@ -4434,34 +4423,17 @@
           },
           "provider": {
             "enum": [
-              "aws_rekognition",
+              "face_challenge",
               "local_dev"
             ],
             "title": "Provider",
             "type": "string"
-          },
-          "providerSessionId": {
-            "title": "Providersessionid",
-            "type": "string"
-          },
-          "region": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Region"
           }
         },
         "required": [
           "id",
           "provider",
-          "providerSessionId",
-          "region",
-          "credentials",
+          "challenges",
           "expiresAt",
           "expiresInSeconds"
         ],
@@ -28000,6 +27972,108 @@
         ]
       }
     },
+    "/v1/verification/liveness/face-model": {
+      "get": {
+        "operationId": "face_model_v1_verification_liveness_face_model_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "The face model the phone guides the check with (the server judges with it too)",
+        "tags": [
+          "verification"
+        ]
+      }
+    },
     "/v1/verification/liveness/sessions": {
       "post": {
         "operationId": "create_session_v1_verification_liveness_sessions_post",
@@ -28103,7 +28177,7 @@
             "description": "Service temporarily unavailable."
           }
         },
-        "summary": "Start a liveness check (verified college members who aren't verified yet)",
+        "summary": "Start a human check (verified college members who aren't verified yet)",
         "tags": [
           "verification"
         ]
@@ -28124,6 +28198,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/LivenessResultRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -28224,7 +28315,7 @@
             "description": "Service temporarily unavailable."
           }
         },
-        "summary": "The server's decision for a finished check (asks the provider itself)",
+        "summary": "Send the check's photos; the server judges them, records its decision and drops them",
         "tags": [
           "verification"
         ]

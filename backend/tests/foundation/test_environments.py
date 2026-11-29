@@ -15,7 +15,6 @@ from tests.conftest import (
     TEST_AUTH_SECRET,
     TEST_DATABASE_URL,
     TEST_FIELD_KEYS,
-    TEST_LIVENESS_ROLE_ARN,
     TEST_REDIS_URL,
     make_settings,
     running_app,
@@ -53,10 +52,9 @@ _REQUIRED = (
     f"AUTH_SECRET={TEST_AUTH_SECRET}\n"
     f"FIELD_ENCRYPTION_KEYS={TEST_FIELD_KEYS}\n"
     "MEDIA_BUCKET=campus-crush-media-test\n"
-    # `development` (used below) is an AWS environment: real liveness and moderation only.
-    "LIVENESS_PROVIDER=aws_rekognition\n"
-    "LIVENESS_REGION=ap-south-1\n"
-    f"LIVENESS_CLIENT_ROLE_ARN={TEST_LIVENESS_ROLE_ARN}\n"
+    # `development` (used below) is a deployed environment: the real human check
+    # and moderation only.
+    "LIVENESS_PROVIDER=face_challenge\n"
     "MEDIA_MODERATION_PROVIDER=aws_rekognition\n"
     "MEDIA_MODERATION_REGION=ap-south-1\n"
     # ...and, like every environment but local and test, it sends real email.
