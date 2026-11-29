@@ -264,11 +264,6 @@ export function whySummary(signals: readonly SharedSignal[]): string {
   return `${first.short} · ${lowerFirst(second.short)}`;
 }
 
-/** "You both chose X." → "you both chose X", for use mid-sentence. */
-export function asClause(sentence: string): string {
-  return lowerFirst(sentence.replace(/[.!]$/, ""));
-}
-
 function lowerFirst(text: string): string {
   return text.charAt(0).toLowerCase() + text.slice(1);
 }

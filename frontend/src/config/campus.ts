@@ -13,8 +13,5 @@ export const NEARBY_CITIES: readonly string[] = [CAMPUS_CITY, "Morena", "Datia",
 /** The launch campus's email domain, for help copy (the server decides who can join). */
 export const COLLEGE_EMAIL_DOMAIN = "mitsgwl.ac.in";
 
-/** Shown in the Welcome pill ("Built for your campus"). */
-export const CAMPUS_LABEL = "your campus";
-
 /** Discover's subtitle, after the college name. */
 export const DISCOVER_TAGLINE = "People worth knowing";

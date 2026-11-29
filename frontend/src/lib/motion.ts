@@ -72,9 +72,6 @@ export const QUESTION = { duration: 0.3, ease: EASE_OUT_QUINT } as const satisfi
 /** Their ring round an option, drawn after yours: later when it goes round your pick too, so the two don't overlap. */
 export const THEIR_RING_DELAY = { afterYours: 0.5, alone: 0.3 } as const;
 
-/** A finished game's list (a sealed game's summary) arriving line by line, in seconds. */
-export const LIST_IN = { delay: 0.1, stagger: 0.05 } as const;
-
 /** The pause before a finish seen live. */
 export const FINISH_HOLD_MS = 1000;
 

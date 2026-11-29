@@ -32,7 +32,6 @@ ROWS: Final = 16
 START: Final = (0, 0)
 EGG: Final = (COLS - 1, ROWS - 1)
 MIN_MS_PER_MOVE: Final = 25
-MAX_MOVES: Final = 768
 ROUND: Final = "run"
 
 UP, RIGHT, DOWN, LEFT = 1, 2, 4, 8

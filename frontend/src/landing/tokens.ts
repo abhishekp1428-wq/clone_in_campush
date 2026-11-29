@@ -47,8 +47,6 @@ export const FIELD = {
   },
 } as const;
 
-export type FieldName = keyof typeof FIELD;
-
 /**
  * Type. Shrikhand is for feeling, the condensed shout is for facts said loudly,
  * and Anek Latin carries the rest. Headings hold one colour: no gradients, no
