@@ -67,6 +67,19 @@ jobs:
       UV_HTTP_RETRIES: "8"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # MediaPipe (the human check's face model, which tests/verification and
+      # every app started with deployed settings load) links the EGL and GLES
+      # libraries even on the CPU. The runner has neither; the API image
+      # installs the same two (backend/Dockerfile).
+      - name: Libraries the face model links
+        run: |
+          for attempt in 1 2 3; do
+            sudo apt-get update \
+              && sudo apt-get install --yes --no-install-recommends libegl1 libgles2 \
+              && exit 0
+            sleep $((attempt * 15))
+          done
+          exit 1
       # uv itself: from GitHub's release files, and from PyPI if those fail.
       - id: uv
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
