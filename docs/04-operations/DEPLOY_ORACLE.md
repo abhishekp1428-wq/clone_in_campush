@@ -270,11 +270,12 @@ cross-building, no registry, no `--platform` flag. Every base image the
 Dockerfile uses (`python:3.11.9-slim`, the `uv` binary, `postgres:17-alpine`,
 `valkey/valkey:8-alpine`, `caddy:2.10-alpine`) publishes an arm64 build.
 
-## 7. AWS — one IAM user, one role, SES **(console)**
+## 7. AWS — one IAM user, SES **(console)**
 
-The API needs AWS for three things: sending email (SES), face liveness and
-photo moderation (Rekognition), and the media bucket (S3). There is no instance
-role outside AWS, so it authenticates with an IAM user's access key.
+The API needs AWS for three things: sending email (SES), photo moderation
+(Rekognition), and the media bucket (S3). The human check needs nothing from
+AWS: the API runs it itself. There is no instance role outside AWS, so it
+authenticates with an IAM user's access key.
 
 **a. Create the IAM user** `campus-crush-api`, programmatic access only, and
 attach this inline policy. These are exactly the calls the code makes — no
@@ -291,20 +292,10 @@ more:
       "Resource": "*"
     },
     {
-      "Sid": "LivenessAndModeration",
+      "Sid": "Moderation",
       "Effect": "Allow",
-      "Action": [
-        "rekognition:CreateFaceLivenessSession",
-        "rekognition:GetFaceLivenessSessionResults",
-        "rekognition:DetectModerationLabels"
-      ],
+      "Action": "rekognition:DetectModerationLabels",
       "Resource": "*"
-    },
-    {
-      "Sid": "AssumeTheBrowsersLivenessRole",
-      "Effect": "Allow",
-      "Action": "sts:AssumeRole",
-      "Resource": "arn:aws:iam::ACCOUNT_ID:role/CampusCrushLiveness"
     },
     {
       "Sid": "Media",
@@ -329,45 +320,11 @@ storage failure.
 Keep the access key id and secret for `AWS_ACCESS_KEY_ID` and
 `AWS_SECRET_ACCESS_KEY`.
 
-**b. Create the role the browser borrows.** Face liveness runs in the student's
-browser, so the API assumes a role and hands the browser credentials that can
-do exactly one thing. Create a role named `CampusCrushLiveness`:
-
-*Permissions policy:*
-
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Effect": "Allow",
-      "Action": "rekognition:StartFaceLivenessSession",
-      "Resource": "*"
-    }
-  ]
-}
-```
-
-*Trust policy* — only your API user may assume it:
-
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Effect": "Allow",
-      "Principal": { "AWS": "arn:aws:iam::ACCOUNT_ID:user/campus-crush-api" },
-      "Action": "sts:AssumeRole"
-    }
-  ]
-}
-```
-
-The API narrows it further at call time with a session policy, and asks for the
-STS minimum of 900 seconds. Leave the role's maximum session duration at its
-default.
-
-Its ARN goes in `LIVENESS_CLIENT_ROLE_ARN`.
+**b. (Removed.)** Amazon's face liveness and its `CampusCrushLiveness` role were
+replaced by the API's own check in November 2026 (app 1.7). A server set up before then
+can delete that role and drop the `CreateFaceLivenessSession`,
+`GetFaceLivenessSessionResults` and `sts:AssumeRole` lines from the user's
+policy.
 
 **c. SES.** Sign-in codes come from `no-reply@campuscrush.cc`, signed for the
 domain so they don't land in spam. In `ap-south-1`:
@@ -631,7 +588,8 @@ is in the way.
 Then the only test that really counts: on a phone, sign up with a real
 `@mitsgwl.ac.in` address and go all the way through — code by email, liveness,
 ID card photo, profile, a photo upload, a swap, and a chat message with a
-second account. That exercises SES, Rekognition, STS, S3 and the WebSocket in
+second account. That exercises SES, the live check, Rekognition moderation, S3
+and the WebSocket in
 the order a student will.
 
 Then pay, once in the browser and once in the Android app (step 15): Profile →
@@ -887,10 +845,10 @@ user agent, which `frontend/capacitor.config.ts` reads straight out of
 
 `deploy/Caddyfile` sends the policy as **Content-Security-Policy-Report-Only**.
 It names every outside service the app uses, and blocking one by mistake breaks
-that feature with nothing in the logs to say why. Two of them cannot be tried
-from a browser on a laptop: the live check (Amazon Rekognition over a WebSocket,
-plus a face model from a CDN) needs a camera on a real phone, and Razorpay
-Checkout needs live keys.
+that feature with nothing in the logs to say why. Razorpay Checkout cannot be
+tried from a browser on a laptop: it needs live keys. The live check is all
+this site's own (its face model's WebAssembly needs `'wasm-unsafe-eval'`), but
+try it on a real phone too.
 
 So prove it first, then enforce it:
 

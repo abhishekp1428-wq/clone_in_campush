@@ -13,7 +13,6 @@ from tests.conftest import (
     TEST_AUTH_SECRET,
     TEST_DATABASE_URL,
     TEST_FIELD_KEYS,
-    TEST_LIVENESS_ROLE_ARN,
     TEST_REDIS_URL,
 )
 
@@ -35,9 +34,7 @@ def test_a_failing_migration_logs_its_type_not_its_message() -> None:
         "AUTH_SECRET": TEST_AUTH_SECRET,
         "FIELD_ENCRYPTION_KEYS": TEST_FIELD_KEYS,
         "MEDIA_BUCKET": "campus-crush-media-test",
-        "LIVENESS_PROVIDER": "aws_rekognition",
-        "LIVENESS_REGION": "ap-south-1",
-        "LIVENESS_CLIENT_ROLE_ARN": TEST_LIVENESS_ROLE_ARN,
+        "LIVENESS_PROVIDER": "face_challenge",
         "MEDIA_MODERATION_PROVIDER": "aws_rekognition",
         "MEDIA_MODERATION_REGION": "ap-south-1",
         "EMAIL_TRANSPORT": "ses",

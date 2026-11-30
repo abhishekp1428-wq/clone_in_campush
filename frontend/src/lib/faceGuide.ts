@@ -1,13 +1,13 @@
 /**
- * What the get-ready camera tells a student before Amazon's check starts.
+ * What the check's camera tells a student while they get into place.
  *
  * Pure functions over what the face detector saw, so every rule here is tested
  * without a camera. The detector finds faces; this decides what to say about
  * them, one thing at a time, without flickering between two answers.
  *
- * None of it decides whether anyone is real. It only spares a student from
- * spending one of their daily attempts on a check that was bound to fail
- * (wrong distance, two people, a dark room). Amazon's check is the judge.
+ * None of it decides whether anyone is real. It only gets the student into a
+ * place where the moves can be read (the right distance, one person, enough
+ * light) before a check is started. The server is the judge.
  */
 
 /** A rectangle in pixels. */
@@ -76,8 +76,7 @@ const OVAL_MAX_HEIGHT = 0.6;
 
 /**
  * Where the oval sits: a little above the middle, where the eyes are when a
- * phone is held upright at arm's length. Amazon places its own oval per session
- * once its check starts, so the two are close rather than identical.
+ * phone is held upright at arm's length.
  */
 export function ovalFor(display: Size): Oval {
   let width = display.width * OVAL_WIDTH;

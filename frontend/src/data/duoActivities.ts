@@ -130,7 +130,6 @@ export interface LikelyQuestion {
   starter: string;
 }
 
-export const WHO_MORE_LIKELY_ROUNDS = content.whoMoreLikely.rounds;
 export const WHO_MORE_LIKELY_QUESTIONS: readonly LikelyQuestion[] =
   content.whoMoreLikely.questions;
 
@@ -143,7 +142,6 @@ export interface NeverStatement {
   starter: string;
 }
 
-export const NEVER_HAVE_I_EVER_ROUNDS = content.neverHaveIEver.rounds;
 export const NEVER_HAVE_I_EVER_STATEMENTS: readonly NeverStatement[] =
   content.neverHaveIEver.statements;
 
@@ -155,17 +153,8 @@ export const NAME_GAME_ROUNDS = content.nameGame.rounds;
 export const NAME_GAME_FIELD_MAX = content.nameGame.fieldMax;
 export const NAME_GAME_SECONDS = content.nameGame.secondsToAnswer;
 
-/** Stone Paper Scissors: round wins that take it, and the most rounds played. */
-export const STONE_PAPER_SCISSORS_WINS = content.stonePaperScissors.winsNeeded;
-export const STONE_PAPER_SCISSORS_MAX_ROUNDS = content.stonePaperScissors.maxRounds;
-
-/** Book Cricket: legal balls in an innings, and the most balls (no-balls included). */
+/** Book Cricket: legal balls in an innings. */
 export const BOOK_CRICKET_LEGAL_BALLS = content.bookCricket.legalBalls;
-export const BOOK_CRICKET_MAX_BALLS = content.bookCricket.maxBalls;
-
-/** Petals: wrong guesses before the flower is bare, and offered words. */
-export const PETALS_WRONG_LETTERS = content.petals.wrongLetters;
-export const PETALS_OFFERS = content.petals.offers;
 
 /** Rough Sketch: drawing limits and the guesser's chances. */
 export const ROUGH_SKETCH_GUESSES = content.roughSketch.guesses;

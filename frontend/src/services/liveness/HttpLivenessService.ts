@@ -1,41 +1,18 @@
-import { api, isApiError } from "@/services/api";
+import { api } from "@/services/api";
 import type { components } from "@/services/api/schema.gen";
 import type { LivenessOutcome, LivenessService, LivenessSession } from "./LivenessService";
 
 type SessionDto = components["schemas"]["LivenessSessionResponse"];
 type ResultDto = components["schemas"]["LivenessResultResponse"];
 
-/** How long to keep asking while the provider finishes its analysis. */
-const MAX_WAIT_ATTEMPTS = 15;
-const DEFAULT_WAIT_MS = 1000;
-
-const wait = (ms: number, signal?: AbortSignal) =>
-  new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(resolve, ms);
-    signal?.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(timer);
-        reject(new DOMException("Aborted", "AbortError"));
-      },
-      { once: true },
-    );
-  });
+/** Four photos on a slow phone connection. */
+const DECIDE_TIMEOUT_MS = 45_000;
 
 function toSession(dto: SessionDto, receivedAt: number): LivenessSession {
   return {
     id: dto.id,
     provider: dto.provider,
-    providerSessionId: dto.providerSessionId,
-    region: dto.region ?? null,
-    credentials: dto.credentials
-      ? {
-          accessKeyId: dto.credentials.accessKeyId,
-          secretAccessKey: dto.credentials.secretAccessKey,
-          sessionToken: dto.credentials.sessionToken,
-          expiration: new Date(dto.credentials.expiration),
-        }
-      : null,
+    challenges: dto.challenges,
     expiresAt: receivedAt + dto.expiresInSeconds * 1000,
   };
 }
@@ -51,16 +28,8 @@ export class HttpLivenessService implements LivenessService {
     return toSession(dto, Date.now());
   }
 
-  async decide(sessionId: string, signal?: AbortSignal): Promise<LivenessOutcome> {
+  async decide(sessionId: string, photos: string[], signal?: AbortSignal): Promise<LivenessOutcome> {
     const path = `/v1/verification/liveness/sessions/${encodeURIComponent(sessionId)}/result`;
-    for (let attempt = 1; ; attempt++) {
-      try {
-        return toOutcome(await api.post<ResultDto>(path, undefined, { signal }));
-      } catch (error) {
-        const stillProcessing = isApiError(error) && error.code === "liveness_in_progress";
-        if (!stillProcessing || attempt >= MAX_WAIT_ATTEMPTS) throw error;
-        await wait((error.retryAfter ?? 1) * 1000 || DEFAULT_WAIT_MS, signal);
-      }
-    }
+    return toOutcome(await api.post<ResultDto>(path, { photos }, { signal, timeoutMs: DECIDE_TIMEOUT_MS }));
   }
 }

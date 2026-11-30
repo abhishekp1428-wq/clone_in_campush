@@ -44,8 +44,11 @@ class ChatRequestStatus(StrEnum):
 
 
 class LivenessProvider(StrEnum):
-    AWS_REKOGNITION = "aws_rekognition"
+    # Our own check: random head and face moves, judged on the API's server.
+    FACE_CHALLENGE = "face_challenge"
     LOCAL_DEV = "local_dev"
+    # Checks made before 2026-12 with Amazon Rekognition, kept only as history.
+    AWS_REKOGNITION = "aws_rekognition"
 
 
 class LivenessStatus(StrEnum):

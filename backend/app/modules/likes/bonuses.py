@@ -24,8 +24,6 @@ from app.db.models import SwapBonus, User
 
 # An approved college ID: the student is who they say, and the campus is safer.
 ID_VERIFIED_BONUS = 2
-# Each side of an invite: the friend who brought them, and the new student.
-INVITE_BONUS = 3
 
 
 async def grant(

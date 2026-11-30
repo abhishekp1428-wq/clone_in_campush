@@ -1,7 +1,8 @@
-"""Liveness: who can start a check, how the server decides, and what can't be forged."""
+"""The human check: who can start one, how the server decides, and what can't be forged."""
 
 from __future__ import annotations
 
+import base64
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
@@ -13,10 +14,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.db.models import AuditLog, LivenessSession, User
 from app.modules.auth.sessions import create_session
-from app.modules.verification.providers import LivenessProviderError, ProviderStatus
+from app.modules.verification.faces import FaceReading, FrameError
 from tests.auth.conftest import AuthHarness, open_harness
 from tests.db.factories import make_user
-from tests.verification.conftest import ScriptedProvider, result
+from tests.verification.conftest import STRAIGHT, ScriptedReader, passing, scripted_checker
 
 pytestmark = pytest.mark.integration
 
@@ -36,15 +37,32 @@ async def _start(auth: AuthHarness) -> tuple[int, dict[str, Any]]:
     return response.status_code, response.json()
 
 
-async def _decide(auth: AuthHarness, session_id: str) -> tuple[int, dict[str, Any]]:
-    response = await auth.client.post(_result_url(session_id))
+def _photos(count: int) -> list[str]:
+    return [base64.b64encode(f"photo-{n}".encode()).decode() for n in range(count)]
+
+
+async def _decide(
+    auth: AuthHarness, session_id: str, photos: list[str] | None = None
+) -> tuple[int, dict[str, Any]]:
+    body = {"photos": _photos(4) if photos is None else photos}
+    response = await auth.client.post(_result_url(session_id), json=body)
     return response.status_code, response.json()
 
 
-def _scripted(auth: AuthHarness, *outcomes: Any) -> ScriptedProvider:
-    provider = ScriptedProvider(results=list(outcomes))
-    auth.app.state.liveness_provider = provider
-    return provider
+def _checking(auth: AuthHarness, *readings: FaceReading | Exception) -> ScriptedReader:
+    """The app judges with the real checker, reading faces from these readings."""
+    checker, reader = scripted_checker(*readings)
+    auth.app.state.liveness_checker = checker
+    return reader
+
+
+async def _start_judged(auth: AuthHarness) -> dict[str, Any]:
+    """Starts a check whose face readings show exactly the moves the server asked for."""
+    reader = _checking(auth)
+    status, session = await _start(auth)
+    assert status == 201
+    reader.readings.extend(passing(session["challenges"]))
+    return session
 
 
 # --- who can start -----------------------------------------------------------------
@@ -71,7 +89,7 @@ async def test_a_check_needs_the_app_origin(auth: AuthHarness) -> None:
     assert response.status_code == 403
 
 
-# --- the local development provider, end to end ----------------------------------------
+# --- the local development checker, end to end ----------------------------------------
 
 
 async def test_local_check_verifies_the_student(auth: AuthHarness) -> None:
@@ -81,10 +99,9 @@ async def test_local_check_verifies_the_student(auth: AuthHarness) -> None:
     status, session = await _start(auth)
     assert status == 201
     assert session["provider"] == "local_dev"
-    assert session["credentials"] is None
     assert 170 <= session["expiresInSeconds"] <= 180
 
-    status, decision = await _decide(auth, session["id"])
+    status, decision = await _decide(auth, session["id"], photos=[])
     assert status == 200
     assert decision == {"status": "succeeded", "reason": None, "humanVerified": True}
 
@@ -100,81 +117,117 @@ async def test_local_check_verifies_the_student(auth: AuthHarness) -> None:
 async def test_a_verified_student_cant_start_another_check(auth: AuthHarness) -> None:
     await auth.sign_in(_email())
     _, session = await _start(auth)
-    await _decide(auth, session["id"])
+    await _decide(auth, session["id"], photos=[])
     status, body = await _start(auth)
     assert (status, body["code"]) == (409, "already_human_verified")
 
 
-# --- deciding (scripted provider) -----------------------------------------------------------
+# --- the moves ----------------------------------------------------------------------------
 
 
-async def test_confidence_below_the_threshold_fails_then_a_retry_can_pass(
+async def test_the_server_picks_three_different_moves_and_keeps_them(auth: AuthHarness) -> None:
+    await auth.sign_in(_email())
+    _checking(auth)
+    seen: set[tuple[str, ...]] = set()
+    for _ in range(8):
+        _, session = await _start(auth)
+        moves = session["challenges"]
+        assert session["provider"] == "face_challenge"
+        assert len(moves) == len(set(moves)) == 3
+        assert set(moves) <= {"turn_left", "turn_right", "blink", "smile"}
+        seen.add(tuple(moves))
+        stored = await auth.db.scalar(
+            select(LivenessSession).where(LivenessSession.id == uuid.UUID(session["id"]))
+        )
+        assert stored is not None
+        assert stored.challenges == moves
+    assert len(seen) > 1  # random, not a fixed list
+
+
+async def test_photos_showing_the_moves_verify_the_student(auth: AuthHarness) -> None:
+    await auth.sign_in(_email())
+    session = await _start_judged(auth)
+    reader: ScriptedReader = auth.app.state.liveness_checker.reader
+    status, decision = await _decide(auth, session["id"])
+    assert status == 200
+    assert decision == {"status": "succeeded", "reason": None, "humanVerified": True}
+    assert reader.read_photos == [f"photo-{n}".encode() for n in range(4)]
+    assert (await auth.client.get("/v1/me")).json()["humanVerified"] is True
+
+
+async def test_a_move_that_wasnt_made_fails_then_a_new_check_can_pass(auth: AuthHarness) -> None:
+    await auth.sign_in(_email())
+    reader = _checking(auth)
+    _, first = await _start(auth)
+    reader.readings.extend([STRAIGHT, STRAIGHT, STRAIGHT, STRAIGHT])  # never moved
+    _, decision = await _decide(auth, first["id"])
+    assert decision == {"status": "failed", "reason": "move_not_seen", "humanVerified": False}
+
+    _, second = await _start(auth)
+    reader.readings.extend(passing(second["challenges"]))
+    _, decision = await _decide(auth, second["id"])
+    assert decision["humanVerified"] is True
+
+
+@pytest.mark.parametrize("count", [0, 3])
+async def test_the_wrong_number_of_photos_fails(auth: AuthHarness, count: int) -> None:
+    await auth.sign_in(_email())
+    _checking(auth)
+    _, session = await _start(auth)
+    _, decision = await _decide(auth, session["id"], photos=_photos(count))
+    assert (decision["status"], decision["reason"]) == ("failed", "bad_frames")
+
+
+async def test_the_same_photo_sent_twice_fails(auth: AuthHarness) -> None:
+    await auth.sign_in(_email())
+    reader = _checking(auth)
+    _, session = await _start(auth)
+    _, decision = await _decide(auth, session["id"], photos=_photos(1) * 4)
+    assert (decision["status"], decision["reason"]) == ("failed", "bad_frames")
+    assert reader.read_photos == []
+
+
+async def test_a_photo_that_isnt_a_jpeg_fails(auth: AuthHarness) -> None:
+    await auth.sign_in(_email())
+    reader = _checking(auth)
+    _, session = await _start(auth)
+    reader.readings.extend([STRAIGHT, FrameError("not a JPEG")])
+    _, decision = await _decide(auth, session["id"])
+    assert (decision["status"], decision["reason"]) == ("failed", "bad_frames")
+
+
+async def test_photos_that_arent_base64_are_refused_and_leave_the_check_open(
     auth: AuthHarness,
 ) -> None:
     await auth.sign_in(_email())
-    _scripted(
-        auth,
-        result(ProviderStatus.SUCCEEDED, 42.5),
-        result(ProviderStatus.SUCCEEDED, 97.25),
-    )
-
-    _, first = await _start(auth)
-    status, decision = await _decide(auth, first["id"])
-    assert status == 200
-    assert decision == {"status": "failed", "reason": "low_confidence", "humanVerified": False}
-
-    _, second = await _start(auth)
-    _, decision = await _decide(auth, second["id"])
-    assert decision["humanVerified"] is True
-    stored = await auth.db.scalar(
-        select(LivenessSession).where(LivenessSession.id == uuid.UUID(second["id"]))
-    )
-    assert stored is not None
-    assert float(stored.confidence or 0) == 97.25
-
-
-@pytest.mark.parametrize(
-    ("provider_status", "expected"),
-    [
-        (ProviderStatus.FAILED, ("failed", "provider_failed")),
-        (ProviderStatus.EXPIRED, ("expired", "expired")),
-    ],
-)
-async def test_provider_failures_and_expiry(
-    auth: AuthHarness, provider_status: ProviderStatus, expected: tuple[str, str]
-) -> None:
-    await auth.sign_in(_email())
-    _scripted(auth, result(provider_status))
-    _, session = await _start(auth)
-    _, decision = await _decide(auth, session["id"])
-    assert (decision["status"], decision["reason"]) == expected
-    assert decision["humanVerified"] is False
-
-
-async def test_an_unfinished_check_asks_the_client_to_retry(auth: AuthHarness) -> None:
-    await auth.sign_in(_email())
-    _scripted(auth, result(ProviderStatus.IN_PROGRESS), result(ProviderStatus.SUCCEEDED, 99.0))
-    _, session = await _start(auth)
-
-    response = await auth.client.post(_result_url(session["id"]))
-    assert response.status_code == 409
-    assert response.json()["code"] == "liveness_in_progress"
-    assert response.headers["retry-after"] == "1"
-
+    session = await _start_judged(auth)
+    status, body = await _decide(auth, session["id"], photos=["not base64!", *_photos(3)])
+    assert (status, body["code"]) == (422, "invalid_photo")
     _, decision = await _decide(auth, session["id"])
     assert decision["status"] == "succeeded"
 
 
-async def test_an_abandoned_check_expires(auth: AuthHarness) -> None:
+async def test_too_many_or_too_large_photos_are_refused(auth: AuthHarness) -> None:
     await auth.sign_in(_email())
-    _scripted(auth, result(ProviderStatus.CREATED))
+    _checking(auth)
     _, session = await _start(auth)
+    status, _ = await _decide(auth, session["id"], photos=_photos(5))
+    assert status == 422
+    status, _ = await _decide(auth, session["id"], photos=["A" * 400_004, *_photos(3)])
+    assert status == 422
+
+
+async def test_a_late_check_expires_without_reading_the_photos(auth: AuthHarness) -> None:
+    await auth.sign_in(_email())
+    session = await _start_judged(auth)
+    reader: ScriptedReader = auth.app.state.liveness_checker.reader
     await auth.db.execute(
-        update(LivenessSession).values(expires_at=datetime.now(UTC) - timedelta(minutes=20))
+        update(LivenessSession).values(expires_at=datetime.now(UTC) - timedelta(seconds=1))
     )
     await auth.db.commit()
     _, decision = await _decide(auth, session["id"])
-    assert (decision["status"], decision["reason"]) == ("expired", "abandoned")
+    assert decision == {"status": "expired", "reason": "expired", "humanVerified": False}
+    assert reader.read_photos == []
 
 
 # --- replay, reuse, forgery ------------------------------------------------------------------
@@ -182,14 +235,15 @@ async def test_an_abandoned_check_expires(auth: AuthHarness) -> None:
 
 async def test_a_decision_is_final_and_replays_identically(auth: AuthHarness) -> None:
     await auth.sign_in(_email())
-    provider = _scripted(auth, result(ProviderStatus.SUCCEEDED, 12.0))
+    reader = _checking(auth)
     _, session = await _start(auth)
+    reader.readings.extend([STRAIGHT] * 4)
     first = await _decide(auth, session["id"])
-    # Even if the provider would now say "succeeded", the recorded failure stands.
-    provider.results.append(result(ProviderStatus.SUCCEEDED, 99.0))
+    # Even if the photos would now pass, the recorded failure stands.
+    reader.readings.extend(passing(session["challenges"]))
     second = await _decide(auth, session["id"])
     assert first == second
-    assert len(provider.asked) == 1
+    assert len(reader.read_photos) == 4
     assert (
         await auth.db.scalar(
             select(func.count())
@@ -202,8 +256,7 @@ async def test_a_decision_is_final_and_replays_identically(auth: AuthHarness) ->
 
 async def test_another_students_session_cant_be_used(auth: AuthHarness) -> None:
     await auth.sign_in(_email())
-    _scripted(auth, result(ProviderStatus.SUCCEEDED, 99.0))
-    _, owners_session = await _start(auth)
+    owners_session = await _start_judged(auth)
 
     auth.client.cookies.clear()
     await auth.sign_in(_email())  # a different student
@@ -219,44 +272,34 @@ async def test_unknown_sessions_are_not_found(auth: AuthHarness) -> None:
 
 async def test_a_forged_client_result_changes_nothing(auth: AuthHarness) -> None:
     await auth.sign_in(_email())
-    _scripted(auth, result(ProviderStatus.FAILED))
+    reader = _checking(auth)
     _, session = await _start(auth)
-    # The endpoint takes no result from the client: it asks the provider itself.
+    reader.readings.extend([FaceReading(faces=0)] * 4)
+    # The endpoint takes photos, not a verdict: a body claiming one is refused.
     response = await auth.client.post(
-        _result_url(session["id"]), json={"status": "succeeded", "confidence": 100}
+        _result_url(session["id"]),
+        json={"photos": _photos(4), "status": "succeeded", "humanVerified": True},
     )
-    assert response.json()["status"] == "failed"
+    assert response.status_code == 422
     assert (await auth.client.get("/v1/me")).json()["humanVerified"] is False
-
-
-# --- provider outages and limits ----------------------------------------------------------------
-
-
-async def test_provider_outage_on_start_is_retryable_and_leaves_nothing(auth: AuthHarness) -> None:
-    await auth.sign_in(_email())
-    provider = _scripted(auth)
-    provider.fail_create = True
-    status, body = await _start(auth)
-    assert (status, body["code"]) == (503, "liveness_unavailable")
-    assert await auth.db.scalar(select(func.count()).select_from(LivenessSession)) == 0
-
-
-async def test_provider_outage_on_result_keeps_the_session_open(auth: AuthHarness) -> None:
-    await auth.sign_in(_email())
-    _scripted(auth, LivenessProviderError(), result(ProviderStatus.SUCCEEDED, 99.0))
-    _, session = await _start(auth)
-    status, body = await _decide(auth, session["id"])
-    assert (status, body["code"]) == (503, "liveness_unavailable")
+    # The photos alone are judged on their own.
     _, decision = await _decide(auth, session["id"])
-    assert decision["status"] == "succeeded"
+    assert decision == {"status": "failed", "reason": "no_face", "humanVerified": False}
 
 
-async def test_sessions_from_another_provider_are_not_decided(auth: AuthHarness) -> None:
+async def test_sessions_from_another_checker_are_not_decided(auth: AuthHarness) -> None:
     await auth.sign_in(_email())
     _, session = await _start(auth)  # local_dev
-    _scripted(auth, result(ProviderStatus.SUCCEEDED, 99.0))  # the app now uses Rekognition
+    _checking(auth)  # the app now judges faces
     status, _ = await _decide(auth, session["id"])
     assert status == 404
+
+
+async def test_the_face_model_is_served_for_the_phone(auth: AuthHarness) -> None:
+    response = await auth.client.get("/v1/verification/liveness/face-model")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "public, max-age=604800"
+    assert len(response.content) > 1_000_000
 
 
 @pytest.fixture
@@ -267,9 +310,27 @@ async def limited(db_engine: AsyncEngine) -> AsyncIterator[AuthHarness]:
 
 async def test_starts_are_rate_limited_per_student(limited: AuthHarness) -> None:
     await limited.sign_in(_email())
-    _scripted(limited, result(ProviderStatus.FAILED), result(ProviderStatus.FAILED))
+    _checking(limited)
     for _ in range(2):
         status, _ = await _start(limited)
         assert status == 201
     status, body = await _start(limited)
     assert (status, body["code"]) == (429, "rate_limited")
+
+
+async def test_a_session_already_being_judged_is_told_to_wait(auth: AuthHarness) -> None:
+    await auth.sign_in(_email())
+    session = await _start_judged(auth)
+    reader: ScriptedReader = auth.app.state.liveness_checker.reader
+    redis = auth.app.state.rate_limiter.client
+    key = f"liveness:judging:{session['id']}"
+    await redis.set(key, "1", ex=60)  # another request is reading this check's photos
+    response = await auth.client.post(_result_url(session["id"]), json={"photos": _photos(4)})
+    assert response.status_code == 409
+    assert response.json()["code"] == "liveness_in_progress"
+    assert reader.read_photos == []
+
+    await redis.delete(key)
+    _, decision = await _decide(auth, session["id"])
+    assert decision["status"] == "succeeded"
+    assert await redis.exists(key) == 0  # let go once decided

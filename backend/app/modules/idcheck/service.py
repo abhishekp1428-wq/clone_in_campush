@@ -30,8 +30,6 @@ from app.modules.likes import bonuses
 from app.modules.media import service as media
 from app.modules.notifications import service as notifications
 
-# How many times a student may send a card before an operator has to look.
-MAX_PENDING = 1
 # A card nobody has looked at in this long is let go: the photograph holds a
 # name and a roll number, and "for as long as the decision takes" can't mean
 # for ever. The student is told, and can send it again.

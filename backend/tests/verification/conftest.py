@@ -1,44 +1,45 @@
-"""Liveness tests sign students in through the same harness as the auth tests."""
+"""Human check tests sign students in through the same harness as the auth tests."""
 
 from __future__ import annotations
 
-import uuid
 from dataclasses import dataclass, field
 
-from app.db.enums import LivenessProvider
-from app.modules.verification.providers import (
-    LivenessProviderError,
-    ProviderResult,
-    ProviderSession,
-    ProviderStatus,
-)
+from app.modules.verification.faces import FaceReading
+from app.modules.verification.providers import FaceChallengeChecker
 from tests.auth.conftest import auth  # noqa: F401 (re-exported pytest fixture)
+
+STRAIGHT = FaceReading(faces=1, yaw=0.0, blink=0.05, smile=0.05, size=0.35)
+
+# A reading that shows each move, against STRAIGHT.
+DONE = {
+    "turn_left": FaceReading(faces=1, yaw=0.25, blink=0.05, smile=0.05, size=0.33),
+    "turn_right": FaceReading(faces=1, yaw=-0.25, blink=0.05, smile=0.05, size=0.33),
+    "blink": FaceReading(faces=1, yaw=0.0, blink=0.85, smile=0.05, size=0.35),
+    "smile": FaceReading(faces=1, yaw=0.0, blink=0.1, smile=0.8, size=0.35),
+}
 
 
 @dataclass
-class ScriptedProvider:
-    """Test double for a liveness provider: returns the results it's given, in order."""
+class ScriptedReader:
+    """Test double for the face model: hands back the readings it's given, in order."""
 
-    results: list[ProviderResult | Exception] = field(default_factory=list)
-    fail_create: bool = False
-    kind: LivenessProvider = LivenessProvider.AWS_REKOGNITION
-    created: list[str] = field(default_factory=list)
-    asked: list[str] = field(default_factory=list)
+    readings: list[FaceReading | Exception] = field(default_factory=list)
+    read_photos: list[bytes] = field(default_factory=list)
 
-    async def create_session(self, user_id: uuid.UUID) -> ProviderSession:
-        if self.fail_create:
-            raise LivenessProviderError
-        session_id = f"scripted-{uuid.uuid4()}"
-        self.created.append(session_id)
-        return ProviderSession(session_id=session_id, region="ap-south-1", credentials=None)
-
-    async def get_result(self, session_id: str) -> ProviderResult:
-        self.asked.append(session_id)
-        outcome = self.results.pop(0)
+    def read(self, photo: bytes) -> FaceReading:
+        self.read_photos.append(photo)
+        outcome = self.readings.pop(0)
         if isinstance(outcome, Exception):
             raise outcome
         return outcome
 
 
-def result(status: ProviderStatus, confidence: float | None = None) -> ProviderResult:
-    return ProviderResult(status=status, confidence=confidence)
+def scripted_checker(
+    *readings: FaceReading | Exception,
+) -> tuple[FaceChallengeChecker, ScriptedReader]:
+    reader = ScriptedReader(readings=list(readings))
+    return FaceChallengeChecker(reader), reader
+
+
+def passing(challenges: list[str]) -> list[FaceReading | Exception]:
+    return [STRAIGHT, *(DONE[move] for move in challenges)]

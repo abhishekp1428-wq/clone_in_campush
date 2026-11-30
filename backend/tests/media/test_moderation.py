@@ -127,11 +127,7 @@ def test_the_local_stand_in_is_refused_outside_local_and_test(env: str) -> None:
     overrides = deployed_overrides(env) if env != "development" else {"app_env": env}
     overrides["media_moderation_provider"] = "local_dev"
     if env == "development":
-        overrides.update(
-            liveness_provider="aws_rekognition",
-            liveness_region=REGION,
-            liveness_client_role_arn=deployed_overrides()["liveness_client_role_arn"],
-        )
+        overrides.update(liveness_provider="face_challenge")
     with pytest.raises(ValueError, match="MEDIA_MODERATION_PROVIDER=local_dev"):
         make_settings(**overrides)
 

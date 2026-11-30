@@ -22,13 +22,10 @@
     "api:types": "openapi-typescript ../backend/openapi/openapi.json -o src/services/api/schema.gen.ts"
   },
   "dependencies": {
-    "@aws-amplify/ui-react-liveness": "3.7.0",
     "@capacitor/android": "^8.6.2",
     "@capacitor/core": "^8.6.2",
+    "@mediapipe/tasks-vision": "1.2.3",
     "@radix-ui/react-toast": "^1.3.1",
-    "@tensorflow/tfjs-backend-wasm": "4.11.0",
-    "@tensorflow/tfjs-core": "4.11.0",
-    "aws-amplify": "6.22.2",
     "canvas-confetti": "^1.9.4",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

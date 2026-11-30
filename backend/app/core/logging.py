@@ -59,12 +59,6 @@ LOCAL_ENVIRONMENT = "local"
 _reveal_details = False  # set by configure_logging; strict until told otherwise
 
 
-def reveals_details() -> bool:
-    """Whether this process logs exception messages and personal data
-    (``APP_ENV=local`` only)."""
-    return _reveal_details
-
-
 # --- which keys are sensitive -----------------------------------------------------------------
 
 # The lists below are the policy; docs/04-operations/SECURITY.md quotes them, and

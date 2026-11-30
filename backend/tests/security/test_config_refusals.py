@@ -13,9 +13,7 @@ from tests.conftest import deployed_overrides, make_settings
 # What `development` needs to be valid otherwise: it is an AWS environment.
 _DEVELOPMENT = {
     "app_env": "development",
-    "liveness_provider": "aws_rekognition",
-    "liveness_region": "ap-south-1",
-    "liveness_client_role_arn": "arn:aws:iam::123456789012:role/campus-crush-liveness-client",
+    "liveness_provider": "face_challenge",
     "media_moderation_provider": "aws_rekognition",
     "media_moderation_region": "ap-south-1",
     "email_transport": "ses",

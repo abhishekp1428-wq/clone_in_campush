@@ -1974,6 +1974,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/verification/liveness/face-model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The face model the phone guides the check with (the server judges with it too) */
+        get: operations["face_model_v1_verification_liveness_face_model_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/verification/liveness/sessions": {
         parameters: {
             query?: never;
@@ -1983,7 +2000,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start a liveness check (verified college members who aren't verified yet) */
+        /** Start a human check (verified college members who aren't verified yet) */
         post: operations["create_session_v1_verification_liveness_sessions_post"];
         delete?: never;
         options?: never;
@@ -2000,7 +2017,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** The server's decision for a finished check (asks the provider itself) */
+        /** Send the check's photos; the server judges them, records its decision and drops them */
         post: operations["session_result_v1_verification_liveness_sessions__session_id__result_post"];
         delete?: never;
         options?: never;
@@ -3751,22 +3768,10 @@ export interface components {
              */
             status: "ok";
         };
-        /**
-         * LivenessCredentials
-         * @description Short-lived AWS credentials that can only start this kind of check.
-         */
-        LivenessCredentials: {
-            /** Accesskeyid */
-            accessKeyId: string;
-            /**
-             * Expiration
-             * Format: date-time
-             */
-            expiration: string;
-            /** Secretaccesskey */
-            secretAccessKey: string;
-            /** Sessiontoken */
-            sessionToken: string;
+        /** LivenessResultRequest */
+        LivenessResultRequest: {
+            /** Photos */
+            photos?: string[];
         };
         /** LivenessResultResponse */
         LivenessResultResponse: {
@@ -3782,7 +3787,8 @@ export interface components {
         };
         /** LivenessSessionResponse */
         LivenessSessionResponse: {
-            credentials: components["schemas"]["LivenessCredentials"] | null;
+            /** Challenges */
+            challenges: ("turn_left" | "turn_right" | "blink" | "smile")[];
             /**
              * Expiresat
              * Format: date-time
@@ -3799,11 +3805,7 @@ export interface components {
              * Provider
              * @enum {string}
              */
-            provider: "aws_rekognition" | "local_dev";
-            /** Providersessionid */
-            providerSessionId: string;
-            /** Region */
-            region: string | null;
+            provider: "face_challenge" | "local_dev";
         };
         /** MatchOut */
         MatchOut: {
@@ -19835,6 +19837,104 @@ export interface operations {
             };
         };
     };
+    face_model_v1_verification_liveness_face_model_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     create_session_v1_verification_liveness_sessions_post: {
         parameters: {
             query?: never;
@@ -19944,7 +20044,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["LivenessResultRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
