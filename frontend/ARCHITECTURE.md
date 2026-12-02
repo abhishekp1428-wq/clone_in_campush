@@ -32,7 +32,7 @@ index.html → src/main.tsx → app/App.tsx
 ```
 
 `Surface` (in `app/App.tsx`) decides by `canRunApp()` (`lib/platform.ts`). The app
-only runs installed on a phone: the Android app (`isNativeApp`, Capacitor) or the web
+only runs installed on a phone: the iOS or Android app (`isNativeApp`, Capacitor) or the web
 app on a home screen (`isInstalledWebApp`). A computer doesn't count even with the
 web app installed. In a browser, a visitor gets the website: `/` is the landing
 page, `/help`, `/privacy`, `/terms`, `/refunds`, `/guidelines` and `/contact` are

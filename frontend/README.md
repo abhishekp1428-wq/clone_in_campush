@@ -33,7 +33,7 @@ proxies `/v1` to `http://localhost:8000` (`DEV_API_TARGET` changes it).
 In a browser, `/` is the public website: a one-page site (phones first, but it
 works at any width) that explains Campus Crush and gets people to install it. There
 is no sign-in on the website. **The app only runs installed on a phone**: the Android
-app, or the web app added to a home screen.
+app, the iOS app when distributed, or the web app added to a home screen.
 
 `npm run dev` is the exception, for developers: it shows the app as a phone screen
 on the page, at `/welcome`, `/signup` and so on. That door doesn't exist in a
@@ -77,6 +77,26 @@ production build. To see what a real visitor gets, run `npm run build` then
 | `npm run test`       | Unit and component tests (Vitest)                         |
 | `npm run test:e2e`   | Browser tests against the real stack (Playwright, Edge)   |
 | `npm run api:types`  | Regenerate `schema.gen.ts` from the backend's OpenAPI     |
+
+### iOS app
+
+The iOS project uses Capacitor and loads the same first-party production site
+and API as the Android app. To prepare it and open the native project on a Mac
+with Xcode installed:
+
+```bash
+CAP_SERVER_URL=https://campuscrush.cc npm run ios:sync
+open ios/App/App.xcodeproj
+```
+
+In Xcode, select the **App** scheme and an iPhone simulator, then press **Run**.
+To install on a physical iPhone, select your Apple development team under
+**Signing & Capabilities**. TestFlight and App Store distribution need the
+account holder's Apple Developer Program membership and the submission work
+described in [IOS_APP_STORE_READINESS.md](./IOS_APP_STORE_READINESS.md).
+
+The website doesn't show an App Store download button until a real listing is
+approved. iPhone users can currently use Safari's **Share → Add to Home Screen**.
 
 ## Learn the codebase
 

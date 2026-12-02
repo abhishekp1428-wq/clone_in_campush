@@ -11,7 +11,7 @@ import {
 import { canPromptInstall, onInstallPromptChange, promptInstall } from "@/lib/installPrompt";
 import { inWebView, whichDevice } from "@/lib/platform";
 import { cn } from "@/lib/utils";
-import { APK_PATH, apkIsPublished } from "@/services/appDownload";
+import { APK_PATH, apkIsPublished, IOS_DISTRIBUTION_URL } from "@/services/appDownload";
 import { ctaClasses, type CtaSize, type CtaTone } from "./cta";
 import { OpenSheet } from "./getAppContext";
 
@@ -124,11 +124,29 @@ function AndroidSteps() {
 
 function IphoneSteps() {
   return (
-    <ol className="mt-5 border-b border-ink/15">
-      <Step icon={Share}>In Safari, tap Share</Step>
-      <Step icon={SquarePlus}>Tap Add to Home Screen</Step>
-      <Step icon={Check}>Open Campus Crush from your home screen</Step>
-    </ol>
+    <div className="mt-5">
+      {IOS_DISTRIBUTION_URL ? (
+        <a href={IOS_DISTRIBUTION_URL} className={primary}>
+          <Download className="h-5 w-5" aria-hidden />
+          Download for iOS
+        </a>
+      ) : (
+        <button type="button" disabled className={cn(primary, "cursor-not-allowed opacity-60")}>
+          <Download className="h-5 w-5" aria-hidden />
+          iOS app — Coming Soon
+        </button>
+      )}
+      <p className="mt-1 text-[0.95rem] leading-snug text-ink/80">
+        {IOS_DISTRIBUTION_URL
+          ? "Or add the website to your Home Screen:"
+          : "We’ll add its App Store or TestFlight link when it’s available. For now, you can add the website to your Home Screen:"}
+      </p>
+      <ol className="mt-3 border-b border-ink/15">
+        <Step icon={Share}>In Safari, tap Share</Step>
+        <Step icon={SquarePlus}>Tap Add to Home Screen</Step>
+        <Step icon={Check}>Open Campus Crush from your home screen</Step>
+      </ol>
+    </div>
   );
 }
 

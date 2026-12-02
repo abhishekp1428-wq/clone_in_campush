@@ -7,6 +7,8 @@ interface ImportMetaEnv {
    * the local API, and production routes /v1 through the CDN.
    */
   readonly VITE_API_ORIGIN?: string;
+  /** Published App Store or TestFlight URL, set only after distribution is verified. */
+  readonly VITE_IOS_DISTRIBUTION_URL?: string;
 }
 
 interface ImportMeta {

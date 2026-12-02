@@ -739,10 +739,13 @@ The APK is a window onto the site: it opens `https://<SITE_DOMAIN>`
 Build a new one only when something native changes (the icon, the name, a
 permission, anything in `frontend/android/`) or the domain does.
 
-iPhones can't install an APK. On an iPhone the landing page tells students to
-use Safari's Share → **Add to Home Screen**, which opens the site full screen
-with its own icon. An App Store app needs an Apple developer account and a Mac,
-and isn't part of this setup.
+iPhones can't install an APK. The frontend now includes a Capacitor iOS project
+that loads the same first-party production site and API. Prepare and run it on a
+Mac with Xcode by following `frontend/IOS_APP_STORE_READINESS.md`. An Apple
+Developer Program membership, iOS testing, and App Store review work are still
+needed before students can download it from the App Store. Until a listing is
+approved, the landing page directs iPhone users to Safari's Share → **Add to
+Home Screen**, which opens the site full screen with its own icon.
 
 **a. The signing key: make it once, and never lose it.** Android only installs
 an update signed with the same key as the app already on the phone. Lose the

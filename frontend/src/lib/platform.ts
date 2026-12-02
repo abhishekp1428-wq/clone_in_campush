@@ -1,5 +1,5 @@
 /**
- * Whether this page is running inside a WebView — the Android app, or an
+ * Whether this page is running inside the native iOS or Android app, or an
  * in-app browser such as Instagram's — rather than in a browser of its own.
  *
  * It matters for payments: Razorpay Checkout can't keep a bank's page on screen
@@ -12,7 +12,7 @@ export function inWebView(): boolean {
   return isNativeApp() || /; wv\)/.test(navigator.userAgent);
 }
 
-/** Running inside the Campus Crush Android app, rather than any browser. */
+/** Running inside the Campus Crush iOS or Android app, rather than a browser. */
 export function isNativeApp(): boolean {
   const capacitor = (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
   return capacitor?.isNativePlatform?.() === true;
@@ -35,7 +35,7 @@ export function whichDevice(): Device {
 }
 
 /**
- * The app itself, on a phone: the Android app, or the web app on a home screen.
+ * The app itself, on a phone: the iOS or Android app, or the web app on a home screen.
  * A computer doesn't count even when the web app is installed on it, because
  * Campus Crush is a phone product and desktop browsers can install anything.
  */

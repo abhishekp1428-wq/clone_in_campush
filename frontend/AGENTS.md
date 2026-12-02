@@ -28,8 +28,8 @@ before making structural changes, `../docs/03-engineering/build-phases/` for the
 ## Conventions
 
 - **The app only runs installed on a phone** (`canRunApp()` in `lib/platform.ts`):
-  the Android app, or the web app added to a home screen. In any browser, on any
-  device, `/` is the website, `/help`, `/privacy`, `/terms`, `/refunds`,
+  the native iOS or Android app, or the web app added to a home screen. In any
+  browser, on any device, `/` is the website, `/help`, `/privacy`, `/terms`, `/refunds`,
   `/guidelines` and `/contact` are public web pages, and every other path
   redirects to the install sheet. There is no login or
   sign-up on the website, so don't add links to them in `src/landing`. Only `/admin`
