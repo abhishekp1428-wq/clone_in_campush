@@ -1,22 +1,28 @@
 """Sending a college ID or library card, and asking where it stands.
 
-The operator side lives in the admin console (``/v1/admin/id-checks``): only
-there is the photograph ever returned, and only until the decision is made.
+The answer comes back in the same request. The photo is read in memory and
+dropped; it is never stored and never returned.
 """
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+import base64
+import binascii
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Request
 
 from app.core.deps import SessionDep, SettingsDep
-from app.core.errors import PROBLEM_RESPONSES
+from app.core.errors import PROBLEM_RESPONSES, AppError, unprocessable
 from app.core.origin import require_trusted_origin
 from app.core.rate_limit import Limit
-from app.modules.auth.deps import IpHashDep, per_account
+from app.db.enums import IdCardKind
+from app.db.models import User
+from app.modules.auth.deps import IpHashDep, RateLimiterDep, per_account
 from app.modules.idcheck import service
+from app.modules.idcheck.reader import CardReader
 from app.modules.idcheck.schemas import IdCardSubmit, IdCheckOut
-from app.modules.media.deps import StorageDep
-from app.modules.verification.deps import CurrentStudentDep
+from app.modules.verification.deps import LiveCheckedMemberDep
 
 router = APIRouter(
     prefix="/verification/id-card",
@@ -26,32 +32,65 @@ router = APIRouter(
 )
 
 
+def get_card_reader(request: Request) -> CardReader:
+    reader: CardReader = request.app.state.card_reader
+    return reader
+
+
+CardReaderDep = Annotated[CardReader, Depends(get_card_reader)]
+
+
 @router.get(
     "",
     response_model=IdCheckOut,
     summary="Where the student's ID check stands",
-    # The waiting screen asks now and then; nothing needs it faster.
     dependencies=[per_account(Limit("id_check_read", 60, 60), fail_open=True)],
 )
-async def get_id_check(student: CurrentStudentDep, db: SessionDep) -> IdCheckOut:
-    return service.view(await service.latest(db, student.user.id))
+async def get_id_check(student: LiveCheckedMemberDep, db: SessionDep) -> IdCheckOut:
+    user = await db.get(User, student.user.id)
+    verified = user is not None and user.id_verified_at is not None
+    return service.view(await service.latest(db, student.user.id), verified=verified)
 
 
 @router.post(
     "",
     response_model=IdCheckOut,
-    summary="Send a college ID or library card for an operator to check",
-    # One card waits at a time anyway; this bounds sending again after a refusal.
-    dependencies=[per_account(Limit("id_check_submit", 10, 3600))],
+    summary="Send a photo of a college ID or library card; it is checked at once",
+    # Each try is read by Amazon (and paid for); a real student needs a few.
+    dependencies=[
+        per_account(Limit("id_check_submit", 10, 3600)),
+        per_account(Limit("id_check_submit_day", 30, 86_400)),
+    ],
 )
 async def post_id_check(
     body: IdCardSubmit,
-    student: CurrentStudentDep,
+    student: LiveCheckedMemberDep,
     db: SessionDep,
-    storage: StorageDep,
     settings: SettingsDep,
+    reader: CardReaderDep,
+    limiter: RateLimiterDep,
     ip_hash: IpHashDep,
+    request: Request,
 ) -> IdCheckOut:
+    if body.kind is IdCardKind.LIBRARY_CARD and body.date_of_birth is None:
+        raise unprocessable(
+            "date_of_birth_required",
+            "Library cards don't show a date of birth, so enter yours.",
+            fields={"dateOfBirth": "required"},
+        )
+    try:
+        photo = base64.b64decode(body.photo, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise AppError(422, "photo_unusable", "That photo couldn't be opened.") from exc
     return await service.submit(
-        db, storage, settings, student.user.id, body.kind, body.media_asset_id, ip_hash
+        db,
+        reader=reader,
+        cipher=request.app.state.field_cipher,
+        limiter=limiter,
+        secret=settings.auth_secret.get_secret_value(),
+        user_id=student.user.id,
+        kind=body.kind,
+        photo=photo,
+        typed_date_of_birth=body.date_of_birth if body.kind is IdCardKind.LIBRARY_CARD else None,
+        ip_hash=ip_hash,
     )

@@ -56,6 +56,8 @@ class SessionUser(ApiModel):
     college: CollegeSummary | None
     # Passed the liveness check (Phase 6). Separate from college verification.
     human_verified: bool
+    # The college ID or library card check passed (the app needs both checks).
+    id_verified: bool
     # Finished onboarding (Phase 7): the app fetches the profile only then.
     profile_complete: bool
 

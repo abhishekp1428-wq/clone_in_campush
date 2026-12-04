@@ -64,7 +64,7 @@ from app.modules.admin.schemas import (
     UserSummaryOut,
 )
 from app.modules.idcheck import service as idcheck
-from app.modules.idcheck.schemas import IdCheckReviewOut
+from app.modules.idcheck.schemas import StudentRecordOut
 from app.modules.media.service import MediaUrls, profile_photos_for
 from app.modules.moderation import actions
 
@@ -430,6 +430,7 @@ async def get_user_summary(
         email=user.email,
         status=user.status,
         human_verified=user.human_verified_at is not None,
+        id_verified=user.id_verified_at is not None,
         college_name=college_name,
         created_at=user.created_at,
         reports_against_count=reports_against,
@@ -566,56 +567,26 @@ async def list_audit_logs(
     ]
 
 
-async def id_check_queue(db: AsyncSession, urls: MediaUrls, limit: int) -> list[IdCheckReviewOut]:
-    """Cards waiting for an operator, with the photograph to look at.
+async def student_record(
+    db: AsyncSession, cipher: FieldCipher, user_id: uuid.UUID, admin: AdminUser
+) -> StudentRecordOut:
+    """The details on a student's approved card, decrypted, for the owner's role.
 
-    This is the only place the image is ever returned, and only while the
-    decision is outstanding: deciding deletes it.
+    Every look is written to the audit log with who looked: these are a
+    student's phone numbers, parent's name and date of birth.
     """
-    checks = await idcheck.pending(db, limit)
-    if not checks:
-        return []
-    assets = {
-        asset.id: asset
-        for asset in (
-            await db.scalars(
-                select(MediaAsset).where(
-                    MediaAsset.id.in_([c.media_asset_id for c in checks if c.media_asset_id])
-                )
-            )
-        ).all()
-    }
-    photos = {photo.id: photo.url for photo in await urls.photos(list(assets.values()))}
-    profiles = {
-        profile.user_id: profile
-        for profile in (
-            await db.scalars(
-                select(Profile).where(Profile.user_id.in_([c.user_id for c in checks]))
-            )
-        ).all()
-    }
-    colleges = {
-        row.user_id: row.name
-        for row in (
-            await db.execute(
-                select(CollegeMembership.user_id, College.name)
-                .join(College, College.id == CollegeMembership.college_id)
-                .where(CollegeMembership.user_id.in_([c.user_id for c in checks]))
-            )
-        ).all()
-    }
-    return [
-        IdCheckReviewOut(
-            id=check.id,
-            user_id=check.user_id,
-            kind=check.kind,
-            photo_url=photos.get(check.media_asset_id) if check.media_asset_id else None,
-            college_name=colleges.get(check.user_id),
-            student_name=profiles[check.user_id].name if check.user_id in profiles else None,
-            submitted_at=check.created_at,
-        )
-        for check in checks
-    ]
+    found = await idcheck.record_of(db, cipher, user_id)
+    if found is None:
+        raise not_found("student_record_not_found", "This student has no approved card.")
+    record_audit(
+        db,
+        "admin.student_record_viewed",
+        actor_admin_id=admin.id,
+        target_type="user",
+        target_id=user_id,
+    )
+    await db.commit()
+    return StudentRecordOut.model_validate({"user_id": user_id, **found})
 
 
 async def prune_sessions(db: AsyncSession) -> int:

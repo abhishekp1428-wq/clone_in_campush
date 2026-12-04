@@ -233,6 +233,7 @@ def _reachable(viewer_id: uuid.UUID, college_id: uuid.UUID) -> list[ColumnElemen
         Profile.onboarding_completed_at.is_not(None),
         account_usable(),
         User.human_verified_at.is_not(None),
+        User.id_verified_at.is_not(None),
         CollegeMembership.college_id == college_id,
         exists().where(
             ProfilePhoto.user_id == Profile.user_id,

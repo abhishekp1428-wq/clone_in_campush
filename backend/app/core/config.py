@@ -236,11 +236,16 @@ class Settings(BaseSettings):
     # domains written as "@mitsgwl.ac.in"; live keys (production) open checkout
     # to everyone and ignore this.
     payment_testers: Annotated[list[str], NoDecode] = Field(default_factory=list)
-    # Approve a submitted ID card without an operator. Off by default, so a
-    # deployment never answers its own checks by accident; local development
-    # turns it on, where nobody is sitting in the console and a queue nobody
-    # works would block every sign-up. Refused outside local and test.
-    id_check_auto_approve: bool = False
+    # Who reads the text on a college ID or library card: `aws_rekognition`
+    # (DetectText, in MEDIA_MODERATION_REGION) everywhere except local
+    # development, where `local_dev` answers as if every card were valid for
+    # the address being checked (refused outside local and test). Unset, it
+    # follows MEDIA_MODERATION_PROVIDER: wherever photos are checked by Amazon,
+    # cards are read by Amazon too.
+    id_card_reader: Literal["aws_rekognition", "local_dev"] | None = None
+    # How alike a profile photo's face and the live check's face must be (SFace
+    # cosine similarity; 0.363 is the model's own line for "same person").
+    face_match_min_similarity: float = Field(default=0.363, ge=0.2, le=0.9)
 
     @field_validator("payment_testers", mode="before")
     @classmethod
@@ -358,10 +363,13 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _validate_id_check(self) -> Self:
-        if self.id_check_auto_approve and self.app_env not in (AppEnv.LOCAL, AppEnv.TEST):
-            raise ValueError(
-                f"ID_CHECK_AUTO_APPROVE is only for local and test, not {self.app_env}"
-            )
+        if self.effective_id_card_reader == "local_dev":
+            if self.app_env not in (AppEnv.LOCAL, AppEnv.TEST):
+                raise ValueError(
+                    f"ID_CARD_READER=local_dev is only for local and test, not {self.app_env}"
+                )
+        elif not self.media_moderation_region:
+            raise ValueError("ID_CARD_READER=aws_rekognition requires MEDIA_MODERATION_REGION")
         return self
 
     @model_validator(mode="after")
@@ -538,6 +546,7 @@ class Settings(BaseSettings):
             "media_bucket": self.media_bucket,
             "media_store": "s3-compatible" if self.media_s3_endpoint_url else "amazon-s3",
             "media_moderation_provider": self.media_moderation_provider,
+            "id_card_reader": self.effective_id_card_reader,
             "media_worker": self.media_worker,
             "outbox_worker": self.outbox_worker,
         }
@@ -554,6 +563,12 @@ class Settings(BaseSettings):
         if self.docs_enabled is not None:
             return self.docs_enabled
         return self.app_env is not AppEnv.PRODUCTION
+
+    @property
+    def effective_id_card_reader(self) -> Literal["aws_rekognition", "local_dev"]:
+        if self.id_card_reader is not None:
+            return self.id_card_reader
+        return self.media_moderation_provider
 
     @property
     def is_production(self) -> bool:

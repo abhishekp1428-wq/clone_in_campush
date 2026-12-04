@@ -61,6 +61,7 @@ from app.modules.profiles.rules import (
     username_problem,
 )
 from app.modules.profiles.schemas import ProfileAnswers, ProfileEdit, PromptIn
+from app.modules.verification.deps import fully_verified
 
 _FIELDS = {
     SelectionCategory.INTEREST: "interests",
@@ -535,5 +536,5 @@ async def public_profile(
     if membership[0].college_id != viewer_college_id:
         raise profile_not_found()
     owner = await db.get(User, owner_id)
-    verified = bool(owner and owner.human_verified_at) and membership[1].is_active
+    verified = bool(owner and fully_verified(owner)) and membership[1].is_active
     return PublicView(bundle=bundle, college=membership[1], verified=verified)

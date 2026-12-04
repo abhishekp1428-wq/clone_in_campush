@@ -63,7 +63,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.crypto import DecryptionError, FieldCipher
 from app.core.errors import bad_request, conflict, not_found, unprocessable
 from app.core.rate_limit import Limit
-from app.db.enums import MatchEndReason, MatchStatus, PlanPeriod
+from app.db.enums import MatchEndReason, MatchStatus, PlanPeriod, UserStatus
 from app.db.models import (
     DuoMember,
     Entitlement,
@@ -638,6 +638,39 @@ async def matches(
                 conversation=conversations[match.id],
                 activity=activities[match.id],
                 card=card,
+            )
+        )
+    # A partner who deleted their account is held for 30 days, in case they
+    # come back. Until then their Duo stays, shown as a deleted account: no
+    # name, no photo, nothing to send.
+    shown = {row.user_id for row in rows_visible}
+    held = dict(
+        (
+            await db.execute(
+                select(User.id, Profile.public_id)
+                .join(Profile, Profile.user_id == User.id)
+                .where(
+                    User.id.in_([user for user in others if user not in shown]),
+                    User.status == UserStatus.DELETED,
+                )
+            )
+        )
+        .tuples()
+        .all()
+    )
+    for user_id, public_id in held.items():
+        match = others[user_id]
+        result.append(
+            MatchOut(
+                match_id=match.id,
+                created_at=match.created_at,
+                version=match.version,
+                me=DuoMemberState.of(states.get(match.id)),
+                conversation=conversations[match.id],
+                activity=activities[match.id],
+                card=None,
+                partner_deleted=True,
+                partner_profile_id=str(public_id),
             )
         )
     result.sort(key=lambda item: (item.created_at, item.match_id), reverse=True)

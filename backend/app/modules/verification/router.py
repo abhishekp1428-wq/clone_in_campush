@@ -112,10 +112,21 @@ async def session_result(
     checker: LivenessCheckerDep,
     limiter: RateLimiterDep,
     ip_hash: IpHashDep,
+    request: Request,
     body: LivenessResultRequest | None = None,
 ) -> LivenessResultResponse:
     photos = _photos(body)
-    decision = await decide(db, member.user.id, session_id, photos, checker, limiter, ip_hash)
+    decision = await decide(
+        db,
+        member.user.id,
+        session_id,
+        photos,
+        checker,
+        limiter,
+        ip_hash,
+        faces=request.app.state.face_matcher,
+        cipher=request.app.state.field_cipher,
+    )
     return LivenessResultResponse(
         status=_OUTCOME[decision.status],
         reason=decision.reason,

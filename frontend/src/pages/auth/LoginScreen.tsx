@@ -10,6 +10,7 @@ import { COLLEGE_EMAIL_DOMAIN } from "@/config/campus";
 import { signInProblem, type AuthProblem } from "@/lib/authErrors";
 import { EASE_OUT_QUINT, STEP_SLIDE_VARIANTS } from "@/lib/motion";
 import { otpService, type OtpChallenge, type SignInResult } from "@/services";
+import { fullyVerified } from "@/services/auth/AuthService";
 import { useApp } from "@/state/useApp";
 import { InlineError } from "@/components/ui/Feedback";
 
@@ -87,7 +88,7 @@ export default function LoginScreen() {
     }
     const finished = outcome.onboardingComplete;
     if (result.isNewUser) go("noAccount");
-    else if (!result.user.humanVerified) navigate(ROUTES.signup, { replace: true });
+    else if (!fullyVerified(result.user)) navigate(ROUTES.signup, { replace: true });
     else navigate(finished ? ROUTES.campus : ROUTES.onboarding, { replace: true });
   };
 
@@ -99,7 +100,7 @@ export default function LoginScreen() {
 
   // Already signed in on this browser: nothing to log in to.
   if (session.status === "signedIn" && !signedInHere) {
-    const next = !session.user.humanVerified
+    const next = !fullyVerified(session.user)
       ? ROUTES.signup
       : onboardingComplete
         ? ROUTES.campus

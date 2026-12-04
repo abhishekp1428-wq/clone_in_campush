@@ -56,7 +56,7 @@ async def test_schema_round_trip(migrated_database: str, db_engine: AsyncEngine)
     # music_tracks, the catalogue a post can be set to, and campus_post_views,
     # who watched a story; and set_me_up_picks, the one person picked for a
     # student each period.
-    assert public_tables == 58
+    assert public_tables == 60
     assert private_tables == 2
 
 

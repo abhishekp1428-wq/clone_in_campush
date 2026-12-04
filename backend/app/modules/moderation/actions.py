@@ -194,8 +194,10 @@ async def _sign_out_everywhere(db: AsyncSession, user_id: uuid.UUID) -> int:
 
 
 async def _restrict(db: AsyncSession, user: User, status: UserStatus) -> str:
-    if user.status is UserStatus.DELETED:
+    if user.status is UserStatus.DELETED and user.deleted_at is None:
         raise ModerationError("that account was deleted", code="account_deleted", status=409)
+    # A deleted account held for its 30 days can still be suspended or banned,
+    # so signing back in doesn't wipe the slate. It is erased on time either way.
     user.status = status
     sessions = await _sign_out_everywhere(db, user.id)
     ended = 0
@@ -211,6 +213,11 @@ async def _restore(db: AsyncSession, user: User) -> str:
         raise ModerationError(
             f"{user.email} isn't suspended or banned", code="account_not_restricted", status=409
         )
+    if user.deleted_at is not None:
+        # They had deleted the account before it was restricted: it goes back
+        # to waiting out its 30 days, not to being visible.
+        user.status = UserStatus.DELETED
+        return f"{user.email}: no longer restricted, still deleted (they can sign in to restore it)"
     user.status = UserStatus.ACTIVE
     return f"{user.email}: active again (they sign in afresh)"
 

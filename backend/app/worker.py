@@ -27,6 +27,7 @@ from app.infra.jobs import build_housekeeper
 from app.infra.outbox import OutboxDispatcher
 from app.infra.redis import RedisProvider
 from app.infra.storage import ObjectStorage
+from app.modules.faces.matcher import build_face_matcher
 from app.modules.media.moderation import build_moderation_provider
 from app.modules.media.worker import MediaProcessor, check_video_support
 
@@ -41,8 +42,10 @@ async def main() -> int:
     )
     check_video_support(settings)
     database = Database(settings)
+    storage = ObjectStorage(settings)
+    faces = build_face_matcher(settings)
     processor = MediaProcessor(
-        database, ObjectStorage(settings), build_moderation_provider(settings), settings
+        database, storage, build_moderation_provider(settings), settings, faces
     )
     redis = RedisProvider(settings)
     dispatcher = OutboxDispatcher(database)
@@ -54,6 +57,8 @@ async def main() -> int:
         redis=redis.client,
         cipher=FieldCipher(settings.field_keyring),
         email_sender=build_email_sender(settings),
+        storage=storage,
+        faces=faces,
     )
 
     housekeeper = build_housekeeper(database, settings)

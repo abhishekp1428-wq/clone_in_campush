@@ -36,6 +36,7 @@ async def likeable(harness: AuthHarness, college_slug: str = "test-college") -> 
     assert college is not None
     user = await make_user(db)
     user.human_verified_at = datetime.now(UTC)
+    user.id_verified_at = datetime.now(UTC)
     db.add(
         CollegeMembership(
             user_id=user.id,

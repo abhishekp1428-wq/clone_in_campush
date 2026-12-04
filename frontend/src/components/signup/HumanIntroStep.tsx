@@ -43,7 +43,9 @@ export function HumanIntroStep({ onContinue }: { onContinue: () => void }) {
 
       <p className="mt-6 text-xs leading-relaxed text-muted-foreground">
         The check takes a photo at each move and our server looks for a live person in
-        them, then deletes them. No images are kept, and nothing goes on your profile.
+        them, then deletes them. No images are kept. From the straight-on photo it keeps a set of
+        numbers describing your face (not a picture), so your profile photos can be checked as
+        yours.
       </p>
 
       {/* Stays in reach however long the page is: the board shows through

@@ -11,7 +11,7 @@ import type { ProfilePhoto } from "@/types";
 export type PhotoUploadFailure = "rejected" | "failed" | "upload" | "limit" | "timeout";
 
 /** What a photo is for. A Campus post's photo never goes on a profile, and back. */
-export type PhotoPurpose = "profile_photo" | "campus_post" | "id_card";
+export type PhotoPurpose = "profile_photo" | "campus_post";
 
 export class PhotoUploadError extends Error {
   readonly reason: PhotoUploadFailure;

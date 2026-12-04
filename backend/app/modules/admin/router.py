@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 
 from app.core.crypto import FieldCipher
 from app.core.deps import SessionDep, SettingsDep, get_field_cipher
@@ -42,8 +42,7 @@ from app.modules.admin.schemas import (
     UserSummaryOut,
 )
 from app.modules.auth.deps import IpHashDep, RateLimiterDep
-from app.modules.idcheck import service as idcheck
-from app.modules.idcheck.schemas import IdCheckDecision, IdCheckReviewOut
+from app.modules.idcheck.schemas import StudentRecordOut
 from app.modules.media.deps import MediaUrlsDep, StorageDep
 
 router = APIRouter(
@@ -247,36 +246,14 @@ async def list_audit_logs(
 
 
 @router.get(
-    "/id-checks",
-    response_model=list[IdCheckReviewOut],
-    summary="College ID and library cards waiting to be checked (oldest first)",
+    "/users/{user_id}/student-record",
+    response_model=StudentRecordOut,
+    summary="What a student's approved college ID or library card says (owner only, logged)",
 )
-async def list_id_checks(
-    admin: RequireModerator,
+async def student_record(
+    user_id: uuid.UUID,
+    admin: RequireAdminOnly,
     db: SessionDep,
-    urls: MediaUrlsDep,
-    limit: int = Query(default=50, ge=1, le=100),
-) -> list[IdCheckReviewOut]:
-    return await service.id_check_queue(db, urls, limit)
-
-
-@router.post(
-    "/id-checks/{check_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Approve or refuse a card; the photograph is deleted either way",
-)
-async def decide_id_check(
-    check_id: uuid.UUID,
-    body: IdCheckDecision,
-    admin: RequireModerator,
-    db: SessionDep,
-    storage: StorageDep,
-) -> None:
-    await idcheck.decide(
-        db,
-        storage,
-        check_id,
-        approve=body.approve,
-        reason=body.reason,
-        admin_id=admin.id,
-    )
+    request: Request,
+) -> StudentRecordOut:
+    return await service.student_record(db, request.app.state.field_cipher, user_id, admin)

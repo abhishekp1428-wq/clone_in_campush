@@ -146,7 +146,7 @@ async def redeem(
     finished = await db.scalar(
         select(Profile.onboarding_completed_at).where(Profile.user_id == user_id)
     )
-    if user.human_verified_at is None or finished is None:
+    if user.human_verified_at is None or user.id_verified_at is None or finished is None:
         raise unprocessable("finish_signup_first", "Finish setting up your profile first.")
     # This pays both sides in swaps, so it is the one thing worth deleting an
     # account for: delete, sign up again on the same address, redeem a friend's

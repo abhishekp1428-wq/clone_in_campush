@@ -57,6 +57,8 @@ async def _should_notify(db: AsyncSession, user_id: uuid.UUID, kind: Notificatio
             return settings.notify_new_people
         case NotificationKind.BONUS:
             return True  # swaps they earned: never something to switch off
+        case NotificationKind.PROFILE:
+            return True  # about their own profile: they need to know
 
 
 def _collapsing(values: dict[str, object], title_from_count: ColumnElement[str]) -> Insert:
@@ -252,6 +254,7 @@ async def new_on_campus(
             User.status == UserStatus.ACTIVE,
             User.deleted_at.is_(None),
             User.human_verified_at.is_not(None),
+            User.id_verified_at.is_not(None),
             Profile.onboarding_completed_at.is_not(None),
             func.coalesce(UserSettings.notify_new_people, True),
             shows_them,

@@ -20,6 +20,7 @@ Rules:
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -30,11 +31,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.audit import record_audit
 from app.core.config import Settings
+from app.core.crypto import FieldCipher
 from app.core.errors import AppError, conflict, not_found, service_unavailable
 from app.core.logging import get_logger
 from app.core.rate_limit import Limit, RateLimiter
 from app.db.enums import LivenessStatus
 from app.db.models import LivenessSession, User
+from app.modules.faces import references as face_references
+from app.modules.faces.matcher import FaceMatcher
 from app.modules.verification.challenges import Challenge, pick_challenges
 from app.modules.verification.providers import LivenessChecker
 
@@ -119,6 +123,9 @@ async def decide(
     checker: LivenessChecker,
     limiter: RateLimiter,
     ip_hash: str | None,
+    *,
+    faces: FaceMatcher | None = None,
+    cipher: FieldCipher | None = None,
 ) -> Decision:
     # A session that cannot be found must never resolve to "verified": that is
     # a pass nobody judged, and it would attach to whoever asked.
@@ -135,6 +142,7 @@ async def decide(
     await limiter.hit(RESULT_LIMIT, str(user_id))
     now = datetime.now(UTC)
     reason: str | None
+    reference: bytes | None = None
     claimed = False
     if now > session.expires_at:
         status, reason = LivenessStatus.EXPIRED, "expired"
@@ -154,9 +162,25 @@ async def decide(
         moves = [Challenge(move) for move in session.challenges]
         await db.rollback()
         reason = await checker.judge(moves, photos)
+        if reason is None and faces is not None:
+            # The straight-on photo becomes the face profile photos are checked
+            # against. It has to show one clear face to be one.
+            straight = photos[0] if photos else b""
+            reference = await asyncio.to_thread(faces.reference, straight)
+            if reference is None:
+                reason = "no_face"
         status = LivenessStatus.SUCCEEDED if reason is None else LivenessStatus.FAILED
     try:
-        return await _record(db, user_id, session_id, status, reason, ip_hash)
+        return await _record(
+            db,
+            user_id,
+            session_id,
+            status,
+            reason,
+            ip_hash,
+            face=(reference, faces.name) if reference is not None and faces else None,
+            cipher=cipher,
+        )
     finally:
         if claimed:
             try:
@@ -172,6 +196,9 @@ async def _record(
     status: LivenessStatus,
     reason: str | None,
     ip_hash: str | None,
+    *,
+    face: tuple[bytes, str] | None = None,
+    cipher: FieldCipher | None = None,
 ) -> Decision:
     mine = (LivenessSession.id == session_id, LivenessSession.user_id == user_id)
 
@@ -188,6 +215,8 @@ async def _record(
     session.completed_at = datetime.now(UTC)
     if status is LivenessStatus.SUCCEEDED and user.human_verified_at is None:
         user.human_verified_at = session.completed_at
+    if status is LivenessStatus.SUCCEEDED and face is not None and cipher is not None:
+        await face_references.save(db, cipher, user_id, face[0], face[1])
     record_audit(
         db,
         "liveness.passed" if status is LivenessStatus.SUCCEEDED else "liveness.not_passed",

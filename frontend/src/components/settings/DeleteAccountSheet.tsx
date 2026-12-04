@@ -13,8 +13,9 @@ interface DeleteAccountSheetProps {
 }
 
 /**
- * Deleting the account, said plainly before it happens: what goes, what the
- * law makes us keep, and when the email can join again. Typing the word is the
+ * Deleting the account, said plainly before it happens: it disappears at once,
+ * is kept for 30 days in case they change their mind (logging in brings it all
+ * back), then is erased; what the law makes us keep. Typing the word is the
  * confirmation; nothing happens on a tap alone.
  */
 export function DeleteAccountSheet({ open, onClose, onDelete }: DeleteAccountSheetProps) {
@@ -71,13 +72,18 @@ export function DeleteAccountSheet({ open, onClose, onDelete }: DeleteAccountShe
     >
       <div className="space-y-3 text-sm">
         <p>
-          This deletes your profile and photos, your likes, matches and Duos with their messages,
-          your Campus posts, and your bonus swaps. It can't be undone.
+          Your account disappears at once: nobody can find you, and your matches see
+          &ldquo;Deleted account&rdquo;. Everything stays saved for 30 days in case you change your
+          mind. Log in again before then and it all comes back as it was.
+        </p>
+        <p>
+          After 30 days your profile and photos, likes, matches and Duos with their messages,
+          Campus posts, card details and bonus swaps are erased for good. That can't be undone.
         </p>
         <p className="text-muted-foreground">
           A plan you paid for ends with your account and isn't refunded. We keep the payment
-          records, without your name, because the law requires it. You can join again with this
-          email after 30 days.
+          records, without your name, because the law requires it. Once it's erased, this address
+          can join again as a new account.
         </p>
         <label className="block pt-1">
           <span className="text-xs font-semibold">Type {WORD} to confirm</span>

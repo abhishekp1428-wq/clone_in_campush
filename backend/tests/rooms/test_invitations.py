@@ -148,7 +148,8 @@ async def test_invitations_expire_and_both_are_told(auth: AuthHarness) -> None:
         "prune_admin_sessions": 0,
         "prune_sign_in_codes": 0,
         "prune_notifications": 0,
-        "expire_id_cards": 0,
+        "retire_expired_cards": 0,
+        "erase_deleted_accounts": 0,
         "end_idle_games": 0,
         "reconcile_payments": 0,
     }

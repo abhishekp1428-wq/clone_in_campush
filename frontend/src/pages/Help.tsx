@@ -25,6 +25,15 @@ export default function Help() {
             college ID or library card shows you're you.
           </p>
         </Faq>
+        <Faq q="My card wasn't accepted. What now?">
+          <p>
+            Cards are read automatically and the answer comes back in seconds, with what was
+            wrong. Usually it's the photo: lay the card flat in good light, fill the frame, and
+            keep glare off the text, then take it again. The roll number on the card has to be
+            the one in your @{COLLEGE_EMAIL_DOMAIN} address, and the card has to be your own and
+            still valid. If you're sure it's right and it still isn't accepted, write to us.
+          </p>
+        </Faq>
         <Faq q="Can I use Campus Crush in a browser?">
           <p>
             Not in a browser tab. Campus Crush runs as an app on your phone, and that's where you
@@ -169,9 +178,11 @@ export default function Help() {
         </Faq>
         <Faq q="How do I delete my account?">
           <p>
-            Settings → Delete account, then type DELETE. Your profile, photos, likes, matches and
-            messages go at once. A paid plan ends with it and isn't refunded, and you can join again
-            with the same email after 30 days.
+            Settings → Delete account, then type DELETE. Your account disappears at once and
+            everything in it is kept for 30 days, in case you change your mind: log in again
+            before then and it all comes back. After 30 days it's erased for good, and you can join
+            again with the same email as a new account. A paid plan ends with it and isn't
+            refunded.
           </p>
         </Faq>
         <Faq q="How do I get in touch?">

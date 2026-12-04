@@ -28,7 +28,12 @@ export interface ServerMatch {
   conversation: ConversationSummary;
   /** Activities at a glance: how many runs, and one waiting to be revealed. */
   activity: ActivitySummary;
-  card: DiscoveryCard;
+  /** Who the Duo is with. Null when they deleted their account (held 30 days). */
+  card: DiscoveryCard | null;
+  /** The other person deleted their account: show "Deleted account", nothing to send. */
+  partnerDeleted: boolean;
+  /** The other person's profile id (from the card, or given alone when it's empty). */
+  partnerProfileId: string;
 }
 
 /**

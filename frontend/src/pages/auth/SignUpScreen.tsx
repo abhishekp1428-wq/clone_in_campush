@@ -19,6 +19,7 @@ import { isNotACampusGoogleAccount, signInProblem, type AuthProblem } from "@/li
 import { EASE_OUT_QUINT, STEP_SLIDE_VARIANTS } from "@/lib/motion";
 import { isInstalledApp } from "@/lib/platform";
 import { authService, otpService, type OtpChallenge, type SignInResult } from "@/services";
+import { fullyVerified } from "@/services/auth/AuthService";
 import { emailInCredential } from "@/services/google/googleIdentity";
 import { useApp } from "@/state/useApp";
 
@@ -45,7 +46,7 @@ const GOOGLE_VERIFIED_HOLD_MS = 1100;
 export default function SignUpScreen() {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { session, onboardingComplete, completeSignIn } = useApp();
+  const { session, onboardingComplete, completeSignIn, completeIdVerification } = useApp();
   const reduce = useReducedMotion();
   const later = useTimeouts();
   const clientConfig = useClientConfig();
@@ -54,11 +55,12 @@ export default function SignUpScreen() {
   // in has proven their email: pick up after that step. Someone who has also
   // passed the human check has nothing left to do here.
   const [entryRedirect] = useState(() => {
-    if (session.status !== "signedIn" || !session.user.humanVerified) return null;
+    if (session.status !== "signedIn" || !fullyVerified(session.user)) return null;
     return onboardingComplete ? ROUTES.campus : ROUTES.onboarding;
   });
+  // Someone who passed the live check but not the card picks up at the card.
   const [step, setStep] = useState<SignUpStep>(() =>
-    session.status === "signedIn" ? "verified" : "join",
+    session.status !== "signedIn" ? "join" : session.user.humanVerified ? "idCard" : "verified",
   );
   const [dir, setDir] = useState(1);
   const [email, setEmail] = useState("");
@@ -98,16 +100,17 @@ export default function SignUpScreen() {
         return;
       }
       const finished = outcome.onboardingComplete;
-      if (finished && result.user.humanVerified) {
+      const verified = fullyVerified(result.user);
+      if (finished && verified) {
         toast({ title: "Welcome back", description: "You already have an account, so you're logged in." });
         navigate(ROUTES.campus, { replace: true });
         return;
       }
-      if (result.user.humanVerified) {
+      if (verified) {
         navigate(ROUTES.onboarding, { replace: true });
         return;
       }
-      go("verified");
+      go(result.user.humanVerified ? "idCard" : "verified");
     },
     [completeSignIn, go, navigate, toast],
   );
@@ -226,7 +229,15 @@ export default function SignUpScreen() {
         // Rendered full screen below, outside the shell.
         return null;
       case "idCard":
-        return <IdCardStep onDone={() => go("verifiedFinal")} />;
+        return (
+          <IdCardStep
+            onDone={() => {
+              completeIdVerification();
+              go("verifiedFinal");
+            }}
+            onNeedsLiveCheck={() => go("humanIntro", -1)}
+          />
+        );
       case "verifiedFinal":
         return <VerificationSuccessStep onContinue={finish} />;
     }

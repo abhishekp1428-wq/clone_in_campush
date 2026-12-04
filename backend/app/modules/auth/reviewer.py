@@ -200,6 +200,9 @@ async def grant(
     # the operator granting it instead, which is why the grant is logged.
     if user.human_verified_at is None:
         user.human_verified_at = datetime.now(UTC)
+    # Nor does it carry a student's card: it is vouched for in the same way.
+    if user.id_verified_at is None:
+        user.id_verified_at = datetime.now(UTC)
     await record_membership(db, user, CollegeMatch(college, domain), MembershipMethod.EMAIL_OTP)
     await _ensure_profile(db, user, college)
 

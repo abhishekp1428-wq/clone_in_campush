@@ -2,13 +2,12 @@
 // same sign-up, live check, photos and onboarding the app uses, without
 // clicking through them (the sign-up, verification and onboarding specs do that).
 import { expect, type Browser, type Page } from "@playwright/test";
-import { createProfile, latestCode } from "./auth";
+import { createProfile, latestCode, studentLocalPart } from "./auth";
 import { uniqueHandle } from "./onboarding";
 import { makeHermetic } from "./test";
 
 /** A fresh address on `domain` (a campus the E2E server knows). */
-export const campusEmail = (domain: string) =>
-  `e2e-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}@${domain}`;
+export const campusEmail = (domain: string) => `${studentLocalPart()}@${domain}`;
 
 /** A JSON POST from the page, as the app sends it (its origin, its cookies). */
 async function post<T>(page: Page, path: string, body?: unknown): Promise<T> {
@@ -42,6 +41,24 @@ export async function signUpByApi(page: Page, email: string): Promise<void> {
     { photos: [] },
   );
   expect(result.humanVerified).toBe(true);
+  // Then the card. The local card reader accepts any picture of the right
+  // size as a valid card for this address; the server still decides.
+  const photo = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 800;
+    canvas.height = 520;
+    const context = canvas.getContext("2d");
+    if (context) {
+      context.fillStyle = "#e8e2d6";
+      context.fillRect(0, 0, 800, 520);
+    }
+    return canvas.toDataURL("image/jpeg", 0.8).split(",")[1] ?? "";
+  });
+  const card = await post<{ status: string }>(page, "/v1/verification/id-card", {
+    kind: "college_id",
+    photo,
+  });
+  expect(card.status).toBe("approved");
 }
 
 /** A new student on `domain` with a finished profile (two real photos), in a browser of their own. */

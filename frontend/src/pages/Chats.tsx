@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { duoChatPath, ROUTES } from "@/app/routes";
 import { ChatRequests } from "@/components/chat/ChatRequests";
+import { DeletedAccountRow } from "@/components/duo/DeletedAccountRow";
 import { Verified } from "@/components/ui/Bits";
 import { EmptyState, Skeleton } from "@/components/ui/Feedback";
 import { Photo } from "@/components/ui/Photo";
@@ -15,7 +16,8 @@ import type { DiscoveryProfile, Duo } from "@/types";
 
 interface Conversation {
   duo: Duo;
-  profile: DiscoveryProfile;
+  /** Null when they deleted their account: the row says so and doesn't open. */
+  profile: DiscoveryProfile | null;
   last: { from: string; text: string; time: number } | null;
   unread: boolean;
 }
@@ -33,7 +35,7 @@ interface Conversation {
  */
 export default function Chats() {
   const navigate = useNavigate();
-  const { duos, refreshMatches, clock } = useApp();
+  const { duos, refreshMatches, clock, deletedPartnerDuos } = useApp();
 
   // Having no conversations is an answer, not a wait. Treating an empty list
   // as "still loading" left anyone without chats watching four grey bars
@@ -57,20 +59,21 @@ export default function Chats() {
     // playing a game is a conversation too.
     return [...sections.conversations, ...sections.activeDuos]
       .flatMap((duo) => {
-        const profile = profileCache.get(duo.profileId);
-        if (!profile) return [];
+        const gone = deletedPartnerDuos.has(duo.id);
+        const profile = gone ? null : profileCache.get(duo.profileId);
+        if (!gone && !profile) return [];
         const last = lastMessageOf(duo);
         return [
           {
             duo,
-            profile,
+            profile: profile ?? null,
             last,
             unread: duoAttention(duo, clock).unreadMessages > 0 && !duo.muted,
           },
         ];
       })
       .sort((a, b) => (b.last?.time ?? 0) - (a.last?.time ?? 0));
-  }, [duos, clock]);
+  }, [duos, clock, deletedPartnerDuos]);
 
   const waiting = !asked && duos.length === 0;
 
@@ -101,57 +104,70 @@ export default function Chats() {
         />
       ) : (
         <ul className="mt-4 -mx-2">
-          {conversations.map(({ duo, profile, last, unread }) => (
-            <li key={duo.id}>
-              <button
-                type="button"
-                onClick={() => navigate(duoChatPath(duo.id))}
-                className="flex min-h-16 w-full items-center gap-3 rounded-2xl px-2 py-2.5 text-left transition hover:bg-card"
-              >
-                <Photo
-                  src={profile.photos[0]}
-                  alt=""
-                  frameClassName="h-13 w-13 shrink-0 rounded-full"
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1.5">
-                    <span className={cn("truncate", unread ? "font-semibold" : "font-medium")}>
-                      {profile.name}
-                    </span>
-                    {profile.verified && <Verified size={13} />}
-                    {last && (
-                      <span className="ml-auto shrink-0 text-[0.77rem] text-muted-foreground">
-                        {formatListTime(last.time)}
-                      </span>
-                    )}
-                  </span>
-                  <span className="mt-0.5 flex items-center gap-2">
-                    <span
-                      className={cn(
-                        "min-w-0 flex-1 truncate text-sm",
-                        unread ? "font-medium text-foreground" : "text-muted-foreground",
-                      )}
-                    >
-                      {last ? (
-                        <>
-                          {last.from === "me" ? "You: " : ""}
-                          {last.text}
-                        </>
-                      ) : (
-                        "Say hello"
-                      )}
-                    </span>
-                    {unread && (
+          {conversations.map(({ duo, profile, last, unread }) =>
+            profile === null ? (
+              <li key={duo.id}>
+                <DeletedAccountRow />
+              </li>
+            ) : (
+              <li key={duo.id}>
+                <button
+                  type="button"
+                  onClick={() => navigate(duoChatPath(duo.id))}
+                  className="flex min-h-16 w-full items-center gap-3 rounded-2xl px-2 py-2.5 text-left transition hover:bg-card"
+                >
+                  <Photo
+                    src={profile.photos[0]}
+                    alt=""
+                    frameClassName="h-13 w-13 shrink-0 rounded-full"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5">
                       <span
-                        className="h-2.5 w-2.5 shrink-0 rounded-full bg-primary"
-                        aria-label="Unread"
-                      />
-                    )}
+                        className={cn(
+                          "truncate",
+                          unread ? "font-semibold" : "font-medium",
+                        )}
+                      >
+                        {profile.name}
+                      </span>
+                      {profile.verified && <Verified size={13} />}
+                      {last && (
+                        <span className="ml-auto shrink-0 text-[0.77rem] text-muted-foreground">
+                          {formatListTime(last.time)}
+                        </span>
+                      )}
+                    </span>
+                    <span className="mt-0.5 flex items-center gap-2">
+                      <span
+                        className={cn(
+                          "min-w-0 flex-1 truncate text-sm",
+                          unread
+                            ? "font-medium text-foreground"
+                            : "text-muted-foreground",
+                        )}
+                      >
+                        {last ? (
+                          <>
+                            {last.from === "me" ? "You: " : ""}
+                            {last.text}
+                          </>
+                        ) : (
+                          "Say hello"
+                        )}
+                      </span>
+                      {unread && (
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full bg-primary"
+                          aria-label="Unread"
+                        />
+                      )}
+                    </span>
                   </span>
-                </span>
-              </button>
-            </li>
-          ))}
+                </button>
+              </li>
+            ),
+          )}
         </ul>
       )}
     </div>

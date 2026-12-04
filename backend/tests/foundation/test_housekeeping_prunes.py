@@ -14,12 +14,10 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import func, select, update
 
-from app.db.enums import IdCardKind, IdCheckStatus, NotificationKind
-from app.db.models import CollegeVerification, IdCardCheck, Notification, OtpChallenge, UserSession
-from app.infra.storage import ObjectStorage
+from app.db.enums import NotificationKind
+from app.db.models import CollegeVerification, Notification, OtpChallenge, UserSession
 from app.modules.auth.otp import prune_challenges
 from app.modules.auth.sessions import prune_sessions
-from app.modules.idcheck import service as idcheck
 from app.modules.notifications.service import prune as prune_notifications
 from tests.auth.conftest import AuthHarness
 from tests.profiles.conftest import verified_student
@@ -90,51 +88,3 @@ async def test_old_notifications_are_deleted(auth: AuthHarness) -> None:
     assert await prune_notifications(auth.db) == 2  # read at 91 days, unread at 181
     left = (await auth.db.scalars(select(Notification.source_id))).all()
     assert sorted(left) == ["week-10", "week-100"]
-
-
-async def test_an_id_card_nobody_decided_is_let_go_after_thirty_days(auth: AuthHarness) -> None:
-    student = await verified_student(auth)
-    check = IdCardCheck(
-        user_id=uuid.UUID(student["user"]["id"]),
-        kind=IdCardKind.COLLEGE_ID,
-        status=IdCheckStatus.PENDING,
-        created_at=datetime.now(UTC) - timedelta(days=31),
-    )
-    auth.db.add(check)
-    await auth.db.commit()
-    check_id = check.id
-    storage = ObjectStorage(auth.app.state.settings)
-
-    assert await idcheck.expire_stale(auth.db, storage) == 1
-    auth.db.expire_all()
-    expired = await auth.db.get(IdCardCheck, check_id)
-    assert expired is not None
-    assert expired.status is IdCheckStatus.REJECTED
-    assert expired.reason == idcheck.EXPIRED_REASON
-    assert await idcheck.expire_stale(auth.db, storage) == 0
-
-
-async def test_an_approved_id_card_says_so_with_its_bonus(auth: AuthHarness) -> None:
-    """C3: invites and streaks announce their bonus swaps; the ID card's arrived silently."""
-    student = await verified_student(auth)
-    user_id = uuid.UUID(student["user"]["id"])
-    check = IdCardCheck(user_id=user_id, kind=IdCardKind.COLLEGE_ID, status=IdCheckStatus.PENDING)
-    auth.db.add(check)
-    await auth.db.commit()
-
-    await idcheck.decide(
-        auth.db,
-        ObjectStorage(auth.app.state.settings),
-        check.id,
-        approve=True,
-        reason="",
-        admin_id=None,
-    )
-    note = await auth.db.scalar(
-        select(Notification).where(
-            Notification.user_id == user_id, Notification.kind == NotificationKind.BONUS
-        )
-    )
-    assert note is not None
-    assert note.source_id == "id-verified"
-    assert note.title == "+2 bonus swaps"

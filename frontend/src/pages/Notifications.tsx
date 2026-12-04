@@ -5,6 +5,7 @@ import {
   CalendarHeart,
   Gift,
   Heart,
+  ImageOff,
   MessageCircle,
   Sparkles,
   Users,
@@ -28,6 +29,7 @@ const ICONS: Readonly<Record<NotificationKind, LucideIcon>> = {
   moment: Heart,
   campus: Users,
   bonus: Gift,
+  profile: ImageOff,
 };
 
 /** Where tapping a notification goes, when it points somewhere. */
@@ -46,6 +48,9 @@ function destinationOf(kind: NotificationKind, sourceId: string): string | null 
       return ROUTES.discover;
     case "bonus":
       return ROUTES.plan;
+    case "profile":
+      // A photo came off: their photos are where to fix it.
+      return ROUTES.editProfile;
   }
 }
 

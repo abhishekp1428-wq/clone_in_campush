@@ -108,8 +108,10 @@ export default function Terms() {
 
       <DocSection title="Ending your account">
         <p>
-          You can delete your account at any time in Settings. We can suspend or close an account
-          that breaks these terms. A closed or deleted account loses its plan and bonus swaps.
+          You can delete your account at any time in Settings. It's hidden at once and kept for 30
+          days, so logging in again before then restores it; after that it's erased. We can
+          suspend or close an account that breaks these terms. A closed or erased account loses its
+          plan and bonus swaps.
         </p>
       </DocSection>
 

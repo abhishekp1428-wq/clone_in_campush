@@ -1,21 +1,24 @@
 """The one-off check that a student really belongs to this campus.
 
 The live check (Phase 6) proves a real person is there. This proves *which*
-person: they photograph their college ID or library card and an operator looks
-at it.
+student: they photograph their college ID or library card, the server reads it
+(``app.modules.idcheck``) and answers at once. The photograph is read in memory
+and dropped; it is never stored.
 
-The photograph carries a name, a roll number and often a date of birth, so it
-is held for exactly as long as the decision takes. ``media_asset_id`` is
-cleared and the image deleted the moment an operator approves or rejects, and
-no student-facing endpoint ever returns it. What survives is the decision.
+``id_card_checks`` keeps each answer (approved, or refused and why).
+``student_records`` keeps what the approved card says, every field encrypted,
+readable only by the owner's admin role.
+
+``media_asset_id`` and ``decided_by_admin_id`` are from the operator-checked
+cards before automatic checking (2026-12); new checks leave them empty.
 """
 
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, String
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, LargeBinary, String
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -49,6 +52,64 @@ class IdCardCheck(Base):
         UUID(as_uuid=True), ForeignKey("admin_users.id", ondelete="SET NULL")
     )
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Why a card was refused, as a code the app explains (``idcheck.rules``).
     reason: Mapped[str | None] = mapped_column(String(200))
+    created_at: Mapped[datetime] = created_at_column()
+    updated_at: Mapped[datetime] = updated_at_column()
+
+
+class StudentRecord(Base):
+    """What the student's approved card says. One per account.
+
+    Every personal field is encrypted (``FieldCipher``, purpose
+    ``student_record.<field>``, bound to the student's id), so a copy of the
+    database alone reads nothing, and only the admin console's owner role
+    decrypts it. ``roll_fingerprint`` is a keyed one-way scramble of the roll
+    number, unique, so one card can't prove two accounts; it can't be turned
+    back into the number.
+    """
+
+    __tablename__ = "student_records"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    kind: Mapped[IdCardKind] = mapped_column(
+        str_enum(IdCardKind, "student_record_kind"), nullable=False
+    )
+    roll_fingerprint: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    roll_number: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    name: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    father_name: Mapped[bytes | None] = mapped_column(LargeBinary)
+    course: Mapped[bytes | None] = mapped_column(LargeBinary)
+    branch: Mapped[bytes | None] = mapped_column(LargeBinary)
+    date_of_birth: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    # Read off the card (college ID) or typed by the student (library card).
+    date_of_birth_from_card: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    mobile: Mapped[bytes | None] = mapped_column(LargeBinary)
+    father_mobile: Mapped[bytes | None] = mapped_column(LargeBinary)
+    valid_until: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    # In the clear: when the card stops being valid is needed to ask for a new
+    # one, and says nothing about who the student is.
+    card_valid_until: Mapped[date] = mapped_column(Date, nullable=False)
+    verified_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = created_at_column()
+    updated_at: Mapped[datetime] = updated_at_column()
+
+
+class FaceReference(Base):
+    """The live check's face, as 128 numbers (``app.modules.faces``), encrypted.
+
+    Not a photo and can't be turned back into one. Profile photos are compared
+    with it. Replaced by each passed live check, deleted with the account.
+    """
+
+    __tablename__ = "face_references"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    reference: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    model: Mapped[str] = mapped_column(String(40), nullable=False)
     created_at: Mapped[datetime] = created_at_column()
     updated_at: Mapped[datetime] = updated_at_column()

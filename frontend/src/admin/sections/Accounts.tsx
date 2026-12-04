@@ -8,7 +8,7 @@
  */
 import { useState } from "react";
 import { describeError } from "@/services/api";
-import type { AdminRole, AdminUserSummary } from "../adminClient";
+import type { AdminRole, AdminUserSummary, StudentRecord } from "../adminClient";
 import { adminService, ROLE_ABILITIES } from "../adminClient";
 import {
   Button,
@@ -159,6 +159,7 @@ function AccountDetail({
         {[
           ["Status", user.status],
           ["Live check", user.humanVerified ? "passed" : "not passed"],
+          ["Card check", user.idVerified ? "passed" : "not passed"],
           ["College", user.collegeName ?? "—"],
           ["Joined", when(user.createdAt)],
           ["Reports against", String(user.reportsAgainstCount)],
@@ -174,6 +175,8 @@ function AccountDetail({
         <Tag tone={user.status === "active" ? "closed" : "danger"}>{user.status}</Tag>
         <Id value={user.userId} />
       </p>
+
+      {abilities.manageAdmins && user.idVerified && <CardDetails userId={user.userId} />}
 
       <div className="mt-5 border-t border-border pt-4">
         <div className="flex flex-wrap gap-1.5">
@@ -271,5 +274,76 @@ function AccountDetail({
         )}
       </div>
     </Panel>
+  );
+}
+
+const CARD_FIELDS: readonly [keyof StudentRecord, string][] = [
+  ["name", "Name"],
+  ["rollNumber", "Roll number"],
+  ["fatherName", "Father's name"],
+  ["course", "Course"],
+  ["branch", "Branch"],
+  ["dateOfBirth", "Date of birth"],
+  ["mobile", "Mobile"],
+  ["fatherMobile", "Father's mobile"],
+  ["validUntil", "Valid until"],
+];
+
+/**
+ * What the student's approved card says. The admin role only (the server
+ * refuses everyone else), fetched only when asked for, and every look is
+ * written to the audit trail with who looked.
+ */
+function CardDetails({ userId }: { userId: string }) {
+  const [record, setRecord] = useState<StudentRecord | null>(null);
+  const [state, setState] = useState<"idle" | "loading" | "failed">("idle");
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const show = async () => {
+    setState("loading");
+    setProblem(null);
+    try {
+      setRecord(await adminService.studentRecord(userId));
+      setState("idle");
+    } catch (error) {
+      setProblem(describeError(error));
+      setState("failed");
+    }
+  };
+
+  return (
+    <div className="mt-5 border-t border-border pt-4">
+      <p className="text-xs font-semibold">College card</p>
+      {record ? (
+        <dl className="mt-2 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+          {[
+            ["Card", record.kind === "college_id" ? "College ID" : "Library card"] as const,
+            ...CARD_FIELDS.map(([key, label]) => [label, String(record[key] ?? "—")] as const),
+            ["Birth date from", record.dateOfBirthFromCard ? "the card" : "typed by them"] as const,
+            ["Checked", when(record.verifiedAt)] as const,
+          ].map(([label, value]) => (
+            <div key={label} className="min-w-0">
+              <dt className="text-[0.7rem] text-muted-foreground">{label}</dt>
+              <dd className="mt-0.5 break-words">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <div className="mt-2">
+          <p className="text-xs text-muted-foreground">
+            Private: shown only to the owner, and each look is recorded.
+          </p>
+          <Button
+            type="button"
+            className="mt-2"
+            disabled={state === "loading"}
+            onClick={() => void show()}
+          >
+            {state === "loading" ? "Loading…" : "Show card details"}
+          </Button>
+        </div>
+      )}
+      {problem && <InlineError title="Couldn't show them." detail={problem} className="mt-2" />}
+    </div>
   );
 }

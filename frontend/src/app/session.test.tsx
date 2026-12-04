@@ -16,6 +16,7 @@ const ALICE = {
   createdAt: "2026-09-24T10:00:00Z",
   college: MITS,
   humanVerified: true,
+  idVerified: true,
   profileComplete: true,
 };
 const signedIn = () => jsonResponse(200, { authenticated: true, user: ALICE });
@@ -118,7 +119,7 @@ describe("session routing", () => {
       "GET /v1/auth/session": () =>
         jsonResponse(200, {
           authenticated: true,
-          user: { ...ALICE, humanVerified: false, profileComplete: false },
+          user: { ...ALICE, humanVerified: false, idVerified: false, profileComplete: false },
         }),
     });
     renderAt("/onboarding");

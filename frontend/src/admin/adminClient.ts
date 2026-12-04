@@ -10,9 +10,9 @@ export type {
   AdminUserSummary,
   AuditEntry,
   CaseStatus,
-  IdCheckReview,
   ModerationAction,
   ModerationCase,
   ModerationCaseDetail,
   ReportSubject,
+  StudentRecord,
 } from "@/services/admin/AdminService";

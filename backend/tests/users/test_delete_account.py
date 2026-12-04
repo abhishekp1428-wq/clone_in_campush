@@ -1,27 +1,35 @@
-"""Deleting an account: everything of the student's goes, payment records stay
-unnamed, and the same email waits 30 days to join again."""
+"""Deleting an account: hidden at once and held for 30 days with everything in
+it; signing in again before then restores it exactly; after that it is erased
+(payment records stay, unnamed) and the address can join afresh."""
 
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
-from sqlalchemy import func, select
+import pytest
+from sqlalchemy import func, select, update
 
-from app.db.enums import PaymentProvider, PaymentStatus
+from app.core.errors import AppError
+from app.db.enums import PaymentProvider, PaymentStatus, UserStatus
 from app.db.models import (
     DeletedAccount,
     Like,
     MediaAsset,
     Profile,
+    StudentRecord,
     User,
     UserSession,
 )
 from app.db.models.payments import PaymentOrder
+from app.modules.auth.users import find_or_create_user
 from app.modules.media.service import stored_keys
+from app.modules.moderation.policy import can_interact
+from app.modules.users.deletion import HELD_FOR, erase_held
 from tests.auth.conftest import AuthHarness
-from tests.discovery.conftest import Student, act_as, like_directly, make_student
+from tests.discovery.conftest import Student, act_as, like_directly, make_student, match_directly
 
 
 async def _delete(auth: AuthHarness, confirm: str = "DELETE") -> httpx.Response:
@@ -30,6 +38,25 @@ async def _delete(auth: AuthHarness, confirm: str = "DELETE") -> httpx.Response:
 
 async def _count(auth: AuthHarness, model: type, *where: Any) -> int:
     return int(await auth.db.scalar(select(func.count()).select_from(model).where(*where)) or 0)
+
+
+async def _email(auth: AuthHarness) -> str:
+    email: str = (await auth.client.get("/v1/me")).json()["email"]
+    return email
+
+
+async def _thirty_days_pass(auth: AuthHarness, user_id: uuid.UUID) -> int:
+    await auth.db.execute(
+        update(User)
+        .where(User.id == user_id)
+        .values(deleted_at=datetime.now(UTC) - HELD_FOR - timedelta(minutes=1))
+    )
+    await auth.db.commit()
+    return await erase_held(
+        auth.db,
+        auth.app.state.media_storage,
+        auth.app.state.settings.auth_secret.get_secret_value(),
+    )
 
 
 async def _paid_order(auth: AuthHarness, student: Student) -> uuid.UUID:
@@ -53,49 +80,97 @@ async def test_it_needs_the_word(auth: AuthHarness) -> None:
     refused = await _delete(auth, confirm="yes")
     assert refused.status_code == 422
     assert refused.json()["code"] == "confirmation_required"
-    assert await _count(auth, User, User.id == student.user_id) == 1
+    user = await auth.db.get(User, student.user_id)
+    assert user is not None
+    assert user.status is UserStatus.ACTIVE
 
 
-async def test_everything_of_theirs_goes(auth: AuthHarness) -> None:
+async def test_deleting_hides_them_at_once_and_keeps_everything(auth: AuthHarness) -> None:
+    other = await make_student(auth)
+    student = await make_student(auth)
+    await match_directly(auth, student, other)
+    act_as(auth, student)
+    photos = await _count(auth, MediaAsset, MediaAsset.owner_id == student.user_id)
+    assert photos > 0
+
+    assert (await _delete(auth, confirm="delete")).status_code == 204
+    # Signed out here and everywhere.
+    assert (await auth.client.get("/v1/me")).status_code == 401
+    assert (
+        await _count(
+            auth,
+            UserSession,
+            UserSession.user_id == student.user_id,
+            UserSession.revoked_at.is_(None),
+        )
+        == 0
+    )
+    # Gone for everyone else...
+    assert not await can_interact(auth.db, other.user_id, student.user_id)
+    act_as(auth, other)
+    duos = (await auth.client.get("/v1/matches")).json()["items"]
+    [held] = duos
+    assert held["partnerDeleted"] is True
+    assert held["card"] is None
+    # ...but nothing of theirs is lost yet.
+    auth.db.expire_all()
+    user = await auth.db.get(User, student.user_id)
+    assert user is not None
+    assert user.status is UserStatus.DELETED
+    assert await _count(auth, Profile, Profile.user_id == student.user_id) == 1
+    assert await _count(auth, MediaAsset, MediaAsset.owner_id == student.user_id) == photos
+    assert user.id_verified_at is not None
+
+
+async def test_signing_in_within_thirty_days_brings_it_all_back(auth: AuthHarness) -> None:
+    other = await make_student(auth)
+    student = await make_student(auth)
+    await match_directly(auth, student, other)
+    act_as(auth, student)
+    email = await _email(auth)
+    await _delete(auth)
+
+    auth.client.cookies.clear()
+    back = await auth.sign_in(email)
+    assert back["isNewUser"] is False
+    assert uuid.UUID(back["user"]["id"]) == student.user_id
+    assert back["user"]["humanVerified"] is True
+    assert back["user"]["idVerified"] is True
+    assert back["user"]["profileComplete"] is True
+    assert (await auth.client.get("/v1/me")).status_code == 200
+
+    act_as(auth, other)
+    [duo] = (await auth.client.get("/v1/matches")).json()["items"]
+    assert duo["partnerDeleted"] is False
+    assert duo["card"] is not None
+    assert await can_interact(auth.db, other.user_id, student.user_id)
+
+
+async def test_after_thirty_days_everything_of_theirs_is_erased(auth: AuthHarness) -> None:
     other = await make_student(auth)
     student = await make_student(auth)
     await like_directly(auth, student, other)
     await like_directly(auth, other, student)
     act_as(auth, student)
-    assert await _count(auth, MediaAsset, MediaAsset.owner_id == student.user_id) > 0
+    order_id = await _paid_order(auth, student)
+    owned = select(MediaAsset).where(MediaAsset.owner_id == student.user_id)
+    keys = [k for a in (await auth.db.scalars(owned)).all() for k in stored_keys(a) if k]
+    storage = auth.app.state.media_storage
+    assert keys
+    await _delete(auth)
+    # Not before its time.
+    assert await erase_held(auth.db, storage, "x" * 40) == 0
 
-    response = await _delete(auth, confirm="delete")
-    assert response.status_code == 204, response.text
-
+    assert await _thirty_days_pass(auth, student.user_id) == 1
     assert await _count(auth, User, User.id == student.user_id) == 0
     assert await _count(auth, Profile, Profile.user_id == student.user_id) == 0
     assert await _count(auth, MediaAsset, MediaAsset.owner_id == student.user_id) == 0
-    assert await _count(auth, UserSession, UserSession.user_id == student.user_id) == 0
     assert await _count(auth, Like, Like.from_user_id == student.user_id) == 0
     assert await _count(auth, Like, Like.to_user_id == student.user_id) == 0
-    # The other student is untouched.
+    assert await _count(auth, StudentRecord, StudentRecord.user_id == student.user_id) == 0
     assert await _count(auth, User, User.id == other.user_id) == 1
-    # And this browser is signed out.
-    assert (await auth.client.get("/v1/me")).status_code == 401
-
-
-async def test_their_photos_leave_storage(auth: AuthHarness) -> None:
-    student = await make_student(auth)
-    owned = select(MediaAsset).where(MediaAsset.owner_id == student.user_id)
-    assets = list((await auth.db.scalars(owned)).all())
-    keys = [key for asset in assets for key in stored_keys(asset) if key]
-    storage = auth.app.state.media_storage
-    assert keys
-    assert await storage.read(keys[-1], 10_000_000) is not None
-    assert (await _delete(auth)).status_code == 204
     for key in keys:
         assert await storage.read(key, 10_000_000) is None, key
-
-
-async def test_payment_records_stay_without_the_person(auth: AuthHarness) -> None:
-    student = await make_student(auth)
-    order_id = await _paid_order(auth, student)
-    assert (await _delete(auth)).status_code == 204
     kept = await auth.db.scalar(
         select(PaymentOrder)
         .where(PaymentOrder.id == order_id)
@@ -106,21 +181,43 @@ async def test_payment_records_stay_without_the_person(auth: AuthHarness) -> Non
     assert kept.amount_paise == 4900
 
 
-async def test_the_same_email_can_join_again_at_once(auth: AuthHarness) -> None:
-    """Leaving is not a punishment. Coming back the next day makes a new,
-    empty account on the same address — what is held for 30 days is the invite
-    bonus, which is the only part of a new account worth farming."""
+async def test_once_erased_the_address_joins_afresh(auth: AuthHarness) -> None:
     student = await make_student(auth)
-    email = (await auth.client.get("/v1/me")).json()["email"]
-    assert (await _delete(auth)).status_code == 204
+    email = await _email(auth)
+    await _delete(auth)
+    await _thirty_days_pass(auth, student.user_id)
     # Only a scramble of the address is kept, not the address.
     [kept] = list((await auth.db.scalars(select(DeletedAccount))).all())
     assert email not in kept.email_hash
     assert len(kept.email_hash) == 64
 
+    auth.client.cookies.clear()
     welcome = await auth.sign_in(email)
     assert welcome["isNewUser"] is True
     assert uuid.UUID(welcome["user"]["id"]) != student.user_id
+    # A fresh account does both checks again.
+    assert welcome["user"]["humanVerified"] is False
+    assert welcome["user"]["idVerified"] is False
+
+
+async def test_a_held_account_can_still_be_banned(auth: AuthHarness) -> None:
+    from app.modules.moderation import actions
+
+    student = await make_student(auth)
+    email = await _email(auth)
+    await _delete(auth)
+    user = await auth.db.get(User, student.user_id)
+    assert user is not None
+    await actions._restrict(auth.db, user, UserStatus.BANNED)
+    await auth.db.commit()
+
+    # Signing in doesn't bring a banned account back.
+    with pytest.raises(AppError) as refused:
+        await find_or_create_user(auth.db, email)
+    assert refused.value.code == "account_banned"
+    await auth.db.rollback()
+    # Still erased on time.
+    assert await _thirty_days_pass(auth, student.user_id) == 1
 
 
 async def test_deleting_needs_a_session(auth: AuthHarness) -> None:

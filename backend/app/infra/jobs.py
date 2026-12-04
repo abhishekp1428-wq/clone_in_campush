@@ -20,17 +20,20 @@ def build_housekeeper(database: Database, settings: Settings) -> Housekeeper:
     from app.modules.auth.otp import prune_challenges
     from app.modules.auth.sessions import prune_sessions
     from app.modules.campus.service import expire_posts
-    from app.modules.idcheck.service import expire_stale
+    from app.modules.idcheck.service import retire_expired_cards
     from app.modules.notifications.service import prune as prune_notifications
     from app.modules.payments import service as payments
     from app.modules.payments.razorpay import RazorpayGateway
     from app.modules.rooms.invitations import expire_job
+    from app.modules.users.deletion import erase_held
 
     storage = ObjectStorage(settings)
     cipher = FieldCipher(settings.field_keyring)
 
-    async def expire_id_cards(db: AsyncSession) -> int:
-        return await expire_stale(db, storage)
+    secret = settings.auth_secret.get_secret_value()
+
+    async def erase_deleted_accounts(db: AsyncSession) -> int:
+        return await erase_held(db, storage, secret)
 
     async def end_idle_games(db: AsyncSession) -> int:
         # A ready game is revealed, which reads its sealed answers.
@@ -48,8 +51,11 @@ def build_housekeeper(database: Database, settings: Settings) -> Housekeeper:
         Job(name="prune_admin_sessions", interval_seconds=HOUR, run=prune_admin_sessions),
         Job(name="prune_sign_in_codes", interval_seconds=HOUR, run=prune_challenges),
         Job(name="prune_notifications", interval_seconds=6 * HOUR, run=prune_notifications),
-        # An ID card nobody decided is let go after 30 days, photo and all.
-        Job(name="expire_id_cards", interval_seconds=HOUR, run=expire_id_cards),
+        # A card past its Valid Upto date proves nothing now: the student is
+        # asked for their current one.
+        Job(name="retire_expired_cards", interval_seconds=6 * HOUR, run=retire_expired_cards),
+        # Deleted accounts are held 30 days, then erased.
+        Job(name="erase_deleted_accounts", interval_seconds=600, run=erase_deleted_accounts),
     ]
     if not settings.razorpay_simulate_local:
         gateway = RazorpayGateway(settings)
