@@ -25,6 +25,7 @@ dependencies = [
   # server image doesn't have (see [tool.uv] below).
   "mediapipe>=1.2.3",
   "opencv-python-headless>=4.10",
+  "zxing-cpp>=3.2",
 ]
 
 [dependency-groups]

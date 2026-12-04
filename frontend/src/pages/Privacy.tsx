@@ -19,9 +19,9 @@ export default function Privacy() {
       <DocSection title="Where your information lives">
         <p>
           Your account and profile are kept on the Campus Crush server: your email address, which
-          campus it proved, whether you passed the live check, your profile answers and photos,
-          and the sign-in sessions of your devices. Your red flags are stored encrypted and only
-          ever shown to you.
+          campus it proved, whether you passed the live check and the card check, your profile
+          answers and photos, and the sign-in sessions of your devices. Your red flags are stored
+          encrypted and only ever shown to you.
         </p>
         <p>
           Your likes, passes, blocks and reports, your Discover preferences, your plan and your
@@ -68,8 +68,27 @@ export default function Privacy() {
           The live check uses your camera only while it's on screen. It asks you to make three quick
           moves (turn your head, blink, smile) and takes a photo at each one. The photos go to Campus
           Crush's own server, which checks that a real, live person made the moves, and are deleted
-          as soon as they've been checked: they're never stored. It doesn't identify you. We keep
-          only the result (passed or not), and the camera turns off as soon as the check ends.
+          as soon as they've been checked: they're never stored. We keep the result (passed or
+          not), and, from the photo looking straight at the camera, a face reference: a set of
+          numbers describing your face, stored encrypted, which can't be turned back into a
+          picture. It's used for one thing: checking that your profile photos are of you, so
+          nobody can make a profile from someone else's pictures. The camera turns off as soon as
+          the check ends.
+        </p>
+        <p>
+          Then you take a photo of your college ID or library card. Campus Crush's server sends it
+          to Amazon Web Services, which reads the text on it, and checks that it's a card from your
+          college, that its roll number is the one in your @mitsgwl.ac.in address, that it's still valid
+          and that you're 18 or older (a library card doesn't show a date of birth, so you type
+          yours). The answer comes back in seconds. The photo itself is never stored: it's read and
+          dropped. One card can verify only one account.
+        </p>
+        <p>
+          What the card says is kept, encrypted: your name, father's name, roll number, course,
+          branch, date of birth, your and your father's mobile numbers, and the card's validity.
+          None of it is shown in the app or to other students, and of the Campus Crush team only
+          the owner can see it; every time they do is recorded. When the card's validity ends,
+          you're asked for your current card.
         </p>
       </DocSection>
 
@@ -89,6 +108,7 @@ export default function Privacy() {
           <li>Your red flags. They're private preferences.</li>
           <li>Your birthday (only your age).</li>
           <li>Your email address.</li>
+          <li>Anything on your college ID or library card.</li>
           <li>Who you passed on, reported or blocked.</li>
         </ul>
       </DocSection>
@@ -100,6 +120,12 @@ export default function Privacy() {
           hidden details (location, camera, date), and an automated check looks for content our
           guidelines don't allow. Only signed-in, verified students can see profile photos, through
           links that stop working after an hour.
+        </p>
+        <p>
+          Your profile photos are also compared, on Campus Crush's own server, with the face from
+          your live check. A photo with faces where none of them is you isn't accepted, and your
+          first photo has to show you. Photos of places or things without anyone in them are fine
+          after the first.
         </p>
         <p>
           Removing a photo deletes it. Photos you upload but never put on your profile are deleted
@@ -135,7 +161,7 @@ export default function Privacy() {
       <DocSection title="Who else handles your information">
         <p>A few companies help run Campus Crush, each only for its part:</p>
         <ul className="list-disc space-y-1.5 pl-5">
-          <li>Amazon Web Services, in Mumbai: photos, photo checks and email.</li>
+          <li>Amazon Web Services, in Mumbai: photos, photo checks, reading your card, and email.</li>
           <li>Oracle Cloud, in Mumbai: the server and its database.</li>
           <li>Razorpay: payments.</li>
           <li>Google: only if you choose "Continue with Google".</li>
@@ -144,14 +170,23 @@ export default function Privacy() {
       </DocSection>
       <DocSection title="How long we keep it">
         <ul className="list-disc space-y-1.5 pl-5">
-          <li>Your account and everything in it: until you delete it.</li>
-          <li>A photo you upload but never use: one day. An ID card photo: until it's checked.</li>
+          <li>Your account and everything in it: until you delete it, then 30 more days.</li>
+          <li>A photo you upload but never use: one day.</li>
+          <li>A photo of your card, and the live check's photos: never stored.</li>
+          <li>
+            What your card says, and your face reference: as long as your account (the card
+            details until the card's validity ends).
+          </li>
           <li>Payment records: up to 8 years, without your name once your account is deleted.</li>
           <li>Nightly backups of the database: 14 days, then they're deleted.</li>
           <li>
-            After you delete your account: a one-way scramble of your email, for 30 days. You can
-            join again at any time; it only stops the same address claiming a friend's invite
-            bonus twice. It can't be turned back into the address.
+            After you delete your account: everything is kept, hidden from everyone, for 30 days,
+            so logging in again brings it back. Then it's erased.
+          </li>
+          <li>
+            After it's erased: a one-way scramble of your email, for 30 days. You can join again
+            at any time; it only stops the same address claiming a friend's invite bonus twice. It
+            can't be turned back into the address.
           </li>
         </ul>
       </DocSection>
@@ -170,8 +205,10 @@ export default function Privacy() {
             clear this device.
           </li>
           <li>
-            Delete your account in Settings → Delete account. Everything on this page goes with
-            it, except the payment records the law makes us keep, without your name.
+            Delete your account in Settings → Delete account. It disappears at once, is kept for
+            30 days in case you change your mind (log in to bring it back), and then everything on
+            this page is erased, except the payment records the law makes us keep, without your
+            name.
           </li>
         </ul>
         <p>

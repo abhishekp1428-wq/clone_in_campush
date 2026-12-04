@@ -423,6 +423,13 @@ async def set_profile_photos(
             raise unprocessable("photo_not_found", "One of these photos no longer exists.")
         if asset.status is not MediaStatus.READY:
             raise unprocessable("photo_not_ready", "Wait for every photo to finish processing.")
+    # The first photo is the one everybody sees: it has to show the student
+    # (``app.modules.faces``). Photos from before the face check say nothing.
+    if wanted and (assets[wanted[0]].moderation or {}).get("face") == "no_face":
+        raise unprocessable(
+            "main_photo_face",
+            "Your first photo needs to show your face. Put a photo of you first.",
+        )
 
     now = datetime.now(UTC)
     await db.execute(delete(ProfilePhoto).where(ProfilePhoto.user_id == user_id))

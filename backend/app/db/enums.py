@@ -302,6 +302,9 @@ class NotificationKind(StrEnum):
     CAMPUS = "campus"
     # Swaps the student earned: an invite, a friend's purchase, a streak.
     BONUS = "bonus"
+    # Something about the student's own profile they need to know (a photo that
+    # didn't show them was taken off).
+    PROFILE = "profile"
 
 
 class PaymentProvider(StrEnum):

@@ -86,7 +86,12 @@ class MatchOut(ApiModel):
     conversation: ConversationSummary
     # Activities at a glance (how many runs; one waiting to be revealed).
     activity: ActivitySummary
-    card: DiscoveryCard
+    # Who the Duo is with. Empty when they deleted their account (it is held for
+    # 30 days in case they come back): the app shows "Deleted account".
+    card: DiscoveryCard | None
+    partner_deleted: bool = False
+    # Who the Duo is with, by their profile id, when ``card`` is empty.
+    partner_profile_id: str | None = None
 
 
 class MatchesOut(ApiModel):

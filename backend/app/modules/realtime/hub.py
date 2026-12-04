@@ -307,7 +307,8 @@ class RealtimeHub:
                 await asyncio.sleep(RESUBSCRIBE_SECONDS)
             finally:
                 with suppress(RedisError, OSError, RuntimeError):
-                    await pubsub.aclose()  # type: ignore[no-untyped-call]
+                    # redis 8.1 leaves aclose() untyped and 8.2 types it: right for both.
+                    await pubsub.aclose()  # type: ignore[no-untyped-call,unused-ignore]
 
 
 def _id(value: object) -> uuid.UUID | None:

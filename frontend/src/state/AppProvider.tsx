@@ -46,7 +46,7 @@ import {
 import { wholeMs, type MediaCommand } from "@/services/rooms/RoomsService";
 import { toMessage } from "@/services/chat/HttpChatService";
 import {
-  isMember,
+  fullyVerified, isMember,
   type MemberUser,
   type SessionUser,
   type SignInResult,
@@ -309,7 +309,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return null;
       }
       const profile =
-        user?.humanVerified && user.profileComplete ? await profileService.getOwnProfile() : null;
+        user && fullyVerified(user) && user.profileComplete
+          ? await profileService.getOwnProfile()
+          : null;
       if (signal?.aborted) return null;
       enterSession(user, profile);
       return profile !== null;
@@ -345,6 +347,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setSession((current) =>
       current.status === "signedIn"
         ? { status: "signedIn", user: { ...current.user, humanVerified: true } }
+        : current,
+    );
+  }, []);
+
+  const completeIdVerification = useCallback(() => {
+    setSession((current) =>
+      current.status === "signedIn"
+        ? { status: "signedIn", user: { ...current.user, idVerified: true } }
         : current,
     );
   }, []);
@@ -595,6 +605,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timer);
   }, [periodEnd]);
 
+  // Duos whose other person deleted their account (held, hidden, for 30 days).
+  const [deletedPartnerDuos, setDeletedPartnerDuos] = useState<ReadonlySet<DuoId>>(
+    () => new Set(),
+  );
+
   // Duos with a finished run whose words waited for the other person's name
   // (their profile wasn't known when the run arrived).
   const unworded = useRef(new Set<DuoId>());
@@ -621,13 +636,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const asked = Date.now();
     const matches = await likesService.matches();
     const current = new Set<DuoId>();
+    const gone = new Set<DuoId>();
     let state = socialRef.current;
     for (const match of matches) {
-      profileCache.remember(match.card.profile);
+      if (match.card) profileCache.remember(match.card.profile);
+      // Their account is deleted and held 30 days: the Duo stays, shown as a
+      // deleted account, and comes back as it was if they return.
+      if (match.partnerDeleted) gone.add(match.matchId);
       current.add(match.matchId);
       state = withServerDuo(state, {
         duoId: match.matchId,
-        profileId: match.card.profile.id,
+        profileId: match.partnerProfileId as ProfileId,
         createdAt: match.createdAt,
         me: match.me,
         activity: match.activity,
@@ -641,6 +660,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         state = applyUnmatch(state, duo.id, now);
       }
     }
+    setDeletedPartnerDuos(gone);
     commit(wordWaiting(state));
   }, [commit, wordWaiting]);
   useEffect(() => {
@@ -1394,9 +1414,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // ------------------------------------------------------------ realtime
 
-  // The live connection belongs to a verified student (it needs a college and the
-  // live check), and ends with the session.
-  const liveAllowed = session.status === "signedIn" && session.user.humanVerified;
+  // The live connection belongs to a verified student (it needs a college, the
+  // live check and the card), and ends with the session.
+  const liveAllowed = session.status === "signedIn" && fullyVerified(session.user);
   useEffect(() => realtime.onStatus(setRealtimeStatus), []);
   useEffect(() => {
     if (!liveAllowed) return;
@@ -1703,6 +1723,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       retrySession,
       completeSignIn,
       completeHumanVerification,
+      completeIdVerification,
       onboardingComplete,
       currentUser,
       settings,
@@ -1728,6 +1749,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       blockProfile,
       unblockProfile,
       duos: social.duos,
+      deletedPartnerDuos,
       clock,
       realtimeStatus,
       presenceOf,
@@ -1778,6 +1800,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       retrySession,
       completeSignIn,
       completeHumanVerification,
+      completeIdVerification,
       onboardingComplete,
       currentUser,
       settings,
@@ -1803,6 +1826,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       blockProfile,
       unblockProfile,
       clock,
+      deletedPartnerDuos,
       realtimeStatus,
       presenceOf,
       syncDuo,

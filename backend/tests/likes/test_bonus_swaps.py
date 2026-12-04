@@ -7,15 +7,15 @@ how matches happen), and an approved college ID earns two more.
 
 from __future__ import annotations
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from app.db.enums import SwapBonusReason
 from app.db.models import Like, SwapBonus, User
 from app.modules.likes import bonuses
 from tests.auth.conftest import AuthHarness
-from tests.campus.conftest import campus_photo
 from tests.discovery.conftest import Student, make_student
 from tests.likes.conftest import Target, likeable, liked, quota
+from tests.profiles.conftest import card_photo
 
 
 async def _spend_all_free(auth: AuthHarness) -> None:
@@ -101,11 +101,15 @@ async def test_an_invite_pays_once_per_friend(auth: AuthHarness) -> None:
 
 
 async def test_an_approved_id_card_earns_two_swaps(auth: AuthHarness) -> None:
-    """Tests approve cards straight away (ID_CHECK_AUTO_APPROVE)."""
-    await make_student(auth)
-    asset_id = await campus_photo(auth, purpose="id_card")
+    """Through the card check itself (the local reader approves any card)."""
+    student = await make_student(auth)
+    # Test students have the card check marked done; this one sends its card.
+    await auth.db.execute(
+        update(User).where(User.id == student.user_id).values(id_verified_at=None)
+    )
+    await auth.db.commit()
     sent = await auth.client.post(
-        "/v1/verification/id-card", json={"kind": "college_id", "mediaAssetId": asset_id}
+        "/v1/verification/id-card", json={"kind": "college_id", "photo": card_photo()}
     )
     assert sent.json()["status"] == "approved", sent.text
     shown = await quota(auth)

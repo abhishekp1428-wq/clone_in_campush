@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import forbidden, unprocessable
 from app.db.enums import AuthProvider, UserStatus
 from app.db.models import AuthIdentity, User
+from app.modules.users import deletion
 
 
 def normalize_email(raw: str) -> str:
@@ -32,16 +33,21 @@ def ensure_active(user: User) -> None:
     if user.status is UserStatus.BANNED:
         raise forbidden("account_banned", "This account was closed for breaking the guidelines.")
     if user.status is UserStatus.DELETED:
-        raise forbidden("account_deleted", "This account was deleted.")
+        # Past its 30 days and waiting to be erased, which takes minutes.
+        raise forbidden(
+            "account_deleted",
+            "This account is being erased. Try again in an hour to start a new one.",
+        )
 
 
 async def find_or_create_user(session: AsyncSession, email: str) -> tuple[User, bool]:
     """Returns the user for a *proven* email, creating it if needed (race-safe).
 
-    Deleting an account never shuts its address out: someone who leaves and
-    comes back the next day gets a new, empty account, like anyone else. What
-    they don't get a second time is the one-time invite bonus — that is held
-    for 30 days by ``users.deletion``, which is where the swaps were farmable.
+    A deleted account is held for 30 days, and signing in within them restores
+    it. After that it is erased and the address is free: a new, empty account,
+    like anyone else's. What they don't get a second time is the one-time
+    invite bonus, held for 30 more days by ``users.deletion``, which is where
+    the swaps were farmable.
     """
     inserted = await session.execute(
         insert(User)
@@ -50,7 +56,11 @@ async def find_or_create_user(session: AsyncSession, email: str) -> tuple[User, 
         .returning(User.id)
     )
     created = inserted.scalar_one_or_none() is not None
-    user = (await session.execute(select(User).where(User.email == email))).scalar_one()
+    user = (
+        await session.execute(select(User).where(User.email == email).with_for_update())
+    ).scalar_one()
+    # Signing in within 30 days of deleting brings the account back as it was.
+    deletion.restore_if_held(session, user)
     ensure_active(user)
     user.last_login_at = datetime.now(UTC)
     return user, created

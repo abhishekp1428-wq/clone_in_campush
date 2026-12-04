@@ -2,10 +2,17 @@
 
 from __future__ import annotations
 
+import base64
+import io
+import random
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Any
 
+from PIL import Image
+from sqlalchemy import update
+
+from app.db.models import User
 from app.modules.profiles.rules import today_on_campus
 from tests.auth.conftest import (
     AuthHarness,
@@ -15,7 +22,32 @@ from tests.media.helpers import ensure_profile_photos
 
 
 def new_email() -> str:
-    return f"student-{uuid.uuid4().hex[:8]}@example.edu"
+    """A student address in the college's pattern (``25mc1ab2``: batch, branch,
+    entry semester, initials, serial), so the card check can match a roll number."""
+    pick = random.Random(uuid.uuid4().int)
+    letters = "abcdefghijklmnopqrstuvwxyz"
+    return (
+        f"{pick.randint(10, 99)}{pick.choice(letters)}{pick.choice(letters)}"
+        f"{pick.randint(1, 8)}{pick.choice(letters)}{pick.choice(letters)}"
+        f"{pick.randint(1, 999)}@example.edu"
+    )
+
+
+def card_photo() -> str:
+    """A photo the local card reader accepts (it reads nothing; any picture will do)."""
+    out = io.BytesIO()
+    Image.new("RGB", (800, 520), "white").save(out, "JPEG")
+    return base64.b64encode(out.getvalue()).decode("ascii")
+
+
+async def pass_card_check(harness: AuthHarness, user_id: str) -> None:
+    """Marks the card check passed, straight in the database. The check itself
+    (and the bonus swaps it gives) is tested in ``tests/verification/test_id_card``;
+    everywhere else a student simply has it done, as every real one will."""
+    await harness.db.execute(
+        update(User).where(User.id == uuid.UUID(user_id)).values(id_verified_at=datetime.now(UTC))
+    )
+    await harness.db.commit()
 
 
 async def verified_student(harness: AuthHarness, email: str | None = None) -> dict[str, Any]:
@@ -32,6 +64,9 @@ async def verified_student(harness: AuthHarness, email: str | None = None) -> di
         await harness.client.post(f"/v1/verification/liveness/sessions/{session['id']}/result")
     ).json()
     assert decision["humanVerified"] is True
+    await pass_card_check(harness, signed_in["user"]["id"])
+    signed_in["user"]["idVerified"] = True
+    signed_in["user"]["humanVerified"] = True
     return signed_in
 
 

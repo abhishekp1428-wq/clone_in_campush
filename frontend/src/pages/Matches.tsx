@@ -9,6 +9,7 @@ import { MatchMoment } from "@/components/discovery/MatchMoment";
 import { ProfileDetail } from "@/components/discovery/ProfileDetail";
 import { DuoAvatars } from "@/components/duo/DuoAvatars";
 import { Verified } from "@/components/ui/Bits";
+import { DeletedAccountRow } from "@/components/duo/DeletedAccountRow";
 import { EmptyState, Skeleton } from "@/components/ui/Feedback";
 import { Photo } from "@/components/ui/Photo";
 import { useToast } from "@/components/ui/use-toast";
@@ -37,8 +38,10 @@ interface DuoItem {
   profile: DiscoveryProfile;
 }
 
-function withProfiles(duos: readonly Duo[]): DuoItem[] {
+function withProfiles(duos: readonly Duo[], gone: ReadonlySet<string>): DuoItem[] {
   return duos.flatMap((duo) => {
+    // Shown on their own, as a deleted account, whatever this device remembers of them.
+    if (gone.has(duo.id)) return [];
     const profile = profileCache.get(duo.profileId);
     return profile ? [{ duo, profile }] : [];
   });
@@ -57,6 +60,7 @@ export default function Matches() {
     refreshMatches,
     blockProfile,
     clock,
+    deletedPartnerDuos,
   } = useApp();
   const likes = useLikesReceived();
   const loading = likes.status === "loading";
@@ -74,13 +78,15 @@ export default function Matches() {
 
   const sections = useMemo(() => {
     const raw = matchSections(duos);
+    const gone = deletedPartnerDuos;
     return {
-      newMatches: withProfiles(raw.newMatches),
-      activeDuos: withProfiles(raw.activeDuos),
-      conversations: withProfiles(raw.conversations),
-      past: withProfiles(raw.past),
+      newMatches: withProfiles(raw.newMatches, gone),
+      activeDuos: withProfiles(raw.activeDuos, gone),
+      conversations: withProfiles(raw.conversations, gone),
+      past: withProfiles(raw.past, gone),
+      deleted: duos.filter((duo) => duo.status === "active" && gone.has(duo.id)),
     };
-  }, [duos]);
+  }, [duos, deletedPartnerDuos]);
 
   // Reported or blocked from their profile: not looked up again while it closes.
   const [gone, setGone] = useState<ReadonlySet<string>>(() => new Set());
@@ -212,6 +218,18 @@ export default function Matches() {
                 {sections.conversations.map((item) => (
                   <li key={item.duo.id}>
                     <ConversationRow item={item} now={clock} onOpen={open} />
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
+
+          {sections.deleted.length > 0 && (
+            <Section title="Deleted accounts" count={sections.deleted.length}>
+              <ul className="-mx-2">
+                {sections.deleted.map((duo) => (
+                  <li key={duo.id}>
+                    <DeletedAccountRow />
                   </li>
                 ))}
               </ul>

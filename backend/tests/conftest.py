@@ -88,8 +88,8 @@ def deployed_overrides(env: str = "production") -> dict[str, Any]:
         "razorpay_key_id": "rzp_live_campusexampleid",
         "razorpay_key_secret": "Zm9yLXRlc3RpbmctZGVwbG95ZWQtY29uZmln",
         "razorpay_webhook_secret": "d2ViaG9vay1zZWNyZXQtZm9yLWRlcGxveWVk",
-        # A deployment never answers its own ID checks.
-        "id_check_auto_approve": False,
+        # A deployment reads cards with Amazon.
+        "id_card_reader": "aws_rekognition",
     }
 
 
@@ -114,10 +114,12 @@ def make_settings(**overrides: Any) -> Settings:
         "media_worker": "external",
         "outbox_worker": "external",
         "razorpay_simulate_local": False,
-        # Nobody is in the operator console during a test run. Only where the
-        # settings allow it, so a test that asks for another environment gets
-        # that environment's real rules.
-        "id_check_auto_approve": str(overrides.get("app_env", "test")) in ("local", "test"),
+        # Tests read cards with the local stand-in (or a scripted reader), never
+        # Amazon. Only where the settings allow it, so a test that asks for
+        # another environment gets that environment's real rules.
+        "id_card_reader": "local_dev"
+        if str(overrides.get("app_env", "test")) in ("local", "test")
+        else "aws_rekognition",
     }
     values.update(overrides)
     return Settings(_env_file=None, **values)

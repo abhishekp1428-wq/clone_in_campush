@@ -70,21 +70,13 @@ export interface AdminService {
   revokePlan(input: { userId: string; reason: string; includePaid: boolean }): Promise<void>;
 
   auditLog(params?: { targetType?: string; limit?: number }): Promise<AuditEntry[]>;
-  /** College IDs and library cards waiting for an operator, oldest first. */
-  idChecks(): Promise<IdCheckReview[]>;
-  /** Answers one; the photograph is deleted either way. */
-  decideIdCheck(checkId: string, approve: boolean, reason: string): Promise<void>;
+  /**
+   * What a student's approved college ID or library card says (the admin role
+   * only; every look is recorded in the audit trail). 404 `student_record_not_found`
+   * when they have no approved card.
+   */
+  studentRecord(userId: string): Promise<StudentRecord>;
 }
 
-/** One college ID or library card waiting for an operator. */
-export interface IdCheckReview {
-  id: string;
-  userId: string;
-  kind: "college_id" | "library_card";
-  /** Signed and short-lived; null once the decision is made and the image gone. */
-  photoUrl: string | null;
-  collegeName: string | null;
-  studentName: string | null;
-  /** ISO 8601, like the other admin screens use. */
-  submittedAt: string;
-}
+/** The details read off a student's approved card. */
+export type StudentRecord = Schemas["StudentRecordOut"];

@@ -139,7 +139,9 @@ describe("HttpLikesService", () => {
     const second = new URL(String(fetchMock.mock.calls[2]?.[0]), "http://localhost");
     expect(second.searchParams.get("cursor")).toBe("page-2");
     expect(matches[0]?.createdAt).toBe(Date.parse("2026-09-24T08:30:00Z"));
-    expect(matches[0]?.card.profile.id).toBe(ID);
+    expect(matches[0]?.card?.profile.id).toBe(ID);
+    expect(matches[0]?.partnerProfileId).toBe(ID);
+    expect(matches[0]?.partnerDeleted).toBe(false);
     // The student's own Duo state is the server's.
     expect(matches[0]?.version).toBe(3);
     expect(matches[0]?.me).toEqual({

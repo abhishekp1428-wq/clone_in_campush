@@ -54,6 +54,7 @@ const ALICE = {
   createdAt: "2026-09-24T10:00:00Z",
   college: MITS,
   humanVerified: true,
+  idVerified: true,
   profileComplete: true,
 };
 const MEMBER = { lastSeenAt: null, momentsSeenAt: null, muted: false };

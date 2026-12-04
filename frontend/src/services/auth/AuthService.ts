@@ -19,8 +19,18 @@ export interface SessionUser {
   college: CollegeSummary | null;
   /** Passed the liveness check (decided by the server). Separate from the college. */
   humanVerified: boolean;
+  /** Their college ID or library card was checked and approved (by the server). */
+  idVerified: boolean;
   /** Finished onboarding: the server has their profile. */
   profileComplete: boolean;
+}
+
+/**
+ * Both checks done: a real person (the live check) who is this student (the
+ * card). The app past sign-up needs both; the server refuses everything else.
+ */
+export function fullyVerified(user: SessionUser): boolean {
+  return user.humanVerified && user.idVerified;
 }
 
 /** A signed-in student whose college the server has verified. */

@@ -1,6 +1,7 @@
 // Phase 10 milestone: likes belong to the server. A Free student has 7 swaps,
-// once; the server refuses the 8th and saves nothing, whatever the browser's
-// storage says; a like back is a match for both students, and costs nothing.
+// once (and every student here has 2 more, the bonus for an approved card); the
+// server refuses the next and saves nothing, whatever the browser's storage
+// says; a like back is a match for both students, and costs nothing.
 import type { Page } from "@playwright/test";
 import { createProfile } from "./support/auth";
 import { uniqueHandle } from "./support/onboarding";
@@ -32,7 +33,11 @@ const OTHER_NAMES = [
   "Rohan Gupta",
   "Sana Qureshi",
   "Tarun Bose",
+  "Uma Pillai",
+  "Varun Mehta",
 ];
+/** Free's 7 swaps plus the card's 2 bonus swaps. */
+const SWAPS = 9;
 
 /** The card on top of the deck (its label names them and says why they're there). */
 const topCard = (page: Page) => page.getByLabel(/Why you're seeing them:/).first();
@@ -77,7 +82,7 @@ function likeAroundTheApp(page: Page): Promise<LikeAnswer> {
   });
 }
 
-test("Free has 7 swaps, the server refuses the 8th, and a like back is a free match", async ({
+test("Free has 7 swaps (and the card's 2), the server refuses the next, and a like back is a free match", async ({
   page,
   browser,
 }) => {
@@ -91,29 +96,29 @@ test("Free has 7 swaps, the server refuses the 8th, and a like back is a free ma
 
   // Bob likes Alice (in his own browser): one of his 7 is spent.
   await openDiscover(bob);
-  await expect(likesLeft(bob, leftLabel(7))).toBeVisible();
+  await expect(likesLeft(bob, leftLabel(SWAPS))).toBeVisible();
   await expect(topCard(bob)).toHaveAccessibleName(/^Alice Rao, /, { timeout: 20_000 });
   await bob.getByRole("button", { name: "Like", exact: true }).click();
-  await expect(likesLeft(bob, leftLabel(6))).toBeVisible();
+  await expect(likesLeft(bob, leftLabel(SWAPS - 1))).toBeVisible();
 
   // Alice likes Bob back: the server makes the match, and she sees the moment.
   await openDiscover(page);
-  await expect(likesLeft(page, leftLabel(7))).toBeVisible();
+  await expect(likesLeft(page, leftLabel(SWAPS))).toBeVisible();
   await expect(topCard(page)).toHaveAccessibleName(/^Bob Kapoor, /, { timeout: 20_000 });
   await page.getByRole("button", { name: "Like", exact: true }).click();
   await expect(page.getByRole("heading", { name: "You matched." })).toBeVisible();
   await page.getByRole("button", { name: "Keep discovering" }).click();
   // Bob had already said yes, so answering him spent nothing.
-  await expect(likesLeft(page, leftLabel(7))).toBeVisible();
+  await expect(likesLeft(page, leftLabel(SWAPS))).toBeVisible();
 
-  // Her seven swaps go one at a time, as the server counts them.
-  for (let left = 6; left >= 0; left--) {
+  // Her swaps go one at a time, as the server counts them.
+  for (let left = SWAPS - 1; left >= 0; left--) {
     await expect(topCard(page)).toHaveAccessibleName(new RegExp(`^(${OTHER_NAMES.join("|")}), `));
     await page.getByRole("button", { name: "Like", exact: true }).click();
     await expect(likesLeft(page, leftLabel(left))).toBeVisible();
   }
 
-  // The 8th: the app says so, and the card stays.
+  // The next: the app says so, and the card stays.
   const refused = topCard(page);
   await expect(refused).toBeVisible();
   await page.getByRole("button", { name: "Like (no swaps left)" }).click();

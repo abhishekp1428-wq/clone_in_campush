@@ -109,6 +109,7 @@ async def _session_user(db: AsyncSession, user: User, college: College | None) -
         created_at=user.created_at,
         college=CollegeSummary.of(college) if college else None,
         human_verified=user.human_verified_at is not None,
+        id_verified=user.id_verified_at is not None,
         profile_complete=completed is not None,
     )
 

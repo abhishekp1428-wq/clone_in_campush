@@ -18,7 +18,6 @@ from app.modules.auth.deps import CurrentUserDep, per_account
 from app.modules.auth.sessions import clear_session_cookie
 from app.modules.colleges.schemas import CollegeSummary
 from app.modules.colleges.service import membership_of
-from app.modules.media.deps import StorageDep
 from app.modules.users import deletion
 from app.modules.users.settings import SettingsOut, SettingsPatch, read_settings, update_settings
 
@@ -34,6 +33,8 @@ class MeResponse(ApiModel):
     created_at: datetime
     college: CollegeSummary | None
     human_verified: bool
+    # The college ID or library card check passed (the app needs both checks).
+    id_verified: bool
     profile_complete: bool
 
 
@@ -57,6 +58,7 @@ async def me(current: CurrentUserDep, db: SessionDep) -> MeResponse:
         created_at=user.created_at,
         college=CollegeSummary.of(membership[1]) if membership else None,
         human_verified=user.human_verified_at is not None,
+        id_verified=user.id_verified_at is not None,
         profile_complete=profile_completed is not None,
     )
 
@@ -94,14 +96,16 @@ class DeleteAccountIn(ApiModel):
 @router.post(
     "/me/delete",
     status_code=204,
-    summary="Delete the account and everything in it (payment records stay, unnamed)",
+    summary=(
+        "Delete the account: hidden at once, erased after 30 days "
+        "(signing in before then restores it)"
+    ),
     dependencies=[Depends(require_trusted_origin)],
 )
 async def delete_me(
     body: DeleteAccountIn,
     current: CurrentUserDep,
     db: SessionDep,
-    storage: StorageDep,
     settings: SettingsDep,
     response: Response,
 ) -> None:
@@ -109,5 +113,5 @@ async def delete_me(
         raise unprocessable(
             "confirmation_required", f"Type {deletion.CONFIRMATION} to delete your account."
         )
-    await deletion.delete_account(db, storage, settings.auth_secret.get_secret_value(), current.id)
+    await deletion.request_deletion(db, current.id)
     clear_session_cookie(response, settings)

@@ -3464,47 +3464,40 @@
       },
       "IdCardSubmit": {
         "additionalProperties": false,
-        "description": "A photograph uploaded with purpose ``id_card`` and processed.",
+        "description": "A photo of the card, taken in the app, as a base64 JPEG. Read and dropped.",
         "properties": {
+          "dateOfBirth": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dateofbirth"
+          },
           "kind": {
             "$ref": "#/components/schemas/IdCardKind"
           },
-          "mediaAssetId": {
-            "format": "uuid",
-            "title": "Mediaassetid",
+          "photo": {
+            "maxLength": 950000,
+            "minLength": 1,
+            "title": "Photo",
             "type": "string"
           }
         },
         "required": [
           "kind",
-          "mediaAssetId"
+          "photo"
         ],
         "title": "IdCardSubmit",
         "type": "object"
       },
-      "IdCheckDecision": {
-        "additionalProperties": false,
-        "properties": {
-          "approve": {
-            "title": "Approve",
-            "type": "boolean"
-          },
-          "reason": {
-            "default": "",
-            "maxLength": 200,
-            "title": "Reason",
-            "type": "string"
-          }
-        },
-        "required": [
-          "approve"
-        ],
-        "title": "IdCheckDecision",
-        "type": "object"
-      },
       "IdCheckOut": {
         "additionalProperties": false,
-        "description": "Where the student's check stands.\n\n``none`` means they haven't sent one yet. ``reason`` is only set on a\nrefusal, and says what to do differently.",
+        "description": "Where the student's check stands.\n\n``none``: no card sent yet. ``rejected``: ``reason`` is a code and\n``message`` says, in words, what to do differently.",
         "properties": {
           "decidedAt": {
             "anyOf": [
@@ -3527,6 +3520,17 @@
                 "type": "null"
               }
             ]
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
           },
           "reason": {
             "anyOf": [
@@ -3568,74 +3572,6 @@
           "status"
         ],
         "title": "IdCheckOut",
-        "type": "object"
-      },
-      "IdCheckReviewOut": {
-        "additionalProperties": false,
-        "description": "One check in the operator's queue, with the photograph to look at.",
-        "properties": {
-          "collegeName": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Collegename"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/IdCardKind"
-          },
-          "photoUrl": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Photourl"
-          },
-          "studentName": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Studentname"
-          },
-          "submittedAt": {
-            "format": "date-time",
-            "title": "Submittedat",
-            "type": "string"
-          },
-          "userId": {
-            "format": "uuid",
-            "title": "Userid",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "userId",
-          "kind",
-          "photoUrl",
-          "collegeName",
-          "studentName",
-          "submittedAt"
-        ],
-        "title": "IdCheckReviewOut",
         "type": "object"
       },
       "IdCheckStatus": {
@@ -4447,7 +4383,14 @@
             "$ref": "#/components/schemas/ActivitySummary"
           },
           "card": {
-            "$ref": "#/components/schemas/DiscoveryCard"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiscoveryCard"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "conversation": {
             "$ref": "#/components/schemas/ConversationSummary"
@@ -4464,6 +4407,22 @@
           },
           "me": {
             "$ref": "#/components/schemas/DuoMemberState"
+          },
+          "partnerDeleted": {
+            "default": false,
+            "title": "Partnerdeleted",
+            "type": "boolean"
+          },
+          "partnerProfileId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partnerprofileid"
           },
           "version": {
             "title": "Version",
@@ -4542,6 +4501,10 @@
             "title": "Id",
             "type": "string"
           },
+          "idVerified": {
+            "title": "Idverified",
+            "type": "boolean"
+          },
           "profileComplete": {
             "title": "Profilecomplete",
             "type": "boolean"
@@ -4553,6 +4516,7 @@
           "createdAt",
           "college",
           "humanVerified",
+          "idVerified",
           "profileComplete"
         ],
         "title": "MeResponse",
@@ -5844,7 +5808,8 @@
           "invitation",
           "moment",
           "campus",
-          "bonus"
+          "bonus",
+          "profile"
         ],
         "title": "NotificationKind",
         "type": "string"
@@ -8466,6 +8431,10 @@
             "title": "Id",
             "type": "string"
           },
+          "idVerified": {
+            "title": "Idverified",
+            "type": "boolean"
+          },
           "profileComplete": {
             "title": "Profilecomplete",
             "type": "boolean"
@@ -8477,6 +8446,7 @@
           "createdAt",
           "college",
           "humanVerified",
+          "idVerified",
           "profileComplete"
         ],
         "title": "SessionUser",
@@ -9400,6 +9370,145 @@
           "points"
         ],
         "title": "StrokeOut",
+        "type": "object"
+      },
+      "StudentRecordOut": {
+        "additionalProperties": false,
+        "description": "What the student's approved card says (owner's admin role only).",
+        "properties": {
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch"
+          },
+          "course": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course"
+          },
+          "dateOfBirth": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dateofbirth"
+          },
+          "dateOfBirthFromCard": {
+            "title": "Dateofbirthfromcard",
+            "type": "boolean"
+          },
+          "fatherMobile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fathermobile"
+          },
+          "fatherName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fathername"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/IdCardKind"
+          },
+          "mobile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mobile"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "rollNumber": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rollnumber"
+          },
+          "userId": {
+            "format": "uuid",
+            "title": "Userid",
+            "type": "string"
+          },
+          "validUntil": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validuntil"
+          },
+          "verifiedAt": {
+            "format": "date-time",
+            "title": "Verifiedat",
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "kind",
+          "name",
+          "fatherName",
+          "rollNumber",
+          "course",
+          "branch",
+          "dateOfBirth",
+          "dateOfBirthFromCard",
+          "mobile",
+          "fatherMobile",
+          "validUntil",
+          "verifiedAt"
+        ],
+        "title": "StudentRecordOut",
         "type": "object"
       },
       "SubscriptionOut": {
@@ -10523,8 +10632,7 @@
             "default": "profile_photo",
             "enum": [
               "profile_photo",
-              "campus_post",
-              "id_card"
+              "campus_post"
             ],
             "title": "Purpose",
             "type": "string"
@@ -10600,6 +10708,10 @@
             "title": "Humanverified",
             "type": "boolean"
           },
+          "idVerified": {
+            "title": "Idverified",
+            "type": "boolean"
+          },
           "reportsAgainstCount": {
             "title": "Reportsagainstcount",
             "type": "integer"
@@ -10618,6 +10730,7 @@
           "email",
           "status",
           "humanVerified",
+          "idVerified",
           "collegeName",
           "createdAt",
           "reportsAgainstCount"
@@ -12294,289 +12407,6 @@
         ]
       }
     },
-    "/v1/admin/id-checks": {
-      "get": {
-        "operationId": "list_id_checks_v1_admin_id_checks_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 50,
-              "maximum": 100,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "cookie",
-            "name": "cc_admin_session",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Cc Admin Session"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/IdCheckReviewOut"
-                  },
-                  "title": "Response List Id Checks V1 Admin Id Checks Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "The request is not valid."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Sign in to continue."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "You can't do that."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Not found."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Conflict."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Some fields are not valid."
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Too many requests."
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Service temporarily unavailable."
-          }
-        },
-        "summary": "College ID and library cards waiting to be checked (oldest first)",
-        "tags": [
-          "admin"
-        ]
-      }
-    },
-    "/v1/admin/id-checks/{check_id}": {
-      "post": {
-        "operationId": "decide_id_check_v1_admin_id_checks__check_id__post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "check_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Check Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "cookie",
-            "name": "cc_admin_session",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Cc Admin Session"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/IdCheckDecision"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "The request is not valid."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Sign in to continue."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "You can't do that."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Not found."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Conflict."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Some fields are not valid."
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Too many requests."
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Service temporarily unavailable."
-          }
-        },
-        "summary": "Approve or refuse a card; the photograph is deleted either way",
-        "tags": [
-          "admin"
-        ]
-      }
-    },
     "/v1/admin/me": {
       "get": {
         "operationId": "admin_me_v1_admin_me_get",
@@ -12976,6 +12806,143 @@
           }
         },
         "summary": "Suspend, ban, or restore student account",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/users/{user_id}/student-record": {
+      "get": {
+        "operationId": "student_record_v1_admin_users__user_id__student_record_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "cc_admin_session",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cc Admin Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentRecordOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "What a student's approved college ID or library card says (owner only, logged)",
         "tags": [
           "admin"
         ]
@@ -23696,7 +23663,7 @@
             "description": "Service temporarily unavailable."
           }
         },
-        "summary": "Delete the account and everything in it (payment records stay, unnamed)",
+        "summary": "Delete the account: hidden at once, erased after 30 days (signing in before then restores it)",
         "tags": [
           "me"
         ]
@@ -27966,7 +27933,7 @@
             "description": "Service temporarily unavailable."
           }
         },
-        "summary": "Send a college ID or library card for an operator to check",
+        "summary": "Send a photo of a college ID or library card; it is checked at once",
         "tags": [
           "verification"
         ]

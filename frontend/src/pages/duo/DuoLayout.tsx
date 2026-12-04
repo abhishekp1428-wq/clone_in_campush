@@ -47,7 +47,17 @@ export default function DuoLayout() {
   const navigate = useNavigate();
   const navigationType = useNavigationType();
   const reduce = useReducedMotion();
-  const { duos, currentUser, markDuoSeen, syncDuo, loadActivities, loadRooms, presenceOf } = useApp();
+  const {
+    duos,
+    currentUser,
+    markDuoSeen,
+    syncDuo,
+    loadActivities,
+    loadRooms,
+    presenceOf,
+    deletedPartnerDuos,
+  } = useApp();
+  const partnerDeleted = deletedPartnerDuos.has(duoId);
   const rootRef = useRef<HTMLDivElement>(null);
   const [launch, setLaunch] = useState<Launch | null>(null);
 
@@ -63,7 +73,8 @@ export default function DuoLayout() {
   // The server has the last word: is this Duo still open, who's in it now, and
   // where each activity stands.
   useEffect(() => {
-    if (!duoId) return;
+    // A deleted account's Duo is held, not open: there is nothing to sync.
+    if (!duoId || partnerDeleted) return;
     const controller = new AbortController();
     setContentLoading(true);
     syncDuo(duoId, controller.signal).catch(() => undefined);
@@ -76,7 +87,7 @@ export default function DuoLayout() {
       });
     loadRooms(duoId).catch(() => undefined); // a reconnect, or opening the Duo again, retries
     return () => controller.abort();
-  }, [duoId, syncDuo, loadActivities, loadRooms]);
+  }, [duoId, partnerDeleted, syncDuo, loadActivities, loadRooms]);
 
   // The music and film follow the Duo's shared playback while it's open.
   const playback = useSharedPlayback(active, active ? presenceOf(active.id) : UNKNOWN_PRESENCE);
@@ -120,6 +131,24 @@ export default function DuoLayout() {
       phase: "grow",
     });
   });
+
+  if (partnerDeleted) {
+    return (
+      <div className="duo-atmosphere flex min-h-app flex-col items-center justify-center px-8 text-center">
+        <h1 className="font-display text-2xl">This account was deleted.</h1>
+        <p className="mt-1.5 max-w-xs text-sm text-muted-foreground">
+          If they come back within 30 days, your Duo will be here as it was.
+        </p>
+        <Link
+          to={ROUTES.matches}
+          replace
+          className="mt-6 flex min-h-12 items-center rounded-full bg-primary px-6 text-sm font-semibold text-ink"
+        >
+          Back to Matches
+        </Link>
+      </div>
+    );
+  }
 
   if (!active || !profile) {
     return (

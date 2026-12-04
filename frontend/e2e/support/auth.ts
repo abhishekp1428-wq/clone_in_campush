@@ -11,10 +11,21 @@ interface SentEmail {
   subject: string;
 }
 
+/**
+ * A fresh student address, in the college's pattern (`25mc1ab2`: batch, branch,
+ * entry semester, initials, serial), so the card check can match a roll number
+ * in it. Random enough that two students never share a roll number.
+ */
+export function studentLocalPart(): string {
+  const pick = (from: string) => from[Math.floor(Math.random() * from.length)] ?? "a";
+  const letters = "abcdefghijklmnopqrstuvwxyz";
+  const number = (low: number, high: number) => low + Math.floor(Math.random() * (high - low + 1));
+  return `${number(10, 99)}${pick(letters)}${pick(letters)}${number(1, 8)}${pick(letters)}${pick(letters)}${number(1, 999)}`;
+}
+
 /** A fresh address on the campus domain (the outbox accepts any recipient). */
 export function newStudentEmail(): string {
-  const unique = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-  return `e2e-${unique}@mitsgwl.ac.in`;
+  return `${studentLocalPart()}@mitsgwl.ac.in`;
 }
 
 /** Everything the API wrote to the outbox for `to`, newest first (file names sort by time). */
@@ -84,6 +95,12 @@ export async function startHumanCheck(page: Page): Promise<void> {
  * server still creates, decides and records the check.
  */
 export async function passHumanCheck(page: Page): Promise<void> {
+  await passLiveCheck(page);
+  await passCardCheck(page);
+}
+
+/** The live check alone: the student lands on the card step. */
+export async function passLiveCheck(page: Page): Promise<void> {
   await startHumanCheck(page);
   // The fake camera shows no face, so the moves can't run; the development
   // build offers to finish without the camera, and the server's local
@@ -91,15 +108,19 @@ export async function passHumanCheck(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Finish without the camera (local only)" }).click({ timeout: 30_000 });
   await expect(page.getByRole("heading", { name: "Check passed" })).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Continue" }).click();
+}
 
+/** The card step, from where the live check leaves the student. */
+export async function passCardCheck(page: Page): Promise<void> {
   // Then the card that says which student: the live check only proved a real
-  // person was there. Local development answers it without an operator.
+  // person was there. The E2E server's local card reader answers as if the
+  // photo were a valid card for this address; the server still decides.
   await expect(page.getByRole("heading", { name: "Which card do you have?" })).toBeVisible({
     timeout: 30_000,
   });
   await page.getByRole("button", { name: /^College ID/ }).click();
   await page.getByTestId("id-card-input").setInputFiles(await photoFile(page, 40, "id-card.jpg"));
-  const send = page.getByRole("button", { name: "Send it" });
+  const send = page.getByRole("button", { name: "Check my card" });
   await expect(send).toBeEnabled({ timeout: 60_000 });
   await send.click();
 

@@ -50,6 +50,8 @@ export interface AppContextValue {
   completeSignIn(result: SignInResult): Promise<{ onboardingComplete: boolean } | null>;
   /** The server just decided the liveness check passed: reflect it in the session. */
   completeHumanVerification(): void;
+  /** The server approved the student's card (marks the session as id-verified). */
+  completeIdVerification(): void;
   /** Ends the session on the server (rejects with ApiError if that fails). */
   logOut(): Promise<void>;
   /** Logs out and erases everything this app saved on this device (the account stays on the server). */
@@ -103,6 +105,8 @@ export interface AppContextValue {
 
   // Duos
   duos: readonly Duo[];
+  /** Duos whose other person deleted their account: shown as "Deleted account". */
+  deletedPartnerDuos: ReadonlySet<DuoId>;
   /** The time, refreshed every minute (for words like "an hour ago"). */
   clock: number;
   /** The live connection: "open", or "reconnecting" while it's down. */

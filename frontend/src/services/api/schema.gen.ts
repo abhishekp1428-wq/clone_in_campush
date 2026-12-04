@@ -191,40 +191,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/admin/id-checks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** College ID and library cards waiting to be checked (oldest first) */
-        get: operations["list_id_checks_v1_admin_id_checks_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/admin/id-checks/{check_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Approve or refuse a card; the photograph is deleted either way */
-        post: operations["decide_id_check_v1_admin_id_checks__check_id__post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/admin/me": {
         parameters: {
             query?: never;
@@ -270,6 +236,23 @@ export interface paths {
         put?: never;
         /** Suspend, ban, or restore student account */
         post: operations["user_action_v1_admin_users__user_id__action_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/users/{user_id}/student-record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a student's approved college ID or library card says (owner only, logged) */
+        get: operations["student_record_v1_admin_users__user_id__student_record_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1448,7 +1431,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Delete the account and everything in it (payment records stay, unnamed) */
+        /** Delete the account: hidden at once, erased after 30 days (signing in before then restores it) */
         post: operations["delete_me_v1_me_delete_post"];
         delete?: never;
         options?: never;
@@ -1966,7 +1949,7 @@ export interface paths {
         /** Where the student's ID check stands */
         get: operations["get_id_check_v1_verification_id_card_get"];
         put?: never;
-        /** Send a college ID or library card for an operator to check */
+        /** Send a photo of a college ID or library card; it is checked at once */
         post: operations["post_id_check_v1_verification_id_card_post"];
         delete?: never;
         options?: never;
@@ -3409,71 +3392,34 @@ export interface components {
         IdCardKind: "college_id" | "library_card";
         /**
          * IdCardSubmit
-         * @description A photograph uploaded with purpose ``id_card`` and processed.
+         * @description A photo of the card, taken in the app, as a base64 JPEG. Read and dropped.
          */
         IdCardSubmit: {
+            /** Dateofbirth */
+            dateOfBirth?: string | null;
             kind: components["schemas"]["IdCardKind"];
-            /**
-             * Mediaassetid
-             * Format: uuid
-             */
-            mediaAssetId: string;
-        };
-        /** IdCheckDecision */
-        IdCheckDecision: {
-            /** Approve */
-            approve: boolean;
-            /**
-             * Reason
-             * @default
-             */
-            reason: string;
+            /** Photo */
+            photo: string;
         };
         /**
          * IdCheckOut
          * @description Where the student's check stands.
          *
-         *     ``none`` means they haven't sent one yet. ``reason`` is only set on a
-         *     refusal, and says what to do differently.
+         *     ``none``: no card sent yet. ``rejected``: ``reason`` is a code and
+         *     ``message`` says, in words, what to do differently.
          */
         IdCheckOut: {
             /** Decidedat */
             decidedAt?: string | null;
             kind?: components["schemas"]["IdCardKind"] | null;
+            /** Message */
+            message?: string | null;
             /** Reason */
             reason?: string | null;
             /** Status */
             status: components["schemas"]["IdCheckStatus"] | "none";
             /** Submittedat */
             submittedAt?: string | null;
-        };
-        /**
-         * IdCheckReviewOut
-         * @description One check in the operator's queue, with the photograph to look at.
-         */
-        IdCheckReviewOut: {
-            /** Collegename */
-            collegeName: string | null;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            kind: components["schemas"]["IdCardKind"];
-            /** Photourl */
-            photoUrl: string | null;
-            /** Studentname */
-            studentName: string | null;
-            /**
-             * Submittedat
-             * Format: date-time
-             */
-            submittedAt: string;
-            /**
-             * Userid
-             * Format: uuid
-             */
-            userId: string;
         };
         /**
          * IdCheckStatus
@@ -3810,7 +3756,7 @@ export interface components {
         /** MatchOut */
         MatchOut: {
             activity: components["schemas"]["ActivitySummary"];
-            card: components["schemas"]["DiscoveryCard"];
+            card: components["schemas"]["DiscoveryCard"] | null;
             conversation: components["schemas"]["ConversationSummary"];
             /**
              * Createdat
@@ -3823,6 +3769,13 @@ export interface components {
              */
             matchId: string;
             me: components["schemas"]["DuoMemberState"];
+            /**
+             * Partnerdeleted
+             * @default false
+             */
+            partnerDeleted: boolean;
+            /** Partnerprofileid */
+            partnerProfileId?: string | null;
             /** Version */
             version: number;
         };
@@ -3850,6 +3803,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Idverified */
+            idVerified: boolean;
             /** Profilecomplete */
             profileComplete: boolean;
         };
@@ -4371,7 +4326,7 @@ export interface components {
          * @description Kinds of in-app notifications (Phase 18).
          * @enum {string}
          */
-        NotificationKind: "match" | "like" | "message" | "invitation" | "moment" | "campus" | "bonus";
+        NotificationKind: "match" | "like" | "message" | "invitation" | "moment" | "campus" | "bonus" | "profile";
         /** NotificationOut */
         NotificationOut: {
             /** Body */
@@ -5313,6 +5268,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Idverified */
+            idVerified: boolean;
             /** Profilecomplete */
             profileComplete: boolean;
         };
@@ -5655,6 +5612,43 @@ export interface components {
         StrokeOut: {
             /** Points */
             points: number[][];
+        };
+        /**
+         * StudentRecordOut
+         * @description What the student's approved card says (owner's admin role only).
+         */
+        StudentRecordOut: {
+            /** Branch */
+            branch: string | null;
+            /** Course */
+            course: string | null;
+            /** Dateofbirth */
+            dateOfBirth: string | null;
+            /** Dateofbirthfromcard */
+            dateOfBirthFromCard: boolean;
+            /** Fathermobile */
+            fatherMobile: string | null;
+            /** Fathername */
+            fatherName: string | null;
+            kind: components["schemas"]["IdCardKind"];
+            /** Mobile */
+            mobile: string | null;
+            /** Name */
+            name: string | null;
+            /** Rollnumber */
+            rollNumber: string | null;
+            /**
+             * Userid
+             * Format: uuid
+             */
+            userId: string;
+            /** Validuntil */
+            validUntil: string | null;
+            /**
+             * Verifiedat
+             * Format: date-time
+             */
+            verifiedAt: string;
         };
         /** SubscriptionOut */
         SubscriptionOut: {
@@ -6128,7 +6122,7 @@ export interface components {
              * @default profile_photo
              * @enum {string}
              */
-            purpose: "profile_photo" | "campus_post" | "id_card";
+            purpose: "profile_photo" | "campus_post";
         };
         /** UserActionIn */
         UserActionIn: {
@@ -6158,6 +6152,8 @@ export interface components {
             email: string;
             /** Humanverified */
             humanVerified: boolean;
+            /** Idverified */
+            idVerified: boolean;
             /** Reportsagainstcount */
             reportsAgainstCount: number;
             status: components["schemas"]["UserStatus"];
@@ -7304,216 +7300,6 @@ export interface operations {
             };
         };
     };
-    list_id_checks_v1_admin_id_checks_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: {
-                cc_admin_session?: string | null;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["IdCheckReviewOut"][];
-                };
-            };
-            /** @description The request is not valid. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Sign in to continue. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description You can't do that. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Conflict. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Some fields are not valid. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Too many requests. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Service temporarily unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    decide_id_check_v1_admin_id_checks__check_id__post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                check_id: string;
-            };
-            cookie?: {
-                cc_admin_session?: string | null;
-            };
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["IdCheckDecision"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The request is not valid. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Sign in to continue. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description You can't do that. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Conflict. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Some fields are not valid. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Too many requests. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Service temporarily unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
     admin_me_v1_admin_me_get: {
         parameters: {
             query?: never;
@@ -7743,6 +7529,110 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    student_record_v1_admin_users__user_id__student_record_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: {
+                cc_admin_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentRecordOut"];
+                };
             };
             /** @description The request is not valid. */
             400: {

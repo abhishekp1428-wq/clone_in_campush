@@ -40,6 +40,9 @@ class User(Base):
     )
     # Set only by the server after an authoritative liveness result (Phase 6).
     human_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Set only when the server approves the student's college ID or library
+    # card (``app.modules.idcheck``). The app needs both this and the live check.
+    id_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Extra swaps earned (an approved ID check, an invited friend joining). They
     # never expire and are spent only once the plan's own swaps have run out.
     # Every addition is in ``swap_bonuses``; this is the balance.
@@ -59,6 +62,9 @@ class User(Base):
     )
     streak_day: Mapped[date | None] = mapped_column(Date)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When the student deleted the account. It is held, hidden from everyone,
+    # for 30 days (``users.deletion``): signing in again before then restores
+    # it; after that it is erased.
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = created_at_column()
     updated_at: Mapped[datetime] = updated_at_column()

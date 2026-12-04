@@ -137,7 +137,12 @@ async def _authenticate(app: FastAPI, websocket: WebSocket) -> _Student | int:
         if resolved.due_refresh:
             await refresh_session(app.state.db, resolved, settings)
         found = await membership_of(db, resolved.user.id)
-        if found is None or not found[1].is_active or resolved.user.human_verified_at is None:
+        if (
+            found is None
+            or not found[1].is_active
+            or resolved.user.human_verified_at is None
+            or resolved.user.id_verified_at is None
+        ):
             return CLOSE_FORBIDDEN
         return _Student(user_id=resolved.user.id, session_id=resolved.session_id)
 

@@ -1,57 +1,64 @@
 """ID check DTOs.
 
-No student-facing response ever carries the photograph or its asset id: the
-image exists only for the operator who decides, and is deleted with the
-decision.
+No response ever carries the photograph or anything read off the card. The
+student hears only the answer; the owner's admin role alone can see the stored
+details (``StudentRecordOut``).
 """
 
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
-from typing import Literal
+from datetime import date, datetime
+from typing import Annotated, Literal
 
 from pydantic import Field
 
 from app.core.schemas import ApiModel
 from app.db.enums import IdCardKind, IdCheckStatus
 
+# A 1600-pixel JPEG of a card is 200 to 600 KB; base64 adds a third. This
+# still fits the API's 1 MiB request limit.
+CardPhoto = Annotated[str, Field(min_length=1, max_length=950_000)]
+
 
 class IdCardSubmit(ApiModel):
-    """A photograph uploaded with purpose ``id_card`` and processed."""
+    """A photo of the card, taken in the app, as a base64 JPEG. Read and dropped."""
 
     kind: IdCardKind
-    media_asset_id: uuid.UUID
+    photo: CardPhoto
+    # Library cards print no date of birth, so the student types it. Ignored for
+    # a college ID, whose printed date is used.
+    date_of_birth: date | None = None
 
 
 class IdCheckOut(ApiModel):
     """Where the student's check stands.
 
-    ``none`` means they haven't sent one yet. ``reason`` is only set on a
-    refusal, and says what to do differently.
+    ``none``: no card sent yet. ``rejected``: ``reason`` is a code and
+    ``message`` says, in words, what to do differently.
     """
 
     status: IdCheckStatus | Literal["none"]
     kind: IdCardKind | None = None
     reason: str | None = None
+    message: str | None = None
     submitted_at: datetime | None = None
     decided_at: datetime | None = None
 
 
-class IdCheckReviewOut(ApiModel):
-    """One check in the operator's queue, with the photograph to look at."""
+class StudentRecordOut(ApiModel):
+    """What the student's approved card says (owner's admin role only)."""
 
-    id: uuid.UUID
     user_id: uuid.UUID
     kind: IdCardKind
-    # Signed and short-lived; absent once the decision is made and the image gone.
-    photo_url: str | None
-    college_name: str | None
-    student_name: str | None
-    submitted_at: datetime
-
-
-class IdCheckDecision(ApiModel):
-    approve: bool
-    # Shown to the student when refused, so it has to say what to fix.
-    reason: str = Field(default="", max_length=200)
+    name: str | None
+    father_name: str | None
+    roll_number: str | None
+    course: str | None
+    branch: str | None
+    date_of_birth: str | None
+    date_of_birth_from_card: bool
+    mobile: str | None
+    father_mobile: str | None
+    valid_until: str | None
+    verified_at: datetime

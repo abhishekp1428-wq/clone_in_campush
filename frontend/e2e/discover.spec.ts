@@ -2,7 +2,7 @@
 // live check, profile and photos) see each other; the order and the reasons come
 // from the server; pass, undo, filters, block and report all persist there.
 import type { Browser, Page } from "@playwright/test";
-import { createProfile, joinWithEmail, passHumanCheck } from "./support/auth";
+import { createProfile, joinWithEmail, passHumanCheck, studentLocalPart } from "./support/auth";
 import { uniqueHandle } from "./support/onboarding";
 import { expect, makeHermetic, test } from "./support/test";
 
@@ -22,8 +22,7 @@ const CARA = {
 };
 
 /** The spec's own campus (added by the E2E server), so only its students meet. */
-const campusEmail = () =>
-  `e2e-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}@e2e-discover.ac.in`;
+const campusEmail = () => `${studentLocalPart()}@e2e-discover.ac.in`;
 
 /** A student with a finished profile, in their own browser. */
 async function student(browser: Browser, answers: Record<string, unknown>): Promise<Page> {

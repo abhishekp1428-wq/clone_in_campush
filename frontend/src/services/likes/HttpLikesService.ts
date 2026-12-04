@@ -61,7 +61,9 @@ export class HttpLikesService implements LikesService {
           me: toMemberState(item.me),
           conversation: toConversation(item.conversation),
           activity: toActivitySummary(item.activity),
-          card: toCard(item.card),
+          card: item.card ? toCard(item.card) : null,
+          partnerDeleted: item.partnerDeleted ?? false,
+          partnerProfileId: item.card ? item.card.profile.id : (item.partnerProfileId ?? ""),
         });
       }
       cursor = page.nextCursor;

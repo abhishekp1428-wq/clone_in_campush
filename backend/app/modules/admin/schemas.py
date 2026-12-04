@@ -99,6 +99,7 @@ class UserSummaryOut(ApiModel):
     email: str
     status: UserStatus
     human_verified: bool
+    id_verified: bool
     college_name: str | None
     created_at: datetime
     reports_against_count: int

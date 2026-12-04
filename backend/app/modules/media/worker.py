@@ -8,7 +8,10 @@ without two taking the same job. Each job:
 2. checks and re-encodes it (``images.process``: signature, decoders, pixel
    budget, EXIF orientation, metadata stripped, "large" and "small" JPEGs);
 3. asks the moderation provider about the large variant;
-4. writes the variants, marks the photo ready, and deletes the original.
+4. for a profile photo, compares its faces with the student's live check
+   (``app.modules.faces``): faces where none is the student refuse it
+   (``not_you``), and the answer is kept with the moderation record;
+5. writes the variants, marks the photo ready, and deletes the original.
 
 A photo that isn't usable is **rejected** with a reason and its original is
 deleted. A problem on our side (store or moderation unreachable) is retried
@@ -41,17 +44,21 @@ from typing import Any
 from sqlalchemy import and_, exists, or_, select, update
 
 from app.core.config import Settings
+from app.core.crypto import FieldCipher
 from app.core.logging import get_logger
 from app.db.database import Database
-from app.db.enums import JobStatus, MediaStatus
+from app.db.enums import JobStatus, MediaPurpose, MediaStatus
 from app.db.models import (
     CampusPost,
+    FaceReference,
     IdCardCheck,
     MediaAsset,
     MediaProcessingJob,
     ProfilePhoto,
 )
 from app.infra.storage import ObjectStorage, ObjectStorageError
+from app.modules.faces.matcher import FaceMatcher, Verdict, build_face_matcher, unseal
+from app.modules.faces.references import FACE_PURPOSE
 from app.modules.media import images, video
 from app.modules.media.moderation import (
     ModerationProvider,
@@ -99,6 +106,17 @@ class Made:
     height: int | None
     duration_ms: int | None
     verdict: ModerationVerdict | None
+    # For a profile photo: whether it shows the student (``faces.Verdict``).
+    face: str | None = None
+
+
+def _record_of(verdict: ModerationVerdict | None, face: str | None) -> dict[str, object] | None:
+    """What is kept about the checks: the moderation decision, and for a profile
+    photo whether it shows the student."""
+    record: dict[str, object] = verdict.record() if verdict is not None else {}
+    if face is not None:
+        record["face"] = face
+    return record or None
 
 
 def check_video_support(settings: Settings) -> None:
@@ -127,10 +145,13 @@ class MediaProcessor:
         storage: ObjectStorage,
         moderation: ModerationProvider,
         settings: Settings,
+        faces: FaceMatcher | None = None,
     ) -> None:
         self.database = database
         self.storage = storage
         self.moderation = moderation
+        self.faces: FaceMatcher = faces or build_face_matcher(settings)
+        self.cipher = FieldCipher(settings.field_keyring)
         self.max_bytes = settings.media_max_upload_bytes
         self.worker_id = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"[-64:]
         self._wake = asyncio.Event()
@@ -260,6 +281,8 @@ class MediaProcessor:
                 made = await self._make_photo(data, asset)
             if made.verdict is not None and not made.verdict.approved:
                 return await self._reject(job, asset, "not_allowed", made.verdict.record())
+            if made.face == Verdict.NOT_YOU:
+                return await self._reject(job, asset, "not_you", {"face": made.face})
             verdict = made.verdict
             keys = made.keys
             processed = made
@@ -285,7 +308,7 @@ class MediaProcessor:
                 "height": processed.height,
                 "duration_ms": processed.duration_ms,
                 "processed_at": datetime.now(UTC),
-                "moderation": verdict.record() if verdict is not None else None,
+                "moderation": _record_of(verdict, made.face),
                 "failure_code": None,
             },
         )
@@ -303,10 +326,30 @@ class MediaProcessor:
         # the store until a lifecycle rule happened to find it.
         if not verdict.approved:
             return Made({}, None, None, None, verdict)
+        face = await self._face(asset, processed.variants["large"])
+        if face == Verdict.NOT_YOU:
+            return Made({}, None, None, None, verdict, face)
         keys = {name: variant_key(asset.id, name) for name in processed.variants}
         for name, blob in processed.variants.items():
             await self.storage.write(keys[name], blob, VARIANT_CONTENT_TYPE, VARIANT_CACHE_CONTROL)
-        return Made(keys, processed.width, processed.height, None, verdict)
+        return Made(keys, processed.width, processed.height, None, verdict, face)
+
+    async def _face(self, asset: MediaAsset, image: bytes) -> str | None:
+        """Whether a profile photo shows its owner (``None`` for other photos)."""
+        if asset.purpose is not MediaPurpose.PROFILE_PHOTO:
+            return None
+        async with self.database.session() as db:
+            stored = await db.get(FaceReference, asset.owner_id)
+        if stored is None:
+            # No live check face to compare with (an account vouched for by an
+            # operator). Nothing to say either way.
+            return Verdict.UNCHECKED.value
+        reference = unseal(
+            self.cipher.decrypt(stored.reference, purpose=FACE_PURPOSE, owner=str(asset.owner_id))
+        )
+        found = await asyncio.to_thread(self.faces.compare, image, reference)
+        log.info("profile_photo_face", verdict=found.verdict.value, best=found.best)
+        return found.verdict.value
 
     async def _make_video(self, data: bytes, asset: MediaAsset) -> Made:
         """Probe, re-encode to a known ceiling, and look at some frames.
@@ -337,6 +380,10 @@ class MediaProcessor:
                 verdict = await self.moderation.check(await asyncio.to_thread(still.read_bytes))
                 if not verdict.approved:
                     return Made({}, None, None, None, verdict)
+            # The first frame is the poster everyone sees: it has to be them too.
+            face = await self._face(asset, await asyncio.to_thread(stills[0].read_bytes))
+            if face == Verdict.NOT_YOU:
+                return Made({}, None, None, None, verdict, face)
 
             keys = {
                 "video": variant_key(asset.id, "video", ".mp4"),
@@ -354,7 +401,7 @@ class MediaProcessor:
                 VARIANT_CONTENT_TYPE,
                 VARIANT_CACHE_CONTROL,
             )
-        return Made(keys, final.width, final.height, final.duration_ms, verdict)
+        return Made(keys, final.width, final.height, final.duration_ms, verdict, face)
 
     # --- outcomes --------------------------------------------------------------------------
 

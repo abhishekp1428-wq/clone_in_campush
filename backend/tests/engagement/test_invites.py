@@ -16,10 +16,23 @@ from app.db.enums import NotificationKind, SwapBonusReason, UserStatus
 from app.db.models import DeletedAccount, Notification, User
 from app.modules.engagement import invites
 from app.modules.likes import bonuses
+from app.modules.users.deletion import HELD_FOR, erase_held
 from tests.auth.conftest import AuthHarness
 from tests.discovery.conftest import Student, act_as, make_student
 from tests.engagement.conftest import bonus_of, my_invite, redeem
 from tests.profiles.conftest import new_email, verified_student
+
+
+async def _erased(auth: AuthHarness, student: Student) -> None:
+    """A deleted account's 30 days pass and it is erased."""
+    await auth.db.execute(
+        update(User)
+        .where(User.id == student.user_id)
+        .values(deleted_at=datetime.now(UTC) - HELD_FOR - timedelta(minutes=1))
+    )
+    await auth.db.commit()
+    secret = auth.app.state.settings.auth_secret.get_secret_value()
+    assert await erase_held(auth.db, auth.app.state.media_storage, secret) == 1
 
 
 async def _pair(auth: AuthHarness) -> tuple[Student, str, Student]:
@@ -143,15 +156,16 @@ async def test_a_code_waits_for_a_finished_sign_up(auth: AuthHarness) -> None:
 
 
 async def test_leaving_and_coming_back_does_not_pay_the_bonus_twice(auth: AuthHarness) -> None:
-    """Deleting an account and signing up again on the same address is allowed
-    and free. What it must not do is mint swaps: a friend's code pays both
+    """Deleting an account and, once it is erased, signing up again on the same
+    address is allowed and free. What it must not do is mint swaps: a friend's code pays both
     sides, so a pair could otherwise loop it for as long as they liked."""
     abhishek = await make_student(auth)
     code = (await my_invite(auth))["code"]
 
     gaurav_email = new_email()
-    await make_student(auth, email=gaurav_email)
+    gaurav = await make_student(auth, email=gaurav_email)
     assert (await auth.client.post("/v1/me/delete", json={"confirm": "DELETE"})).status_code == 204
+    await _erased(auth, gaurav)
 
     await make_student(auth, email=gaurav_email)
     refused = await redeem(auth, code)
@@ -167,8 +181,9 @@ async def test_the_hold_lifts_after_thirty_days(auth: AuthHarness) -> None:
     code = (await my_invite(auth))["code"]
 
     gaurav_email = new_email()
-    await make_student(auth, email=gaurav_email)
+    gaurav = await make_student(auth, email=gaurav_email)
     await auth.client.post("/v1/me/delete", json={"confirm": "DELETE"})
+    await _erased(auth, gaurav)
     await auth.db.execute(
         update(DeletedAccount).values(deleted_at=datetime.now(UTC) - timedelta(days=31))
     )

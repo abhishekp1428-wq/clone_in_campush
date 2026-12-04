@@ -67,9 +67,11 @@ async function encode(
   image: Decoded,
   crop?: CropRect,
   overlays: readonly TextOverlay[] = [],
+  maxEdge = MAX_EDGE,
+  quality = QUALITY,
 ): Promise<Blob> {
   const area = crop ?? { x: 0, y: 0, width: image.width, height: image.height };
-  const scale = Math.min(1, MAX_EDGE / Math.max(area.width, area.height));
+  const scale = Math.min(1, maxEdge / Math.max(area.width, area.height));
   const width = Math.max(1, Math.round(area.width * scale));
   const height = Math.max(1, Math.round(area.height * scale));
   const canvas = document.createElement("canvas");
@@ -86,7 +88,7 @@ async function encode(
   drawOverlays(context, overlays, width, height);
   // toBlob encodes asynchronously, so a big photo doesn't freeze the screen.
   const blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, "image/jpeg", QUALITY),
+    canvas.toBlob(resolve, "image/jpeg", quality),
   );
   if (!blob || blob.type !== "image/jpeg") throw new PhotoPrepError("unreadable");
   return blob;
@@ -116,4 +118,41 @@ export async function preparePhoto(file: File): Promise<Blob> {
   } finally {
     image.release();
   }
+}
+
+/** Longest side of a card photo: enough for its small print to be read. */
+const CARD_EDGE = 1600;
+/** A card photo travels inside one request, which the server caps at 1 MiB. */
+export const CARD_MAX_BYTES = 680 * 1024;
+const CARD_QUALITIES = [0.9, 0.82, 0.74, 0.66] as const;
+
+/**
+ * A photo of a college ID or library card, ready to send: a JPEG of at most
+ * 1600 px on its longest side and small enough for one request. Sharper
+ * qualities are tried first; only a busy photo needs a lower one.
+ */
+export async function prepareCardPhoto(file: File): Promise<Blob> {
+  if (!file.type.startsWith("image/")) throw new PhotoPrepError("not-image");
+  if (file.size > MAX_FILE_BYTES) throw new PhotoPrepError("too-large");
+  const image = await decode(file);
+  try {
+    for (const quality of CARD_QUALITIES) {
+      const blob = await encode(image, undefined, [], CARD_EDGE, quality);
+      if (blob.size <= CARD_MAX_BYTES) return blob;
+    }
+    return await encode(image, undefined, [], 1200, 0.66);
+  } finally {
+    image.release();
+  }
+}
+
+/** A blob as base64, without the `data:` prefix (how the API takes photos). */
+export async function toBase64(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = "";
+  const chunk = 0x8000;
+  for (let start = 0; start < bytes.length; start += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(start, start + chunk));
+  }
+  return btoa(binary);
 }

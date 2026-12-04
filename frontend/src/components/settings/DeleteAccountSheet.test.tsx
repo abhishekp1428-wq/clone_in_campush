@@ -19,7 +19,8 @@ describe("deleting the account", () => {
     render(<DeleteAccountSheet open onClose={vi.fn()} onDelete={vi.fn()} />);
     expect(screen.getByText(/can't be undone/)).toBeInTheDocument();
     expect(screen.getByText(/payment records, without your name/)).toBeInTheDocument();
-    expect(screen.getByText(/after 30 days/)).toBeInTheDocument();
+    expect(screen.getByText(/saved for 30 days/)).toBeInTheDocument();
+    expect(screen.getByText(/Log in again before then/)).toBeInTheDocument();
   });
 
   it("deletes once confirmed, in any case", () => {

@@ -5,3 +5,4 @@
 Dockerfile text eol=lf
 *.py text eol=lf
 *.task binary
+*.onnx binary

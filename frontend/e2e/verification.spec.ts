@@ -4,11 +4,18 @@
 // development build offers to finish without the camera. The server still
 // creates, decides and records every check, and nothing but its decision lets
 // a student in. The face model itself does load and run here (see the last test).
-import { joinWithEmail, passHumanCheck, startHumanCheck } from "./support/auth";
+import {
+  joinWithEmail,
+  passCardCheck,
+  passHumanCheck,
+  passLiveCheck,
+  startHumanCheck,
+} from "./support/auth";
 import { expect, test } from "./support/test";
 
 interface Verification {
   humanVerified: boolean;
+  idVerified: boolean;
   college: { slug: string } | null;
 }
 
@@ -29,13 +36,40 @@ test("onboarding stays closed until the server records a passed human check", as
   await expect(page.getByRole("heading", { name: "Your campus account is verified." })).toBeVisible();
 
   await passHumanCheck(page);
-  expect(await me(page)).toMatchObject({ humanVerified: true });
+  expect(await me(page)).toMatchObject({ humanVerified: true, idVerified: true });
 
   // The server remembers: a reload goes straight to onboarding, and sign-up is over.
   await page.reload();
   await expect(page.getByRole("button", { name: "Let's go" })).toBeVisible();
   await page.goto("/signup");
   await expect(page).toHaveURL(/\/onboarding$/);
+});
+
+test("nothing past sign-up opens until the card is approved", async ({ page, browserErrors }) => {
+  browserErrors.allowStatus(403); // the app's own refusals, on purpose
+  await joinWithEmail(page);
+  await passLiveCheck(page);
+  expect(await me(page)).toMatchObject({ humanVerified: true, idVerified: false });
+  await expect(page.getByRole("heading", { name: "Which card do you have?" })).toBeVisible({
+    timeout: 30_000,
+  });
+
+  // Not through the app...
+  await page.goto("/onboarding");
+  await expect(page).toHaveURL(/\/signup$/);
+  await expect(page.getByRole("heading", { name: "Which card do you have?" })).toBeVisible();
+  // ...and not past the app, straight to the API.
+  const refused = await page.evaluate(async () => {
+    const response = await fetch("/v1/discovery/feed", { credentials: "include" });
+    return { status: response.status, body: (await response.json()) as { code: string } };
+  });
+  expect(refused).toEqual({
+    status: 403,
+    body: expect.objectContaining({ code: "id_verification_required" }),
+  });
+
+  await passCardCheck(page);
+  expect(await me(page)).toMatchObject({ humanVerified: true, idVerified: true });
 });
 
 test("a verified student can't start another check", async ({ page, browserErrors }) => {
