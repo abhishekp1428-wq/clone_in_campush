@@ -122,7 +122,7 @@ function AndroidSteps() {
   );
 }
 
-function IphoneSteps() {
+function IosSteps() {
   return (
     <div className="mt-5">
       {IOS_DISTRIBUTION_URL ? (
@@ -133,16 +133,22 @@ function IphoneSteps() {
       ) : (
         <button type="button" disabled className={cn(primary, "cursor-not-allowed opacity-60")}>
           <Download className="h-5 w-5" aria-hidden />
-          iOS app — Coming Soon
+          iOS App — Coming Soon
         </button>
       )}
-      <p className="mt-1 text-[0.95rem] leading-snug text-ink/80">
-        {IOS_DISTRIBUTION_URL
-          ? "Or add the website to your Home Screen:"
-          : "We’ll add its App Store or TestFlight link when it’s available. For now, you can add the website to your Home Screen:"}
+      {!IOS_DISTRIBUTION_URL && (
+        <p className="mt-3 text-[1rem] leading-snug text-ink/85">
+          The iOS app is being prepared. You can use Campus Crush on Safari and add it to your iPhone or iPad Home Screen.
+        </p>
+      )}
+      <a href={window.location.origin} className={cn(secondary, "mt-3")}>
+        Use Campus Crush on Safari
+      </a>
+      <p className="mt-3 text-[0.95rem] leading-snug text-ink/80">
+        {IOS_DISTRIBUTION_URL ? "To add the website to your Home Screen, open it in Safari:" : "In Safari, open campuscrush.cc, then:"}
       </p>
       <ol className="mt-3 border-b border-ink/15">
-        <Step icon={Share}>In Safari, tap Share</Step>
+        <Step icon={Share}>Tap Share</Step>
         <Step icon={SquarePlus}>Tap Add to Home Screen</Step>
         <Step icon={Check}>Open Campus Crush from your home screen</Step>
       </ol>
@@ -233,18 +239,26 @@ function SheetBody({ onClose }: { onClose: () => void }) {
         <X className="h-5 w-5" aria-hidden />
       </button>
       <h2 id="get-app-title" className="pr-10 font-display text-[2.2rem] leading-[1.05]">
-        {device === "computer" ? "It lives on your phone." : "Get Campus Crush"}
+        {device === "computer" ? "It lives on your phone." : device === "iphone" ? "Campus Crush for iOS" : "Get Campus Crush"}
       </h2>
-      <p className="mt-2 text-[1.075rem] font-medium leading-snug text-ink/85">
-        Campus Crush doesn't run in a browser. Install it, then join with your campus email inside
-        the app.
-      </p>
+      {device === "iphone" ? (
+        <p className="mt-2 text-[1.075rem] font-medium leading-snug text-ink/85">
+          {IOS_DISTRIBUTION_URL
+            ? "Get the Campus Crush app for your iPhone or iPad."
+            : "A little more time, then Campus Crush will be ready for iPhone and iPad."}
+        </p>
+      ) : (
+        <p className="mt-2 text-[1.075rem] font-medium leading-snug text-ink/85">
+          Campus Crush doesn't run in a browser. Install it, then join with your campus email inside
+          the app.
+        </p>
+      )}
       {foreign ? (
         <ForeignBrowser />
       ) : device === "android" ? (
         <AndroidSteps />
       ) : device === "iphone" ? (
-        <IphoneSteps />
+        <IosSteps />
       ) : (
         <ComputerSteps />
       )}

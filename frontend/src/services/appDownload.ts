@@ -15,7 +15,7 @@ export const IOS_DISTRIBUTION_URL = allowedIosDistributionUrl(
   import.meta.env.VITE_IOS_DISTRIBUTION_URL,
 );
 
-function allowedIosDistributionUrl(value?: string): string | null {
+export function allowedIosDistributionUrl(value?: string): string | null {
   if (!value) return null;
   try {
     const url = new URL(value);

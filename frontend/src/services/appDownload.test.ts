@@ -1,5 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { APK_PATH, apkIsPublished } from "./appDownload";
+import { APK_PATH, allowedIosDistributionUrl, apkIsPublished } from "./appDownload";
+
+describe("iOS distribution links", () => {
+  it("accepts canonical App Store and TestFlight links", () => {
+    expect(allowedIosDistributionUrl("https://apps.apple.com/us/app/campus-crush/id1234567890"))
+      .toBe("https://apps.apple.com/us/app/campus-crush/id1234567890");
+    expect(allowedIosDistributionUrl("https://testflight.apple.com/join/AbCdEfGh"))
+      .toBe("https://testflight.apple.com/join/AbCdEfGh");
+  });
+
+  it("keeps the iOS app in Coming Soon state for missing or untrusted links", () => {
+    expect(allowedIosDistributionUrl(undefined)).toBeNull();
+    expect(allowedIosDistributionUrl("https://example.com/app" )).toBeNull();
+    expect(allowedIosDistributionUrl("http://apps.apple.com/us/app/name/id1234567890")).toBeNull();
+    expect(allowedIosDistributionUrl("https://apps.apple.com/us/app/name")).toBeNull();
+  });
+});
 
 function answer(status: number, contentType: string) {
   return vi.fn().mockResolvedValue(new Response(null, { status, headers: { "Content-Type": contentType } }));
