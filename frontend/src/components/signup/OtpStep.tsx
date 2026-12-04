@@ -294,7 +294,12 @@ export function OtpStep({ challenge: initialChallenge, onVerified, onChangeEmail
             className={cn(
               "field-paper h-16 min-w-0 flex-1 rounded-[0.8rem] border-2 text-center font-shout text-[2.1rem] outline-hidden transition-all duration-200",
               (status === "wrong" || status === "failed") && "border-destructive",
-              status === "success" && "border-success bg-success/10",
+              // Verified: the paper stays (a see-through tint over it left the
+              // dark digits on a dark page in the dark theme); the border and the
+              // digits turn the success colour. The boxes are disabled by then, and
+              // Android's WebView fades disabled text unless told otherwise.
+              status === "success" &&
+                "border-success text-success disabled:opacity-100 disabled:[-webkit-text-fill-color:currentColor]",
               (status === "expired" || status === "locked") && "opacity-60",
               digit && status !== "wrong" && status !== "success" && "border-foreground/30",
               "focus:border-foreground/50 focus:ring-2 focus:ring-foreground/10 disabled:cursor-not-allowed",
