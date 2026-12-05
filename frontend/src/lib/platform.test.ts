@@ -44,6 +44,18 @@ describe("the app only runs installed", () => {
     expect(isInstalledApp()).toBe(true);
   });
 
+  it("recognizes the iOS shell when the remote page has no Capacitor bridge", () => {
+    pretend({ ua: `${IPHONE} CampusCrush/8` });
+    expect(isNativeApp()).toBe(true);
+    expect(isInstalledApp()).toBe(true);
+  });
+
+  it("recognizes a remote Android shell from its marker without the bridge", () => {
+    pretend({ ua: `${ANDROID} CampusCrush/8` });
+    expect(isNativeApp()).toBe(true);
+    expect(isInstalledApp()).toBe(true);
+  });
+
   it("runs from a home screen on Android and iPhone", () => {
     pretend({ ua: ANDROID, standalone: true });
     expect(isInstalledApp()).toBe(true);
@@ -55,6 +67,27 @@ describe("the app only runs installed", () => {
     pretend({ ua: ANDROID });
     expect(isInstalledApp()).toBe(false);
     pretend({ ua: IPHONE });
+    expect(isInstalledApp()).toBe(false);
+  });
+
+  it("keeps iPhone Safari and desktop browsers outside the installed app", () => {
+    pretend({ ua: IPHONE });
+    expect(isNativeApp()).toBe(false);
+    expect(isInstalledApp()).toBe(false);
+    pretend({ ua: LAPTOP });
+    expect(isNativeApp()).toBe(false);
+    expect(isInstalledApp()).toBe(false);
+  });
+
+  it("treats a missing or unexpected user agent as a browser", () => {
+    pretend({ ua: "" });
+    expect(isNativeApp()).toBe(false);
+    expect(isInstalledApp()).toBe(false);
+    Object.defineProperty(navigator, "userAgent", { value: undefined, configurable: true });
+    expect(isNativeApp()).toBe(false);
+    expect(isInstalledApp()).toBe(false);
+    pretend({ ua: "unrecognized user agent" });
+    expect(isNativeApp()).toBe(false);
     expect(isInstalledApp()).toBe(false);
   });
 

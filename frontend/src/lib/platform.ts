@@ -15,7 +15,10 @@ export function inWebView(): boolean {
 /** Running inside the Campus Crush iOS or Android app, rather than a browser. */
 export function isNativeApp(): boolean {
   const capacitor = (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
-  return capacitor?.isNativePlatform?.() === true;
+  // Capacitor injects its native bridge into the remote page. The shell also
+  // appends this marker to its user agent, so it remains identifiable if a
+  // remote WebView does not expose that bridge.
+  return capacitor?.isNativePlatform?.() === true || /(?:^|\s)CampusCrush\/\d+(?:\s|$)/.test(navigator.userAgent);
 }
 
 /** The web app added to a home screen, running in its own window. */

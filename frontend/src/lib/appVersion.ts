@@ -3,7 +3,7 @@ import {
   LAST_UNMARKED_APK_VERSION_CODE,
   LATEST_APK_VERSION_CODE,
 } from "@/config/app";
-import { isNativeApp } from "./platform";
+import { isNativeApp, whichDevice } from "./platform";
 
 /**
  * Which Android app is running, and whether a newer one is waiting.
@@ -27,9 +27,13 @@ const MARKER = /CampusCrush\/(\d+)/;
  */
 export function installedAppVersion(): number | null {
   if (!isNativeApp()) return null;
+  // iOS shares the native marker but has no APK update flow.
+  if (whichDevice() !== "android") return null;
   const marked = MARKER.exec(navigator.userAgent);
   // No marker: an app from before the marker existed, so at newest that one.
-  return marked ? Number(marked[1]) : LAST_UNMARKED_APK_VERSION_CODE;
+  if (!marked) return LAST_UNMARKED_APK_VERSION_CODE;
+  const version = Number(marked[1]);
+  return Number.isSafeInteger(version) && version > 0 ? version : LAST_UNMARKED_APK_VERSION_CODE;
 }
 
 /** Whether the app running this page has been overtaken by a published one. */
@@ -50,6 +54,8 @@ export function appUpdateWaiting(): boolean {
  * is lost and nobody is signed out.
  */
 export function downloadLatestApp(): void {
+  // Keep this action platform-gated as well as the update bar that calls it.
+  if (installedAppVersion() === null) return;
   const url = `intent://${window.location.host}${APK_PATH}#Intent;scheme=https;action=android.intent.action.VIEW;end`;
   window.location.href = url;
 }

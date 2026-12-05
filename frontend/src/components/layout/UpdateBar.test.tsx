@@ -22,6 +22,17 @@ function inBrowser() {
   Object.defineProperty(navigator, "userAgent", { value: ANDROID, configurable: true });
 }
 
+function runningIosApp() {
+  Object.defineProperty(window, "Capacitor", {
+    value: { isNativePlatform: () => true },
+    configurable: true,
+  });
+  Object.defineProperty(navigator, "userAgent", {
+    value: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) CampusCrush/7",
+    configurable: true,
+  });
+}
+
 const OUTDATED = LATEST_APK_VERSION_CODE - 1;
 
 beforeEach(() => window.localStorage.clear());
@@ -39,6 +50,12 @@ describe("UpdateBar", () => {
 
   it("says nothing when the installed app is the published one", () => {
     runningApp(LATEST_APK_VERSION_CODE);
+    render(<UpdateBar />);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("never offers an Android APK update in the iOS app", () => {
+    runningIosApp();
     render(<UpdateBar />);
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
