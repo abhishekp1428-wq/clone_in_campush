@@ -11,6 +11,10 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY . ./
+# The iOS app's link for the website's download button, from deploy/.env
+# (IOS_DISTRIBUTION_URL). Read by Vite at build time; empty means "Coming soon".
+ARG VITE_IOS_DISTRIBUTION_URL=""
+ENV VITE_IOS_DISTRIBUTION_URL=$VITE_IOS_DISTRIBUTION_URL
 # `npm run build` is `tsc -b && vite build`, so a type error fails the deploy
 # instead of shipping. It type-checks the e2e project too, which is why
 # .dockerignore keeps e2e/ in the build context.

@@ -226,6 +226,12 @@ class Settings(BaseSettings):
     outbox_worker: Literal["embedded", "external"] = "embedded"
 
     # --- payments (Phase 19, Razorpay) ----------------------------------------------------
+    # Our own payment page, where students pay in their phone's browser
+    # (``payments.handoff``). Deployed it is its own host, e.g.
+    # https://pay.campuscrush.cc/: the app opens any host but its own in the
+    # browser, and Razorpay must never load inside the app. Unset locally, it
+    # is the web app's own /pay.html.
+    payment_page_url: str | None = None
     razorpay_key_id: str = "rzp_test_campus_crush_key"
     razorpay_key_secret: SecretStr = SecretStr("test_razorpay_secret_key_123456789")
     razorpay_webhook_secret: SecretStr = SecretStr("test_razorpay_webhook_secret_123456789")
@@ -483,6 +489,15 @@ class Settings(BaseSettings):
                     "production requires a live RAZORPAY_KEY_ID (rzp_live_…); "
                     "run APP_ENV=staging to deploy on test keys"
                 )
+            page = urlsplit(self.payment_page_url or "")
+            if page.scheme != "https" or not page.hostname or page.username or page.query:
+                raise ValueError(f"{self.app_env} requires PAYMENT_PAGE_URL (https://pay.<site>/)")
+            if any(
+                urlsplit(origin).hostname == page.hostname for origin in self.cors_allowed_origins
+            ):
+                # On the app's own host the page would open inside the app,
+                # which is exactly where Razorpay must not run.
+                raise ValueError("PAYMENT_PAGE_URL must be on its own host, not the app's")
             for name, holder in (
                 ("RAZORPAY_KEY_SECRET", self.razorpay_key_secret),
                 ("RAZORPAY_WEBHOOK_SECRET", self.razorpay_webhook_secret),
@@ -495,6 +510,20 @@ class Settings(BaseSettings):
                 ):
                     raise ValueError(f"{self.app_env} requires a generated {name}")
         return self
+
+    @property
+    def effective_payment_page_url(self) -> str:
+        """Where the payment page is, ending in the page itself (no fragment)."""
+        if self.payment_page_url:
+            return self.payment_page_url
+        app_origin = self.cors_allowed_origins[0] if self.cors_allowed_origins else ""
+        return f"{app_origin.rstrip('/')}/pay.html"
+
+    @property
+    def payment_page_origin(self) -> str:
+        """The payment page's origin, the only one its requests may come from."""
+        page = urlsplit(self.effective_payment_page_url)
+        return f"{page.scheme}://{page.netloc}"
 
     @property
     def field_keyring(self) -> list[tuple[str, bytes]]:

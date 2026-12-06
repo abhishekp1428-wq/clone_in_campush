@@ -38,7 +38,8 @@ describe("iOS Get App sheet", () => {
     expect(screen.getByRole("heading", { name: "Campus Crush for iOS" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "iOS App — Coming Soon" })).toBeDisabled();
     expect(screen.getByText(/iOS app is being prepared/i)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Use Campus Crush on Safari" })).toHaveAttribute("href", window.location.origin);
+    // Only the Home Screen runs the app: no link back to this same page.
+    expect(screen.queryByRole("link", { name: /Safari/ })).not.toBeInTheDocument();
     expect(screen.getByText("Tap Share")).toBeInTheDocument();
     expect(screen.getByText("Tap Add to Home Screen")).toBeInTheDocument();
     expect(screen.queryByText(/Android/i)).not.toBeInTheDocument();

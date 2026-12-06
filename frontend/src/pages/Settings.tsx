@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   Bell,
   BookOpen,
+  CreditCard,
   FileText,
   Receipt,
   Compass,
@@ -279,6 +280,12 @@ export default function Settings() {
             }
           />
           <IdCheckRow />
+          <Row
+            icon={CreditCard}
+            label="Payments"
+            sub="What you've paid for, receipts and refunds"
+            onClick={() => navigate(ROUTES.payments)}
+          />
         </Card>
 
         <Card title="Discovery">

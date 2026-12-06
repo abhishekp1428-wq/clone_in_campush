@@ -61,8 +61,9 @@ def build_housekeeper(database: Database, settings: Settings) -> Housekeeper:
         gateway = RazorpayGateway(settings)
 
         async def reconcile_payments(db: AsyncSession) -> int:
-            return await payments.reconcile(db, gateway)
+            return await payments.reconcile(db, gateway, settings)
 
-        # Orders paid at Razorpay that neither the app nor the webhook confirmed.
+        # Orders paid at Razorpay that neither the payment page nor the webhook
+        # confirmed, and refunds Razorpay hasn't taken yet.
         jobs.append(Job(name="reconcile_payments", interval_seconds=900, run=reconcile_payments))
     return Housekeeper(database, jobs)

@@ -6,9 +6,9 @@
  * granting or revoking a paid plan, all require a written reason, which is
  * stored with the action in the audit trail.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { describeError } from "@/services/api";
-import type { AdminRole, AdminUserSummary, StudentRecord } from "../adminClient";
+import type { AdminPayment, AdminRole, AdminUserSummary, StudentRecord } from "../adminClient";
 import { adminService, ROLE_ABILITIES } from "../adminClient";
 import {
   Button,
@@ -22,6 +22,7 @@ import {
 } from "../components/Primitives";
 import { when } from "../format";
 import { InlineError } from "@/components/ui/Feedback";
+import { rupees } from "@/lib/money";
 
 type Pending = "suspend" | "ban" | "restore" | "grant" | "revoke" | null;
 
@@ -177,6 +178,8 @@ function AccountDetail({
       </p>
 
       {abilities.manageAdmins && user.idVerified && <CardDetails userId={user.userId} />}
+
+      <Payments userId={user.userId} canRefund={abilities.manageAdmins} />
 
       <div className="mt-5 border-t border-border pt-4">
         <div className="flex flex-wrap gap-1.5">
@@ -344,6 +347,138 @@ function CardDetails({ userId }: { userId: string }) {
         </div>
       )}
       {problem && <InlineError title="Couldn't show them." detail={problem} className="mt-2" />}
+    </div>
+  );
+}
+
+const PAYMENT_STATE: Readonly<Record<AdminPayment["state"], string>> = {
+  paid: "paid",
+  refunded: "refunded",
+  pending: "waiting",
+  failed: "failed",
+  expired: "not paid",
+};
+
+/**
+ * The student's payments, and the owner's Refund. Every operator sees them (to
+ * answer "I paid and nothing happened"); only the admin role refunds, in full,
+ * with a reason that goes into the audit trail. A refund ends the plan, or takes
+ * back the swaps still unspent, as soon as Razorpay accepts it.
+ */
+function Payments({ userId, canRefund }: { userId: string; canRefund: boolean }) {
+  const [payments, setPayments] = useState<AdminPayment[] | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [refunding, setRefunding] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    adminService
+      .payments(userId)
+      .then((found) => {
+        if (alive) setPayments(found);
+      })
+      .catch((error: unknown) => {
+        if (alive) setProblem(describeError(error));
+      });
+    return () => {
+      alive = false;
+    };
+  }, [userId]);
+
+  const refund = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (refunding === null) return;
+    setBusy(true);
+    setRefused(null);
+    try {
+      setPayments(await adminService.refund(refunding, reason.trim()));
+      setRefunding(null);
+      setReason("");
+    } catch (error) {
+      setRefused(describeError(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mt-5 border-t border-border pt-4">
+      <p className="text-xs font-semibold">Payments</p>
+      {problem ? (
+        <InlineError title="Couldn't load payments." detail={problem} className="mt-2" />
+      ) : payments === null ? (
+        <p className="mt-2 text-xs text-muted-foreground">Loading…</p>
+      ) : payments.length === 0 ? (
+        <p className="mt-2 text-xs text-muted-foreground">No payments.</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border text-sm">
+          {payments.map((payment) => (
+            <li key={`${payment.orderId}-${payment.paymentId ?? ""}`} className="py-2.5">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="font-medium">
+                  {payment.name} · {rupees(payment.amount)}
+                </span>
+                <Tag tone={payment.state === "paid" ? "closed" : "danger"}>
+                  {PAYMENT_STATE[payment.state]}
+                </Tag>
+              </div>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {when(payment.paidAt ?? payment.createdAt)}
+                {payment.paymentId ? ` · ${payment.paymentId}` : ""}
+              </p>
+              {payment.refund && (
+                <p className="mt-0.5 text-xs">
+                  Refund {payment.refund.status}
+                  {payment.refundReason ? ` (${payment.refundReason.replaceAll("_", " ")})` : ""}
+                  {payment.refundNote ? `: ${payment.refundNote}` : ""}
+                  {payment.refundError ? ` · error ${payment.refundError}` : ""}
+                </p>
+              )}
+              {canRefund && payment.state === "paid" && refunding !== payment.orderId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRefunding(payment.orderId);
+                    setRefused(null);
+                  }}
+                  className="mt-1.5 rounded-xl px-3 py-1.5 text-xs ring-1 ring-border hover:bg-background"
+                >
+                  Refund {rupees(payment.amount)}
+                </button>
+              )}
+              {refunding === payment.orderId && (
+                <form onSubmit={(event) => void refund(event)} className="mt-2 space-y-2">
+                  <Field label="Why (kept in the audit trail)">
+                    <input
+                      value={reason}
+                      onChange={(event) => setReason(event.target.value)}
+                      maxLength={200}
+                      required
+                      minLength={3}
+                      className={inputClass}
+                    />
+                  </Field>
+                  <p className="text-xs text-muted-foreground">
+                    Refunds the full {rupees(payment.amount)} and ends what it bought now.
+                  </p>
+                  <div className="flex gap-2">
+                    <Button type="submit" variant="danger" busy={busy} disabled={reason.trim().length < 3}>
+                      Refund in full
+                    </Button>
+                    <Button type="button" variant="quiet" onClick={() => setRefunding(null)}>
+                      Cancel
+                    </Button>
+                  </div>
+                  {refused && <InlineError title="Not refunded." detail={refused} />}
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

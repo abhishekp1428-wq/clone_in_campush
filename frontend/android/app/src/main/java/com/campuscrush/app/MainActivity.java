@@ -17,17 +17,12 @@ import com.getcapacitor.BridgeWebViewClient;
 import java.net.URISyntaxException;
 
 /**
- * The app, plus what a payment needs to finish inside it.
+ * The app: the site in a WebView, with Back, text size and system bars handled.
  *
- * Razorpay Checkout can't keep a bank's page on screen inside a WebView, so in
- * the app it runs in redirect mode (see src/hooks/usePlanPurchase.ts): it takes
- * the student to Razorpay, then to their bank, then posts the signed result to
- * the site's /v1/payments/callback, which sends them to their plan page.
- *
- * Capacitor sends any page outside the app's own site to Chrome. That's right
- * for a link, but here leaving the site is the point, and a step that landed in
- * Chrome would finish the payment there while the app sat on a bank page. So
- * once the app is off its own site, every web page stays in it until it's back.
+ * Capacitor sends any page outside the app's own site to the phone's browser.
+ * That is how paying works: the app opens our payment page (its own host,
+ * pay.<site>) in the browser, because Razorpay's checkout must not run inside
+ * an app that isn't on the Play Store (src/hooks/usePlanPurchase.ts).
  */
 public class MainActivity extends BridgeActivity {
 
@@ -51,7 +46,7 @@ public class MainActivity extends BridgeActivity {
         // Before super: Capacitor builds the bridge, and loads the site, in there.
         registerPlugin(MotionSetting.class);
         super.onCreate(savedInstanceState);
-        getBridge().setWebViewClient(new PaymentJourney());
+        getBridge().setWebViewClient(new Links());
         getOnBackPressedDispatcher().addCallback(this, new BackThroughTheApp());
         padClearOfSystemBars();
     }
@@ -157,36 +152,22 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    private class PaymentJourney extends BridgeWebViewClient {
+    private class Links extends BridgeWebViewClient {
 
-        PaymentJourney() {
+        Links() {
             super(getBridge());
         }
 
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             Uri url = request.getUrl();
-            String scheme = url.getScheme();
-            if ("intent".equals(scheme)) {
-                // How a page opens a UPI app (GPay, PhonePe…) by package. Capacitor's
-                // generic handler can't read this form, so the payment would stall.
+            if ("intent".equals(url.getScheme())) {
+                // An intent: link (the "download the new app" button opens the APK
+                // in Chrome this way). Capacitor's generic handler can't read this form.
                 openIntent(url);
                 return true;
             }
-            boolean web = "http".equals(scheme) || "https".equals(scheme);
-            if (web && !onOwnSite(view.getUrl())) {
-                return false;
-            }
             return super.shouldOverrideUrlLoading(view, request);
-        }
-
-        private boolean onOwnSite(String current) {
-            if (current == null) {
-                return true;
-            }
-            Uri page = Uri.parse(current);
-            Uri site = Uri.parse(getBridge().getAppUrl());
-            return site.getHost() != null && site.getHost().equals(page.getHost()) && site.getPort() == page.getPort();
         }
     }
 

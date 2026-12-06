@@ -1,86 +1,90 @@
 import { ArrowLeft, Heart, Loader2, ShieldCheck } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
+import { PaymentProgress } from "@/components/plan/PaymentProgress";
 import { PlanCard } from "@/components/plan/PlanCard";
-import { useToast } from "@/components/ui/use-toast";
+import { SwapPacks } from "@/components/plan/SwapPacks";
+import { InlineError } from "@/components/ui/Feedback";
 import { periodLabel, PLAN_IDS, planFor, PLANS } from "@/config/plans";
 import { useBackNavigation } from "@/hooks/useBackNavigation";
-import { SwapPacks } from "@/components/plan/SwapPacks";
-import { STAGE_LABEL, usePlanPurchase } from "@/hooks/usePlanPurchase";
+import { usePlanPurchase } from "@/hooks/usePlanPurchase";
 import { formatResetDay } from "@/lib/likeQuota";
+import { canPurchaseHere } from "@/lib/platform";
 import { useApp } from "@/state/useApp";
-import type { PlanId } from "@/types";
-import { InlineError } from "@/components/ui/Feedback";
-import { paymentFailure } from "@/lib/paymentReturn";
+import type { Plan, PlanId } from "@/types";
 
 /**
- * Likes & plan: the quota the server counts, and buying a plan.
+ * Likes & plan: the quota the server counts, and buying a plan or swaps.
  *
- * The plan the student holds is the server's answer, never this screen's: it is
- * granted only after the server verifies the payment's signature against the
- * order it created, so the new quota is read back rather than assumed.
+ * Every paid plan has its own Buy button on its card. Buying opens our payment
+ * page in the phone's browser (Razorpay doesn't run inside the app); this
+ * screen then watches the order and says what happened. The plan the student
+ * holds is always the server's answer, read back after it confirms.
  *
- * `?plan=` preselects one, which is how onboarding hands over a student who
- * chose a paid plan there.
+ * `?plan=` points at one plan (how onboarding hands over a student who chose
+ * a paid plan): its card is brought into view.
  */
 export default function PlanPage() {
-  const { plan, likeQuota, currentUser, refreshQuota } = useApp();
-  const { toast } = useToast();
+  const { plan, likeQuota, refreshQuota } = useApp();
   const back = useBackNavigation(ROUTES.profile);
   const current = planFor(plan);
-  const [params, setParams] = useSearchParams();
-  const asked = params.get("plan");
-  const [selectedId, setSelectedId] = useState<PlanId>(
-    PLAN_IDS.find((id) => id === asked) ?? current.id,
-  );
+  const [params] = useSearchParams();
+  const asked = PLAN_IDS.find((id) => id === params.get("plan")) ?? null;
+  const purchase = usePlanPurchase(() => refreshQuota());
+  const { subscription, pending, starting, busy, problem } = purchase;
+  const forSale = canPurchaseHere();
 
-  const { subscription, stage, busy, problem, buy, buySwaps } = usePlanPurchase(() => {
-    // The quota comes with the plan, so both are re-read from the server.
-    refreshQuota();
-  });
-
-  // Back from Razorpay's redirect (the Android app pays that way): the server
-  // has already decided, so say what it decided — once, then tidy the URL so a
-  // reload doesn't say it again.
-  const [returned, setReturned] = useState<string | null>(null);
+  // Onboarding's choice, brought into view once.
+  const askedCard = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const outcome = params.get("payment");
-    if (outcome === null) return;
-    if (outcome === "success") {
-      refreshQuota();
-      toast(
-        params.get("bought") === "swaps"
-          ? { title: "Payment confirmed", description: "Your swaps are added." }
-          : { title: "Payment confirmed", description: "Your plan is active now." },
+    askedCard.current?.scrollIntoView({ block: "center" });
+  }, []);
+
+  // One plan at a time: a second purchase would replace the first rather than
+  // extend it. Someone who has run out wants add-on swaps, below.
+  const running = subscription?.active === true && subscription.validUntil !== null;
+  const runningUntil = running && subscription?.validUntil ? subscription.validUntil : null;
+
+  const actionFor = (option: Plan) => {
+    if (option.id === "free") {
+      return current.id === "free" ? undefined : (
+        <p className="text-[0.9rem] font-medium">
+          Free takes over when {current.name} ends
+          {runningUntil !== null ? ` on ${formatResetDay(runningUntil)}` : ""}.
+        </p>
       );
-    } else {
-      setReturned(paymentFailure(params.get("reason")));
     }
-    setParams({}, { replace: true });
-  }, [params, setParams, refreshQuota, toast]);
-
-  const chosen = planFor(selectedId);
-  const changed = selectedId !== current.id;
-  // One plan at a time: a second purchase replaces the first rather than
-  // extending it, so buying anything while one runs throws away days already
-  // paid for. Someone who has run out wants add-on swaps, below, not another
-  // week of the same plan.
-  const planRunning = subscription?.active === true && subscription.validUntil !== null;
-  const buyable =
-    changed && !planRunning && chosen.id !== "free" && chosen.purchasable !== false;
-
-  const purchase = async () => {
-    const bought = await buy(selectedId, {
-      name: currentUser?.name,
-      email: currentUser?.email,
-    });
-    if (bought?.active && bought.validUntil !== null) {
-      toast({
-        title: `You're on ${planFor(bought.planId as PlanId).name}`,
-        description: `Paid and confirmed. It's yours until ${formatResetDay(bought.validUntil)}.`,
-      });
+    if (runningUntil !== null && subscription?.planId === option.id) {
+      return (
+        <p className="flex items-center gap-2 text-[0.95rem] font-semibold">
+          <ShieldCheck className="h-4 w-4" aria-hidden />
+          Active until {formatResetDay(runningUntil)}
+        </p>
+      );
     }
+    if (option.purchasable === false) {
+      return <p className="text-[0.9rem] font-medium">Opening soon.</p>;
+    }
+    if (!forSale) {
+      return <p className="text-[0.9rem] font-medium">Plans can't be bought in this app.</p>;
+    }
+    const setting = starting === option.id;
+    return (
+      <button
+        type="button"
+        onClick={() => void purchase.buy(option.id as PlanId)}
+        disabled={busy || runningUntil !== null}
+        className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-ink px-4 text-sm font-semibold text-paper transition disabled:opacity-50 tap"
+      >
+        {setting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+        {setting
+          ? "Setting up…"
+          : runningUntil !== null
+            ? `Available after ${formatResetDay(runningUntil)}`
+            : `Get ${option.name} · ${option.price}`}
+      </button>
+    );
   };
 
   return (
@@ -130,106 +134,55 @@ export default function PlanPage() {
             </div>
           )}
         </div>
-        {returned && (
-          // Back from the bank with a refusal: said first, where the student
-          // lands, rather than beside a buy button further down the page.
-          <InlineError
-            title="That payment didn't go through."
-            detail={`${returned} Nothing has changed; you can try again below.`}
-            className="mt-4"
-          />
-        )}
-        <p className="mt-3 text-xs text-muted-foreground">
-          Your plan sets your swaps, your messages and your goes at the rooms and games. Browsing,
-          passing and Campus are always free, and so is liking back someone who
-          already likes you.
-        </p>
 
-        {subscription?.active && subscription.validUntil !== null && (
-          // A paid plan is one period, bought once: nothing renews, so there is
-          // nothing to cancel, and the date is when it simply ends.
-          <div
-            role="status"
-            className="mt-4 flex items-start gap-3 rounded-2xl bg-card p-4 text-sm ring-1 ring-border"
-          >
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary-ink" aria-hidden />
-            <p>
-              <span className="font-semibold">
-                {planFor(subscription.planId as PlanId).name} is active until{" "}
-                {formatResetDay(subscription.validUntil)}.
-              </span>{" "}
-              <span className="text-muted-foreground">
-                It doesn't renew on its own, and nothing else can be bought until it ends.
-                  Need more swaps before then? Add some below.
-              </span>
-            </p>
-          </div>
-        )}
-
-        <div className="mt-6 space-y-3.5">
-          {PLANS.map((option) => (
-            <PlanCard
-              key={option.id}
-              plan={option}
-              selected={selectedId === option.id}
-              current={current.id === option.id}
-              onSelect={setSelectedId}
-            />
-          ))}
-        </div>
-
+        <PaymentProgress
+          pending={pending}
+          status={purchase.status}
+          outcome={purchase.outcome}
+          onReopen={purchase.reopen}
+          onCancel={purchase.cancel}
+          onDismiss={purchase.dismiss}
+        />
         {problem && (
           <InlineError title="That didn't go through." detail={problem} className="mt-4" />
         )}
 
-        {/* The answer to running out mid-plan, now that buying a plan again is
-            refused while one is running. */}
+        <p className="mt-5 text-xs text-muted-foreground">
+          Your plan sets your swaps, your messages and your goes at the rooms and games. Browsing,
+          passing and Campus are always free, and so is liking back someone who already likes you.
+        </p>
+
+        <div className="mt-6 space-y-3.5">
+          {PLANS.map((option) => (
+            <div key={option.id} ref={option.id === asked ? askedCard : undefined}>
+              <PlanCard
+                plan={option}
+                selected={option.id === asked && !running}
+                current={current.id === option.id}
+                action={actionFor(option)}
+              />
+            </div>
+          ))}
+        </div>
+
+        {forSale && (
+          <p className="mt-4 flex items-start gap-2 text-[0.77rem] text-muted-foreground">
+            <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary-ink" aria-hidden />
+            <span>
+              You pay on our secure payment page in your browser, through Razorpay (UPI, cards and
+              more). Each plan is one payment for its period and never renews by itself.
+            </span>
+          </p>
+        )}
+
+        {/* The answer to running out mid-plan, since buying a plan again is
+            refused while one runs. */}
         <SwapPacks
+          onBuy={(packId) => void purchase.buySwaps(packId)}
           busy={busy}
-          busyLabel={STAGE_LABEL[stage] ?? "Working…"}
-          onBuy={async (packId) => {
-            const bought = await buySwaps(packId, {
-              name: currentUser?.name,
-              email: currentUser?.email,
-            });
-            if (bought) await refreshQuota();
-            return bought;
-          }}
+          startingId={starting}
+          forSale={forSale}
         />
-
-        {buyable && (
-          <div className="mt-5">
-            <button
-              type="button"
-              onClick={purchase}
-              disabled={busy}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-foreground px-4 py-3.5 text-sm font-semibold text-background transition disabled:opacity-60 tap"
-            >
-              {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
-              {busy ? (STAGE_LABEL[stage] ?? "Working…") : `Get ${chosen.name} · ${chosen.price}`}
-            </button>
-            <p className="mt-2.5 flex items-start gap-2 text-[0.77rem] text-muted-foreground">
-              <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary-ink" aria-hidden />
-              <span>
-                Payment is handled by Razorpay, and nothing renews by itself. Your new swaps appear
-                once the payment is confirmed.
-              </span>
-            </p>
-          </div>
-        )}
-
-        {changed && chosen.purchasable === false && (
-          <p className="mt-5 rounded-2xl bg-card px-4 py-3 text-sm text-muted-foreground ring-1 ring-border">
-            Monthly billing isn't open yet. Crush gives you 15 swaps a week in the
-            meantime.
-          </p>
-        )}
-
-        {changed && chosen.id === "free" && (
-          <p className="mt-5 rounded-2xl bg-card px-4 py-3 text-sm text-muted-foreground ring-1 ring-border">
-            {current.name} stays until the period you paid for ends, then Free takes over.
-          </p>
-        )}
         <div className="h-6" />
       </div>
     </div>

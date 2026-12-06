@@ -1,103 +1,242 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { describeError } from "@/services/api";
+import { describeError, isApiError } from "@/services/api";
 import { paymentService } from "@/services";
-import type { Checkout, Subscription } from "@/services/payments/PaymentService";
-import { CheckoutDismissed, openCheckout } from "@/services/payments/razorpayCheckout";
-import { inWebView } from "@/lib/platform";
+import type { Checkout, OrderStatus, Subscription } from "@/services/payments/PaymentService";
+import { openOutside } from "@/lib/platform";
+import { useSignedInUser } from "@/state/useApp";
 import type { PlanId } from "@/types";
 
-export type PurchaseStage = "idle" | "starting" | "paying" | "verifying";
+/** How often the app asks about an order while its page is open. */
+const POLL_MS = 3000;
+/** Where a payment in progress is remembered, in case the app is closed meanwhile. */
+const PENDING_KEY = "cc.pendingPayment";
+/** How long after its link expires a remembered payment is still asked about. */
+const REMEMBER_MS = 24 * 60 * 60 * 1000;
 
-/** What a button says while a purchase is at each stage. */
-export const STAGE_LABEL: Partial<Record<PurchaseStage, string>> = {
-  starting: "Setting up…",
-  paying: "Waiting for payment…",
-  verifying: "Confirming your payment…",
-};
+/** A payment the student is making on the payment page, in their browser. */
+export interface PendingPayment {
+  /** The account that started it: another account on the same phone never sees it. */
+  owner: string;
+  orderId: string;
+  payUrl: string;
+  /** Epoch ms: the link stops working then. */
+  expiresAt: number;
+  name: string;
+  /** What was bought: a plan or a pack, by id. */
+  planId: string | null;
+  packId: string | null;
+}
+
+/** How a payment ended, for the screen to say once. */
+export type PurchaseOutcome =
+  | { kind: "paid"; status: OrderStatus }
+  | { kind: "failed"; status: OrderStatus }
+  | { kind: "expired"; status: OrderStatus }
+  | { kind: "refunded"; status: OrderStatus };
+
+function remembered(owner: string): PendingPayment | null {
+  let pending: Partial<PendingPayment> | null = null;
+  try {
+    const raw = window.localStorage.getItem(PENDING_KEY);
+    if (raw === null) return null;
+    pending = JSON.parse(raw) as Partial<PendingPayment>;
+  } catch {
+    // Unreadable or blocked: dropped below.
+  }
+  if (
+    pending &&
+    typeof pending.orderId === "string" &&
+    typeof pending.expiresAt === "number" &&
+    Date.now() < pending.expiresAt + REMEMBER_MS
+  ) {
+    // Another account's, on a shared phone: kept for them, never shown here.
+    return pending.owner === owner ? (pending as PendingPayment) : null;
+  }
+  remember(null);
+  return null;
+}
+
+function remember(pending: PendingPayment | null): void {
+  try {
+    if (pending) window.localStorage.setItem(PENDING_KEY, JSON.stringify(pending));
+    else window.localStorage.removeItem(PENDING_KEY);
+  } catch {
+    // Storage full or blocked: the payment still works, it just isn't resumed.
+  }
+}
+
+function toPending(checkout: Checkout, owner: string): PendingPayment {
+  return {
+    owner,
+    orderId: checkout.orderId,
+    payUrl: checkout.payUrl,
+    expiresAt: checkout.expiresAt,
+    name: checkout.name,
+    planId: checkout.planId,
+    packId: checkout.packId,
+  };
+}
 
 /**
- * Buying a plan.
+ * Buying a plan or a pack of swaps.
  *
- * The stages exist because a real payment has them: asking our server for an
- * order, the student in Razorpay's sheet, and then our server verifying what
- * came back. Only the last one decides anything — until it returns, the plan
- * has not changed, so the screen never shows the new plan early.
+ * The app never takes the payment. It asks the server for an order, opens our
+ * payment page in the phone's browser, and then only watches the order: every
+ * few seconds while the app is on screen, and at once when the student comes
+ * back to it. The server decides; nothing here grants anything.
+ *
+ * The payment is remembered across the app being closed (Android may close a
+ * WebView left in the background while the student pays in the browser), so
+ * coming back to the app picks it up again: for the account that started it,
+ * and only while the server still knows the order as theirs.
  */
-export function usePlanPurchase(onChanged?: (plan: Subscription) => void) {
+export function usePlanPurchase(onChanged?: () => void) {
+  const owner = useSignedInUser().id;
   const [subscription, setSubscription] = useState<Subscription | null>(null);
-  const [stage, setStage] = useState<PurchaseStage>("idle");
+  const [pending, setPending] = useState<PendingPayment | null>(() => remembered(owner));
+  const [status, setStatus] = useState<OrderStatus | null>(null);
+  const [outcome, setOutcome] = useState<PurchaseOutcome | null>(null);
+  /** What is being set up: a plan id or a pack id, while the order is made. */
+  const [starting, setStarting] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const alive = useRef(true);
+  const changed = useRef(onChanged);
+  changed.current = onChanged;
+
+  const readPlan = useCallback((signal?: AbortSignal) => {
+    paymentService
+      .current(signal)
+      .then((current) => {
+        if (!signal?.aborted && alive.current) setSubscription(current);
+      })
+      .catch(() => undefined); // the plans still show; buying reports its own errors
+  }, []);
 
   useEffect(() => {
     alive.current = true;
     const controller = new AbortController();
-    paymentService
-      .current(controller.signal)
-      .then((current) => {
-        if (!controller.signal.aborted) setSubscription(current);
-      })
-      .catch(() => undefined); // the plans still show; buying reports its own errors
+    readPlan(controller.signal);
     return () => {
       alive.current = false;
       controller.abort();
     };
-  }, []);
+  }, [readPlan]);
 
-  // The shared half of buying anything: open a checkout, show Razorpay's
-  // sheet, hand the answer back for the server to verify. Only what is being
-  // bought differs, so only that is passed in.
-  const purchase = useCallback(
-    async (
-      open: (idempotencyKey: string) => Promise<Checkout>,
-      identity: { name?: string; email?: string } = {},
-    ) => {
-      // One key per attempt: a retry after a dropped connection reuses the
-      // order the server already made instead of creating a second one.
-      const key = crypto.randomUUID();
-      try {
-        setStage("starting");
-        const checkout = await open(key);
-
-        setStage("paying");
-        // In a WebView the payment finishes on another page: the server takes
-        // Razorpay's redirect at /v1/payments/callback and brings the student
-        // back to /plan?payment=…, which the Plan page reports on. This origin
-        // is the API's too (Caddy serves both).
-        const returnTo = inWebView() ? `${window.location.origin}/v1/payments/callback` : undefined;
-        const result = await openCheckout(checkout, identity, { returnTo });
-
-        setStage("verifying");
-        const now = await paymentService.confirm(result);
-        if (!alive.current) return;
-        setSubscription(now);
-        onChanged?.(now);
-        return now;
-      } catch (error) {
-        if (!alive.current) return;
-        // Closing the sheet is not a failure worth an error message.
-        if (!(error instanceof CheckoutDismissed)) setProblem(describeError(error));
-        return;
-      } finally {
-        if (alive.current) setStage("idle");
+  const settle = useCallback(
+    (next: OrderStatus) => {
+      setStatus(next);
+      const done =
+        next.state === "paid" ||
+        next.state === "refunded" ||
+        next.state === "expired";
+      if (!done) return;
+      remember(null);
+      setPending(null);
+      setOutcome({ kind: next.state, status: next } as PurchaseOutcome);
+      if (next.state === "paid") {
+        readPlan();
+        changed.current?.();
       }
     },
-    [onChanged],
+    [readPlan],
+  );
+
+  /** Stops waiting. The order is left to expire; nothing was charged for it. */
+  const cancel = useCallback(() => {
+    remember(null);
+    setPending(null);
+    setStatus(null);
+  }, []);
+
+  // Watching the order while a payment is in progress.
+  const orderId = pending?.orderId ?? null;
+  useEffect(() => {
+    if (orderId === null) return;
+    let stopped = false;
+    let controller: AbortController | null = null;
+    const ask = () => {
+      if (stopped || document.visibilityState !== "visible") return;
+      controller?.abort();
+      controller = new AbortController();
+      paymentService
+        .orderStatus(orderId, controller.signal)
+        .then((next) => {
+          if (!stopped && alive.current) settle(next);
+        })
+        .catch((error: unknown) => {
+          // Not this account's order (or gone): nothing to wait for. Anything
+          // else (no signal, a busy server) is asked again shortly.
+          if (!stopped && alive.current && isApiError(error) && error.status === 404) cancel();
+        });
+    };
+    ask();
+    const timer = window.setInterval(ask, POLL_MS);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") ask();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      stopped = true;
+      controller?.abort();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, [orderId, settle, cancel]);
+
+  const start = useCallback(
+    async (itemId: string, open: (idempotencyKey: string) => Promise<Checkout>) => {
+      if (starting !== null) return;
+      setProblem(null);
+      setOutcome(null);
+      setStatus(null);
+      setStarting(itemId);
+      try {
+        // One key per tap: a retry after a dropped connection is the same order.
+        const checkout = await open(crypto.randomUUID());
+        if (!alive.current) return;
+        const next = toPending(checkout, owner);
+        remember(next);
+        setPending(next);
+        openOutside(next.payUrl);
+      } catch (error) {
+        if (alive.current) setProblem(describeError(error));
+      } finally {
+        if (alive.current) setStarting(null);
+      }
+    },
+    [starting, owner],
   );
 
   const buy = useCallback(
-    (planId: PlanId, identity: { name?: string; email?: string } = {}) =>
-      purchase((key) => paymentService.startCheckout(planId, key), identity),
-    [purchase],
+    (planId: PlanId) => start(planId, (key) => paymentService.startCheckout(planId, key)),
+    [start],
   );
-
-  /** Add-on swaps. True once the server has confirmed and granted them. */
   const buySwaps = useCallback(
-    async (packId: string, identity: { name?: string; email?: string } = {}) =>
-      (await purchase((key) => paymentService.startPackCheckout(packId, key), identity)) !==
-      undefined,
-    [purchase],
+    (packId: string) => start(packId, (key) => paymentService.startPackCheckout(packId, key)),
+    [start],
   );
 
-  return { subscription, stage, busy: stage !== "idle", problem, buy, buySwaps };
+  /** Opens the payment page again (it was closed, or a payment failed and the link still works). */
+  const reopen = useCallback(() => {
+    if (pending && Date.now() < pending.expiresAt) openOutside(pending.payUrl);
+  }, [pending]);
+
+  const dismiss = useCallback(() => setOutcome(null), []);
+
+  return {
+    subscription,
+    pending,
+    status,
+    outcome,
+    starting,
+    busy: starting !== null || pending !== null,
+    problem,
+    buy,
+    buySwaps,
+    reopen,
+    cancel,
+    dismiss,
+  };
 }

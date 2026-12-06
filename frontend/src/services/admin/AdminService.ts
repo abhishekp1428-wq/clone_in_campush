@@ -76,7 +76,18 @@ export interface AdminService {
    * when they have no approved card.
    */
   studentRecord(userId: string): Promise<StudentRecord>;
+  /** A student's payments and refunds (every operator role). */
+  payments(userId: string): Promise<AdminPayment[]>;
+  /**
+   * Refunds a paid order in full and ends what it bought (the admin role only;
+   * recorded in the audit trail with `reason`). Resolves with the student's
+   * payments as they now stand. 503 `refund_not_sent` when Razorpay didn't take
+   * it yet (it is retried automatically).
+   */
+  refund(orderId: string, reason: string): Promise<AdminPayment[]>;
 }
 
 /** The details read off a student's approved card. */
 export type StudentRecord = Schemas["StudentRecordOut"];
+/** One payment of a student's, as the console shows it. */
+export type AdminPayment = Schemas["AdminPaymentOut"];

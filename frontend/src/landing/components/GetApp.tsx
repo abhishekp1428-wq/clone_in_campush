@@ -136,16 +136,12 @@ function IosSteps() {
           iOS App — Coming Soon
         </button>
       )}
-      {!IOS_DISTRIBUTION_URL && (
-        <p className="mt-3 text-[1rem] leading-snug text-ink/85">
-          The iOS app is being prepared. You can use Campus Crush on Safari and add it to your iPhone or iPad Home Screen.
-        </p>
-      )}
-      <a href={window.location.origin} className={cn(secondary, "mt-3")}>
-        Use Campus Crush on Safari
-      </a>
-      <p className="mt-3 text-[0.95rem] leading-snug text-ink/80">
-        {IOS_DISTRIBUTION_URL ? "To add the website to your Home Screen, open it in Safari:" : "In Safari, open campuscrush.cc, then:"}
+      {/* The app runs from the Home Screen, never in a Safari tab, so a link
+          back to this site would only open this page again. */}
+      <p className="mt-3 text-[1rem] leading-snug text-ink/85">
+        {IOS_DISTRIBUTION_URL
+          ? "Or add Campus Crush to your Home Screen. In Safari:"
+          : "The iOS app is being prepared. Until then, add Campus Crush to your Home Screen. In Safari:"}
       </p>
       <ol className="mt-3 border-b border-ink/15">
         <Step icon={Share}>Tap Share</Step>

@@ -12,4 +12,4 @@ export const OPERATOR_SITE = "https://sixsevnsocials.com";
  */
 export const CONTACT_EMAIL = "contact@sixsevnsocials.com";
 /** Shown on every legal page. */
-export const LEGAL_UPDATED = "4 December 2026";
+export const LEGAL_UPDATED = "6 December 2026";

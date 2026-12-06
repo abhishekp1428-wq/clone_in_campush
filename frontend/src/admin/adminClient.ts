@@ -6,6 +6,7 @@ export const adminService = new HttpAdminService();
 export { ROLE_ABILITIES } from "@/services/admin/AdminService";
 export type {
   AdminAccount,
+  AdminPayment,
   AdminRole,
   AdminUserSummary,
   AuditEntry,

@@ -4,12 +4,14 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { Rise } from "@/components/motion/Rise";
+import { PaymentProgress } from "@/components/plan/PaymentProgress";
 import { SwapPacks } from "@/components/plan/SwapPacks";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { InlineError, PageError } from "@/components/ui/Feedback";
 import { Stub } from "@/components/ui/Stub";
 import { useToast } from "@/components/ui/use-toast";
-import { STAGE_LABEL, usePlanPurchase } from "@/hooks/usePlanPurchase";
+import { usePlanPurchase } from "@/hooks/usePlanPurchase";
+import { canPurchaseHere } from "@/lib/platform";
 import { campusDay } from "@/lib/date";
 import { cardVariantFor } from "@/lib/discovery";
 import { SPRING } from "@/lib/motion";
@@ -469,26 +471,30 @@ function NextPick({
 
 /** Out of swaps on a paid plan: the add-on packs, as on the Plans screen. */
 function SwapOffer({ onBought }: { onBought: () => void }) {
-  const { currentUser, refreshQuota } = useApp();
-  const { stage, busy, problem, buySwaps } = usePlanPurchase(() => refreshQuota());
+  const { refreshQuota } = useApp();
+  const purchase = usePlanPurchase(() => {
+    refreshQuota();
+    onBought();
+  });
   return (
     <>
-      <SwapPacks
-        busy={busy}
-        busyLabel={STAGE_LABEL[stage] ?? "Working…"}
-        onBuy={async (packId) => {
-          const bought = await buySwaps(packId, {
-            name: currentUser?.name,
-            email: currentUser?.email,
-          });
-          if (bought) {
-            refreshQuota();
-            onBought();
-          }
-          return bought;
-        }}
+      <PaymentProgress
+        pending={purchase.pending}
+        status={purchase.status}
+        outcome={purchase.outcome}
+        onReopen={purchase.reopen}
+        onCancel={purchase.cancel}
+        onDismiss={purchase.dismiss}
       />
-      {problem && <InlineError title="That didn't go through." detail={problem} className="mt-4" />}
+      <SwapPacks
+        onBuy={(packId) => void purchase.buySwaps(packId)}
+        busy={purchase.busy}
+        startingId={purchase.starting}
+        forSale={canPurchaseHere()}
+      />
+      {purchase.problem && (
+        <InlineError title="That didn't go through." detail={purchase.problem} className="mt-4" />
+      )}
     </>
   );
 }

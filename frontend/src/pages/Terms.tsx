@@ -88,7 +88,8 @@ export default function Terms() {
           ))}
         </ul>
         <p>
-          Each is one payment for one period, processed by Razorpay. Nothing renews by itself, and
+          Each is one payment for one period, made on our payment page in your browser and
+          processed by Razorpay. Nothing renews by itself, and
           the price shown in the app is what you pay. Plans give what the app says they give, and
           can change for future purchases. Payments are covered by our{" "}
           <Link to={ROUTES.refunds} className={linkClass}>

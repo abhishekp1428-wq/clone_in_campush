@@ -63,12 +63,9 @@ const config: CapacitorConfig = {
     // `adb reverse`; a release build refuses cleartext (android/app/build.gradle).
     cleartext: site.protocol === "http:",
     errorPath: "index.html",
-    // Sites that open inside the app rather than in Chrome. In the app, Checkout
-    // runs in redirect mode (src/hooks/usePlanPurchase.ts): the payment's first
-    // step leaves the site for Razorpay, and this keeps it here. The bank pages
-    // after that are on any domain, so MainActivity keeps those in until the
-    // payment comes back to /v1/payments/callback.
-    allowNavigation: ["*.razorpay.com"],
+    // No other site opens inside the app: everything else, our payment page
+    // included (pay.<site>), opens in the phone's browser. Razorpay's checkout
+    // must never run inside the app (src/hooks/usePlanPurchase.ts).
   },
   android: {
     // The site needs Chrome 111 or newer (Vite's default build target). Below

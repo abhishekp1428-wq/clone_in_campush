@@ -1,11 +1,8 @@
 /**
  * Whether this page is running inside the native iOS or Android app, or an
- * in-app browser such as Instagram's — rather than in a browser of its own.
- *
- * It matters for payments: Razorpay Checkout can't keep a bank's page on screen
- * inside a WebView, and fails netbanking and card checks there outright. Such
- * pages have to send the student to the bank and back instead (see
- * `openCheckout`'s `returnTo`).
+ * in-app browser such as Instagram's, rather than in a browser of its own.
+ * Such a window can't install anything, so the website's download sheet asks
+ * for Chrome or Safari instead.
  */
 export function inWebView(): boolean {
   // Android marks every WebView's user agent with "; wv)"; Chrome never does.
@@ -58,4 +55,31 @@ export function isInstalledApp(): boolean {
  */
 export function canRunApp(): boolean {
   return import.meta.env.DEV || isInstalledApp();
+}
+
+/**
+ * Whether this app sells plans and swaps. Apple requires its own in-app
+ * purchase for anything digital sold in an App Store app, and doesn't allow
+ * pointing to another way to pay, so the iOS app shows the plans and sells
+ * nothing. Students pay in the Android app or the iPhone web app.
+ */
+export function canPurchaseHere(): boolean {
+  return !(isNativeApp() && whichDevice() === "iphone");
+}
+
+/**
+ * Opens our payment page outside the app, in the phone's browser.
+ *
+ * Inside the Android app, any host but the app's own opens in the browser
+ * (Capacitor's rule), and the payment page has its own host for exactly that.
+ * In a browser (local development), it opens in a new tab.
+ */
+export function openOutside(url: string): void {
+  if (isNativeApp()) {
+    window.location.href = url;
+    return;
+  }
+  const opened = window.open(url, "_blank");
+  if (opened) opened.opener = null;
+  else window.location.assign(url);
 }

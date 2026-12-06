@@ -10,8 +10,6 @@ vi.mock("@/services", () => ({
   },
 }));
 
-vi.mock("@/components/ui/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
-
 const PACKS = [
   { id: "swaps_5", name: "5 swaps", swaps: 5, pricePaise: 1900, currency: "INR" },
   { id: "swaps_10", name: "10 swaps", swaps: 10, pricePaise: 3500, currency: "INR" },
@@ -21,7 +19,7 @@ const PACKS = [
 describe("add-on swaps", () => {
   it("shows what each pack gives and what it costs", async () => {
     swapPacks.mockResolvedValue(PACKS);
-    render(<SwapPacks onBuy={vi.fn()} busy={false} busyLabel="Working…" />);
+    render(<SwapPacks onBuy={vi.fn()} busy={false} startingId={null} />);
 
     await waitFor(() => expect(screen.getByText("5 swaps")).toBeInTheDocument());
     // Priced above a plan's per-swap rate on purpose: an add-on is the
@@ -34,17 +32,26 @@ describe("add-on swaps", () => {
 
   it("buys the pack that was tapped", async () => {
     swapPacks.mockResolvedValue(PACKS);
-    const onBuy = vi.fn().mockResolvedValue(true);
-    render(<SwapPacks onBuy={onBuy} busy={false} busyLabel="Working…" />);
+    const onBuy = vi.fn();
+    render(<SwapPacks onBuy={onBuy} busy={false} startingId={null} />);
 
     await waitFor(() => expect(screen.getByText("20 swaps")).toBeInTheDocument());
     fireEvent.click(screen.getByText("20 swaps"));
     await waitFor(() => expect(onBuy).toHaveBeenCalledWith("swaps_20"));
   });
 
+  it("buys nothing while another payment is under way", async () => {
+    swapPacks.mockResolvedValue(PACKS);
+    const onBuy = vi.fn();
+    render(<SwapPacks onBuy={onBuy} busy startingId="swaps_5" />);
+    await waitFor(() => expect(screen.getByText("Setting up…")).toBeInTheDocument());
+    fireEvent.click(screen.getByText("20 swaps"));
+    expect(onBuy).not.toHaveBeenCalled();
+  });
+
   it("shows nothing at all when the server offers no packs", async () => {
     swapPacks.mockResolvedValue([]);
-    const { container } = render(<SwapPacks onBuy={vi.fn()} busy={false} busyLabel="Working…" />);
+    const { container } = render(<SwapPacks onBuy={vi.fn()} busy={false} startingId={null} />);
     await waitFor(() => expect(swapPacks).toHaveBeenCalled());
     expect(container).toBeEmptyDOMElement();
   });

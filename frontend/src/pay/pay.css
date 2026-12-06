@@ -1,0 +1,149 @@
+@font-face {
+  font-family: "Shrikhand";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/shrikhand-latin.woff2) format("woff2");
+}
+@font-face {
+  font-family: "Anek Latin";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url(/fonts/anek-latin.woff2) format("woff2");
+}
+
+:root {
+  --plum: #21071c;
+  --paper: #fff4ef;
+  --pink: #ff3d8b;
+  --ink: #21071c;
+  --muted: #6b4f63;
+  --ok: #00665f;
+  --bad: #b3261e;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--plum);
+  font-family: "Anek Latin", system-ui, sans-serif;
+  color: var(--ink);
+  -webkit-text-size-adjust: 100%;
+}
+
+main {
+  max-width: 26rem;
+  margin: 0 auto;
+  min-height: 100dvh;
+  padding: max(1.5rem, env(safe-area-inset-top)) 1.25rem max(1.5rem, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1rem;
+}
+
+.brand {
+  margin: 0;
+  font-family: "Shrikhand", serif;
+  font-size: 1.5rem;
+  color: var(--pink);
+  text-align: center;
+}
+
+/* What is being paid for: the one panel on the page. */
+.sheet {
+  background: var(--paper);
+  border-radius: 1.1rem;
+  padding: 1.4rem 1.25rem;
+  text-align: center;
+}
+
+/* News about the payment sits on the page itself, never in a box. */
+.message {
+  text-align: center;
+  color: var(--paper);
+}
+
+.message .muted {
+  color: #e8cbdc;
+}
+
+h1 {
+  margin: 0;
+  font-family: "Shrikhand", serif;
+  font-weight: 400;
+  font-size: 1.75rem;
+  line-height: 1.15;
+}
+
+.amount {
+  margin: 0.4rem 0 0;
+  font-size: 2.4rem;
+  font-weight: 800;
+}
+
+p {
+  margin: 0.5rem 0 0;
+  line-height: 1.45;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+main > .muted {
+  color: #e8cbdc;
+  text-align: center;
+}
+
+.bad {
+  color: var(--bad);
+  font-weight: 600;
+}
+
+.ok {
+  color: var(--ok);
+  font-weight: 700;
+}
+
+button {
+  display: flex;
+  width: 100%;
+  min-height: 3.2rem;
+  margin-top: 1.1rem;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button.quiet {
+  background: transparent;
+  color: var(--muted);
+  margin-top: 0.4rem;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.fine {
+  color: #e8cbdc;
+  font-size: 0.8rem;
+  text-align: center;
+}

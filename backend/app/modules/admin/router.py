@@ -44,6 +44,8 @@ from app.modules.admin.schemas import (
 from app.modules.auth.deps import IpHashDep, RateLimiterDep
 from app.modules.idcheck.schemas import StudentRecordOut
 from app.modules.media.deps import MediaUrlsDep, StorageDep
+from app.modules.payments import console as payments_console
+from app.modules.payments.schemas import AdminPaymentOut, AdminRefundIn
 
 router = APIRouter(
     prefix="/admin",
@@ -243,6 +245,35 @@ async def list_audit_logs(
     limit: int = Query(default=50, ge=1, le=100),
 ) -> list[AuditLogOut]:
     return await service.list_audit_logs(db, target_type=target_type, limit=limit)
+
+
+@router.get(
+    "/users/{user_id}/payments",
+    response_model=list[AdminPaymentOut],
+    summary="A student's payments and any refunds (every operator role)",
+)
+async def user_payments(
+    user_id: uuid.UUID, admin: RequireSupportOrAbove, db: SessionDep
+) -> list[AdminPaymentOut]:
+    return await payments_console.payments_of(db, user_id)
+
+
+@router.post(
+    "/payments/{order_id}/refund",
+    response_model=list[AdminPaymentOut],
+    summary="Refund a paid order in full and end what it bought (owner only, logged)",
+)
+async def refund_payment(
+    order_id: uuid.UUID,
+    body: AdminRefundIn,
+    admin: RequireAdminOnly,
+    db: SessionDep,
+    settings: SettingsDep,
+    request: Request,
+) -> list[AdminPaymentOut]:
+    return await payments_console.refund(
+        db, request.app.state.payment_gateway, settings, order_id, admin.id, body.reason
+    )
 
 
 @router.get(

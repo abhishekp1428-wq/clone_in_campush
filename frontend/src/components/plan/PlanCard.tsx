@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Plan, PlanId } from "@/types";
@@ -14,28 +14,54 @@ const PLAN_SHEET: Readonly<Record<string, string>> = {
 interface PlanCardProps {
   plan: Plan;
   selected: boolean;
-  onSelect: (id: PlanId) => void;
+  /** Choosing the plan (onboarding): the whole card is the button. */
+  onSelect?: (id: PlanId) => void;
   /** Marks the plan the student is on now. */
   current?: boolean;
+  /**
+   * What the card offers, at its foot (the Plans screen: a Buy button, or why
+   * there isn't one). With it, the card is a sheet holding that button rather
+   * than a button itself.
+   */
+  action?: ReactNode;
 }
 
-export function PlanCard({ plan, selected, onSelect, current = false }: PlanCardProps) {
+const SHEET = "relative w-full rounded-[1.1rem] p-5 text-left text-ink card-shadow transition-shadow duration-200";
+
+export function PlanCard({ plan, selected, onSelect, current = false, action }: PlanCardProps) {
   const details = useId();
+  const sheet = cn(
+    SHEET,
+    PLAN_SHEET[plan.id] ?? "bg-paper",
+    selected && "ring-[3px] ring-foreground ring-offset-2 ring-offset-background",
+  );
+  if (action !== undefined) {
+    return (
+      <section aria-labelledby={`${details}-name`} className={sheet}>
+        <Contents plan={plan} current={current} details={details} />
+        <div className="mt-4">{action}</div>
+      </section>
+    );
+  }
   return (
     <motion.button
       type="button"
-      onClick={() => onSelect(plan.id)}
+      onClick={() => onSelect?.(plan.id)}
       whileTap={{ scale: 0.985 }}
       aria-pressed={selected}
       // A short name to find it by; the tagline and features describe it.
       aria-label={`${plan.name}, ${plan.price}, ${plan.quota}${current ? ", your current plan" : ""}`}
       aria-describedby={details}
-      className={cn(
-        "relative w-full rounded-[1.1rem] p-5 text-left text-ink card-shadow transition-shadow duration-200",
-        PLAN_SHEET[plan.id] ?? "bg-paper",
-        selected && "ring-[3px] ring-foreground ring-offset-2 ring-offset-background",
-      )}
+      className={sheet}
     >
+      <Contents plan={plan} current={current} details={details} />
+    </motion.button>
+  );
+}
+
+function Contents({ plan, current, details }: { plan: Plan; current: boolean; details: string }) {
+  return (
+    <>
       {(plan.badge || current) && (
         <span
           className={cn(
@@ -46,7 +72,9 @@ export function PlanCard({ plan, selected, onSelect, current = false }: PlanCard
         </span>
       )}
       <div className="flex items-baseline justify-between">
-        <p className="font-title text-[1.35rem] leading-none">{plan.name}</p>
+        <p id={`${details}-name`} className="font-title text-[1.35rem] leading-none">
+          {plan.name}
+        </p>
         <p className="font-shout text-[2.1rem] leading-none">{plan.price}</p>
       </div>
       <p className="mt-1 text-[0.95rem] font-semibold">{plan.quota}</p>
@@ -61,6 +89,6 @@ export function PlanCard({ plan, selected, onSelect, current = false }: PlanCard
           ))}
         </ul>
       </div>
-    </motion.button>
+    </>
   );
 }
