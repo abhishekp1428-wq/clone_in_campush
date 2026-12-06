@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Bundle;
+import android.webkit.CookieManager;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
@@ -74,6 +75,19 @@ public class MainActivity extends BridgeActivity {
             return new WindowInsetsCompat.Builder(insets).setInsets(sides, Insets.NONE).build();
         });
         ViewCompat.requestApplyInsets(getWindow().getDecorView());
+    }
+
+    /**
+     * Leaving the screen (to pay in Chrome, say) writes the sign-in to disk at
+     * once. The WebView otherwise saves cookies only every half a minute or so,
+     * and Android may close an app in the background: soon after signing in,
+     * that signed the student out, and the payment page's "Open Campus Crush"
+     * brought them back to the welcome screen.
+     */
+    @Override
+    public void onPause() {
+        super.onPause();
+        CookieManager.getInstance().flush();
     }
 
     /**

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { LATEST_APK_VERSION_CODE } from "@/config/app";
-import { appUpdateWaiting, downloadLatestApp, installedAppVersion } from "./appVersion";
+import { FIRST_APK_OPENED_BY_LINK, LATEST_APK_VERSION_CODE } from "@/config/app";
+import { appUpdateWaiting, downloadLatestApp, installedAppVersion, opensFromBrowser } from "./appVersion";
 
 /** Pretends to be the Android shell, with or without the version marker. */
 function inApp(userAgent: string) {
@@ -71,5 +71,25 @@ describe("which app is running", () => {
     const href = window.location.href;
     downloadLatestApp();
     expect(window.location.href).toBe(href);
+  });
+});
+
+describe("opening the app again from the phone's browser", () => {
+  it("is something an Android app does from 1.8 on", () => {
+    inApp(`${ANDROID} CampusCrush/${FIRST_APK_OPENED_BY_LINK - 1}`);
+    expect(opensFromBrowser()).toBe(false);
+
+    inApp(`${ANDROID} CampusCrush/${FIRST_APK_OPENED_BY_LINK}`);
+    expect(opensFromBrowser()).toBe(true);
+  });
+
+  it("is nothing a browser or the iOS app does", () => {
+    Object.defineProperty(navigator, "userAgent", {
+      value: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36",
+      configurable: true,
+    });
+    expect(opensFromBrowser()).toBe(false);
+    inApp("Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 CampusCrush/9");
+    expect(opensFromBrowser()).toBe(false);
   });
 });

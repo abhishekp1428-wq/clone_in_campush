@@ -16,6 +16,9 @@ vi.mock("@/services", () => ({
   },
 }));
 vi.mock("@/lib/platform", () => ({ openOutside: (url: string) => openOutside(url) }));
+// Whether this is an Android app the payment page can open again (1.8 and newer).
+let reopenable = false;
+vi.mock("@/lib/appVersion", () => ({ opensFromBrowser: () => reopenable }));
 // Who is signed in on this phone; a test may switch accounts.
 let signedIn = "user-1";
 vi.mock("@/state/useApp", () => ({ useSignedInUser: () => ({ id: signedIn }) }));
@@ -49,6 +52,7 @@ const status = (state: string, extra: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   signedIn = "user-1";
+  reopenable = false;
   window.localStorage.clear();
   current.mockResolvedValue({ active: false, planId: null, planName: null, validUntil: null });
   startCheckout.mockResolvedValue(CHECKOUT);
@@ -67,6 +71,18 @@ describe("buying on the payment page", () => {
     const [, key] = startCheckout.mock.calls[0] as [string, string];
     expect(key).toMatch(/^[0-9a-f-]{36}$/);
     await waitFor(() => expect(orderStatus).toHaveBeenCalledWith("order-1", expect.anything()));
+  });
+
+  it("marks the link when the app can be opened from the page, so the page offers a button back", async () => {
+    reopenable = true;
+    orderStatus.mockResolvedValue(status("pending"));
+    const { result } = renderHook(() => usePlanPurchase());
+    await act(() => result.current.buy("crush_weekly"));
+    expect(openOutside).toHaveBeenCalledWith("https://pay.example/#t=token&app=android");
+    // What's remembered is the server's link; the mark is added each time it opens.
+    expect(result.current.pending?.payUrl).toBe(CHECKOUT.payUrl);
+    act(() => result.current.reopen());
+    expect(openOutside).toHaveBeenLastCalledWith("https://pay.example/#t=token&app=android");
   });
 
   it("says it's paid, re-reads the plan, and forgets the payment", async () => {

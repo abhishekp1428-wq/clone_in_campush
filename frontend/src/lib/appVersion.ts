@@ -1,5 +1,6 @@
 import {
   APK_PATH,
+  FIRST_APK_OPENED_BY_LINK,
   LAST_UNMARKED_APK_VERSION_CODE,
   LATEST_APK_VERSION_CODE,
 } from "@/config/app";
@@ -40,6 +41,16 @@ export function installedAppVersion(): number | null {
 export function appUpdateWaiting(): boolean {
   const installed = installedAppVersion();
   return installed !== null && installed < LATEST_APK_VERSION_CODE;
+}
+
+/**
+ * Whether a page in the phone's browser can bring this app back to the front
+ * (FIRST_APK_OPENED_BY_LINK). Only the Android app: a browser has no app to
+ * go back to, and the iOS app never sends anyone to the payment page.
+ */
+export function opensFromBrowser(): boolean {
+  const installed = installedAppVersion();
+  return installed !== null && installed >= FIRST_APK_OPENED_BY_LINK;
 }
 
 /**

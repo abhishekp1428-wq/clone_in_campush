@@ -30,6 +30,14 @@ export const LATEST_APK_VERSION_CODE = 8;
 export const LATEST_APK_VERSION_NAME = "1.7";
 
 /**
+ * From this version (1.8) on, the Android app can be brought back from a page in
+ * the phone's browser: it accepts the `campuscrush://open` link
+ * (android/app/src/main/AndroidManifest.xml). The payment page offers it as
+ * "Open Campus Crush" only to these apps; an older one is switched back to by hand.
+ */
+export const FIRST_APK_OPENED_BY_LINK = 9;
+
+/**
  * Up to and including this version, the app didn't say which version it was:
  * the `CampusCrush/<versionCode>` marker on the user agent starts with the next
  * one (capacitor.config.ts). So an installed app with no marker is this version

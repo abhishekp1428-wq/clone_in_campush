@@ -13,9 +13,12 @@
  *
  * The link's key is in the address's fragment, which browsers never send to a
  * server. It is read once, kept in this tab's sessionStorage (a reload still
- * works), and taken out of the address bar.
+ * works), and taken out of the address bar. So is the Android app's mark
+ * (`app=android`), which says the app that opened this page can be opened again
+ * from it.
  */
 import { rupees } from "@/lib/money";
+import { androidAppLink } from "./appLink";
 import "./pay.css";
 
 type FailureCode = "cancelled" | "declined" | "timed_out" | "failed";
@@ -52,6 +55,7 @@ declare global {
 
 const CHECKOUT_JS = "https://checkout.razorpay.com/v1/checkout.js";
 const TOKEN_KEY = "cc.payLink";
+const APP_KEY = "cc.payFromApp";
 const FAILURE_WORDS: Readonly<Record<FailureCode, string>> = {
   cancelled: "The payment was cancelled before it finished.",
   declined: "Your bank or UPI app declined it. Try another way to pay.",
@@ -60,6 +64,9 @@ const FAILURE_WORDS: Readonly<Record<FailureCode, string>> = {
 };
 
 const root = document.getElementById("pay") as HTMLElement;
+
+/** The Android app opened this page, and can be opened again from it (its link carried the mark). */
+let fromAndroidApp = false;
 
 // --- small DOM helpers (text only) ----------------------------------------------------------------
 
@@ -87,13 +94,20 @@ function show(...nodes: Node[]): void {
 }
 
 /**
- * The way back to the app: the student switches back themselves, and the app
- * has already updated. A link can't do it. Chrome only lets a page open an app
- * that declares a browsable entry, which the Android app doesn't, so a link
- * would only open the website; and on an iPhone it would open the website in
- * Safari. On Android, Back from this tab returns to the app that opened it.
+ * The way back to the app, which has already updated (it watches the order).
+ *
+ * The Android app from 1.8 on marks its link, and gets a button that opens it
+ * (appLink.ts). Anywhere else the student switches back themselves: an older
+ * Android app has no browsable entry, so Chrome would only open the website,
+ * and on an iPhone a link would open the website in Safari. On Android, Back
+ * from this tab also returns to the app that opened it.
  */
 function backToApp(): Node[] {
+  if (fromAndroidApp && /Android/i.test(navigator.userAgent)) {
+    const open = el("a", { className: "button", text: "Open Campus Crush" });
+    open.href = androidAppLink(window.location);
+    return [open, el("p", { className: "muted", text: "You can close this page." })];
+  }
   return [el("p", { className: "muted", text: "Switch back to Campus Crush. You can close this page." })];
 }
 
@@ -114,11 +128,16 @@ function message(title: string, body: string, extra: Node[] = []): void {
 
 // --- the link and the API -------------------------------------------------------------------------
 
-function readToken(): string | null {
-  const found = /(?:^|&)t=([A-Za-z0-9_-]{40,64})(?:&|$)/.exec(window.location.hash.slice(1));
+/** The link's key, and whether the Android app's mark came with it (fromAndroidApp). */
+function readLink(): string | null {
+  const fragment = window.location.hash.slice(1);
+  const found = /(?:^|&)t=([A-Za-z0-9_-]{40,64})(?:&|$)/.exec(fragment);
   if (found?.[1]) {
+    fromAndroidApp = /(?:^|&)app=android(?:&|$)/.test(fragment);
     try {
       sessionStorage.setItem(TOKEN_KEY, found[1]);
+      if (fromAndroidApp) sessionStorage.setItem(APP_KEY, "android");
+      else sessionStorage.removeItem(APP_KEY);
     } catch {
       // Private mode: the page still works, a reload just won't.
     }
@@ -127,6 +146,7 @@ function readToken(): string | null {
     return found[1];
   }
   try {
+    fromAndroidApp = sessionStorage.getItem(APP_KEY) === "android";
     return sessionStorage.getItem(TOKEN_KEY);
   } catch {
     return null;
@@ -334,7 +354,7 @@ async function start(): Promise<void> {
       "Payments happen in your phone's browser, not in the app. Go back and tap Buy again.",
     );
   }
-  const token = readToken();
+  const token = readLink();
   if (!token) {
     return message(
       "This payment link isn't complete",
