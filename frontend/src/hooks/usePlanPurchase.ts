@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { describeError, isApiError } from "@/services/api";
 import { paymentService } from "@/services";
 import type { Checkout, OrderStatus, Subscription } from "@/services/payments/PaymentService";
+import { opensFromBrowser } from "@/lib/appVersion";
 import { openOutside } from "@/lib/platform";
 import { useSignedInUser } from "@/state/useApp";
 import type { PlanId } from "@/types";
@@ -75,6 +76,16 @@ function toPending(checkout: Checkout, owner: string): PendingPayment {
     planId: checkout.planId,
     packId: checkout.packId,
   };
+}
+
+/**
+ * The payment page's link as this app opens it. An app the page can bring back
+ * (Android 1.8 and newer) marks it, after the key in the fragment, which never
+ * reaches a server; the page then offers "Open Campus Crush" when it's done.
+ */
+function payLink(payUrl: string): string {
+  if (!opensFromBrowser()) return payUrl;
+  return `${payUrl}${payUrl.includes("#") ? "&" : "#"}app=android`;
 }
 
 /**
@@ -199,7 +210,7 @@ export function usePlanPurchase(onChanged?: () => void) {
         const next = toPending(checkout, owner);
         remember(next);
         setPending(next);
-        openOutside(next.payUrl);
+        openOutside(payLink(next.payUrl));
       } catch (error) {
         if (alive.current) setProblem(describeError(error));
       } finally {
@@ -220,7 +231,7 @@ export function usePlanPurchase(onChanged?: () => void) {
 
   /** Opens the payment page again (it was closed, or a payment failed and the link still works). */
   const reopen = useCallback(() => {
-    if (pending && Date.now() < pending.expiresAt) openOutside(pending.payUrl);
+    if (pending && Date.now() < pending.expiresAt) openOutside(payLink(pending.payUrl));
   }, [pending]);
 
   const dismiss = useCallback(() => setOutcome(null), []);

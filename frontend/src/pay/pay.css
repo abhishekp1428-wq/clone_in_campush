@@ -114,7 +114,8 @@ main > .muted {
   font-weight: 700;
 }
 
-button {
+button,
+a.button {
   display: flex;
   width: 100%;
   min-height: 3.2rem;
@@ -128,7 +129,21 @@ button {
   font: inherit;
   font-size: 1.05rem;
   font-weight: 700;
+  text-decoration: none;
   cursor: pointer;
+}
+
+button:focus-visible,
+a.button:focus-visible {
+  outline: 3px solid var(--pink);
+  outline-offset: 3px;
+}
+
+/* On the dark page itself (not in the panel), a button is light. */
+.message button,
+.message a.button {
+  background: var(--paper);
+  color: var(--ink);
 }
 
 button.quiet {

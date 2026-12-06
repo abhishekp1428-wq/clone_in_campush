@@ -33,6 +33,21 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!--
+              The payment page's "Open Campus Crush" brings the app back from
+              Chrome (src/pay/appLink.ts); Chrome only opens an app whose entry
+              is BROWSABLE. The link carries nothing and nothing here reads it
+              (Capacitor only keeps it for plugins, and none use it), so any page
+              linking to it can do no more than bring the app to the front, as
+              it was: singleTask keeps the one that's open.
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="campuscrush" android:host="open" />
+            </intent-filter>
+
         </activity>
 
         <provider
