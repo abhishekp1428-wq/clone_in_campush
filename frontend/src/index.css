@@ -694,10 +694,15 @@
   background: hsl(var(--paper));
   color: hsl(var(--ink));
 }
+/* The backdrop is there at once, so the page is dimmed before the sheet moves. */
 .get-app-sheet::backdrop { background: hsl(var(--ink) / 0.8); }
-.get-app-sheet[open] { animation: sheet-up .34s cubic-bezier(.22,1,.36,1) both; }
+/* Solid the whole way: a sheet that fades in lets the headline show through it.
+   On a phone it rises from the bottom edge (iOS's drawer curve); in the middle of
+   a wide screen it settles into place. */
+.get-app-sheet[open] { animation: sheet-rise .4s cubic-bezier(0.32, 0.72, 0, 1) both; }
 @media (min-width: 640px) {
   .get-app-sheet { margin: auto; border-radius: 1.5rem; }
+  .get-app-sheet[open] { animation: sheet-settle .25s cubic-bezier(0.23, 1, 0.32, 1) both; }
 }
 /* Reading pages get a proper column on the website. */
 .web-reading .doc-body { max-width: 44rem; }
@@ -738,7 +743,8 @@
   animation-delay: calc(.35s + var(--i) * 36ms);
 }
 
-@keyframes sheet-up { from { transform: translateY(2.5rem); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+@keyframes sheet-rise { from { transform: translateY(100%); } }
+@keyframes sheet-settle { from { transform: scale(.96); } }
 @keyframes shimmer { to { transform: translateX(100%); } }
 @keyframes float-up { 0% { opacity: 0; transform: translateY(8px); } 100% { opacity: 1; transform: translateY(0); } }
 @keyframes pop-in { 0% { opacity: 0; transform: scale(.9); } 60% { transform: scale(1.02); } 100% { opacity: 1; transform: scale(1); } }
