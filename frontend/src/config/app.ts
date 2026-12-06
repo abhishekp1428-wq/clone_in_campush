@@ -26,8 +26,8 @@ export const APK_PATH = "/downloads/campus-crush.apk";
  * The web build can't read build.gradle — the server's clone of the repo has no
  * `android/` directory at all — so the number lives here as well.
  */
-export const LATEST_APK_VERSION_CODE = 8;
-export const LATEST_APK_VERSION_NAME = "1.7";
+export const LATEST_APK_VERSION_CODE = 9;
+export const LATEST_APK_VERSION_NAME = "1.8";
 
 /**
  * From this version (1.8) on, the Android app can be brought back from a page in
