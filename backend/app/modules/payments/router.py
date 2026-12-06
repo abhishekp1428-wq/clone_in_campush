@@ -1,31 +1,43 @@
-"""HTTP endpoints for payments and subscriptions (Phase 19, PY1 to PY6)."""
+"""/v1/payments: buying, watching an order, history, Razorpay's webhook, and the
+payment page's own three calls.
+
+Two audiences, kept apart:
+
+* The app (a signed-in student, from the app's origin): checkout, an order's
+  status, history, a receipt again, the current plan, the swap packs.
+* The payment page (no session; its link's token is the key, and only its own
+  origin may call): ``/handoff/view``, ``/handoff/confirm``, ``/handoff/failed``.
+  Caddy's payment host forwards these three paths and nothing else.
+"""
 
 from __future__ import annotations
 
 import json
-from typing import Annotated, Any, Literal
-from urllib.parse import parse_qs, urlencode
+import uuid
+from typing import Annotated, Any
+from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, Header, Request
-from fastapi.responses import RedirectResponse
 
 from app.core.config import Settings
 from app.core.deps import SessionDep, get_settings
-from app.core.errors import PROBLEM_RESPONSES, AppError
-from app.core.logging import get_logger
+from app.core.errors import PROBLEM_RESPONSES, AppError, forbidden
 from app.core.origin import require_trusted_origin
 from app.core.rate_limit import Limit
-from app.modules.auth.deps import CurrentUserDep, RateLimiterDep
+from app.modules.auth.deps import CurrentUserDep, IpHashDep, RateLimiterDep, per_account
 from app.modules.payments import service
 from app.modules.payments.razorpay import RazorpayGateway
 from app.modules.payments.schemas import (
-    CancelSubscriptionOut,
     CheckoutIn,
     CheckoutOut,
+    HandoffConfirmIn,
+    HandoffFailedIn,
+    HandoffIn,
+    HandoffView,
+    OrderStatusOut,
+    PaymentRecordOut,
     SubscriptionOut,
     SwapPackOut,
-    VerifyPaymentIn,
-    VerifyPaymentOut,
 )
 
 
@@ -36,59 +48,59 @@ def get_payment_gateway(request: Request) -> RazorpayGateway:
 
 PaymentGatewayDep = Annotated[RazorpayGateway, Depends(get_payment_gateway)]
 
-log = get_logger(__name__)
-
-# Each checkout creates an order at Razorpay, and each confirmation asks Razorpay
-# about a payment: generous for a student retrying, a wall for a script.
-CHECKOUT_LIMIT = Limit("payment_checkout", max_hits=20, window_seconds=3600)
-VERIFY_LIMIT = Limit("payment_verify", max_hits=40, window_seconds=3600)
+# Each checkout creates an order at Razorpay: generous for a student retrying,
+# a wall for a script.
+CHECKOUT_LIMIT = per_account(Limit("payment_checkout", 20, 3600))
+# The app asks every few seconds while the student pays (30 minutes at most).
+STATUS_LIMIT = per_account(Limit("payment_status", 1200, 3600), fail_open=True)
+READ_LIMIT = per_account(Limit("payment_read", 120, 60), fail_open=True)
+RECEIPT_LIMIT = per_account(Limit("payment_receipt", 5, 86_400))
 # Razorpay's events are a few kilobytes; nothing larger is read before the
 # signature is checked.
 MAX_WEBHOOK_BYTES = 64 * 1024
 
-# Why a payment came back unpaid, as one of a few codes the Plan page words
-# itself. The redirect is a URL anyone can type or send, so it never carries
-# text: a link that put "Your account is locked, call …" on our own page would
-# be believed (SEC-029). Unknown codes read as the generic one.
-FailureCode = Literal["cancelled", "declined", "unconfirmed", "unrecognised", "failed"]
+
+def per_network(limit: Limit) -> Any:
+    """``limit`` per client network, for the payment page (it has no account)."""
+
+    async def check(ip_hash: IpHashDep, limiter: RateLimiterDep) -> None:
+        await limiter.hit(limit, ip_hash or "unknown")
+
+    return Depends(check)
 
 
-def failure_code(form: dict[str, str]) -> FailureCode:
-    """Razorpay's refusal, from its machine-readable fields, never its prose."""
-    reason = form.get("error[reason]", "").lower()
-    source = form.get("error[source]", "").lower()
-    if "cancel" in reason:
-        return "cancelled"
-    if source == "bank" or "declin" in reason or "insufficient" in reason:
-        return "declined"
-    return "failed"
+async def require_payment_page(request: Request) -> None:
+    """The payment page's calls come from the payment page's origin, and only
+    from there: the browser sends Origin with every POST, and no other page
+    can make it say ours."""
+    settings: Settings = request.app.state.settings
+    origin = request.headers.get("origin")
+    if (
+        settings.app_env.value == "local"
+        and origin
+        and urlsplit(origin).hostname in ("localhost", "127.0.0.1")
+    ):
+        return  # local development: Vite may be on any port
+    if origin != settings.payment_page_origin:
+        raise forbidden("origin_not_allowed", "This request must come from the payment page.")
 
 
-router = APIRouter(
-    prefix="/payments",
-    tags=["payments"],
-    responses=PROBLEM_RESPONSES,
-)
+router = APIRouter(prefix="/payments", tags=["payments"], responses=PROBLEM_RESPONSES)
 
 
 @router.post(
     "/checkout",
     response_model=CheckoutOut,
-    summary="Create a Razorpay order or subscription for Checkout (PY1)",
-    dependencies=[Depends(require_trusted_origin)],
+    summary="Create an order and its one-time link to the payment page",
+    dependencies=[Depends(require_trusted_origin), CHECKOUT_LIMIT],
 )
 async def create_checkout(
     body: CheckoutIn,
     current: CurrentUserDep,
     db: SessionDep,
     gateway: PaymentGatewayDep,
-    limiter: RateLimiterDep,
     settings: Settings = Depends(get_settings),
 ) -> CheckoutOut:
-    await limiter.hit(CHECKOUT_LIMIT, str(current.id))
-    # No short cut for a well-known id: an order the service never recorded
-    # cannot be verified afterwards, and the price would come from here instead
-    # of from the plan row the entitlement is granted against.
     return await service.create_checkout(
         db=db,
         user_id=current.id,
@@ -99,111 +111,36 @@ async def create_checkout(
     )
 
 
-@router.post(
-    "/verify",
-    response_model=VerifyPaymentOut,
-    summary="Verify Checkout signature and grant entitlement (PY2)",
-    dependencies=[Depends(require_trusted_origin)],
+@router.get(
+    "/orders/{order_id}",
+    response_model=OrderStatusOut,
+    summary="Where one of the student's orders stands",
+    dependencies=[STATUS_LIMIT],
 )
-async def verify_payment(
-    body: VerifyPaymentIn,
-    current: CurrentUserDep,
-    db: SessionDep,
-    gateway: PaymentGatewayDep,
-    limiter: RateLimiterDep,
-    settings: Settings = Depends(get_settings),
-) -> VerifyPaymentOut:
-    await limiter.hit(VERIFY_LIMIT, str(current.id))
-    return await service.verify_payment(
-        db=db,
-        user_id=current.id,
-        body=body,
-        settings=settings,
-        gateway=gateway,
-    )
+async def order_status(
+    order_id: uuid.UUID, current: CurrentUserDep, db: SessionDep
+) -> OrderStatusOut:
+    return await service.order_status(db, current.id, order_id)
+
+
+@router.get(
+    "/history",
+    response_model=list[PaymentRecordOut],
+    summary="The student's payments, newest first",
+    dependencies=[READ_LIMIT],
+)
+async def history(current: CurrentUserDep, db: SessionDep) -> list[PaymentRecordOut]:
+    return await service.history(db, current.id)
 
 
 @router.post(
-    "/callback",
-    summary="Where Razorpay Checkout sends the student back after paying (PY2)",
-    response_class=RedirectResponse,
-    status_code=303,
-    include_in_schema=False,
+    "/orders/{order_id}/receipt",
+    status_code=204,
+    summary="Email a paid order's receipt again",
+    dependencies=[Depends(require_trusted_origin), RECEIPT_LIMIT],
 )
-async def checkout_callback(
-    request: Request,
-    db: SessionDep,
-    gateway: PaymentGatewayDep,
-    settings: Settings = Depends(get_settings),
-) -> RedirectResponse:
-    """Checkout's redirect mode, used inside the Android app.
-
-    In a WebView Checkout can't keep the student on the page while the bank
-    does its part, so it walks them to the bank and back, then posts the signed
-    result here as a form. The verdict comes from the same checks as /verify,
-    and the student lands on their plan page either way, being told what
-    happened. There is no Origin check: the post comes from Razorpay, and only
-    a valid Razorpay signature can make it grant anything.
-    """
-    form = {key: values[0] for key, values in parse_qs((await request.body()).decode()).items()}
-
-    def failed(code: FailureCode) -> RedirectResponse:
-        return RedirectResponse(f"/plan?{urlencode({'payment': 'failed', 'reason': code})}", 303)
-
-    payment_id = form.get("razorpay_payment_id")
-    order_id = form.get("razorpay_order_id")
-    signature = form.get("razorpay_signature")
-    if not (payment_id and order_id and signature):
-        # A refused or abandoned payment: Razorpay says why in error[...].
-        return failed(failure_code(form))
-
-    order = await service.order_for_callback(db, order_id)
-    if order is None:
-        log.warning("payment_callback_unknown_order")
-        return failed("unrecognised")
-    try:
-        await service.confirm_payment(db, order, payment_id, signature, settings, gateway)
-    except AppError as exc:
-        log.warning("payment_callback_refused", error_code=exc.code)
-        # Razorpay away is not a refusal: the webhook, or the reconciler after
-        # it, delivers a payment that was really taken.
-        return failed("unconfirmed" if exc.status >= 500 else "failed")
-    # A pack says "swaps added", a plan "your plan is active": the page needs to know which.
-    query = {"payment": "success"} | ({"bought": "swaps"} if order.pack_id else {})
-    return RedirectResponse(f"/plan?{urlencode(query)}", status_code=303)
-
-
-@router.post(
-    "/webhook",
-    summary="Inbound Razorpay webhook events (PY3)",
-)
-async def razorpay_webhook(
-    request: Request,
-    db: SessionDep,
-    x_razorpay_signature: str | None = Header(default=None),
-    x_razorpay_event_id: str | None = Header(default=None),
-    settings: Settings = Depends(get_settings),
-) -> dict[str, str]:
-    declared = request.headers.get("content-length", "")
-    if declared.isdigit() and int(declared) > MAX_WEBHOOK_BYTES:
-        raise AppError(413, "payload_too_large", "That event is too large.")
-    raw_body = await request.body()
-    if len(raw_body) > MAX_WEBHOOK_BYTES:
-        raise AppError(413, "payload_too_large", "That event is too large.")
-    payload: dict[str, Any]
-    try:
-        decoded = json.loads(raw_body.decode())
-    except Exception:
-        decoded = None
-    payload = decoded if isinstance(decoded, dict) else {}
-    return await service.handle_webhook(
-        db=db,
-        raw_body=raw_body,
-        signature_header=x_razorpay_signature,
-        event_id_header=x_razorpay_event_id,
-        payload=payload,
-        settings=settings,
-    )
+async def receipt_again(order_id: uuid.UUID, current: CurrentUserDep, db: SessionDep) -> None:
+    await service.request_receipt(db, current.id, order_id)
 
 
 @router.get(
@@ -218,24 +155,95 @@ async def list_swap_packs(db: SessionDep) -> list[SwapPackOut]:
 @router.get(
     "/subscription",
     response_model=SubscriptionOut,
-    summary="Check active subscription status (PY4)",
-    dependencies=[Depends(require_trusted_origin)],
+    summary="The paid plan the student holds now, if any",
+    dependencies=[READ_LIMIT],
 )
-async def get_subscription(
-    current: CurrentUserDep,
-    db: SessionDep,
-) -> SubscriptionOut:
+async def get_subscription(current: CurrentUserDep, db: SessionDep) -> SubscriptionOut:
     return await service.get_subscription(db=db, user_id=current.id)
 
 
+# --- the payment page -----------------------------------------------------------------------------
+
+
 @router.post(
-    "/subscription/cancel",
-    response_model=CancelSubscriptionOut,
-    summary="Cancel subscription at period end (PY6)",
-    dependencies=[Depends(require_trusted_origin)],
+    "/handoff/view",
+    response_model=HandoffView,
+    summary="What the payment page shows for its link",
+    dependencies=[
+        Depends(require_payment_page),
+        per_network(Limit("payment_page_view", 60, 600)),
+    ],
 )
-async def cancel_subscription(
-    current: CurrentUserDep,
+async def handoff_view(
+    body: HandoffIn, db: SessionDep, settings: Settings = Depends(get_settings)
+) -> HandoffView:
+    return await service.handoff_view(db, settings, body.token)
+
+
+@router.post(
+    "/handoff/confirm",
+    response_model=HandoffView,
+    summary="The payment page's report of a payment Razorpay took",
+    dependencies=[
+        Depends(require_payment_page),
+        per_network(Limit("payment_page_confirm", 30, 600)),
+    ],
+)
+async def handoff_confirm(
+    body: HandoffConfirmIn,
     db: SessionDep,
-) -> CancelSubscriptionOut:
-    return await service.cancel_subscription(db=db, user_id=current.id)
+    gateway: PaymentGatewayDep,
+    settings: Settings = Depends(get_settings),
+) -> HandoffView:
+    return await service.handoff_confirm(
+        db, settings, gateway, body.token, body.payment_id, body.signature
+    )
+
+
+@router.post(
+    "/handoff/failed",
+    status_code=204,
+    summary="The payment page's word that an attempt failed (for the app to say why)",
+    dependencies=[
+        Depends(require_payment_page),
+        per_network(Limit("payment_page_failed", 30, 600)),
+    ],
+)
+async def handoff_failed(
+    body: HandoffFailedIn, db: SessionDep, settings: Settings = Depends(get_settings)
+) -> None:
+    await service.handoff_failed(db, settings, body.token, body.code)
+
+
+# --- Razorpay -------------------------------------------------------------------------------------
+
+
+@router.post("/webhook", summary="Razorpay's events (signed)")
+async def razorpay_webhook(
+    request: Request,
+    db: SessionDep,
+    gateway: PaymentGatewayDep,
+    x_razorpay_signature: str | None = Header(default=None),
+    x_razorpay_event_id: str | None = Header(default=None),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, str]:
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > MAX_WEBHOOK_BYTES:
+        raise AppError(413, "payload_too_large", "That event is too large.")
+    raw_body = await request.body()
+    if len(raw_body) > MAX_WEBHOOK_BYTES:
+        raise AppError(413, "payload_too_large", "That event is too large.")
+    try:
+        decoded = json.loads(raw_body.decode())
+    except (UnicodeDecodeError, ValueError):
+        decoded = None
+    payload = decoded if isinstance(decoded, dict) else {}
+    return await service.handle_webhook(
+        db=db,
+        raw_body=raw_body,
+        signature_header=x_razorpay_signature,
+        event_id_header=x_razorpay_event_id,
+        payload=payload,
+        settings=settings,
+        gateway=gateway,
+    )

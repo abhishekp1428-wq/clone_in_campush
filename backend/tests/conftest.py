@@ -88,6 +88,8 @@ def deployed_overrides(env: str = "production") -> dict[str, Any]:
         "razorpay_key_id": "rzp_live_campusexampleid",
         "razorpay_key_secret": "Zm9yLXRlc3RpbmctZGVwbG95ZWQtY29uZmln",
         "razorpay_webhook_secret": "d2ViaG9vay1zZWNyZXQtZm9yLWRlcGxveWVk",
+        # Our payment page, on its own host (the app opens it in the browser).
+        "payment_page_url": "https://pay.example.com/",
         # A deployment reads cards with Amazon.
         "id_card_reader": "aws_rekognition",
     }

@@ -314,7 +314,13 @@ class PaymentProvider(StrEnum):
 
 
 class PaymentStatus(StrEnum):
-    """Payment order and subscription lifecycle states (Phase 19)."""
+    """Where a payment order stands.
+
+    ``created`` until paid; ``active`` once paid and delivered; ``refunded``
+    once the payment that paid it went back. The others are kept only because
+    orders from the first billing design (Phase 19, recurring subscriptions,
+    never launched) may carry them; nothing sets them now.
+    """
 
     CREATED = "created"
     AUTHENTICATED = "authenticated"
@@ -324,6 +330,30 @@ class PaymentStatus(StrEnum):
     CANCELLED = "cancelled"
     FAILED = "failed"
     REFUNDED = "refunded"
+
+
+class RefundReason(StrEnum):
+    """Why money went back (``payment_refunds``)."""
+
+    # The owner refunded it from the admin console.
+    OWNER = "owner"
+    # A second payment for an order already paid.
+    DUPLICATE = "duplicate"
+    # A plan paid for while another plan already ran (one plan at a time).
+    PLAN_CONFLICT = "plan_conflict"
+    # The account was deleted between ordering and paying.
+    ACCOUNT_DELETED = "account_deleted"
+    # Razorpay reported a different amount or currency than the order's.
+    AMOUNT_MISMATCH = "amount_mismatch"
+
+
+class RefundStatus(StrEnum):
+    # Recorded; Razorpay has not accepted it yet (retried by the reconciler).
+    PENDING = "pending"
+    # Razorpay accepted it and is sending the money back.
+    REQUESTED = "requested"
+    PROCESSED = "processed"
+    FAILED = "failed"
 
 
 class AdminRole(StrEnum):

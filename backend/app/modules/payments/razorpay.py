@@ -51,7 +51,15 @@ TIMEOUT_SECONDS = 15
 
 
 class RazorpayError(Exception):
-    """Razorpay could not be reached, or refused the request."""
+    """Razorpay could not be reached, or refused the request.
+
+    ``code`` is Razorpay's own error code when it refused (``BAD_REQUEST_ERROR``
+    and the like), empty when it couldn't be reached.
+    """
+
+    def __init__(self, message: str, code: str = "") -> None:
+        super().__init__(message)
+        self.code = code
 
 
 @dataclass(frozen=True)
@@ -70,6 +78,24 @@ class GatewayPayment:
     amount_paise: int
     currency: str
     status: str
+
+
+@dataclass(frozen=True)
+class GatewayRefund:
+    id: str
+    payment_id: str
+    amount_paise: int
+    # pending, processed or failed
+    status: str
+
+
+def _refund(item: dict[str, object]) -> GatewayRefund:
+    return GatewayRefund(
+        id=str(item["id"]),
+        payment_id=str(item["payment_id"]),
+        amount_paise=int(str(item["amount"])),
+        status=str(item.get("status") or "pending"),
+    )
 
 
 class RazorpayGateway:
@@ -199,6 +225,78 @@ class RazorpayGateway:
         except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError) as exc:
             log.error("razorpay_order_payments_error", error_type=type(exc).__name__)
             raise RazorpayError("Could not list the order's payments") from exc
+
+    async def refund(self, payment_id: str, *, amount_paise: int, receipt: str) -> GatewayRefund:
+        """Sends a payment's money back, in full, at normal speed.
+
+        ``receipt`` is our refund row's id: Razorpay shows it beside the refund,
+        which is how one is traced back to why it was made.
+        """
+
+        def _create() -> GatewayRefund:
+            response = requests.post(
+                f"{API_BASE}/payments/{payment_id}/refund",
+                json={"amount": amount_paise, "speed": "normal", "receipt": receipt[:40]},
+                auth=(self._key_id, self._key_secret),
+                timeout=TIMEOUT_SECONDS,
+            )
+            if response.status_code >= 400:
+                log.error(
+                    "razorpay_refund_failed",
+                    status=response.status_code,
+                    error=_described(response),
+                )
+                raise RazorpayError(
+                    f"Razorpay refused the refund ({response.status_code})",
+                    code=_error_code(response),
+                )
+            return _refund(response.json())
+
+        try:
+            return await asyncio.to_thread(_create)
+        except RazorpayError:
+            raise
+        except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
+            log.error("razorpay_refund_unreachable", error_type=type(exc).__name__)
+            raise RazorpayError("Razorpay could not be reached") from exc
+
+    async def payment_refunds(self, payment_id: str) -> list[GatewayRefund]:
+        """Every refund Razorpay holds against a payment: how a refund asked for
+        once, whose answer was lost, is found again instead of asked for twice."""
+
+        def _fetch() -> list[GatewayRefund]:
+            response = requests.get(
+                f"{API_BASE}/payments/{payment_id}/refunds",
+                auth=(self._key_id, self._key_secret),
+                timeout=TIMEOUT_SECONDS,
+            )
+            if response.status_code >= 400:
+                log.error(
+                    "razorpay_refund_list_failed",
+                    status=response.status_code,
+                    error=_described(response),
+                )
+                raise RazorpayError(
+                    f"Could not list the payment's refunds ({response.status_code})",
+                    code=_error_code(response),
+                )
+            return [_refund(item) for item in response.json().get("items", [])]
+
+        try:
+            return await asyncio.to_thread(_fetch)
+        except RazorpayError:
+            raise
+        except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError) as exc:
+            log.error("razorpay_refund_list_error", error_type=type(exc).__name__)
+            raise RazorpayError("Could not list the payment's refunds") from exc
+
+
+def _error_code(response: requests.Response) -> str:
+    """Razorpay's machine-readable error code, if it sent one."""
+    try:
+        return str(response.json().get("error", {}).get("code") or "")[:64]
+    except (ValueError, AttributeError):
+        return ""
 
 
 def _described(response: requests.Response) -> str:

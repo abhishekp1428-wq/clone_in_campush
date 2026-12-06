@@ -28,15 +28,19 @@ from app.modules.payments.emails import Receipt, receipt_email
 log = get_logger(__name__)
 
 TOPIC = "payment.confirmed"
+AGAIN_TOPIC = "payment.receipt_requested"
 
 
-async def send_receipt(db_database: Database, sender: EmailSender, order_id: uuid.UUID) -> bool:
-    """Sends the order's confirmation unless it was sent already. True if sent now."""
+async def send_receipt(
+    db_database: Database, sender: EmailSender, order_id: uuid.UUID, *, again: bool = False
+) -> bool:
+    """Sends the order's confirmation unless it was sent already (``again``: the
+    student asked for it once more). True if sent now."""
     async with db_database.session() as db:
         order = await db.get(PaymentOrder, order_id, with_for_update=True)
         if order is None or order.status is not PaymentStatus.ACTIVE:
             return False
-        if order.receipt_sent_at is not None:
+        if order.receipt_sent_at is not None and not again:
             return False
         user = await db.get(User, order.user_id)
         plan = await db.get(Plan, order.plan_id) if order.plan_id else None
@@ -85,4 +89,9 @@ def register(dispatcher: OutboxDispatcher, database: Database, sender: EmailSend
     async def payment_confirmed(message: OutboxMessage) -> None:
         await send_receipt(database, sender, uuid.UUID(str(message.payload["orderId"])))
 
+    async def receipt_requested(message: OutboxMessage) -> None:
+        await send_receipt(database, sender, uuid.UUID(str(message.payload["orderId"])), again=True)
+
     dispatcher.register(TOPIC, payment_confirmed)
+    # Settings → Payments → Email receipt (``service.request_receipt``).
+    dispatcher.register(AGAIN_TOPIC, receipt_requested)
