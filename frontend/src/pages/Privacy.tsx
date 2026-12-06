@@ -134,7 +134,8 @@ export default function Privacy() {
       </DocSection>
       <DocSection title="Payments and email">
         <p>
-          Payments go through Razorpay. We receive the payment's id, amount, plan and status, never
+          Payments go through Razorpay, on our payment page (pay.campuscrush.cc) in your browser.
+          We receive the payment's id, amount, plan and status, and why an attempt failed, never
           your card, UPI or bank details. Payment records are kept for as long as Indian accounting
           and tax law requires (up to 8 years), and without your name once your account is deleted.
         </p>

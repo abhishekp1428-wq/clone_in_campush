@@ -5,6 +5,7 @@ import { APK_CERTIFICATE_SHA256 } from "@/config/app";
 import { COLLEGE_EMAIL_DOMAIN, COLLEGE_NAME } from "@/config/campus";
 import { DUO_FAQ } from "@/config/duoFaq";
 import { PLANS } from "@/config/plans";
+import { canPurchaseHere } from "@/lib/platform";
 
 // An email address is one long word: at large text it breaks rather than running off the screen.
 const linkClass = "font-semibold text-primary-ink underline underline-offset-2 [overflow-wrap:anywhere]";
@@ -125,9 +126,25 @@ export default function Help() {
             is Campus. Messages are unlimited on both paid plans; Free gets one a week. How
             many goes you get at the rooms and games refills every week on Free and Crush,
             and have no limit on Crush+.
-            Profile → Likes &amp; plan shows what you have left and is where you buy a plan.
-            Payment goes through Razorpay, nothing renews by itself, and your new swaps appear
-            once the payment is confirmed.
+            {/* The iOS app sells nothing and, by Apple's rules, doesn't say where else to pay. */}
+            {canPurchaseHere() ? (
+              <>
+                Profile → Likes &amp; plan shows what you have left and is where you buy a plan.
+                You pay on our secure payment page, which opens in your phone's browser, through
+                Razorpay. Nothing renews by itself, and your new swaps appear once the payment is
+                confirmed.
+              </>
+            ) : (
+              <>Profile → Likes &amp; plan shows what you have left.</>
+            )}
+          </p>
+        </Faq>
+        <Faq q="I paid but my plan didn't start">
+          <p>
+            Go back to the app: it usually updates within seconds. If your bank was slow, it
+            updates by itself once the payment is confirmed, so don't pay again. A payment that
+            never arrives is checked with Razorpay within about 20 minutes and either delivered or
+            refunded in full. Still stuck? Settings → Payments → Report a problem.
           </p>
         </Faq>
         <Faq q="I passed on someone by mistake.">

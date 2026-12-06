@@ -68,7 +68,9 @@ describe("capacitor.config.ts for a release", () => {
       encoding: "utf8",
     });
     const { extConfig } = (JSON.parse(out) as { app: { extConfig: Record<string, unknown> } }).app;
-    expect(extConfig.server).toMatchObject({ url: "https://campuscrush.cc", cleartext: false, allowNavigation: ["*.razorpay.com"] });
+    expect(extConfig.server).toMatchObject({ url: "https://campuscrush.cc", cleartext: false });
+    // Nothing but the app's own site opens inside it: the payment page must open in the browser.
+    expect(extConfig.server).not.toHaveProperty("allowNavigation");
     expect(extConfig.plugins).toMatchObject({ SystemBars: { style: "DARK", insetsHandling: "disable" } });
   }, 30_000);
 });

@@ -1,24 +1,20 @@
 import { Loader2, Zap } from "lucide-react";
 import { useEffect, useState } from "react";
 import { InlineError } from "@/components/ui/Feedback";
-import { useToast } from "@/components/ui/use-toast";
+import { rupees } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { paymentService, type SwapPack } from "@/services";
 import { describeError } from "@/services/api";
 
-/** Paise to "₹19". */
-function rupees(paise: number): string {
-  const whole = Math.floor(paise / 100);
-  const rest = paise % 100;
-  return rest === 0 ? `₹${whole}` : `₹${whole}.${String(rest).padStart(2, "0")}`;
-}
-
 interface SwapPacksProps {
-  /** Buys the pack through Razorpay; resolves true when the swaps arrived. */
-  onBuy: (packId: string) => Promise<boolean>;
+  /** Starts buying the pack (on our payment page, in the browser). */
+  onBuy: (packId: string) => void;
+  /** A payment is being set up or made: nothing else can be bought meanwhile. */
   busy: boolean;
-  /** The label for whatever stage the purchase is at, while `busy`. */
-  busyLabel: string;
+  /** The pack whose order is being set up, if any. */
+  startingId: string | null;
+  /** Swaps can't be bought in this app (the iOS app): the packs are only shown. */
+  forSale?: boolean;
 }
 
 /**
@@ -33,11 +29,9 @@ interface SwapPacksProps {
  * They are dearer per swap than any plan on purpose: an add-on is the
  * convenient option, never the cheap one, or nobody would subscribe at all.
  */
-export function SwapPacks({ onBuy, busy, busyLabel }: SwapPacksProps) {
-  const { toast } = useToast();
+export function SwapPacks({ onBuy, busy, startingId, forSale = true }: SwapPacksProps) {
   const [packs, setPacks] = useState<SwapPack[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const [wanted, setWanted] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -55,17 +49,6 @@ export function SwapPacks({ onBuy, busy, busyLabel }: SwapPacksProps) {
   }
   if (packs === null || packs.length === 0) return null;
 
-  const buy = async (pack: SwapPack) => {
-    setWanted(pack.id);
-    try {
-      if (await onBuy(pack.id)) {
-        toast({ title: `${pack.swaps} swaps added`, description: "They never expire." });
-      }
-    } finally {
-      setWanted(null);
-    }
-  };
-
   return (
     <section className="mt-9" aria-labelledby="add-on-swaps">
       <h2 id="add-on-swaps" className="font-title text-base">
@@ -78,13 +61,14 @@ export function SwapPacks({ onBuy, busy, busyLabel }: SwapPacksProps) {
 
       <ul className="mt-4 grid grid-cols-3 gap-2.5">
         {packs.map((pack) => {
-          const working = busy && wanted === pack.id;
+          const working = startingId === pack.id;
           return (
             <li key={pack.id}>
               <button
                 type="button"
-                onClick={() => void buy(pack)}
-                disabled={busy}
+                onClick={() => onBuy(pack.id)}
+                disabled={busy || !forSale}
+                aria-label={`Buy ${pack.swaps} swaps for ${rupees(pack.pricePaise)}`}
                 className={cn(
                   "flex min-h-22 w-full flex-col items-center justify-center gap-1 rounded-2xl bg-card px-2 py-3 ring-1 ring-border transition",
                   "disabled:opacity-60 tap hover:ring-primary/40",
@@ -96,7 +80,7 @@ export function SwapPacks({ onBuy, busy, busyLabel }: SwapPacksProps) {
                   <Zap className="h-5 w-5 text-primary-ink" aria-hidden />
                 )}
                 <span className="text-sm font-semibold">
-                  {working ? busyLabel : `${pack.swaps} swaps`}
+                  {working ? "Setting up…" : `${pack.swaps} swaps`}
                 </span>
                 {!working && (
                   <span className="text-xs text-muted-foreground">{rupees(pack.pricePaise)}</span>

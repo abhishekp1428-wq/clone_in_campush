@@ -109,6 +109,12 @@ export default defineConfig(({ mode }) => {
     preview: { proxy },
     build: {
       rolldownOptions: {
+        // The app, and our payment page (served on its own host, pay.<site>,
+        // which the app opens in the phone's browser: src/pay/main.ts).
+        input: {
+          main: fileURLToPath(new URL("./index.html", import.meta.url)),
+          pay: fileURLToPath(new URL("./pay.html", import.meta.url)),
+        },
         output: {
           // Long-lived vendor chunks stay cached across app releases.
           //

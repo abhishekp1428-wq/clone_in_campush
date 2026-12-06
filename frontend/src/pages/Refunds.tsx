@@ -28,6 +28,11 @@ export default function Refunds() {
           Every plan is a single payment, processed securely by Razorpay. {OPERATOR} never sees or
           keeps your card, UPI or bank details.
         </p>
+        <p>
+          You pay on our own payment page, pay.campuscrush.cc, which the app opens in your phone's
+          browser; Razorpay takes the payment there. The app shows the result as soon as Razorpay
+          confirms it. The page's link works for 30 minutes and only for what you chose.
+        </p>
       </DocSection>
 
       <DocSection title="Delivery">
@@ -55,26 +60,31 @@ export default function Refunds() {
           </Link>
           .
         </p>
-        <p>We will put it right when the mistake is ours:</p>
+        <p>When a payment can't give you what you paid for, it's refunded automatically:</p>
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
-            <span className="font-semibold text-foreground">Charged, but no plan.</span> If your
-            plan hasn't started 30 minutes after you were charged, we'll start it, or refund you
-            in full if we can't.
+            <span className="font-semibold text-foreground">Charged twice.</span> A second payment
+            for the same purchase is refunded in full.
           </li>
           <li>
-            <span className="font-semibold text-foreground">Charged twice.</span> We refund the
-            extra payment in full.
+            <span className="font-semibold text-foreground">Two plans at once.</span> A plan paid
+            for while another is already running is refunded in full, so no paid days are lost.
+          </li>
+          <li>
+            <span className="font-semibold text-foreground">Charged, but nothing arrived.</span>{" "}
+            We check every unconfirmed payment with Razorpay within about 20 minutes and deliver
+            it, or refund it in full if we can't.
           </li>
         </ul>
         <p>
-          Write to{" "}
+          For anything else, use Report a problem in Settings → Payments, or write to{" "}
           <a href={`mailto:${CONTACT_EMAIL}`} className={linkClass}>
             {CONTACT_EMAIL}
           </a>{" "}
-          within 7 days with the email you use on Campus Crush and the Payment ID from your
-          confirmation email. Approved refunds go back to the way you paid, through Razorpay; banks
-          usually show them within 5 to 7 working days.
+          within 7 days with the email you use on Campus Crush and the Payment ID (it's in Settings
+          → Payments and in your confirmation email). Refunds go back to the way you paid, through
+          Razorpay; banks usually show them within 5 to 7 working days. Settings → Payments shows
+          where a refund has got to.
         </p>
       </DocSection>
 

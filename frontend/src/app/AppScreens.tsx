@@ -26,6 +26,7 @@ import NotFound from "@/pages/NotFound";
 import Notifications from "@/pages/Notifications";
 import Onboarding from "@/pages/Onboarding";
 import PlanPage from "@/pages/Plan";
+import Payments from "@/pages/Payments";
 import Preferences from "@/pages/Preferences";
 import Privacy from "@/pages/Privacy";
 import Refunds from "@/pages/Refunds";
@@ -89,6 +90,7 @@ function AppRoutes() {
                 <Route path={ROUTES.settings} element={<Settings />} />
                 <Route path={ROUTES.preferences} element={<Preferences />} />
                 <Route path={ROUTES.plan} element={<PlanPage />} />
+                <Route path={ROUTES.payments} element={<Payments />} />
                 <Route path={ROUTES.invite} element={<Invite />} />
                 <Route
                   path={ROUTES.notifications}

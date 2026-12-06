@@ -3,6 +3,7 @@ import { CloudOff, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
+import { canPurchaseHere } from "@/lib/platform";
 import { Celebration } from "@/components/onboarding/Celebration";
 import { EditSectionsSheet } from "@/components/onboarding/EditSectionsSheet";
 import {
@@ -342,7 +343,7 @@ export default function Onboarding() {
     finishPlanStep();
     // A paid plan they can buy goes straight to paying for it; anything else
     // starts them on Free in Discover.
-    const buying = plan.id !== "free" && plan.purchasable !== false;
+    const buying = plan.id !== "free" && plan.purchasable !== false && canPurchaseHere();
     navigate(buying ? `${ROUTES.plan}?plan=${plan.id}` : ROUTES.campus, { replace: true });
   };
 

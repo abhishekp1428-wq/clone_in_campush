@@ -42,6 +42,7 @@ const app = vi.hoisted(() => ({
   likeQuota: null as LikeQuota | null,
 }));
 vi.mock("@/state/useApp", () => ({
+  useSignedInUser: () => ({ id: "user-1" }),
   useApp: () => ({
     likeProfile: app.likeProfile,
     refreshQuota: app.refreshQuota,

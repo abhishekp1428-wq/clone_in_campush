@@ -5,6 +5,7 @@ import { Rise } from "@/components/motion/Rise";
 import { InviteCodeField } from "@/components/onboarding/InviteCodeField";
 import { PlanCard } from "@/components/plan/PlanCard";
 import { PLANS } from "@/config/plans";
+import { canPurchaseHere } from "@/lib/platform";
 import type { Plan, PlanId } from "@/types";
 
 // "Choose how you want to explore." — free is always a clear, easy path.
@@ -14,6 +15,8 @@ import type { Plan, PlanId } from "@/types";
 export function PlanScreen({ onChoose }: { onChoose: (plan: Plan) => void }) {
   const [selectedId, setSelectedId] = useState<PlanId | null>(null);
   const plan = PLANS.find((p) => p.id === selectedId);
+  // The iOS app sells nothing (Apple's rule): a paid plan starts on Free there.
+  const buyable = (p: Plan) => p.id !== "free" && p.purchasable !== false && canPurchaseHere();
 
   return (
     <div className="flex min-h-app flex-col px-6 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))]">
@@ -61,11 +64,17 @@ export function PlanScreen({ onChoose }: { onChoose: (plan: Plan) => void }) {
                           You'll start on Free. Crush is available now.
                         </span>
                       </span>
+                    ) : !canPurchaseHere() ? (
+                      <span>
+                        <span className="font-semibold">Plans can't be bought in this app.</span>{" "}
+                        <span className="text-muted-foreground">You'll start on Free.</span>
+                      </span>
                     ) : (
                       <span>
-                        <span className="font-semibold">You'll pay on the next screen.</span>{" "}
+                        <span className="font-semibold">Next, you'll pay in your browser.</span>{" "}
                         <span className="text-muted-foreground">
-                          Secured by Razorpay. Free stays yours if you change your mind.
+                          On our secure payment page, through Razorpay. Free stays yours if you
+                          change your mind.
                         </span>
                       </span>
                     )}
@@ -76,9 +85,7 @@ export function PlanScreen({ onChoose }: { onChoose: (plan: Plan) => void }) {
                   onClick={() => onChoose(plan)}
                   className="w-full rounded-full bg-primary py-4 text-sm font-semibold text-ink transition hover:bg-primary/90 tap"
                 >
-                  {plan.id === "free" || plan.purchasable === false
-                    ? "Start free"
-                    : `Continue to ${plan.name} · ${plan.price}`}
+                  {buyable(plan) ? `Continue to ${plan.name} · ${plan.price}` : "Start free"}
                 </button>
               </motion.div>
             ) : (

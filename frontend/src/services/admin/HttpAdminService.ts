@@ -15,6 +15,7 @@ import type {
   AuditEntry,
   CaseStatus,
   StudentRecord,
+  AdminPayment,
   ModerationAction,
   ModerationCase,
   ModerationCaseDetail,
@@ -145,6 +146,18 @@ export class HttpAdminService implements AdminService {
         targetType: params?.targetType,
         limit: params?.limit,
       })}`,
+    );
+  }
+
+  async payments(userId: string): Promise<AdminPayment[]> {
+    return api.get<AdminPayment[]>(`/v1/admin/users/${encodeURIComponent(userId)}/payments`);
+  }
+
+  async refund(orderId: string, reason: string): Promise<AdminPayment[]> {
+    const body: Schemas["AdminRefundIn"] = { reason };
+    return api.post<AdminPayment[]>(
+      `/v1/admin/payments/${encodeURIComponent(orderId)}/refund`,
+      body,
     );
   }
 
