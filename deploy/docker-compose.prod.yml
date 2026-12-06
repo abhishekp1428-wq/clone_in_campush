@@ -147,6 +147,9 @@ services:
       # entry, which the client controls, so per-IP rate limits could be
       # dodged by sending a header. See backend/Dockerfile.
       FORWARDED_ALLOW_IPS: 172.28.0.10
+      # Our payment page, on its own host so the app opens it in the phone's
+      # browser (Caddyfile: pay.{$SITE_DOMAIN}; it needs a DNS record).
+      PAYMENT_PAGE_URL: https://pay.${SITE_DOMAIN:?set SITE_DOMAIN in deploy/.env}/
     depends_on:
       postgres:
         condition: service_healthy
@@ -181,6 +184,11 @@ services:
     build:
       context: ../frontend
       target: publish
+      args:
+        # The iOS app's App Store or TestFlight link, for the website's
+        # download button (empty: the button says "Coming soon"). Only an
+        # apps.apple.com or testflight.apple.com link is accepted.
+        VITE_IOS_DISTRIBUTION_URL: ${IOS_DISTRIBUTION_URL:-}
     # Copied over, not replaced. Asset filenames carry their content hash, so
     # an old one left behind is harmless — and it means a browser still holding
     # the previous index.html can finish loading instead of breaking mid-deploy.

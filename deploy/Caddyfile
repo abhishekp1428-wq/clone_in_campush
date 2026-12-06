@@ -164,9 +164,8 @@ Policy: https://campuscrush.cc/terms
 		}
 
 		# **Report-Only on purpose.** This policy names every outside service the
-		# app uses, and getting one wrong blocks it. Razorpay Checkout can't be
-		# exercised from a browser on a laptop: it needs live keys. Report-Only
-		# never blocks anything and logs
+		# app uses, and getting one wrong blocks it. Report-Only never blocks
+		# anything and logs
 		# each violation to the browser console, so the policy can be proved
 		# against a real sign-up and a real payment first. Turn it on by renaming
 		# this one header to Content-Security-Policy, and nothing else.
@@ -187,7 +186,7 @@ Policy: https://campuscrush.cc/terms
 		# the Reporting API's report-to. A week of real use with none, or only
 		# ones understood, is the evidence to enforce (DEPLOY_ORACLE.md).
 		header Reporting-Endpoints "csp=\"https://{$SITE_DOMAIN}/v1/csp-reports\""
-		header Content-Security-Policy-Report-Only "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'wasm-unsafe-eval' https://checkout.razorpay.com https://accounts.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.amazonaws.com; media-src 'self' blob: https://*.amazonaws.com; font-src 'self'; worker-src 'self' blob:; connect-src 'self' https://*.amazonaws.com https://*.razorpay.com; frame-src https://checkout.razorpay.com https://api.razorpay.com https://accounts.google.com; report-uri /v1/csp-reports; report-to csp"
+		header Content-Security-Policy-Report-Only "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.amazonaws.com; media-src 'self' blob: https://*.amazonaws.com; font-src 'self'; worker-src 'self' blob:; connect-src 'self' https://*.amazonaws.com; frame-src https://accounts.google.com; report-uri /v1/csp-reports; report-to csp"
 
 		# Vite fingerprints these filenames, so they are safe to keep forever.
 		@immutable path /assets/*
@@ -239,6 +238,92 @@ Policy: https://campuscrush.cc/terms
 			request>uri regexp `\?.*` "?[REDACTED]"
 			request>headers>Referer regexp `\?.*` "?[REDACTED]"
 			resp_headers>Location regexp `\?.*` "?[REDACTED]"
+			request>remote_ip ip_mask {
+				ipv4 24
+				ipv6 64
+			}
+			request>client_ip ip_mask {
+				ipv4 24
+				ipv6 64
+			}
+			request>headers>X-Forwarded-For delete
+		}
+	}
+}
+
+# Our payment page, pay.campuscrush.cc (needs its own DNS record, like www).
+#
+# Razorpay won't let its checkout run inside an app that isn't on the Play
+# Store, so the app opens this page in the phone's browser instead: the app
+# keeps its own host inside itself and opens every other host outside.
+#
+# The page proves itself with the one-time link's token (in the address's
+# fragment, never sent here), not a session: the app's cookie is host-only
+# and never reaches this host. It serves the page, its assets and fonts, and
+# passes on the page's own three API calls. Nothing else of the app or the API
+# answers here.
+pay.{$SITE_DOMAIN} {
+	encode zstd gzip
+	request_header -X-Forwarded-For
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		# The token lives in this page's address: no address goes anywhere.
+		Referrer-Policy no-referrer
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), browsing-topics=(), payment=(self \"https://api.razorpay.com\")"
+		# Razorpay may open a bank's page in a popup and talk back to it.
+		Cross-Origin-Opener-Policy same-origin-allow-popups
+		-Server
+	}
+	# Report-Only, like the app's own policy, until a real payment proves it
+	# (DEPLOY_ORACLE.md). It names only Razorpay's checkout.
+	header Reporting-Endpoints "csp=\"https://pay.{$SITE_DOMAIN}/v1/csp-reports\""
+	header Content-Security-Policy-Report-Only "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self' https://api.razorpay.com; script-src 'self' https://checkout.razorpay.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.razorpay.com; font-src 'self'; connect-src 'self' https://*.razorpay.com; frame-src https://*.razorpay.com; report-uri /v1/csp-reports; report-to csp"
+
+	handle /v1/payments/handoff/* {
+		request_body {
+			max_size 16KB
+		}
+		reverse_proxy api:8000
+	}
+	handle /v1/csp-reports {
+		request_body {
+			max_size 64KB
+		}
+		reverse_proxy api:8000
+	}
+	handle /assets/* {
+		root * /srv/web
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+	handle /fonts/* {
+		root * /srv/web
+		header Cache-Control "public, max-age=86400"
+		file_server
+	}
+	handle /favicon.ico {
+		root * /srv/web
+		file_server
+	}
+	handle / {
+		root * /srv/web
+		rewrite * /pay.html
+		header Cache-Control "no-cache"
+		file_server
+	}
+	handle {
+		respond 404
+	}
+
+	log {
+		output stdout
+		format filter {
+			wrap json
+			request>uri regexp `\?.*` "?[REDACTED]"
+			request>headers>Referer delete
 			request>remote_ip ip_mask {
 				ipv4 24
 				ipv6 64
