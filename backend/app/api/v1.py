@@ -12,6 +12,7 @@ from app.modules.activities.router import router as activities_router
 from app.modules.admin.router import router as admin_router
 from app.modules.auth.router import router as auth_router
 from app.modules.campus.router import router as campus_router
+from app.modules.campus_games.router import router as campus_games_router
 from app.modules.chat.requests_router import router as chat_requests_router
 from app.modules.chat.router import router as chat_router
 from app.modules.colleges.router import router as colleges_router
@@ -20,6 +21,7 @@ from app.modules.duos.router import router as duos_router
 from app.modules.engagement.router import router as engagement_router
 from app.modules.idcheck.router import router as idcheck_router
 from app.modules.likes.router import router as likes_router
+from app.modules.listen.router import router as listen_router
 from app.modules.media.router import router as media_router
 from app.modules.meta.csp import router as csp_router
 from app.modules.meta.router import router as meta_router
@@ -54,6 +56,8 @@ def build_v1_router() -> APIRouter:
     router.include_router(activities_router)
     router.include_router(rooms_router)
     router.include_router(campus_router)
+    router.include_router(campus_games_router)
+    router.include_router(listen_router)
     router.include_router(notifications_router)
     router.include_router(engagement_router)
     router.include_router(payments_router)

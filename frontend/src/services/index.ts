@@ -7,6 +7,8 @@ import type { AuthService } from "./auth/AuthService";
 import { HttpAuthService } from "./auth/HttpAuthService";
 import type { CampusService } from "./campus/CampusService";
 import { HttpCampusService } from "./campus/HttpCampusService";
+import type { CampusGamesService } from "./games/CampusGamesService";
+import { HttpCampusGamesService } from "./games/HttpCampusGamesService";
 import type { ChatRequestService, ChatService } from "./chat/ChatService";
 import { HttpChatRequestService } from "./chat/HttpChatRequestService";
 import { HttpChatService } from "./chat/HttpChatService";
@@ -20,6 +22,8 @@ import { HttpDuoService } from "./duos/HttpDuoService";
 import { SocketDuoSync } from "./duo/SocketDuoSync";
 import { HttpLikesService } from "./likes/HttpLikesService";
 import type { LikesService } from "./likes/LikesService";
+import { HttpListenService } from "./listen/HttpListenService";
+import type { ListenService } from "./listen/ListenService";
 import { HttpIdCheckService } from "./idcheck/HttpIdCheckService";
 import type { IdCheckService } from "./idcheck/IdCheckService";
 import { HttpLivenessService } from "./liveness/HttpLivenessService";
@@ -88,6 +92,44 @@ export const mediaService: MediaService = new HttpMediaService();
 
 /** The Campus feed (day-long photo posts) and the quick games played from it (server). */
 export const campusService: CampusService = new HttpCampusService();
+
+/** Campus Games multiplayer lobby, rooms, invitations, stats, and leaderboards (server). */
+export const campusGamesService: CampusGamesService = new HttpCampusGamesService();
+
+/** Music solo search/playback + synchronized Listen Together rooms (server + Epidemic Sound). */
+export const listenService: ListenService = new HttpListenService();
+
+export type {
+  ListenCommandInput,
+  ListenParticipant,
+  ListenPlayback,
+  ListenRoom,
+  ListenSearchResult,
+  ListenService,
+  ListenTrack,
+  ListenTrackStream,
+} from "./listen/ListenService";
+
+export type {
+  CampusGamesService,
+  CampusGameType,
+  ChessState,
+  FriendOnlineDto,
+  GameInviteDto,
+  GamePlayerDto,
+  GameRoomDto,
+  GamesLobbyDto,
+  GameStatsDto,
+  LeaderboardEntryDto,
+  LudoPlayerState,
+  LudoState,
+  OpenRoomSummaryDto,
+  PlayerGameProfileDto,
+  QuizState,
+  RecentMatchDto,
+  RoomVisibility,
+  WordBattleState,
+} from "./games/CampusGamesService";
 
 export type {
   CampusFeedPage,

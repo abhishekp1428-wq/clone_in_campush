@@ -57,6 +57,7 @@ for _name in list(os.environ):
         "AUTH_SECRET",
         "FIELD_ENCRYPTION_KEYS",
         "GOOGLE_CLIENT_ID",
+        "EPIDEMIC_SOUND_API_KEY",
         "EMAIL_TRANSPORT",
         "EMAIL_OUTBOX_DIR",
     } or _name.upper().startswith("MEDIA_"):

@@ -94,6 +94,26 @@ async def test_the_latest_save_wins(auth: AuthHarness) -> None:
     assert (state["stepIndex"], state["data"]["name"]) == (4, "Second")
 
 
+async def test_unreadable_draft_recovers_without_crashing_or_deleting(auth: AuthHarness) -> None:
+    await verified_student(auth)
+    await auth.client.put(ONBOARDING, json=draft(step=4, name="Aarushi"))
+    await auth.db.execute(
+        text("UPDATE private.onboarding_drafts SET data_encrypted = :blob"),
+        {"blob": b"k0:unreadable-rotated-ciphertext"},
+    )
+    await auth.db.commit()
+
+    response = await auth.client.get(ONBOARDING)
+    assert response.status_code == 200
+    state = response.json()
+    assert state["phase"] == "intro"
+    assert state["stepIndex"] == 0
+    assert state["completed"] is False
+    assert state["updatedAt"] is None
+    # The unreadable row stays intact in storage until the student saves new progress.
+    assert await auth.db.scalar(text("SELECT count(*) FROM private.onboarding_drafts")) == 1
+
+
 @pytest.mark.parametrize(
     "body",
     [

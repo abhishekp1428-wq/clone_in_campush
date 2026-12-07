@@ -55,8 +55,10 @@ async def test_schema_round_trip(migrated_database: str, db_engine: AsyncEngine)
     # the ask to talk to somebody a Campus game was played with, and
     # music_tracks, the catalogue a post can be set to, and campus_post_views,
     # who watched a story; and set_me_up_picks, the one person picked for a
-    # student each period; and payment_refunds, each refund and where it stands.
-    assert public_tables == 61
+    # student each period; and payment_refunds, each refund and where it stands;
+    # and Campus Games: campus_game_rooms, campus_game_players,
+    # campus_game_invites, campus_game_stats.
+    assert public_tables == 65
     assert private_tables == 2
 
 

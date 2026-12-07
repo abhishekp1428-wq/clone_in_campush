@@ -253,6 +253,10 @@ class Settings(BaseSettings):
     # cosine similarity; 0.363 is the model's own line for "same person").
     face_match_min_similarity: float = Field(default=0.363, ge=0.2, le=0.9)
 
+    # --- music (Epidemic Sound local prototype) -------------------------------------------
+    # Server-only API key; never exposed to browser responses, logs, or frontend bundles.
+    epidemic_sound_api_key: SecretStr | None = None
+
     @field_validator("payment_testers", mode="before")
     @classmethod
     def _parse_testers(cls, value: object) -> object:
@@ -578,6 +582,7 @@ class Settings(BaseSettings):
             "id_card_reader": self.effective_id_card_reader,
             "media_worker": self.media_worker,
             "outbox_worker": self.outbox_worker,
+            "epidemic_sound_configured": self.epidemic_sound_api_key is not None,
         }
 
     # --- derived values -----------------------------------------------------------------

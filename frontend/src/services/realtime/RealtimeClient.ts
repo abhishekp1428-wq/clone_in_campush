@@ -112,7 +112,58 @@ export type ServerEvent =
   | { type: "campus:invite:declined" | "campus:invite:cancelled"; inviteId: string; at: string }
   // …and a game starting or changing (re-read it).
   | { type: "campus:game:started"; gameId: string; inviteId: string; at: string }
-  | { type: "campus:game:updated"; gameId: string; at: string };
+  | { type: "campus:game:updated"; gameId: string; at: string }
+  // Campus Games (Ludo, Chess, Quiz Battle, Word Battle)
+  | { type: "campus_game:state"; roomId: string; version: number; at: string }
+  | { type: "campus_game:room"; room: components["schemas"]["GameRoomOut"]; at: string }
+  | { type: "campus_game:invite"; invite: components["schemas"]["CampusGameInviteOut"]; at: string }
+  | { type: "campus_game:invite:accepted"; inviteId: string; roomId: string; at: string }
+  | { type: "campus_game:invite:declined"; inviteId: string; roomId: string; at: string }
+  // Listen Together (Music)
+  | { type: "listen:room:updated"; roomId: string; version: number; room: ListenRoomDto; at: string };
+
+export interface ListenTrackDto {
+  id: string;
+  title: string;
+  artist: string;
+  artworkUrl: string | null;
+  durationMs: number;
+  bpm: number | null;
+  isPreviewOnly: boolean;
+  genres: string[];
+}
+
+export interface ListenParticipantDto {
+  userId: string;
+  displayName: string;
+  avatarUrl: string | null;
+  role: "host" | "listener";
+  isController: boolean;
+  connected: boolean;
+  joinedAt: string;
+}
+
+export interface ListenPlaybackDto {
+  playing: boolean;
+  positionMs: number;
+  effectiveAt: string;
+  serverTime: string;
+  version: number;
+  updatedByUserId: string | null;
+}
+
+export interface ListenRoomDto {
+  roomId: string;
+  roomCode: string;
+  hostUserId: string;
+  controllerUserId: string;
+  track: ListenTrackDto | null;
+  playback: ListenPlaybackDto;
+  participants: ListenParticipantDto[];
+  localPrototypeOnly: boolean;
+  licensingNote: string;
+  updatedAt: string;
+}
 
 /** The reactions a screening offers; the server takes no others. */
 export type MovieEmoji = "😂" | "❤️" | "😮";
@@ -131,7 +182,13 @@ type Command =
   // Swim Team (After dark, live): ready, a steer (or the once-a-second keepalive), leaving.
   | { type: "game:ready"; duoId: DuoId; runId: string }
   | { type: "game:input"; duoId: DuoId; runId: string; tick: number; steer: 0 | 1 }
-  | { type: "game:leave"; duoId: DuoId; runId: string };
+  | { type: "game:leave"; duoId: DuoId; runId: string }
+  // Campus Games
+  | { type: "campus_game:action"; roomId: string; action: string; payload: Record<string, unknown> }
+  | { type: "campus_game:sync"; roomId: string }
+  // Listen Together
+  | { type: "listen:enter"; roomId: string }
+  | { type: "listen:leave"; roomId: string };
 
 export const PING_MS = 25_000;
 /** "Typing" is said at most this often per Duo (the server drops anything more). */
@@ -198,6 +255,12 @@ const SERVER_EVENTS: ReadonlySet<string> = new Set([
   "campus:invite:cancelled",
   "campus:game:started",
   "campus:game:updated",
+  "campus_game:state",
+  "campus_game:room",
+  "campus_game:invite",
+  "campus_game:invite:accepted",
+  "campus_game:invite:declined",
+  "listen:room:updated",
 ]);
 
 function isServerEvent(value: unknown): value is ServerEvent {
@@ -232,6 +295,7 @@ export class RealtimeClient {
   // What the app asked for, said again after every reconnect.
   private readonly duos = new Set<DuoId>();
   private room: { duoId: DuoId; room: DuoRoomId; activity?: ActivityKind } | null = null;
+  private listenRoomId: string | null = null;
   private visible = true;
   private readonly typedAt = new Map<DuoId, number>();
 
@@ -268,6 +332,7 @@ export class RealtimeClient {
     this.wanted = false;
     this.duos.clear();
     this.room = null;
+    this.listenRoomId = null;
     clearTimeout(this.reconnectTimer);
     this.teardown();
     this.setStatus("idle");
@@ -361,6 +426,28 @@ export class RealtimeClient {
     return this.send({ type: "game:leave", duoId, runId });
   }
 
+  /** Campus Games: send an authoritative action over the active socket. */
+  campusGameAction(roomId: string, action: string, payload: Record<string, unknown> = {}): boolean {
+    return this.send({ type: "campus_game:action", roomId, action, payload });
+  }
+
+  /** Campus Games: request current room snapshot over the active socket. */
+  campusGameSync(roomId: string): boolean {
+    return this.send({ type: "campus_game:sync", roomId });
+  }
+
+  /** Listen Together: join room presence and receive live playback state. */
+  enterListenRoom(roomId: string): void {
+    this.listenRoomId = roomId;
+    this.send({ type: "listen:enter", roomId });
+  }
+
+  /** Listen Together: leave room presence cleanly. */
+  leaveListenRoom(roomId: string): void {
+    if (this.listenRoomId === roomId) this.listenRoomId = null;
+    this.send({ type: "listen:leave", roomId });
+  }
+
   setVisible(visible: boolean): void {
     if (this.visible === visible) return;
     this.visible = visible;
@@ -409,6 +496,7 @@ export class RealtimeClient {
       if (!this.visible) this.send({ type: "visibility", visible: false });
       for (const duoId of this.duos) this.send({ type: "duo:join", duoId });
       if (this.room) this.send({ type: "room:enter", ...this.room });
+      if (this.listenRoomId) this.send({ type: "listen:enter", roomId: this.listenRoomId });
     }
     if (event.type === "error" && event.duoId && event.command === "duo:join") {
       this.duos.delete(event.duoId);

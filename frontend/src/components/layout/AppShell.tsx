@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from "framer-motion";
-import { Compass, Heart, Images, MessageCircle, User, type LucideIcon } from "lucide-react";
+import { Compass, Gamepad2, Heart, Images, MessageCircle, User, type LucideIcon } from "lucide-react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { useNarrowerThanText } from "@/hooks/useNarrowerThanText";
@@ -26,6 +26,7 @@ interface NavItemConfig {
 const NAV_ITEMS: readonly NavItemConfig[] = [
   { to: ROUTES.campus, label: "Campus", icon: Images },
   { to: ROUTES.discover, label: "Discover", icon: Compass },
+  { to: ROUTES.games, label: "Games", icon: Gamepad2, alsoActiveOn: ["/games/"] },
   { to: ROUTES.matches, label: "Matches", icon: Heart },
   { to: ROUTES.chats, label: "Chats", icon: MessageCircle },
   {
@@ -36,8 +37,8 @@ const NAV_ITEMS: readonly NavItemConfig[] = [
   },
 ];
 
-/** What the five tabs' words need, in rems as drawn: "Discover" and the rest, each with its padding. */
-const NAV_WORDS_REM = 17;
+/** What the six tabs' words need, in rems as drawn: "Discover" and the rest, each with its padding. */
+const NAV_WORDS_REM = 20.5;
 
 interface NavItemProps {
   item: NavItemConfig;
@@ -106,13 +107,14 @@ function NavItem({ item, active, badge, iconsOnly }: NavItemProps) {
  * the way like something pulled, and settles. Spring, so a quick second tap
  * redirects it mid-flight.
  */
-function TravellingPill({ index }: { index: number }) {
+function TravellingPill({ index, total }: { index: number; total: number }) {
   const reduce = useReducedMotion();
   if (index < 0) return null;
   return (
     <motion.span
       aria-hidden
-      className="pointer-events-none absolute inset-y-0 left-1 flex w-[calc((100%-0.5rem)/5)] justify-center pt-2"
+      className="pointer-events-none absolute inset-y-0 left-1 flex justify-center pt-2"
+      style={{ width: `calc((100% - 0.5rem) / ${total})` }}
       initial={false}
       animate={{ x: `${index * 100}%` }}
       transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 38 }}
@@ -167,7 +169,7 @@ export function AppShell() {
         <div
           ref={bar.ref}
           className="relative mx-auto flex max-w-md items-stretch rounded-[1.4rem] bg-popover px-1 pb-[env(safe-area-inset-bottom)] ring-1 ring-border card-shadow">
-          <TravellingPill index={NAV_ITEMS.findIndex(isActive)} />
+          <TravellingPill index={NAV_ITEMS.findIndex(isActive)} total={NAV_ITEMS.length} />
           {NAV_ITEMS.map((item) => (
             <NavItem
               key={item.to}
