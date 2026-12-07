@@ -11,6 +11,9 @@ import Campus from "@/pages/Campus";
 import CampusGame from "@/pages/CampusGame";
 import Chats from "@/pages/Chats";
 import Discover from "@/pages/Discover";
+import GameRoom from "@/pages/GameRoom";
+import Games from "@/pages/Games";
+import Music from "@/pages/Music";
 import DuoActivity from "@/pages/duo/DuoActivity";
 import DuoChat from "@/pages/duo/DuoChat";
 import DuoHome from "@/pages/duo/DuoHome";
@@ -82,6 +85,9 @@ function AppRoutes() {
               <Route element={<AppShell />}>
                 <Route index element={<Campus />} />
                 <Route path={ROUTES.discover} element={<Discover />} />
+                <Route path={ROUTES.games} element={<Games />} />
+                <Route path={ROUTES.music} element={<Music />} />
+                <Route path={ROUTES.musicJoin} element={<Music />} />
                 <Route path={ROUTES.matches} element={<Matches />} />
                 <Route path={ROUTES.campus} element={<Campus />} />
                 <Route path={ROUTES.chats} element={<Chats />} />
@@ -107,6 +113,7 @@ function AppRoutes() {
               </Route>
               {/* A Campus game is full screen, like a Duo activity. */}
               <Route path={ROUTES.campusGame} element={<CampusGame />} />
+              <Route path={ROUTES.gameRoom} element={<GameRoom />} />
             </Route>
           </Route>
         </Route>

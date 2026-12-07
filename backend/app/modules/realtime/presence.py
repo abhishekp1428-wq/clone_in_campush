@@ -124,3 +124,25 @@ class PresenceStore:
         if any(state.get("visible") for state in states):
             return Presence(state="online")
         return Presence(state="away")
+
+    async def online_states(self, user_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:
+        """Online/away/offline status for each user in ``user_ids`` (best effort)."""
+        result: dict[uuid.UUID, str] = dict.fromkeys(user_ids, "offline")
+        if not user_ids:
+            return result
+        try:
+            for uid in user_ids:
+                members = [
+                    m.decode() if isinstance(m, bytes) else str(m)
+                    for m in await self.redis.smembers(_set_key(uid))
+                ]
+                if not members:
+                    continue
+                values = await self.redis.mget([_key(uid, m) for m in members])
+                states = [json.loads(v) for v in values if v is not None]
+                if not states:
+                    continue
+                result[uid] = "online" if any(s.get("visible") for s in states) else "away"
+        except RedisError:
+            log.warning("presence_unavailable")
+        return result

@@ -89,6 +89,23 @@ function firstStepWithProblem(fields: Readonly<Record<string, string>>): number 
   return indexes.length ? Math.min(...indexes) : null;
 }
 
+const VERIFICATION_ERROR_CODES = new Set([
+  "human_verification_required",
+  "id_verification_required",
+]);
+
+function progressLoadErrorMessage(error: unknown): string {
+  if (!isApiError(error)) return describeError(error);
+  if (
+    error.kind === "network" ||
+    error.kind === "timeout" ||
+    error.code === "api_unreachable"
+  ) {
+    return "Check your connection and try again. Nothing you answered is lost.";
+  }
+  return describeError(error);
+}
+
 export default function Onboarding() {
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -106,7 +123,9 @@ export default function Onboarding() {
   const [loading, setLoading] = useState<"loading" | "ready" | "failed">(
     onboardingComplete ? "ready" : "loading",
   );
+  const [loadErrorBody, setLoadErrorBody] = useState("");
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const hasUserChanges = useRef(false);
   const [phase, setPhase] = useState<Phase>(onboardingComplete ? "plans" : "intro");
   const [stepIndex, setStepIndex] = useState(0);
   const [data, setData] = useState<OnboardingData>(() => ({
@@ -143,8 +162,9 @@ export default function Onboarding() {
     if (onboardingComplete) return;
     let cancelled = false;
     setLoading("loading");
-    Promise.all([profileService.getOnboarding(), mediaService.getProfilePhotos()]).then(
-      async ([progress, photos]) => {
+    setLoadErrorBody("");
+    Promise.all([profileService.getOnboarding(), mediaService.getProfilePhotos()])
+      .then(async ([progress, photos]) => {
         if (cancelled) return;
         if (progress.completed) {
           // Finished on another device since this session started.
@@ -156,25 +176,37 @@ export default function Onboarding() {
           return;
         }
         // Nothing saved yet keeps the app's own starting answers (the campus city…).
+        hasUserChanges.current = false;
         savedPhotoIds.current = photos.map((photo) => photo.id).join(",");
         setData((current) => ({ ...current, ...(progress.saved ? progress.data : {}), photos }));
         setPhase(progress.phase);
         setStepIndex(progress.phase === "question" ? progress.stepIndex : 0);
         setLoading("ready");
-      },
-      () => {
-        if (!cancelled) setLoading("failed");
-      },
-    );
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        if (isApiError(error)) {
+          if (error.isUnauthenticated) {
+            navigate(ROUTES.welcome, { replace: true });
+            return;
+          }
+          if (VERIFICATION_ERROR_CODES.has(error.code)) {
+            navigate(ROUTES.signup, { replace: true });
+            return;
+          }
+        }
+        setLoadErrorBody(progressLoadErrorMessage(error));
+        setLoading("failed");
+      });
     return () => {
       cancelled = true;
     };
-  }, [loadAttempt, onboardingComplete, completeOnboarding]);
+  }, [loadAttempt, onboardingComplete, completeOnboarding, navigate]);
 
-  // Autosave to the server shortly after each change. A failed save is retried
+  // Autosave to the server shortly after each user change. A failed save is retried
   // by the next one, and finishing sends every answer anyway.
   useEffect(() => {
-    if (loading !== "ready" || onboardingComplete) return;
+    if (loading !== "ready" || onboardingComplete || !hasUserChanges.current) return;
     if (phase !== "intro" && phase !== "question") return;
     const timer = window.setTimeout(() => {
       profileService.saveOnboarding({ phase, stepIndex, data }).catch(() => undefined);
@@ -194,15 +226,19 @@ export default function Onboarding() {
       .catch(() => undefined); // the next change, or finishing, saves them again
   }, [loading, onboardingComplete, photoIds]);
 
-  const patch = (changes: Partial<OnboardingData>) =>
+  const patch = (changes: Partial<OnboardingData>) => {
+    hasUserChanges.current = true;
     setData((d) => ({ ...d, ...changes }));
+  };
 
-  const setPrompt = (field: OnboardingPromptField, prompt: Prompt) =>
+  const setPrompt = (field: OnboardingPromptField, prompt: Prompt) => {
+    hasUserChanges.current = true;
     setData((d) => {
       const next = { ...d };
       next[field] = prompt;
       return next;
     });
+  };
 
   const toggle = (
     field: OnboardingMultiSelectField,
@@ -210,6 +246,7 @@ export default function Onboarding() {
     max: number,
   ) => {
     if (data[field].includes(value)) {
+      hasUserChanges.current = true;
       setData((d) => {
         const next = { ...d };
         next[field] = d[field].filter((x) => x !== value);
@@ -222,6 +259,7 @@ export default function Onboarding() {
       later(() => setLimitHint(""), LIMIT_HINT_MS);
       return;
     }
+    hasUserChanges.current = true;
     setData((d) => {
       const next = { ...d };
       next[field] = [...d[field], value];
@@ -239,6 +277,7 @@ export default function Onboarding() {
 
   const goStep = useCallback(
     (next: number) => {
+      hasUserChanges.current = true;
       setDir(next >= stepIndex ? 1 : -1);
       setStepIndex(next);
       setPhase("question");
@@ -249,6 +288,7 @@ export default function Onboarding() {
   );
 
   const advance = () => {
+    hasUserChanges.current = true;
     if (editingFromPreview) {
       setEditingFromPreview(false);
       goStep(PREVIEW_INDEX);
@@ -272,6 +312,7 @@ export default function Onboarding() {
       return;
     }
     if (stepIndex === 0) {
+      hasUserChanges.current = true;
       setPhase("intro");
       return;
     }
@@ -348,6 +389,7 @@ export default function Onboarding() {
   };
 
   const editSection = (key: OnboardingStepKey) => {
+    hasUserChanges.current = true;
     setEditOpen(false);
     setEditingFromPreview(true);
     setDir(-1);
@@ -371,7 +413,10 @@ export default function Onboarding() {
         <EmptyState
           icon={CloudOff}
           title="Couldn't load your progress."
-          body="Check your connection and try again. Nothing you answered is lost."
+          body={
+            loadErrorBody ||
+            "Check your connection and try again. Nothing you answered is lost."
+          }
           action={
             <button
               type="button"
@@ -448,6 +493,7 @@ export default function Onboarding() {
           {phase === "intro" ? (
             <OnboardingIntro
               onStart={() => {
+                hasUserChanges.current = true;
                 setDir(1);
                 setStepIndex(0);
                 setPhase("question");

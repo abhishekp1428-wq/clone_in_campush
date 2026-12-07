@@ -18,9 +18,12 @@ from sqlalchemy import delete
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.crypto import FieldCipher
+from app.core.crypto import DecryptionError, FieldCipher
+from app.core.logging import get_logger
 from app.db.models import OnboardingDraft
 from app.modules.profiles.schemas import DraftAnswers, OnboardingState
+
+log = get_logger(__name__)
 
 PURPOSE = "onboarding_draft"
 
@@ -37,9 +40,14 @@ async def load_draft(
     row = await db.get(OnboardingDraft, user_id)
     if row is None:
         return None
-    data = DraftAnswers.model_validate_json(
-        cipher.decrypt(row.data_encrypted, purpose=PURPOSE, owner=str(user_id))
-    )
+    try:
+        data = DraftAnswers.model_validate_json(
+            cipher.decrypt(row.data_encrypted, purpose=PURPOSE, owner=str(user_id))
+        )
+    except (DecryptionError, ValueError):
+        # Never show unreadable ciphertext or crash onboarding; preserve the row and start clean.
+        log.error("onboarding_draft_unreadable", user_id=str(user_id))
+        return None
     phase: Literal["intro", "question"] = "question" if row.phase == "question" else "intro"
     return StoredDraft(
         state=OnboardingState(phase=phase, step_index=row.step_index, data=data),

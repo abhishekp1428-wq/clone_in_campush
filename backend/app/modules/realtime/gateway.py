@@ -44,9 +44,11 @@ from app.db.enums import ActivityKind, ActivityRunStatus, MatchStatus, MediaKind
 from app.db.models import ActivityAnswer, ActivityRun, Match
 from app.modules.activities.rules import swim as swim_rules
 from app.modules.auth.sessions import refresh_session, resolve_session, session_is_live
+from app.modules.campus_games import service as campus_games_service
 from app.modules.colleges.service import membership_of
 from app.modules.duos import after_dark
 from app.modules.duos.service import member_duo
+from app.modules.listen import service as listen_service
 from app.modules.realtime import swim as swim_state
 from app.modules.realtime.hub import Connection, RealtimeHub, to_duo, to_users
 from app.modules.realtime.presence import (
@@ -72,11 +74,15 @@ from app.modules.realtime.protocol import (
     RATE_WINDOW_SECONDS,
     REVALIDATE_SECONDS,
     TYPING_EVERY_SECONDS,
+    CampusGameAction,
+    CampusGameSync,
     DuoJoin,
     DuoLeave,
     GameInput,
     GameLeave,
     GameReady,
+    ListenEnter,
+    ListenLeave,
     MediaCommandMessage,
     MovieReaction,
     Ping,
@@ -221,6 +227,11 @@ class _Session:
                 with suppress(asyncio.CancelledError, Exception):
                     await task
             self.hub.remove(conn)
+            if conn.listen_room_id is not None:
+                with suppress(Exception):
+                    await listen_service.on_ws_leave_cleanup(
+                        self.redis, self.hub, conn.user_id, conn.listen_room_id
+                    )
             await self.presence.remove(conn.user_id, conn.id)
             with suppress(Exception):
                 await self._announce()
@@ -345,6 +356,14 @@ class _Session:
             await self._game_input(command)
         elif isinstance(command, GameLeave):
             await self._game_leave(command)
+        elif isinstance(command, CampusGameAction):
+            await self._campus_game_action(command)
+        elif isinstance(command, CampusGameSync):
+            await self._campus_game_sync(command)
+        elif isinstance(command, ListenEnter):
+            await self._listen_enter(command)
+        elif isinstance(command, ListenLeave):
+            await self._listen_leave(command)
         elif isinstance(command, RoomLeave) and conn.room == (command.duo_id, command.room):
             conn.room = None
             conn.activity = None
@@ -598,6 +617,106 @@ class _Session:
                 "game:ended", duoId=str(command.duo_id), runId=str(command.run_id), reason="left"
             ),
         )
+
+    async def _campus_game_action(self, command: CampusGameAction) -> None:
+        conn = self.connection
+        try:
+            async with self.app.state.db.session() as db:
+                out = await campus_games_service.perform_action(
+                    db,
+                    self.redis,
+                    self.app.state.media_urls,
+                    self.app.state.rate_limiter,
+                    conn.user_id,
+                    command.room_id,
+                    command.action,
+                    command.payload,
+                )
+            conn.send(
+                event(
+                    "campus_game:room",
+                    room=out.model_dump(mode="json", by_alias=True),
+                )
+            )
+        except AppError as error:
+            conn.send(
+                event(
+                    "error",
+                    code=error.code,
+                    command="campus_game:action",
+                    roomId=str(command.room_id),
+                )
+            )
+
+    async def _campus_game_sync(self, command: CampusGameSync) -> None:
+        conn = self.connection
+        try:
+            async with self.app.state.db.session() as db:
+                out = await campus_games_service.get_room(
+                    db,
+                    self.redis,
+                    self.app.state.media_urls,
+                    conn.user_id,
+                    command.room_id,
+                )
+            conn.send(
+                event(
+                    "campus_game:room",
+                    room=out.model_dump(mode="json", by_alias=True),
+                )
+            )
+        except AppError as error:
+            conn.send(
+                event(
+                    "error",
+                    code=error.code,
+                    command="campus_game:sync",
+                    roomId=str(command.room_id),
+                )
+            )
+
+    async def _listen_enter(self, command: ListenEnter) -> None:
+        conn = self.connection
+        previous = conn.listen_room_id
+        try:
+            # Verify room membership before attaching this socket to the room.
+            await listen_service.get_room(
+                self.redis, self.app.state.settings, conn.user_id, command.room_id
+            )
+            conn.listen_room_id = command.room_id
+            if previous is not None and previous != command.room_id:
+                await listen_service.on_ws_leave_cleanup(
+                    self.redis, self.hub, conn.user_id, previous
+                )
+            room = await listen_service.set_participant_connected(
+                self.redis, conn.user_id, command.room_id, connected=True
+            )
+            if room is not None:
+                conn.send(
+                    event(
+                        "listen:room:updated",
+                        roomId=str(room.room_id),
+                        version=room.playback.version,
+                        room=room.model_dump(mode="json", by_alias=True),
+                    )
+                )
+        except AppError as error:
+            conn.send(
+                event(
+                    "error",
+                    code=error.code,
+                    command="listen:enter",
+                    roomId=str(command.room_id),
+                )
+            )
+
+    async def _listen_leave(self, command: ListenLeave) -> None:
+        conn = self.connection
+        if conn.listen_room_id == command.room_id:
+            conn.listen_room_id = None
+            await listen_service.on_ws_leave_cleanup(
+                self.redis, self.hub, conn.user_id, command.room_id
+            )
 
     async def _media(self, command: MediaCommandMessage) -> None:
         """Shared playback, applied by the server; both members hear ``media:state``."""

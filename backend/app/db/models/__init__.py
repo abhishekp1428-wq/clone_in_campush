@@ -14,6 +14,12 @@ from app.db.models.campus import (
     CampusPostView,
     MusicTrack,
 )
+from app.db.models.campus_games import (
+    CampusGameInvite,
+    CampusGamePlayer,
+    CampusGameRoom,
+    CampusGameStats,
+)
 from app.db.models.chat import ChatRequest, DuoMessage, MessageHide, MessageReaction
 from app.db.models.colleges import College, CollegeDomain, CollegeMembership, CollegeVerification
 from app.db.models.discovery import Block, DiscoveryPreference, Pass, Report, SetMeUpPick
@@ -52,6 +58,10 @@ __all__ = [
     "AuditLog",
     "AuthIdentity",
     "Block",
+    "CampusGameInvite",
+    "CampusGamePlayer",
+    "CampusGameRoom",
+    "CampusGameStats",
     "CampusPost",
     "CampusPostLike",
     "CampusPostView",
