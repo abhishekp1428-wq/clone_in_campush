@@ -88,6 +88,7 @@ import {
   applyMarkMomentsSeen,
   applyMarkSeen,
   applyAfterDark,
+  applyNaming,
   applyMute,
   applySetStarter,
   applyUnmatch,
@@ -765,6 +766,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           activity: snapshot.activity,
           games: snapshot.games,
           afterDark: snapshot.afterDark,
+          naming: snapshot.naming,
         });
         commit(
           wordWaiting(
@@ -1650,6 +1652,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
               .then(() => Promise.all([loadActivities(event.duoId), loadRooms(event.duoId)]))
               .catch(() => undefined);
             return;
+          case "duo:named":
+            // The name, a proposal or the other member's board switch changed.
+            void syncDuo(event.duoId).catch(() => undefined);
+            return;
           case "presence:update":
             setPresence((current) => ({
               ...current,
@@ -1685,6 +1691,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
       await Promise.all([loadActivities(duoId), loadRooms(duoId)]).catch(() => undefined);
     },
     [commit, loadActivities, loadRooms],
+  );
+
+  const proposeDuoName = useCallback(
+    async (duoId: DuoId, name: string) => {
+      commit(applyNaming(socialRef.current, duoId, await duoService.proposeName(duoId, name)));
+    },
+    [commit],
+  );
+
+  const answerDuoName = useCallback(
+    async (duoId: DuoId, accept: boolean) => {
+      commit(applyNaming(socialRef.current, duoId, await duoService.answerName(duoId, accept)));
+    },
+    [commit],
+  );
+
+  const setDuoBoard = useCallback(
+    async (duoId: DuoId, change: { hidden?: boolean; showName?: boolean }) => {
+      commit(applyNaming(socialRef.current, duoId, await duoService.setBoard(duoId, change)));
+    },
+    [commit],
   );
 
   // The server closed the connection saying "sign in": check with a REST call.
@@ -1758,6 +1785,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       markMomentsSeen,
       setDuoMuted,
       setDuoAfterDark,
+      proposeDuoName,
+      answerDuoName,
+      setDuoBoard,
       unmatch,
       sendMessage,
       retryMessage,
@@ -1834,6 +1864,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       markMomentsSeen,
       setDuoMuted,
       setDuoAfterDark,
+      proposeDuoName,
+      answerDuoName,
+      setDuoBoard,
       unmatch,
       sendMessage,
       retryMessage,

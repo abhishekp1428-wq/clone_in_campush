@@ -1,13 +1,14 @@
-import { Ban, Bell, ChevronRight, Flag, HeartOff, Moon, UserRound } from "lucide-react";
+import { Ban, Bell, ChevronRight, Flag, HeartOff, Moon, PenLine, Trophy, UserRound } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Confirm, ReportFlow } from "@/components/safety/SafetyFlows";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { afterDarkLine } from "@/lib/duo";
 import { cn } from "@/lib/utils";
 import type { ReportReason } from "@/services";
-import type { AfterDark } from "@/types";
+import type { AfterDark, DuoNaming } from "@/types";
+import { NameEditor } from "./DuoNaming";
 
-type Mode = "menu" | "report" | "block" | "unmatch";
+type Mode = "menu" | "name" | "report" | "block" | "unmatch";
 
 interface DuoSettingsSheetProps {
   open: boolean;
@@ -15,6 +16,11 @@ interface DuoSettingsSheetProps {
   muted: boolean;
   /** Both After dark switches; the viewer changes only their own. */
   afterDark: AfterDark;
+  /** The Duo's name and both leaderboard switches; the viewer changes only their own. */
+  naming: DuoNaming;
+  onProposeName: (name: string) => Promise<void>;
+  onAnswerName: (accept: boolean) => Promise<void>;
+  onSetBoard: (change: { hidden?: boolean; showName?: boolean }) => void;
   onClose: () => void;
   onToggleMute: (muted: boolean) => void;
   onToggleAfterDark: (on: boolean) => void;
@@ -25,12 +31,16 @@ interface DuoSettingsSheetProps {
   onUnmatch: () => void;
 }
 
-/** Mute · After dark · View profile · Report · Block · Unmatch, with confirmations for the last two. */
+/** Mute · After dark · View profile · Duo name and board · Report · Block · Unmatch, with confirmations for the last two. */
 export function DuoSettingsSheet({
   open,
   name,
   muted,
   afterDark,
+  naming,
+  onProposeName,
+  onAnswerName,
+  onSetBoard,
   onClose,
   onToggleMute,
   onToggleAfterDark,
@@ -48,7 +58,7 @@ export function DuoSettingsSheet({
     <BottomSheet
       open={open}
       onClose={onClose}
-      title={mode === "menu" ? "Your Duo" : mode === "report" ? `Report ${name}` : undefined}
+      title={mode === "menu" ? "Your Duo" : mode === "name" ? "Your Duo's name" : mode === "report" ? `Report ${name}` : undefined}
       label={mode === "block" ? `Block ${name}` : `Unmatch ${name}`}
       hideClose={mode === "block" || mode === "unmatch"}
     >
@@ -75,6 +85,42 @@ export function DuoSettingsSheet({
             </Row>
           </div>
           <div className="overflow-hidden rounded-2xl bg-card ring-1 ring-border">
+            <Row icon={<PenLine className="h-4 w-4 text-muted-foreground" aria-hidden />} onClick={() => setMode("name")}>
+              {naming.name ? `Duo name: ${naming.name}` : "Name your Duo"}
+              {naming.proposal && (
+                <span className="block text-[0.79rem] font-normal text-muted-foreground">
+                  {naming.proposal.by === "them" ? `${name} suggested ${naming.proposal.name}` : `Waiting for ${name} to accept ${naming.proposal.name}`}
+                </span>
+              )}
+            </Row>
+            <label className="flex min-h-14 cursor-pointer items-start gap-3 border-t border-border px-4 py-3">
+              <Trophy className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium">Show us on the campus board</span>
+                <span className="mt-0.5 block text-[0.79rem] leading-snug text-muted-foreground">
+                  {naming.board.hiddenTheirs
+                    ? `${name} keeps your Duo off the board.`
+                    : naming.name
+                      ? "Under your Duo's name. Either of you can take it off."
+                      : "Once your Duo has a name."}
+                </span>
+              </span>
+              <Switch checked={!naming.board.hiddenMine} onChange={(on) => onSetBoard({ hidden: !on })} label="Show us on the campus board" />
+            </label>
+            <label className="flex min-h-14 cursor-pointer items-start gap-3 border-t border-border px-4 py-3">
+              <UserRound className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium">Show my name on the board</span>
+                <span className="mt-0.5 block text-[0.79rem] leading-snug text-muted-foreground">
+                  {naming.board.showNameMine && naming.board.showNameTheirs
+                    ? "Both your first names show beside your Duo's name."
+                    : `Names show only if you and ${name} both switch this on.`}
+                </span>
+              </span>
+              <Switch checked={naming.board.showNameMine} onChange={(on) => onSetBoard({ showName: on })} label="Show my name on the board" />
+            </label>
+          </div>
+          <div className="overflow-hidden rounded-2xl bg-card ring-1 ring-border">
             <Row icon={<Flag className="h-4 w-4 text-muted-foreground" aria-hidden />} onClick={() => setMode("report")}>
               Report
             </Row>
@@ -94,6 +140,9 @@ export function DuoSettingsSheet({
             reaction from {name} is {name}'s own.
           </p>
         </div>
+      )}
+      {mode === "name" && (
+        <NameEditor naming={naming} partnerName={name} onPropose={onProposeName} onAnswer={onAnswerName} />
       )}
       {mode === "report" && (
         <ReportFlow

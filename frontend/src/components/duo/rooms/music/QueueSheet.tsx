@@ -1,14 +1,15 @@
 import { Check, ListMusic, Plus } from "lucide-react";
 import { useState } from "react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
-import { formatDuration } from "@/lib/media";
+import { formatDuration, trackOf } from "@/lib/media";
 import { cn } from "@/lib/utils";
 import { musicService } from "@/services";
 import type { DuoParticipant, QueueItem } from "@/types";
 import { Portrait } from "../../activities/ActivityShell";
+import { SongSearch } from "./SongSearch";
 import { TrackArt } from "./TrackArt";
 
-/** The Duo's queue, and the catalogue to add from. Who added what stays visible. */
+/** The Duo's queue, and the catalogue (and, where it's allowed, song search) to add from. Who added what stays visible. */
 export function QueueSheet({
   open,
   queue,
@@ -42,7 +43,15 @@ export function QueueSheet({
       title={adding ? "Add a song" : "Your queue"}
     >
       {adding ? (
-        <ul className="space-y-1.5">
+        <>
+          <SongSearch
+            queued={queued}
+            onAdd={(trackId) => {
+              onAdd(trackId);
+              setAdding(false);
+            }}
+          />
+          <ul className="space-y-1.5">
           {catalog.map((track) => (
             <li key={track.id}>
               <button
@@ -71,12 +80,13 @@ export function QueueSheet({
               </button>
             </li>
           ))}
-        </ul>
+          </ul>
+        </>
       ) : (
         <>
           <ol className="space-y-1.5">
             {queue.map((item, i) => {
-              const track = musicService.track(item.trackId);
+              const track = trackOf(item);
               if (!track) return null;
               const playing = item.id === currentItemId;
               const person = item.addedBy === "me" ? me : item.addedBy === "them" ? partner : null;

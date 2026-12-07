@@ -12,17 +12,22 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
-from app.core.deps import FieldCipherDep, SessionDep
+from app.core.deps import FieldCipherDep, RedisDep, SessionDep
 from app.core.errors import PROBLEM_RESPONSES, problem_doc
 from app.core.origin import require_trusted_origin
 from app.modules.auth.deps import RateLimiterDep
 from app.modules.discovery.router import ViewerDep
-from app.modules.duos import moments, service
+from app.modules.duos import board, moments, names, service
 from app.modules.duos.schemas import (
     AfterDarkIn,
     AfterDarkOut,
+    BoardKind,
+    BoardOut,
+    DuoBoardIn,
     DuoMemberSettings,
     DuoMemberState,
+    DuoNameIn,
+    DuoNameOut,
     DuoSeen,
     DuoSnapshot,
     SharedMomentsPage,
@@ -113,3 +118,76 @@ async def put_after_dark(
 ) -> AfterDarkOut:
     await limiter.hit(service.AFTER_DARK_LIMIT, str(student.user.id))
     return await service.set_after_dark(db, student.user.id, duo_id, body.on)
+
+
+@router.put(
+    "/{duo_id}/name",
+    response_model=DuoNameOut,
+    summary="Propose a name for the Duo; it's the Duo's once the other member accepts",
+)
+async def put_name(
+    duo_id: uuid.UUID,
+    body: DuoNameIn,
+    student: CurrentStudentDep,
+    db: SessionDep,
+    limiter: RateLimiterDep,
+) -> DuoNameOut:
+    await limiter.hit(names.NAME_LIMIT, str(student.user.id))
+    return await names.propose(db, student.user.id, duo_id, body.name)
+
+
+@router.post(
+    "/{duo_id}/name/accept",
+    response_model=DuoNameOut,
+    summary="Accept the name the other member proposed",
+)
+async def accept_name(
+    duo_id: uuid.UUID, student: CurrentStudentDep, db: SessionDep, limiter: RateLimiterDep
+) -> DuoNameOut:
+    await limiter.hit(names.NAME_LIMIT, str(student.user.id))
+    return await names.answer(db, student.user.id, duo_id, accept=True)
+
+
+@router.post(
+    "/{duo_id}/name/decline",
+    response_model=DuoNameOut,
+    summary="Decline the waiting name (or withdraw your own proposal)",
+)
+async def decline_name(
+    duo_id: uuid.UUID, student: CurrentStudentDep, db: SessionDep, limiter: RateLimiterDep
+) -> DuoNameOut:
+    await limiter.hit(names.NAME_LIMIT, str(student.user.id))
+    return await names.answer(db, student.user.id, duo_id, accept=False)
+
+
+@router.put(
+    "/{duo_id}/board",
+    response_model=DuoNameOut,
+    summary="The student's own leaderboard switches for this Duo",
+)
+async def put_board(
+    duo_id: uuid.UUID,
+    body: DuoBoardIn,
+    student: CurrentStudentDep,
+    db: SessionDep,
+    limiter: RateLimiterDep,
+) -> DuoNameOut:
+    await limiter.hit(names.BOARD_LIMIT, str(student.user.id))
+    return await names.set_board(db, student.user.id, duo_id, body)
+
+
+@router.get(
+    "/{duo_id}/board",
+    response_model=BoardOut,
+    summary="This week's leaderboard on the Duo's campus, and the Duo's own place",
+)
+async def get_board(
+    duo_id: uuid.UUID,
+    student: CurrentStudentDep,
+    db: SessionDep,
+    redis: RedisDep,
+    limiter: RateLimiterDep,
+    kind: Annotated[BoardKind, Query(alias="board")] = "together",
+) -> BoardOut:
+    await limiter.hit(board.BOARD_LIMIT, str(student.user.id))
+    return await board.board(db, redis, student.user.id, duo_id, kind)

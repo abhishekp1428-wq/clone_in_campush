@@ -103,6 +103,11 @@ class DuoQueueItem(Base):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
     )
     position: Mapped[int] = mapped_column(Integer, nullable=False)
+    # An Epidemic Sound song's details (``es:`` ids, app.modules.rooms.tracks); null for
+    # the catalogue's, whose details are the catalogue's.
+    title: Mapped[str | None] = mapped_column(String(200))
+    artist: Mapped[str | None] = mapped_column(String(200))
+    duration_ms: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = created_at_column()
 
 

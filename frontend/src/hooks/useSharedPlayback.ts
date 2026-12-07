@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { movieById, trackById } from "@/lib/media";
+import { movieById, trackOf } from "@/lib/media";
 import { positionNow } from "@/lib/playback";
 import { movieService, musicService } from "@/services";
 import { useApp } from "@/state/useApp";
@@ -77,14 +77,14 @@ export function useSharedPlayback(duo: Duo | undefined, presence: DuoPresence): 
   // The music follows the shared state: whenever its version, the track or
   // playing along changes (the rest is read fresh from `latest`).
   const music = duo?.music;
-  const track = trackById(music?.queue.find((item) => item.id === music.currentItemId)?.trackId);
+  const track = trackOf(music?.queue.find((item) => item.id === music.currentItemId));
   const musicKey = music ? `${music.playback.version}:${track?.id ?? ""}:${listening.music}` : "";
   useEffect(() => {
     const { duo: current, listening: along } = latest.current;
     if (!current || !musicKey) return;
     const shared = current.music;
     const player = musicService.player;
-    const playing = trackById(shared.queue.find((item) => item.id === shared.currentItemId)?.trackId);
+    const playing = trackOf(shared.queue.find((item) => item.id === shared.currentItemId));
     if (!playing) {
       if (player.getSnapshot().playing) player.pause();
       return;

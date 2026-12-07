@@ -43,6 +43,11 @@ export type ActivityKind =
   | "drop_four"
   | "petals"
   | "rough_sketch"
+  // Desk games and more (from Abhishek's Campus Games)
+  | "chess"
+  | "ludo"
+  | "quiz_battle"
+  | "word_battle"
   // After dark: listed only while both members have it switched on
   | "who_more_likely_after_dark"
   | "never_have_i_ever_after_dark"
@@ -545,6 +550,155 @@ export interface SwimTeamRun extends RunBase {
   distance: number | null;
 }
 
+/** A chess move: squares 0-63 from a8 (0) to h1 (63). */
+export interface ChessMove {
+  by: Participant;
+  from: number;
+  to: number;
+  promotion: ChessPromotion | null;
+  /** The piece it took ("bP"…), if any. */
+  captured: string | null;
+  check: boolean;
+  madeAt: number;
+}
+
+export type ChessPromotion = "q" | "r" | "b" | "n";
+export type ChessResult = "checkmate" | "stalemate" | "repetition" | "fifty_moves" | "material" | "resigned";
+
+export interface ChessRun extends RunBase {
+  kind: "chess";
+  color: "white" | "black";
+  /** 64 squares from a8 to h1: a piece ("wK", "bP"…) or null. */
+  board: (string | null)[];
+  moves: ChessMove[];
+  turn: Participant | null;
+  /** The viewer's moves now (their turn only). */
+  legal: { from: number; to: number; promotes: boolean }[];
+  inCheck: boolean;
+  result: ChessResult | null;
+  winner: Participant | "draw" | null;
+}
+
+/** One Ludo roll: who, what, and what it did (positions are the roller's own). */
+export interface LudoStep {
+  by: Participant;
+  dice: number;
+  token: number | null;
+  from: number | null;
+  to: number | null;
+  captured: number;
+  auto: boolean;
+  passed: "no_move" | "three_sixes" | null;
+}
+
+export interface LudoRun extends RunBase {
+  kind: "ludo";
+  color: "red" | "yellow";
+  /** Four positions each: -1 base, 0-50 track, 51-55 home column, 56 home. */
+  mine: number[];
+  theirs: number[];
+  turn: Participant | null;
+  /** The roll waiting for a choice. */
+  dice: number | null;
+  /** Tokens the viewer may move with it. */
+  choices: number[];
+  /** The round key the viewer's choice is sent with. */
+  key: string | null;
+  steps: LudoStep[];
+  winner: Participant | "draw" | null;
+}
+
+export interface QuizQuestion {
+  category: string;
+  prompt: string;
+  options: string[];
+}
+
+export interface QuizRound {
+  question: QuizQuestion;
+  correct: number;
+  mine: number | null;
+  theirs: number | null;
+  minePoints: number;
+  theirsPoints: number;
+}
+
+export interface QuizBattleRun extends RunBase {
+  kind: "quiz_battle";
+  roundsTotal: number;
+  seconds: number;
+  openRound: number | null;
+  openQuestion: QuizQuestion | null;
+  /** Epoch ms: the viewer's clock starts here. */
+  openedAt: number | null;
+  rounds: QuizRound[];
+  sealed: number[];
+  partnerAnswered: number[];
+  totals: { mine: number; theirs: number };
+  winner: Participant | "draw" | null;
+}
+
+export interface WordPlay {
+  word: string;
+  points: number;
+}
+
+export interface WordRound {
+  rack: string[];
+  /** The seven-letter word the rack was made from. */
+  best: string;
+  mine: WordPlay[];
+  theirs: WordPlay[];
+  minePoints: number;
+  theirsPoints: number;
+}
+
+export interface WordBattleRun extends RunBase {
+  kind: "word_battle";
+  roundsTotal: number;
+  seconds: number;
+  openRound: number | null;
+  openRack: string[] | null;
+  openedAt: number | null;
+  rounds: WordRound[];
+  sealed: number[];
+  /** The viewer's accepted words for each round in `sealed`. */
+  sealedPlays: WordPlay[][];
+  partnerAnswered: number[];
+  totals: { mine: number; theirs: number };
+  winner: Participant | "draw" | null;
+}
+
+/** A Duo's name: both agree on it (one proposes, the other accepts). */
+export interface DuoNaming {
+  name: string | null;
+  proposal: { name: string; by: Participant; at: number } | null;
+  board: { hiddenMine: boolean; hiddenTheirs: boolean; showNameMine: boolean; showNameTheirs: boolean };
+}
+
+/** The weekly leaderboard's kinds: playing together, and the scoring games. */
+export type BoardKind = "together" | "quiz_battle" | "word_battle" | "swim_team" | "egg_race";
+
+export interface BoardEntry {
+  rank: number;
+  duoId: DuoId;
+  name: string;
+  /** Both first names, only while both show theirs. */
+  people: string[] | null;
+  score: number;
+  you: boolean;
+}
+
+export interface Board {
+  board: BoardKind;
+  unit: "points" | "millimetres" | "milliseconds";
+  weekStart: number;
+  weekEnd: number;
+  entries: BoardEntry[];
+  you: { rank: number | null; score: number; onBoard: boolean; missing: "name" | "hidden" | null };
+  lastWeek: BoardEntry[];
+}
+
 export type DuoActivityRun =
   | ThisOrThatRun
   | WouldYouRatherRun
@@ -568,7 +722,11 @@ export type DuoActivityRun =
   | RoughSketchRun
   | TruthOrDareRun
   | EggRaceRun
-  | SwimTeamRun;
+  | SwimTeamRun
+  | ChessRun
+  | LudoRun
+  | QuizBattleRun
+  | WordBattleRun;
 
 /** An answer, as the app sends it: what it is depends on the activity. */
 export type ActivityAnswer =
@@ -594,7 +752,12 @@ export type ActivityAnswer =
   | { type: "word_pick"; choice: number }
   | { type: "letter"; letter: string }
   | { type: "sketch"; strokes: SketchStroke[] }
-  | { type: "word_guess"; text: string };
+  | { type: "word_guess"; text: string }
+  | { type: "chess_move"; fromSquare: number; toSquare: number; promotion?: ChessPromotion }
+  | { type: "resign" }
+  | { type: "token"; token: number }
+  | { type: "quiz"; choice: number }
+  | { type: "words"; words: string[] };
 
 /** A Duo's activities at a glance, as the server last said (Matches, the Duo home). */
 export interface ActivitySummary {
@@ -645,6 +808,8 @@ export interface QueueItem {
   /** Null: one of the songs every Duo's queue starts with. */
   addedBy: Participant | null;
   addedAt: number;
+  /** An Epidemic Sound song's details (its id starts "es:"); catalogue songs have none. */
+  stream?: { title: string; artist: string; durationMs: number };
 }
 
 export interface TrackReaction {
@@ -761,6 +926,8 @@ export interface Duo {
   muted: boolean;
   /** Both After dark switches (the server's; never saved on the device). */
   afterDark: AfterDark;
+  /** The Duo's name, a name waiting for an answer, and both leaderboard switches (the server's). */
+  naming: DuoNaming;
   /** The conversation as loaded from the server (the chat loads it; never saved here). */
   messages: Message[];
   /** Activity runs as loaded from the server when the Duo opens (never saved here). */

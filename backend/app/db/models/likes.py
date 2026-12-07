@@ -114,8 +114,61 @@ class DuoMember(Base):
     delivered_up_to_seq: Mapped[int] = mapped_column(
         BigInteger, nullable=False, default=0, server_default="0"
     )
+    # Their own leaderboard switches (app.modules.duos.names): either member hiding
+    # takes the Duo off the board; names show only while both members show theirs.
+    board_hidden: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    board_show_name: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
     created_at: Mapped[datetime] = created_at_column()
     updated_at: Mapped[datetime] = updated_at_column()
+
+
+class DuoName(Base):
+    """A Duo's name, agreed by both members: one proposed it and the other accepted.
+    Unique on its campus while the Duo lasts; a Duo that ends gives its name back."""
+
+    __tablename__ = "duo_names"
+    __table_args__ = (UniqueConstraint("college_id", "name_key"),)
+
+    match_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("matches.id", ondelete="CASCADE"), primary_key=True
+    )
+    college_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("colleges.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(24), nullable=False)
+    # The name folded for comparing: case, accents and spacing don't make it new.
+    name_key: Mapped[str] = mapped_column(String(48), nullable=False)
+    # Who proposed it: a report about the name is about them.
+    named_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    # Students who reported it; at three it's taken down (the Duo leaves the board).
+    report_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    created_at: Mapped[datetime] = created_at_column()
+    updated_at: Mapped[datetime] = updated_at_column()
+
+
+class DuoNameProposal(Base):
+    """A name one member proposed that the other hasn't answered yet. One per Duo: a
+    new proposal, from either member, replaces it."""
+
+    __tablename__ = "duo_name_proposals"
+
+    match_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("matches.id", ondelete="CASCADE"), primary_key=True
+    )
+    name: Mapped[str] = mapped_column(String(24), nullable=False)
+    name_key: Mapped[str] = mapped_column(String(48), nullable=False)
+    proposed_by_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    created_at: Mapped[datetime] = created_at_column()
 
 
 class QuotaPeriod(Base):

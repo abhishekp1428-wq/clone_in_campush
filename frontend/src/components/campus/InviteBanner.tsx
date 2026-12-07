@@ -2,17 +2,11 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Gamepad2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { campusGamePath, gameRoomPath } from "@/app/routes";
+import { campusGamePath } from "@/app/routes";
 import { useToast } from "@/components/ui/use-toast";
 import { firstName } from "@/lib/campus";
 import { SPRING } from "@/lib/motion";
-import {
-  campusGamesService,
-  campusService,
-  realtime,
-  type GameInviteDto,
-  type IncomingInvite,
-} from "@/services";
+import { campusService, realtime, type IncomingInvite } from "@/services";
 import { describeError } from "@/services/api";
 import { toPerson } from "@/services/campus/HttpCampusService";
 import { outgoingInvite, useOutgoingInvite } from "@/state/campusInvites";
@@ -67,7 +61,6 @@ export function InviteBanner() {
   const { toast } = useToast();
   const reduce = useReducedMotion();
   const [incoming, setIncoming] = useState<IncomingInvite | null>(null);
-  const [incomingGame, setIncomingGame] = useState<GameInviteDto | null>(null);
   const [busy, setBusy] = useState(false);
   const waiting = useOutgoingInvite();
   const incomingLeft = useSecondsLeft(incoming?.expiresAt ?? null);
@@ -103,15 +96,6 @@ export function InviteBanner() {
               outgoingInvite.set(null);
               navigate(campusGamePath(event.gameId));
             }
-            break;
-          case "campus_game:invite":
-            setIncomingGame(event.invite);
-            break;
-          case "campus_game:invite:declined":
-            toast({
-              title: "Game invite declined",
-              description: "No worries — invite someone else or start an open room.",
-            });
             break;
           default:
             break;
@@ -184,30 +168,6 @@ export function InviteBanner() {
     void campusService.cancelInvite(waiting.id).catch(() => undefined);
     outgoingInvite.set(null);
   };
-
-  const acceptGameInvite = async () => {
-    if (!incomingGame) return;
-    setBusy(true);
-    try {
-      const room = await campusGamesService.acceptInvite(incomingGame.id);
-      setIncomingGame(null);
-      navigate(gameRoomPath(room.id));
-    } catch (error) {
-      setIncomingGame(null);
-      toast({ title: "Couldn't join room", description: describeError(error) });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const declineGameInvite = () => {
-    if (!incomingGame) return;
-    void campusGamesService.declineInvite(incomingGame.id).catch(() => undefined);
-    setIncomingGame(null);
-  };
-
-  const gameLabel = (gt: GameInviteDto["gameType"]) =>
-    gt === "ludo" ? "Ludo" : gt === "chess" ? "Chess" : gt === "quiz_battle" ? "Quiz Battle" : "Word Battle";
 
   const enter = reduce ? { opacity: 0 } : { opacity: 0, y: -24, scale: 0.96 };
 
@@ -284,51 +244,6 @@ export function InviteBanner() {
               className="flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted tap"
             >
               <X className="h-4 w-4" />
-            </button>
-          </motion.section>
-        )}
-        {incomingGame && (
-          <motion.section
-            key={incomingGame.id}
-            role="alertdialog"
-            aria-label={`${incomingGame.fromPerson.name} invited you to ${gameLabel(incomingGame.gameType)}`}
-            initial={enter}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -16, transition: { duration: 0.18 } }}
-            transition={SPRING.sheet}
-            className="glass pointer-events-auto flex items-center gap-3 rounded-[1.4rem] border border-border p-3 card-shadow"
-          >
-            <Avatar
-              person={{
-                publicId: incomingGame.fromPerson.publicId,
-                name: incomingGame.fromPerson.name,
-                photoUrl: incomingGame.fromPerson.photoUrl ?? null,
-              }}
-              className="h-10 w-10 shrink-0 text-sm"
-            />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold">
-                {firstName(incomingGame.fromPerson.name)} invited you
-              </span>
-              <span className="block text-xs text-muted-foreground">
-                {gameLabel(incomingGame.gameType)} · Room {incomingGame.roomCode}
-              </span>
-            </span>
-            <button
-              type="button"
-              onClick={declineGameInvite}
-              className="min-h-10 rounded-full px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted tap"
-            >
-              Pass
-            </button>
-            <button
-              type="button"
-              onClick={() => void acceptGameInvite()}
-              disabled={busy}
-              className="flex min-h-10 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground disabled:opacity-60 tap"
-            >
-              <Gamepad2 className="h-3.5 w-3.5" aria-hidden />
-              Join
             </button>
           </motion.section>
         )}

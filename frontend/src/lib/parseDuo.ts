@@ -18,7 +18,7 @@ import {
   readNumber,
   readOneOf,
 } from "./parse";
-import { AFTER_DARK_OFF, EMPTY_ACTIVITY, EMPTY_CONVERSATION, EMPTY_MOVIE, EMPTY_MUSIC } from "@/state/duo/model";
+import { AFTER_DARK_OFF, EMPTY_ACTIVITY, EMPTY_CONVERSATION, EMPTY_MOVIE, EMPTY_MUSIC, NO_NAMING } from "@/state/duo/model";
 
 /** Written on every Duo this build saves: nothing in it was simulated. */
 export const SEALED_DUO = "sealed";
@@ -66,6 +66,7 @@ export function parseDuo(value: unknown): Duo | null {
     muted: readBoolean(value.muted, false),
     // The server's: off until it says otherwise, whatever this device saved.
     afterDark: AFTER_DARK_OFF,
+    naming: NO_NAMING,
     // The conversation is the server's: it's loaded when the chat opens. Messages
     // saved by earlier builds (with the simulated partner's replies) are dropped.
     messages: [],

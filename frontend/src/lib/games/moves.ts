@@ -11,6 +11,8 @@ export function partnerMoved(run: DuoActivityRun): boolean {
     case "who_more_likely_after_dark":
     case "never_have_i_ever_after_dark":
     case "name_place_animal_thing":
+    case "quiz_battle":
+    case "word_battle":
       return run.partnerAnswered.length > 0;
     case "stone_paper_scissors":
       return run.partnerThrew;
@@ -42,5 +44,9 @@ export function partnerMoved(run: DuoActivityRun): boolean {
     case "swim_team":
       // Played live, together: there's no move to wait on.
       return false;
+    case "chess":
+      return run.turn === "me" && (run.moves.length > 0 || run.startedBy === "them");
+    case "ludo":
+      return run.turn === "me" && run.steps.some((step) => step.by === "them");
   }
 }

@@ -131,7 +131,7 @@ function turnRun(kind: ActivityKind, over: TurnOverrides = {}): DuoActivityRun {
 describe("gameCatalogue", () => {
   it("keeps the config's groups and only available games", () => {
     const groups = gameCatalogue(duo(), presence("offline"));
-    expect(groups.map((g) => g.group.id)).toEqual(["know", "play"]);
+    expect(groups.map((g) => g.group.id)).toEqual(["know", "play", "desk"]);
     const play = GAME_GROUPS.find((group) => group.id === "play");
     expect(groups[1]?.kinds).toEqual(play?.kinds.filter((kind) => kind !== "drop_four"));
   });

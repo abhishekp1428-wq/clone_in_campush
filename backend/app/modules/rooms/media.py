@@ -23,7 +23,7 @@ from app.core.errors import AppError, conflict, not_found, unprocessable
 from app.db.enums import MediaKind
 from app.db.models import DuoMediaState, DuoQueueItem
 from app.infra.outbox import emit
-from app.modules.rooms import music
+from app.modules.rooms import music, tracks
 from app.modules.rooms.catalogue import CATALOGUE
 from app.modules.rooms.schemas import MediaCommand, MediaStateOut
 
@@ -78,11 +78,7 @@ async def _length(db: AsyncSession, state: DuoMediaState) -> int:
         return film.screening_ms if film else 0
     if state.queue_item_id is None:
         return 0
-    track_id = await db.scalar(
-        select(DuoQueueItem.track_id).where(DuoQueueItem.id == state.queue_item_id)
-    )
-    track = CATALOGUE.tracks.get(track_id or "")
-    return track.duration_ms if track else 0
+    return tracks.length_of(await db.get(DuoQueueItem, state.queue_item_id))
 
 
 def position_at(state: DuoMediaState, length_ms: int, now: datetime) -> int:

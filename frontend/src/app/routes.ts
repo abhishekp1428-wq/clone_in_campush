@@ -12,10 +12,6 @@ export const ROUTES = {
   chats: "/chats",
   campus: "/campus",
   campusGame: "/campus/game/:gameId",
-  music: "/music",
-  musicJoin: "/music/join/:roomCode",
-  games: "/games",
-  gameRoom: "/games/room/:roomId",
   duo: "/duo/:duoId",
   profile: "/profile",
   editProfile: "/edit-profile",
@@ -34,18 +30,10 @@ export const ROUTES = {
   admin: "/admin",
 } as const;
 
-export type AppPath =
-  (typeof ROUTES)[Exclude<keyof typeof ROUTES, "duo" | "campusGame" | "gameRoom" | "musicJoin">];
-
-/** Join a Listen Together room directly from an invite code. */
-export const musicJoinPath = (roomCode: string) =>
-  `/music/join/${encodeURIComponent(roomCode.trim().toUpperCase())}`;
+export type AppPath = (typeof ROUTES)[Exclude<keyof typeof ROUTES, "duo" | "campusGame">];
 
 /** A live game started from the Campus feed. */
 export const campusGamePath = (gameId: string) => `/campus/game/${encodeURIComponent(gameId)}`;
-
-/** A multiplayer Campus Game room. */
-export const gameRoomPath = (roomId: string) => `/games/room/${encodeURIComponent(roomId)}`;
 
 /** A Duo's home. */
 export const duoPath = (duoId: DuoId) => `/duo/${encodeURIComponent(duoId)}`;

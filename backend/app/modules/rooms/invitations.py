@@ -66,6 +66,10 @@ ACTIVITY_ROOM: Final[dict[ActivityKind, DuoRoom]] = {
     ActivityKind.TRUTH_OR_DARE: DuoRoom.GAMES,
     ActivityKind.EGG_RACE: DuoRoom.GAMES,
     ActivityKind.SWIM_TEAM: DuoRoom.GAMES,
+    ActivityKind.CHESS: DuoRoom.GAMES,
+    ActivityKind.LUDO: DuoRoom.GAMES,
+    ActivityKind.QUIZ_BATTLE: DuoRoom.GAMES,
+    ActivityKind.WORD_BATTLE: DuoRoom.GAMES,
 }
 
 

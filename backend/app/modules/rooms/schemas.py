@@ -79,7 +79,8 @@ class QueueAdd(ApiModel):
 
 
 class TrackInfo(ApiModel):
-    """The catalogue's words for a track (the app draws it from the same package)."""
+    """A song's words: the catalogue's (the app draws it from the same package), or an
+    Epidemic Sound song's."""
 
     title: str
     artist: str

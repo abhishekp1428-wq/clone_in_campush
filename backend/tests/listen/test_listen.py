@@ -1,4 +1,4 @@
-"""Listen & Music module tests: Epidemic Sound proxy, licensing boundaries, and WS room sync."""
+"""Song search and streams for the Music Room: the Epidemic Sound proxy and its licence gate."""
 
 from __future__ import annotations
 
@@ -11,17 +11,14 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.errors import AppError
 from app.modules.listen import provider
-from tests.auth.conftest import (
-    AuthHarness,
-    CapturingSender,
-    open_harness,
-)
+from tests.auth.conftest import AuthHarness, open_harness
 from tests.auth.conftest import (
     auth as auth_fixture,
 )
-from tests.conftest import TEST_ORIGIN, deployed_overrides, make_settings
+from tests.chat.conftest import client_of
+from tests.conftest import deployed_overrides, make_settings
+from tests.duos.conftest import matched_pair
 from tests.profiles.conftest import new_email, verified_student
-from tests.realtime.conftest import connect as ws_connect
 
 pytestmark = pytest.mark.integration
 
@@ -94,13 +91,6 @@ def patched_epidemic(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     return calls
 
 
-def _peer_harness(base: AuthHarness, client: httpx.AsyncClient) -> AuthHarness:
-    client.headers["Origin"] = TEST_ORIGIN
-    mail = base.app.state.otp_service.sender
-    assert isinstance(mail, CapturingSender)
-    return AuthHarness(app=base.app, client=client, mail=mail, db=base.db)
-
-
 def test_deployed_environment_refuses_unlicensed_public_streaming() -> None:
     cfg = make_settings(
         **deployed_overrides("production"),
@@ -155,177 +145,36 @@ async def test_solo_search_and_stream_keep_secret_backend_only(
         assert len(patched_epidemic) == 2
 
 
-async def test_listen_together_permissions_sync_and_leave(
+async def test_a_crafted_track_id_never_reaches_the_provider(
     db_engine: AsyncEngine, patched_epidemic: list[dict[str, Any]]
 ) -> None:
-    async for host_auth in open_harness(db_engine, epidemic_sound_api_key=FAKE_EPIDEMIC_KEY):
-        transport = httpx.ASGITransport(app=host_auth.app)
-        async with (
-            httpx.AsyncClient(transport=transport, base_url="http://testserver") as guest_client,
-            httpx.AsyncClient(transport=transport, base_url="http://testserver") as outsider_client,
-        ):
-            guest_auth = _peer_harness(host_auth, guest_client)
-            outsider_auth = _peer_harness(host_auth, outsider_client)
-
-            host_id = (await verified_student(host_auth, new_email()))["user"]["id"]
-            guest_id = (await verified_student(guest_auth, new_email()))["user"]["id"]
-            await verified_student(outsider_auth, new_email())
-
-            # Search first to populate verified real track metadata in Redis
-            search_res = await host_auth.client.get(
-                "/v1/listen/tracks/search", params={"q": "chill"}
-            )
-            assert search_res.status_code == 200
-
-            created = await host_auth.client.post("/v1/listen/rooms", json={"trackId": TRACK_ID})
-            assert created.status_code == 201
-            room = created.json()
-            room_id = room["roomId"]
-            room_code = room["roomCode"]
-            assert len(room["participants"]) == 1
-            assert room["hostUserId"] == str(host_id)
-            assert room["controllerUserId"] == str(host_id)
-            assert room["track"]["id"] == TRACK_ID
-
-            # Guest joins using room code
-            joined = await guest_client.post("/v1/listen/rooms/join", json={"roomCode": room_code})
-            assert joined.status_code == 200
-            jroom = joined.json()
-            assert len(jroom["participants"]) == 2
-
-            # Outsider cannot read or command room
-            assert (await outsider_client.get(f"/v1/listen/rooms/{room_id}")).status_code == 403
-            assert (
-                await outsider_client.post(
-                    f"/v1/listen/rooms/{room_id}/command",
-                    json={"action": "play"},
-                )
-            ).status_code == 403
-
-            # Non-controller listener cannot play/pause/seek
-            blocked_play = await guest_client.post(
-                f"/v1/listen/rooms/{room_id}/command",
-                json={"action": "play"},
-            )
-            assert blocked_play.status_code == 403
-            assert blocked_play.json()["code"] == "not_playback_controller"
-
-            # Host plays, seeks, pauses
-            played = (
-                await host_auth.client.post(
-                    f"/v1/listen/rooms/{room_id}/command",
-                    json={"action": "play", "positionMs": 5000},
-                )
-            ).json()
-            assert played["playback"]["playing"] is True
-            assert played["playback"]["positionMs"] == 5000
-
-            seeked = (
-                await host_auth.client.post(
-                    f"/v1/listen/rooms/{room_id}/command",
-                    json={"action": "seek", "positionMs": 25000},
-                )
-            ).json()
-            assert seeked["playback"]["positionMs"] == 25000
-            assert seeked["playback"]["playing"] is True
-
-            paused = (
-                await host_auth.client.post(
-                    f"/v1/listen/rooms/{room_id}/command",
-                    json={"action": "pause", "positionMs": 26000},
-                )
-            ).json()
-            assert paused["playback"]["playing"] is False
-            assert paused["playback"]["positionMs"] == 26000
-
-            # Host transfers control to guest -> guest can now change track, host blocked
-            transferred = (
-                await host_auth.client.post(
-                    f"/v1/listen/rooms/{room_id}/controller",
-                    json={"controllerUserId": str(guest_id)},
-                )
-            ).json()
-            assert transferred["controllerUserId"] == str(guest_id)
-            assert (
-                await host_auth.client.post(
-                    f"/v1/listen/rooms/{room_id}/command",
-                    json={"action": "play"},
-                )
-            ).status_code == 403
-            switched = (
-                await guest_client.post(
-                    f"/v1/listen/rooms/{room_id}/command",
-                    json={"action": "set_track", "trackId": SECOND_TRACK_ID},
-                )
-            ).json()
-            assert switched["track"]["id"] == SECOND_TRACK_ID
-            assert switched["playback"]["playing"] is True
-
-            # Host leaves -> guest promoted to host & cleanup on final leave
-            assert (
-                await host_auth.client.post(f"/v1/listen/rooms/{room_id}/leave")
-            ).status_code == 204
-            after_host_left = (await guest_client.get(f"/v1/listen/rooms/{room_id}")).json()
-            assert after_host_left["hostUserId"] == str(guest_id)
-            assert len(after_host_left["participants"]) == 1
-
-            assert (await guest_client.post(f"/v1/listen/rooms/{room_id}/leave")).status_code == 204
-            assert (await guest_client.get(f"/v1/listen/rooms/{room_id}")).status_code == 404
+    async for harness in open_harness(db_engine, epidemic_sound_api_key=FAKE_EPIDEMIC_KEY):
+        await verified_student(harness, new_email())
+        for crafted in ("..%2Fusers", "a%3Fb%3Dc", "x" * 65):
+            res = await harness.client.get(f"/v1/listen/tracks/{crafted}/stream")
+            assert res.status_code in (404, 422), crafted
+        assert patched_epidemic == []
 
 
-async def test_realtime_disconnect_and_reconnect_updates_room_presence(
+async def test_a_found_song_joins_the_music_room_queue_with_its_details(
     db_engine: AsyncEngine, patched_epidemic: list[dict[str, Any]]
 ) -> None:
-    async for alice_auth in open_harness(db_engine, epidemic_sound_api_key=FAKE_EPIDEMIC_KEY):
-        app = alice_auth.app
-        transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as bob_http:
-            bob_auth = _peer_harness(alice_auth, bob_http)
-            await verified_student(alice_auth, new_email())
-            await verified_student(bob_auth, new_email())
-
-            search_res = await alice_auth.client.get(
-                "/v1/listen/tracks/search", params={"q": "chill"}
+    async for harness in open_harness(db_engine, epidemic_sound_api_key=FAKE_EPIDEMIC_KEY):
+        pair = await matched_pair(harness)
+        async with client_of(harness, pair.a) as alice:
+            queue = f"/v1/duos/{pair.duo_id}/music/queue"
+            # Not searched for: there's nothing to queue it from.
+            unseen = await alice.post(queue, json={"trackId": f"es:{SECOND_TRACK_ID}"})
+            assert unseen.status_code == 422
+            await alice.get("/v1/listen/tracks/search", params={"q": "lofi"})
+            added = await alice.post(queue, json={"trackId": f"es:{TRACK_ID}"})
+            assert added.status_code == 201, added.text
+            assert added.json()["track"] == {
+                "title": "Into the Unknown",
+                "artist": "Jon Björk",
+                "durationMs": 104000,
+            }
+            reacted = await alice.put(
+                f"/v1/duos/{pair.duo_id}/music/reactions/es:{TRACK_ID}", json={"emoji": "🔥"}
             )
-            assert search_res.status_code == 200
-            room = (
-                await alice_auth.client.post("/v1/listen/rooms", json={"trackId": TRACK_ID})
-            ).json()
-            room_id = room["roomId"]
-            bob_room = (
-                await bob_http.post("/v1/listen/rooms/join", json={"roomCode": room["roomCode"]})
-            ).json()
-            assert len(bob_room["participants"]) == 2
-
-            async with ws_connect(app, alice_auth.client.cookies) as alice_ws:
-                await alice_ws.send(type="listen:enter", roomId=room_id)
-                first = await alice_ws.next("listen:room:updated")
-                assert first["room"]["roomId"] == room_id
-
-                async with ws_connect(app, bob_http.cookies) as bob_ws:
-                    await bob_ws.send(type="listen:enter", roomId=room_id)
-                    b_ev = await bob_ws.next("listen:room:updated")
-                    assert b_ev["room"]["roomId"] == room_id
-
-                    # Host plays -> Bob receives instant push
-                    await alice_auth.client.post(
-                        f"/v1/listen/rooms/{room_id}/command",
-                        json={"action": "play", "positionMs": 4200},
-                    )
-                    synced = await bob_ws.next("listen:room:updated")
-                    assert synced["room"]["playback"]["playing"] is True
-                    assert synced["room"]["playback"]["positionMs"] == 4200
-
-                # Bob socket disconnected -> Alice gets disconnect presence update
-                while True:
-                    ev = await alice_ws.next("listen:room:updated")
-                    if any(not p["connected"] for p in ev["room"]["participants"]):
-                        break
-
-                # Bob reconnects -> Alice gets connected=True again
-                async with ws_connect(app, bob_http.cookies) as bob_ws2:
-                    await bob_ws2.send(type="listen:enter", roomId=room_id)
-                    while True:
-                        ev = await alice_ws.next("listen:room:updated")
-                        if all(p["connected"] for p in ev["room"]["participants"]):
-                            break
+            assert reacted.status_code == 200, reacted.text

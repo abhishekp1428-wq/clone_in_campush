@@ -42,7 +42,7 @@ from app.db.models.chat import DuoMessage
 from app.db.models.colleges import College, CollegeMembership
 from app.db.models.discovery import Report
 from app.db.models.identity import User
-from app.db.models.likes import Match
+from app.db.models.likes import DuoName, Match
 from app.db.models.media import MediaAsset
 from app.db.models.moderation import ModerationCase
 from app.db.models.profiles import Profile
@@ -330,6 +330,14 @@ async def get_case_detail(
                 "match_id": str(match.id),
                 "status": match.status.value,
             }
+    elif case.subject_type == ReportSubject.DUO_NAME:
+        name = await db.get(DuoName, case.subject_id)
+        held_content = {
+            "duo_id": str(case.subject_id),
+            # Gone once three reports or a moderator took it down, or the Duo ended.
+            "name": None if name is None else name.name,
+            "report_count": 0 if name is None else name.report_count,
+        }
 
     summary = CaseSummaryOut(
         id=case.id,

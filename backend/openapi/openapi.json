@@ -1,81 +1,6 @@
 {
   "components": {
     "schemas": {
-      "AchievementOut": {
-        "additionalProperties": false,
-        "properties": {
-          "description": {
-            "title": "Description",
-            "type": "string"
-          },
-          "icon": {
-            "title": "Icon",
-            "type": "string"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          },
-          "unlockedAt": {
-            "format": "date-time",
-            "title": "Unlockedat",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "description",
-          "icon",
-          "unlockedAt"
-        ],
-        "title": "AchievementOut",
-        "type": "object"
-      },
-      "ActiveRoomRefOut": {
-        "additionalProperties": false,
-        "properties": {
-          "gameType": {
-            "enum": [
-              "ludo",
-              "chess",
-              "quiz_battle",
-              "word_battle"
-            ],
-            "title": "Gametype",
-            "type": "string"
-          },
-          "roomCode": {
-            "title": "Roomcode",
-            "type": "string"
-          },
-          "roomId": {
-            "format": "uuid",
-            "title": "Roomid",
-            "type": "string"
-          },
-          "status": {
-            "enum": [
-              "waiting",
-              "playing"
-            ],
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "required": [
-          "roomId",
-          "roomCode",
-          "gameType",
-          "status"
-        ],
-        "title": "ActiveRoomRefOut",
-        "type": "object"
-      },
       "ActivityKind": {
         "description": "The Duo activities: Phase 14's ten, then the games of \"The Last Page\".",
         "enum": [
@@ -103,7 +28,11 @@
           "never_have_i_ever_after_dark",
           "truth_or_dare",
           "egg_race",
-          "swim_team"
+          "swim_team",
+          "chess",
+          "ludo",
+          "quiz_battle",
+          "word_battle"
         ],
         "title": "ActivityKind",
         "type": "string"
@@ -388,6 +317,7 @@
               "mapping": {
                 "ball": "#/components/schemas/BallAnswer",
                 "bingo": "#/components/schemas/BingoAnswer",
+                "chess_move": "#/components/schemas/ChessMoveAnswer",
                 "choice": "#/components/schemas/ChoiceAnswer",
                 "guess": "#/components/schemas/GuessAnswer",
                 "hangout": "#/components/schemas/HangoutAnswer",
@@ -398,7 +328,9 @@
                 "names": "#/components/schemas/NameAnswer",
                 "open": "#/components/schemas/OpenAnswer",
                 "point": "#/components/schemas/PointAnswer",
+                "quiz": "#/components/schemas/QuizAnswer",
                 "race": "#/components/schemas/RaceAnswer",
+                "resign": "#/components/schemas/ResignAnswer",
                 "sketch": "#/components/schemas/SketchAnswer",
                 "statements": "#/components/schemas/StatementsAnswer",
                 "swim_result": "#/components/schemas/SwimResultAnswer",
@@ -406,9 +338,11 @@
                 "throw": "#/components/schemas/ThrowAnswer",
                 "tod_pick": "#/components/schemas/TodPickAnswer",
                 "tod_reply": "#/components/schemas/TodReplyAnswer",
+                "token": "#/components/schemas/TokenAnswer",
                 "track": "#/components/schemas/TrackAnswer",
                 "word_guess": "#/components/schemas/WordGuessAnswer",
-                "word_pick": "#/components/schemas/WordPickAnswer"
+                "word_pick": "#/components/schemas/WordPickAnswer",
+                "words": "#/components/schemas/WordsAnswer"
               },
               "propertyName": "type"
             },
@@ -481,6 +415,21 @@
               },
               {
                 "$ref": "#/components/schemas/SwimResultAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/ChessMoveAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/ResignAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/TokenAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/QuizAnswer"
+              },
+              {
+                "$ref": "#/components/schemas/WordsAnswer"
               }
             ],
             "title": "Answer"
@@ -849,6 +798,168 @@
         "title": "BlockedProfile",
         "type": "object"
       },
+      "BoardEntryOut": {
+        "additionalProperties": false,
+        "description": "One Duo on the board. ``people``: both members' first names, only while both\nshow theirs. ``score`` is in the board's ``unit``.",
+        "properties": {
+          "duoId": {
+            "format": "uuid",
+            "title": "Duoid",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "people": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "People"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          },
+          "you": {
+            "title": "You",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "rank",
+          "duoId",
+          "name",
+          "people",
+          "score",
+          "you"
+        ],
+        "title": "BoardEntryOut",
+        "type": "object"
+      },
+      "BoardOut": {
+        "additionalProperties": false,
+        "properties": {
+          "board": {
+            "enum": [
+              "together",
+              "quiz_battle",
+              "word_battle",
+              "swim_team",
+              "egg_race"
+            ],
+            "title": "Board",
+            "type": "string"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/BoardEntryOut"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "lastWeek": {
+            "items": {
+              "$ref": "#/components/schemas/BoardEntryOut"
+            },
+            "title": "Lastweek",
+            "type": "array"
+          },
+          "unit": {
+            "enum": [
+              "points",
+              "millimetres",
+              "milliseconds"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "weekEnd": {
+            "format": "date-time",
+            "title": "Weekend",
+            "type": "string"
+          },
+          "weekStart": {
+            "format": "date-time",
+            "title": "Weekstart",
+            "type": "string"
+          },
+          "you": {
+            "$ref": "#/components/schemas/BoardYouOut"
+          }
+        },
+        "required": [
+          "board",
+          "unit",
+          "weekStart",
+          "weekEnd",
+          "entries",
+          "you",
+          "lastWeek"
+        ],
+        "title": "BoardOut",
+        "type": "object"
+      },
+      "BoardYouOut": {
+        "additionalProperties": false,
+        "description": "The viewer's Duo this week, on the board or not. ``rank``: null with no score\nyet. ``missing``: why it isn't on the board (no name yet, or a member hides it).",
+        "properties": {
+          "missing": {
+            "anyOf": [
+              {
+                "enum": [
+                  "name",
+                  "hidden"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing"
+          },
+          "onBoard": {
+            "title": "Onboard",
+            "type": "boolean"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rank",
+          "score",
+          "onBoard",
+          "missing"
+        ],
+        "title": "BoardYouOut",
+        "type": "object"
+      },
       "BoxesOut": {
         "additionalProperties": false,
         "properties": {
@@ -895,75 +1006,6 @@
           "nextCursor"
         ],
         "title": "CampusFeedOut",
-        "type": "object"
-      },
-      "CampusGameInviteOut": {
-        "additionalProperties": false,
-        "properties": {
-          "createdAt": {
-            "format": "date-time",
-            "title": "Createdat",
-            "type": "string"
-          },
-          "expiresAt": {
-            "format": "date-time",
-            "title": "Expiresat",
-            "type": "string"
-          },
-          "fromPerson": {
-            "$ref": "#/components/schemas/CampusPersonOut"
-          },
-          "gameType": {
-            "enum": [
-              "ludo",
-              "chess",
-              "quiz_battle",
-              "word_battle"
-            ],
-            "title": "Gametype",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "roomCode": {
-            "title": "Roomcode",
-            "type": "string"
-          },
-          "roomId": {
-            "format": "uuid",
-            "title": "Roomid",
-            "type": "string"
-          },
-          "status": {
-            "enum": [
-              "pending",
-              "accepted",
-              "declined",
-              "cancelled",
-              "expired"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "toPerson": {
-            "$ref": "#/components/schemas/CampusPersonOut"
-          }
-        },
-        "required": [
-          "id",
-          "roomId",
-          "roomCode",
-          "gameType",
-          "fromPerson",
-          "toPerson",
-          "status",
-          "expiresAt",
-          "createdAt"
-        ],
-        "title": "CampusGameInviteOut",
         "type": "object"
       },
       "CampusLikeOut": {
@@ -1601,6 +1643,337 @@
         "title": "CheckoutOut",
         "type": "object"
       },
+      "ChessLegalOut": {
+        "additionalProperties": false,
+        "description": "A move the viewer may make now; ``promotes``: it asks which piece.",
+        "properties": {
+          "fromSquare": {
+            "title": "Fromsquare",
+            "type": "integer"
+          },
+          "promotes": {
+            "title": "Promotes",
+            "type": "boolean"
+          },
+          "toSquare": {
+            "title": "Tosquare",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fromSquare",
+          "toSquare",
+          "promotes"
+        ],
+        "title": "ChessLegalOut",
+        "type": "object"
+      },
+      "ChessMoveAnswer": {
+        "additionalProperties": false,
+        "description": "Chess: one move. Squares are 0-63 row by row from Black's side (a8 is 0, h1 is\n63); ``promotion`` is the piece a pawn reaching the last rank becomes.",
+        "properties": {
+          "fromSquare": {
+            "maximum": 63.0,
+            "minimum": 0.0,
+            "title": "Fromsquare",
+            "type": "integer"
+          },
+          "promotion": {
+            "anyOf": [
+              {
+                "enum": [
+                  "q",
+                  "r",
+                  "b",
+                  "n"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promotion"
+          },
+          "toSquare": {
+            "maximum": 63.0,
+            "minimum": 0.0,
+            "title": "Tosquare",
+            "type": "integer"
+          },
+          "type": {
+            "const": "chess_move",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "fromSquare",
+          "toSquare"
+        ],
+        "title": "ChessMoveAnswer",
+        "type": "object"
+      },
+      "ChessMoveOut": {
+        "additionalProperties": false,
+        "description": "One move: who made it, from and to (0-63), what it became, what it took, and\nwhether it gave check.",
+        "properties": {
+          "by": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "captured": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Captured"
+          },
+          "check": {
+            "title": "Check",
+            "type": "boolean"
+          },
+          "fromSquare": {
+            "title": "Fromsquare",
+            "type": "integer"
+          },
+          "madeAt": {
+            "format": "date-time",
+            "title": "Madeat",
+            "type": "string"
+          },
+          "promotion": {
+            "anyOf": [
+              {
+                "enum": [
+                  "q",
+                  "r",
+                  "b",
+                  "n"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promotion"
+          },
+          "toSquare": {
+            "title": "Tosquare",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "by",
+          "fromSquare",
+          "toSquare",
+          "promotion",
+          "captured",
+          "check",
+          "madeAt"
+        ],
+        "title": "ChessMoveOut",
+        "type": "object"
+      },
+      "ChessRunOut": {
+        "additionalProperties": false,
+        "description": "Chess. ``board``: 64 squares from a8 to h1, each a piece (\"wK\", \"bP\"\u2026) or null.\n``color``: the viewer's (white moves first; you swap every game). ``legal``: the\nviewer's moves, only on their turn. ``result``: how it ended; null while playing.",
+        "properties": {
+          "board": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Board",
+            "type": "array"
+          },
+          "color": {
+            "enum": [
+              "white",
+              "black"
+            ],
+            "title": "Color",
+            "type": "string"
+          },
+          "completedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "inCheck": {
+            "title": "Incheck",
+            "type": "boolean"
+          },
+          "kind": {
+            "const": "chess",
+            "title": "Kind",
+            "type": "string"
+          },
+          "legal": {
+            "items": {
+              "$ref": "#/components/schemas/ChessLegalOut"
+            },
+            "title": "Legal",
+            "type": "array"
+          },
+          "moment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MomentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "moves": {
+            "items": {
+              "$ref": "#/components/schemas/ChessMoveOut"
+            },
+            "title": "Moves",
+            "type": "array"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "enum": [
+                  "checkmate",
+                  "stalemate",
+                  "repetition",
+                  "fifty_moves",
+                  "material",
+                  "resigned"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "title": "Startedat",
+            "type": "string"
+          },
+          "startedBy": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "Startedby",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "inProgress",
+              "waitingForPartner",
+              "readyToReveal",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "turn": {
+            "anyOf": [
+              {
+                "enum": [
+                  "me",
+                  "them"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "winner": {
+            "anyOf": [
+              {
+                "enum": [
+                  "me",
+                  "them"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "draw",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Winner"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "startedBy",
+          "startedAt",
+          "updatedAt",
+          "completedAt",
+          "ended",
+          "version",
+          "moment",
+          "kind",
+          "color",
+          "board",
+          "moves",
+          "turn",
+          "legal",
+          "inCheck",
+          "result",
+          "winner"
+        ],
+        "title": "ChessRunOut",
+        "type": "object"
+      },
       "ChoiceAnswer": {
         "additionalProperties": false,
         "description": "This or That, Would You Rather: the option picked (0 or 1).",
@@ -1924,74 +2297,6 @@
           "partnerReadUpTo"
         ],
         "title": "ConversationSummary",
-        "type": "object"
-      },
-      "CreateListenRoomIn": {
-        "additionalProperties": false,
-        "properties": {
-          "trackId": {
-            "anyOf": [
-              {
-                "maxLength": 120,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Trackid"
-          }
-        },
-        "title": "CreateListenRoomIn",
-        "type": "object"
-      },
-      "CreateRoomIn": {
-        "additionalProperties": false,
-        "properties": {
-          "gameType": {
-            "enum": [
-              "ludo",
-              "chess",
-              "quiz_battle",
-              "word_battle"
-            ],
-            "title": "Gametype",
-            "type": "string"
-          },
-          "invitePublicId": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Invitepublicid"
-          },
-          "maxPlayers": {
-            "default": 2,
-            "maximum": 4.0,
-            "minimum": 2.0,
-            "title": "Maxplayers",
-            "type": "integer"
-          },
-          "visibility": {
-            "default": "private",
-            "enum": [
-              "private",
-              "friends",
-              "campus"
-            ],
-            "title": "Visibility",
-            "type": "string"
-          }
-        },
-        "required": [
-          "gameType"
-        ],
-        "title": "CreateRoomIn",
         "type": "object"
       },
       "CricketRunOut": {
@@ -2920,6 +3225,66 @@
         "title": "DropFourRunOut",
         "type": "object"
       },
+      "DuoBoardIn": {
+        "additionalProperties": false,
+        "description": "The student's own leaderboard switches; leave one out to keep it as it is.",
+        "properties": {
+          "hidden": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden"
+          },
+          "showName": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Showname"
+          }
+        },
+        "title": "DuoBoardIn",
+        "type": "object"
+      },
+      "DuoBoardOut": {
+        "additionalProperties": false,
+        "description": "Both members' leaderboard switches. The Duo is on the board only while it has a\nname and neither member hides it; names show only while both show theirs.",
+        "properties": {
+          "hiddenMine": {
+            "title": "Hiddenmine",
+            "type": "boolean"
+          },
+          "hiddenTheirs": {
+            "title": "Hiddentheirs",
+            "type": "boolean"
+          },
+          "showNameMine": {
+            "title": "Shownamemine",
+            "type": "boolean"
+          },
+          "showNameTheirs": {
+            "title": "Shownametheirs",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hiddenMine",
+          "hiddenTheirs",
+          "showNameMine",
+          "showNameTheirs"
+        ],
+        "title": "DuoBoardOut",
+        "type": "object"
+      },
       "DuoMemberSettings": {
         "additionalProperties": false,
         "description": "The student's own settings for one Duo (DU3).",
@@ -2974,6 +3339,89 @@
           "muted"
         ],
         "title": "DuoMemberState",
+        "type": "object"
+      },
+      "DuoNameIn": {
+        "additionalProperties": false,
+        "description": "A name for the Duo: 3-24 letters, digits, spaces and ' - . & !",
+        "properties": {
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "DuoNameIn",
+        "type": "object"
+      },
+      "DuoNameOut": {
+        "additionalProperties": false,
+        "properties": {
+          "board": {
+            "$ref": "#/components/schemas/DuoBoardOut"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DuoNameProposalOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "proposal",
+          "board"
+        ],
+        "title": "DuoNameOut",
+        "type": "object"
+      },
+      "DuoNameProposalOut": {
+        "additionalProperties": false,
+        "description": "A name waiting for the other member's answer. ``by``: who proposed it.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "by",
+          "at"
+        ],
+        "title": "DuoNameProposalOut",
         "type": "object"
       },
       "DuoRoom": {
@@ -3043,6 +3491,9 @@
           "me": {
             "$ref": "#/components/schemas/DuoMemberState"
           },
+          "name": {
+            "$ref": "#/components/schemas/DuoNameOut"
+          },
           "partner": {
             "$ref": "#/components/schemas/DiscoveryCard"
           },
@@ -3073,59 +3524,10 @@
           "activity",
           "games",
           "savedPlanRunId",
-          "afterDark"
+          "afterDark",
+          "name"
         ],
         "title": "DuoSnapshot",
-        "type": "object"
-      },
-      "FriendOnlineOut": {
-        "additionalProperties": false,
-        "properties": {
-          "duoId": {
-            "format": "uuid",
-            "title": "Duoid",
-            "type": "string"
-          },
-          "person": {
-            "$ref": "#/components/schemas/CampusPersonOut"
-          },
-          "presence": {
-            "enum": [
-              "online",
-              "away",
-              "offline"
-            ],
-            "title": "Presence",
-            "type": "string"
-          }
-        },
-        "required": [
-          "person",
-          "presence",
-          "duoId"
-        ],
-        "title": "FriendOnlineOut",
-        "type": "object"
-      },
-      "GameActionIn": {
-        "additionalProperties": false,
-        "properties": {
-          "action": {
-            "maxLength": 32,
-            "minLength": 1,
-            "title": "Action",
-            "type": "string"
-          },
-          "payload": {
-            "additionalProperties": true,
-            "title": "Payload",
-            "type": "object"
-          }
-        },
-        "required": [
-          "action"
-        ],
-        "title": "GameActionIn",
         "type": "object"
       },
       "GameInviteCreate": {
@@ -3287,210 +3689,6 @@
         "title": "GamePickIn",
         "type": "object"
       },
-      "GamePlayerOut": {
-        "additionalProperties": false,
-        "properties": {
-          "connected": {
-            "default": true,
-            "title": "Connected",
-            "type": "boolean"
-          },
-          "isHost": {
-            "default": false,
-            "title": "Ishost",
-            "type": "boolean"
-          },
-          "isMe": {
-            "default": false,
-            "title": "Isme",
-            "type": "boolean"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "photoUrl": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Photourl"
-          },
-          "publicId": {
-            "format": "uuid",
-            "title": "Publicid",
-            "type": "string"
-          },
-          "result": {
-            "anyOf": [
-              {
-                "enum": [
-                  "win",
-                  "loss",
-                  "draw",
-                  "forfeit"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Result"
-          },
-          "score": {
-            "title": "Score",
-            "type": "integer"
-          },
-          "seat": {
-            "title": "Seat",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "publicId",
-          "name",
-          "photoUrl",
-          "seat",
-          "score"
-        ],
-        "title": "GamePlayerOut",
-        "type": "object"
-      },
-      "GameRoomOut": {
-        "additionalProperties": false,
-        "properties": {
-          "createdAt": {
-            "format": "date-time",
-            "title": "Createdat",
-            "type": "string"
-          },
-          "endedAt": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Endedat"
-          },
-          "gameType": {
-            "enum": [
-              "ludo",
-              "chess",
-              "quiz_battle",
-              "word_battle"
-            ],
-            "title": "Gametype",
-            "type": "string"
-          },
-          "hostPublicId": {
-            "format": "uuid",
-            "title": "Hostpublicid",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "maxPlayers": {
-            "title": "Maxplayers",
-            "type": "integer"
-          },
-          "players": {
-            "items": {
-              "$ref": "#/components/schemas/GamePlayerOut"
-            },
-            "title": "Players",
-            "type": "array"
-          },
-          "roomCode": {
-            "title": "Roomcode",
-            "type": "string"
-          },
-          "startedAt": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Startedat"
-          },
-          "state": {
-            "additionalProperties": true,
-            "title": "State",
-            "type": "object"
-          },
-          "status": {
-            "enum": [
-              "waiting",
-              "playing",
-              "finished",
-              "cancelled"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "title": "Updatedat",
-            "type": "string"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          },
-          "visibility": {
-            "enum": [
-              "private",
-              "friends",
-              "campus"
-            ],
-            "title": "Visibility",
-            "type": "string"
-          },
-          "winnerPublicId": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Winnerpublicid"
-          }
-        },
-        "required": [
-          "id",
-          "roomCode",
-          "gameType",
-          "visibility",
-          "status",
-          "maxPlayers",
-          "version",
-          "hostPublicId",
-          "players",
-          "state",
-          "createdAt",
-          "updatedAt"
-        ],
-        "title": "GameRoomOut",
-        "type": "object"
-      },
       "GameRoundOut": {
         "additionalProperties": false,
         "properties": {
@@ -3513,78 +3711,6 @@
           "theirs"
         ],
         "title": "GameRoundOut",
-        "type": "object"
-      },
-      "GameStatsOut": {
-        "additionalProperties": false,
-        "properties": {
-          "achievements": {
-            "items": {
-              "$ref": "#/components/schemas/AchievementOut"
-            },
-            "title": "Achievements",
-            "type": "array"
-          },
-          "bestStreak": {
-            "title": "Beststreak",
-            "type": "integer"
-          },
-          "chessWins": {
-            "title": "Chesswins",
-            "type": "integer"
-          },
-          "currentStreak": {
-            "title": "Currentstreak",
-            "type": "integer"
-          },
-          "draws": {
-            "title": "Draws",
-            "type": "integer"
-          },
-          "gamesPlayed": {
-            "title": "Gamesplayed",
-            "type": "integer"
-          },
-          "losses": {
-            "title": "Losses",
-            "type": "integer"
-          },
-          "ludoWins": {
-            "title": "Ludowins",
-            "type": "integer"
-          },
-          "quizWins": {
-            "title": "Quizwins",
-            "type": "integer"
-          },
-          "totalPoints": {
-            "title": "Totalpoints",
-            "type": "integer"
-          },
-          "wins": {
-            "title": "Wins",
-            "type": "integer"
-          },
-          "wordWins": {
-            "title": "Wordwins",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "gamesPlayed",
-          "wins",
-          "losses",
-          "draws",
-          "totalPoints",
-          "currentStreak",
-          "bestStreak",
-          "ludoWins",
-          "chessWins",
-          "quizWins",
-          "wordWins",
-          "achievements"
-        ],
-        "title": "GameStatsOut",
         "type": "object"
       },
       "GameSummary": {
@@ -3611,90 +3737,6 @@
           "last"
         ],
         "title": "GameSummary",
-        "type": "object"
-      },
-      "GamesLobbyOut": {
-        "additionalProperties": false,
-        "properties": {
-          "activeRoom": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ActiveRoomRefOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "friendsOnline": {
-            "items": {
-              "$ref": "#/components/schemas/FriendOnlineOut"
-            },
-            "title": "Friendsonline",
-            "type": "array"
-          },
-          "incomingInvites": {
-            "items": {
-              "$ref": "#/components/schemas/CampusGameInviteOut"
-            },
-            "title": "Incominginvites",
-            "type": "array"
-          },
-          "leaderboard": {
-            "items": {
-              "$ref": "#/components/schemas/LeaderboardEntryOut"
-            },
-            "title": "Leaderboard",
-            "type": "array"
-          },
-          "myRank": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Myrank"
-          },
-          "openRooms": {
-            "items": {
-              "$ref": "#/components/schemas/OpenRoomSummaryOut"
-            },
-            "title": "Openrooms",
-            "type": "array"
-          },
-          "outgoingInvites": {
-            "items": {
-              "$ref": "#/components/schemas/CampusGameInviteOut"
-            },
-            "title": "Outgoinginvites",
-            "type": "array"
-          },
-          "recentMatches": {
-            "items": {
-              "$ref": "#/components/schemas/RecentMatchOut"
-            },
-            "title": "Recentmatches",
-            "type": "array"
-          },
-          "stats": {
-            "$ref": "#/components/schemas/GameStatsOut"
-          }
-        },
-        "required": [
-          "stats",
-          "activeRoom",
-          "friendsOnline",
-          "incomingInvites",
-          "outgoingInvites",
-          "openRooms",
-          "recentMatches",
-          "leaderboard",
-          "myRank"
-        ],
-        "title": "GamesLobbyOut",
         "type": "object"
       },
       "GenderPreference": {
@@ -4683,38 +4725,6 @@
         "title": "InviteOut",
         "type": "object"
       },
-      "JoinListenRoomIn": {
-        "additionalProperties": false,
-        "properties": {
-          "roomCode": {
-            "maxLength": 12,
-            "minLength": 4,
-            "title": "Roomcode",
-            "type": "string"
-          }
-        },
-        "required": [
-          "roomCode"
-        ],
-        "title": "JoinListenRoomIn",
-        "type": "object"
-      },
-      "JoinRoomIn": {
-        "additionalProperties": false,
-        "properties": {
-          "roomCode": {
-            "maxLength": 12,
-            "minLength": 4,
-            "title": "Roomcode",
-            "type": "string"
-          }
-        },
-        "required": [
-          "roomCode"
-        ],
-        "title": "JoinRoomIn",
-        "type": "object"
-      },
       "LastMessage": {
         "additionalProperties": false,
         "properties": {
@@ -4818,49 +4828,6 @@
           "theirs"
         ],
         "title": "LastScore",
-        "type": "object"
-      },
-      "LeaderboardEntryOut": {
-        "additionalProperties": false,
-        "properties": {
-          "currentStreak": {
-            "title": "Currentstreak",
-            "type": "integer"
-          },
-          "gamesPlayed": {
-            "title": "Gamesplayed",
-            "type": "integer"
-          },
-          "isMe": {
-            "default": false,
-            "title": "Isme",
-            "type": "boolean"
-          },
-          "person": {
-            "$ref": "#/components/schemas/CampusPersonOut"
-          },
-          "rank": {
-            "title": "Rank",
-            "type": "integer"
-          },
-          "totalPoints": {
-            "title": "Totalpoints",
-            "type": "integer"
-          },
-          "wins": {
-            "title": "Wins",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "rank",
-          "person",
-          "wins",
-          "gamesPlayed",
-          "totalPoints",
-          "currentStreak"
-        ],
-        "title": "LeaderboardEntryOut",
         "type": "object"
       },
       "LetterAnswer": {
@@ -5207,238 +5174,6 @@
         "title": "LikesReceived",
         "type": "object"
       },
-      "ListenCommandIn": {
-        "additionalProperties": false,
-        "properties": {
-          "action": {
-            "enum": [
-              "set_track",
-              "play",
-              "pause",
-              "seek"
-            ],
-            "title": "Action",
-            "type": "string"
-          },
-          "expectedVersion": {
-            "anyOf": [
-              {
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Expectedversion"
-          },
-          "positionMs": {
-            "anyOf": [
-              {
-                "minimum": 0.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Positionms"
-          },
-          "trackId": {
-            "anyOf": [
-              {
-                "maxLength": 120,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Trackid"
-          }
-        },
-        "required": [
-          "action"
-        ],
-        "title": "ListenCommandIn",
-        "type": "object"
-      },
-      "ListenParticipantOut": {
-        "additionalProperties": false,
-        "properties": {
-          "avatarUrl": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Avatarurl"
-          },
-          "connected": {
-            "title": "Connected",
-            "type": "boolean"
-          },
-          "displayName": {
-            "title": "Displayname",
-            "type": "string"
-          },
-          "isController": {
-            "title": "Iscontroller",
-            "type": "boolean"
-          },
-          "joinedAt": {
-            "format": "date-time",
-            "title": "Joinedat",
-            "type": "string"
-          },
-          "role": {
-            "enum": [
-              "host",
-              "listener"
-            ],
-            "title": "Role",
-            "type": "string"
-          },
-          "userId": {
-            "format": "uuid",
-            "title": "Userid",
-            "type": "string"
-          }
-        },
-        "required": [
-          "userId",
-          "displayName",
-          "role",
-          "isController",
-          "connected",
-          "joinedAt"
-        ],
-        "title": "ListenParticipantOut",
-        "type": "object"
-      },
-      "ListenPlaybackOut": {
-        "additionalProperties": false,
-        "properties": {
-          "effectiveAt": {
-            "format": "date-time",
-            "title": "Effectiveat",
-            "type": "string"
-          },
-          "playing": {
-            "title": "Playing",
-            "type": "boolean"
-          },
-          "positionMs": {
-            "minimum": 0.0,
-            "title": "Positionms",
-            "type": "integer"
-          },
-          "serverTime": {
-            "format": "date-time",
-            "title": "Servertime",
-            "type": "string"
-          },
-          "updatedByUserId": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Updatedbyuserid"
-          },
-          "version": {
-            "minimum": 1.0,
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "playing",
-          "positionMs",
-          "effectiveAt",
-          "serverTime",
-          "version"
-        ],
-        "title": "ListenPlaybackOut",
-        "type": "object"
-      },
-      "ListenRoomOut": {
-        "additionalProperties": false,
-        "properties": {
-          "controllerUserId": {
-            "format": "uuid",
-            "title": "Controlleruserid",
-            "type": "string"
-          },
-          "hostUserId": {
-            "format": "uuid",
-            "title": "Hostuserid",
-            "type": "string"
-          },
-          "licensingNote": {
-            "title": "Licensingnote",
-            "type": "string"
-          },
-          "localPrototypeOnly": {
-            "default": true,
-            "title": "Localprototypeonly",
-            "type": "boolean"
-          },
-          "participants": {
-            "items": {
-              "$ref": "#/components/schemas/ListenParticipantOut"
-            },
-            "title": "Participants",
-            "type": "array"
-          },
-          "playback": {
-            "$ref": "#/components/schemas/ListenPlaybackOut"
-          },
-          "roomCode": {
-            "title": "Roomcode",
-            "type": "string"
-          },
-          "roomId": {
-            "format": "uuid",
-            "title": "Roomid",
-            "type": "string"
-          },
-          "track": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ListenTrackOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "title": "Updatedat",
-            "type": "string"
-          }
-        },
-        "required": [
-          "roomId",
-          "roomCode",
-          "hostUserId",
-          "controllerUserId",
-          "playback",
-          "participants",
-          "licensingNote",
-          "updatedAt"
-        ],
-        "title": "ListenRoomOut",
-        "type": "object"
-      },
       "ListenSearchResponse": {
         "additionalProperties": false,
         "properties": {
@@ -5464,6 +5199,21 @@
           "licensingNote"
         ],
         "title": "ListenSearchResponse",
+        "type": "object"
+      },
+      "ListenStatus": {
+        "additionalProperties": false,
+        "description": "Whether song search can be used here (never on a deployed server without a\ncommercial agreement, nor without a key): asked without calling the provider.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "ListenStatus",
         "type": "object"
       },
       "ListenTrackOut": {
@@ -5644,6 +5394,281 @@
           "expiresInSeconds"
         ],
         "title": "LivenessSessionResponse",
+        "type": "object"
+      },
+      "LudoRunOut": {
+        "additionalProperties": false,
+        "description": "Ludo for two. ``mine``/``theirs``: four token positions, each from its own\nside's start (see ``LudoStepOut``). ``dice``: the roll waiting for a choice.\n``choices``: the tokens the viewer may move with it (their turn only). ``steps``:\nthe latest rolls, oldest first.",
+        "properties": {
+          "choices": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "color": {
+            "enum": [
+              "red",
+              "yellow"
+            ],
+            "title": "Color",
+            "type": "string"
+          },
+          "completedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          },
+          "dice": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dice"
+          },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "kind": {
+            "const": "ludo",
+            "title": "Kind",
+            "type": "string"
+          },
+          "mine": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Mine",
+            "type": "array"
+          },
+          "moment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MomentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "startedAt": {
+            "format": "date-time",
+            "title": "Startedat",
+            "type": "string"
+          },
+          "startedBy": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "Startedby",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "inProgress",
+              "waitingForPartner",
+              "readyToReveal",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/LudoStepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "theirs": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Theirs",
+            "type": "array"
+          },
+          "turn": {
+            "anyOf": [
+              {
+                "enum": [
+                  "me",
+                  "them"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "winner": {
+            "anyOf": [
+              {
+                "enum": [
+                  "me",
+                  "them"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "draw",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Winner"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "startedBy",
+          "startedAt",
+          "updatedAt",
+          "completedAt",
+          "ended",
+          "version",
+          "moment",
+          "kind",
+          "color",
+          "mine",
+          "theirs",
+          "turn",
+          "dice",
+          "choices",
+          "key",
+          "steps",
+          "winner"
+        ],
+        "title": "LudoRunOut",
+        "type": "object"
+      },
+      "LudoStepOut": {
+        "additionalProperties": false,
+        "description": "One roll, in order: who rolled what, and what it did. ``token``: the token that\nmoved (null when none could); positions are the roller's own (-1 base, 0-50 the\ntrack from their start, 51-55 their home column, 56 home). ``auto``: the only move\nthere was, made for them. ``passed``: why the roll moved nothing.",
+        "properties": {
+          "auto": {
+            "title": "Auto",
+            "type": "boolean"
+          },
+          "by": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "captured": {
+            "title": "Captured",
+            "type": "integer"
+          },
+          "dice": {
+            "title": "Dice",
+            "type": "integer"
+          },
+          "fromPos": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frompos"
+          },
+          "passed": {
+            "anyOf": [
+              {
+                "enum": [
+                  "no_move",
+                  "three_sixes"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passed"
+          },
+          "toPos": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topos"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          }
+        },
+        "required": [
+          "by",
+          "dice",
+          "token",
+          "fromPos",
+          "toPos",
+          "captured",
+          "auto",
+          "passed"
+        ],
+        "title": "LudoStepOut",
         "type": "object"
       },
       "MatchOut": {
@@ -6262,6 +6287,10 @@
           "truth_or_dare",
           "egg_race",
           "swim_team",
+          "chess",
+          "ludo",
+          "quiz_battle",
+          "word_battle",
           "song_loved",
           "movie_night"
         ],
@@ -7249,67 +7278,6 @@
         "title": "OpenAnswer",
         "type": "object"
       },
-      "OpenRoomSummaryOut": {
-        "additionalProperties": false,
-        "properties": {
-          "createdAt": {
-            "format": "date-time",
-            "title": "Createdat",
-            "type": "string"
-          },
-          "gameType": {
-            "enum": [
-              "ludo",
-              "chess",
-              "quiz_battle",
-              "word_battle"
-            ],
-            "title": "Gametype",
-            "type": "string"
-          },
-          "host": {
-            "$ref": "#/components/schemas/CampusPersonOut"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "maxPlayers": {
-            "title": "Maxplayers",
-            "type": "integer"
-          },
-          "playerCount": {
-            "title": "Playercount",
-            "type": "integer"
-          },
-          "roomCode": {
-            "title": "Roomcode",
-            "type": "string"
-          },
-          "visibility": {
-            "enum": [
-              "private",
-              "friends",
-              "campus"
-            ],
-            "title": "Visibility",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "roomCode",
-          "gameType",
-          "visibility",
-          "host",
-          "playerCount",
-          "maxPlayers",
-          "createdAt"
-        ],
-        "title": "OpenRoomSummaryOut",
-        "type": "object"
-      },
       "OrderStatusOut": {
         "additionalProperties": false,
         "description": "Where one order stands (the app asks while the student pays).",
@@ -8219,31 +8187,6 @@
         "title": "PlansOut",
         "type": "object"
       },
-      "PlayerGameProfileOut": {
-        "additionalProperties": false,
-        "properties": {
-          "person": {
-            "$ref": "#/components/schemas/CampusPersonOut"
-          },
-          "recentMatches": {
-            "items": {
-              "$ref": "#/components/schemas/RecentMatchOut"
-            },
-            "title": "Recentmatches",
-            "type": "array"
-          },
-          "stats": {
-            "$ref": "#/components/schemas/GameStatsOut"
-          }
-        },
-        "required": [
-          "person",
-          "stats",
-          "recentMatches"
-        ],
-        "title": "PlayerGameProfileOut",
-        "type": "object"
-      },
       "PointAnswer": {
         "additionalProperties": false,
         "description": "Who's More Likely: who the member points at.",
@@ -9127,30 +9070,289 @@
         "title": "QueueItemOut",
         "type": "object"
       },
-      "QuickInviteIn": {
+      "QuizAnswer": {
         "additionalProperties": false,
+        "description": "Quiz Battle: the option picked for an opened question; -1 when the clock ran\nout before a pick (no answer, no points).",
         "properties": {
-          "gameType": {
-            "enum": [
-              "ludo",
-              "chess",
-              "quiz_battle",
-              "word_battle"
-            ],
-            "title": "Gametype",
-            "type": "string"
+          "choice": {
+            "maximum": 3.0,
+            "minimum": -1.0,
+            "title": "Choice",
+            "type": "integer"
           },
-          "toPublicId": {
-            "format": "uuid",
-            "title": "Topublicid",
+          "type": {
+            "const": "quiz",
+            "title": "Type",
             "type": "string"
           }
         },
         "required": [
-          "gameType",
-          "toPublicId"
+          "type",
+          "choice"
         ],
-        "title": "QuickInviteIn",
+        "title": "QuizAnswer",
+        "type": "object"
+      },
+      "QuizQuestionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category",
+          "prompt",
+          "options"
+        ],
+        "title": "QuizQuestionOut",
+        "type": "object"
+      },
+      "QuizRoundOut": {
+        "additionalProperties": false,
+        "description": "A revealed question: the right option, each pick (null: none in time), and points.",
+        "properties": {
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          },
+          "mine": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mine"
+          },
+          "minePoints": {
+            "title": "Minepoints",
+            "type": "integer"
+          },
+          "question": {
+            "$ref": "#/components/schemas/QuizQuestionOut"
+          },
+          "theirs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theirs"
+          },
+          "theirsPoints": {
+            "title": "Theirspoints",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "question",
+          "correct",
+          "mine",
+          "theirs",
+          "minePoints",
+          "theirsPoints"
+        ],
+        "title": "QuizRoundOut",
+        "type": "object"
+      },
+      "QuizRunOut": {
+        "additionalProperties": false,
+        "description": "Quiz Battle. Like Name Place Animal Thing: ``openQuestion`` is the one the viewer\nopened and hasn't answered (``openedAt`` starts their ``seconds``); a question they\nhaven't opened is never sent, nor any answer before both are in.",
+        "properties": {
+          "completedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "quiz_battle",
+            "title": "Kind",
+            "type": "string"
+          },
+          "moment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MomentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "openQuestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuizQuestionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "openRound": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Openround"
+          },
+          "openedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Openedat"
+          },
+          "partnerAnswered": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Partneranswered",
+            "type": "array"
+          },
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/QuizRoundOut"
+            },
+            "title": "Rounds",
+            "type": "array"
+          },
+          "roundsTotal": {
+            "title": "Roundstotal",
+            "type": "integer"
+          },
+          "sealed": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Sealed",
+            "type": "array"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "integer"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "title": "Startedat",
+            "type": "string"
+          },
+          "startedBy": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "Startedby",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "inProgress",
+              "waitingForPartner",
+              "readyToReveal",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/NameTotalsOut"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "winner": {
+            "anyOf": [
+              {
+                "enum": [
+                  "me",
+                  "them"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "draw",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Winner"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "startedBy",
+          "startedAt",
+          "updatedAt",
+          "completedAt",
+          "ended",
+          "version",
+          "moment",
+          "kind",
+          "roundsTotal",
+          "seconds",
+          "openRound",
+          "openQuestion",
+          "openedAt",
+          "rounds",
+          "sealed",
+          "partnerAnswered",
+          "totals",
+          "winner"
+        ],
+        "title": "QuizRunOut",
         "type": "object"
       },
       "RaceAnswer": {
@@ -9478,76 +9680,6 @@
         "title": "ReadyResponse",
         "type": "object"
       },
-      "RecentMatchOut": {
-        "additionalProperties": false,
-        "properties": {
-          "endedAt": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Endedat"
-          },
-          "gameType": {
-            "enum": [
-              "ludo",
-              "chess",
-              "quiz_battle",
-              "word_battle"
-            ],
-            "title": "Gametype",
-            "type": "string"
-          },
-          "opponents": {
-            "items": {
-              "$ref": "#/components/schemas/CampusPersonOut"
-            },
-            "title": "Opponents",
-            "type": "array"
-          },
-          "result": {
-            "anyOf": [
-              {
-                "enum": [
-                  "win",
-                  "loss",
-                  "draw",
-                  "forfeit"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Result"
-          },
-          "roomId": {
-            "format": "uuid",
-            "title": "Roomid",
-            "type": "string"
-          },
-          "score": {
-            "title": "Score",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "roomId",
-          "gameType",
-          "result",
-          "score",
-          "opponents",
-          "endedAt"
-        ],
-        "title": "RecentMatchOut",
-        "type": "object"
-      },
       "RedeemIn": {
         "additionalProperties": false,
         "properties": {
@@ -9649,7 +9781,8 @@
               "profile",
               "duo",
               "message",
-              "post"
+              "post",
+              "duo_name"
             ],
             "title": "Subjecttype",
             "type": "string"
@@ -9723,7 +9856,8 @@
           "profile",
           "duo",
           "message",
-          "post"
+          "post",
+          "duo_name"
         ],
         "title": "ReportSubject",
         "type": "string"
@@ -9741,6 +9875,22 @@
           "challengeId"
         ],
         "title": "ResendRequest",
+        "type": "object"
+      },
+      "ResignAnswer": {
+        "additionalProperties": false,
+        "description": "Chess, Ludo: the game goes to the other (it counts as theirs).",
+        "properties": {
+          "type": {
+            "const": "resign",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "ResignAnswer",
         "type": "object"
       },
       "RevokeEntitlementIn": {
@@ -9840,17 +9990,20 @@
                   "book_cricket": "#/components/schemas/CricketRunOut",
                   "campus_bingo": "#/components/schemas/BingoRunOut",
                   "campus_memory": "#/components/schemas/WrittenRunOut",
+                  "chess": "#/components/schemas/ChessRunOut",
                   "dots_and_boxes": "#/components/schemas/DotsRunOut",
                   "drop_four": "#/components/schemas/DropFourRunOut",
                   "egg_race": "#/components/schemas/RaceRunOut",
                   "first_hangout": "#/components/schemas/HangoutRunOut",
                   "guess_me": "#/components/schemas/GuessMeRunOut",
+                  "ludo": "#/components/schemas/LudoRunOut",
                   "movie_pick": "#/components/schemas/MoviePickRunOut",
                   "name_place_animal_thing": "#/components/schemas/NameRunOut",
                   "never_have_i_ever": "#/components/schemas/NeverRunOut",
                   "never_have_i_ever_after_dark": "#/components/schemas/NeverRunOut",
                   "our_questions": "#/components/schemas/WrittenRunOut",
                   "petals": "#/components/schemas/PetalsRunOut",
+                  "quiz_battle": "#/components/schemas/QuizRunOut",
                   "rough_sketch": "#/components/schemas/SketchRunOut",
                   "song_swap": "#/components/schemas/SongSwapRunOut",
                   "stone_paper_scissors": "#/components/schemas/SpsRunOut",
@@ -9861,6 +10014,7 @@
                   "two_truths": "#/components/schemas/TwoTruthsRunOut",
                   "who_more_likely": "#/components/schemas/LikelyRunOut",
                   "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
+                  "word_battle": "#/components/schemas/WordRunOut",
                   "would_you_rather": "#/components/schemas/ChoiceRunOut"
                 },
                 "propertyName": "kind"
@@ -9928,6 +10082,18 @@
                 },
                 {
                   "$ref": "#/components/schemas/SwimRunOut"
+                },
+                {
+                  "$ref": "#/components/schemas/ChessRunOut"
+                },
+                {
+                  "$ref": "#/components/schemas/LudoRunOut"
+                },
+                {
+                  "$ref": "#/components/schemas/QuizRunOut"
+                },
+                {
+                  "$ref": "#/components/schemas/WordRunOut"
                 }
               ]
             },
@@ -10097,27 +10263,6 @@
           "mine"
         ],
         "title": "SealedNeverOut",
-        "type": "object"
-      },
-      "SendInviteIn": {
-        "additionalProperties": false,
-        "properties": {
-          "roomId": {
-            "format": "uuid",
-            "title": "Roomid",
-            "type": "string"
-          },
-          "toPublicId": {
-            "format": "uuid",
-            "title": "Topublicid",
-            "type": "string"
-          }
-        },
-        "required": [
-          "roomId",
-          "toPublicId"
-        ],
-        "title": "SendInviteIn",
         "type": "object"
       },
       "SessionResponse": {
@@ -11731,6 +11876,29 @@
         "title": "TodTurnOut",
         "type": "object"
       },
+      "TokenAnswer": {
+        "additionalProperties": false,
+        "description": "Ludo: which of your four tokens takes the roll.",
+        "properties": {
+          "token": {
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Token",
+            "type": "integer"
+          },
+          "type": {
+            "const": "token",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "token"
+        ],
+        "title": "TokenAnswer",
+        "type": "object"
+      },
       "TrackAnswer": {
         "additionalProperties": false,
         "description": "Song Swap: the track picked for the other member.",
@@ -11755,7 +11923,7 @@
       },
       "TrackInfo": {
         "additionalProperties": false,
-        "description": "The catalogue's words for a track (the app draws it from the same package).",
+        "description": "A song's words: the catalogue's (the app draws it from the same package), or an\nEpidemic Sound song's.",
         "properties": {
           "artist": {
             "title": "Artist",
@@ -11922,21 +12090,6 @@
           "format"
         ],
         "title": "TrackStreamOut",
-        "type": "object"
-      },
-      "TransferControlIn": {
-        "additionalProperties": false,
-        "properties": {
-          "controllerUserId": {
-            "format": "uuid",
-            "title": "Controlleruserid",
-            "type": "string"
-          }
-        },
-        "required": [
-          "controllerUserId"
-        ],
-        "title": "TransferControlIn",
         "type": "object"
       },
       "TruthOrDareRunOut": {
@@ -12627,6 +12780,297 @@
           "choice"
         ],
         "title": "WordPickAnswer",
+        "type": "object"
+      },
+      "WordPlayOut": {
+        "additionalProperties": false,
+        "properties": {
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          },
+          "word": {
+            "title": "Word",
+            "type": "string"
+          }
+        },
+        "required": [
+          "word",
+          "points"
+        ],
+        "title": "WordPlayOut",
+        "type": "object"
+      },
+      "WordRoundOut": {
+        "additionalProperties": false,
+        "description": "A revealed rack: each side's accepted words, and the seven-letter word in it.",
+        "properties": {
+          "best": {
+            "title": "Best",
+            "type": "string"
+          },
+          "mine": {
+            "items": {
+              "$ref": "#/components/schemas/WordPlayOut"
+            },
+            "title": "Mine",
+            "type": "array"
+          },
+          "minePoints": {
+            "title": "Minepoints",
+            "type": "integer"
+          },
+          "rack": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Rack",
+            "type": "array"
+          },
+          "theirs": {
+            "items": {
+              "$ref": "#/components/schemas/WordPlayOut"
+            },
+            "title": "Theirs",
+            "type": "array"
+          },
+          "theirsPoints": {
+            "title": "Theirspoints",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rack",
+          "best",
+          "mine",
+          "theirs",
+          "minePoints",
+          "theirsPoints"
+        ],
+        "title": "WordRoundOut",
+        "type": "object"
+      },
+      "WordRunOut": {
+        "additionalProperties": false,
+        "description": "Word Battle. ``openRack`` is the rack the viewer opened and hasn't answered\n(``openedAt`` starts their ``seconds``); one they haven't opened is never sent.",
+        "properties": {
+          "completedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completedat"
+          },
+          "ended": {
+            "title": "Ended",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "word_battle",
+            "title": "Kind",
+            "type": "string"
+          },
+          "moment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MomentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "openRack": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Openrack"
+          },
+          "openRound": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Openround"
+          },
+          "openedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Openedat"
+          },
+          "partnerAnswered": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Partneranswered",
+            "type": "array"
+          },
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/WordRoundOut"
+            },
+            "title": "Rounds",
+            "type": "array"
+          },
+          "roundsTotal": {
+            "title": "Roundstotal",
+            "type": "integer"
+          },
+          "sealed": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Sealed",
+            "type": "array"
+          },
+          "sealedPlays": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/WordPlayOut"
+              },
+              "type": "array"
+            },
+            "title": "Sealedplays",
+            "type": "array"
+          },
+          "seconds": {
+            "title": "Seconds",
+            "type": "integer"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "title": "Startedat",
+            "type": "string"
+          },
+          "startedBy": {
+            "enum": [
+              "me",
+              "them"
+            ],
+            "title": "Startedby",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "inProgress",
+              "waitingForPartner",
+              "readyToReveal",
+              "completed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/NameTotalsOut"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "title": "Updatedat",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "winner": {
+            "anyOf": [
+              {
+                "enum": [
+                  "me",
+                  "them"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "draw",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Winner"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "startedBy",
+          "startedAt",
+          "updatedAt",
+          "completedAt",
+          "ended",
+          "version",
+          "moment",
+          "kind",
+          "roundsTotal",
+          "seconds",
+          "openRound",
+          "openRack",
+          "openedAt",
+          "rounds",
+          "sealed",
+          "sealedPlays",
+          "partnerAnswered",
+          "totals",
+          "winner"
+        ],
+        "title": "WordRunOut",
+        "type": "object"
+      },
+      "WordsAnswer": {
+        "additionalProperties": false,
+        "description": "Word Battle: the words made from an opened rack (each checked by the server).",
+        "properties": {
+          "type": {
+            "const": "words",
+            "title": "Type",
+            "type": "string"
+          },
+          "words": {
+            "items": {
+              "maxLength": 7,
+              "type": "string"
+            },
+            "maxItems": 40,
+            "title": "Words",
+            "type": "array"
+          }
+        },
+        "required": [
+          "type",
+          "words"
+        ],
+        "title": "WordsAnswer",
         "type": "object"
       },
       "WrittenRunOut": {
@@ -19707,17 +20151,20 @@
                       "book_cricket": "#/components/schemas/CricketRunOut",
                       "campus_bingo": "#/components/schemas/BingoRunOut",
                       "campus_memory": "#/components/schemas/WrittenRunOut",
+                      "chess": "#/components/schemas/ChessRunOut",
                       "dots_and_boxes": "#/components/schemas/DotsRunOut",
                       "drop_four": "#/components/schemas/DropFourRunOut",
                       "egg_race": "#/components/schemas/RaceRunOut",
                       "first_hangout": "#/components/schemas/HangoutRunOut",
                       "guess_me": "#/components/schemas/GuessMeRunOut",
+                      "ludo": "#/components/schemas/LudoRunOut",
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
                       "name_place_animal_thing": "#/components/schemas/NameRunOut",
                       "never_have_i_ever": "#/components/schemas/NeverRunOut",
                       "never_have_i_ever_after_dark": "#/components/schemas/NeverRunOut",
                       "our_questions": "#/components/schemas/WrittenRunOut",
                       "petals": "#/components/schemas/PetalsRunOut",
+                      "quiz_battle": "#/components/schemas/QuizRunOut",
                       "rough_sketch": "#/components/schemas/SketchRunOut",
                       "song_swap": "#/components/schemas/SongSwapRunOut",
                       "stone_paper_scissors": "#/components/schemas/SpsRunOut",
@@ -19728,6 +20175,7 @@
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
                       "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
+                      "word_battle": "#/components/schemas/WordRunOut",
                       "would_you_rather": "#/components/schemas/ChoiceRunOut"
                     },
                     "propertyName": "kind"
@@ -19795,6 +20243,18 @@
                     },
                     {
                       "$ref": "#/components/schemas/SwimRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ChessRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LudoRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/QuizRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WordRunOut"
                     }
                   ],
                   "title": "Response Post Run V1 Duos  Duo Id  Activity Runs Post"
@@ -19944,17 +20404,20 @@
                       "book_cricket": "#/components/schemas/CricketRunOut",
                       "campus_bingo": "#/components/schemas/BingoRunOut",
                       "campus_memory": "#/components/schemas/WrittenRunOut",
+                      "chess": "#/components/schemas/ChessRunOut",
                       "dots_and_boxes": "#/components/schemas/DotsRunOut",
                       "drop_four": "#/components/schemas/DropFourRunOut",
                       "egg_race": "#/components/schemas/RaceRunOut",
                       "first_hangout": "#/components/schemas/HangoutRunOut",
                       "guess_me": "#/components/schemas/GuessMeRunOut",
+                      "ludo": "#/components/schemas/LudoRunOut",
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
                       "name_place_animal_thing": "#/components/schemas/NameRunOut",
                       "never_have_i_ever": "#/components/schemas/NeverRunOut",
                       "never_have_i_ever_after_dark": "#/components/schemas/NeverRunOut",
                       "our_questions": "#/components/schemas/WrittenRunOut",
                       "petals": "#/components/schemas/PetalsRunOut",
+                      "quiz_battle": "#/components/schemas/QuizRunOut",
                       "rough_sketch": "#/components/schemas/SketchRunOut",
                       "song_swap": "#/components/schemas/SongSwapRunOut",
                       "stone_paper_scissors": "#/components/schemas/SpsRunOut",
@@ -19965,6 +20428,7 @@
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
                       "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
+                      "word_battle": "#/components/schemas/WordRunOut",
                       "would_you_rather": "#/components/schemas/ChoiceRunOut"
                     },
                     "propertyName": "kind"
@@ -20032,6 +20496,18 @@
                     },
                     {
                       "$ref": "#/components/schemas/SwimRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ChessRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LudoRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/QuizRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WordRunOut"
                     }
                   ],
                   "title": "Response Get Run V1 Duos  Duo Id  Activity Runs  Run Id  Get"
@@ -20194,17 +20670,20 @@
                       "book_cricket": "#/components/schemas/CricketRunOut",
                       "campus_bingo": "#/components/schemas/BingoRunOut",
                       "campus_memory": "#/components/schemas/WrittenRunOut",
+                      "chess": "#/components/schemas/ChessRunOut",
                       "dots_and_boxes": "#/components/schemas/DotsRunOut",
                       "drop_four": "#/components/schemas/DropFourRunOut",
                       "egg_race": "#/components/schemas/RaceRunOut",
                       "first_hangout": "#/components/schemas/HangoutRunOut",
                       "guess_me": "#/components/schemas/GuessMeRunOut",
+                      "ludo": "#/components/schemas/LudoRunOut",
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
                       "name_place_animal_thing": "#/components/schemas/NameRunOut",
                       "never_have_i_ever": "#/components/schemas/NeverRunOut",
                       "never_have_i_ever_after_dark": "#/components/schemas/NeverRunOut",
                       "our_questions": "#/components/schemas/WrittenRunOut",
                       "petals": "#/components/schemas/PetalsRunOut",
+                      "quiz_battle": "#/components/schemas/QuizRunOut",
                       "rough_sketch": "#/components/schemas/SketchRunOut",
                       "song_swap": "#/components/schemas/SongSwapRunOut",
                       "stone_paper_scissors": "#/components/schemas/SpsRunOut",
@@ -20215,6 +20694,7 @@
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
                       "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
+                      "word_battle": "#/components/schemas/WordRunOut",
                       "would_you_rather": "#/components/schemas/ChoiceRunOut"
                     },
                     "propertyName": "kind"
@@ -20282,6 +20762,18 @@
                     },
                     {
                       "$ref": "#/components/schemas/SwimRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ChessRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LudoRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/QuizRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WordRunOut"
                     }
                   ],
                   "title": "Response Post Answer V1 Duos  Duo Id  Activity Runs  Run Id  Answers Post"
@@ -20452,17 +20944,20 @@
                       "book_cricket": "#/components/schemas/CricketRunOut",
                       "campus_bingo": "#/components/schemas/BingoRunOut",
                       "campus_memory": "#/components/schemas/WrittenRunOut",
+                      "chess": "#/components/schemas/ChessRunOut",
                       "dots_and_boxes": "#/components/schemas/DotsRunOut",
                       "drop_four": "#/components/schemas/DropFourRunOut",
                       "egg_race": "#/components/schemas/RaceRunOut",
                       "first_hangout": "#/components/schemas/HangoutRunOut",
                       "guess_me": "#/components/schemas/GuessMeRunOut",
+                      "ludo": "#/components/schemas/LudoRunOut",
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
                       "name_place_animal_thing": "#/components/schemas/NameRunOut",
                       "never_have_i_ever": "#/components/schemas/NeverRunOut",
                       "never_have_i_ever_after_dark": "#/components/schemas/NeverRunOut",
                       "our_questions": "#/components/schemas/WrittenRunOut",
                       "petals": "#/components/schemas/PetalsRunOut",
+                      "quiz_battle": "#/components/schemas/QuizRunOut",
                       "rough_sketch": "#/components/schemas/SketchRunOut",
                       "song_swap": "#/components/schemas/SongSwapRunOut",
                       "stone_paper_scissors": "#/components/schemas/SpsRunOut",
@@ -20473,6 +20968,7 @@
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
                       "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
+                      "word_battle": "#/components/schemas/WordRunOut",
                       "would_you_rather": "#/components/schemas/ChoiceRunOut"
                     },
                     "propertyName": "kind"
@@ -20540,6 +21036,18 @@
                     },
                     {
                       "$ref": "#/components/schemas/SwimRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ChessRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LudoRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/QuizRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WordRunOut"
                     }
                   ],
                   "title": "Response Post Choose V1 Duos  Duo Id  Activity Runs  Run Id  Choose Post"
@@ -20689,17 +21197,20 @@
                       "book_cricket": "#/components/schemas/CricketRunOut",
                       "campus_bingo": "#/components/schemas/BingoRunOut",
                       "campus_memory": "#/components/schemas/WrittenRunOut",
+                      "chess": "#/components/schemas/ChessRunOut",
                       "dots_and_boxes": "#/components/schemas/DotsRunOut",
                       "drop_four": "#/components/schemas/DropFourRunOut",
                       "egg_race": "#/components/schemas/RaceRunOut",
                       "first_hangout": "#/components/schemas/HangoutRunOut",
                       "guess_me": "#/components/schemas/GuessMeRunOut",
+                      "ludo": "#/components/schemas/LudoRunOut",
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
                       "name_place_animal_thing": "#/components/schemas/NameRunOut",
                       "never_have_i_ever": "#/components/schemas/NeverRunOut",
                       "never_have_i_ever_after_dark": "#/components/schemas/NeverRunOut",
                       "our_questions": "#/components/schemas/WrittenRunOut",
                       "petals": "#/components/schemas/PetalsRunOut",
+                      "quiz_battle": "#/components/schemas/QuizRunOut",
                       "rough_sketch": "#/components/schemas/SketchRunOut",
                       "song_swap": "#/components/schemas/SongSwapRunOut",
                       "stone_paper_scissors": "#/components/schemas/SpsRunOut",
@@ -20710,6 +21221,7 @@
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
                       "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
+                      "word_battle": "#/components/schemas/WordRunOut",
                       "would_you_rather": "#/components/schemas/ChoiceRunOut"
                     },
                     "propertyName": "kind"
@@ -20777,6 +21289,18 @@
                     },
                     {
                       "$ref": "#/components/schemas/SwimRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ChessRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LudoRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/QuizRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WordRunOut"
                     }
                   ],
                   "title": "Response Post End V1 Duos  Duo Id  Activity Runs  Run Id  End Post"
@@ -20926,17 +21450,20 @@
                       "book_cricket": "#/components/schemas/CricketRunOut",
                       "campus_bingo": "#/components/schemas/BingoRunOut",
                       "campus_memory": "#/components/schemas/WrittenRunOut",
+                      "chess": "#/components/schemas/ChessRunOut",
                       "dots_and_boxes": "#/components/schemas/DotsRunOut",
                       "drop_four": "#/components/schemas/DropFourRunOut",
                       "egg_race": "#/components/schemas/RaceRunOut",
                       "first_hangout": "#/components/schemas/HangoutRunOut",
                       "guess_me": "#/components/schemas/GuessMeRunOut",
+                      "ludo": "#/components/schemas/LudoRunOut",
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
                       "name_place_animal_thing": "#/components/schemas/NameRunOut",
                       "never_have_i_ever": "#/components/schemas/NeverRunOut",
                       "never_have_i_ever_after_dark": "#/components/schemas/NeverRunOut",
                       "our_questions": "#/components/schemas/WrittenRunOut",
                       "petals": "#/components/schemas/PetalsRunOut",
+                      "quiz_battle": "#/components/schemas/QuizRunOut",
                       "rough_sketch": "#/components/schemas/SketchRunOut",
                       "song_swap": "#/components/schemas/SongSwapRunOut",
                       "stone_paper_scissors": "#/components/schemas/SpsRunOut",
@@ -20947,6 +21474,7 @@
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
                       "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
+                      "word_battle": "#/components/schemas/WordRunOut",
                       "would_you_rather": "#/components/schemas/ChoiceRunOut"
                     },
                     "propertyName": "kind"
@@ -21014,6 +21542,18 @@
                     },
                     {
                       "$ref": "#/components/schemas/SwimRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ChessRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LudoRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/QuizRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WordRunOut"
                     }
                   ],
                   "title": "Response Post Reveal V1 Duos  Duo Id  Activity Runs  Run Id  Reveal Post"
@@ -21184,17 +21724,20 @@
                       "book_cricket": "#/components/schemas/CricketRunOut",
                       "campus_bingo": "#/components/schemas/BingoRunOut",
                       "campus_memory": "#/components/schemas/WrittenRunOut",
+                      "chess": "#/components/schemas/ChessRunOut",
                       "dots_and_boxes": "#/components/schemas/DotsRunOut",
                       "drop_four": "#/components/schemas/DropFourRunOut",
                       "egg_race": "#/components/schemas/RaceRunOut",
                       "first_hangout": "#/components/schemas/HangoutRunOut",
                       "guess_me": "#/components/schemas/GuessMeRunOut",
+                      "ludo": "#/components/schemas/LudoRunOut",
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
                       "name_place_animal_thing": "#/components/schemas/NameRunOut",
                       "never_have_i_ever": "#/components/schemas/NeverRunOut",
                       "never_have_i_ever_after_dark": "#/components/schemas/NeverRunOut",
                       "our_questions": "#/components/schemas/WrittenRunOut",
                       "petals": "#/components/schemas/PetalsRunOut",
+                      "quiz_battle": "#/components/schemas/QuizRunOut",
                       "rough_sketch": "#/components/schemas/SketchRunOut",
                       "song_swap": "#/components/schemas/SongSwapRunOut",
                       "stone_paper_scissors": "#/components/schemas/SpsRunOut",
@@ -21205,6 +21748,7 @@
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
                       "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
+                      "word_battle": "#/components/schemas/WordRunOut",
                       "would_you_rather": "#/components/schemas/ChoiceRunOut"
                     },
                     "propertyName": "kind"
@@ -21272,6 +21816,18 @@
                     },
                     {
                       "$ref": "#/components/schemas/SwimRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ChessRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LudoRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/QuizRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WordRunOut"
                     }
                   ],
                   "title": "Response Post Round V1 Duos  Duo Id  Activity Runs  Run Id  Rounds Post"
@@ -21432,17 +21988,20 @@
                       "book_cricket": "#/components/schemas/CricketRunOut",
                       "campus_bingo": "#/components/schemas/BingoRunOut",
                       "campus_memory": "#/components/schemas/WrittenRunOut",
+                      "chess": "#/components/schemas/ChessRunOut",
                       "dots_and_boxes": "#/components/schemas/DotsRunOut",
                       "drop_four": "#/components/schemas/DropFourRunOut",
                       "egg_race": "#/components/schemas/RaceRunOut",
                       "first_hangout": "#/components/schemas/HangoutRunOut",
                       "guess_me": "#/components/schemas/GuessMeRunOut",
+                      "ludo": "#/components/schemas/LudoRunOut",
                       "movie_pick": "#/components/schemas/MoviePickRunOut",
                       "name_place_animal_thing": "#/components/schemas/NameRunOut",
                       "never_have_i_ever": "#/components/schemas/NeverRunOut",
                       "never_have_i_ever_after_dark": "#/components/schemas/NeverRunOut",
                       "our_questions": "#/components/schemas/WrittenRunOut",
                       "petals": "#/components/schemas/PetalsRunOut",
+                      "quiz_battle": "#/components/schemas/QuizRunOut",
                       "rough_sketch": "#/components/schemas/SketchRunOut",
                       "song_swap": "#/components/schemas/SongSwapRunOut",
                       "stone_paper_scissors": "#/components/schemas/SpsRunOut",
@@ -21453,6 +22012,7 @@
                       "two_truths": "#/components/schemas/TwoTruthsRunOut",
                       "who_more_likely": "#/components/schemas/LikelyRunOut",
                       "who_more_likely_after_dark": "#/components/schemas/LikelyRunOut",
+                      "word_battle": "#/components/schemas/WordRunOut",
                       "would_you_rather": "#/components/schemas/ChoiceRunOut"
                     },
                     "propertyName": "kind"
@@ -21520,6 +22080,18 @@
                     },
                     {
                       "$ref": "#/components/schemas/SwimRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ChessRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LudoRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/QuizRunOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WordRunOut"
                     }
                   ],
                   "title": "Response Post Save Plan V1 Duos  Duo Id  Activity Runs  Run Id  Save Plan Post"
@@ -21782,6 +22354,295 @@
           }
         },
         "summary": "The student's own After dark switch; the shelf shows while both are on",
+        "tags": [
+          "duos"
+        ]
+      }
+    },
+    "/v1/duos/{duo_id}/board": {
+      "get": {
+        "operationId": "get_board_v1_duos__duo_id__board_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "duo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Duo Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "board",
+            "required": false,
+            "schema": {
+              "default": "together",
+              "enum": [
+                "together",
+                "quiz_battle",
+                "word_battle",
+                "swim_team",
+                "egg_race"
+              ],
+              "title": "Board",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The Duo has ended."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "This week's leaderboard on the Duo's campus, and the Duo's own place",
+        "tags": [
+          "duos"
+        ]
+      },
+      "put": {
+        "operationId": "put_board_v1_duos__duo_id__board_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "duo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Duo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DuoBoardIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuoNameOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The Duo has ended."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "The student's own leaderboard switches for this Duo",
         "tags": [
           "duos"
         ]
@@ -24450,6 +25311,412 @@
         ]
       }
     },
+    "/v1/duos/{duo_id}/name": {
+      "put": {
+        "operationId": "put_name_v1_duos__duo_id__name_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "duo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Duo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DuoNameIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuoNameOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The Duo has ended."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Propose a name for the Duo; it's the Duo's once the other member accepts",
+        "tags": [
+          "duos"
+        ]
+      }
+    },
+    "/v1/duos/{duo_id}/name/accept": {
+      "post": {
+        "operationId": "accept_name_v1_duos__duo_id__name_accept_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "duo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Duo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuoNameOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The Duo has ended."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Accept the name the other member proposed",
+        "tags": [
+          "duos"
+        ]
+      }
+    },
+    "/v1/duos/{duo_id}/name/decline": {
+      "post": {
+        "operationId": "decline_name_v1_duos__duo_id__name_decline_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "duo_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Duo Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuoNameOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The Duo has ended."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Decline the waiting name (or withdraw your own proposal)",
+        "tags": [
+          "duos"
+        ]
+      }
+    },
     "/v1/duos/{duo_id}/rooms": {
       "get": {
         "operationId": "get_rooms_v1_duos__duo_id__rooms_get",
@@ -24724,1555 +25991,6 @@
         ]
       }
     },
-    "/v1/games/invites": {
-      "post": {
-        "operationId": "send_invite_v1_games_invites_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SendInviteIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CampusGameInviteOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "The request is not valid."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Sign in to continue."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "You can't do that."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Not found."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Conflict."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Some fields are not valid."
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Too many requests."
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Service temporarily unavailable."
-          }
-        },
-        "summary": "Invite a student to an existing waiting room",
-        "tags": [
-          "campus-games"
-        ]
-      }
-    },
-    "/v1/games/invites/quick": {
-      "post": {
-        "operationId": "quick_invite_v1_games_invites_quick_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/QuickInviteIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GameRoomOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "The request is not valid."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Sign in to continue."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "You can't do that."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Not found."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Conflict."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Some fields are not valid."
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Too many requests."
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Service temporarily unavailable."
-          }
-        },
-        "summary": "Create a room and invite a friend in one step",
-        "tags": [
-          "campus-games"
-        ]
-      }
-    },
-    "/v1/games/invites/{invite_id}/accept": {
-      "post": {
-        "operationId": "accept_invite_v1_games_invites__invite_id__accept_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "invite_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Invite Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GameRoomOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "The request is not valid."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Sign in to continue."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "You can't do that."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Not found."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Conflict."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Some fields are not valid."
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Too many requests."
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Service temporarily unavailable."
-          }
-        },
-        "summary": "Accept a game invite",
-        "tags": [
-          "campus-games"
-        ]
-      }
-    },
-    "/v1/games/invites/{invite_id}/decline": {
-      "post": {
-        "operationId": "decline_invite_v1_games_invites__invite_id__decline_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "invite_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Invite Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "The request is not valid."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Sign in to continue."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "You can't do that."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Not found."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Conflict."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Some fields are not valid."
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Too many requests."
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Service temporarily unavailable."
-          }
-        },
-        "summary": "Decline a game invite",
-        "tags": [
-          "campus-games"
-        ]
-      }
-    },
-    "/v1/games/lobby": {
-      "get": {
-        "operationId": "get_lobby_v1_games_lobby_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GamesLobbyOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "The request is not valid."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Sign in to continue."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "You can't do that."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Not found."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Conflict."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Some fields are not valid."
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Too many requests."
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Service temporarily unavailable."
-          }
-        },
-        "summary": "Campus Games lobby, stats, friends & leaderboard",
-        "tags": [
-          "campus-games"
-        ]
-      }
-    },
-    "/v1/games/players/{public_id}": {
-      "get": {
-        "operationId": "player_profile_v1_games_players__public_id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "public_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Public Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PlayerGameProfileOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "The request is not valid."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Sign in to continue."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "You can't do that."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Not found."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Conflict."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Some fields are not valid."
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Too many requests."
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Service temporarily unavailable."
-          }
-        },
-        "summary": "View a campus player's game stats and achievements",
-        "tags": [
-          "campus-games"
-        ]
-      }
-    },
-    "/v1/games/rooms": {
-      "post": {
-        "operationId": "create_room_v1_games_rooms_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateRoomIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GameRoomOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "The request is not valid."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Sign in to continue."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "You can't do that."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Not found."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Conflict."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Some fields are not valid."
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Too many requests."
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Service temporarily unavailable."
-          }
-        },
-        "summary": "Create a new multiplayer game room",
-        "tags": [
-          "campus-games"
-        ]
-      }
-    },
-    "/v1/games/rooms/join": {
-      "post": {
-        "operationId": "join_by_code_v1_games_rooms_join_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/JoinRoomIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GameRoomOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "The request is not valid."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Sign in to continue."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "You can't do that."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Not found."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Conflict."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Some fields are not valid."
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Too many requests."
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Service temporarily unavailable."
-          }
-        },
-        "summary": "Join a game room by room code",
-        "tags": [
-          "campus-games"
-        ]
-      }
-    },
-    "/v1/games/rooms/{room_id}": {
-      "get": {
-        "operationId": "get_room_v1_games_rooms__room_id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "room_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Room Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GameRoomOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "The request is not valid."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Sign in to continue."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "You can't do that."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Not found."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Conflict."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Some fields are not valid."
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Too many requests."
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Service temporarily unavailable."
-          }
-        },
-        "summary": "Get authoritative game room state",
-        "tags": [
-          "campus-games"
-        ]
-      }
-    },
-    "/v1/games/rooms/{room_id}/action": {
-      "post": {
-        "operationId": "post_action_v1_games_rooms__room_id__action_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "room_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Room Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GameActionIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GameRoomOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "The request is not valid."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Sign in to continue."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "You can't do that."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Not found."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Conflict."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Some fields are not valid."
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Too many requests."
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Service temporarily unavailable."
-          }
-        },
-        "summary": "Submit a server-validated game action",
-        "tags": [
-          "campus-games"
-        ]
-      }
-    },
-    "/v1/games/rooms/{room_id}/join": {
-      "post": {
-        "operationId": "join_by_id_v1_games_rooms__room_id__join_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "room_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Room Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GameRoomOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "The request is not valid."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Sign in to continue."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "You can't do that."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Not found."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Conflict."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Some fields are not valid."
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Too many requests."
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Service temporarily unavailable."
-          }
-        },
-        "summary": "Join an open game room by ID",
-        "tags": [
-          "campus-games"
-        ]
-      }
-    },
-    "/v1/games/rooms/{room_id}/leave": {
-      "post": {
-        "operationId": "leave_room_v1_games_rooms__room_id__leave_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "room_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Room Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "The request is not valid."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Sign in to continue."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "You can't do that."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Not found."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Conflict."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Some fields are not valid."
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Too many requests."
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Service temporarily unavailable."
-          }
-        },
-        "summary": "Leave a waiting room or forfeit an active match",
-        "tags": [
-          "campus-games"
-        ]
-      }
-    },
-    "/v1/games/rooms/{room_id}/start": {
-      "post": {
-        "operationId": "start_room_v1_games_rooms__room_id__start_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "room_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Room Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GameRoomOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "The request is not valid."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Sign in to continue."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "You can't do that."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Not found."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Conflict."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Some fields are not valid."
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Too many requests."
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Service temporarily unavailable."
-          }
-        },
-        "summary": "Start a waiting game room",
-        "tags": [
-          "campus-games"
-        ]
-      }
-    },
     "/v1/likes": {
       "post": {
         "operationId": "post_like_v1_likes_post",
@@ -26519,265 +26237,15 @@
         ]
       }
     },
-    "/v1/listen/rooms": {
-      "post": {
-        "operationId": "create_room_v1_listen_rooms_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateListenRoomIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ListenRoomOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "The request is not valid."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Sign in to continue."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "You can't do that."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Not found."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Conflict."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Some fields are not valid."
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Too many requests."
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Service temporarily unavailable."
-          }
-        },
-        "summary": "Create a synchronized Listen Together room",
-        "tags": [
-          "listen"
-        ]
-      }
-    },
-    "/v1/listen/rooms/join": {
-      "post": {
-        "operationId": "join_room_v1_listen_rooms_join_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/JoinListenRoomIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ListenRoomOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "The request is not valid."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Sign in to continue."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "You can't do that."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Not found."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Conflict."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Some fields are not valid."
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Too many requests."
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Service temporarily unavailable."
-          }
-        },
-        "summary": "Join an existing Listen Together room by code",
-        "tags": [
-          "listen"
-        ]
-      }
-    },
-    "/v1/listen/rooms/{room_id}": {
+    "/v1/listen/status": {
       "get": {
-        "operationId": "get_room_v1_listen_rooms__room_id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "room_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Room Id",
-              "type": "string"
-            }
-          }
-        ],
+        "operationId": "get_status_v1_listen_status_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ListenRoomOut"
+                  "$ref": "#/components/schemas/ListenStatus"
                 }
               }
             },
@@ -26872,383 +26340,7 @@
             "description": "Service temporarily unavailable."
           }
         },
-        "summary": "Fetch authoritative room state, participants, and playback clock",
-        "tags": [
-          "listen"
-        ]
-      }
-    },
-    "/v1/listen/rooms/{room_id}/command": {
-      "post": {
-        "operationId": "command_room_v1_listen_rooms__room_id__command_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "room_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Room Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ListenCommandIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ListenRoomOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "The request is not valid."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Sign in to continue."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "You can't do that."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Not found."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Conflict."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Some fields are not valid."
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Too many requests."
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Service temporarily unavailable."
-          }
-        },
-        "summary": "Send a server-validated playback command (play, pause, seek, set_track)",
-        "tags": [
-          "listen"
-        ]
-      }
-    },
-    "/v1/listen/rooms/{room_id}/controller": {
-      "post": {
-        "operationId": "transfer_controller_v1_listen_rooms__room_id__controller_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "room_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Room Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TransferControlIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ListenRoomOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "The request is not valid."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Sign in to continue."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "You can't do that."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Not found."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Conflict."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Some fields are not valid."
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Too many requests."
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Service temporarily unavailable."
-          }
-        },
-        "summary": "Host transfers or reclaims playback control in the room",
-        "tags": [
-          "listen"
-        ]
-      }
-    },
-    "/v1/listen/rooms/{room_id}/leave": {
-      "post": {
-        "operationId": "leave_room_v1_listen_rooms__room_id__leave_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "room_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Room Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "The request is not valid."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Sign in to continue."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "You can't do that."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Not found."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Conflict."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Some fields are not valid."
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Too many requests."
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              },
-              "application/problem+json": {}
-            },
-            "description": "Service temporarily unavailable."
-          }
-        },
-        "summary": "Leave a Listen Together room",
+        "summary": "Whether song search can be used here",
         "tags": [
           "listen"
         ]
@@ -27397,6 +26489,7 @@
             "name": "track_id",
             "required": true,
             "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,64}$",
               "title": "Track Id",
               "type": "string"
             }

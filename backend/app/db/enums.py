@@ -113,6 +113,8 @@ class ReportSubject(StrEnum):
     MESSAGE = "message"
     # A photo post in the Campus feed.
     POST = "post"
+    # A Duo's name, reported from the leaderboard (app.modules.duos.names).
+    DUO_NAME = "duo_name"
 
 
 class MessageReactionKind(StrEnum):
@@ -207,6 +209,11 @@ class ActivityKind(StrEnum):
     TRUTH_OR_DARE = "truth_or_dare"
     EGG_RACE = "egg_race"
     SWIM_TEAM = "swim_team"
+    # Abhishek's Campus Games, as Duo games (2026-12-07).
+    CHESS = "chess"
+    LUDO = "ludo"
+    QUIZ_BATTLE = "quiz_battle"
+    WORD_BATTLE = "word_battle"
 
 
 class ActivityRunStatus(StrEnum):
@@ -246,6 +253,11 @@ class MomentKind(StrEnum):
     TRUTH_OR_DARE = "truth_or_dare"
     EGG_RACE = "egg_race"
     SWIM_TEAM = "swim_team"
+    # Abhishek's Campus Games, as Duo games (2026-12-07).
+    CHESS = "chess"
+    LUDO = "ludo"
+    QUIZ_BATTLE = "quiz_battle"
+    WORD_BATTLE = "word_battle"
     SONG_LOVED = "song_loved"
     MOVIE_NIGHT = "movie_night"
 

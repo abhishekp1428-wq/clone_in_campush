@@ -7,6 +7,7 @@ committed changes into realtime envelopes (see ``hub.py``):
 - ``duo.ended`` → both members' connections leave the Duo's room, then
   ``duo:ended`` to both (no reason);
 - ``duo.after_dark`` (a member's After dark switch changed) → ``duo:after-dark``
+- ``duo.named`` (the Duo's name, a proposal or a board switch changed) → ``duo:named``
   to both, who re-read the Duo and its runs;
 - ``account.restricted`` → the student's connections get ``session:revoked``
   and close;
@@ -56,7 +57,7 @@ from app.modules.chat.service import (
     message_out,
 )
 from app.modules.duos.after_dark import DUO_AFTER_DARK, hidden_kinds
-from app.modules.duos.lifecycle import DUO_ENDED, MATCH_CREATED
+from app.modules.duos.lifecycle import DUO_ENDED, DUO_NAMED, MATCH_CREATED
 from app.modules.moderation.actions import ACCOUNT_RESTRICTED, MESSAGE_REMOVED
 from app.modules.realtime import rooms_events
 from app.modules.realtime import swim as swim_state
@@ -101,6 +102,20 @@ def register(
             redis,
             [match.user_low_id, match.user_high_id],
             event("duo:after-dark", at=message.created_at, duoId=str(duo_id)),
+        )
+
+    async def duo_named(message: OutboxMessage) -> None:
+        """The Duo's name, a proposal or a member's board switch changed: both phones
+        re-read the Duo. Only the id travels."""
+        duo_id = uuid.UUID(str(message.payload["duoId"]))
+        async with database.session() as db:
+            match = await db.get(Match, duo_id)
+        if match is None or not _open(match):
+            return
+        await to_users(
+            redis,
+            [match.user_low_id, match.user_high_id],
+            event("duo:named", at=message.created_at, duoId=str(duo_id)),
         )
 
     async def account_restricted(message: OutboxMessage) -> None:
@@ -274,6 +289,7 @@ def register(
     dispatcher.register(MATCH_CREATED, match_created)
     dispatcher.register(DUO_ENDED, duo_ended)
     dispatcher.register(DUO_AFTER_DARK, duo_after_dark)
+    dispatcher.register(DUO_NAMED, duo_named)
     dispatcher.register(ACCOUNT_RESTRICTED, account_restricted)
     dispatcher.register(SESSION_REVOKED, session_revoked)
     dispatcher.register(MESSAGE_SENT, message_sent)

@@ -15,17 +15,21 @@ from app.db.enums import ActivityKind, SelectionCategory
 from app.db.models import ActivityRun
 from app.modules.activities.content import CONTENT, HANGOUT_CATEGORIES
 from app.modules.activities.rules import (
+    chess,
     cricket,
     dots,
     drop_four,
+    ludo,
     npat,
     petals,
+    quiz,
     race,
     sketch,
     sps,
     swim,
     truth,
     ttt,
+    word,
 )
 from app.modules.activities.rules.common import (
     CHOICE_KINDS,
@@ -150,6 +154,14 @@ def clean_answer(
         return swim.clean(run, viewer, round_key, answer, answers, now=now)
     if kind is ActivityKind.TIC_TAC_TOE:
         return ttt.clean(run, viewer, round_key, answer, answers, now=now)
+    if kind is ActivityKind.CHESS:
+        return chess.clean(run, viewer, round_key, answer, answers, now=now)
+    if kind is ActivityKind.LUDO:
+        return ludo.clean(run, viewer, round_key, answer, answers)
+    if kind is ActivityKind.QUIZ_BATTLE:
+        return quiz.clean(run, viewer, round_key, answer, answers, now=now)
+    if kind is ActivityKind.WORD_BATTLE:
+        return word.clean(run, viewer, round_key, answer, answers, now=now)
     if kind is ActivityKind.DOTS_AND_BOXES:
         return dots.clean(run, viewer, round_key, answer, answers, now=now)
     if kind is ActivityKind.DROP_FOUR:

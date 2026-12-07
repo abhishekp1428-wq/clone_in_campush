@@ -35,6 +35,7 @@ import { npatMoment, npatStarter } from "@/lib/games/npat";
 import { spsMoment } from "@/lib/games/sps";
 import { cricketMoment } from "@/lib/games/cricket";
 import { tttMoment } from "@/lib/games/ttt";
+import { chessMoment, ludoMoment, quizMoment, wordMoment } from "@/lib/games/deskGames";
 import { dotsMoment } from "@/lib/games/dots";
 import { dropFourMoment } from "@/lib/games/dropFour";
 import { petalsMoment } from "@/lib/games/petals";
@@ -109,6 +110,14 @@ export function momentText(duo: Duo, run: DuoActivityRun, partnerName: string): 
       return petalsMoment(run, partnerName);
     case "rough_sketch":
       return sketchMoment(run, partnerName);
+    case "chess":
+      return chessMoment(run, partnerName);
+    case "ludo":
+      return ludoMoment(run, partnerName);
+    case "quiz_battle":
+      return quizMoment(run, partnerName);
+    case "word_battle":
+      return wordMoment(run, partnerName);
     // After dark's moments never quote a card or an answer: only that you played.
     case "truth_or_dare":
       return { title: "You played Truth or Dare together.", detail: "Six turns" };
@@ -174,6 +183,10 @@ export function starterFor(run: DuoActivityRun, partnerName: string): Conversati
     case "drop_four":
     case "petals":
     case "rough_sketch":
+    case "chess":
+    case "ludo":
+    case "quiz_battle":
+    case "word_battle":
       return null;
     // An After dark game is never put into the chat as a suggestion.
     case "truth_or_dare":

@@ -4,7 +4,7 @@ A student can report someone on their campus (``profile``), the other person in
 one of their Duos (``duo``; the case can then reach that Duo's content, decision
 D6), or one message the other person sent them (``message``: it disappears for
 the reporter). Campus posts (``post``) are subjects too: three reports hide
-one.
+one; and so are Duo names on the leaderboard (``duo_name``): three take one down.
 
 - One report per reporter per subject: reporting again changes nothing.
 - The reported person disappears from the reporter's Discover (BR-29). A report
@@ -30,7 +30,7 @@ from app.db.enums import CaseStatus, ReportSubject
 from app.db.models import DuoMessage, Match, ModerationCase, Report
 from app.modules.campus import service as campus
 from app.modules.discovery.service import campus_profile
-from app.modules.duos import lifecycle
+from app.modules.duos import lifecycle, names
 from app.modules.duos.service import duo_not_found
 from app.modules.moderation.schemas import ReportCreate
 
@@ -114,6 +114,10 @@ async def file_report(
         subject_id = body.subject_id
         subject_user_id = await campus.reported_post_author(db, college_id, body.subject_id)
         target_type = "post"
+    elif subject is ReportSubject.DUO_NAME:
+        subject_id = body.subject_id
+        subject_user_id = await names.reported_name_owner(db, college_id, body.subject_id)
+        target_type = "duo_name"
     else:
         subject_user_id = await campus_profile(db, college_id, body.subject_id)
         subject_id = subject_user_id
@@ -142,6 +146,8 @@ async def file_report(
             report.case_id = case_id
         if subject is ReportSubject.POST:
             await campus.count_report(db, subject_id)
+        if subject is ReportSubject.DUO_NAME:
+            await names.count_report(db, subject_id)
         # The reason only: what they wrote goes to moderators, not the audit log.
         record_audit(
             db,

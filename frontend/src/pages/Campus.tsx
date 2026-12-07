@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Images, Loader2, Music as MusicIcon, Plus } from "lucide-react";
+import { Images, Loader2, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Avatar } from "@/components/campus/Avatar";
 import { backToGame } from "@/components/campus/backToGame";
 import { PostActionsSheet } from "@/components/campus/PostActionsSheet";
@@ -172,27 +172,17 @@ export default function Campus() {
           under the title rather than the title breaking mid-word. */}
       <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h1 className="min-w-0 font-display text-[1.75rem] leading-none">Campus</h1>
-        <div className="flex shrink-0 items-center gap-2">
-          <Link
-            to={ROUTES.music}
-            aria-label="Open Music & Listen Together"
-            className="flex h-12 shrink-0 items-center gap-1.5 rounded-full border border-border/80 bg-card px-3.5 text-sm font-semibold text-foreground tap"
-          >
-            <MusicIcon className="h-4 w-4 text-primary" aria-hidden />
-            <span>Music</span>
-          </Link>
-          {/* The way in to posting: always in the same place, always a plus. */}
-          <button
-            type="button"
-            onClick={() => setComposing(true)}
-            aria-label="New post"
-            title="New post"
-            className="flex h-12 shrink-0 items-center gap-1.5 rounded-full bg-primary pl-3.5 pr-4 text-sm font-semibold text-primary-foreground shadow-[0_10px_24px_-10px_hsl(var(--primary)/0.8)] tap"
-          >
-            <Plus className="h-5 w-5" strokeWidth={2.5} aria-hidden />
-            <span>New post</span>
-          </button>
-        </div>
+        {/* The way in to posting: always in the same place, always a plus. */}
+        <button
+          type="button"
+          onClick={() => setComposing(true)}
+          aria-label="New post"
+          title="New post"
+          className="flex h-12 shrink-0 items-center gap-1.5 rounded-full bg-primary pl-3.5 pr-4 text-sm font-semibold text-primary-foreground shadow-[0_10px_24px_-10px_hsl(var(--primary)/0.8)] tap"
+        >
+          <Plus className="h-5 w-5" strokeWidth={2.5} aria-hidden />
+          <span>New post</span>
+        </button>
       </header>
       <p className="mt-1.5 text-xs text-muted-foreground">
         {user.college.name} · posts disappear after a day

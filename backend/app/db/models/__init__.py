@@ -14,12 +14,6 @@ from app.db.models.campus import (
     CampusPostView,
     MusicTrack,
 )
-from app.db.models.campus_games import (
-    CampusGameInvite,
-    CampusGamePlayer,
-    CampusGameRoom,
-    CampusGameStats,
-)
 from app.db.models.chat import ChatRequest, DuoMessage, MessageHide, MessageReaction
 from app.db.models.colleges import College, CollegeDomain, CollegeMembership, CollegeVerification
 from app.db.models.discovery import Block, DiscoveryPreference, Pass, Report, SetMeUpPick
@@ -32,7 +26,15 @@ from app.db.models.identity import (
     User,
     UserSession,
 )
-from app.db.models.likes import DuoMember, Like, Match, QuotaPeriod, SwapBonus
+from app.db.models.likes import (
+    DuoMember,
+    DuoName,
+    DuoNameProposal,
+    Like,
+    Match,
+    QuotaPeriod,
+    SwapBonus,
+)
 from app.db.models.media import MediaAsset, MediaProcessingJob, ProfilePhoto
 from app.db.models.moderation import ModerationAction, ModerationCase
 from app.db.models.notifications import Notification
@@ -58,10 +60,6 @@ __all__ = [
     "AuditLog",
     "AuthIdentity",
     "Block",
-    "CampusGameInvite",
-    "CampusGamePlayer",
-    "CampusGameRoom",
-    "CampusGameStats",
     "CampusPost",
     "CampusPostLike",
     "CampusPostView",
@@ -77,6 +75,8 @@ __all__ = [
     "DuoMember",
     "DuoMessage",
     "DuoMoment",
+    "DuoName",
+    "DuoNameProposal",
     "DuoQueueItem",
     "DuoSceneReaction",
     "DuoTrackReaction",

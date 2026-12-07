@@ -8,17 +8,22 @@ from collections.abc import Sequence
 from app.db.enums import ActivityKind, ActivityRunStatus
 from app.db.models import ActivityRun
 from app.modules.activities.rules import (
+    chess,
+    clocked,
     cricket,
     dots,
     drop_four,
+    ludo,
     npat,
     petals,
+    quiz,
     race,
     sketch,
     sps,
     swim,
     truth,
     ttt,
+    word,
 )
 from app.modules.activities.rules.common import (
     CHOICE_KINDS,
@@ -55,6 +60,14 @@ def complete(run: ActivityRun, members: Sequence[uuid.UUID], answers: Answers) -
         return swim.finished(run, answers)
     if run.kind is ActivityKind.TIC_TAC_TOE:
         return ttt.finished(run, answers)
+    if run.kind is ActivityKind.CHESS:
+        return chess.finished(run, answers)
+    if run.kind is ActivityKind.LUDO:
+        return ludo.finished(run, answers)
+    if run.kind is ActivityKind.QUIZ_BATTLE:
+        return quiz.finished(run, answers)
+    if run.kind is ActivityKind.WORD_BATTLE:
+        return word.finished(run, answers)
     if run.kind is ActivityKind.DOTS_AND_BOXES:
         return dots.finished(run, answers)
     if run.kind is ActivityKind.DROP_FOUR:
@@ -110,6 +123,16 @@ def status_of(
         return "waitingForPartner" if answered(answers, viewer, swim.ROUND) else "inProgress"
     if run.kind is ActivityKind.TIC_TAC_TOE:
         return "inProgress" if ttt.mover(run, answers) == viewer else "waitingForPartner"
+    if run.kind is ActivityKind.CHESS:
+        return "inProgress" if chess.mover(run, answers) == viewer else "waitingForPartner"
+    if run.kind is ActivityKind.LUDO:
+        return "inProgress" if ludo.mover(run, answers) == viewer else "waitingForPartner"
+    if run.kind is ActivityKind.QUIZ_BATTLE:
+        rounds = quiz.ROUNDS
+        return "inProgress" if clocked.has_work(viewer, answers, rounds) else "waitingForPartner"
+    if run.kind is ActivityKind.WORD_BATTLE:
+        rounds = word.ROUNDS
+        return "inProgress" if clocked.has_work(viewer, answers, rounds) else "waitingForPartner"
     if run.kind is ActivityKind.DOTS_AND_BOXES:
         return "inProgress" if dots.mover(run, answers) == viewer else "waitingForPartner"
     if run.kind is ActivityKind.DROP_FOUR:

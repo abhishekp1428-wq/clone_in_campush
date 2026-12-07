@@ -122,6 +122,12 @@ export interface AppContextValue {
   setDuoMuted(duoId: DuoId, muted: boolean): Promise<void>;
   /** The viewer's own After dark switch, saved on the server; rejects (and moves back) on failure. */
   setDuoAfterDark(duoId: DuoId, on: boolean): Promise<void>;
+  /** Proposes a name for the Duo (the other member accepts it); rejects with why it can't be one. */
+  proposeDuoName(duoId: DuoId, name: string): Promise<void>;
+  /** Accepts or declines the name waiting for an answer. */
+  answerDuoName(duoId: DuoId, accept: boolean): Promise<void>;
+  /** The viewer's own leaderboard switches for the Duo. */
+  setDuoBoard(duoId: DuoId, change: { hidden?: boolean; showName?: boolean }): Promise<void>;
   unmatch(duoId: DuoId): void;
 
   // Conversation

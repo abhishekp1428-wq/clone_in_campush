@@ -18,11 +18,13 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
+from redis.asyncio import Redis
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import conflict, unprocessable
+from app.core.config import Settings
+from app.core.errors import conflict
 from app.core.rate_limit import Limit
 from app.db.enums import MediaKind, MomentKind
 from app.db.models import DuoMoment, DuoQueueItem, DuoSceneReaction, DuoTrackReaction
@@ -30,7 +32,7 @@ from app.infra.outbox import emit
 from app.modules.activities.schemas import MomentOut
 from app.modules.duos import moments
 from app.modules.duos.service import member_duo
-from app.modules.rooms import invitations, media, music
+from app.modules.rooms import invitations, media, music, tracks
 from app.modules.rooms.catalogue import CATALOGUE
 from app.modules.rooms.schemas import (
     SCENE_KIND,
@@ -45,7 +47,6 @@ from app.modules.rooms.schemas import (
     SceneReactionOut,
     SceneReactionsOut,
     TrackEmoji,
-    TrackInfo,
     TrackReactionOut,
     TrackReactionsOut,
 )
@@ -60,14 +61,13 @@ MEDIA_LIMIT = Limit("duo-media", max_hits=120, window_seconds=60)
 
 
 def queue_item_out(item: DuoQueueItem, viewer: uuid.UUID) -> QueueItemOut:
-    track = CATALOGUE.tracks[item.track_id]
     added_by = item.added_by_id
     return QueueItemOut(
         id=item.id,
         track_id=item.track_id,
         added_by=None if added_by is None else ("me" if added_by == viewer else "them"),
         added_at=item.created_at,
-        track=TrackInfo(title=track.title, artist=track.artist, duration_ms=track.duration_ms),
+        track=tracks.info(item),
     )
 
 
@@ -148,15 +148,18 @@ async def media_states(db: AsyncSession, viewer: uuid.UUID, duo_id: uuid.UUID) -
 
 
 async def add_to_queue(
-    db: AsyncSession, viewer: uuid.UUID, duo_id: uuid.UUID, track_id: str
+    db: AsyncSession,
+    redis: Redis,
+    settings: Settings,
+    viewer: uuid.UUID,
+    duo_id: uuid.UUID,
+    track_id: str,
 ) -> tuple[QueueItemOut, bool]:
-    """The queue item (True: added now; False: it was already queued)."""
-    if track_id not in CATALOGUE.tracks:
-        raise unprocessable(
-            "track_not_found", "That song isn't in the catalogue.", {"trackId": "unknown"}
-        )
+    """The queue item (True: added now; False: it was already queued). A catalogue
+    song, or an Epidemic Sound song from a recent search where that's allowed."""
+    found = await tracks.find(redis, settings, track_id)
     match, _partner = await member_duo(db, viewer, duo_id)
-    added = await music.add_tracks(db, match.id, [(track_id, viewer)])
+    added = await music.add_tracks(db, match.id, [(track_id, viewer)], found)
     await media.states(db, match.id)  # an empty queue's first song is cued
     item = await db.scalar(
         select(DuoQueueItem).where(
@@ -192,11 +195,14 @@ async def react_to_track(
     track_id: str,
     emoji: TrackEmoji | None,
 ) -> TrackReactionsOut:
-    if track_id not in CATALOGUE.tracks:
-        raise unprocessable(
-            "track_not_found", "That song isn't in the catalogue.", {"trackId": "unknown"}
-        )
     match, _partner = await member_duo(db, viewer, duo_id)
+    queued = await db.scalar(
+        select(DuoQueueItem.id).where(
+            DuoQueueItem.match_id == match.id, DuoQueueItem.track_id == track_id
+        )
+    )
+    if track_id not in CATALOGUE.tracks and queued is None:
+        raise tracks.unknown_track()
     if emoji is None:
         await db.execute(
             delete(DuoTrackReaction).where(

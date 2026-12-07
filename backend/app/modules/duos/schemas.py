@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Literal
 
-from pydantic import StrictBool, model_validator
+from pydantic import Field, StrictBool, model_validator
 
 from app.core.schemas import ApiModel
 from app.db.enums import ActivityKind, MomentKind
@@ -51,6 +52,87 @@ class DuoSnapshot(ApiModel):
     saved_plan_run_id: uuid.UUID | None
     # Each member's After dark switch; the shelf shows only while both are on.
     after_dark: AfterDarkOut
+    # The Duo's agreed name, a proposal waiting for an answer, and both members'
+    # leaderboard switches.
+    name: DuoNameOut
+
+
+class DuoNameProposalOut(ApiModel):
+    """A name waiting for the other member's answer. ``by``: who proposed it."""
+
+    name: str
+    by: Literal["me", "them"]
+    at: datetime
+
+
+class DuoBoardOut(ApiModel):
+    """Both members' leaderboard switches. The Duo is on the board only while it has a
+    name and neither member hides it; names show only while both show theirs."""
+
+    hidden_mine: bool
+    hidden_theirs: bool
+    show_name_mine: bool
+    show_name_theirs: bool
+
+
+class DuoNameOut(ApiModel):
+    name: str | None
+    proposal: DuoNameProposalOut | None
+    board: DuoBoardOut
+
+
+class DuoNameIn(ApiModel):
+    """A name for the Duo: 3-24 letters, digits, spaces and ' - . & !"""
+
+    name: str = Field(min_length=1, max_length=60)
+
+
+class DuoBoardIn(ApiModel):
+    """The student's own leaderboard switches; leave one out to keep it as it is."""
+
+    hidden: StrictBool | None = None
+    show_name: StrictBool | None = None
+
+    @model_validator(mode="after")
+    def _something(self) -> DuoBoardIn:
+        if self.hidden is None and self.show_name is None:
+            raise ValueError("Say what to change: hidden, showName or both.")
+        return self
+
+
+BoardKind = Literal["together", "quiz_battle", "word_battle", "swim_team", "egg_race"]
+
+
+class BoardEntryOut(ApiModel):
+    """One Duo on the board. ``people``: both members' first names, only while both
+    show theirs. ``score`` is in the board's ``unit``."""
+
+    rank: int
+    duo_id: uuid.UUID
+    name: str
+    people: list[str] | None
+    score: int
+    you: bool
+
+
+class BoardYouOut(ApiModel):
+    """The viewer's Duo this week, on the board or not. ``rank``: null with no score
+    yet. ``missing``: why it isn't on the board (no name yet, or a member hides it)."""
+
+    rank: int | None
+    score: int
+    on_board: bool
+    missing: Literal["name", "hidden"] | None
+
+
+class BoardOut(ApiModel):
+    board: BoardKind
+    unit: Literal["points", "millimetres", "milliseconds"]
+    week_start: datetime
+    week_end: datetime
+    entries: list[BoardEntryOut]
+    you: BoardYouOut
+    last_week: list[BoardEntryOut]
 
 
 class AfterDarkOut(ApiModel):

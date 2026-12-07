@@ -1029,6 +1029,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/duos/{duo_id}/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** This week's leaderboard on the Duo's campus, and the Duo's own place */
+        get: operations["get_board_v1_duos__duo_id__board_get"];
+        /** The student's own leaderboard switches for this Duo */
+        put: operations["put_board_v1_duos__duo_id__board_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/duos/{duo_id}/invitations": {
         parameters: {
             query?: never;
@@ -1303,6 +1321,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/duos/{duo_id}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Propose a name for the Duo; it's the Duo's once the other member accepts */
+        put: operations["put_name_v1_duos__duo_id__name_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/duos/{duo_id}/name/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept the name the other member proposed */
+        post: operations["accept_name_v1_duos__duo_id__name_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/duos/{duo_id}/name/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decline the waiting name (or withdraw your own proposal) */
+        post: operations["decline_name_v1_duos__duo_id__name_decline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/duos/{duo_id}/rooms": {
         parameters: {
             query?: never;
@@ -1331,227 +1400,6 @@ export interface paths {
         put?: never;
         /** The student has seen the Duo, or its newest moments, now (DU2) */
         post: operations["post_seen_v1_duos__duo_id__seen_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/games/invites": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Invite a student to an existing waiting room */
-        post: operations["send_invite_v1_games_invites_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/games/invites/quick": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Create a room and invite a friend in one step */
-        post: operations["quick_invite_v1_games_invites_quick_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/games/invites/{invite_id}/accept": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Accept a game invite */
-        post: operations["accept_invite_v1_games_invites__invite_id__accept_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/games/invites/{invite_id}/decline": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Decline a game invite */
-        post: operations["decline_invite_v1_games_invites__invite_id__decline_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/games/lobby": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Campus Games lobby, stats, friends & leaderboard */
-        get: operations["get_lobby_v1_games_lobby_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/games/players/{public_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** View a campus player's game stats and achievements */
-        get: operations["player_profile_v1_games_players__public_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/games/rooms": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Create a new multiplayer game room */
-        post: operations["create_room_v1_games_rooms_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/games/rooms/join": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Join a game room by room code */
-        post: operations["join_by_code_v1_games_rooms_join_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/games/rooms/{room_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get authoritative game room state */
-        get: operations["get_room_v1_games_rooms__room_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/games/rooms/{room_id}/action": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Submit a server-validated game action */
-        post: operations["post_action_v1_games_rooms__room_id__action_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/games/rooms/{room_id}/join": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Join an open game room by ID */
-        post: operations["join_by_id_v1_games_rooms__room_id__join_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/games/rooms/{room_id}/leave": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Leave a waiting room or forfeit an active match */
-        post: operations["leave_room_v1_games_rooms__room_id__leave_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/games/rooms/{room_id}/start": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Start a waiting game room */
-        post: operations["start_room_v1_games_rooms__room_id__start_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1592,102 +1440,17 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/listen/rooms": {
+    "/v1/listen/status": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        /** Create a synchronized Listen Together room */
-        post: operations["create_room_v1_listen_rooms_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/listen/rooms/join": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Join an existing Listen Together room by code */
-        post: operations["join_room_v1_listen_rooms_join_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/listen/rooms/{room_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Fetch authoritative room state, participants, and playback clock */
-        get: operations["get_room_v1_listen_rooms__room_id__get"];
+        /** Whether song search can be used here */
+        get: operations["get_status_v1_listen_status_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/listen/rooms/{room_id}/command": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Send a server-validated playback command (play, pause, seek, set_track) */
-        post: operations["command_room_v1_listen_rooms__room_id__command_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/listen/rooms/{room_id}/controller": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Host transfers or reclaims playback control in the room */
-        post: operations["transfer_controller_v1_listen_rooms__room_id__controller_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/listen/rooms/{room_id}/leave": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Leave a Listen Together room */
-        post: operations["leave_room_v1_listen_rooms__room_id__leave_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2471,48 +2234,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** AchievementOut */
-        AchievementOut: {
-            /** Description */
-            description: string;
-            /** Icon */
-            icon: string;
-            /** Id */
-            id: string;
-            /** Title */
-            title: string;
-            /**
-             * Unlockedat
-             * Format: date-time
-             */
-            unlockedAt: string;
-        };
-        /** ActiveRoomRefOut */
-        ActiveRoomRefOut: {
-            /**
-             * Gametype
-             * @enum {string}
-             */
-            gameType: "ludo" | "chess" | "quiz_battle" | "word_battle";
-            /** Roomcode */
-            roomCode: string;
-            /**
-             * Roomid
-             * Format: uuid
-             */
-            roomId: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "waiting" | "playing";
-        };
         /**
          * ActivityKind
          * @description The Duo activities: Phase 14's ten, then the games of "The Last Page".
          * @enum {string}
          */
-        ActivityKind: "this_or_that" | "would_you_rather" | "two_truths" | "guess_me" | "our_questions" | "first_hangout" | "campus_bingo" | "campus_memory" | "song_swap" | "movie_pick" | "who_more_likely" | "never_have_i_ever" | "stone_paper_scissors" | "name_place_animal_thing" | "book_cricket" | "tic_tac_toe" | "dots_and_boxes" | "drop_four" | "petals" | "rough_sketch" | "who_more_likely_after_dark" | "never_have_i_ever_after_dark" | "truth_or_dare" | "egg_race" | "swim_team";
+        ActivityKind: "this_or_that" | "would_you_rather" | "two_truths" | "guess_me" | "our_questions" | "first_hangout" | "campus_bingo" | "campus_memory" | "song_swap" | "movie_pick" | "who_more_likely" | "never_have_i_ever" | "stone_paper_scissors" | "name_place_animal_thing" | "book_cricket" | "tic_tac_toe" | "dots_and_boxes" | "drop_four" | "petals" | "rough_sketch" | "who_more_likely_after_dark" | "never_have_i_ever_after_dark" | "truth_or_dare" | "egg_race" | "swim_team" | "chess" | "ludo" | "quiz_battle" | "word_battle";
         /**
          * ActivitySummary
          * @description A Duo's activities at a glance (Matches, the Duo snapshot).
@@ -2629,7 +2356,7 @@ export interface components {
          */
         AnswerIn: {
             /** Answer */
-            answer: components["schemas"]["ChoiceAnswer"] | components["schemas"]["PointAnswer"] | components["schemas"]["HaveAnswer"] | components["schemas"]["GuessAnswer"] | components["schemas"]["StatementsAnswer"] | components["schemas"]["TextAnswer"] | components["schemas"]["HangoutAnswer"] | components["schemas"]["BingoAnswer"] | components["schemas"]["TrackAnswer"] | components["schemas"]["MovieAnswer"] | components["schemas"]["ThrowAnswer"] | components["schemas"]["OpenAnswer"] | components["schemas"]["NameAnswer"] | components["schemas"]["BallAnswer"] | components["schemas"]["MoveAnswer"] | components["schemas"]["WordPickAnswer"] | components["schemas"]["LetterAnswer"] | components["schemas"]["SketchAnswer"] | components["schemas"]["WordGuessAnswer"] | components["schemas"]["TodPickAnswer"] | components["schemas"]["TodReplyAnswer"] | components["schemas"]["RaceAnswer"] | components["schemas"]["SwimResultAnswer"];
+            answer: components["schemas"]["ChoiceAnswer"] | components["schemas"]["PointAnswer"] | components["schemas"]["HaveAnswer"] | components["schemas"]["GuessAnswer"] | components["schemas"]["StatementsAnswer"] | components["schemas"]["TextAnswer"] | components["schemas"]["HangoutAnswer"] | components["schemas"]["BingoAnswer"] | components["schemas"]["TrackAnswer"] | components["schemas"]["MovieAnswer"] | components["schemas"]["ThrowAnswer"] | components["schemas"]["OpenAnswer"] | components["schemas"]["NameAnswer"] | components["schemas"]["BallAnswer"] | components["schemas"]["MoveAnswer"] | components["schemas"]["WordPickAnswer"] | components["schemas"]["LetterAnswer"] | components["schemas"]["SketchAnswer"] | components["schemas"]["WordGuessAnswer"] | components["schemas"]["TodPickAnswer"] | components["schemas"]["TodReplyAnswer"] | components["schemas"]["RaceAnswer"] | components["schemas"]["SwimResultAnswer"] | components["schemas"]["ChessMoveAnswer"] | components["schemas"]["ResignAnswer"] | components["schemas"]["TokenAnswer"] | components["schemas"]["QuizAnswer"] | components["schemas"]["WordsAnswer"];
             /** Clientcommandid */
             clientCommandId: string;
             /** Roundkey */
@@ -2766,6 +2493,71 @@ export interface components {
             /** Username */
             username: string;
         };
+        /**
+         * BoardEntryOut
+         * @description One Duo on the board. ``people``: both members' first names, only while both
+         *     show theirs. ``score`` is in the board's ``unit``.
+         */
+        BoardEntryOut: {
+            /**
+             * Duoid
+             * Format: uuid
+             */
+            duoId: string;
+            /** Name */
+            name: string;
+            /** People */
+            people: string[] | null;
+            /** Rank */
+            rank: number;
+            /** Score */
+            score: number;
+            /** You */
+            you: boolean;
+        };
+        /** BoardOut */
+        BoardOut: {
+            /**
+             * Board
+             * @enum {string}
+             */
+            board: "together" | "quiz_battle" | "word_battle" | "swim_team" | "egg_race";
+            /** Entries */
+            entries: components["schemas"]["BoardEntryOut"][];
+            /** Lastweek */
+            lastWeek: components["schemas"]["BoardEntryOut"][];
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "points" | "millimetres" | "milliseconds";
+            /**
+             * Weekend
+             * Format: date-time
+             */
+            weekEnd: string;
+            /**
+             * Weekstart
+             * Format: date-time
+             */
+            weekStart: string;
+            you: components["schemas"]["BoardYouOut"];
+        };
+        /**
+         * BoardYouOut
+         * @description The viewer's Duo this week, on the board or not. ``rank``: null with no score
+         *     yet. ``missing``: why it isn't on the board (no name yet, or a member hides it).
+         */
+        BoardYouOut: {
+            /** Missing */
+            missing: ("name" | "hidden") | null;
+            /** Onboard */
+            onBoard: boolean;
+            /** Rank */
+            rank: number | null;
+            /** Score */
+            score: number;
+        };
         /** BoxesOut */
         BoxesOut: {
             /** Mine */
@@ -2779,43 +2571,6 @@ export interface components {
             nextCursor: string | null;
             /** Posts */
             posts: components["schemas"]["CampusPostOut"][];
-        };
-        /** CampusGameInviteOut */
-        CampusGameInviteOut: {
-            /**
-             * Createdat
-             * Format: date-time
-             */
-            createdAt: string;
-            /**
-             * Expiresat
-             * Format: date-time
-             */
-            expiresAt: string;
-            fromPerson: components["schemas"]["CampusPersonOut"];
-            /**
-             * Gametype
-             * @enum {string}
-             */
-            gameType: "ludo" | "chess" | "quiz_battle" | "word_battle";
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Roomcode */
-            roomCode: string;
-            /**
-             * Roomid
-             * Format: uuid
-             */
-            roomId: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "pending" | "accepted" | "declined" | "cancelled" | "expired";
-            toPerson: components["schemas"]["CampusPersonOut"];
         };
         /** CampusLikeOut */
         CampusLikeOut: {
@@ -3086,6 +2841,127 @@ export interface components {
             planId?: string | null;
         };
         /**
+         * ChessLegalOut
+         * @description A move the viewer may make now; ``promotes``: it asks which piece.
+         */
+        ChessLegalOut: {
+            /** Fromsquare */
+            fromSquare: number;
+            /** Promotes */
+            promotes: boolean;
+            /** Tosquare */
+            toSquare: number;
+        };
+        /**
+         * ChessMoveAnswer
+         * @description Chess: one move. Squares are 0-63 row by row from Black's side (a8 is 0, h1 is
+         *     63); ``promotion`` is the piece a pawn reaching the last rank becomes.
+         */
+        ChessMoveAnswer: {
+            /** Fromsquare */
+            fromSquare: number;
+            /** Promotion */
+            promotion?: ("q" | "r" | "b" | "n") | null;
+            /** Tosquare */
+            toSquare: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "chess_move";
+        };
+        /**
+         * ChessMoveOut
+         * @description One move: who made it, from and to (0-63), what it became, what it took, and
+         *     whether it gave check.
+         */
+        ChessMoveOut: {
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "me" | "them";
+            /** Captured */
+            captured: string | null;
+            /** Check */
+            check: boolean;
+            /** Fromsquare */
+            fromSquare: number;
+            /**
+             * Madeat
+             * Format: date-time
+             */
+            madeAt: string;
+            /** Promotion */
+            promotion: ("q" | "r" | "b" | "n") | null;
+            /** Tosquare */
+            toSquare: number;
+        };
+        /**
+         * ChessRunOut
+         * @description Chess. ``board``: 64 squares from a8 to h1, each a piece ("wK", "bP"…) or null.
+         *     ``color``: the viewer's (white moves first; you swap every game). ``legal``: the
+         *     viewer's moves, only on their turn. ``result``: how it ended; null while playing.
+         */
+        ChessRunOut: {
+            /** Board */
+            board: (string | null)[];
+            /**
+             * Color
+             * @enum {string}
+             */
+            color: "white" | "black";
+            /** Completedat */
+            completedAt: string | null;
+            /** Ended */
+            ended: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Incheck */
+            inCheck: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "chess";
+            /** Legal */
+            legal: components["schemas"]["ChessLegalOut"][];
+            moment: components["schemas"]["MomentOut"] | null;
+            /** Moves */
+            moves: components["schemas"]["ChessMoveOut"][];
+            /** Result */
+            result: ("checkmate" | "stalemate" | "repetition" | "fifty_moves" | "material" | "resigned") | null;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /**
+             * Startedby
+             * @enum {string}
+             */
+            startedBy: "me" | "them";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "inProgress" | "waitingForPartner" | "readyToReveal" | "completed";
+            /** Turn */
+            turn: ("me" | "them") | null;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Version */
+            version: number;
+            /** Winner */
+            winner: ("me" | "them") | "draw" | null;
+        };
+        /**
          * ChoiceAnswer
          * @description This or That, Would You Rather: the option picked (0 or 1).
          */
@@ -3222,32 +3098,6 @@ export interface components {
             partnerReadUpTo: number | null;
             /** Unread */
             unread: number;
-        };
-        /** CreateListenRoomIn */
-        CreateListenRoomIn: {
-            /** Trackid */
-            trackId?: string | null;
-        };
-        /** CreateRoomIn */
-        CreateRoomIn: {
-            /**
-             * Gametype
-             * @enum {string}
-             */
-            gameType: "ludo" | "chess" | "quiz_battle" | "word_battle";
-            /** Invitepublicid */
-            invitePublicId?: string | null;
-            /**
-             * Maxplayers
-             * @default 2
-             */
-            maxPlayers: number;
-            /**
-             * Visibility
-             * @default private
-             * @enum {string}
-             */
-            visibility: "private" | "friends" | "campus";
         };
         /**
          * CricketRunOut
@@ -3622,6 +3472,31 @@ export interface components {
             winner: ("me" | "them") | "draw" | null;
         };
         /**
+         * DuoBoardIn
+         * @description The student's own leaderboard switches; leave one out to keep it as it is.
+         */
+        DuoBoardIn: {
+            /** Hidden */
+            hidden?: boolean | null;
+            /** Showname */
+            showName?: boolean | null;
+        };
+        /**
+         * DuoBoardOut
+         * @description Both members' leaderboard switches. The Duo is on the board only while it has a
+         *     name and neither member hides it; names show only while both show theirs.
+         */
+        DuoBoardOut: {
+            /** Hiddenmine */
+            hiddenMine: boolean;
+            /** Hiddentheirs */
+            hiddenTheirs: boolean;
+            /** Shownamemine */
+            showNameMine: boolean;
+            /** Shownametheirs */
+            showNameTheirs: boolean;
+        };
+        /**
          * DuoMemberSettings
          * @description The student's own settings for one Duo (DU3).
          */
@@ -3640,6 +3515,39 @@ export interface components {
             momentsSeenAt: string | null;
             /** Muted */
             muted: boolean;
+        };
+        /**
+         * DuoNameIn
+         * @description A name for the Duo: 3-24 letters, digits, spaces and ' - . & !
+         */
+        DuoNameIn: {
+            /** Name */
+            name: string;
+        };
+        /** DuoNameOut */
+        DuoNameOut: {
+            board: components["schemas"]["DuoBoardOut"];
+            /** Name */
+            name: string | null;
+            proposal: components["schemas"]["DuoNameProposalOut"] | null;
+        };
+        /**
+         * DuoNameProposalOut
+         * @description A name waiting for the other member's answer. ``by``: who proposed it.
+         */
+        DuoNameProposalOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "me" | "them";
+            /** Name */
+            name: string;
         };
         /**
          * DuoRoom
@@ -3688,34 +3596,12 @@ export interface components {
              */
             id: string;
             me: components["schemas"]["DuoMemberState"];
+            name: components["schemas"]["DuoNameOut"];
             partner: components["schemas"]["DiscoveryCard"];
             /** Savedplanrunid */
             savedPlanRunId: string | null;
             /** Version */
             version: number;
-        };
-        /** FriendOnlineOut */
-        FriendOnlineOut: {
-            /**
-             * Duoid
-             * Format: uuid
-             */
-            duoId: string;
-            person: components["schemas"]["CampusPersonOut"];
-            /**
-             * Presence
-             * @enum {string}
-             */
-            presence: "online" | "away" | "offline";
-        };
-        /** GameActionIn */
-        GameActionIn: {
-            /** Action */
-            action: string;
-            /** Payload */
-            payload?: {
-                [key: string]: unknown;
-            };
         };
         /**
          * GameInviteCreate
@@ -3789,95 +3675,6 @@ export interface components {
             /** Round */
             round: number;
         };
-        /** GamePlayerOut */
-        GamePlayerOut: {
-            /**
-             * Connected
-             * @default true
-             */
-            connected: boolean;
-            /**
-             * Ishost
-             * @default false
-             */
-            isHost: boolean;
-            /**
-             * Isme
-             * @default false
-             */
-            isMe: boolean;
-            /** Name */
-            name: string;
-            /** Photourl */
-            photoUrl: string | null;
-            /**
-             * Publicid
-             * Format: uuid
-             */
-            publicId: string;
-            /** Result */
-            result?: ("win" | "loss" | "draw" | "forfeit") | null;
-            /** Score */
-            score: number;
-            /** Seat */
-            seat: number;
-        };
-        /** GameRoomOut */
-        GameRoomOut: {
-            /**
-             * Createdat
-             * Format: date-time
-             */
-            createdAt: string;
-            /** Endedat */
-            endedAt?: string | null;
-            /**
-             * Gametype
-             * @enum {string}
-             */
-            gameType: "ludo" | "chess" | "quiz_battle" | "word_battle";
-            /**
-             * Hostpublicid
-             * Format: uuid
-             */
-            hostPublicId: string;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Maxplayers */
-            maxPlayers: number;
-            /** Players */
-            players: components["schemas"]["GamePlayerOut"][];
-            /** Roomcode */
-            roomCode: string;
-            /** Startedat */
-            startedAt?: string | null;
-            /** State */
-            state: {
-                [key: string]: unknown;
-            };
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "waiting" | "playing" | "finished" | "cancelled";
-            /**
-             * Updatedat
-             * Format: date-time
-             */
-            updatedAt: string;
-            /** Version */
-            version: number;
-            /**
-             * Visibility
-             * @enum {string}
-             */
-            visibility: "private" | "friends" | "campus";
-            /** Winnerpublicid */
-            winnerPublicId?: string | null;
-        };
         /** GameRoundOut */
         GameRoundOut: {
             /** Mine */
@@ -3887,33 +3684,6 @@ export interface components {
             /** Theirs */
             theirs: number;
         };
-        /** GameStatsOut */
-        GameStatsOut: {
-            /** Achievements */
-            achievements: components["schemas"]["AchievementOut"][];
-            /** Beststreak */
-            bestStreak: number;
-            /** Chesswins */
-            chessWins: number;
-            /** Currentstreak */
-            currentStreak: number;
-            /** Draws */
-            draws: number;
-            /** Gamesplayed */
-            gamesPlayed: number;
-            /** Losses */
-            losses: number;
-            /** Ludowins */
-            ludoWins: number;
-            /** Quizwins */
-            quizWins: number;
-            /** Totalpoints */
-            totalPoints: number;
-            /** Wins */
-            wins: number;
-            /** Wordwins */
-            wordWins: number;
-        };
         /**
          * GameSummary
          * @description How often the Duo has played a game, and the last result.
@@ -3922,25 +3692,6 @@ export interface components {
             last: components["schemas"]["LastResult"] | null;
             /** Played */
             played: number;
-        };
-        /** GamesLobbyOut */
-        GamesLobbyOut: {
-            activeRoom: components["schemas"]["ActiveRoomRefOut"] | null;
-            /** Friendsonline */
-            friendsOnline: components["schemas"]["FriendOnlineOut"][];
-            /** Incominginvites */
-            incomingInvites: components["schemas"]["CampusGameInviteOut"][];
-            /** Leaderboard */
-            leaderboard: components["schemas"]["LeaderboardEntryOut"][];
-            /** Myrank */
-            myRank: number | null;
-            /** Openrooms */
-            openRooms: components["schemas"]["OpenRoomSummaryOut"][];
-            /** Outgoinginvites */
-            outgoingInvites: components["schemas"]["CampusGameInviteOut"][];
-            /** Recentmatches */
-            recentMatches: components["schemas"]["RecentMatchOut"][];
-            stats: components["schemas"]["GameStatsOut"];
         };
         /**
          * GenderPreference
@@ -4325,16 +4076,6 @@ export interface components {
             /** Swapsearned */
             swapsEarned: number;
         };
-        /** JoinListenRoomIn */
-        JoinListenRoomIn: {
-            /** Roomcode */
-            roomCode: string;
-        };
-        /** JoinRoomIn */
-        JoinRoomIn: {
-            /** Roomcode */
-            roomCode: string;
-        };
         /** LastMessage */
         LastMessage: {
             /**
@@ -4375,25 +4116,6 @@ export interface components {
             mine: number;
             /** Theirs */
             theirs: number;
-        };
-        /** LeaderboardEntryOut */
-        LeaderboardEntryOut: {
-            /** Currentstreak */
-            currentStreak: number;
-            /** Gamesplayed */
-            gamesPlayed: number;
-            /**
-             * Isme
-             * @default false
-             */
-            isMe: boolean;
-            person: components["schemas"]["CampusPersonOut"];
-            /** Rank */
-            rank: number;
-            /** Totalpoints */
-            totalPoints: number;
-            /** Wins */
-            wins: number;
         };
         /**
          * LetterAnswer
@@ -4546,103 +4268,6 @@ export interface components {
             /** Items */
             items: components["schemas"]["DiscoveryCard"][];
         };
-        /** ListenCommandIn */
-        ListenCommandIn: {
-            /**
-             * Action
-             * @enum {string}
-             */
-            action: "set_track" | "play" | "pause" | "seek";
-            /** Expectedversion */
-            expectedVersion?: number | null;
-            /** Positionms */
-            positionMs?: number | null;
-            /** Trackid */
-            trackId?: string | null;
-        };
-        /** ListenParticipantOut */
-        ListenParticipantOut: {
-            /** Avatarurl */
-            avatarUrl?: string | null;
-            /** Connected */
-            connected: boolean;
-            /** Displayname */
-            displayName: string;
-            /** Iscontroller */
-            isController: boolean;
-            /**
-             * Joinedat
-             * Format: date-time
-             */
-            joinedAt: string;
-            /**
-             * Role
-             * @enum {string}
-             */
-            role: "host" | "listener";
-            /**
-             * Userid
-             * Format: uuid
-             */
-            userId: string;
-        };
-        /** ListenPlaybackOut */
-        ListenPlaybackOut: {
-            /**
-             * Effectiveat
-             * Format: date-time
-             */
-            effectiveAt: string;
-            /** Playing */
-            playing: boolean;
-            /** Positionms */
-            positionMs: number;
-            /**
-             * Servertime
-             * Format: date-time
-             */
-            serverTime: string;
-            /** Updatedbyuserid */
-            updatedByUserId?: string | null;
-            /** Version */
-            version: number;
-        };
-        /** ListenRoomOut */
-        ListenRoomOut: {
-            /**
-             * Controlleruserid
-             * Format: uuid
-             */
-            controllerUserId: string;
-            /**
-             * Hostuserid
-             * Format: uuid
-             */
-            hostUserId: string;
-            /** Licensingnote */
-            licensingNote: string;
-            /**
-             * Localprototypeonly
-             * @default true
-             */
-            localPrototypeOnly: boolean;
-            /** Participants */
-            participants: components["schemas"]["ListenParticipantOut"][];
-            playback: components["schemas"]["ListenPlaybackOut"];
-            /** Roomcode */
-            roomCode: string;
-            /**
-             * Roomid
-             * Format: uuid
-             */
-            roomId: string;
-            track?: components["schemas"]["ListenTrackOut"] | null;
-            /**
-             * Updatedat
-             * Format: date-time
-             */
-            updatedAt: string;
-        };
         /** ListenSearchResponse */
         ListenSearchResponse: {
             /** Licensingnote */
@@ -4654,6 +4279,15 @@ export interface components {
             localPrototypeOnly: boolean;
             /** Tracks */
             tracks: components["schemas"]["ListenTrackOut"][];
+        };
+        /**
+         * ListenStatus
+         * @description Whether song search can be used here (never on a deployed server without a
+         *     commercial agreement, nor without a key): asked without calling the provider.
+         */
+        ListenStatus: {
+            /** Available */
+            available: boolean;
         };
         /** ListenTrackOut */
         ListenTrackOut: {
@@ -4723,6 +4357,101 @@ export interface components {
              * @enum {string}
              */
             provider: "face_challenge" | "local_dev";
+        };
+        /**
+         * LudoRunOut
+         * @description Ludo for two. ``mine``/``theirs``: four token positions, each from its own
+         *     side's start (see ``LudoStepOut``). ``dice``: the roll waiting for a choice.
+         *     ``choices``: the tokens the viewer may move with it (their turn only). ``steps``:
+         *     the latest rolls, oldest first.
+         */
+        LudoRunOut: {
+            /** Choices */
+            choices: number[];
+            /**
+             * Color
+             * @enum {string}
+             */
+            color: "red" | "yellow";
+            /** Completedat */
+            completedAt: string | null;
+            /** Dice */
+            dice: number | null;
+            /** Ended */
+            ended: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Key */
+            key: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "ludo";
+            /** Mine */
+            mine: number[];
+            moment: components["schemas"]["MomentOut"] | null;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /**
+             * Startedby
+             * @enum {string}
+             */
+            startedBy: "me" | "them";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "inProgress" | "waitingForPartner" | "readyToReveal" | "completed";
+            /** Steps */
+            steps: components["schemas"]["LudoStepOut"][];
+            /** Theirs */
+            theirs: number[];
+            /** Turn */
+            turn: ("me" | "them") | null;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Version */
+            version: number;
+            /** Winner */
+            winner: ("me" | "them") | "draw" | null;
+        };
+        /**
+         * LudoStepOut
+         * @description One roll, in order: who rolled what, and what it did. ``token``: the token that
+         *     moved (null when none could); positions are the roller's own (-1 base, 0-50 the
+         *     track from their start, 51-55 their home column, 56 home). ``auto``: the only move
+         *     there was, made for them. ``passed``: why the roll moved nothing.
+         */
+        LudoStepOut: {
+            /** Auto */
+            auto: boolean;
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "me" | "them";
+            /** Captured */
+            captured: number;
+            /** Dice */
+            dice: number;
+            /** Frompos */
+            fromPos: number | null;
+            /** Passed */
+            passed: ("no_move" | "three_sixes") | null;
+            /** Topos */
+            toPos: number | null;
+            /** Token */
+            token: number | null;
         };
         /** MatchOut */
         MatchOut: {
@@ -4956,7 +4685,7 @@ export interface components {
          * @description What a shared moment records: a finished activity, or something from a room.
          * @enum {string}
          */
-        MomentKind: "this_or_that" | "would_you_rather" | "two_truths" | "guess_me" | "our_questions" | "first_hangout" | "campus_bingo" | "campus_memory" | "song_swap" | "movie_pick" | "who_more_likely" | "never_have_i_ever" | "stone_paper_scissors" | "name_place_animal_thing" | "book_cricket" | "tic_tac_toe" | "dots_and_boxes" | "drop_four" | "petals" | "rough_sketch" | "who_more_likely_after_dark" | "never_have_i_ever_after_dark" | "truth_or_dare" | "egg_race" | "swim_team" | "song_loved" | "movie_night";
+        MomentKind: "this_or_that" | "would_you_rather" | "two_truths" | "guess_me" | "our_questions" | "first_hangout" | "campus_bingo" | "campus_memory" | "song_swap" | "movie_pick" | "who_more_likely" | "never_have_i_ever" | "stone_paper_scissors" | "name_place_animal_thing" | "book_cricket" | "tic_tac_toe" | "dots_and_boxes" | "drop_four" | "petals" | "rough_sketch" | "who_more_likely_after_dark" | "never_have_i_ever_after_dark" | "truth_or_dare" | "egg_race" | "swim_team" | "chess" | "ludo" | "quiz_battle" | "word_battle" | "song_loved" | "movie_night";
         /**
          * MomentOut
          * @description The moment a run left in the Duo (the app words it from the run).
@@ -5369,36 +5098,6 @@ export interface components {
              */
             type: "open";
         };
-        /** OpenRoomSummaryOut */
-        OpenRoomSummaryOut: {
-            /**
-             * Createdat
-             * Format: date-time
-             */
-            createdAt: string;
-            /**
-             * Gametype
-             * @enum {string}
-             */
-            gameType: "ludo" | "chess" | "quiz_battle" | "word_battle";
-            host: components["schemas"]["CampusPersonOut"];
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Maxplayers */
-            maxPlayers: number;
-            /** Playercount */
-            playerCount: number;
-            /** Roomcode */
-            roomCode: string;
-            /**
-             * Visibility
-             * @enum {string}
-             */
-            visibility: "private" | "friends" | "campus";
-        };
         /**
          * OrderStatusOut
          * @description Where one order stands (the app asks while the student pays).
@@ -5714,13 +5413,6 @@ export interface components {
             /** Items */
             items: components["schemas"]["PlanOut"][];
         };
-        /** PlayerGameProfileOut */
-        PlayerGameProfileOut: {
-            person: components["schemas"]["CampusPersonOut"];
-            /** Recentmatches */
-            recentMatches: components["schemas"]["RecentMatchOut"][];
-            stats: components["schemas"]["GameStatsOut"];
-        };
         /**
          * PointAnswer
          * @description Who's More Likely: who the member points at.
@@ -6022,18 +5714,108 @@ export interface components {
             /** Trackid */
             trackId: string;
         };
-        /** QuickInviteIn */
-        QuickInviteIn: {
+        /**
+         * QuizAnswer
+         * @description Quiz Battle: the option picked for an opened question; -1 when the clock ran
+         *     out before a pick (no answer, no points).
+         */
+        QuizAnswer: {
+            /** Choice */
+            choice: number;
             /**
-             * Gametype
+             * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            gameType: "ludo" | "chess" | "quiz_battle" | "word_battle";
+            type: "quiz";
+        };
+        /** QuizQuestionOut */
+        QuizQuestionOut: {
+            /** Category */
+            category: string;
+            /** Options */
+            options: string[];
+            /** Prompt */
+            prompt: string;
+        };
+        /**
+         * QuizRoundOut
+         * @description A revealed question: the right option, each pick (null: none in time), and points.
+         */
+        QuizRoundOut: {
+            /** Correct */
+            correct: number;
+            /** Mine */
+            mine: number | null;
+            /** Minepoints */
+            minePoints: number;
+            question: components["schemas"]["QuizQuestionOut"];
+            /** Theirs */
+            theirs: number | null;
+            /** Theirspoints */
+            theirsPoints: number;
+        };
+        /**
+         * QuizRunOut
+         * @description Quiz Battle. Like Name Place Animal Thing: ``openQuestion`` is the one the viewer
+         *     opened and hasn't answered (``openedAt`` starts their ``seconds``); a question they
+         *     haven't opened is never sent, nor any answer before both are in.
+         */
+        QuizRunOut: {
+            /** Completedat */
+            completedAt: string | null;
+            /** Ended */
+            ended: boolean;
             /**
-             * Topublicid
+             * Id
              * Format: uuid
              */
-            toPublicId: string;
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "quiz_battle";
+            moment: components["schemas"]["MomentOut"] | null;
+            openQuestion: components["schemas"]["QuizQuestionOut"] | null;
+            /** Openround */
+            openRound: number | null;
+            /** Openedat */
+            openedAt: string | null;
+            /** Partneranswered */
+            partnerAnswered: number[];
+            /** Rounds */
+            rounds: components["schemas"]["QuizRoundOut"][];
+            /** Roundstotal */
+            roundsTotal: number;
+            /** Sealed */
+            sealed: number[];
+            /** Seconds */
+            seconds: number;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /**
+             * Startedby
+             * @enum {string}
+             */
+            startedBy: "me" | "them";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "inProgress" | "waitingForPartner" | "readyToReveal" | "completed";
+            totals: components["schemas"]["NameTotalsOut"];
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Version */
+            version: number;
+            /** Winner */
+            winner: ("me" | "them") | "draw" | null;
         };
         /**
          * RaceAnswer
@@ -6159,27 +5941,6 @@ export interface components {
              */
             status: "ready" | "unavailable";
         };
-        /** RecentMatchOut */
-        RecentMatchOut: {
-            /** Endedat */
-            endedAt: string | null;
-            /**
-             * Gametype
-             * @enum {string}
-             */
-            gameType: "ludo" | "chess" | "quiz_battle" | "word_battle";
-            /** Opponents */
-            opponents: components["schemas"]["CampusPersonOut"][];
-            /** Result */
-            result: ("win" | "loss" | "draw" | "forfeit") | null;
-            /**
-             * Roomid
-             * Format: uuid
-             */
-            roomId: string;
-            /** Score */
-            score: number;
-        };
         /** RedeemIn */
         RedeemIn: {
             /** Code */
@@ -6234,7 +5995,7 @@ export interface components {
              * Subjecttype
              * @enum {string}
              */
-            subjectType: "profile" | "duo" | "message" | "post";
+            subjectType: "profile" | "duo" | "message" | "post" | "duo_name";
         };
         /** ReportDetailOut */
         ReportDetailOut: {
@@ -6266,7 +6027,7 @@ export interface components {
          * ReportSubject
          * @enum {string}
          */
-        ReportSubject: "profile" | "duo" | "message" | "post";
+        ReportSubject: "profile" | "duo" | "message" | "post" | "duo_name";
         /** ResendRequest */
         ResendRequest: {
             /**
@@ -6274,6 +6035,17 @@ export interface components {
              * Format: uuid
              */
             challengeId: string;
+        };
+        /**
+         * ResignAnswer
+         * @description Chess, Ludo: the game goes to the other (it counts as theirs).
+         */
+        ResignAnswer: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "resign";
         };
         /** RevokeEntitlementIn */
         RevokeEntitlementIn: {
@@ -6315,7 +6087,7 @@ export interface components {
          */
         RunsPage: {
             /** Items */
-            items: (components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"] | components["schemas"]["SwimRunOut"])[];
+            items: (components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"] | components["schemas"]["SwimRunOut"] | components["schemas"]["ChessRunOut"] | components["schemas"]["LudoRunOut"] | components["schemas"]["QuizRunOut"] | components["schemas"]["WordRunOut"])[];
         };
         /** SceneReactionCreate */
         SceneReactionCreate: {
@@ -6378,19 +6150,6 @@ export interface components {
             mine: boolean;
             /** Questionid */
             questionId: string;
-        };
-        /** SendInviteIn */
-        SendInviteIn: {
-            /**
-             * Roomid
-             * Format: uuid
-             */
-            roomId: string;
-            /**
-             * Topublicid
-             * Format: uuid
-             */
-            toPublicId: string;
         };
         /** SessionResponse */
         SessionResponse: {
@@ -7016,6 +6775,19 @@ export interface components {
             text: string | null;
         };
         /**
+         * TokenAnswer
+         * @description Ludo: which of your four tokens takes the roll.
+         */
+        TokenAnswer: {
+            /** Token */
+            token: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "token";
+        };
+        /**
          * TrackAnswer
          * @description Song Swap: the track picked for the other member.
          */
@@ -7030,7 +6802,8 @@ export interface components {
         };
         /**
          * TrackInfo
-         * @description The catalogue's words for a track (the app draws it from the same package).
+         * @description A song's words: the catalogue's (the app draws it from the same package), or an
+         *     Epidemic Sound song's.
          */
         TrackInfo: {
             /** Artist */
@@ -7094,14 +6867,6 @@ export interface components {
             trackId: string;
             /** Url */
             url: string;
-        };
-        /** TransferControlIn */
-        TransferControlIn: {
-            /**
-             * Controlleruserid
-             * Format: uuid
-             */
-            controllerUserId: string;
         };
         /**
          * TruthOrDareRunOut
@@ -7378,6 +7143,109 @@ export interface components {
              * @enum {string}
              */
             type: "word_pick";
+        };
+        /** WordPlayOut */
+        WordPlayOut: {
+            /** Points */
+            points: number;
+            /** Word */
+            word: string;
+        };
+        /**
+         * WordRoundOut
+         * @description A revealed rack: each side's accepted words, and the seven-letter word in it.
+         */
+        WordRoundOut: {
+            /** Best */
+            best: string;
+            /** Mine */
+            mine: components["schemas"]["WordPlayOut"][];
+            /** Minepoints */
+            minePoints: number;
+            /** Rack */
+            rack: string[];
+            /** Theirs */
+            theirs: components["schemas"]["WordPlayOut"][];
+            /** Theirspoints */
+            theirsPoints: number;
+        };
+        /**
+         * WordRunOut
+         * @description Word Battle. ``openRack`` is the rack the viewer opened and hasn't answered
+         *     (``openedAt`` starts their ``seconds``); one they haven't opened is never sent.
+         */
+        WordRunOut: {
+            /** Completedat */
+            completedAt: string | null;
+            /** Ended */
+            ended: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "word_battle";
+            moment: components["schemas"]["MomentOut"] | null;
+            /** Openrack */
+            openRack: string[] | null;
+            /** Openround */
+            openRound: number | null;
+            /** Openedat */
+            openedAt: string | null;
+            /** Partneranswered */
+            partnerAnswered: number[];
+            /** Rounds */
+            rounds: components["schemas"]["WordRoundOut"][];
+            /** Roundstotal */
+            roundsTotal: number;
+            /** Sealed */
+            sealed: number[];
+            /** Sealedplays */
+            sealedPlays: components["schemas"]["WordPlayOut"][][];
+            /** Seconds */
+            seconds: number;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /**
+             * Startedby
+             * @enum {string}
+             */
+            startedBy: "me" | "them";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "inProgress" | "waitingForPartner" | "readyToReveal" | "completed";
+            totals: components["schemas"]["NameTotalsOut"];
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Version */
+            version: number;
+            /** Winner */
+            winner: ("me" | "them") | "draw" | null;
+        };
+        /**
+         * WordsAnswer
+         * @description Word Battle: the words made from an opened rack (each checked by the server).
+         */
+        WordsAnswer: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "words";
+            /** Words */
+            words: string[];
         };
         /** WrittenRunOut */
         WrittenRunOut: {
@@ -13097,7 +12965,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"] | components["schemas"]["SwimRunOut"];
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"] | components["schemas"]["SwimRunOut"] | components["schemas"]["ChessRunOut"] | components["schemas"]["LudoRunOut"] | components["schemas"]["QuizRunOut"] | components["schemas"]["WordRunOut"];
                 };
             };
             /** @description The request is not valid. */
@@ -13210,7 +13078,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"] | components["schemas"]["SwimRunOut"];
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"] | components["schemas"]["SwimRunOut"] | components["schemas"]["ChessRunOut"] | components["schemas"]["LudoRunOut"] | components["schemas"]["QuizRunOut"] | components["schemas"]["WordRunOut"];
                 };
             };
             /** @description The request is not valid. */
@@ -13334,7 +13202,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"] | components["schemas"]["SwimRunOut"];
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"] | components["schemas"]["SwimRunOut"] | components["schemas"]["ChessRunOut"] | components["schemas"]["LudoRunOut"] | components["schemas"]["QuizRunOut"] | components["schemas"]["WordRunOut"];
                 };
             };
             /** @description The request is not valid. */
@@ -13461,7 +13329,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"] | components["schemas"]["SwimRunOut"];
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"] | components["schemas"]["SwimRunOut"] | components["schemas"]["ChessRunOut"] | components["schemas"]["LudoRunOut"] | components["schemas"]["QuizRunOut"] | components["schemas"]["WordRunOut"];
                 };
             };
             /** @description The request is not valid. */
@@ -13574,7 +13442,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"] | components["schemas"]["SwimRunOut"];
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"] | components["schemas"]["SwimRunOut"] | components["schemas"]["ChessRunOut"] | components["schemas"]["LudoRunOut"] | components["schemas"]["QuizRunOut"] | components["schemas"]["WordRunOut"];
                 };
             };
             /** @description The request is not valid. */
@@ -13687,7 +13555,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"] | components["schemas"]["SwimRunOut"];
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"] | components["schemas"]["SwimRunOut"] | components["schemas"]["ChessRunOut"] | components["schemas"]["LudoRunOut"] | components["schemas"]["QuizRunOut"] | components["schemas"]["WordRunOut"];
                 };
             };
             /** @description The request is not valid. */
@@ -13814,7 +13682,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"] | components["schemas"]["SwimRunOut"];
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"] | components["schemas"]["SwimRunOut"] | components["schemas"]["ChessRunOut"] | components["schemas"]["LudoRunOut"] | components["schemas"]["QuizRunOut"] | components["schemas"]["WordRunOut"];
                 };
             };
             /** @description The request is not valid. */
@@ -13937,7 +13805,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"] | components["schemas"]["SwimRunOut"];
+                    "application/json": components["schemas"]["ChoiceRunOut"] | components["schemas"]["LikelyRunOut"] | components["schemas"]["NeverRunOut"] | components["schemas"]["TwoTruthsRunOut"] | components["schemas"]["GuessMeRunOut"] | components["schemas"]["WrittenRunOut"] | components["schemas"]["HangoutRunOut"] | components["schemas"]["BingoRunOut"] | components["schemas"]["SongSwapRunOut"] | components["schemas"]["MoviePickRunOut"] | components["schemas"]["SpsRunOut"] | components["schemas"]["NameRunOut"] | components["schemas"]["CricketRunOut"] | components["schemas"]["TttRunOut"] | components["schemas"]["DotsRunOut"] | components["schemas"]["DropFourRunOut"] | components["schemas"]["PetalsRunOut"] | components["schemas"]["SketchRunOut"] | components["schemas"]["TruthOrDareRunOut"] | components["schemas"]["RaceRunOut"] | components["schemas"]["SwimRunOut"] | components["schemas"]["ChessRunOut"] | components["schemas"]["LudoRunOut"] | components["schemas"]["QuizRunOut"] | components["schemas"]["WordRunOut"];
                 };
             };
             /** @description The request is not valid. */
@@ -14064,6 +13932,236 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AfterDarkOut"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description The Duo has ended. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    get_board_v1_duos__duo_id__board_get: {
+        parameters: {
+            query?: {
+                board?: "together" | "quiz_battle" | "word_battle" | "swim_team" | "egg_race";
+            };
+            header?: never;
+            path: {
+                duo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardOut"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description The Duo has ended. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    put_board_v1_duos__duo_id__board_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                duo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DuoBoardIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuoNameOut"];
                 };
             };
             /** @description The request is not valid. */
@@ -16257,6 +16355,346 @@ export interface operations {
             };
         };
     };
+    put_name_v1_duos__duo_id__name_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                duo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DuoNameIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuoNameOut"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description The Duo has ended. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    accept_name_v1_duos__duo_id__name_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                duo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuoNameOut"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description The Duo has ended. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    decline_name_v1_duos__duo_id__name_decline_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                duo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuoNameOut"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description The Duo has ended. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
     get_rooms_v1_duos__duo_id__rooms_get: {
         parameters: {
             query?: never;
@@ -16445,1338 +16883,6 @@ export interface operations {
             };
             /** @description The Duo has ended. */
             410: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Some fields are not valid. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Too many requests. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Service temporarily unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    send_invite_v1_games_invites_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SendInviteIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CampusGameInviteOut"];
-                };
-            };
-            /** @description The request is not valid. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Sign in to continue. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description You can't do that. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Conflict. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Some fields are not valid. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Too many requests. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Service temporarily unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    quick_invite_v1_games_invites_quick_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QuickInviteIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GameRoomOut"];
-                };
-            };
-            /** @description The request is not valid. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Sign in to continue. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description You can't do that. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Conflict. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Some fields are not valid. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Too many requests. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Service temporarily unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    accept_invite_v1_games_invites__invite_id__accept_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                invite_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GameRoomOut"];
-                };
-            };
-            /** @description The request is not valid. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Sign in to continue. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description You can't do that. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Conflict. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Some fields are not valid. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Too many requests. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Service temporarily unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    decline_invite_v1_games_invites__invite_id__decline_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                invite_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The request is not valid. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Sign in to continue. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description You can't do that. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Conflict. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Some fields are not valid. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Too many requests. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Service temporarily unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    get_lobby_v1_games_lobby_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GamesLobbyOut"];
-                };
-            };
-            /** @description The request is not valid. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Sign in to continue. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description You can't do that. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Conflict. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Some fields are not valid. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Too many requests. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Service temporarily unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    player_profile_v1_games_players__public_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                public_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PlayerGameProfileOut"];
-                };
-            };
-            /** @description The request is not valid. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Sign in to continue. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description You can't do that. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Conflict. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Some fields are not valid. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Too many requests. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Service temporarily unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    create_room_v1_games_rooms_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateRoomIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GameRoomOut"];
-                };
-            };
-            /** @description The request is not valid. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Sign in to continue. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description You can't do that. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Conflict. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Some fields are not valid. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Too many requests. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Service temporarily unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    join_by_code_v1_games_rooms_join_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["JoinRoomIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GameRoomOut"];
-                };
-            };
-            /** @description The request is not valid. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Sign in to continue. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description You can't do that. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Conflict. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Some fields are not valid. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Too many requests. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Service temporarily unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    get_room_v1_games_rooms__room_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                room_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GameRoomOut"];
-                };
-            };
-            /** @description The request is not valid. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Sign in to continue. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description You can't do that. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Conflict. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Some fields are not valid. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Too many requests. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Service temporarily unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    post_action_v1_games_rooms__room_id__action_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                room_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GameActionIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GameRoomOut"];
-                };
-            };
-            /** @description The request is not valid. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Sign in to continue. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description You can't do that. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Conflict. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Some fields are not valid. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Too many requests. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Service temporarily unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    join_by_id_v1_games_rooms__room_id__join_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                room_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GameRoomOut"];
-                };
-            };
-            /** @description The request is not valid. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Sign in to continue. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description You can't do that. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Conflict. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Some fields are not valid. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Too many requests. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Service temporarily unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    leave_room_v1_games_rooms__room_id__leave_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                room_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The request is not valid. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Sign in to continue. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description You can't do that. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Conflict. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Some fields are not valid. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Too many requests. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Service temporarily unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    start_room_v1_games_rooms__room_id__start_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                room_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GameRoomOut"];
-                };
-            };
-            /** @description The request is not valid. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Sign in to continue. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description You can't do that. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Conflict. */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -18023,221 +17129,11 @@ export interface operations {
             };
         };
     };
-    create_room_v1_listen_rooms_post: {
+    get_status_v1_listen_status_get: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateListenRoomIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ListenRoomOut"];
-                };
-            };
-            /** @description The request is not valid. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Sign in to continue. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description You can't do that. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Conflict. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Some fields are not valid. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Too many requests. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Service temporarily unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    join_room_v1_listen_rooms_join_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["JoinListenRoomIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ListenRoomOut"];
-                };
-            };
-            /** @description The request is not valid. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Sign in to continue. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description You can't do that. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Conflict. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Some fields are not valid. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Too many requests. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Service temporarily unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    get_room_v1_listen_rooms__room_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                room_id: string;
-            };
             cookie?: never;
         };
         requestBody?: never;
@@ -18248,320 +17144,8 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ListenRoomOut"];
+                    "application/json": components["schemas"]["ListenStatus"];
                 };
-            };
-            /** @description The request is not valid. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Sign in to continue. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description You can't do that. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Conflict. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Some fields are not valid. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Too many requests. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Service temporarily unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    command_room_v1_listen_rooms__room_id__command_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                room_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ListenCommandIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ListenRoomOut"];
-                };
-            };
-            /** @description The request is not valid. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Sign in to continue. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description You can't do that. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Conflict. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Some fields are not valid. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Too many requests. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Service temporarily unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    transfer_controller_v1_listen_rooms__room_id__controller_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                room_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TransferControlIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ListenRoomOut"];
-                };
-            };
-            /** @description The request is not valid. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Sign in to continue. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description You can't do that. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Conflict. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Some fields are not valid. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Too many requests. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Service temporarily unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    leave_room_v1_listen_rooms__room_id__leave_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                room_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description The request is not valid. */
             400: {

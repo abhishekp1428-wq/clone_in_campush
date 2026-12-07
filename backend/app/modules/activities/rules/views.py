@@ -9,17 +9,21 @@ from typing import Any, Literal
 from app.db.enums import ActivityKind, ActivityRunStatus
 from app.db.models import ActivityRun, DuoMoment
 from app.modules.activities.rules import (
+    chess,
     cricket,
     dots,
     drop_four,
+    ludo,
     npat,
     petals,
+    quiz,
     race,
     sketch,
     sps,
     swim,
     truth,
     ttt,
+    word,
 )
 from app.modules.activities.rules.after_dark_packs import prompts_for
 from app.modules.activities.rules.common import (
@@ -351,6 +355,14 @@ def view(
 
     if run.kind is ActivityKind.TIC_TAC_TOE:
         return ttt.view(run, viewer, partner, answers, base)
+    if run.kind is ActivityKind.CHESS:
+        return chess.view(run, viewer, partner, answers, base)
+    if run.kind is ActivityKind.LUDO:
+        return ludo.view(run, viewer, partner, answers, base)
+    if run.kind is ActivityKind.QUIZ_BATTLE:
+        return quiz.view(run, viewer, partner, answers, base)
+    if run.kind is ActivityKind.WORD_BATTLE:
+        return word.view(run, viewer, partner, answers, base)
     if run.kind is ActivityKind.TRUTH_OR_DARE:
         return truth.view(run, viewer, partner, answers, base)
     if run.kind is ActivityKind.EGG_RACE:

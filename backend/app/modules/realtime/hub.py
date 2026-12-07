@@ -97,7 +97,6 @@ class Connection:
     )
     duos: set[uuid.UUID] = field(default_factory=set)
     room: tuple[uuid.UUID, str] | None = None
-    listen_room_id: uuid.UUID | None = None
     # The game it's in, in that room (always one of that room's).
     activity: ActivityKind | None = None
     visible: bool = True
