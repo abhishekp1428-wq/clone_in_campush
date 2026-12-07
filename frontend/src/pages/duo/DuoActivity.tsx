@@ -65,6 +65,10 @@ const LOADERS: Readonly<Partial<Record<ActivityKind, () => Promise<{ default: Sc
   truth_or_dare: () => import("@/components/duo/activities/TruthOrDare").then((m) => ({ default: m.TruthOrDare })),
   egg_race: () => import("@/components/duo/activities/EggRace").then((m) => ({ default: m.EggRace })),
   swim_team: () => import("@/components/duo/activities/SwimTeam").then((m) => ({ default: m.SwimTeam })),
+  chess: () => import("@/components/duo/activities/Chess").then((m) => ({ default: m.Chess })),
+  ludo: () => import("@/components/duo/activities/Ludo").then((m) => ({ default: m.Ludo })),
+  quiz_battle: () => import("@/components/duo/activities/QuizBattle").then((m) => ({ default: m.QuizBattle })),
+  word_battle: () => import("@/components/duo/activities/WordBattle").then((m) => ({ default: m.WordBattle })),
 };
 
 /** Activity kind → screen, its code fetched the first time it's shown (or warmed by its cover). */

@@ -55,7 +55,7 @@ vi.mock("framer-motion", async (importOriginal) => ({
 // game, Ludo, which no screen plays.
 vi.mock("@/config/activities", async (importOriginal) => {
   const actual = await importOriginal<typeof ActivitiesConfig>();
-  const ACTIVITIES = { ...actual.ACTIVITIES, ludo: { ...actual.ACTIVITIES.book_cricket, kind: "ludo", title: "Ludo" } };
+  const ACTIVITIES = { ...actual.ACTIVITIES, carrom: { ...actual.ACTIVITIES.book_cricket, kind: "carrom", title: "Carrom" } };
   return {
     ...actual,
     ACTIVITIES,
@@ -64,7 +64,7 @@ vi.mock("@/config/activities", async (importOriginal) => {
 });
 vi.mock("@/components/duo/games/marks", async (importOriginal) => {
   const actual = await importOriginal<typeof GameMarks>();
-  return { ...actual, GAME_MARKS: { ...actual.GAME_MARKS, ludo: actual.GAME_MARKS.book_cricket } };
+  return { ...actual, GAME_MARKS: { ...actual.GAME_MARKS, carrom: actual.GAME_MARKS.book_cricket } };
 });
 
 // The screens themselves have their own tests: here, only which one opens.
@@ -205,8 +205,8 @@ describe("opening a game", () => {
   });
 
   it("keeps a game without its screen yet on the cover, and says so when played", () => {
-    open("ludo");
-    expect(screen.getByRole("heading", { level: 1, name: "Ludo" })).toBeInTheDocument();
+    open("carrom");
+    expect(screen.getByRole("heading", { level: 1, name: "Carrom" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
     expect(screen.getByText("Couldn't open this game.")).toBeInTheDocument();
   });

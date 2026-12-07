@@ -1,15 +1,16 @@
 import { useReducedMotion } from "framer-motion";
-import { ArrowLeft } from "lucide-react";
-import { useId, useMemo } from "react";
+import { ArrowLeft, Trophy } from "lucide-react";
+import { useId, useMemo, useState } from "react";
 import { opensOnCover } from "@/components/duo/activities/finishSeen";
 import { useLift } from "@/components/motion/LiftFrom";
 import { ACTIVITIES } from "@/config/activities";
-import { herePresence, latestRun } from "@/lib/duo";
+import { afterDarkOn, herePresence, latestRun } from "@/lib/duo";
 import { tonightsGame } from "@/lib/duoRecommendations";
 import { gameCatalogue, gameState, type CatalogueGroup } from "@/lib/games/catalogue";
 import type { ContextTraits } from "@/lib/sharedContext";
 import { cn } from "@/lib/utils";
 import type { ActivityKind, Duo, DuoParticipant, DuoPresence } from "@/types";
+import { BoardSheet } from "./BoardSheet";
 import { ChitBowl } from "./ChitBowl";
 import { GameRow } from "./GameRow";
 import { GameLoading, HEADER_BUTTON } from "./GameShell";
@@ -73,6 +74,7 @@ export function GamesIndex({
 }: GamesIndexProps) {
   const reduce = useReducedMotion();
   const lift = useLift();
+  const [boardOpen, setBoardOpen] = useState(false);
   const groups = useMemo(() => gameCatalogue(duo, presence), [duo, presence]);
   const kinds = useMemo(() => groups.flatMap((group) => group.kinds), [groups]);
   const tonight = useMemo(
@@ -104,7 +106,16 @@ export function GamesIndex({
         <button type="button" onClick={onBack} aria-label="Back to your Duo" className={cn(HEADER_BUTTON, "ring-1 ring-border")}>
           <ArrowLeft className="h-[20px] w-[20px]" aria-hidden />
         </button>
+        <button
+          type="button"
+          onClick={() => setBoardOpen(true)}
+          className="ml-auto flex min-h-11 items-center gap-1.5 rounded-full px-4 font-title text-[0.9375rem] ring-1 ring-border tap"
+        >
+          <Trophy className="h-4 w-4" aria-hidden />
+          Board
+        </button>
       </div>
+      <BoardSheet open={boardOpen} duoId={duo.id} afterDark={afterDarkOn(duo)} onClose={() => setBoardOpen(false)} />
 
       <h1 className="mx-5 mt-1.5 font-display text-[min(2.4rem,52px)] leading-none">Games</h1>
       <p className="mx-5 mt-3 flex items-baseline gap-2 text-[0.9375rem] leading-[1.4] text-muted-foreground" aria-live="polite">

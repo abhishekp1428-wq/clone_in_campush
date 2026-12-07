@@ -10,6 +10,7 @@ import { afterDarkOn, isAfterDark } from "@/lib/duo";
 import { isRecord } from "@/lib/parse";
 import type { DuoMemberState, ServerMoment } from "@/services/duos/DuoService";
 import type {
+  DuoNaming,
   ActivitySummary,
   AfterDark,
   ConversationStarter,
@@ -28,6 +29,7 @@ import { withServerRun, withServerRuns } from "./duo/activities";
 import { withServerMoments } from "./duo/moments";
 import {
   AFTER_DARK_OFF,
+  NO_NAMING,
   EMPTY_ACTIVITY,
   EMPTY_CONVERSATION,
   EMPTY_MOVIE,
@@ -113,6 +115,7 @@ export interface ServerDuo {
   games?: DuoGames;
   /** Both After dark switches; absent when the answer didn't include them. */
   afterDark?: AfterDark;
+  naming?: DuoNaming;
 }
 
 /** How Duos were keyed on this device before the server had them. */
@@ -147,6 +150,7 @@ export function withServerDuo(state: SocialState, server: ServerDuo): SocialStat
   if (server.activity) duo = { ...duo, activity: server.activity };
   if (server.games) duo = { ...duo, games: server.games };
   if (server.afterDark) duo = withoutAfterDarkUnlessOn({ ...duo, afterDark: server.afterDark });
+  if (server.naming) duo = { ...duo, naming: server.naming };
   const dropped = found !== undefined && (duo.runs !== found.runs || duo.moments !== found.moments || duo.invitations !== found.invitations);
   if (found && !dropped && sameDuo(found, duo)) return state;
   if (index === -1) return { ...state, duos: [duo, ...state.duos] };
@@ -171,6 +175,7 @@ function sameDuo(prev: Duo, next: Duo): boolean {
     prev.muted === next.muted &&
     prev.afterDark?.mine === next.afterDark?.mine &&
     prev.afterDark?.theirs === next.afterDark?.theirs &&
+    sameValue(prev.naming, next.naming) &&
     prev.lastSeenAt === next.lastSeenAt &&
     prev.momentsSeenAt === next.momentsSeenAt &&
     prev.messages === next.messages &&
@@ -216,6 +221,7 @@ export function applyUnmatch(state: SocialState, duoId: DuoId, now: number): Soc
     activity: EMPTY_ACTIVITY,
     games: {},
     afterDark: AFTER_DARK_OFF,
+    naming: NO_NAMING,
     moments: [],
     starter: null,
     savedPlanRunId: null,
@@ -231,6 +237,11 @@ export function applyMute(state: SocialState, duoId: DuoId, muted: boolean): Soc
 }
 
 /** Both After dark switches, as the server answered (or the viewer's own, ahead of it). */
+/** The Duo's name, a proposal, or a board switch, as the server last said. */
+export function applyNaming(state: SocialState, duoId: DuoId, naming: DuoNaming): SocialState {
+  return updateDuo(state, duoId, (duo) => (sameValue(duo.naming, naming) ? duo : { ...duo, naming }));
+}
+
 export function applyAfterDark(state: SocialState, duoId: DuoId, afterDark: AfterDark): SocialState {
   return updateDuo(state, duoId, (duo) =>
     duo.afterDark?.mine === afterDark.mine && duo.afterDark?.theirs === afterDark.theirs

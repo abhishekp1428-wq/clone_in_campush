@@ -58,9 +58,22 @@ export function answered(run: DuoActivityRun, roundKey: string): boolean {
     }
     case "tic_tac_toe":
     case "dots_and_boxes":
-    case "drop_four": {
+    case "drop_four":
+    case "chess": {
+      if (run.kind === "chess" && roundKey === "resign") return run.result === "resigned";
       const n = roundNumber(roundKey, "m");
       return n !== null && run.moves.length >= n;
+    }
+    case "ludo":
+      // A choice is in once the game no longer waits on that key.
+      return roundKey === "resign" ? run.winner !== null : run.key !== roundKey;
+    case "quiz_battle":
+    case "word_battle": {
+      const opened = roundNumber(roundKey, "r", "-open");
+      const n = opened ?? roundNumber(roundKey, "r");
+      if (n === null) return false;
+      const handedIn = run.rounds.length >= n || run.sealed.includes(n);
+      return handedIn || (opened !== null && run.openRound === n);
     }
     case "petals": {
       if (roundKey === "word") return run.pattern !== null || run.word !== null;

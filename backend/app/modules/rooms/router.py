@@ -12,7 +12,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, Response, status
 
-from app.core.deps import SessionDep
+from app.core.deps import RedisDep, SessionDep, SettingsDep
 from app.core.errors import PROBLEM_RESPONSES, problem_doc
 from app.core.origin import require_trusted_origin
 from app.db.enums import MediaKind
@@ -125,10 +125,14 @@ async def post_queue(
     response: Response,
     student: CurrentStudentDep,
     db: SessionDep,
+    redis: RedisDep,
+    settings: SettingsDep,
     limiter: RateLimiterDep,
 ) -> QueueItemOut:
     await limiter.hit(service.QUEUE_LIMIT, str(student.user.id))
-    item, added = await service.add_to_queue(db, student.user.id, duo_id, body.track_id)
+    item, added = await service.add_to_queue(
+        db, redis, settings, student.user.id, duo_id, body.track_id
+    )
     if not added:
         response.status_code = status.HTTP_200_OK
     return item

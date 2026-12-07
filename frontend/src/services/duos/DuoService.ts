@@ -1,5 +1,15 @@
 import type { DiscoveryCard, ReportReason } from "@/services/discovery/DiscoveryService";
-import type { ActivitySummary, AfterDark, ConversationSummary, DuoGames, DuoId, MomentKind } from "@/types";
+import type {
+  ActivitySummary,
+  AfterDark,
+  Board,
+  BoardKind,
+  ConversationSummary,
+  DuoGames,
+  DuoId,
+  DuoNaming,
+  MomentKind,
+} from "@/types";
 
 /** The student's own state in a Duo (never shown to the other person). */
 export interface DuoMemberState {
@@ -26,6 +36,7 @@ export interface DuoSnapshot {
   savedPlanRunId: string | null;
   /** Both After dark switches: the shelf shows only while both are on. */
   afterDark: AfterDark;
+  naming: DuoNaming;
 }
 
 /**
@@ -79,6 +90,16 @@ export interface DuoService {
   setMuted(duoId: DuoId, muted: boolean): Promise<DuoMemberState>;
   /** The student's own After dark switch; the server answers with both. */
   setAfterDark(duoId: DuoId, on: boolean): Promise<AfterDark>;
+  /** Proposes a name; it's the Duo's once the other member accepts. */
+  proposeName(duoId: DuoId, name: string): Promise<DuoNaming>;
+  /** Accepts (the other member) or declines (either) the waiting name. */
+  answerName(duoId: DuoId, accept: boolean): Promise<DuoNaming>;
+  /** The student's own leaderboard switches for the Duo. */
+  setBoard(duoId: DuoId, change: { hidden?: boolean; showName?: boolean }): Promise<DuoNaming>;
+  /** This week's leaderboard on the Duo's campus, and the Duo's own place. */
+  board(duoId: DuoId, kind: BoardKind, signal?: AbortSignal): Promise<Board>;
+  /** Reports another Duo's name on the board (three reports take a name down). */
+  reportName(duoId: DuoId): Promise<void>;
   /** Reports the other person in this Duo to moderators. The Duo carries on. */
   report(duoId: DuoId, reason: ReportReason, detail: string): Promise<void>;
 }

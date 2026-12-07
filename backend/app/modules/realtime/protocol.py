@@ -164,28 +164,6 @@ class GameLeave(ApiModel):
     run_id: uuid.UUID
 
 
-class CampusGameAction(ApiModel):
-    type: Literal["campus_game:action"]
-    room_id: uuid.UUID
-    action: str = Field(min_length=1, max_length=32)
-    payload: dict[str, Any] = Field(default_factory=dict)
-
-
-class CampusGameSync(ApiModel):
-    type: Literal["campus_game:sync"]
-    room_id: uuid.UUID
-
-
-class ListenEnter(ApiModel):
-    type: Literal["listen:enter"]
-    room_id: uuid.UUID
-
-
-class ListenLeave(ApiModel):
-    type: Literal["listen:leave"]
-    room_id: uuid.UUID
-
-
 Command = Annotated[
     Ping
     | Visibility
@@ -199,11 +177,7 @@ Command = Annotated[
     | MediaCommandMessage
     | GameReady
     | GameInput
-    | GameLeave
-    | CampusGameAction
-    | CampusGameSync
-    | ListenEnter
-    | ListenLeave,
+    | GameLeave,
     Field(discriminator="type"),
 ]
 COMMAND: TypeAdapter[Command] = TypeAdapter(Command)

@@ -3,7 +3,7 @@
 // what it says. This device keeps only its own: which rooms the viewer opened
 // (for "Continue") and whether it shows subtitles.
 import { sceneStarter, songLovedMoment, songLovedStarter } from "@/lib/activities";
-import { movieById, trackById } from "@/lib/media";
+import { movieById, trackById, trackOf } from "@/lib/media";
 import { positionNow } from "@/lib/playback";
 import type { MediaCommand, MediaStates, RoomMoment, Rooms } from "@/services/rooms/RoomsService";
 import type {
@@ -75,7 +75,7 @@ export function withTrackReactions(
 /** "You both loved Midnight Drive." (the server kept it; this words it, once). */
 function withSongLoved(duo: Duo, trackId: string, moment: RoomMoment): Duo {
   const source = `song:${trackId}`;
-  const track = trackById(trackId);
+  const track = trackById(trackId) ?? trackOf(duo.music.queue.find((item) => item.trackId === trackId));
   if (!track || duo.moments.some((existing) => existing.runId === source)) return duo;
   return {
     ...duo,
@@ -172,7 +172,7 @@ export function withMedia(duo: Duo, media: MediaStates, options: { force?: boole
 export function lengthOf(duo: Duo, media: "music" | "movie"): number {
   if (media === "movie") return movieById(duo.movie.movieId)?.screeningMs ?? 0;
   const item = duo.music.queue.find((entry) => entry.id === duo.music.currentItemId);
-  return trackById(item?.trackId)?.durationMs ?? 0;
+  return trackOf(item)?.durationMs ?? 0;
 }
 
 /**

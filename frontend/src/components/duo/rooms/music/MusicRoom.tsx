@@ -20,7 +20,7 @@ import { CAN_GO_BACK } from "@/hooks/useBackNavigation";
 import { useDuoEvents } from "@/hooks/useDuoEvents";
 import { useMusicPlayer } from "@/hooks/useMediaPlayers";
 import { whenSettled } from "@/lib/idle";
-import { formatDuration, trackById } from "@/lib/media";
+import { formatDuration, trackOf } from "@/lib/media";
 import { positionNow } from "@/lib/playback";
 import { SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -70,7 +70,7 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
   const listening = playback.listening.music;
   const currentItem =
     duo.music.queue.find((item) => item.id === duo.music.currentItemId) ?? duo.music.queue[0];
-  const track = trackById(currentItem?.trackId);
+  const track = trackOf(currentItem);
   const playing = listening && snapshot.playing && snapshot.trackId === track?.id;
   const index = duo.music.queue.findIndex((item) => item.id === currentItem?.id);
   const myReaction = duo.music.reactions.find((r) => r.trackId === track?.id && r.from === "me");
@@ -118,7 +118,7 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
 
   /** Another song in the queue, for both of you. */
   const choose = (itemId: string) => {
-    const next = trackById(duo.music.queue.find((entry) => entry.id === itemId)?.trackId);
+    const next = trackOf(duo.music.queue.find((entry) => entry.id === itemId));
     app.mediaCommand(duo.id, "music", { action: "select", itemId });
     if (next && listening) {
       player.load(next, 0);

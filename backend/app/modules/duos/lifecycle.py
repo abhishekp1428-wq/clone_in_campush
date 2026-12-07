@@ -16,16 +16,18 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import or_, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.enums import MatchEndReason, MatchStatus
-from app.db.models import DuoMember, Match
+from app.db.models import DuoMember, DuoName, DuoNameProposal, Match
 from app.infra.outbox import emit
 
 MATCH_CREATED = "match.created"
 DUO_ENDED = "duo.ended"
+# The Duo's name, a name proposal or a member's board switch changed (app.modules.duos.names).
+DUO_NAMED = "duo.named"
 
 
 def members(match: Match) -> tuple[uuid.UUID, uuid.UUID]:
@@ -78,6 +80,9 @@ async def end(
     match.end_reason = reason
     match.ended_by_id = ended_by
     match.version += 1
+    # Its name goes back to the campus (and off the board) with it.
+    await db.execute(delete(DuoName).where(DuoName.match_id == match.id))
+    await db.execute(delete(DuoNameProposal).where(DuoNameProposal.match_id == match.id))
     emit(db, DUO_ENDED, {"duoId": str(match.id), "members": _ids(match)})
     return True
 

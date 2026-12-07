@@ -33,7 +33,11 @@ export type RunDto =
   | Schemas["SketchRunOut"]
   | Schemas["TruthOrDareRunOut"]
   | Schemas["RaceRunOut"]
-  | Schemas["SwimRunOut"];
+  | Schemas["SwimRunOut"]
+  | Schemas["ChessRunOut"]
+  | Schemas["LudoRunOut"]
+  | Schemas["QuizRunOut"]
+  | Schemas["WordRunOut"];
 
 const choice = (value: number): Choice => (value === 1 ? 1 : 0);
 const time = (value: string | null | undefined): number | null =>
@@ -239,6 +243,81 @@ export function runOf(dto: RunDto): DuoActivityRun | null {
           total: i.total,
         })),
         target: dto.target,
+        winner: dto.winner,
+      };
+    case "chess":
+      return {
+        ...base,
+        kind: "chess",
+        color: dto.color,
+        board: dto.board,
+        moves: dto.moves.map((m) => ({
+          by: m.by,
+          from: m.fromSquare,
+          to: m.toSquare,
+          promotion: m.promotion,
+          captured: m.captured,
+          check: m.check,
+          madeAt: Date.parse(m.madeAt),
+        })),
+        turn: dto.turn,
+        legal: dto.legal.map((m) => ({ from: m.fromSquare, to: m.toSquare, promotes: m.promotes })),
+        inCheck: dto.inCheck,
+        result: dto.result,
+        winner: dto.winner,
+      };
+    case "ludo":
+      return {
+        ...base,
+        kind: "ludo",
+        color: dto.color,
+        mine: dto.mine,
+        theirs: dto.theirs,
+        turn: dto.turn,
+        dice: dto.dice,
+        choices: dto.choices,
+        key: dto.key,
+        steps: dto.steps.map((s) => ({
+          by: s.by,
+          dice: s.dice,
+          token: s.token,
+          from: s.fromPos,
+          to: s.toPos,
+          captured: s.captured,
+          auto: s.auto,
+          passed: s.passed,
+        })),
+        winner: dto.winner,
+      };
+    case "quiz_battle":
+      return {
+        ...base,
+        kind: "quiz_battle",
+        roundsTotal: dto.roundsTotal,
+        seconds: dto.seconds,
+        openRound: dto.openRound,
+        openQuestion: dto.openQuestion,
+        openedAt: time(dto.openedAt),
+        rounds: dto.rounds,
+        sealed: dto.sealed,
+        partnerAnswered: dto.partnerAnswered,
+        totals: dto.totals,
+        winner: dto.winner,
+      };
+    case "word_battle":
+      return {
+        ...base,
+        kind: "word_battle",
+        roundsTotal: dto.roundsTotal,
+        seconds: dto.seconds,
+        openRound: dto.openRound,
+        openRack: dto.openRack,
+        openedAt: time(dto.openedAt),
+        rounds: dto.rounds,
+        sealed: dto.sealed,
+        sealedPlays: dto.sealedPlays,
+        partnerAnswered: dto.partnerAnswered,
+        totals: dto.totals,
         winner: dto.winner,
       };
     case "tic_tac_toe":

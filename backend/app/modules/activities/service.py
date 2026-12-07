@@ -42,14 +42,19 @@ from app.modules.activities import rules
 from app.modules.activities.content import CONTENT, PRIVATE
 from app.modules.activities.rules import (
     after_dark_packs,
+    chess,
     dots,
     drop_four,
+    ludo,
     petals,
+    quiz,
+    quiz_bank,
     race,
     sketch,
     swim,
     truth,
     ttt,
+    word,
 )
 from app.modules.activities.schemas import AnswerIn, RunOut, RunsPage
 from app.modules.activities.summary import NOT_ENDED
@@ -297,8 +302,21 @@ async def _new_content(
         ActivityKind.DROP_FOUR,
         ActivityKind.PETALS,
         ActivityKind.ROUGH_SKETCH,
+        ActivityKind.CHESS,
+        ActivityKind.LUDO,
+        ActivityKind.QUIZ_BATTLE,
+        ActivityKind.WORD_BATTLE,
     }:
         earlier_games = await _earlier_of_kind(db, match, kind)
+        pair = (match.user_low_id, match.user_high_id)
+        if kind is ActivityKind.CHESS:
+            return chess.new_content(match, viewer, earlier_games)
+        if kind is ActivityKind.LUDO:
+            return ludo.new_content(match, viewer, earlier_games)
+        if kind is ActivityKind.QUIZ_BATTLE:
+            return quiz.new_content(match.id, pair, earlier_games)
+        if kind is ActivityKind.WORD_BATTLE:
+            return word.new_content(pair, earlier_games, rand=secrets.randbelow)
         if kind is ActivityKind.TIC_TAC_TOE:
             return ttt.new_content(match, viewer, earlier_games)
         if kind is ActivityKind.DOTS_AND_BOXES:
@@ -374,11 +392,18 @@ async def _new_content(
 
 def _history_window(kind: ActivityKind) -> int:
     """How many of the latest runs a game's picker uses, ended ones included: only the
-    last game's order for Tic-tac-toe; for the word and card games, as many runs as it
-    takes to use their whole pool once (anything older could only be repeated anyway).
+    last game's order for Tic-tac-toe, Chess and Ludo; for the word, quiz and card games,
+    as many runs as it takes to use their whole pool once (anything older could only be
+    repeated anyway).
     Never the Duo's whole history, which one member can grow by starting and ending."""
-    if kind is ActivityKind.TIC_TAC_TOE:
+    if kind in (ActivityKind.TIC_TAC_TOE, ActivityKind.CHESS, ActivityKind.LUDO):
         return 1
+    # Ended runs count too: a question or rack once opened is used, so ending a game
+    # can't bring the same ones back to be answered again.
+    if kind is ActivityKind.QUIZ_BATTLE:
+        return math.ceil(len(quiz_bank.BANK) / quiz.ROUNDS)
+    if kind is ActivityKind.WORD_BATTLE:
+        return math.ceil(len(word.RACK_WORDS) / word.ROUNDS)
     if kind is ActivityKind.PETALS:
         return math.ceil(len(PRIVATE.petals_words) / CONTENT.petals_offers)
     if kind is ActivityKind.ROUGH_SKETCH:
@@ -587,6 +612,8 @@ async def answer(
         ActivityKind.MOVIE_PICK,
         ActivityKind.STONE_PAPER_SCISSORS,
         ActivityKind.NAME_PLACE_ANIMAL_THING,
+        ActivityKind.QUIZ_BATTLE,
+        ActivityKind.WORD_BATTLE,
     )
     # Opening a round (``r<n>-open``) is never a reveal, even when both have.
     if (

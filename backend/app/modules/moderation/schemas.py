@@ -19,7 +19,7 @@ class ReportCreate(ApiModel):
     (``post``: its id; its author disappears from the reporter's feed). What
     they write goes to moderators only."""
 
-    subject_type: Literal["profile", "duo", "message", "post"]
+    subject_type: Literal["profile", "duo", "message", "post", "duo_name"]
     subject_id: uuid.UUID
     reason: ReportReason
     detail: str = Field(default="", max_length=300)

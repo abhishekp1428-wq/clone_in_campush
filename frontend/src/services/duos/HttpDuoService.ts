@@ -5,7 +5,8 @@ import type { ReportReason } from "@/services/discovery/DiscoveryService";
 import { toConversation } from "@/services/chat/HttpChatService";
 import { toCard } from "@/services/discovery/HttpDiscoveryService";
 import { isActivityKind } from "@/config/activities";
-import type { AfterDark, DuoGames, DuoId } from "@/types";
+import { NO_NAMING } from "@/state/duo/model";
+import type { AfterDark, Board, BoardEntry, BoardKind, DuoGames, DuoId, DuoNaming } from "@/types";
 import type { DuoMemberState, DuoService, DuoSnapshot, MomentsPage } from "./DuoService";
 
 type Schemas = components["schemas"];
@@ -48,6 +49,20 @@ export function toAfterDark(dto: Schemas["AfterDarkOut"] | undefined): AfterDark
   return { mine: dto?.mine === true, theirs: dto?.theirs === true };
 }
 
+/** The name, a waiting proposal and both switches; a server from before names means none. */
+export function toNaming(dto: Schemas["DuoNameOut"] | undefined): DuoNaming {
+  if (!dto) return NO_NAMING;
+  return {
+    name: dto.name ?? null,
+    proposal: dto.proposal ? { name: dto.proposal.name, by: dto.proposal.by, at: Date.parse(dto.proposal.at) } : null,
+    board: { ...dto.board },
+  };
+}
+
+function toEntry(dto: Schemas["BoardEntryOut"]): BoardEntry {
+  return { rank: dto.rank, duoId: dto.duoId, name: dto.name, people: dto.people ?? null, score: dto.score, you: dto.you };
+}
+
 export class HttpDuoService implements DuoService {
   async get(duoId: DuoId, signal?: AbortSignal): Promise<DuoSnapshot> {
     const dto = await api.get<Schemas["DuoSnapshot"]>(`/v1/duos/${encodeURIComponent(duoId)}`, {
@@ -64,6 +79,7 @@ export class HttpDuoService implements DuoService {
       games: toGames(dto.games),
       savedPlanRunId: dto.savedPlanRunId ?? null,
       afterDark: toAfterDark(dto.afterDark),
+      naming: toNaming(dto.name),
     };
   }
 
@@ -118,6 +134,51 @@ export class HttpDuoService implements DuoService {
       { idempotencyKey: crypto.randomUUID(), retries: 2 },
     );
     return toMemberState(dto);
+  }
+
+  async proposeName(duoId: DuoId, name: string): Promise<DuoNaming> {
+    const body: Schemas["DuoNameIn"] = { name };
+    const dto = await api.put<Schemas["DuoNameOut"]>(`/v1/duos/${encodeURIComponent(duoId)}/name`, body);
+    return toNaming(dto);
+  }
+
+  async answerName(duoId: DuoId, accept: boolean): Promise<DuoNaming> {
+    const dto = await api.post<Schemas["DuoNameOut"]>(
+      `/v1/duos/${encodeURIComponent(duoId)}/name/${accept ? "accept" : "decline"}`,
+      undefined,
+    );
+    return toNaming(dto);
+  }
+
+  async setBoard(duoId: DuoId, change: { hidden?: boolean; showName?: boolean }): Promise<DuoNaming> {
+    const body: Schemas["DuoBoardIn"] = { hidden: change.hidden, showName: change.showName };
+    // Setting values, so a resend is harmless.
+    const dto = await api.put<Schemas["DuoNameOut"]>(`/v1/duos/${encodeURIComponent(duoId)}/board`, body, {
+      idempotencyKey: crypto.randomUUID(),
+      retries: 2,
+    });
+    return toNaming(dto);
+  }
+
+  async board(duoId: DuoId, kind: BoardKind, signal?: AbortSignal): Promise<Board> {
+    const dto = await api.get<Schemas["BoardOut"]>(
+      `/v1/duos/${encodeURIComponent(duoId)}/board?board=${encodeURIComponent(kind)}`,
+      { signal },
+    );
+    return {
+      board: dto.board,
+      unit: dto.unit,
+      weekStart: Date.parse(dto.weekStart),
+      weekEnd: Date.parse(dto.weekEnd),
+      entries: dto.entries.map(toEntry),
+      you: { ...dto.you, missing: dto.you.missing ?? null },
+      lastWeek: dto.lastWeek.map(toEntry),
+    };
+  }
+
+  async reportName(duoId: DuoId): Promise<void> {
+    const body: Schemas["ReportCreate"] = { subjectType: "duo_name", subjectId: duoId, reason: "inappropriate", detail: "" };
+    await api.post<undefined>("/v1/reports", body);
   }
 
   async setAfterDark(duoId: DuoId, on: boolean): Promise<AfterDark> {

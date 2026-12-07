@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import DuoQueueItem, Match
 from app.infra.outbox import emit
+from app.modules.rooms import tracks
 from app.modules.rooms.catalogue import CATALOGUE
 
 QUEUE_ADDED = "queue.added"
@@ -51,10 +52,14 @@ async def queue(db: AsyncSession, match_id: uuid.UUID) -> list[DuoQueueItem]:
 
 
 async def add_tracks(
-    db: AsyncSession, match_id: uuid.UUID, additions: Sequence[tuple[str, uuid.UUID | None]]
+    db: AsyncSession,
+    match_id: uuid.UUID,
+    additions: Sequence[tuple[str, uuid.UUID | None]],
+    found: tracks.Found | None = None,
 ) -> list[DuoQueueItem]:
     """Adds (track, added by) pairs not queued yet, in order; returns the new items.
-    Takes the Duo's lock; the caller commits."""
+    ``found``: the details of a single Epidemic Sound song (``tracks.find``). Takes the
+    Duo's lock; the caller commits."""
     await lock_duo(db, match_id)
     await ensure_queue(db, match_id)
     queued = {item.track_id: item for item in await queue(db, match_id)}
@@ -66,7 +71,8 @@ async def add_tracks(
     position = int(last or 0)
     added: list[DuoQueueItem] = []
     for track_id, added_by in additions:
-        if track_id in queued or track_id not in CATALOGUE.tracks:
+        known = track_id in CATALOGUE.tracks or (found is not None and tracks.is_provider(track_id))
+        if track_id in queued or not known:
             continue
         position += 1
         item = DuoQueueItem(
@@ -76,6 +82,9 @@ async def add_tracks(
             added_by_id=added_by,
             position=position,
         )
+        if found is not None and tracks.is_provider(track_id):
+            item.title, item.artist = found.title, found.artist
+            item.duration_ms = found.duration_ms
         db.add(item)
         queued[track_id] = item
         added.append(item)

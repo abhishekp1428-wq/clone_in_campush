@@ -52,7 +52,7 @@ describe("presenceFromEvent", () => {
   });
 
   it("reads an unknown or missing game as none", () => {
-    expect(presenceFromEvent({ state: "in_activity", room: "games", activity: "chess" }).activity).toBeNull();
+    expect(presenceFromEvent({ state: "in_activity", room: "games", activity: "carrom" }).activity).toBeNull();
     expect(presenceFromEvent({ state: "online", room: null }).activity).toBeNull();
   });
 });

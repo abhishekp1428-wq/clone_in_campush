@@ -37,7 +37,7 @@ describe("the tab bar", () => {
     shell();
     await afterLayout();
     expect(screen.getByText("Discover")).toHaveClass("hidden");
-    for (const name of ["Campus", "Discover", "Games", "Matches", "Chats", "Profile"]) {
+    for (const name of ["Campus", "Discover", "Matches", "Chats", "Profile"]) {
       expect(screen.getByRole("link", { name })).toBeInTheDocument();
     }
   });

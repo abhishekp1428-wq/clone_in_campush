@@ -10,17 +10,21 @@ from typing import Any
 from app.db.enums import ActivityKind
 from app.db.models import ActivityRun
 from app.modules.activities.rules import (
+    chess,
     cricket,
     dots,
     drop_four,
+    ludo,
     npat,
     petals,
+    quiz,
     race,
     sketch,
     sps,
     swim,
     truth,
     ttt,
+    word,
 )
 from app.modules.activities.rules.common import Answers
 
@@ -43,6 +47,14 @@ def outcome_of(
         return swim.outcome(run, answers)
     if run.kind is ActivityKind.TIC_TAC_TOE:
         return ttt.outcome(run, answers)
+    if run.kind is ActivityKind.CHESS:
+        return chess.outcome(run, answers)
+    if run.kind is ActivityKind.LUDO:
+        return ludo.outcome(run, answers)
+    if run.kind is ActivityKind.QUIZ_BATTLE:
+        return quiz.outcome(run, answers)
+    if run.kind is ActivityKind.WORD_BATTLE:
+        return word.outcome(run, answers)
     if run.kind is ActivityKind.DOTS_AND_BOXES:
         return dots.outcome(run, answers)
     if run.kind is ActivityKind.DROP_FOUR:

@@ -45,6 +45,8 @@ from app.db.enums import (
 from app.db.models import (
     CampusPost,
     DuoMessage,
+    DuoName,
+    Match,
     MediaAsset,
     ModerationAction,
     ModerationCase,
@@ -75,10 +77,11 @@ ACCOUNT_ACTIONS = (
     ModerationActionKind.BAN,
     ModerationActionKind.RESTORE,
 )
-ContentKind = Literal["photo", "message", "post"]
-CONTENT_KINDS: tuple[ContentKind, ...] = ("photo", "message", "post")
+ContentKind = Literal["photo", "message", "post", "duo_name"]
+CONTENT_KINDS: tuple[ContentKind, ...] = ("photo", "message", "post", "duo_name")
 _CONTENT_HINT = (
-    "say what to remove: --content photo:<photo id>, message:<message id> or post:<post id>"
+    "say what to remove: --content photo:<photo id>, message:<message id>, post:<post id>"
+    " or duo_name:<duo id>"
 )
 
 
@@ -295,6 +298,8 @@ def _case_content(case: ModerationCase, content_ref: str | None) -> tuple[Conten
             return "message", case.subject_id
         if case.subject_type is ReportSubject.POST:
             return "post", case.subject_id
+        if case.subject_type is ReportSubject.DUO_NAME:
+            return "duo_name", case.subject_id
     return _parse_content_ref(content_ref)
 
 
@@ -355,6 +360,23 @@ async def _remove_post(
     return f"post:{post.id}", post.author_id
 
 
+async def _remove_duo_name(
+    db: AsyncSession, duo_id: uuid.UUID, named_by: uuid.UUID | None
+) -> tuple[str, uuid.UUID]:
+    """Takes a Duo's name down: the Duo leaves the board until both agree on another."""
+    name = await db.scalar(select(DuoName).where(DuoName.match_id == duo_id).with_for_update())
+    match = await db.get(Match, duo_id)
+    if name is None or match is None:
+        raise _not_found("no such Duo name", "content_not_found")
+    owner = name.named_by_id or match.user_low_id
+    if named_by is not None and owner != named_by:
+        raise ModerationError("that name isn't the reported student's")
+    await db.delete(name)
+    match.version += 1
+    emit(db, lifecycle.DUO_NAMED, {"duoId": str(duo_id)})
+    return f"duo_name:{duo_id}", owner
+
+
 async def _remove(
     db: AsyncSession, kind: ContentKind, content_id: uuid.UUID, owner_id: uuid.UUID | None
 ) -> tuple[str, uuid.UUID, MediaAsset | None]:
@@ -365,6 +387,9 @@ async def _remove(
         return ref, owner, None
     if kind == "post":
         ref, owner = await _remove_post(db, content_id, owner_id)
+        return ref, owner, None
+    if kind == "duo_name":
+        ref, owner = await _remove_duo_name(db, content_id, owner_id)
         return ref, owner, None
     return await _remove_photo(db, content_id, owner_id)
 
@@ -378,7 +403,7 @@ async def remove_content(
     reason: str,
     operator: Operator,
 ) -> Decision:
-    """Removes one photo, message or post outside any case (the console's AD4)."""
+    """Removes one photo, message, post or Duo name outside any case (the console's AD4)."""
     if kind not in CONTENT_KINDS:
         raise ModerationError(_CONTENT_HINT)
     reason, operator = _reason(reason), _operator(operator)

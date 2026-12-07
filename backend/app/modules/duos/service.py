@@ -30,7 +30,7 @@ from app.modules.activities import summary as activity_summary
 from app.modules.chat.summary import summaries
 from app.modules.discovery.service import Viewer, cards, partner_rows, traits_of
 from app.modules.discovery.shared_context import shared_signals
-from app.modules.duos import after_dark, lifecycle, moments
+from app.modules.duos import after_dark, lifecycle, moments, names
 from app.modules.duos.schemas import (
     AfterDarkOut,
     DuoMemberState,
@@ -100,6 +100,7 @@ async def snapshot(
         games=await activity_summary.games(db, match.id, viewer.user_id),
         saved_plan_run_id=await activity_summary.saved_plan(db, match.id),
         after_dark=await after_dark_of(db, match, viewer.user_id),
+        name=await names.name_of(db, match, viewer.user_id),
     )
 
 

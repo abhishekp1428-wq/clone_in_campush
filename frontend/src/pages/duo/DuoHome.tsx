@@ -5,6 +5,7 @@ import { duoActivityPath, duoChatPath, duoMomentsPath, duoRoomPath, ROUTES } fro
 import { ProfileDetail } from "@/components/discovery/ProfileDetail";
 import { opensOnCover } from "@/components/duo/activities/finishSeen";
 import { DuoHeader } from "@/components/duo/DuoHeader";
+import { NameProposalCard } from "@/components/duo/DuoNaming";
 import { DuoSettingsSheet } from "@/components/duo/DuoSettingsSheet";
 import { useDuoContext } from "@/components/duo/duoContext";
 import { HangOut } from "@/components/duo/home/HangOut";
@@ -236,6 +237,14 @@ export default function DuoHome() {
           staple={staple}
           onViewProfile={() => openView("profile")}
         />
+        <NameProposalCard
+          naming={duo.naming}
+          partnerName={partner.name}
+          onAnswer={async (accept) => {
+            await app.answerDuoName(duo.id, accept);
+            toast({ title: accept ? "Your Duo has a name" : "Name declined" });
+          }}
+        />
 
         {loading ? (
           <DuoSkeleton />
@@ -300,6 +309,17 @@ export default function DuoHome() {
         name={partner.name}
         muted={duo.muted}
         afterDark={duo.afterDark}
+        naming={duo.naming}
+        onProposeName={async (name) => {
+          await app.proposeDuoName(duo.id, name);
+          toast({ title: `Sent to ${partner.name}` });
+        }}
+        onAnswerName={(accept) => app.answerDuoName(duo.id, accept)}
+        onSetBoard={(change) => {
+          app.setDuoBoard(duo.id, change).catch((error: unknown) =>
+            toast({ title: "Couldn't change that right now", description: describeError(error) }),
+          );
+        }}
         onClose={() => setSettingsOpen(false)}
         onToggleAfterDark={(on) => {
           app.setDuoAfterDark(duo.id, on).then(

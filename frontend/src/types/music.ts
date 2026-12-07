@@ -37,4 +37,6 @@ export interface MusicTrack {
   mood: string;
   art: TrackArt;
   synth: TrackSynth;
+  /** An Epidemic Sound song (a local prototype's search): played from its stream, not synthesised. */
+  stream?: boolean;
 }

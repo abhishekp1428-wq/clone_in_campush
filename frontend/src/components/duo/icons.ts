@@ -7,6 +7,8 @@ import {
   CalendarHeart,
   Clapperboard,
   CircleDot,
+  Crown,
+  Dice5,
   Dices,
   Disc3,
   Drama,
@@ -28,6 +30,8 @@ import {
   Moon,
   Popcorn,
   Scale,
+  SpellCheck,
+  Timer,
   School,
 } from "lucide-react";
 import type { ActivityKind, DuoRoomId, MomentKind } from "@/types";
@@ -63,6 +67,10 @@ export const ACTIVITY_ICONS: Readonly<Record<ActivityKind, LucideIcon>> = {
   drop_four: CircleDot,
   petals: Flower2,
   rough_sketch: Brush,
+  chess: Crown,
+  ludo: Dice5,
+  quiz_battle: Timer,
+  word_battle: SpellCheck,
   who_more_likely_after_dark: Pointer,
   never_have_i_ever_after_dark: ShieldQuestion,
   truth_or_dare: Moon,

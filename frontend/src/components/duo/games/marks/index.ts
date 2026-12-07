@@ -10,9 +10,11 @@ import {
   TruthOrDare,
   WhoMoreLikelyAfterDark,
 } from "./AfterDark";
+import { QuizBattle, WordBattle } from "./Battles";
 import { BookCricket } from "./BookCricket";
 import { CampusBingo } from "./CampusBingo";
 import { CampusMemory } from "./CampusMemory";
+import { Chess, Ludo } from "./DeskGames";
 import { DotsAndBoxes } from "./DotsAndBoxes";
 import { DropFour } from "./DropFour";
 import { FirstHangout } from "./FirstHangout";
@@ -49,6 +51,10 @@ export const GAME_MARKS: Readonly<Record<ActivityKind, ComponentType<MarkProps>>
   drop_four: DropFour,
   petals: Petals,
   rough_sketch: RoughSketch,
+  chess: Chess,
+  ludo: Ludo,
+  quiz_battle: QuizBattle,
+  word_battle: WordBattle,
   who_more_likely_after_dark: WhoMoreLikelyAfterDark,
   never_have_i_ever_after_dark: NeverHaveIEverAfterDark,
   truth_or_dare: TruthOrDare,

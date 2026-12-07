@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import uuid
 from datetime import UTC, datetime
 from typing import Any
@@ -34,6 +35,9 @@ from app.modules.listen.schemas import ListenTrackOut, TrackStreamOut
 log = get_logger(__name__)
 
 BASE_URL = "https://api.epidemicsound.com"
+# A track id as Epidemic Sound issues them. Checked before an id goes into an upstream
+# path, so a crafted one ("../x", "a?b") can never reach another endpoint.
+TRACK_ID_PATTERN = r"^[A-Za-z0-9_-]{1,64}$"
 DEFAULT_TRANSPORT: httpx.AsyncBaseTransport | None = None
 SEARCH_CACHE_TTL_SECONDS = 900  # 15 minutes (below Epidemic Sound 60-min metadata cap)
 TRACK_CACHE_TTL_SECONDS = 3300  # 55 minutes
@@ -44,6 +48,10 @@ LOCAL_PROTOTYPE_NOTE = (
     "Public distribution and commercial Listen Together streaming require a paid Partner / "
     "Enterprise license."
 )
+
+
+def valid_track_id(track_id: str) -> bool:
+    return re.fullmatch(TRACK_ID_PATTERN, track_id) is not None
 
 
 def ensure_music_allowed(settings: Settings) -> str:
@@ -250,6 +258,8 @@ async def get_stream_url(
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> TrackStreamOut:
     api_key = ensure_music_allowed(settings)
+    if not valid_track_id(track_id):
+        raise not_found("music_track_not_found", "Track not found on Epidemic Sound.")
     cache_key = _stream_cache_key(track_id)
     now = datetime.now(UTC)
 

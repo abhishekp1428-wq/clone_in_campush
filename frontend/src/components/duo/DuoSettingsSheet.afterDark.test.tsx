@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { NO_NAMING } from "@/state/duo/model";
 import type { AfterDark } from "@/types";
 import { DuoSettingsSheet } from "./DuoSettingsSheet";
 
@@ -10,6 +11,10 @@ function open(afterDark: AfterDark, onToggleAfterDark = vi.fn()) {
       name="Kavya"
       muted={false}
       afterDark={afterDark}
+      naming={NO_NAMING}
+      onProposeName={vi.fn(async () => undefined)}
+      onAnswerName={vi.fn(async () => undefined)}
+      onSetBoard={vi.fn()}
       onClose={vi.fn()}
       onToggleMute={vi.fn()}
       onToggleAfterDark={onToggleAfterDark}

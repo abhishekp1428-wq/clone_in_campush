@@ -216,6 +216,44 @@ class TodReplyAnswer(ApiModel):
     text: str | None = Field(default=None, max_length=2000)
 
 
+class ChessMoveAnswer(ApiModel):
+    """Chess: one move. Squares are 0-63 row by row from Black's side (a8 is 0, h1 is
+    63); ``promotion`` is the piece a pawn reaching the last rank becomes."""
+
+    type: Literal["chess_move"]
+    from_square: int = Field(ge=0, le=63)
+    to_square: int = Field(ge=0, le=63)
+    promotion: Literal["q", "r", "b", "n"] | None = None
+
+
+class ResignAnswer(ApiModel):
+    """Chess, Ludo: the game goes to the other (it counts as theirs)."""
+
+    type: Literal["resign"]
+
+
+class TokenAnswer(ApiModel):
+    """Ludo: which of your four tokens takes the roll."""
+
+    type: Literal["token"]
+    token: int = Field(ge=0, le=3)
+
+
+class QuizAnswer(ApiModel):
+    """Quiz Battle: the option picked for an opened question; -1 when the clock ran
+    out before a pick (no answer, no points)."""
+
+    type: Literal["quiz"]
+    choice: int = Field(ge=-1, le=3)
+
+
+class WordsAnswer(ApiModel):
+    """Word Battle: the words made from an opened rack (each checked by the server)."""
+
+    type: Literal["words"]
+    words: list[Annotated[str, Field(max_length=7)]] = Field(max_length=40)
+
+
 Answer = Annotated[
     ChoiceAnswer
     | PointAnswer
@@ -239,7 +277,12 @@ Answer = Annotated[
     | TodPickAnswer
     | TodReplyAnswer
     | RaceAnswer
-    | SwimResultAnswer,
+    | SwimResultAnswer
+    | ChessMoveAnswer
+    | ResignAnswer
+    | TokenAnswer
+    | QuizAnswer
+    | WordsAnswer,
     Field(discriminator="type"),
 ]
 
@@ -716,6 +759,151 @@ class SketchRunOut(RunBase):
     guessed: bool | None
 
 
+class ChessMoveOut(ApiModel):
+    """One move: who made it, from and to (0-63), what it became, what it took, and
+    whether it gave check."""
+
+    by: Side
+    from_square: int
+    to_square: int
+    promotion: Literal["q", "r", "b", "n"] | None
+    captured: str | None
+    check: bool
+    made_at: datetime
+
+
+class ChessLegalOut(ApiModel):
+    """A move the viewer may make now; ``promotes``: it asks which piece."""
+
+    from_square: int
+    to_square: int
+    promotes: bool
+
+
+ChessResult = Literal["checkmate", "stalemate", "repetition", "fifty_moves", "material", "resigned"]
+
+
+class ChessRunOut(RunBase):
+    """Chess. ``board``: 64 squares from a8 to h1, each a piece ("wK", "bP"…) or null.
+    ``color``: the viewer's (white moves first; you swap every game). ``legal``: the
+    viewer's moves, only on their turn. ``result``: how it ended; null while playing."""
+
+    kind: Literal["chess"]
+    color: Literal["white", "black"]
+    board: list[str | None]
+    moves: list[ChessMoveOut]
+    turn: Side | None
+    legal: list[ChessLegalOut]
+    in_check: bool
+    result: ChessResult | None
+    winner: Side | Literal["draw"] | None
+
+
+class LudoStepOut(ApiModel):
+    """One roll, in order: who rolled what, and what it did. ``token``: the token that
+    moved (null when none could); positions are the roller's own (-1 base, 0-50 the
+    track from their start, 51-55 their home column, 56 home). ``auto``: the only move
+    there was, made for them. ``passed``: why the roll moved nothing."""
+
+    by: Side
+    dice: int
+    token: int | None
+    from_pos: int | None
+    to_pos: int | None
+    captured: int
+    auto: bool
+    passed: Literal["no_move", "three_sixes"] | None
+
+
+class LudoRunOut(RunBase):
+    """Ludo for two. ``mine``/``theirs``: four token positions, each from its own
+    side's start (see ``LudoStepOut``). ``dice``: the roll waiting for a choice.
+    ``choices``: the tokens the viewer may move with it (their turn only). ``steps``:
+    the latest rolls, oldest first."""
+
+    kind: Literal["ludo"]
+    color: Literal["red", "yellow"]
+    mine: list[int]
+    theirs: list[int]
+    turn: Side | None
+    dice: int | None
+    choices: list[int]
+    # The round key the viewer's choice is answered with (their turn only).
+    key: str | None
+    steps: list[LudoStepOut]
+    winner: Side | Literal["draw"] | None
+
+
+class QuizQuestionOut(ApiModel):
+    category: str
+    prompt: str
+    options: list[str]
+
+
+class QuizRoundOut(ApiModel):
+    """A revealed question: the right option, each pick (null: none in time), and points."""
+
+    question: QuizQuestionOut
+    correct: int
+    mine: int | None
+    theirs: int | None
+    mine_points: int
+    theirs_points: int
+
+
+class QuizRunOut(RunBase):
+    """Quiz Battle. Like Name Place Animal Thing: ``openQuestion`` is the one the viewer
+    opened and hasn't answered (``openedAt`` starts their ``seconds``); a question they
+    haven't opened is never sent, nor any answer before both are in."""
+
+    kind: Literal["quiz_battle"]
+    rounds_total: int
+    seconds: int
+    open_round: int | None
+    open_question: QuizQuestionOut | None
+    opened_at: datetime | None
+    rounds: list[QuizRoundOut]
+    sealed: list[int]
+    partner_answered: list[int]
+    totals: NameTotalsOut
+    winner: Side | Literal["draw"] | None
+
+
+class WordPlayOut(ApiModel):
+    word: str
+    points: int
+
+
+class WordRoundOut(ApiModel):
+    """A revealed rack: each side's accepted words, and the seven-letter word in it."""
+
+    rack: list[str]
+    best: str
+    mine: list[WordPlayOut]
+    theirs: list[WordPlayOut]
+    mine_points: int
+    theirs_points: int
+
+
+class WordRunOut(RunBase):
+    """Word Battle. ``openRack`` is the rack the viewer opened and hasn't answered
+    (``openedAt`` starts their ``seconds``); one they haven't opened is never sent."""
+
+    kind: Literal["word_battle"]
+    rounds_total: int
+    seconds: int
+    open_round: int | None
+    open_rack: list[str] | None
+    opened_at: datetime | None
+    rounds: list[WordRoundOut]
+    sealed: list[int]
+    # The viewer's accepted words for each round in ``sealed``, in the same order.
+    sealed_plays: list[list[WordPlayOut]]
+    partner_answered: list[int]
+    totals: NameTotalsOut
+    winner: Side | Literal["draw"] | None
+
+
 RunOut = Annotated[
     ChoiceRunOut
     | LikelyRunOut
@@ -737,7 +925,11 @@ RunOut = Annotated[
     | SketchRunOut
     | TruthOrDareRunOut
     | RaceRunOut
-    | SwimRunOut,
+    | SwimRunOut
+    | ChessRunOut
+    | LudoRunOut
+    | QuizRunOut
+    | WordRunOut,
     Field(discriminator="kind"),
 ]
 
