@@ -194,6 +194,7 @@ dependencies = [
     { name = "email-validator" },
     { name = "fastapi" },
     { name = "google-auth" },
+    { name = "httpx" },
     { name = "mediapipe" },
     { name = "opencv-python-headless" },
     { name = "pillow" },
@@ -210,7 +211,6 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "boto3-stubs", extra = ["rekognition", "s3", "sesv2"] },
-    { name = "httpx" },
     { name = "httpx-ws" },
     { name = "mypy" },
     { name = "pytest" },
@@ -229,6 +229,7 @@ requires-dist = [
     { name = "email-validator", specifier = ">=2.2" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "google-auth", specifier = ">=2.58.0" },
+    { name = "httpx", specifier = ">=0.27" },
     { name = "mediapipe", specifier = ">=1.2.3" },
     { name = "opencv-python-headless", specifier = ">=4.10" },
     { name = "pillow", specifier = ">=11.3" },
@@ -245,7 +246,6 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "boto3-stubs", extras = ["rekognition", "s3", "sesv2"], specifier = ">=1.43.101" },
-    { name = "httpx", specifier = ">=0.27" },
     { name = "httpx-ws", specifier = ">=0.7" },
     { name = "mypy", specifier = ">=1.11" },
     { name = "pytest", specifier = ">=8.3" },
