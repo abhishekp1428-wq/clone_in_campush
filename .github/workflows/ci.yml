@@ -146,6 +146,12 @@ jobs:
                  frontend/android frontend/brand frontend/scripts frontend/*.md
       - name: API image
         run: docker build --tag campus-crush-api:ci backend
+      # Every module the API loads at start must import with only what the image
+      # installs: a package installed only for the tests once took the site down.
+      - name: API image imports the whole app
+        run: >-
+          docker run --rm --entrypoint python campus-crush-api:ci -c
+          "import app.main, app.worker; print('app imports')"
       # Building isn't running: the human check's face model loads native
       # libraries at start, and a missing one only shows when the API starts.
       - name: API image loads the face model
