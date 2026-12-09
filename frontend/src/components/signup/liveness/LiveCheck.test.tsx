@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { FaceSample } from "@/lib/faceChallenge";
+import type { FaceSample, Move } from "@/lib/faceChallenge";
 import type { GuideState, Instruction } from "@/lib/faceGuide";
 import type { LivenessSession } from "@/services/liveness/LivenessService";
 import { LiveCheck } from "./LiveCheck";
@@ -51,11 +51,11 @@ function guiding(shown: Instruction, ready = false, hold = ready ? 1 : 0): Track
 const SESSION: LivenessSession = {
   id: "s1",
   provider: "face_challenge",
-  challenges: ["turn_left", "blink", "smile"],
+  moves: 3,
   expiresAt: Date.now() + 180_000,
 };
 
-const STRAIGHT: FaceSample = { faces: 1, yaw: 0, blink: 0.05, smile: 0.05, size: 0.35 };
+const STRAIGHT: FaceSample = { faces: 1, yaw: 0, pitch: 0, blink: 0.05, smile: 0.05, jaw: 0.05, size: 0.35 };
 
 let clock = 0;
 let shot = 0;
@@ -68,8 +68,19 @@ function frames(sample: FaceSample, count: number) {
   for (let i = 0; i < count; i++) frame(sample);
 }
 
-function renderCheck(session: LivenessSession | null = null, onSkip?: () => void) {
-  const props = { onReady: vi.fn(), onFinished: vi.fn(), onFailed: vi.fn() };
+/** Lets the server's answers (resolved promises) reach the check. */
+async function answered() {
+  await act(async () => {});
+}
+
+/** The server: the moves it reveals, in order, then null (decided). */
+function server(...moves: Move[]) {
+  const next = [...moves];
+  return vi.fn(async (_step: number, _photo: string) => next.shift() ?? null);
+}
+
+function renderCheck(session: LivenessSession | null = null, onSkip?: () => void, onPhoto = server()) {
+  const props = { onReady: vi.fn(), onPhoto, onFinished: vi.fn(), onFailed: vi.fn() };
   const view = render(<LiveCheck session={session} {...props} onSkip={onSkip} />);
   const update = (next: LivenessSession | null = session) =>
     view.rerender(<LiveCheck session={next} {...props} onSkip={onSkip} />);
@@ -105,27 +116,51 @@ describe("LiveCheck", () => {
     expect(status()).toBe("Hold still…");
   });
 
-  it("runs the server's moves in order, a photo at each, and hands them over", () => {
+  it("sends each photo as it's taken and shows each move the server reveals", async () => {
     fake.tracking = guiding("ready", true);
-    const view = renderCheck(SESSION);
+    const view = renderCheck(SESSION, undefined, server("turn_left", "look_up", "open_mouth"));
     expect(screen.getByText("Three quick moves")).toBeInTheDocument();
     frames(STRAIGHT, 2);
+    expect(status()).toBe("Hold still…");
+    await answered();
+    frame(STRAIGHT);
     expect(status()).toBe("Turn your head to your left");
     expect(screen.getByText("Move 1 of 3")).toBeInTheDocument();
     frames({ ...STRAIGHT, yaw: 0.25 }, 2);
     expect(status()).toBe("Now back to the middle");
+    await answered();
     frames(STRAIGHT, 8);
-    expect(status()).toBe("Blink slowly");
-    frame({ ...STRAIGHT, blink: 0.9 });
+    expect(status()).toBe("Tilt your head up");
+    frames({ ...STRAIGHT, pitch: 0.3 }, 2);
+    await answered();
     frames(STRAIGHT, 8);
-    expect(status()).toBe("Give us a big smile");
+    expect(status()).toBe("Open your mouth wide");
     expect(screen.getByText("Move 3 of 3")).toBeInTheDocument();
-    frames({ ...STRAIGHT, smile: 0.9 }, 2);
-    frames({ ...STRAIGHT, smile: 0.9 }, 8);
+    frames({ ...STRAIGHT, jaw: 0.8 }, 2);
 
-    expect(view.onFinished).toHaveBeenCalledWith(["photo-1", "photo-2", "photo-3", "photo-4"]);
+    expect(view.onPhoto.mock.calls).toEqual([
+      [0, "photo-1"],
+      [1, "photo-2"],
+      [2, "photo-3"],
+      [3, "photo-4"],
+    ]);
+    expect(view.onFinished).toHaveBeenCalledTimes(1);
     expect(fake.release).toHaveBeenCalled();
     expect(view.onFailed).not.toHaveBeenCalled();
+  });
+
+  it("waits for the server's next move, holding still", async () => {
+    fake.tracking = guiding("ready", true);
+    let reveal: (move: Move | null) => void = () => {};
+    const slow = vi.fn(() => new Promise<Move | null>((resolve) => (reveal = resolve)));
+    renderCheck(SESSION, undefined, slow);
+    frames(STRAIGHT, 2);
+    frames({ ...STRAIGHT, yaw: 0.25 }, 3);
+    expect(status()).toBe("Hold still…");
+    reveal("look_down");
+    await answered();
+    frame(STRAIGHT);
+    expect(status()).toBe("Tilt your head down");
   });
 
   it("asks for a relaxed face before the straight photo", () => {
@@ -149,7 +184,7 @@ describe("LiveCheck", () => {
     expect(view.onFinished).not.toHaveBeenCalled();
   });
 
-  it("shows a turn's arrow on the side the student turns to, as they see themselves", () => {
+  it("shows a turn's arrow on the side the student turns to, as they see themselves", async () => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
       width: 390,
       height: 844,
@@ -162,8 +197,10 @@ describe("LiveCheck", () => {
       toJSON: () => ({}),
     });
     fake.tracking = guiding("ready", true);
-    const { container } = renderCheck(SESSION);
+    const { container } = renderCheck(SESSION, undefined, server("turn_left"));
     frames(STRAIGHT, 2);
+    await answered();
+    frame(STRAIGHT);
     const arrow = container.querySelector<HTMLElement>("div[aria-hidden].rounded-full.bg-paper");
     expect(arrow).not.toBeNull();
     expect(arrow?.style.left).not.toBe("");
@@ -184,7 +221,9 @@ describe("LiveCheck", () => {
     expect(onSkip).toHaveBeenCalled();
     update();
     fake.tracking = guiding("noFace");
-    render(<LiveCheck session={null} onReady={vi.fn()} onFinished={vi.fn()} onFailed={vi.fn()} />);
+    render(
+      <LiveCheck session={null} onReady={vi.fn()} onPhoto={server()} onFinished={vi.fn()} onFailed={vi.fn()} />,
+    );
     expect(screen.getAllByRole("button", { name: /local only/ })).toHaveLength(1);
   });
 

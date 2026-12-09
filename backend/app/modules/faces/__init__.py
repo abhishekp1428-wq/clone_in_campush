@@ -1,19 +1,21 @@
-"""Is this the same person? The live check's face against a student's own photos.
+"""Faces in the live check: the same person in every photo, and a real one.
 
-The live check (``verification``) proves a real person is there. From its
-straight-on photo this module makes a *face reference*: 128 numbers that
-describe the face (OpenCV's SFace model), which can't be turned back into a
-picture. The photo itself is dropped as always; the reference is kept,
-encrypted, for as long as the account exists.
+The live check (``verification``) takes a photo looking straight at the camera
+and one for each move. Two questions are asked of those photos here, on this
+server, in memory, while the check runs; nothing about a face is kept after it:
 
-Each profile photo is then compared with it, so a profile can't be built from
-somebody else's pictures:
+* ``matcher``: are they all the same person? Each photo's face is described as
+  128 numbers (OpenCV's SFace model) and compared with the straight photo's, so
+  a check can't be put together from photos of different people.
+* ``spoof``: is the face in front of the camera, or a picture of one? A small
+  anti-spoofing model looks for a phone or laptop screen, or paper, held up to
+  the camera (the way an AI avatar video or a printed photo would be shown).
 
-* a photo with faces where none is the student is refused (``not_you``);
-* a photo with no face at all (a view, a pet) is fine, but the *first* photo,
-  the one everybody sees, must show the student;
-* a group photo is fine when one of the faces is theirs.
+Profile photos are never checked against anyone: what they show is the
+student's choice.
 
 Models (in this folder, with their licences): YuNet 2023mar finds faces (MIT),
-SFace 2021dec int8 compares them (Apache-2.0). Both from the OpenCV model zoo.
+SFace 2021dec int8 compares them (Apache-2.0), both from the OpenCV model zoo;
+MiniFASNet V2 and V1SE spot screens and paper (Apache-2.0, Minivision's
+Silent-Face-Anti-Spoofing, as ONNX from yakhyo/uniface-weights).
 """

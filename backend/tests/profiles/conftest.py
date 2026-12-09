@@ -19,6 +19,7 @@ from tests.auth.conftest import (
     auth,  # noqa: F401 (re-exported pytest fixture)
 )
 from tests.media.helpers import ensure_profile_photos
+from tests.verification.live import pass_live_check
 
 
 def new_email() -> str:
@@ -59,10 +60,7 @@ async def verified_student(harness: AuthHarness, email: str | None = None) -> di
     """
     harness.client.cookies.clear()
     signed_in = await harness.sign_in(email or new_email())
-    session = (await harness.client.post("/v1/verification/liveness/sessions")).json()
-    decision = (
-        await harness.client.post(f"/v1/verification/liveness/sessions/{session['id']}/result")
-    ).json()
+    decision = await pass_live_check(harness.client)
     assert decision["humanVerified"] is True
     await pass_card_check(harness, signed_in["user"]["id"])
     signed_in["user"]["idVerified"] = True

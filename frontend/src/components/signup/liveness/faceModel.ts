@@ -9,7 +9,7 @@ import { FaceLandmarker } from "@mediapipe/tasks-vision";
 import wasmLoaderPath from "@mediapipe/tasks-vision/vision_wasm_internal.js?url";
 import wasmBinaryPath from "@mediapipe/tasks-vision/vision_wasm_internal.wasm?url";
 import type { Box } from "@/lib/faceGuide";
-import { measure, type FaceSample } from "@/lib/faceChallenge";
+import { measure, noSample, type FaceSample } from "@/lib/faceChallenge";
 import { apiOrigin } from "@/services/api/client";
 
 const MODEL_PATH = "/v1/verification/liveness/face-model";
@@ -73,6 +73,8 @@ export async function loadFaceModel(): Promise<FaceModel> {
         runningMode: "VIDEO",
         numFaces: MAX_FACES,
         outputFaceBlendshapes: true,
+        // The head pose, for looking up and down.
+        outputFacialTransformationMatrixes: true,
       },
     );
   } catch (error) {
@@ -92,12 +94,13 @@ export async function loadFaceModel(): Promise<FaceModel> {
       });
       const [only] = result.faceLandmarks;
       if (faces !== 1 || !only) {
-        return { sample: { faces, yaw: 0, blink: 0, smile: 0, size: 0 }, boxes };
+        return { sample: noSample(faces), boxes };
       }
       const scores = new Map(
         (result.faceBlendshapes[0]?.categories ?? []).map((category) => [category.categoryName, category.score]),
       );
-      return { sample: measure(only, scores, faces), boxes };
+      const pose = result.facialTransformationMatrixes?.[0]?.data;
+      return { sample: measure(only, scores, faces, pose), boxes };
     },
     dispose() {
       // Closing sends the last of its usage logs: still refused, then let go.

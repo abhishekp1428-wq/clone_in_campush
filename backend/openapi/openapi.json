@@ -5294,75 +5294,9 @@
         "title": "LiveResponse",
         "type": "object"
       },
-      "LivenessResultRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "photos": {
-            "items": {
-              "maxLength": 250000,
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 4,
-            "title": "Photos",
-            "type": "array"
-          }
-        },
-        "title": "LivenessResultRequest",
-        "type": "object"
-      },
-      "LivenessResultResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "humanVerified": {
-            "title": "Humanverified",
-            "type": "boolean"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
-          },
-          "status": {
-            "enum": [
-              "succeeded",
-              "failed",
-              "expired"
-            ],
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "required": [
-          "status",
-          "reason",
-          "humanVerified"
-        ],
-        "title": "LivenessResultResponse",
-        "type": "object"
-      },
       "LivenessSessionResponse": {
         "additionalProperties": false,
         "properties": {
-          "challenges": {
-            "items": {
-              "enum": [
-                "turn_left",
-                "turn_right",
-                "blink",
-                "smile"
-              ],
-              "type": "string"
-            },
-            "title": "Challenges",
-            "type": "array"
-          },
           "expiresAt": {
             "format": "date-time",
             "title": "Expiresat",
@@ -5377,6 +5311,10 @@
             "title": "Id",
             "type": "string"
           },
+          "moves": {
+            "title": "Moves",
+            "type": "integer"
+          },
           "provider": {
             "enum": [
               "face_challenge",
@@ -5389,11 +5327,101 @@
         "required": [
           "id",
           "provider",
-          "challenges",
+          "moves",
           "expiresAt",
           "expiresInSeconds"
         ],
         "title": "LivenessSessionResponse",
+        "type": "object"
+      },
+      "LivenessStepRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "photo": {
+            "maxLength": 250000,
+            "minLength": 1,
+            "title": "Photo",
+            "type": "string"
+          },
+          "step": {
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Step",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "step",
+          "photo"
+        ],
+        "title": "LivenessStepRequest",
+        "type": "object"
+      },
+      "LivenessStepResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "humanVerified": {
+            "title": "Humanverified",
+            "type": "boolean"
+          },
+          "move": {
+            "anyOf": [
+              {
+                "enum": [
+                  "turn_left",
+                  "turn_right",
+                  "blink",
+                  "smile",
+                  "look_up",
+                  "look_down",
+                  "open_mouth"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Move"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "enum": [
+              "next",
+              "succeeded",
+              "failed",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          }
+        },
+        "required": [
+          "status",
+          "humanVerified"
+        ],
+        "title": "LivenessStepResponse",
         "type": "object"
       },
       "LudoRunOut": {
@@ -32233,9 +32261,9 @@
         ]
       }
     },
-    "/v1/verification/liveness/sessions/{session_id}/result": {
+    "/v1/verification/liveness/sessions/{session_id}/steps": {
       "post": {
-        "operationId": "session_result_v1_verification_liveness_sessions__session_id__result_post",
+        "operationId": "session_step_v1_verification_liveness_sessions__session_id__steps_post",
         "parameters": [
           {
             "in": "path",
@@ -32252,25 +32280,18 @@
           "content": {
             "application/json": {
               "schema": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/LivenessResultRequest"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Body"
+                "$ref": "#/components/schemas/LivenessStepRequest"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LivenessResultResponse"
+                  "$ref": "#/components/schemas/LivenessStepResponse"
                 }
               }
             },
@@ -32365,7 +32386,7 @@
             "description": "Service temporarily unavailable."
           }
         },
-        "summary": "Send the check's photos; the server judges them, records its decision and drops them",
+        "summary": "Send one photo of the check; the server judges it and reveals the next move",
         "tags": [
           "verification"
         ]

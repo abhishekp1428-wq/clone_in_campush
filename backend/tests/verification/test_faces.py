@@ -4,6 +4,7 @@ Mona Lisa, from Wikimedia Commons), never a real person's photo."""
 from __future__ import annotations
 
 import io
+import math
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -42,6 +43,9 @@ def test_one_face_is_read_with_its_turn(reader: MediaPipeFaceReader, painting: I
     # She looks a little towards the picture's left: her nose sits left of the middle.
     assert reading.yaw < -0.12
     assert reading.blink < 0.3
+    # Head pose and mouth come through: she looks about level, mouth closed.
+    assert abs(reading.pitch) < 0.25
+    assert reading.jaw < 0.2
 
 
 def test_a_mirrored_face_turns_the_other_way(
@@ -95,13 +99,37 @@ def test_measure_reads_the_nose_against_the_face_edges() -> None:
     landmarks[454] = (0.7, 0.5)
     reading = measure(
         landmarks,
-        [("eyeBlinkLeft", 0.8), ("eyeBlinkRight", 0.6), ("mouthSmileLeft", 0.2)],
+        [
+            ("eyeBlinkLeft", 0.8),
+            ("eyeBlinkRight", 0.6),
+            ("mouthSmileLeft", 0.2),
+            ("jawOpen", 0.55),
+        ],
         faces=1,
     )
     assert reading.yaw == pytest.approx(0.25)
     assert reading.blink == pytest.approx(0.7)
     assert reading.smile == pytest.approx(0.1)
+    assert reading.jaw == pytest.approx(0.55)
     assert reading.size == pytest.approx(0.4)
+    assert reading.pitch == 0.0  # no head pose given
+
+
+def test_pitch_is_the_upward_part_of_where_the_face_points() -> None:
+    # Turned 20 degrees up about the camera's x axis: the face, which looks
+    # along +z, now looks up by sin(20 degrees).
+    angle = math.radians(20)
+    pose = [
+        [1.0, 0.0, 0.0, 0.0],
+        [0.0, math.cos(angle), math.sin(angle), 0.0],
+        [0.0, -math.sin(angle), math.cos(angle), -40.0],
+        [0.0, 0.0, 0.0, 1.0],
+    ]
+    up = measure([(0.5, 0.5)] * 478, [], faces=1, pose=pose)
+    assert up.pitch == pytest.approx(math.sin(angle))
+    flipped = [[1.0, 0.0, 0.0, 0.0], [0.0, pose[1][1], -pose[1][2], 0.0], *pose[2:]]
+    down = measure([(0.5, 0.5)] * 478, [], faces=1, pose=flipped)
+    assert down.pitch == pytest.approx(-math.sin(angle))
 
 
 def test_a_progressive_jpeg_is_refused() -> None:

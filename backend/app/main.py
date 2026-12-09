@@ -41,7 +41,6 @@ from app.infra.redis import RedisProvider
 from app.infra.storage import ObjectStorage
 from app.modules.auth.google import GoogleTokenVerifier
 from app.modules.auth.otp import OtpService
-from app.modules.faces.matcher import build_face_matcher
 from app.modules.health.router import router as health_router
 from app.modules.idcheck.reader import build_card_reader
 from app.modules.media.moderation import build_moderation_provider
@@ -85,9 +84,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.payment_gateway = RazorpayGateway(settings)
         app.state.field_cipher = FieldCipher(settings.field_keyring)
         app.state.card_reader = build_card_reader(settings)
-        # One face matcher, shared by the live check (which makes references)
-        # and the photo worker (which compares profile photos with them).
-        app.state.face_matcher = build_face_matcher(settings)
         app.state.media_storage = ObjectStorage(settings)
         app.state.media_urls = MediaUrls(
             app.state.media_storage, app.state.redis.client, settings.media_view_url_ttl_seconds
@@ -97,7 +93,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             app.state.media_storage,
             build_moderation_provider(settings),
             settings,
-            app.state.face_matcher,
         )
         app.state.outbox = OutboxDispatcher(app.state.db)
         register_handlers(
@@ -106,8 +101,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             redis=app.state.redis.client,
             cipher=app.state.field_cipher,
             email_sender=app.state.email_sender,
-            storage=app.state.media_storage,
-            faces=app.state.face_matcher,
         )
         app.state.realtime = RealtimeHub(settings)
         await app.state.realtime.start()

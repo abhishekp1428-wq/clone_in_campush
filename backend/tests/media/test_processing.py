@@ -185,8 +185,6 @@ async def test_approved_photos_record_the_decision(auth: AuthHarness) -> None:
         "decision": "approved",
         "labels": [],
         "modelVersion": None,
-        # The live check's face is the local stand-in's, which every photo matches.
-        "face": "match",
     }
 
 

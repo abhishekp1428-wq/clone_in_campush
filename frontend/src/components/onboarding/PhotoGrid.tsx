@@ -35,7 +35,6 @@ const REJECTED: Readonly<Record<string, string>> = {
   too_small: "That photo is too small. Try a bigger one.",
   too_large: "That photo is too big. Try one under 25 MB.",
   upload_again: "That photo needs to be chosen again.",
-  not_you: "That photo doesn't look like you in your live check. Your photos need to show you.",
 };
 const UNREADABLE = "We couldn't use that photo. Try a JPG, PNG or WebP.";
 const DIDNT_UPLOAD = "A photo didn't upload. Check your connection and try again.";

@@ -14,8 +14,7 @@ transaction once the photos are out of storage:
 - the account, its sign-in methods and every session;
 - the profile, photos, likes, passes, matches and their Duos, messages,
   activity answers, Campus posts, notifications, settings, bonus swaps, plan
-  grants, the card record and the face reference (all of it hangs off the
-  account and cascades).
+  grants and the card record (all of it hangs off the account and cascades).
 
 What stays, and why:
 

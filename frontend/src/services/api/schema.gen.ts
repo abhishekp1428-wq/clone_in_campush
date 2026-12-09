@@ -2213,7 +2213,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/verification/liveness/sessions/{session_id}/result": {
+    "/v1/verification/liveness/sessions/{session_id}/steps": {
         parameters: {
             query?: never;
             header?: never;
@@ -2222,8 +2222,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Send the check's photos; the server judges them, records its decision and drops them */
-        post: operations["session_result_v1_verification_liveness_sessions__session_id__result_post"];
+        /** Send one photo of the check; the server judges it and reveals the next move */
+        post: operations["session_step_v1_verification_liveness_sessions__session_id__steps_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4319,27 +4319,8 @@ export interface components {
              */
             status: "ok";
         };
-        /** LivenessResultRequest */
-        LivenessResultRequest: {
-            /** Photos */
-            photos?: string[];
-        };
-        /** LivenessResultResponse */
-        LivenessResultResponse: {
-            /** Humanverified */
-            humanVerified: boolean;
-            /** Reason */
-            reason: string | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "succeeded" | "failed" | "expired";
-        };
         /** LivenessSessionResponse */
         LivenessSessionResponse: {
-            /** Challenges */
-            challenges: ("turn_left" | "turn_right" | "blink" | "smile")[];
             /**
              * Expiresat
              * Format: date-time
@@ -4352,11 +4333,36 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Moves */
+            moves: number;
             /**
              * Provider
              * @enum {string}
              */
             provider: "face_challenge" | "local_dev";
+        };
+        /** LivenessStepRequest */
+        LivenessStepRequest: {
+            /** Photo */
+            photo: string;
+            /** Step */
+            step: number;
+        };
+        /** LivenessStepResponse */
+        LivenessStepResponse: {
+            /** Humanverified */
+            humanVerified: boolean;
+            /** Move */
+            move?: ("turn_left" | "turn_right" | "blink" | "smile" | "look_up" | "look_down" | "open_mouth") | null;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "next" | "succeeded" | "failed" | "expired";
+            /** Step */
+            step?: number | null;
         };
         /**
          * LudoRunOut
@@ -22429,7 +22435,7 @@ export interface operations {
             };
         };
     };
-    session_result_v1_verification_liveness_sessions__session_id__result_post: {
+    session_step_v1_verification_liveness_sessions__session_id__steps_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -22438,9 +22444,9 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": components["schemas"]["LivenessResultRequest"] | null;
+                "application/json": components["schemas"]["LivenessStepRequest"];
             };
         };
         responses: {
@@ -22450,7 +22456,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LivenessResultResponse"];
+                    "application/json": components["schemas"]["LivenessStepResponse"];
                 };
             };
             /** @description The request is not valid. */

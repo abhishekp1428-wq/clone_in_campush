@@ -56,7 +56,8 @@ async def test_schema_round_trip(migrated_database: str, db_engine: AsyncEngine)
     # music_tracks, the catalogue a post can be set to, and campus_post_views,
     # who watched a story; and set_me_up_picks, the one person picked for a
     # student each period; and payment_refunds, each refund and where it stands.
-    assert public_tables == 63
+    # Less face_references: profile photos are no longer compared with the live check.
+    assert public_tables == 62
     assert private_tables == 2
 
 

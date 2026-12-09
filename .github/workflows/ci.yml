@@ -158,12 +158,13 @@ jobs:
         run: >-
           docker run --rm --entrypoint python campus-crush-api:ci -c
           "from app.modules.verification.faces import MediaPipeFaceReader; r = MediaPipeFaceReader(); r.warm(); r.close(); print('face model ready')"
-      # The same for the profile photo face check (OpenCV's YuNet and SFace) and
-      # the library card's barcode reader (zxing-cpp).
-      - name: API image loads the face matcher and the barcode reader
+      # The same for the live check's same-person and screen-or-paper models
+      # (OpenCV's YuNet, SFace and MiniFASNet) and the library card's barcode
+      # reader (zxing-cpp).
+      - name: API image loads the face models and the barcode reader
         run: >-
           docker run --rm --entrypoint python campus-crush-api:ci -c
-          "from app.modules.faces.matcher import SFaceMatcher; import zxingcpp; from PIL import Image; m = SFaceMatcher(0.363); assert m.reference(b'x') is None; zxingcpp.read_barcodes(Image.new('L', (64, 64))); print('face matcher and barcode reader ready')"
+          "from app.modules.faces.matcher import SFaceMatcher; from app.modules.faces.spoof import MiniFasSpoofDetector; import zxingcpp; from PIL import Image; assert SFaceMatcher().describe(b'x') is None; assert MiniFasSpoofDetector().real_score(b'x') is None; zxingcpp.read_barcodes(Image.new('L', (64, 64))); print('face models and barcode reader ready')"
       - name: Web image (the publish stage the server runs)
         run: docker build --target publish --tag campus-crush-web:ci frontend
 

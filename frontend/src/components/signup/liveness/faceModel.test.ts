@@ -34,6 +34,7 @@ describe("loadFaceModel", () => {
       runningMode: "VIDEO",
       numFaces: 2,
       outputFaceBlendshapes: true,
+      outputFacialTransformationMatrixes: true,
     });
     model.dispose();
   });
@@ -57,7 +58,7 @@ describe("loadFaceModel", () => {
     const model = await loadFaceModel();
     const picture = document.createElement("canvas");
     expect(model.read(picture, 1)).toEqual({
-      sample: { faces: 0, yaw: 0, blink: 0, smile: 0, size: 0 },
+      sample: { faces: 0, yaw: 0, pitch: 0, blink: 0, smile: 0, jaw: 0, size: 0 },
       boxes: [],
     });
     model.dispose();

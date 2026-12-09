@@ -95,21 +95,3 @@ class StudentRecord(Base):
     verified_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_at: Mapped[datetime] = created_at_column()
     updated_at: Mapped[datetime] = updated_at_column()
-
-
-class FaceReference(Base):
-    """The live check's face, as 128 numbers (``app.modules.faces``), encrypted.
-
-    Not a photo and can't be turned back into one. Profile photos are compared
-    with it. Replaced by each passed live check, deleted with the account.
-    """
-
-    __tablename__ = "face_references"
-
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
-    )
-    reference: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
-    model: Mapped[str] = mapped_column(String(40), nullable=False)
-    created_at: Mapped[datetime] = created_at_column()
-    updated_at: Mapped[datetime] = updated_at_column()

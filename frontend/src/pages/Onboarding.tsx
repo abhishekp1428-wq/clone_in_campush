@@ -77,8 +77,6 @@ const PHOTO_PROBLEMS: readonly string[] = [
   "photo_not_ready",
   "photos_duplicate",
   "photos_maximum",
-  // The first photo has to show their face.
-  "main_photo_face",
 ];
 
 function firstStepWithProblem(fields: Readonly<Record<string, string>>): number | null {

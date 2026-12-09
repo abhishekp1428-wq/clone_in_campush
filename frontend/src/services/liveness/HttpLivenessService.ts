@@ -1,24 +1,28 @@
 import { api } from "@/services/api";
 import type { components } from "@/services/api/schema.gen";
-import type { LivenessOutcome, LivenessService, LivenessSession } from "./LivenessService";
+import type { LivenessService, LivenessSession, LivenessStep } from "./LivenessService";
 
 type SessionDto = components["schemas"]["LivenessSessionResponse"];
-type ResultDto = components["schemas"]["LivenessResultResponse"];
+type StepDto = components["schemas"]["LivenessStepResponse"];
 
-/** Four photos on a slow phone connection. */
-const DECIDE_TIMEOUT_MS = 45_000;
+/** One photo on a slow phone connection. */
+const STEP_TIMEOUT_MS = 20_000;
 
 function toSession(dto: SessionDto, receivedAt: number): LivenessSession {
   return {
     id: dto.id,
     provider: dto.provider,
-    challenges: dto.challenges,
+    moves: dto.moves,
     expiresAt: receivedAt + dto.expiresInSeconds * 1000,
   };
 }
 
-function toOutcome(dto: ResultDto): LivenessOutcome {
+function toStep(dto: StepDto): LivenessStep {
+  if (dto.status === "next" && dto.move && typeof dto.step === "number") {
+    return { status: "next", move: dto.move, step: dto.step };
+  }
   if (dto.status === "succeeded") return { status: "succeeded" };
+  if (dto.status === "next") return { status: "failed", reason: "bad_answer" };
   return { status: dto.status, reason: dto.reason ?? null };
 }
 
@@ -28,8 +32,8 @@ export class HttpLivenessService implements LivenessService {
     return toSession(dto, Date.now());
   }
 
-  async decide(sessionId: string, photos: string[], signal?: AbortSignal): Promise<LivenessOutcome> {
-    const path = `/v1/verification/liveness/sessions/${encodeURIComponent(sessionId)}/result`;
-    return toOutcome(await api.post<ResultDto>(path, { photos }, { signal, timeoutMs: DECIDE_TIMEOUT_MS }));
+  async step(sessionId: string, step: number, photo: string, signal?: AbortSignal): Promise<LivenessStep> {
+    const path = `/v1/verification/liveness/sessions/${encodeURIComponent(sessionId)}/steps`;
+    return toStep(await api.post<StepDto>(path, { step, photo }, { signal, timeoutMs: STEP_TIMEOUT_MS }));
   }
 }

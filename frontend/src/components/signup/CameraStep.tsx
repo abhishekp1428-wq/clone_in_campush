@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { livenessService } from "@/services";
 import { describeError, isApiError } from "@/services/api";
-import type { LivenessSession } from "@/services/liveness/LivenessService";
+import type { Move } from "@/lib/faceChallenge";
+import type { LivenessOutcome, LivenessSession } from "@/services/liveness/LivenessService";
 import { useApp } from "@/state/useApp";
 import { CheckScreen } from "./liveness/CheckScreen";
 import { FAILURE_HINT, failureHint } from "./liveness/hints";
@@ -29,6 +30,9 @@ const UNSUPPORTED_BROWSER =
 
 /** After this, the processing screen says it's still checking. */
 const SLOW_AFTER_MS = 4000;
+/** A photo is sent at most this many times, this far apart. */
+const SEND_TRIES = 2;
+const RESEND_AFTER_MS = 800;
 
 const TIPS = [
   "Face the light, not a window behind you.",
@@ -45,9 +49,10 @@ function startErrorPhase(error: unknown, retry: () => void): Phase {
 
 /**
  * The human check, full screen, on one camera. The guide gets the student into
- * the oval; then the server starts a check and picks its three moves; the
- * phone catches each one as a photo and sends the photos; the server judges
- * them, records its decision and drops them. Only the server's decision counts.
+ * the oval; then the server starts a check and picks its three moves, which it
+ * reveals one at a time: each photo goes to the server as it's taken, and the
+ * answer is the next move. After the last, the server decides, records its
+ * decision and drops the photos. Only the server's decision counts.
  */
 export function CameraStep({ onDone, onClose }: { onDone: () => void; onClose: () => void }) {
   const { completeHumanVerification } = useApp();
@@ -57,20 +62,26 @@ export function CameraStep({ onDone, onClose }: { onDone: () => void; onClose: (
   const [session, setSession] = useState<LivenessSession | null>(null);
   const sessionRequest = useRef<Promise<LivenessSession> | null>(null);
   const mounted = useRef(true);
-  const decision = useRef<AbortController | null>(null);
+  /** This try's sends; a new try stops the last one's. */
+  const inflight = useRef<AbortController | null>(null);
+  const decided = useRef(false);
   const onDoneRef = useRef(onDone);
   useEffect(() => {
     onDoneRef.current = onDone;
   }, [onDone]);
   useEffect(() => {
     mounted.current = true;
+    inflight.current = new AbortController();
     return () => {
       mounted.current = false;
-      decision.current?.abort();
+      inflight.current?.abort();
     };
   }, []);
 
   const again = useCallback(() => {
+    inflight.current?.abort();
+    inflight.current = new AbortController();
+    decided.current = false;
     sessionRequest.current = null;
     setSession(null);
     setAttempt((n) => n + 1);
@@ -99,62 +110,80 @@ export function CameraStep({ onDone, onClose }: { onDone: () => void; onClose: (
     return request;
   }, [again, completeHumanVerification]);
 
-  const decide = useCallback(
-    async (checked: LivenessSession, photos: string[]) => {
-      decision.current?.abort();
-      const controller = new AbortController();
-      decision.current = controller;
-      setPhase({ kind: "processing", slow: false });
-      const slow = window.setTimeout(() => {
-        if (!controller.signal.aborted) {
-          setPhase((now) => (now.kind === "processing" ? { ...now, slow: true } : now));
-        }
-      }, SLOW_AFTER_MS);
-      try {
-        const outcome = await livenessService.decide(checked.id, photos, controller.signal);
-        if (controller.signal.aborted) return;
-        if (outcome.status === "succeeded") {
-          completeHumanVerification();
-          setPhase({ kind: "passed" });
-        } else if (outcome.status === "expired") {
-          setPhase({ kind: "expired" });
-        } else {
-          setPhase({ kind: "failed", hint: failureHint(outcome.reason) });
-        }
-      } catch (error) {
-        if (controller.signal.aborted) return;
-        // A dropped connection or a busy server: the check may even have been
-        // decided, and sending the same photos again returns that decision.
-        // Anything else won't change on a resend, so the retry is a new check.
-        const resend =
-          !isApiError(error) || error.isRetryable || error.code === "liveness_in_progress";
-        setPhase({
-          kind: "error",
-          message: describeError(error),
-          retry: resend ? () => void decide(checked, photos) : again,
-        });
-      } finally {
-        window.clearTimeout(slow);
+  /** The server's decision, whichever step it came with. */
+  const settle = useCallback(
+    (outcome: LivenessOutcome) => {
+      decided.current = true;
+      if (outcome.status === "succeeded") {
+        completeHumanVerification();
+        setPhase({ kind: "passed" });
+      } else if (outcome.status === "expired") {
+        setPhase({ kind: "expired" });
+      } else {
+        setPhase({ kind: "failed", hint: failureHint(outcome.reason) });
       }
     },
-    [again, completeHumanVerification],
+    [completeHumanVerification],
   );
 
-  const finished = useCallback(
-    (photos: string[]) => {
-      if (session) void decide(session, photos);
+  /**
+   * Sends one photo of this try's check. A dropped connection or a busy server
+   * gets one more go: the server may have the photo already, and then it says
+   * again what's next. Resolves to the next move, or `null` once decided.
+   */
+  const sendStep = useCallback(
+    async (checked: LivenessSession, step: number, photo: string): Promise<Move | null> => {
+      const signal = inflight.current?.signal;
+      for (let tries = 1; ; tries++) {
+        try {
+          const answer = await livenessService.step(checked.id, step, photo, signal);
+          if (signal?.aborted || !mounted.current) return null;
+          if (answer.status === "next") return answer.move;
+          settle(answer);
+          return null;
+        } catch (error) {
+          if (signal?.aborted || !mounted.current) return null;
+          const resend = !isApiError(error) || error.isRetryable || error.code === "liveness_in_progress";
+          if (resend && tries < SEND_TRIES) {
+            await new Promise((resolve) => window.setTimeout(resolve, RESEND_AFTER_MS));
+            continue;
+          }
+          decided.current = true;
+          setPhase({ kind: "error", message: describeError(error), retry: again });
+          return null;
+        }
+      }
     },
-    [decide, session],
+    [again, settle],
   );
 
-  // Local development only: the server's stand-in passes a check with no photos.
+  const photo = useCallback(
+    (step: number, taken: string) => (session ? sendStep(session, step, taken) : Promise.resolve(null)),
+    [sendStep, session],
+  );
+
+  // Every photo is with the server: wait for its decision, unless it's in already.
+  const finished = useCallback(() => {
+    if (decided.current) return;
+    setPhase({ kind: "processing", slow: false });
+    window.setTimeout(() => {
+      setPhase((now) => (now.kind === "processing" ? { ...now, slow: true } : now));
+    }, SLOW_AFTER_MS);
+  }, []);
+
+  // Local development only: the server's stand-in passes every photo, so the
+  // steps are walked with placeholders.
   const skip = useCallback(() => {
     setPhase({ kind: "starting" });
     requestSession().then(
-      (started) => void decide(started, []),
+      async (started) => {
+        for (let step = 0; step <= started.moves; step++) {
+          if ((await sendStep(started, step, btoa(`local-${step}`))) === null) return;
+        }
+      },
       () => {},
     );
-  }, [decide, requestSession]);
+  }, [requestSession, sendStep]);
 
   const body = (): ReactNode => {
     switch (phase.kind) {
@@ -164,6 +193,7 @@ export function CameraStep({ onDone, onClose }: { onDone: () => void; onClose: (
             key={attempt}
             session={session}
             onReady={() => void requestSession().catch(() => {})}
+            onPhoto={photo}
             onFinished={finished}
             onFailed={(reason) => setPhase({ kind: "failed", hint: FAILURE_HINT[reason] })}
             onSkip={import.meta.env.DEV ? skip : undefined}
