@@ -222,3 +222,45 @@ async def test_a_held_account_can_still_be_banned(auth: AuthHarness) -> None:
 
 async def test_deleting_needs_a_session(auth: AuthHarness) -> None:
     assert (await _delete(auth)).status_code == 401
+
+
+async def test_a_request_by_email_deletes_it_as_settings_would(auth: AuthHarness) -> None:
+    """campuscrush.cc/delete-account lets someone ask by email; the operator's
+    command then does exactly what Settings -> Delete account does, and logs who."""
+    import argparse
+
+    from app.cli import _accounts, _parser
+    from app.db.models import AuditLog
+
+    student = await make_student(auth)
+    act_as(auth, student)
+    email = await _email(auth)
+
+    parsed = _parser().parse_args(
+        ["accounts", "delete", "--email", email.upper(), "--operator", "ops"]
+    )
+    assert (parsed.group, parsed.command) == ("accounts", "delete")
+
+    said = await _accounts(parsed, auth.db)
+    assert said.startswith(f"deletion started for {email}")
+    assert (await auth.client.get("/v1/me")).status_code == 401
+    auth.db.expire_all()
+    user = await auth.db.get(User, student.user_id)
+    assert user is not None
+    assert user.status is UserStatus.DELETED
+    assert await _count(auth, Profile, Profile.user_id == student.user_id) == 1
+    logged = await auth.db.scalar(
+        select(AuditLog).where(
+            AuditLog.action == "account.deletion_requested_by_email",
+            AuditLog.target_id == student.user_id,
+        )
+    )
+    assert logged is not None
+    assert logged.details == {"by": "ops"}
+
+    again = argparse.Namespace(email=email, operator="ops")
+    assert await _accounts(again, auth.db) == f"{email} is deleted: nothing to delete"
+    nobody = argparse.Namespace(email="nobody@example.edu", operator="ops")
+    assert await _accounts(nobody, auth.db) == "no account for nobody@example.edu"
+    typo = argparse.Namespace(email="not an address", operator="ops")
+    assert (await _accounts(typo, auth.db)).startswith("error:")

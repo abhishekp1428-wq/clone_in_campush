@@ -53,6 +53,9 @@ export function LandingFooter() {
               { to: ROUTES.terms, label: "Terms of use" },
               { to: ROUTES.refunds, label: "Cancellation and refunds" },
               { to: ROUTES.guidelines, label: "Community guidelines" },
+              { to: ROUTES.childSafety, label: "Child safety" },
+              { to: ROUTES.deleteAccount, label: "Delete your account" },
+              { to: ROUTES.about, label: "About us" },
               { to: ROUTES.contact, label: "Contact us" },
             ].map((link) => (
               <li key={link.to}>

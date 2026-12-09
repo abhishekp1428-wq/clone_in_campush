@@ -14,7 +14,18 @@ beforeEach(() => {
 describe("what each page calls itself", () => {
   it("covers every page a browser can open, so none is left with the wrong title", () => {
     // App.tsx keeps this list: a browser only ever renders these addresses.
-    const web = [ROUTES.root, ROUTES.help, ROUTES.privacy, ROUTES.guidelines, ROUTES.terms, ROUTES.refunds, ROUTES.contact];
+    const web = [
+      ROUTES.root,
+      ROUTES.help,
+      ROUTES.privacy,
+      ROUTES.guidelines,
+      ROUTES.terms,
+      ROUTES.refunds,
+      ROUTES.contact,
+      ROUTES.about,
+      ROUTES.childSafety,
+      ROUTES.deleteAccount,
+    ];
     expect(new Set(PAGES.map((page) => page.path))).toEqual(new Set(web));
   });
 

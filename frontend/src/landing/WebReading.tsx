@@ -2,7 +2,10 @@ import type { JSX } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { Logo } from "@/components/brand/Logo";
+import About from "@/pages/About";
+import ChildSafety from "@/pages/ChildSafety";
 import Contact from "@/pages/Contact";
+import DeleteAccount from "@/pages/DeleteAccount";
 import Guidelines from "@/pages/Guidelines";
 import Help from "@/pages/Help";
 import Privacy from "@/pages/Privacy";
@@ -17,13 +20,17 @@ const PAGES: Readonly<Record<string, () => JSX.Element>> = {
   [ROUTES.terms]: Terms,
   [ROUTES.refunds]: Refunds,
   [ROUTES.contact]: Contact,
+  [ROUTES.about]: About,
+  [ROUTES.childSafety]: ChildSafety,
+  [ROUTES.deleteAccount]: DeleteAccount,
 };
 
 /**
  * Help, the legal pages and the Community guidelines on the website. They have
  * to stay public, for people deciding whether to join, because a privacy notice
- * must be readable before anyone installs anything, and because the payment
- * provider checks the terms, refund policy and contact details are published.
+ * must be readable before anyone installs anything, and because Google Play
+ * checks the privacy policy, child safety standards and account deletion page
+ * are published.
  * So they're ordinary web pages here, and never the app's phone frame.
  */
 export default function WebReading() {

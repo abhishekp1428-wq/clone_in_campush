@@ -81,6 +81,18 @@ export const PLANS: readonly Plan[] = [
 
 export const PLAN_IDS: readonly PlanId[] = PLANS.map((plan) => plan.id);
 
+/**
+ * The packs of extra swaps, for the pages that describe what Campus Crush sells
+ * (Terms, Refunds). The app itself lists them from the server, whose
+ * `swap_packs` table decides the price; backend/tests/likes/test_plan_catalogue.py
+ * keeps this in step with it. Swaps from a pack never expire.
+ */
+export const SWAP_PACKS: readonly { swaps: number; price: string }[] = [
+  { swaps: 5, price: "₹19" },
+  { swaps: 10, price: "₹35" },
+  { swaps: 20, price: "₹59" },
+];
+
 const FREE_PLAN: Plan = PLANS[0] ?? {
   id: "free",
   name: "Free",

@@ -29,6 +29,9 @@ const READING_PATHS: readonly string[] = [
   ROUTES.terms,
   ROUTES.refunds,
   ROUTES.contact,
+  ROUTES.about,
+  ROUTES.childSafety,
+  ROUTES.deleteAccount,
 ];
 
 /**

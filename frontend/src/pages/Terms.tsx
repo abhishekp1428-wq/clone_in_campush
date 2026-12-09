@@ -1,8 +1,15 @@
 import { Link } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { DocSection, DocumentPage } from "@/components/layout/DocumentPage";
-import { PLANS } from "@/config/plans";
-import { CONTACT_EMAIL, LEGAL_UPDATED, OPERATOR } from "@/config/legal";
+import { PLANS, SWAP_PACKS } from "@/config/plans";
+import {
+  CONTACT_EMAIL,
+  COURTS,
+  GRIEVANCE_OFFICERS,
+  LEGAL_UPDATED,
+  OPERATOR,
+  OPERATOR_STATUS,
+} from "@/config/legal";
 
 // An email address is one long word: at large text it breaks rather than running off the screen.
 const linkClass = "font-semibold text-primary-ink underline underline-offset-2 [overflow-wrap:anywhere]";
@@ -13,7 +20,7 @@ export default function Terms() {
   return (
     <DocumentPage
       title="Terms of use"
-      intro={`The agreement between you and ${OPERATOR}, who make Campus Crush. Last updated ${LEGAL_UPDATED}.`}
+      intro={`The agreement between you and ${OPERATOR} (${OPERATOR_STATUS}), who make Campus Crush. Last updated ${LEGAL_UPDATED}.`}
     >
       <DocSection title="The agreement">
         <p>
@@ -34,7 +41,7 @@ export default function Terms() {
         <ul className="list-disc space-y-1.5 pl-5">
           <li>You're 18 or older.</li>
           <li>You're a current student at a college Campus Crush supports, with its email.</li>
-          <li>You're a real person: you pass the live check, and an ID check when we ask.</li>
+          <li>You're a real person: you pass the live check and the check of your college ID or library card.</li>
           <li>You have one account, with true details about yourself.</li>
           <li>We haven't removed you from Campus Crush before.</li>
         </ul>
@@ -59,6 +66,14 @@ export default function Terms() {
           </Link>{" "}
           say this in full.
         </p>
+        <p>
+          Anything that sexualises, exploits or endangers a child is banned outright, and we report
+          it to the authorities. Our{" "}
+          <Link to={ROUTES.childSafety} className={linkClass}>
+            Child safety standards
+          </Link>{" "}
+          say what that covers and what we do.
+        </p>
       </DocSection>
 
       <DocSection title="What you post">
@@ -78,7 +93,7 @@ export default function Terms() {
         </p>
       </DocSection>
 
-      <DocSection title="Paid plans">
+      <DocSection title="Paid plans and swaps">
         <ul className="list-disc space-y-1.5 pl-5">
           {paid.map((plan) => (
             <li key={plan.id}>
@@ -86,12 +101,17 @@ export default function Terms() {
               {plan.quota}, for {plan.period === "week" ? "7" : "30"} days.
             </li>
           ))}
+          <li>
+            <span className="font-semibold text-foreground">Extra swaps</span>:{" "}
+            {SWAP_PACKS.map((pack) => `${pack.swaps} for ${pack.price}`).join(", ")}, which never
+            expire.
+          </li>
         </ul>
         <p>
-          Each is one payment for one period, made on our payment page in your browser and
-          processed by Razorpay. Nothing renews by itself, and
-          the price shown in the app is what you pay. Plans give what the app says they give, and
-          can change for future purchases. Payments are covered by our{" "}
+          Each is one payment, made in the Android app through Google Play, so Google Play's own
+          terms apply to the payment too. Nothing renews by itself, and the price Google Play shows
+          before you pay is what you pay. Plans and swaps give what the app says they give, and can
+          change for future purchases. Purchases are covered by our{" "}
           <Link to={ROUTES.refunds} className={linkClass}>
             Cancellation and refund policy
           </Link>
@@ -109,7 +129,11 @@ export default function Terms() {
 
       <DocSection title="Ending your account">
         <p>
-          You can delete your account at any time in Settings. It's hidden at once and kept for 30
+          You can delete your account at any time in Settings, or by email as{" "}
+          <Link to={ROUTES.deleteAccount} className={linkClass}>
+            Delete your account
+          </Link>{" "}
+          explains. It's hidden at once and kept for 30
           days, so logging in again before then restores it; after that it's erased. We can
           suspend or close an account that breaks these terms. A closed or erased account loses its
           plan and bonus swaps.
@@ -139,7 +163,7 @@ export default function Terms() {
       <DocSection title="Law and disputes">
         <p>
           These terms are governed by the laws of India. Please write to us first: most problems
-          are solved that way. Any dispute goes to the courts of India.
+          are solved that way. Any dispute goes to the courts at {COURTS}.
         </p>
       </DocSection>
 
@@ -149,7 +173,7 @@ export default function Terms() {
           <a href={`mailto:${CONTACT_EMAIL}`} className={linkClass}>
             {CONTACT_EMAIL}
           </a>
-          . Complaints and the Grievance Officer are on the{" "}
+          . Our Grievance Officers are {GRIEVANCE_OFFICERS}; how complaints are handled is on the{" "}
           <Link to={ROUTES.contact} className={linkClass}>
             Contact page
           </Link>

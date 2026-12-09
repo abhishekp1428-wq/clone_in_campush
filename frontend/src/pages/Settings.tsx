@@ -15,6 +15,7 @@ import {
   Palette,
   Shield,
   ShieldOff,
+  ShieldCheck,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
@@ -380,12 +381,18 @@ export default function Settings() {
           <Row icon={Lock} label="Privacy" sub="What happens to your information" onClick={() => navigate(ROUTES.privacy)} />
           <Row icon={FileText} label="Terms of use" sub="The agreement for using Campus Crush" onClick={() => navigate(ROUTES.terms)} />
           <Row icon={Receipt} label="Cancellation and refunds" sub="How payments for plans work" onClick={() => navigate(ROUTES.refunds)} />
+          <Row
+            icon={ShieldCheck}
+            label="Child safety"
+            sub="Our standards, and how to report"
+            onClick={() => navigate(ROUTES.childSafety)}
+          />
           <Row icon={Mail} label="Contact us" sub="Questions, complaints and the Grievance Officer" onClick={() => navigate(ROUTES.contact)} />
           <Row
             icon={Info}
             label="About Campus Crush"
-            sub="Version 1.0"
-            right={<span className="text-xs text-muted-foreground">v1.0</span>}
+            sub="Who makes it"
+            onClick={() => navigate(ROUTES.about)}
           />
         </Card>
 

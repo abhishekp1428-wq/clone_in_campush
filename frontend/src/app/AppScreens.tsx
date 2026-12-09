@@ -5,12 +5,15 @@ import { ScrollToTop } from "@/components/layout/ScrollToTop";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { crashDetail } from "@/lib/crashDetail";
 import { Toaster } from "@/components/ui/toaster";
+import About from "@/pages/About";
 import LoginScreen from "@/pages/auth/LoginScreen";
 import SignUpScreen from "@/pages/auth/SignUpScreen";
 import Campus from "@/pages/Campus";
 import CampusGame from "@/pages/CampusGame";
+import ChildSafety from "@/pages/ChildSafety";
 import Chats from "@/pages/Chats";
 import Discover from "@/pages/Discover";
+import DeleteAccount from "@/pages/DeleteAccount";
 import DuoActivity from "@/pages/duo/DuoActivity";
 import DuoChat from "@/pages/duo/DuoChat";
 import DuoHome from "@/pages/duo/DuoHome";
@@ -71,6 +74,9 @@ function AppRoutes() {
       <Route path={ROUTES.terms} element={<Terms />} />
       <Route path={ROUTES.refunds} element={<Refunds />} />
       <Route path={ROUTES.contact} element={<Contact />} />
+      <Route path={ROUTES.about} element={<About />} />
+      <Route path={ROUTES.childSafety} element={<ChildSafety />} />
+      <Route path={ROUTES.deleteAccount} element={<DeleteAccount />} />
       {/* Everything below needs a server session. */}
       <Route element={<RequireSession />}>
         {/* ...and a passed human check (sign-up resumes at it otherwise). */}

@@ -15,7 +15,7 @@
     "path": "/privacy",
     "title": "Privacy policy · Campus Crush",
     "description": "What Campus Crush keeps, who can see it, how long it is kept, and how to get your account and everything in it deleted.",
-    "summary": "What Campus Crush keeps about you, who else can see it, which companies help run the service, how long anything is kept, and how to delete your account. Contact: contact@sixsevnsocials.com."
+    "summary": "What Campus Crush keeps about you, who else can see it, which companies help run the service, how long anything is kept, and how to delete your account. Contact: officialsixsevnsocials@gmail.com."
   },
   {
     "path": "/terms",
@@ -26,8 +26,8 @@
   {
     "path": "/refunds",
     "title": "Cancellation and refunds · Campus Crush",
-    "description": "Campus Crush plans are one payment for one period, with nothing to cancel. When we refund, and how to ask.",
-    "summary": "Campus Crush plans are a single payment for 7 or 30 days, processed by Razorpay, and nothing renews by itself, so there is no subscription to cancel. Once a plan is active its payment is final, except where the mistake is ours: charged with no plan, or charged twice. Write to contact@sixsevnsocials.com within 7 days."
+    "description": "Campus Crush plans and swaps are one payment through Google Play, with nothing to cancel. When we refund, and how to ask.",
+    "summary": "Campus Crush sells plans for 7 or 30 days and packs of extra swaps, bought in the Android app through Google Play. Nothing renews by itself, so there is no subscription to cancel. In the first 48 hours you can ask Google Play for a refund; after that a purchase is final, except where the mistake is ours: charged with nothing delivered, or charged twice. Write to officialsixsevnsocials@gmail.com within 7 days."
   },
   {
     "path": "/guidelines",
@@ -39,6 +39,24 @@
     "path": "/contact",
     "title": "Contact us · Campus Crush",
     "description": "How to reach SixSevnSocials about your Campus Crush account, a payment, safety, or your personal data, and how complaints are handled.",
-    "summary": "Campus Crush is made by SixSevnSocials. Write to contact@sixsevnsocials.com about your account, a payment, safety or your data. Complaints go to the Grievance Officer at the same address with \"Grievance\" in the subject: acknowledged within 24 hours and resolved within 15 days. In an emergency call 112."
+    "summary": "Campus Crush is made by SixSevnSocials. Write to officialsixsevnsocials@gmail.com about your account, a payment, safety or your data. Complaints go to the Grievance Officers, Abhishek Patel and Gourav Singh Chauhan, at the same address with \"Grievance\" in the subject: acknowledged within 24 hours and resolved within 15 days. Child safety reports go to Abhishek Patel, with \"Child safety\" in the subject. In an emergency call 112."
+  },
+  {
+    "path": "/about",
+    "title": "About Campus Crush",
+    "description": "What Campus Crush is, how it keeps everyone a real, verified student, and who makes it: SixSevnSocials, an early-stage startup.",
+    "summary": "Campus Crush is the social and dating app for your own college, made by SixSevnSocials, an early-stage startup that is not yet a registered company, run by Abhishek Patel (Founder & CEO), Gourav Singh Chauhan (Founder) and Abhay Singh (CTO). Everyone on it is a verified student of their campus and 18 or older. Contact: officialsixsevnsocials@gmail.com."
+  },
+  {
+    "path": "/child-safety",
+    "title": "Child safety standards · Campus Crush",
+    "description": "Campus Crush is for adults only and has zero tolerance for child sexual abuse and exploitation. How to report it, and what we do.",
+    "summary": "Campus Crush, made by SixSevnSocials, prohibits child sexual abuse and exploitation (CSAE) and child sexual abuse material (CSAM) everywhere in the app. It is for people 18 and older, checked with a college email, a live check and a college card. Report in the app or to officialsixsevnsocials@gmail.com with \"Child safety\" in the subject; in danger, call 112 or report at cybercrime.gov.in. We remove the content, ban the account and report it to the authorities. Child safety contact: Abhishek Patel."
+  },
+  {
+    "path": "/delete-account",
+    "title": "Delete your account · Campus Crush",
+    "description": "How to delete your Campus Crush account and everything in it, in the app or by email without it, and what is kept and why.",
+    "summary": "Delete your Campus Crush account in the app (Settings, Delete account) or, without the app, by emailing officialsixsevnsocials@gmail.com from your account's address with \"Delete my account\" in the subject. It is hidden at once, kept 30 days in case you change your mind, then erased. Payment records are kept without your name, as Indian law requires."
   }
 ]

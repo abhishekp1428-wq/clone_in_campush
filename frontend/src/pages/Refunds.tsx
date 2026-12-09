@@ -1,44 +1,46 @@
 import { Link } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { DocSection, DocumentPage } from "@/components/layout/DocumentPage";
-import { PLANS } from "@/config/plans";
+import { PLANS, SWAP_PACKS } from "@/config/plans";
 import { CONTACT_EMAIL, LEGAL_UPDATED, OPERATOR } from "@/config/legal";
 
 // An email address is one long word: at large text it breaks rather than running off the screen.
 const linkClass = "font-semibold text-primary-ink underline underline-offset-2 [overflow-wrap:anywhere]";
 
-/** Cancellation, refunds and delivery, for the plans Campus Crush sells. */
+/** Cancellation, refunds and delivery, for what Campus Crush sells through Google Play. */
 export default function Refunds() {
   const paid = PLANS.filter((plan) => plan.id !== "free");
   return (
     <DocumentPage
       title="Cancellation and refunds"
-      intro={`How payments for Campus Crush plans work. Last updated ${LEGAL_UPDATED}.`}
+      intro={`How buying a plan or swaps on Campus Crush works. Last updated ${LEGAL_UPDATED}.`}
     >
       <DocSection title="What you're buying">
         <ul className="list-disc space-y-1.5 pl-5">
           {paid.map((plan) => (
             <li key={plan.id}>
               <span className="font-semibold text-foreground">{plan.name}</span>: {plan.price}, for{" "}
-              {plan.period === "week" ? "7" : "30"} days from the moment the payment is confirmed.
+              {plan.period === "week" ? "7" : "30"} days from the moment the purchase is confirmed.
             </li>
           ))}
+          <li>
+            <span className="font-semibold text-foreground">Extra swaps</span>:{" "}
+            {SWAP_PACKS.map((pack) => `${pack.swaps} for ${pack.price}`).join(", ")}. They never
+            expire.
+          </li>
         </ul>
         <p>
-          Every plan is a single payment, processed securely by Razorpay. {OPERATOR} never sees or
-          keeps your card, UPI or bank details.
-        </p>
-        <p>
-          You pay on our own payment page, pay.campuscrush.cc, which the app opens in your phone's
-          browser; Razorpay takes the payment there. The app shows the result as soon as Razorpay
-          confirms it. The page's link works for 30 minutes and only for what you chose.
+          You buy them in the Campus Crush Android app, through Google Play. Google Play takes the
+          payment, and the price it shows before you pay is what you pay. {OPERATOR} never sees
+          your card, UPI or bank details. A plan can't be bought while another is still running.
         </p>
       </DocSection>
 
       <DocSection title="Delivery">
         <p>
-          Plans are digital. Nothing is shipped: a plan starts in the app as soon as Razorpay
-          confirms the payment, usually within seconds, and we email you a confirmation.
+          Everything is digital. Nothing is shipped: a plan or swaps start in the app as soon as
+          Google Play confirms the purchase, usually within seconds, and Google Play emails you a
+          receipt.
         </p>
       </DocSection>
 
@@ -52,45 +54,45 @@ export default function Refunds() {
 
       <DocSection title="Refunds">
         <p>
-          Once a plan is active, its payment is final. We don't refund unused days or swaps, a
-          plan replaced by a new purchase, or a plan on an account that's deleted, or suspended or
-          banned for breaking the{" "}
+          <span className="font-semibold text-foreground">In the first 48 hours</span>, you can
+          ask Google Play for a refund yourself, from your Google Play order history. Google
+          decides those requests under its own refund policy. If it refunds a purchase, what you
+          bought is taken back from your account.
+        </p>
+        <p>
+          After that, a purchase that's active is final. We don't refund unused days or swaps, or a
+          plan on an account that's deleted, or suspended or banned for breaking the{" "}
           <Link to={ROUTES.guidelines} className={linkClass}>
             Community guidelines
           </Link>
           .
         </p>
-        <p>When a payment can't give you what you paid for, it's refunded automatically:</p>
+        <p>When a purchase can't give you what you paid for, it's refunded in full:</p>
         <ul className="list-disc space-y-1.5 pl-5">
           <li>
-            <span className="font-semibold text-foreground">Charged twice.</span> A second payment
-            for the same purchase is refunded in full.
-          </li>
-          <li>
-            <span className="font-semibold text-foreground">Two plans at once.</span> A plan paid
-            for while another is already running is refunded in full, so no paid days are lost.
-          </li>
-          <li>
             <span className="font-semibold text-foreground">Charged, but nothing arrived.</span>{" "}
-            We check every unconfirmed payment with Razorpay within about 20 minutes and deliver
-            it, or refund it in full if we can't.
+            If Campus Crush can't deliver what you bought, we don't confirm the purchase, and
+            Google Play refunds it automatically within 3 days.
+          </li>
+          <li>
+            <span className="font-semibold text-foreground">Charged twice.</span> A second
+            payment for the same purchase is refunded through Google Play.
           </li>
         </ul>
         <p>
-          For anything else, use Report a problem in Settings → Payments, or write to{" "}
-          <a href={`mailto:${CONTACT_EMAIL}`} className={linkClass}>
+          For anything else, write to{" "}
+          <a href={`mailto:${CONTACT_EMAIL}?subject=Refund`} className={linkClass}>
             {CONTACT_EMAIL}
           </a>{" "}
-          within 7 days with the email you use on Campus Crush and the Payment ID (it's in Settings
-          → Payments and in your confirmation email). Refunds go back to the way you paid, through
-          Razorpay; banks usually show them within 5 to 7 working days. Settings → Payments shows
-          where a refund has got to.
+          within 7 days, from the email you use on Campus Crush, with the order number from your
+          Google Play receipt. Refunds go back to the way you paid, through Google Play, in the
+          time your bank or payment method usually takes.
         </p>
       </DocSection>
 
       <DocSection title="Questions">
         <p>
-          Anything else about a payment is on the{" "}
+          Anything else about a purchase is on the{" "}
           <Link to={ROUTES.contact} className={linkClass}>
             Contact page
           </Link>

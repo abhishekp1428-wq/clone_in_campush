@@ -42,7 +42,7 @@ describe("Help, paying", () => {
   it("says where to buy a plan and how the payment works", () => {
     open();
     expect(screen.getByText(/is where you buy a plan/)).toBeInTheDocument();
-    expect(screen.getByText(/secure payment page/)).toBeInTheDocument();
+    expect(screen.getByText(/You pay through Google Play/)).toBeInTheDocument();
   });
 
   it("in the iOS app, which sells nothing, doesn't point anywhere else to pay", () => {
@@ -51,7 +51,7 @@ describe("Help, paying", () => {
       open();
       expect(screen.getByText(/shows what you have left\.$/)).toBeInTheDocument();
       expect(screen.queryByText(/where you buy a plan/)).not.toBeInTheDocument();
-      expect(screen.queryByText(/secure payment page/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Google Play/)).not.toBeInTheDocument();
     } finally {
       vi.restoreAllMocks();
     }

@@ -1,7 +1,13 @@
 import { Link } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { DocSection, DocumentPage } from "@/components/layout/DocumentPage";
-import { CONTACT_EMAIL, OPERATOR, OPERATOR_SITE } from "@/config/legal";
+import {
+  CHILD_SAFETY_CONTACT,
+  CONTACT_EMAIL,
+  GRIEVANCE_OFFICERS,
+  OPERATOR,
+  OPERATOR_SITE,
+} from "@/config/legal";
 
 // An email address is one long word: at large text it breaks rather than running off the screen.
 const linkClass = "font-semibold text-primary-ink underline underline-offset-2 [overflow-wrap:anywhere]";
@@ -21,11 +27,15 @@ export default function Contact() {
         </p>
         <p>
           Write from the email you use on Campus Crush, so we know it's you. For a payment, include
-          the Payment ID from your confirmation email. Please never send your sign-in code: we will
+          the order number from your Google Play receipt. Please never send your sign-in code: we will
           never ask for it.
         </p>
         <p>
-          Website: campuscrush.cc. {OPERATOR}:{" "}
+          Website: campuscrush.cc.{" "}
+          <Link to={ROUTES.about} className={linkClass}>
+            About us
+          </Link>
+          . {OPERATOR}:{" "}
           <a href={OPERATOR_SITE} className={linkClass}>
             sixsevnsocials.com
           </a>
@@ -36,8 +46,8 @@ export default function Contact() {
       <DocSection title="Complaints and the Grievance Officer">
         <p>
           For a complaint about content, another student, your data or how Campus Crush handled
-          something, write to the Grievance Officer at{" "}
-          <a href={`mailto:${CONTACT_EMAIL}`} className={linkClass}>
+          something, write to our Grievance Officers, {GRIEVANCE_OFFICERS}, at{" "}
+          <a href={`mailto:${CONTACT_EMAIL}?subject=Grievance`} className={linkClass}>
             {CONTACT_EMAIL}
           </a>{" "}
           with "Grievance" in the subject. We acknowledge every complaint within 24 hours and
@@ -50,10 +60,31 @@ export default function Contact() {
         </p>
       </DocSection>
 
+      <DocSection title="Child safety">
+        <p>
+          To report anything that harms or sexualises a child, write to our child safety contact,{" "}
+          {CHILD_SAFETY_CONTACT}, at{" "}
+          <a href={`mailto:${CONTACT_EMAIL}?subject=Child%20safety`} className={linkClass}>
+            {CONTACT_EMAIL}
+          </a>{" "}
+          with "Child safety" in the subject. These come first, ahead of anything else. Our{" "}
+          <Link to={ROUTES.childSafety} className={linkClass}>
+            Child safety standards
+          </Link>{" "}
+          say what we do.
+        </p>
+      </DocSection>
+
       <DocSection title="Faster in the app">
         <ul className="list-disc space-y-1.5 pl-5">
           <li>Report or block someone from their profile, or from a Duo's settings.</li>
-          <li>Delete your account in Settings.</li>
+          <li>
+            Delete your account in Settings, or{" "}
+            <Link to={ROUTES.deleteAccount} className={linkClass}>
+              ask us by email
+            </Link>{" "}
+            if you don't have the app.
+          </li>
           <li>
             Answers to most questions are in{" "}
             <Link to={ROUTES.help} className={linkClass}>
