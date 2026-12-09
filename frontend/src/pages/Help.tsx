@@ -130,23 +130,25 @@ export default function Help() {
             {canPurchaseHere() ? (
               <>
                 Profile → Likes &amp; plan shows what you have left and is where you buy a plan.
-                You pay on our secure payment page, which opens in your phone's browser, through
-                Razorpay. Nothing renews by itself, and your new swaps appear once the payment is
-                confirmed.
+                You pay through Google Play. Nothing renews by itself, and your new swaps appear
+                once Google Play confirms the purchase.
               </>
             ) : (
               <>Profile → Likes &amp; plan shows what you have left.</>
             )}
           </p>
         </Faq>
-        <Faq q="I paid but my plan didn't start">
-          <p>
-            Go back to the app: it usually updates within seconds. If your bank was slow, it
-            updates by itself once the payment is confirmed, so don't pay again. A payment that
-            never arrives is checked with Razorpay within about 20 minutes and either delivered or
-            refunded in full. Still stuck? Settings → Payments → Report a problem.
-          </p>
-        </Faq>
+        {/* Names where paying happens, so like the answer above it stays out of the iOS app. */}
+        {canPurchaseHere() && (
+          <Faq q="I paid but my plan didn't start">
+            <p>
+              It usually starts within seconds. If your bank was slow, it starts by itself once
+              Google Play confirms the payment, so don't pay again. A purchase we can't deliver is
+              never confirmed, and Google Play refunds it in full within 3 days. Still stuck?
+              Settings → Payments → Report a problem.
+            </p>
+          </Faq>
+        )}
         <Faq q="I passed on someone by mistake.">
           <p>Tap the undo button on Discover to bring back the last person you passed.</p>
         </Faq>

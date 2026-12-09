@@ -15,7 +15,7 @@ export default function Guidelines() {
       <DocSection title="Be real">
         <p>
           Use your own name and your own photos, and keep one account. Campus Crush is for
-          students aged 18 and over with a verified campus email address.
+          students aged 18 and over, verified by their campus email address and college card.
         </p>
       </DocSection>
 
@@ -31,6 +31,18 @@ export default function Guidelines() {
           What happens in a Duo stays in the Duo. Don't share screenshots of someone's profile or
           your conversations, and never post someone else's contact details or personal
           information.
+        </p>
+      </DocSection>
+
+      <DocSection title="Keep it safe">
+        <p>
+          No nudity or sexual content in photos or posts, no selling or asking for money, and
+          nothing illegal. Anything that sexualises, exploits or endangers a child is banned
+          outright: the account is removed for good and we report it to the authorities. See our{" "}
+          <Link to={ROUTES.childSafety} className={linkClass}>
+            Child safety standards
+          </Link>
+          .
         </p>
       </DocSection>
 

@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { DocSection, DocumentPage } from "@/components/layout/DocumentPage";
-import { CONTACT_EMAIL, LEGAL_UPDATED, OPERATOR } from "@/config/legal";
+import { CONTACT_EMAIL, GRIEVANCE_OFFICERS, LEGAL_UPDATED, OPERATOR } from "@/config/legal";
 
 // An email address is one long word: at large text it breaks rather than running off the screen.
 const linkClass = "font-semibold text-primary-ink underline underline-offset-2 [overflow-wrap:anywhere]";
@@ -14,7 +14,7 @@ export default function Privacy() {
   return (
     <DocumentPage
       title="Privacy"
-      intro="This page says plainly what Campus Crush does with your information today — no more, no less."
+      intro={`This page says plainly what Campus Crush does with your information today — no more, no less. ${OPERATOR} runs Campus Crush. Last updated ${LEGAL_UPDATED}.`}
     >
       <DocSection title="Where your information lives">
         <p>
@@ -134,9 +134,9 @@ export default function Privacy() {
       </DocSection>
       <DocSection title="Payments and email">
         <p>
-          Payments go through Razorpay, on our payment page (pay.campuscrush.cc) in your browser.
-          We receive the payment's id, amount, plan and status, and why an attempt failed, never
-          your card, UPI or bank details. Payment records are kept for as long as Indian accounting
+          You buy plans and swaps in the Android app through Google Play, which takes the payment
+          under Google's own privacy policy. We receive the purchase's order number, what you
+          bought, the amount and its status, never your card, UPI or bank details. Payment records are kept for as long as Indian accounting
           and tax law requires (up to 8 years), and without your name once your account is deleted.
         </p>
         <p>
@@ -164,8 +164,10 @@ export default function Privacy() {
         <ul className="list-disc space-y-1.5 pl-5">
           <li>Amazon Web Services, in Mumbai: photos, photo checks, reading your card, and email.</li>
           <li>Oracle Cloud, in Mumbai: the server and its database.</li>
-          <li>Razorpay: payments.</li>
-          <li>Google: only if you choose "Continue with Google".</li>
+          <li>
+            Google: Google Play delivers the Android app and takes payments; and signing in, only
+            if you choose "Continue with Google".
+          </li>
         </ul>
         <p>We don't sell your information, and we don't use it for advertising.</p>
       </DocSection>
@@ -206,7 +208,12 @@ export default function Privacy() {
             clear this device.
           </li>
           <li>
-            Delete your account in Settings → Delete account. It disappears at once, is kept for
+            Delete your account in Settings → Delete account, or by email if you don't have the
+            app (see{" "}
+            <Link to={ROUTES.deleteAccount} className={linkClass}>
+              Delete your account
+            </Link>
+            ). It disappears at once, is kept for
             30 days in case you change your mind (log in to bring it back), and then everything on
             this page is erased, except the payment records the law makes us keep, without your
             name.
@@ -225,13 +232,18 @@ export default function Privacy() {
           Under India's Digital Personal Data Protection Act you can see and correct your
           information (Profile → Edit profile, or ask us for a copy), have it erased by deleting
           your account, withdraw your consent the same way, name someone to act for you, and
-          complain to our Grievance Officer and then the Data Protection Board of India.
+          complain to our Grievance Officers, {GRIEVANCE_OFFICERS}, and then the Data Protection
+          Board of India.
         </p>
       </DocSection>
       <DocSection title="Age">
         <p>
           Campus Crush is only for people 18 and older. If we learn that someone under 18 has
-          joined, we delete their account.
+          joined, we delete their account. How we protect children is in our{" "}
+          <Link to={ROUTES.childSafety} className={linkClass}>
+            Child safety standards
+          </Link>
+          .
         </p>
       </DocSection>
       <DocSection title="Changes and contact">

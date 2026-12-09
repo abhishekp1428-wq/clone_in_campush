@@ -14,7 +14,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import Plan
+from app.db.models import Plan, SwapPack
 
 CATALOGUE = Path(__file__).resolve().parents[3] / "frontend" / "src" / "config" / "plans.ts"
 _NUMBER = r"(?:\d+|null)"
@@ -73,3 +73,24 @@ async def test_a_retired_plan_is_not_offered(db_session: AsyncSession) -> None:
     assert retired is not None
     assert retired.is_active is False
     assert "crush_plus_weekly" not in app_plans()
+
+
+_PACK = re.compile(r'\{ swaps: (?P<swaps>\d+), price: "₹(?P<rupees>\d+)" \}')
+
+
+async def test_the_pages_list_the_servers_swap_packs(db_session: AsyncSession) -> None:
+    """Terms and Refunds list the packs from SWAP_PACKS; the server sells from its table."""
+    source = CATALOGUE.read_text(encoding="utf-8")
+    block = source[source.index("export const SWAP_PACKS") :]
+    block = block[: block.index("];")]
+    shown = [(int(m["swaps"]), int(m["rupees"]) * 100) for m in _PACK.finditer(block)]
+    stored = [
+        (pack.swaps, pack.price_paise)
+        for pack in (
+            await db_session.scalars(
+                select(SwapPack).where(SwapPack.is_active.is_(True)).order_by(SwapPack.sort_order)
+            )
+        ).all()
+    ]
+    assert shown == stored
+    assert shown  # an empty list would pass the comparison above on an empty table

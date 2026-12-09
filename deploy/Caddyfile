@@ -125,7 +125,7 @@
 	# file would have gone missing at the next build without anyone noticing.
 	handle /.well-known/security.txt {
 		header Content-Type "text/plain; charset=utf-8"
-		respond `Contact: mailto:contact@sixsevnsocials.com
+		respond `Contact: mailto:officialsixsevnsocials@gmail.com
 Expires: 2027-11-13T00:00:00.000Z
 Preferred-Languages: en
 Canonical: https://campuscrush.cc/.well-known/security.txt

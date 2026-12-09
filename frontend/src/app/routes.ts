@@ -27,6 +27,9 @@ export const ROUTES = {
   terms: "/terms",
   refunds: "/refunds",
   contact: "/contact",
+  about: "/about",
+  childSafety: "/child-safety",
+  deleteAccount: "/delete-account",
   admin: "/admin",
 } as const;
 

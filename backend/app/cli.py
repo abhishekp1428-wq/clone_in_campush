@@ -21,6 +21,7 @@
         --reason "…" --operator "name" [--content photo:<id> | message:<id>]
     python -m app.cli moderation suspend|ban|restore --email a@college.edu
         --reason "…" --operator "name"
+    python -m app.cli accounts delete --email a@college.edu --operator "name"
     python -m app.cli outbox failed [--limit 50]
     python -m app.cli outbox retry --id <event id> | --all
 
@@ -42,20 +43,24 @@ from collections.abc import Awaitable, Callable, Sequence
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.audit import record_audit
 from app.core.config import AppEnv, Settings, load_settings
 from app.core.crypto import FieldCipher
+from app.core.errors import AppError
 from app.core.logging import configure_logging
 from app.db.database import Database
-from app.db.enums import CaseStatus, ModerationActionKind
-from app.db.models import MusicTrack
+from app.db.enums import CaseStatus, ModerationActionKind, UserStatus
+from app.db.models import MusicTrack, User
 from app.infra import outbox
 from app.infra.email import EmailDeliveryError
 from app.infra.storage import ObjectStorage, ObjectStorageError
 from app.modules.auth import reviewer
+from app.modules.auth.users import normalize_email
 from app.modules.colleges import admin
 from app.modules.likes import admin as plan_admin
 from app.modules.moderation import actions as moderation
 from app.modules.moderation import admin as moderation_admin
+from app.modules.users import deletion
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -202,6 +207,19 @@ def _parser() -> argparse.ArgumentParser:
     reviewer_cmds.add_parser("list", help="every grant and its state")
     reviewer_revoke = reviewer_cmds.add_parser("revoke", help="end access now")
     reviewer_revoke.add_argument("--email", required=True)
+
+    accounts = groups.add_parser("accounts", help="student accounts")
+    account_cmds = accounts.add_subparsers(dest="command", required=True)
+    account_delete = account_cmds.add_parser(
+        "delete",
+        help="delete an account for a student who asked by email (campuscrush.cc/delete-account)",
+    )
+    account_delete.add_argument(
+        "--email", required=True, help="the address the request came from, and only that one"
+    )
+    account_delete.add_argument(
+        "--operator", required=True, help="who is acting on it (kept in the audit log)"
+    )
     return parser
 
 
@@ -475,6 +493,39 @@ async def _reviewer(args: argparse.Namespace, db: AsyncSession, settings: Settin
     return "unknown command"
 
 
+async def _accounts(args: argparse.Namespace, db: AsyncSession) -> str:
+    """A deletion asked for by email, for someone without the app to hand.
+
+    Exactly what Settings -> Delete account does: hidden at once, held 30 days
+    (logging in again brings it back), then erased. Act only on a request sent
+    from the account's own address: anyone can type someone else's into a form.
+    """
+    try:
+        address = normalize_email(args.email)
+    except AppError:
+        return f"error: {args.email!r} is not an email address"
+    user = await db.scalar(select(User).where(User.email == address))
+    if user is None:
+        return f"no account for {address}"
+    if user.status is not UserStatus.ACTIVE:
+        return f"{address} is {user.status.value}: nothing to delete"
+    record_audit(
+        db,
+        "account.deletion_requested_by_email",
+        actor_user_id=None,
+        target_type="user",
+        target_id=user.id,
+        details={"by": args.operator},
+    )
+    await deletion.request_deletion(db, user.id)
+    erased = deletion.erases_on(user)
+    when = f"{erased:%d %B %Y}" if erased is not None else "in 30 days"
+    return (
+        f"deletion started for {address}: hidden now, erased on {when} "
+        "unless they log in again before then"
+    )
+
+
 async def _email_test(args: argparse.Namespace, settings: Settings) -> str:
     from app.infra.email import OutgoingEmail, build_email_sender
 
@@ -529,6 +580,8 @@ async def main(argv: Sequence[str] | None = None) -> int:
                 print(await _moderation(args, db, settings))
             elif args.group == "outbox":
                 print(await _outbox(args, db))
+            elif args.group == "accounts":
+                print(await _accounts(args, db))
             else:
                 print(await _run(args, db))
     except (
