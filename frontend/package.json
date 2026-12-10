@@ -23,7 +23,7 @@
     "api:types": "openapi-typescript ../backend/openapi/openapi.json -o src/services/api/schema.gen.ts"
   },
   "dependencies": {
-    "@capacitor/android": "^8.6.3",
+    "@capacitor/android": "^9.1.0",
     "@capacitor/core": "^8.6.3",
     "@capacitor/ios": "^8.6.3",
     "@mediapipe/tasks-vision": "1.2.3",
