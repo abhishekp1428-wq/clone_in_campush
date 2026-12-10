@@ -22,6 +22,7 @@ from app.modules.idcheck.reader import CardReaderUnavailableError, TextLine
 from tests.admin.test_console import _as_operator, _operator
 from tests.auth.conftest import AuthHarness
 from tests.profiles.conftest import birth_date_for_age, card_photo, new_email
+from tests.verification.live import pass_live_check
 
 ADDRESS = "25mc1ab2@example.edu"
 SEVENTEEN = (date.today() - timedelta(days=365 * 17)).strftime("%d-%m-%Y")
@@ -86,8 +87,7 @@ def library_card(*, roll: str = "BTMC25O1002", name: str = "ABHINAV RAO") -> lis
 async def _live_checked(auth: AuthHarness, email: str = ADDRESS) -> dict[str, Any]:
     auth.client.cookies.clear()
     signed_in = await auth.sign_in(email)
-    session = (await auth.client.post("/v1/verification/liveness/sessions")).json()
-    await auth.client.post(f"/v1/verification/liveness/sessions/{session['id']}/result")
+    await pass_live_check(auth.client)
     return signed_in
 
 

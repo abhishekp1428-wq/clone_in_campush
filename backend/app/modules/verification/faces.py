@@ -12,7 +12,12 @@ What a reading measures, in the camera's own picture (not mirrored):
   the face's width. About 0 looking straight on; positive when the nose points
   to the right of the picture, which is the student's own left.
 * ``blink``: how closed the eyes are, 0 to 1 (both eyes' scores, averaged).
+* ``pitch``: how far the face points up, from the model's head pose: the
+  upward part of the direction the face points in (the sine of the angle). About
+  0 looking straight on, +0.26 at 15 degrees up, negative looking down.
+* ``blink``: how closed the eyes are, 0 to 1 (both eyes' scores, averaged).
 * ``smile``: how much the mouth smiles, 0 to 1 (both corners, averaged).
+* ``jaw``: how open the mouth is, 0 to 1.
 * ``size``: the face's width as a share of the picture's width.
 """
 
@@ -51,8 +56,10 @@ class FrameError(ValueError):
 class FaceReading:
     faces: int
     yaw: float = 0.0
+    pitch: float = 0.0
     blink: float = 0.0
     smile: float = 0.0
+    jaw: float = 0.0
     size: float = 0.0
 
 
@@ -84,9 +91,13 @@ def _score(categories: list[tuple[str, float]], *names: str) -> float:
 
 
 def measure(
-    landmarks: list[tuple[float, float]], blendshapes: list[tuple[str, float]], faces: int
+    landmarks: list[tuple[float, float]],
+    blendshapes: list[tuple[str, float]],
+    faces: int,
+    pose: list[list[float]] | None = None,
 ) -> FaceReading:
-    """A reading from one face's landmarks (x and y as shares of the picture)."""
+    """A reading from one face's landmarks (x and y as shares of the picture),
+    blendshape scores, and head pose (the model's 4x4 face transform)."""
     nose_x = landmarks[NOSE_TIP][0]
     right_x = landmarks[FACE_RIGHT_EDGE][0]
     left_x = landmarks[FACE_LEFT_EDGE][0]
@@ -96,8 +107,12 @@ def measure(
     return FaceReading(
         faces=faces,
         yaw=(nose_x - middle) / width if width > 0 else 0.0,
+        # The transform turns the face model, which looks along +z, into the
+        # camera's space (y up); its third column is where the face now looks.
+        pitch=float(pose[1][2]) if pose is not None else 0.0,
         blink=_score(blendshapes, "eyeBlinkLeft", "eyeBlinkRight"),
         smile=_score(blendshapes, "mouthSmileLeft", "mouthSmileRight"),
+        jaw=_score(blendshapes, "jawOpen"),
         size=max(xs) - min(xs),
     )
 
@@ -125,6 +140,7 @@ class MediaPipeFaceReader:
                     base_options=BaseOptions(model_asset_path=str(self._model_path)),
                     num_faces=MAX_FACES,
                     output_face_blendshapes=True,
+                    output_facial_transformation_matrixes=True,
                 )
             )
         return self._landmarker
@@ -158,4 +174,6 @@ class MediaPipeFaceReader:
             (category.category_name or "", category.score or 0.0)
             for category in (result.face_blendshapes[0] if result.face_blendshapes else [])
         ]
-        return measure(landmarks, blendshapes, faces)
+        matrixes = result.facial_transformation_matrixes
+        pose = np.asarray(matrixes[0]).tolist() if matrixes else None
+        return measure(landmarks, blendshapes, faces, pose)

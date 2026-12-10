@@ -65,15 +65,15 @@ export default function Privacy() {
           in with Google works only for accounts your campus manages.
         </p>
         <p>
-          The live check uses your camera only while it's on screen. It asks you to make three quick
-          moves (turn your head, blink, smile) and takes a photo at each one. The photos go to Campus
-          Crush's own server, which checks that a real, live person made the moves, and are deleted
-          as soon as they've been checked: they're never stored. We keep the result (passed or
-          not), and, from the photo looking straight at the camera, a face reference: a set of
-          numbers describing your face, stored encrypted, which can't be turned back into a
-          picture. It's used for one thing: checking that your profile photos are of you, so
-          nobody can make a profile from someone else's pictures. The camera turns off as soon as
-          the check ends.
+          The live check uses your camera only while it's on screen. It takes a photo looking
+          straight at the camera, then asks for three quick moves, one at a time (such as turning
+          or tilting your head, blinking, smiling), and takes a photo at each. Each photo goes to
+          Campus Crush's own server, which checks that the moves were made, that every photo shows
+          the same person, and that it's a live face rather than a screen or a printed photo held
+          up to the camera. The photos are deleted as soon as they've been read: they're never
+          stored. What the server measured from them, including a set of numbers describing the
+          face, is kept only until the check is decided, a few minutes at most, and then deleted.
+          We keep the result (passed or not). The camera turns off as soon as the check ends.
         </p>
         <p>
           Then you take a photo of your college ID or library card. Campus Crush's server sends it
@@ -122,10 +122,8 @@ export default function Privacy() {
           links that stop working after an hour.
         </p>
         <p>
-          Your profile photos are also compared, on Campus Crush's own server, with the face from
-          your live check. A photo with faces where none of them is you isn't accepted, and your
-          first photo has to show you. Photos of places or things without anyone in them are fine
-          after the first.
+          What your photos show is up to you: they aren't compared with your face or anyone
+          else's.
         </p>
         <p>
           Removing a photo deletes it. Photos you upload but never put on your profile are deleted
@@ -176,10 +174,7 @@ export default function Privacy() {
           <li>Your account and everything in it: until you delete it, then 30 more days.</li>
           <li>A photo you upload but never use: one day.</li>
           <li>A photo of your card, and the live check's photos: never stored.</li>
-          <li>
-            What your card says, and your face reference: as long as your account (the card
-            details until the card's validity ends).
-          </li>
+          <li>What your card says: as long as your account (or until the card's validity ends).</li>
           <li>Payment records: up to 8 years, without your name once your account is deleted.</li>
           <li>Nightly backups of the database: 14 days, then they're deleted.</li>
           <li>

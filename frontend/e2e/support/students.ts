@@ -32,15 +32,19 @@ export async function signUpByApi(page: Page, email: string): Promise<void> {
   await page.goto("/help"); // any page of the app: the API calls need its origin
   const { challengeId } = await post<{ challengeId: string }>(page, "/v1/auth/email/start", { email });
   await post(page, "/v1/auth/email/verify", { challengeId, code: await latestCode(email) });
-  // The E2E server runs the local-development checker, which needs no photos;
-  // the server still starts, decides and records the check.
-  const { id } = await post<{ id: string }>(page, "/v1/verification/liveness/sessions");
-  const result = await post<{ humanVerified: boolean }>(
-    page,
-    `/v1/verification/liveness/sessions/${id}/result`,
-    { photos: [] },
-  );
-  expect(result.humanVerified).toBe(true);
+  // The E2E server runs the local-development checker, which passes any photo;
+  // the server still starts the check, reveals its moves step by step, and
+  // decides and records it.
+  const { id, moves } = await post<{ id: string; moves: number }>(page, "/v1/verification/liveness/sessions");
+  let result = { status: "next", humanVerified: false };
+  for (let step = 0; step <= moves; step++) {
+    result = await post<{ status: string; humanVerified: boolean }>(
+      page,
+      `/v1/verification/liveness/sessions/${id}/steps`,
+      { step, photo: btoa(`local-${step}`) },
+    );
+  }
+  expect(result).toMatchObject({ status: "succeeded", humanVerified: true });
   // Then the card. The local card reader accepts any picture of the right
   // size as a valid card for this address; the server still decides.
   const photo = await page.evaluate(() => {

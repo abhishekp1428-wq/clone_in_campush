@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Failure } from "@/lib/faceChallenge";
+import type { Failure, Move } from "@/lib/faceChallenge";
 import type { LivenessSession } from "@/services/liveness/LivenessService";
 import { AppProvider } from "@/state/AppProvider";
 import { jsonResponse, problemResponse, sentBody, stubApi } from "@/test/http";
@@ -8,45 +8,65 @@ import { CameraStep } from "./CameraStep";
 import { failureHint } from "./liveness/hints";
 
 // The camera and its face model have their own tests (LiveCheck.test.tsx);
-// here the check is a stand-in that reports what it would.
-vi.mock("./liveness/LiveCheck", () => ({
-  LiveCheck: (props: {
-    session: LivenessSession | null;
-    onReady: () => void;
-    onFinished: (photos: string[]) => void;
-    onFailed: (reason: Failure) => void;
-    onSkip?: () => void;
-  }) => (
-    <div>
-      <p>live check</p>
-      {props.session && <p>moves: {props.session.challenges.join(", ")}</p>}
-      <button type="button" onClick={props.onReady}>
-        in place
-      </button>
-      <button type="button" onClick={() => props.onFinished(["straight", "one", "two", "three"])}>
-        moves done
-      </button>
-      <button type="button" onClick={() => props.onFailed("lost")}>
-        face lost
-      </button>
-      {props.onSkip && (
-        <button type="button" onClick={props.onSkip}>
-          skip
-        </button>
-      )}
-    </div>
-  ),
-}));
+// here the check is a stand-in that does what the real one does with the
+// server: a photo per step, each next move as the answer, and "finished" as
+// the last photo goes.
+vi.mock("./liveness/LiveCheck", async () => {
+  const { useState } = await import("react");
+  return {
+    LiveCheck: (props: {
+      session: LivenessSession | null;
+      onReady: () => void;
+      onPhoto: (step: number, photo: string) => Promise<Move | null>;
+      onFinished: () => void;
+      onFailed: (reason: Failure) => void;
+      onSkip?: () => void;
+    }) => {
+      const [shown, setShown] = useState<string[]>([]);
+      const run = async (session: LivenessSession) => {
+        for (let step = 0; step < session.moves; step++) {
+          const move = await props.onPhoto(step, `photo-${step}`);
+          if (!move) return;
+          setShown((now) => [...now, move]);
+        }
+        void props.onPhoto(session.moves, `photo-${session.moves}`);
+        props.onFinished();
+      };
+      return (
+        <div>
+          <p>live check</p>
+          {props.session && <p>moves: {props.session.moves}</p>}
+          {shown.length > 0 && <p>shown: {shown.join(", ")}</p>}
+          <button type="button" onClick={props.onReady}>
+            in place
+          </button>
+          <button type="button" onClick={() => props.session && void run(props.session)}>
+            do the moves
+          </button>
+          <button type="button" onClick={() => props.onFailed("lost")}>
+            face lost
+          </button>
+          {props.onSkip && (
+            <button type="button" onClick={props.onSkip}>
+              skip
+            </button>
+          )}
+        </div>
+      );
+    },
+  };
+});
 
 const SESSION = {
   id: "0192f7a0-0000-7000-8000-0000000051e5",
   provider: "face_challenge",
-  challenges: ["turn_left", "blink", "smile"],
+  moves: 3,
   expiresAt: "2030-01-01T00:03:00Z",
   expiresInSeconds: 180,
 };
+const MOVES = ["turn_left", "look_up", "open_mouth"];
 const START = "POST /v1/verification/liveness/sessions";
-const RESULT = `POST /v1/verification/liveness/sessions/${SESSION.id}/result`;
+const STEP = `POST /v1/verification/liveness/sessions/${SESSION.id}/steps`;
 const SIGNED_IN = {
   "GET /v1/auth/session": () =>
     jsonResponse(200, {
@@ -64,8 +84,19 @@ const SIGNED_IN = {
 };
 
 const started = () => jsonResponse(201, SESSION);
-const succeeded = () => jsonResponse(200, { status: "succeeded", reason: null, humanVerified: true });
-const failed = (reason: string) => () => jsonResponse(200, { status: "failed", reason, humanVerified: false });
+const decided = (status: string, reason: string | null = null) =>
+  jsonResponse(200, { status, move: null, step: null, reason, humanVerified: status === "succeeded" });
+
+/** The server: reveals MOVES one per step, then answers the last step with `last`. */
+const serverEnding =
+  (last: () => Response) =>
+  (init: RequestInit): Response => {
+    const { step } = sentBody(init) as { step: number };
+    if (step < MOVES.length) {
+      return jsonResponse(200, { status: "next", move: MOVES[step], step: step + 1, reason: null, humanVerified: false });
+    }
+    return last();
+  };
 
 function withCamera() {
   Object.defineProperty(window, "isSecureContext", { value: true, configurable: true });
@@ -90,11 +121,15 @@ function counting(fetchMock: ReturnType<typeof stubApi>, call: string) {
   return fetchMock.mock.calls.filter(([url, init]) => `${init?.method} ${String(url)}` === call).length;
 }
 
-/** In place, the server's moves arrive, and the phone catches them all. */
+function stepsSent(fetchMock: ReturnType<typeof stubApi>) {
+  return fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/steps")).map(([, init]) => sentBody(init));
+}
+
+/** In place, the server's check arrives, and the phone does its moves. */
 async function doTheMoves() {
   fireEvent.click(screen.getByRole("button", { name: "in place" }));
-  expect(await screen.findByText("moves: turn_left, blink, smile")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "moves done" }));
+  expect(await screen.findByText("moves: 3")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "do the moves" }));
 }
 
 describe("CameraStep", () => {
@@ -126,25 +161,33 @@ describe("CameraStep", () => {
     expect(counting(fetchMock, START)).toBe(0);
     fireEvent.click(screen.getByRole("button", { name: "in place" }));
     fireEvent.click(screen.getByRole("button", { name: "in place" }));
-    expect(await screen.findByText("moves: turn_left, blink, smile")).toBeInTheDocument();
+    expect(await screen.findByText("moves: 3")).toBeInTheDocument();
     expect(counting(fetchMock, START)).toBe(1);
   });
 
-  it("sends the photos and passes only when the server says so", async () => {
-    const fetchMock = stubApi({ ...SIGNED_IN, [START]: started, [RESULT]: succeeded });
+  it("sends each photo as its step, shows each move the server reveals, and passes only when it says so", async () => {
+    const fetchMock = stubApi({ ...SIGNED_IN, [START]: started, [STEP]: serverEnding(() => decided("succeeded")) });
     const { onDone } = renderStep();
     await doTheMoves();
 
     expect(await screen.findByRole("heading", { name: "Check passed" })).toBeInTheDocument();
-    const sent = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/result"));
-    expect(sentBody(sent?.[1])).toEqual({ photos: ["straight", "one", "two", "three"] });
+    expect(stepsSent(fetchMock)).toEqual([
+      { step: 0, photo: "photo-0" },
+      { step: 1, photo: "photo-1" },
+      { step: 2, photo: "photo-2" },
+      { step: 3, photo: "photo-3" },
+    ]);
     expect(onDone).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
   it("explains the server's reason and starts a new check on a retry", async () => {
-    const fetchMock = stubApi({ ...SIGNED_IN, [START]: started, [RESULT]: failed("move_not_seen") });
+    const fetchMock = stubApi({
+      ...SIGNED_IN,
+      [START]: started,
+      [STEP]: serverEnding(() => decided("failed", "move_not_seen")),
+    });
     renderStep();
     await doTheMoves();
     expect(await screen.findByRole("heading", { name: "Not this time" })).toBeInTheDocument();
@@ -156,6 +199,21 @@ describe("CameraStep", () => {
     await waitFor(() => expect(counting(fetchMock, START)).toBe(2));
   });
 
+  it("stops at the step the server refuses", async () => {
+    const fetchMock = stubApi({
+      ...SIGNED_IN,
+      [START]: started,
+      [STEP]: (init) =>
+        (sentBody(init) as { step: number }).step === 1
+          ? decided("failed", "not_same_person")
+          : serverEnding(() => decided("succeeded"))(init),
+    });
+    renderStep();
+    await doTheMoves();
+    expect(await screen.findByText(failureHint("not_same_person"))).toBeInTheDocument();
+    expect(stepsSent(fetchMock)).toHaveLength(2);
+  });
+
   it("says what to change when the phone loses the face, without asking the server", async () => {
     const fetchMock = stubApi({ ...SIGNED_IN, [START]: started });
     renderStep();
@@ -163,15 +221,11 @@ describe("CameraStep", () => {
     fireEvent.click(await screen.findByRole("button", { name: "face lost" }));
     expect(await screen.findByRole("heading", { name: "Not this time" })).toBeInTheDocument();
     expect(screen.getByText(/We lost your face/)).toBeInTheDocument();
-    expect(counting(fetchMock, RESULT)).toBe(0);
+    expect(counting(fetchMock, STEP)).toBe(0);
   });
 
   it("explains an expired check and starts a new one", async () => {
-    stubApi({
-      ...SIGNED_IN,
-      [START]: started,
-      [RESULT]: () => jsonResponse(200, { status: "expired", reason: "expired", humanVerified: false }),
-    });
+    stubApi({ ...SIGNED_IN, [START]: started, [STEP]: serverEnding(() => decided("expired", "expired")) });
     renderStep();
     await doTheMoves();
     expect(await screen.findByText("That check timed out.")).toBeInTheDocument();
@@ -179,36 +233,30 @@ describe("CameraStep", () => {
     expect(await screen.findByText("live check")).toBeInTheDocument();
   });
 
-  it("sends the same photos again after a network failure", async () => {
-    let asked = 0;
+  it("sends a photo once more after a network failure, then carries on", async () => {
+    let failures = 0;
+    const answer = serverEnding(() => decided("succeeded"));
     const fetchMock = stubApi({
       ...SIGNED_IN,
       [START]: started,
-      [RESULT]: () => {
-        asked += 1;
-        if (asked === 1) throw new TypeError("Failed to fetch");
-        return succeeded();
+      [STEP]: (init) => {
+        if ((sentBody(init) as { step: number }).step === 2 && failures++ === 0) throw new TypeError("Failed to fetch");
+        return answer(init);
       },
     });
     renderStep();
     await doTheMoves();
 
-    expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("heading", { name: "Check passed" })).toBeInTheDocument();
+    expect(stepsSent(fetchMock).map((sent) => (sent as { step: number }).step)).toEqual([0, 1, 2, 2, 3]);
     expect(counting(fetchMock, START)).toBe(1);
-    const sends = fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/result"));
-    expect(sends.map(([, init]) => sentBody(init))).toEqual([
-      { photos: ["straight", "one", "two", "three"] },
-      { photos: ["straight", "one", "two", "three"] },
-    ]);
   });
 
-  it("starts a new check, rather than resending, when the server refuses the photos", async () => {
+  it("starts a new check, rather than resending, when the server refuses a photo", async () => {
     const fetchMock = stubApi({
       ...SIGNED_IN,
       [START]: started,
-      [RESULT]: () => problemResponse(422, "invalid_photo"),
+      [STEP]: () => problemResponse(422, "invalid_photo"),
     });
     renderStep();
     await doTheMoves();
@@ -216,7 +264,7 @@ describe("CameraStep", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("live check")).toBeInTheDocument();
     expect(screen.queryByText(/^moves:/)).not.toBeInTheDocument();
-    expect(counting(fetchMock, RESULT)).toBe(1);
+    expect(counting(fetchMock, STEP)).toBe(1);
   });
 
   it("stops offering retries once the daily limit is reached", async () => {
@@ -238,17 +286,26 @@ describe("CameraStep", () => {
     const fetchMock = stubApi({
       ...SIGNED_IN,
       [START]: () => jsonResponse(201, { ...SESSION, provider: "local_dev" }),
-      [RESULT]: succeeded,
+      [STEP]: serverEnding(() => decided("succeeded")),
     });
     renderStep();
     fireEvent.click(screen.getByRole("button", { name: "skip" }));
     expect(await screen.findByRole("heading", { name: "Check passed" })).toBeInTheDocument();
-    const sent = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/result"));
-    expect(sentBody(sent?.[1])).toEqual({ photos: [] });
+    expect(stepsSent(fetchMock).map((sent) => (sent as { step: number }).step)).toEqual([0, 1, 2, 3]);
   });
 
   it("has a hint for every reason the server gives", () => {
-    const reasons = ["no_face", "too_far", "many_faces", "not_straight", "move_not_seen", "bad_frames"];
+    const reasons = [
+      "no_face",
+      "too_far",
+      "many_faces",
+      "not_straight",
+      "move_not_seen",
+      "not_same_person",
+      "not_live",
+      "too_slow",
+      "bad_frames",
+    ];
     for (const reason of reasons) expect(failureHint(reason)).not.toBe(failureHint(null));
   });
 });

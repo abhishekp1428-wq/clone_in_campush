@@ -72,8 +72,6 @@ const PHOTO_PROBLEMS: readonly string[] = [
   "photos_duplicate",
   "photo_not_found",
   "photo_not_ready",
-  // The first photo has to show their face.
-  "main_photo_face",
 ];
 
 const sameOrder = (a: readonly ProfilePhoto[], b: readonly ProfilePhoto[]) =>

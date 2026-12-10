@@ -48,8 +48,8 @@ export default function DeleteAccount() {
           </li>
           <li>
             After 30 days it's erased for good: your account, profile, photos, likes, matches,
-            Duos and messages, Campus posts, your plan and bonus swaps, what your college card
-            said, and your face reference.
+            Duos and messages, Campus posts, your plan and bonus swaps, and what your college card
+            said.
           </li>
           <li>A paid plan ends with the account and isn't refunded.</li>
         </ul>

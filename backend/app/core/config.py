@@ -185,6 +185,13 @@ class Settings(BaseSettings):
     liveness_provider: Literal["face_challenge", "local_dev"] = "local_dev"
     liveness_attempt_limit: int = Field(default=30, ge=1, le=100)
     liveness_attempt_window_seconds: int = Field(default=86_400, ge=60, le=604_800)
+    # How alike the live check's photos must be to count as one person (SFace
+    # cosine similarity; 0.363 is the model's own line for "same person").
+    face_match_min_similarity: float = Field(default=0.363, ge=0.2, le=0.9)
+    # How sure the anti-spoofing model must be, on average over the check's
+    # photos, that the face is live and not a screen or paper held up to the
+    # camera (0 to 1). Real faces score about 0.95; pictures of faces, near 0.
+    liveness_min_real_score: float = Field(default=0.3, ge=0.0, le=0.9)
 
     # --- profiles (Phase 7) --------------------------------------------------------------
     # Keyring for private fields (red flags in the student's own words, onboarding
@@ -249,9 +256,6 @@ class Settings(BaseSettings):
     # follows MEDIA_MODERATION_PROVIDER: wherever photos are checked by Amazon,
     # cards are read by Amazon too.
     id_card_reader: Literal["aws_rekognition", "local_dev"] | None = None
-    # How alike a profile photo's face and the live check's face must be (SFace
-    # cosine similarity; 0.363 is the model's own line for "same person").
-    face_match_min_similarity: float = Field(default=0.363, ge=0.2, le=0.9)
 
     # --- music (Epidemic Sound local prototype) -------------------------------------------
     # Server-only API key; never exposed to browser responses, logs, or frontend bundles.

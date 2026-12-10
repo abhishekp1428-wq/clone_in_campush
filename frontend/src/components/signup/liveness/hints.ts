@@ -18,7 +18,13 @@ export function failureHint(reason: string | null): string {
     case "not_straight":
       return "Start by looking straight at the camera, with your eyes open.";
     case "move_not_seen":
-      return "Make each move a little bigger: turn your head further, blink fully, smile wide.";
+      return "Make each move a little bigger: turn or tilt your head further, blink fully, smile or open wide.";
+    case "not_same_person":
+      return "Every photo has to be you, the same person, the whole way through.";
+    case "not_live":
+      return "It looked like a screen or a photo was held up to the camera. The check needs you, live, in good light.";
+    case "too_slow":
+      return "A move took too long to reach us. Check your connection, then do each move when it's shown.";
     case "bad_frames":
       return "The photos didn't come through properly. Try again.";
     default:

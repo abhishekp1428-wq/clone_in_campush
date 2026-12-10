@@ -17,7 +17,7 @@ from app.db.models.campus import (
 from app.db.models.chat import ChatRequest, DuoMessage, MessageHide, MessageReaction
 from app.db.models.colleges import College, CollegeDomain, CollegeMembership, CollegeVerification
 from app.db.models.discovery import Block, DiscoveryPreference, Pass, Report, SetMeUpPick
-from app.db.models.idcheck import FaceReference, IdCardCheck, StudentRecord
+from app.db.models.idcheck import IdCardCheck, StudentRecord
 from app.db.models.identity import (
     AuthIdentity,
     DeletedAccount,
@@ -81,7 +81,6 @@ __all__ = [
     "DuoSceneReaction",
     "DuoTrackReaction",
     "Entitlement",
-    "FaceReference",
     "IdCardCheck",
     "IdempotencyKey",
     "Like",

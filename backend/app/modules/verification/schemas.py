@@ -10,30 +10,36 @@ from pydantic import Field
 
 from app.core.schemas import ApiModel
 
-Move = Literal["turn_left", "turn_right", "blink", "smile"]
-# A 640x480 JPEG from the phone is 30 to 80 KB; base64 adds a third. Four at
-# this most still fit the API's 1 MiB request limit.
+Move = Literal["turn_left", "turn_right", "blink", "smile", "look_up", "look_down", "open_mouth"]
+# A 640x480 JPEG from the phone is 30 to 80 KB; base64 adds a third.
 Photo = Annotated[str, Field(min_length=1, max_length=250_000)]
 
 
 class LivenessSessionResponse(ApiModel):
     id: uuid.UUID
     provider: Literal["face_challenge", "local_dev"]
-    # The moves to ask for, in this order.
-    challenges: list[Move]
+    # How many moves follow the photo looking straight at the camera. Which
+    # ones, the server reveals one at a time.
+    moves: int
     expires_at: datetime
     expires_in_seconds: int
 
 
-class LivenessResultRequest(ApiModel):
-    # Base64 JPEGs: looking straight at the camera first, then one per move in
-    # the order asked. Read once and dropped; never stored.
-    photos: list[Photo] = Field(default_factory=list, max_length=4)
+class LivenessStepRequest(ApiModel):
+    # 0 for the photo looking straight at the camera, then 1, 2, 3 for the
+    # moves in the order revealed.
+    step: int = Field(ge=0, le=10)
+    # A base64 JPEG. Read once and dropped; never stored.
+    photo: Photo
 
 
-class LivenessResultResponse(ApiModel):
-    status: Literal["succeeded", "failed", "expired"]
+class LivenessStepResponse(ApiModel):
+    # next: show ``move`` and send its photo as step ``step``. The rest are
+    # the server's decision.
+    status: Literal["next", "succeeded", "failed", "expired"]
+    move: Move | None = None
+    step: int | None = None
     # Why a check didn't pass: no_face, many_faces, too_far, not_straight,
-    # move_not_seen, bad_frames, expired.
-    reason: str | None
+    # move_not_seen, not_same_person, not_live, too_slow, bad_frames, expired.
+    reason: str | None = None
     human_verified: bool
