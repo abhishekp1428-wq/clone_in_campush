@@ -100,7 +100,7 @@ class DuoBoardIn(ApiModel):
         return self
 
 
-BoardKind = Literal["together", "quiz_battle", "word_battle", "swim_team", "egg_race"]
+BoardKind = Literal["together", "quiz_battle", "word_battle", "swim_team"]
 
 
 class BoardEntryOut(ApiModel):
@@ -127,7 +127,7 @@ class BoardYouOut(ApiModel):
 
 class BoardOut(ApiModel):
     board: BoardKind
-    unit: Literal["points", "millimetres", "milliseconds"]
+    unit: Literal["points", "millimetres"]
     week_start: datetime
     week_end: datetime
     entries: list[BoardEntryOut]

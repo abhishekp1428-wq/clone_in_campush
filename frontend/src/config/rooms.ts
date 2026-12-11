@@ -50,7 +50,7 @@ export const ROOMS: Readonly<Record<DuoRoomId, DuoRoomInfo>> = {
     title: "Games Room",
     headline: "Play together.",
     description: "Something fun while you get to know each other.",
-    activities: ["this_or_that", "two_truths", "guess_me", "would_you_rather"],
+    activities: ["this_or_that", "guess_me", "would_you_rather"],
     starter: true,
   },
   questions: {
@@ -77,7 +77,7 @@ export const ROOMS: Readonly<Record<DuoRoomId, DuoRoomInfo>> = {
     title: "Campus Room",
     headline: "Your campus.",
     description: "Things only people from your campus would get.",
-    activities: ["campus_bingo", "campus_memory"],
+    activities: ["campus_memory"],
     starter: false,
   },
   moments: {

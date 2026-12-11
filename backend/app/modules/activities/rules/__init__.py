@@ -11,17 +11,15 @@ Kinds and their rounds (``round_key``):
   reveals as soon as both have picked; the run completes after the last.
 - ``guess_me``: a round per question id; each member guesses the other's real
   profile answer and sees it right after guessing; completes when both finish.
-- ``two_truths``: the author writes ``statements`` (and which isn't true); the
-  other sends a ``guess``, which completes the run.
 - ``our_questions``, ``campus_memory`` (``answer``), ``first_hangout``
-  (``picks``), ``campus_bingo`` (``marks``), ``song_swap`` (``pick``): one
-  answer each; *ready* when both are in; a reveal (AC3) completes the run.
+  (``picks``), ``song_swap`` (``pick``): one answer each; *ready* when both
+  are in; a reveal (AC3) completes the run.
 - ``movie_pick``: rounds ``r1``, ``r2``…; each reveals once both have picked;
   the run completes when a member settles on a film.
 
-The five turn-based kinds are ``tic_tac_toe`` (``m1``-``m9``), ``dots_and_boxes``
-(``m1``-``m40``), ``drop_four`` (``m1``-``m42``), ``petals`` (``word``, then ``g1``-``g26``)
-and ``rough_sketch`` (``sketch``, then ``g1``-``g3``). The package also has ``turns`` for
+The four turn-based kinds are ``tic_tac_toe`` (``m1``-``m9``), ``dots_and_boxes``
+(``m1``-``m40``), ``petals`` (``word``, then ``g1``-``g26``) and ``rough_sketch``
+(``sketch``, then ``g1``-``g3``). The package also has ``turns`` for
 shared board-game move bookkeeping.
 
 The package: ``common`` (shared names), ``classic`` (content and answer checks),
@@ -45,7 +43,6 @@ from app.modules.activities.rules.common import (
     Answers,
     Rand,
     answer_invalid,
-    author_of,
     clean_text,
     movie_rounds,
     not_ready,
@@ -70,7 +67,6 @@ __all__ = [
     "Rand",
     "all_in",
     "answer_invalid",
-    "author_of",
     "clean_answer",
     "clean_text",
     "complete",

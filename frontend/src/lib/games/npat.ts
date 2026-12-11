@@ -96,7 +96,7 @@ function listed(letters: readonly string[]): string {
  */
 export function npatMoment(run: NameGameRun, partnerName: string): MomentText {
   if (run.winner === null) return { title: "You played Name Place Animal Thing together.", detail: "Played together" };
-  const score = scoreFor(run.kind, run.totals, run.winner);
+  const score = scoreFor(run.totals, run.winner);
   const letters = run.rounds.map((round) => round.letter);
   return {
     title: run.winner === "draw" ? `A draw, ${score}` : `${run.winner === "me" ? "You" : partnerName} took it, ${score}`,

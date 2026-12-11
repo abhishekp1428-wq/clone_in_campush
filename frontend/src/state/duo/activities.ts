@@ -4,9 +4,6 @@
 // higher version wins) and, as a run finishes, the words of its moment and the
 // conversation starter it suggests.
 import {
-  bingoMoment,
-  bingoOverlap,
-  bingoStarter,
   campusMemoryMoment,
   campusMemoryPrompt,
   campusMemoryStarter,
@@ -27,17 +24,13 @@ import {
   ourQuestionsStarter,
   songSwapMoment,
   songSwapStarter,
-  twoTruthsMoment,
-  twoTruthsStarter,
   type MomentText,
 } from "@/lib/activities";
 import { npatMoment, npatStarter } from "@/lib/games/npat";
-import { spsMoment } from "@/lib/games/sps";
 import { cricketMoment } from "@/lib/games/cricket";
 import { tttMoment } from "@/lib/games/ttt";
 import { chessMoment, ludoMoment, quizMoment, wordMoment } from "@/lib/games/deskGames";
 import { dotsMoment } from "@/lib/games/dots";
-import { dropFourMoment } from "@/lib/games/dropFour";
 import { petalsMoment } from "@/lib/games/petals";
 import { sketchMoment } from "@/lib/games/sketch";
 import { movieById } from "@/lib/media";
@@ -55,8 +48,6 @@ export function momentText(duo: Duo, run: DuoActivityRun, partnerName: string): 
     case "this_or_that":
     case "would_you_rather":
       return choiceMoment(run);
-    case "two_truths":
-      return twoTruthsMoment(run, partnerName);
     case "guess_me":
       return guessMeMoment(run, partnerName);
     case "our_questions": {
@@ -77,8 +68,6 @@ export function momentText(duo: Duo, run: DuoActivityRun, partnerName: string): 
     }
     case "first_hangout":
       return run.mine && run.theirs ? hangoutMoment(hangoutOverlap(run.mine, run.theirs)) : null;
-    case "campus_bingo":
-      return bingoMoment(bingoOverlap(run));
     case "song_swap":
       return songSwapMoment(run, partnerName);
     case "movie_pick": {
@@ -94,8 +83,6 @@ export function momentText(duo: Duo, run: DuoActivityRun, partnerName: string): 
       return { title: "You played Who's More Likely: After Dark together.", detail: "After dark" };
     case "never_have_i_ever_after_dark":
       return { title: "You played Never Have I Ever: After Dark together.", detail: "After dark" };
-    case "stone_paper_scissors":
-      return spsMoment(run, partnerName);
     case "name_place_animal_thing":
       return npatMoment(run, partnerName);
     case "book_cricket":
@@ -104,8 +91,6 @@ export function momentText(duo: Duo, run: DuoActivityRun, partnerName: string): 
       return tttMoment(run, partnerName);
     case "dots_and_boxes":
       return dotsMoment(run, partnerName);
-    case "drop_four":
-      return dropFourMoment(run, partnerName);
     case "petals":
       return petalsMoment(run, partnerName);
     case "rough_sketch":
@@ -121,16 +106,6 @@ export function momentText(duo: Duo, run: DuoActivityRun, partnerName: string): 
     // After dark's moments never quote a card or an answer: only that you played.
     case "truth_or_dare":
       return { title: "You played Truth or Dare together.", detail: "Six turns" };
-    case "egg_race":
-      return {
-        title:
-          run.winner === "me"
-            ? "You found the egg first."
-            : run.winner === "them"
-              ? `${partnerName} found the egg first.`
-              : "You found the egg in the same time.",
-        detail: "Egg Race",
-      };
     case "swim_team":
       return {
         title: `You swam ${Math.floor((run.distance ?? 0) / 1000)} m together.`,
@@ -146,8 +121,6 @@ export function starterFor(run: DuoActivityRun, partnerName: string): Conversati
     case "this_or_that":
     case "would_you_rather":
       return choiceStarter(run, partnerName);
-    case "two_truths":
-      return twoTruthsStarter(run, partnerName);
     case "guess_me":
       return guessMeStarter(run, partnerName);
     case "our_questions": {
@@ -160,8 +133,6 @@ export function starterFor(run: DuoActivityRun, partnerName: string): Conversati
     }
     case "first_hangout":
       return run.mine && run.theirs ? hangoutStarter(hangoutOverlap(run.mine, run.theirs)) : null;
-    case "campus_bingo":
-      return bingoStarter(bingoOverlap(run));
     case "song_swap":
       return songSwapStarter(run);
     case "who_more_likely":
@@ -175,12 +146,10 @@ export function starterFor(run: DuoActivityRun, partnerName: string): Conversati
     case "name_place_animal_thing":
       return npatStarter(run);
     case "movie_pick":
-    case "stone_paper_scissors":
     case "book_cricket":
       return null;
     case "tic_tac_toe":
     case "dots_and_boxes":
-    case "drop_four":
     case "petals":
     case "rough_sketch":
     case "chess":
@@ -190,7 +159,6 @@ export function starterFor(run: DuoActivityRun, partnerName: string): Conversati
       return null;
     // An After dark game is never put into the chat as a suggestion.
     case "truth_or_dare":
-    case "egg_race":
     case "swim_team":
       return null;
   }

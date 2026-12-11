@@ -84,8 +84,8 @@ describe("an After dark game's page", () => {
   });
 
   it("doesn't name the game to the other person while it's off", () => {
-    open("egg_race", { mine: false, theirs: true });
-    for (const call of app.enterRoom.mock.calls) expect(call).not.toContain("egg_race");
+    open("swim_team", { mine: false, theirs: true });
+    for (const call of app.enterRoom.mock.calls) expect(call).not.toContain("swim_team");
   });
 
   it("leaves every other game alone", () => {

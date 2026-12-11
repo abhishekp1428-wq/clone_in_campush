@@ -393,11 +393,6 @@
       }
     ]
   },
-  "twoTruths": {
-    "statements": 3,
-    "statementMin": 3,
-    "statementMax": 120
-  },
   "guessMe": {
     "rounds": 3,
     "options": 4,
@@ -582,55 +577,6 @@
             "value": "Evening"
           }
         ]
-      }
-    ]
-  },
-  "campusBingo": {
-    "items": [
-      {
-        "id": "bingo-chai",
-        "text": "Had chai after 10 PM",
-        "starter": "Where's the best late-night chai around here?"
-      },
-      {
-        "id": "bingo-library",
-        "text": "Stayed in the library way too long",
-        "starter": "Longest library session? Be honest."
-      },
-      {
-        "id": "bingo-fest",
-        "text": "Went to the college fest",
-        "starter": "What happened at the fest?"
-      },
-      {
-        "id": "bingo-missed",
-        "text": "Missed a morning class",
-        "starter": "What was worth missing it for?"
-      },
-      {
-        "id": "bingo-allnighter",
-        "text": "Pulled an all-nighter",
-        "starter": "What was the all-nighter for?"
-      },
-      {
-        "id": "bingo-lost",
-        "text": "Got lost on campus",
-        "starter": "Where did you end up?"
-      },
-      {
-        "id": "bingo-canteen",
-        "text": "Ate at the canteen after class",
-        "starter": "Canteen order. Go."
-      },
-      {
-        "id": "bingo-night-before",
-        "text": "Studied the night before an exam",
-        "starter": "Night-before survival tips?"
-      },
-      {
-        "id": "bingo-quiet-spot",
-        "text": "Found a secret quiet spot",
-        "starter": "Whose secret spot is better?"
       }
     ]
   },
@@ -924,10 +870,6 @@
     "secondsToAnswer": 60,
     "graceSeconds": 30,
     "letters": "ABCDEFGHIJKLMNOPRSTUVWY"
-  },
-  "stonePaperScissors": {
-    "winsNeeded": 3,
-    "maxRounds": 9
   },
   "bookCricket": {
     "legalBalls": 6,

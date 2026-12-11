@@ -11,15 +11,13 @@ import type {
   DuoActivityRun,
   DuoPresence,
   DotsAndBoxesRun,
-  DropFourRun,
   NameGameRun,
   Participant,
   PetalsRun,
   RoughSketchRun,
-  StonePaperScissorsRun,
+  ThisOrThatRun,
   TicTacToeRun,
   TurnMove,
-  TwoTruthsRun,
 } from "@/types";
 import { gameCatalogue, gameState, isGame, openRun, partnerMoved } from "./catalogue";
 
@@ -27,7 +25,7 @@ vi.mock("@/config/activities", async (importOriginal) => {
   const actual = await importOriginal<typeof ActivitiesConfig>();
   const activities = { ...actual.ACTIVITIES };
   for (const kind of Object.keys(activities) as ActivityKind[]) {
-    activities[kind] = { ...activities[kind], available: kind !== "drop_four" };
+    activities[kind] = { ...activities[kind], available: kind !== "word_battle" };
   }
   return { ...actual, ACTIVITIES: activities };
 });
@@ -86,17 +84,6 @@ function turnRun(kind: ActivityKind, over: TurnOverrides = {}): DuoActivityRun {
       winner: null,
     } satisfies DotsAndBoxesRun;
   }
-  if (kind === "drop_four") {
-    return {
-      ...base,
-      kind,
-      columns: Array.from({ length: 7 }, () => []),
-      moves,
-      turn,
-      line: null,
-      winner: null,
-    } satisfies DropFourRun;
-  }
   if (kind === "petals") {
     return {
       ...base,
@@ -133,39 +120,39 @@ describe("gameCatalogue", () => {
     const groups = gameCatalogue(duo(), presence("offline"));
     expect(groups.map((g) => g.group.id)).toEqual(["know", "play", "desk"]);
     const play = GAME_GROUPS.find((group) => group.id === "play");
-    expect(groups[1]?.kinds).toEqual(play?.kinds.filter((kind) => kind !== "drop_four"));
+    expect(groups[1]?.kinds).toEqual(play?.kinds.filter((kind) => kind !== "word_battle"));
   });
   it("leaves the order alone when the partner isn't around", () => {
     const know = gameCatalogue(duo(), presence("away"))[0]?.kinds ?? [];
     expect(know[0]).toBe("this_or_that");
     expect(know).toEqual([
-      "this_or_that", "would_you_rather", "who_more_likely", "never_have_i_ever", "guess_me", "two_truths", "campus_bingo",
+      "this_or_that", "would_you_rather", "who_more_likely", "never_have_i_ever", "guess_me",
     ]);
   });
   it("moves live-capable games ahead of turn-only ones only when the partner is around", () => {
-    // two_truths is turns-only; this_or_that and would_you_rather are live-capable.
+    // guess_me and petals are turns-only; this_or_that and would_you_rather are live-capable.
     const groups: GameGroup[] = [
-      { id: "know", title: "Test", kinds: ["two_truths", "this_or_that", "guess_me", "would_you_rather"] },
+      { id: "know", title: "Test", kinds: ["guess_me", "this_or_that", "petals", "would_you_rather"] },
     ];
     const kindsAt = (state: DuoPresence["state"]) => gameCatalogue(duo(), presence(state), groups)[0]?.kinds;
-    expect(kindsAt("away")).toEqual(["two_truths", "this_or_that", "guess_me", "would_you_rather"]);
-    expect(kindsAt("online")).toEqual(["this_or_that", "would_you_rather", "two_truths", "guess_me"]);
+    expect(kindsAt("away")).toEqual(["guess_me", "this_or_that", "petals", "would_you_rather"]);
+    expect(kindsAt("online")).toEqual(["this_or_that", "would_you_rather", "guess_me", "petals"]);
     expect(kindsAt("in_activity")).toEqual(kindsAt("online"));
   });
   it("puts live-capable games first when the partner is online", () => {
     for (const state of ["online", "in_activity"] as const) {
       const know = gameCatalogue(duo(), presence(state))[0]?.kinds ?? [];
       expect(know.slice(0, 4)).toEqual(["this_or_that", "would_you_rather", "who_more_likely", "never_have_i_ever"]);
-      expect(know.slice(4)).toEqual(["guess_me", "two_truths", "campus_bingo"]);
+      expect(know.slice(4)).toEqual(["guess_me"]);
     }
   });
 });
 
-function sps(over: Partial<StonePaperScissorsRun>): StonePaperScissorsRun {
+function tot(over: Partial<ThisOrThatRun>): ThisOrThatRun {
   return {
-    id: "r", kind: "stone_paper_scissors", status: "inProgress", startedBy: "me", startedAt: 1, updatedAt: 1,
-    completedAt: null, ended: false, version: 1, moment: null, rounds: [], score: { mine: 0, theirs: 0 }, sealed: null,
-    partnerThrew: false, winner: null, ...over,
+    id: "r", kind: "this_or_that", status: "inProgress", startedBy: "me", startedAt: 1, updatedAt: 1,
+    completedAt: null, ended: false, version: 1, moment: null, questionIds: ["q1", "q2"], rounds: [], sealed: [],
+    partnerAnswered: [], ...over,
   };
 }
 
@@ -174,7 +161,6 @@ describe("gameState", () => {
     const kinds: ActivityKind[] = [
       "tic_tac_toe",
       "dots_and_boxes",
-      "drop_four",
       "petals",
       "rough_sketch",
     ];
@@ -213,24 +199,24 @@ describe("gameState", () => {
     const d = duo({ games: { book_cricket: { played: 2, last: null } } });
     expect(gameState(d, "book_cricket", "Kavya")).toEqual({ label: "3 min", tone: "plain" });
   });
-  it("is your turn when the partner has thrown", () => {
-    const d = duo({ runs: [sps({ partnerThrew: true })] });
-    expect(gameState(d, "stone_paper_scissors", "Kavya")).toEqual({ label: "Your turn", tone: "turn" });
+  it("is your turn when the partner has answered", () => {
+    const d = duo({ runs: [tot({ partnerAnswered: ["q1"] })] });
+    expect(gameState(d, "this_or_that", "Kavya")).toEqual({ label: "Your turn", tone: "turn" });
   });
   it("is the partner's turn when waiting for them: theirs, not the viewer's", () => {
-    const d = duo({ runs: [sps({ status: "waitingForPartner", sealed: "stone" })] });
-    expect(gameState(d, "stone_paper_scissors", "Kavya")).toEqual({ label: "Kavya's turn", tone: "theirs" });
+    const d = duo({ runs: [tot({ status: "waitingForPartner" })] });
+    expect(gameState(d, "this_or_that", "Kavya")).toEqual({ label: "Kavya's turn", tone: "theirs" });
   });
   it("is your turn when a run is ready to reveal", () => {
-    const d = duo({ runs: [sps({ status: "readyToReveal" })] });
-    expect(gameState(d, "stone_paper_scissors", "Kavya")).toEqual({ label: "Your turn", tone: "turn" });
+    const d = duo({ runs: [tot({ status: "readyToReveal" })] });
+    expect(gameState(d, "this_or_that", "Kavya")).toEqual({ label: "Your turn", tone: "turn" });
   });
   it("shows the length for a finished run of a game that has been played", () => {
     const d = duo({
-      runs: [sps({ status: "completed" })],
-      games: { stone_paper_scissors: { played: 1, last: null } },
+      runs: [tot({ status: "completed" })],
+      games: { this_or_that: { played: 1, last: null } },
     });
-    expect(gameState(d, "stone_paper_scissors", "Kavya")).toEqual({ label: "2 min", tone: "plain" });
+    expect(gameState(d, "this_or_that", "Kavya")).toEqual({ label: "2 min", tone: "plain" });
   });
   it("is your turn in Book Cricket when you are batting, and theirs when they are", () => {
     const cricket = (batting: BookCricketRun["batting"]): BookCricketRun => ({
@@ -240,20 +226,10 @@ describe("gameState", () => {
     expect(gameState(duo({ runs: [cricket("me")] }), "book_cricket", "Kavya").label).toBe("Your turn");
     expect(gameState(duo({ runs: [cricket("them")] }), "book_cricket", "Kavya")).toEqual({ label: "Kavya's turn", tone: "theirs" });
   });
-  it("is your turn in Two Truths when they wrote the statements, your move to write yours, theirs to guess them", () => {
-    const truths = (author: TwoTruthsRun["author"]): TwoTruthsRun => ({
-      id: "t", kind: "two_truths", status: "inProgress", startedBy: author, startedAt: 1, updatedAt: 1,
-      completedAt: null, ended: false, version: 1, moment: null, author, statements: null, lieIndex: null, guess: null,
-    });
-    expect(gameState(duo({ runs: [truths("them")] }), "two_truths", "Kavya").label).toBe("Your turn");
-    expect(gameState(duo({ runs: [truths("me")] }), "two_truths", "Kavya")).toEqual({ label: "Your move", tone: "turn" });
-    const written = { ...truths("me"), statements: ["a", "b", "c"] } as TwoTruthsRun;
-    expect(gameState(duo({ runs: [written] }), "two_truths", "Kavya")).toEqual({ label: "Kavya's turn", tone: "theirs" });
-  });
   it("says a game under way is your move, never just its length, when you can go on", () => {
-    // Started, and the other person hasn't thrown yet: still yours to throw.
-    const d = duo({ runs: [sps({})], games: { stone_paper_scissors: { played: 2, last: null } } });
-    expect(gameState(d, "stone_paper_scissors", "Kavya")).toEqual({ label: "Your move", tone: "turn" });
+    // Started, and the other person hasn't answered yet: still yours to answer.
+    const d = duo({ runs: [tot({})], games: { this_or_that: { played: 2, last: null } } });
+    expect(gameState(d, "this_or_that", "Kavya")).toEqual({ label: "Your move", tone: "turn" });
   });
   it("is your move in Name Place Animal Thing with a letter still to open, theirs once every sheet is in", () => {
     const npat = (over: Partial<NameGameRun>): NameGameRun => ({
@@ -277,7 +253,7 @@ describe("gameState", () => {
 describe("isGame", () => {
   it("is true for what the Games screen lists, and false for talk and hang-out", () => {
     expect(isGame("book_cricket")).toBe(true);
-    expect(isGame("campus_bingo")).toBe(true);
+    expect(isGame("tic_tac_toe")).toBe(true);
     expect(isGame("our_questions")).toBe(false);
     expect(isGame("song_swap")).toBe(false);
     expect(isGame("movie_pick")).toBe(false);
@@ -286,9 +262,9 @@ describe("isGame", () => {
 
 describe("openRun", () => {
   it("is the run still going, if there is one", () => {
-    expect(openRun(duo(), "stone_paper_scissors")).toBeUndefined();
-    const going = sps({ status: "waitingForPartner" });
-    expect(openRun(duo({ runs: [going] }), "stone_paper_scissors")).toBe(going);
-    expect(openRun(duo({ runs: [sps({ status: "completed" })] }), "stone_paper_scissors")).toBeUndefined();
+    expect(openRun(duo(), "this_or_that")).toBeUndefined();
+    const going = tot({ status: "waitingForPartner" });
+    expect(openRun(duo({ runs: [going] }), "this_or_that")).toBe(going);
+    expect(openRun(duo({ runs: [tot({ status: "completed" })] }), "this_or_that")).toBeUndefined();
   });
 });

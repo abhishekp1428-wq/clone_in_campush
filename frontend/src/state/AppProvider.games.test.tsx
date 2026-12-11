@@ -60,11 +60,11 @@ const ALICE = {
 const MEMBER = { lastSeenAt: null, momentsSeenAt: null, muted: false };
 const CONVERSATION = { lastSeq: 0, last: null, unread: 0, partnerReadUpTo: null };
 
-/** A Stone Paper Scissors run as the server sends it: three rounds in, or finished 3–1. */
-function sps(over: Record<string, unknown> = {}) {
+/** A Tic-tac-toe run as the server sends it: four moves in, or won with a line across the top. */
+function ttt(over: Record<string, unknown> = {}) {
   return {
     id: RUN,
-    kind: "stone_paper_scissors",
+    kind: "tic_tac_toe",
     status: "inProgress",
     startedBy: "me",
     startedAt: AT,
@@ -73,30 +73,34 @@ function sps(over: Record<string, unknown> = {}) {
     ended: false,
     version: 4,
     moment: null,
-    rounds: [
-      { mine: "paper", theirs: "stone", winner: "me" },
-      { mine: "stone", theirs: "paper", winner: "them" },
-      { mine: "paper", theirs: "stone", winner: "me" },
+    mark: "x",
+    board: ["me", "me", null, "them", "them", null, null, null, null],
+    moves: [
+      { by: "me", at: 0, madeAt: AT },
+      { by: "them", at: 3, madeAt: AT },
+      { by: "me", at: 1, madeAt: AT },
+      { by: "them", at: 4, madeAt: AT },
     ],
-    score: { mine: 2, theirs: 1 },
-    sealed: null,
-    partnerThrew: false,
+    turn: "me",
+    line: null,
     winner: null,
     ...over,
   };
 }
 const won = (over: Record<string, unknown> = {}) =>
-  sps({
+  ttt({
     status: "completed",
     completedAt: AT,
     version: 6,
-    rounds: [...sps().rounds, { mine: "scissors", theirs: "paper", winner: "me" }],
-    score: { mine: 3, theirs: 1 },
+    board: ["me", "me", "me", "them", "them", null, null, null, null],
+    moves: [...ttt().moves, { by: "me", at: 2, madeAt: AT }],
+    turn: null,
+    line: [0, 1, 2],
     winner: "me",
     ...over,
   });
 
-/** The Duo as the server has it; `played` Stone Paper Scissors games so far. */
+/** The Duo as the server has it; `played` Tic-tac-toe games so far. */
 function snapshot(played: number) {
   return {
     id: DUO,
@@ -111,9 +115,9 @@ function snapshot(played: number) {
       played === 0
         ? {}
         : {
-            stone_paper_scissors: {
+            tic_tac_toe: {
               played,
-              last: { winner: "me", summary: "3–1", score: { mine: 3, theirs: 1 }, at: AT },
+              last: { winner: "me", summary: null, score: null, at: AT },
             },
           },
   };
@@ -147,21 +151,21 @@ function stub() {
   });
 }
 
-/** The Games row for Stone Paper Scissors, and a throw sent the way the game sends it. */
+/** The Games row for Tic-tac-toe, and a move sent the way the game sends it. */
 function GamesScreen() {
   const { duos, answerActivity, refreshActivity, syncDuo } = useApp();
   const duo = duos.find((candidate) => candidate.id === DUO);
   if (!duo) return <p>No Duo yet</p>;
   return (
     <>
-      <GameRow kind="stone_paper_scissors" duo={duo} partnerName="Kabir" presence={UNKNOWN_PRESENCE} onOpen={() => undefined} />
+      <GameRow kind="tic_tac_toe" duo={duo} partnerName="Kabir" presence={UNKNOWN_PRESENCE} onOpen={() => undefined} />
       <button
         type="button"
         onClick={() => {
-          answerActivity(DUO, RUN, "r4", { type: "throw", throw: "scissors" }, "command-1").catch(() => undefined);
+          answerActivity(DUO, RUN, "m5", { type: "move", at: 2 }, "command-1").catch(() => undefined);
         }}
       >
-        Throw
+        Move
       </button>
       <button type="button" onClick={() => void refreshActivity(DUO, RUN).catch(() => undefined)}>
         Read the game again
@@ -192,9 +196,9 @@ async function openGames() {
       <GamesScreen />
     </AppProvider>,
   );
-  await screen.findByRole("button", { name: "Throw" });
+  await screen.findByRole("button", { name: "Move" });
   // The game in progress, as the live connection showed it.
-  act(() => live.send(event("activity:updated", sps())));
+  act(() => live.send(event("activity:updated", ttt())));
   return fetchMock;
 }
 
@@ -208,11 +212,11 @@ afterEach(() => vi.unstubAllGlobals());
 describe("the games summary after a game finishes", () => {
   it("reads it once from the server, and the Games row moves to Played once", async () => {
     const fetchMock = await openGames();
-    expect(screen.getByText(ACTIVITIES.stone_paper_scissors.tagline)).toBeInTheDocument();
+    expect(screen.getByText(ACTIVITIES.tic_tac_toe.tagline)).toBeInTheDocument();
     expect(snapshotReads(fetchMock)).toBe(0);
 
     played = 1;
-    fireEvent.click(screen.getByRole("button", { name: "Throw" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move" }));
     expect(await screen.findByText(/^Played once/)).toBeInTheDocument();
     expect(snapshotReads(fetchMock)).toBe(1);
 
@@ -243,7 +247,7 @@ describe("the games summary after a game finishes", () => {
     played = 1;
     act(() => live.send(event("activity:revealed", won())));
     expect(await screen.findByText(/^Played once/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Throw" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move" }));
     await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(true));
     await act(async () => {
       await Promise.resolve();
@@ -253,12 +257,12 @@ describe("the games summary after a game finishes", () => {
 
   it("doesn't read it for a game that was ended: an ended game isn't played", async () => {
     const fetchMock = await openGames();
-    act(() => live.send(event("activity:completed", sps({ status: "completed", ended: true, version: 5 }))));
+    act(() => live.send(event("activity:completed", ttt({ status: "completed", ended: true, version: 5 }))));
     await act(async () => {
       await Promise.resolve();
     });
     expect(snapshotReads(fetchMock)).toBe(0);
-    expect(screen.getByText(ACTIVITIES.stone_paper_scissors.tagline)).toBeInTheDocument();
+    expect(screen.getByText(ACTIVITIES.tic_tac_toe.tagline)).toBeInTheDocument();
   });
 
   it("ignores a live run of a kind this build doesn't know", async () => {
@@ -267,7 +271,7 @@ describe("the games summary after a game finishes", () => {
     expect(() =>
       act(() => live.send(event("activity:completed", { ...won(), id: "run-new", kind: "not_a_real_game" }))),
     ).not.toThrow();
-    expect(screen.getByText(ACTIVITIES.stone_paper_scissors.tagline)).toBeInTheDocument();
+    expect(screen.getByText(ACTIVITIES.tic_tac_toe.tagline)).toBeInTheDocument();
     expect(snapshotReads(fetchMock)).toBe(0);
     warn.mockRestore();
   });
@@ -342,7 +346,11 @@ describe("words that start with the other person's name", () => {
     played = 1;
     // A live finish before this session knows who the other person is.
     profileCache.clear();
-    const lost = won({ score: { mine: 1, theirs: 3 }, winner: "them", moment: { id: "m-sps", kind: "stone_paper_scissors", createdAt: AT } });
+    const lost = won({
+      board: ["them", "them", "them", "me", "me", null, null, null, null],
+      winner: "them",
+      moment: { id: "m-ttt", kind: "tic_tac_toe", createdAt: AT },
+    });
     act(() => live.send(event("activity:completed", lost)));
     await screen.findByText(/^Played once/);
     expect(within(screen.getByRole("list", { name: "Moments" })).queryAllByRole("listitem")).toHaveLength(0);
@@ -350,7 +358,7 @@ describe("words that start with the other person's name", () => {
 
     // The Duo's snapshot brings their profile: the moment is worded with their name.
     fireEvent.click(screen.getByRole("button", { name: "Open the Duo" }));
-    expect(await screen.findByText("Kabir took it, 3–1")).toBeInTheDocument();
+    expect(await screen.findByText("Kabir took it, three in a line")).toBeInTheDocument();
     expect(screen.queryByText(/^them /)).not.toBeInTheDocument();
   });
 });

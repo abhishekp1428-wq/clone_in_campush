@@ -57,13 +57,8 @@ async def saved_plan(db: AsyncSession, match_id: uuid.UUID) -> uuid.UUID | None:
     return result
 
 
-def _line(kind: ActivityKind, mine: int, theirs: int) -> str:
+def _line(mine: int, theirs: int) -> str:
     """The score as a short neutral line, the viewer's first."""
-    if kind is ActivityKind.STONE_PAPER_SCISSORS:
-        return f"{mine}\u2013{theirs}"
-    if kind is ActivityKind.EGG_RACE:
-        # Times in milliseconds, said in seconds: "38.0 s to 41.3 s".
-        return f"{mine / 1000:.1f} s to {theirs / 1000:.1f} s"
     return f"{mine} to {theirs}"
 
 
@@ -89,7 +84,7 @@ def _last_result(
     theirs = next((n for who, n in score.items() if who != str(viewer)), 0)
     return LastResult(
         winner=result,
-        summary=_line(kind, mine, theirs),
+        summary=_line(mine, theirs),
         score=LastScore(mine=mine, theirs=theirs),
         at=at,
     )

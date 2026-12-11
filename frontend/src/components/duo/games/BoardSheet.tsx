@@ -11,7 +11,6 @@ const TABS: readonly { kind: BoardKind; label: string; afterDark?: boolean }[] =
   { kind: "quiz_battle", label: "Quiz" },
   { kind: "word_battle", label: "Words" },
   { kind: "swim_team", label: "Swim", afterDark: true },
-  { kind: "egg_race", label: "Egg Race", afterDark: true },
 ];
 
 const ABOUT: Readonly<Record<BoardKind, string>> = {
@@ -19,12 +18,10 @@ const ABOUT: Readonly<Record<BoardKind, string>> = {
   quiz_battle: "Your best Quiz Battle this week: both your scores together.",
   word_battle: "Your best Word Battle this week: both your scores together.",
   swim_team: "Your longest swim together this week.",
-  egg_race: "Your fastest Egg Race this week: both your times added.",
 };
 
 function scoreText(board: Board, score: number): string {
   if (board.unit === "millimetres") return `${Math.floor(score / 1000)} m`;
-  if (board.unit === "milliseconds") return `${(score / 1000).toFixed(1)} s`;
   return `${score}`;
 }
 

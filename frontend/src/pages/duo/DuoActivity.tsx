@@ -35,7 +35,6 @@ const LOADERS: Readonly<Partial<Record<ActivityKind, () => Promise<{ default: Sc
   this_or_that: () => import("@/components/duo/activities/ChoiceGame").then((m) => ({ default: m.ThisOrThat })),
   would_you_rather: () =>
     import("@/components/duo/activities/ChoiceGame").then((m) => ({ default: m.WouldYouRather })),
-  two_truths: () => import("@/components/duo/activities/TwoTruths").then((m) => ({ default: m.TwoTruths })),
   guess_me: () => import("@/components/duo/activities/GuessMe").then((m) => ({ default: m.GuessMe })),
   our_questions: () =>
     import("@/components/duo/activities/WrittenAnswer").then((m) => ({ default: m.OurQuestions })),
@@ -43,19 +42,15 @@ const LOADERS: Readonly<Partial<Record<ActivityKind, () => Promise<{ default: Sc
     import("@/components/duo/activities/WrittenAnswer").then((m) => ({ default: m.CampusMemory })),
   first_hangout: () =>
     import("@/components/duo/activities/FirstHangout").then((m) => ({ default: m.FirstHangout })),
-  campus_bingo: () => import("@/components/duo/activities/CampusBingo").then((m) => ({ default: m.CampusBingo })),
   song_swap: () => import("@/components/duo/activities/SongSwap").then((m) => ({ default: m.SongSwap })),
   movie_pick: () => import("@/components/duo/rooms/movie/MovieRoom").then((m) => ({ default: m.MovieRoom })),
   who_more_likely: () => import("@/components/duo/activities/LikelyGame").then((m) => ({ default: m.LikelyGame })),
   never_have_i_ever: () => import("@/components/duo/activities/NeverGame").then((m) => ({ default: m.NeverGame })),
-  stone_paper_scissors: () =>
-    import("@/components/duo/activities/StonePaperScissors").then((m) => ({ default: m.StonePaperScissors })),
   name_place_animal_thing: () =>
     import("@/components/duo/activities/NameGame").then((m) => ({ default: m.NameGame })),
   book_cricket: () => import("@/components/duo/activities/BookCricket").then((m) => ({ default: m.BookCricket })),
   tic_tac_toe: () => import("@/components/duo/activities/TicTacToe").then((m) => ({ default: m.TicTacToe })),
   dots_and_boxes: () => import("@/components/duo/activities/DotsAndBoxes").then((m) => ({ default: m.DotsAndBoxes })),
-  drop_four: () => import("@/components/duo/activities/DropFour").then((m) => ({ default: m.DropFour })),
   petals: () => import("@/components/duo/activities/Petals").then((m) => ({ default: m.Petals })),
   rough_sketch: () => import("@/components/duo/activities/RoughSketch").then((m) => ({ default: m.RoughSketch })),
   who_more_likely_after_dark: () =>
@@ -63,7 +58,6 @@ const LOADERS: Readonly<Partial<Record<ActivityKind, () => Promise<{ default: Sc
   never_have_i_ever_after_dark: () =>
     import("@/components/duo/activities/NeverGame").then((m) => ({ default: m.NeverAfterDarkGame })),
   truth_or_dare: () => import("@/components/duo/activities/TruthOrDare").then((m) => ({ default: m.TruthOrDare })),
-  egg_race: () => import("@/components/duo/activities/EggRace").then((m) => ({ default: m.EggRace })),
   swim_team: () => import("@/components/duo/activities/SwimTeam").then((m) => ({ default: m.SwimTeam })),
   chess: () => import("@/components/duo/activities/Chess").then((m) => ({ default: m.Chess })),
   ludo: () => import("@/components/duo/activities/Ludo").then((m) => ({ default: m.Ludo })),

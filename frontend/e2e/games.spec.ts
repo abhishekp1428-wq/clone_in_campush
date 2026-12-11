@@ -1,7 +1,7 @@
 // Wave 1 of the Duo's games ("The Last Page"): two students, two browsers, one
-// Duo. They play Stone Paper Scissors and Book Cricket to the end from the
-// Games screen; both see who took it and the gold stub it leaves, and each
-// game's row then says it was played once. A round of Name Place Animal Thing
+// Duo. They play Tic-tac-toe and Book Cricket to the end from the Games screen;
+// both see who took it and the gold stub it leaves, and the game's row then
+// says it was played once. A round of Name Place Animal Thing
 // reveals both sheets to both, scored by the server.
 import type { Page } from "@playwright/test";
 import { createProfile } from "./support/auth";
@@ -120,75 +120,18 @@ async function canBat(page: Page): Promise<boolean> {
   }
 }
 
-test("two students play Stone Paper Scissors and Book Cricket to the end, and each counts once", async ({
+test("two students play Book Cricket to the end, and it counts once", async ({
   page,
   browser,
 }) => {
   test.setTimeout(300_000);
   const { bob, duoId } = await matchedPair(page, browser);
 
-  // --- Before: neither game has been played, so each row reads its tagline.
+  // --- Before: it hasn't been played, so its row reads its tagline.
   await openGames(page, duoId);
   await openGames(bob, duoId);
-  for (const title of ["Stone Paper Scissors", "Book Cricket"]) {
-    await expect(row(page, title)).not.toHaveAccessibleDescription(/Played/);
-    await expect(row(bob, title)).not.toHaveAccessibleDescription(/Played/);
-  }
-
-  // --- Stone Paper Scissors: Alice throws Stone, Bob Scissors, three times.
-  const aliceThrows = page.getByRole("radiogroup", { name: "Your throw" });
-  const bobThrows = bob.getByRole("radiogroup", { name: "Your throw" });
-  await openFromRow(page, "Stone Paper Scissors", aliceThrows);
-  await openFromRow(bob, "Stone Paper Scissors", bobThrows);
-
-  for (let round = 1; round <= 3; round++) {
-    await expect(page.getByText(`Round ${round}`, { exact: true })).toBeVisible();
-    await expect(bob.getByText(`Round ${round}`, { exact: true })).toBeVisible();
-    await page.getByRole("radio", { name: "Stone", exact: true }).click();
-    await page.getByRole("button", { name: "Lock in", exact: true }).click();
-    // Bob learns only that she threw, never what.
-    await expect(bob.getByText(`${ALICE} has thrown.`, { exact: true })).toBeVisible();
-    await bob.getByRole("radio", { name: "Scissors", exact: true }).click();
-    await bob.getByRole("button", { name: "Lock in", exact: true }).click();
-
-    if (round < 3) {
-      // 3 · 2 · 1, then the pair, the same verdict for both.
-      await expect(page.getByRole("heading", { name: "Yours.", level: 1 })).toBeVisible();
-      await expect(bob.getByRole("heading", { name: `${ALICE}'s.`, level: 1 })).toBeVisible();
-      await expect(shown(page, "Stone breaks scissors.")).toHaveText("Stone breaks scissors. Round to you.");
-      await expect(shown(bob, "Stone breaks scissors.")).toHaveText(`Stone breaks scissors. Round to ${ALICE}.`);
-      await page.getByRole("button", { name: "Next round", exact: true }).click();
-      await bob.getByRole("button", { name: "Next round", exact: true }).click();
-    }
-  }
-
-  // The finish, for both: who took it, and the gold stub with the server's score.
-  await expect(page.getByRole("heading", { name: "You take it.", level: 1 })).toBeVisible();
-  await expect(bob.getByRole("heading", { name: `${ALICE} takes it.`, level: 1 })).toBeVisible();
-  await expect(page.getByText("You won", { exact: true })).toBeVisible();
-  await expect(bob.getByText(`${ALICE} won`, { exact: true })).toBeVisible();
-  // Winner's number first; the score and the day each stay in one piece (no-break spaces).
-  // The day is in the browser's locale: "21 Nov" or "Nov 21".
-  await expect(page.getByText(/^Stone Paper Scissors · 3–0\s·\s(?:\d{1,2}\s\w{3}|\w{3}\s\d{1,2})$/)).toBeVisible();
-  await expect(bob.getByText(/^Stone Paper Scissors · 3–0\s·\s(?:\d{1,2}\s\w{3}|\w{3}\s\d{1,2})$/)).toBeVisible();
-  await expect(finishActions(page)).toBeVisible();
-  await expect(finishActions(bob)).toBeVisible();
-
-  // Back to games goes back the way they came: the Games screen.
-  await page.getByRole("button", { name: "Back to games", exact: true }).click();
-  await bob.getByRole("button", { name: "Back to games", exact: true }).click();
-  await expect(row(page, "Stone Paper Scissors")).toBeVisible();
-  await expect(row(bob, "Stone Paper Scissors")).toBeVisible();
-
-  // The server counts it once, for both, with how it went.
-  await openGames(page, duoId);
-  await openGames(bob, duoId);
-  await expect(row(page, "Stone Paper Scissors")).toHaveAccessibleDescription(
-    /^Played once · Last time: you won, 3–0/,
-  );
-  await expect(row(bob, "Stone Paper Scissors")).toHaveAccessibleDescription(
-    new RegExp(`^Played once · Last time: ${ALICE} won, 3–0`),
-  );
+  await expect(row(page, "Book Cricket")).not.toHaveAccessibleDescription(/Played/);
+  await expect(row(bob, "Book Cricket")).not.toHaveAccessibleDescription(/Played/);
 
   // --- Book Cricket: Alice started it, so she bats first and Bob chases.
   const aliceBat = page.getByRole("button", { name: "Open the book", exact: true });
@@ -244,13 +187,11 @@ test("two students play Stone Paper Scissors and Book Cricket to the end, and ea
   await bob.getByRole("button", { name: "Back to games", exact: true }).click();
   await expect(row(page, "Book Cricket")).toBeVisible();
 
-  // Played once, for both; Stone Paper Scissors is still once.
+  // The server counts it once, for both.
   await openGames(page, duoId);
   await openGames(bob, duoId);
-  for (const title of ["Stone Paper Scissors", "Book Cricket"]) {
-    await expect(row(page, title)).toHaveAccessibleDescription(/^Played once\b/);
-    await expect(row(bob, title)).toHaveAccessibleDescription(/^Played once\b/);
-  }
+  await expect(row(page, "Book Cricket")).toHaveAccessibleDescription(/^Played once\b/);
+  await expect(row(bob, "Book Cricket")).toHaveAccessibleDescription(/^Played once\b/);
 
   await bob.context().close();
 });

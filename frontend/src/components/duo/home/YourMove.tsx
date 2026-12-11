@@ -14,7 +14,6 @@ const LINE_ACTION = "min-h-11 min-w-11 shrink-0 justify-center";
 const OWED_ACTION: Readonly<Partial<Record<ActivityKind, string>>> = {
   campus_memory: "Write",
   first_hangout: "Pick",
-  campus_bingo: "Mark",
   song_swap: "Pick",
 };
 

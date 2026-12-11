@@ -234,71 +234,6 @@ async def test_written_answers_are_checked_and_encrypted(auth: AuthHarness) -> N
     assert b"terrace" not in stored
 
 
-# --- two truths --------------------------------------------------------------------------------
-
-STATEMENTS = ["I've met a movie star.", "I can juggle.", "I've never seen snow."]
-
-
-async def test_the_real_partner_writes_the_two_truths(auth: AuthHarness) -> None:
-    pair = await matched_pair(auth)
-    async with client_of(auth, pair.a) as alice, client_of(auth, pair.b) as bob:
-        run = await start(alice, pair.duo_id, "two_truths")
-        assert run["author"] == "me"
-        assert run["statements"] is None
-        waiting = await run_of(bob, pair.duo_id, run["id"])
-        assert (waiting["author"], waiting["status"]) == ("them", "waitingForPartner")
-        too_early = await send_answer(bob, pair.duo_id, run["id"], "guess", guess(0))
-        assert too_early.status_code == 425
-        not_hers = await send_answer(alice, pair.duo_id, run["id"], "guess", guess(0))
-        assert (not_hers.status_code, not_hers.json()["code"]) == (409, "not_your_part")
-        written = await answered(
-            alice,
-            pair.duo_id,
-            run["id"],
-            "statements",
-            {"type": "statements", "statements": STATEMENTS, "lieIndex": 2},
-        )
-        assert (written["lieIndex"], written["status"]) == (2, "waitingForPartner")
-        to_guess = await run_of(bob, pair.duo_id, run["id"])
-        assert to_guess["statements"] == STATEMENTS
-        assert to_guess["lieIndex"] is None
-        assert to_guess["status"] == "inProgress"
-        not_his = await send_answer(
-            bob,
-            pair.duo_id,
-            run["id"],
-            "statements",
-            {"type": "statements", "statements": STATEMENTS, "lieIndex": 0},
-        )
-        assert not_his.json()["code"] == "not_your_part"
-        guessed = await answered(bob, pair.duo_id, run["id"], "guess", guess(1))
-        assert guessed == {**guessed, "status": "completed", "guess": 1, "lieIndex": 2}
-        assert guessed["moment"]["kind"] == "two_truths"
-        told = await run_of(alice, pair.duo_id, run["id"])
-        assert (told["guess"], told["status"]) == (1, "completed")
-
-
-async def test_two_truths_statements_are_checked(auth: AuthHarness) -> None:
-    pair = await matched_pair(auth)
-    async with client_of(auth, pair.a) as alice:
-        run = await start(alice, pair.duo_id, "two_truths")
-        for statements, lie, field in (
-            (STATEMENTS[:2], 0, "statements"),
-            ([STATEMENTS[0], STATEMENTS[0].upper(), STATEMENTS[2]], 0, "statements"),
-            ([*STATEMENTS[:2], "no"], 0, "statements"),
-            (STATEMENTS, 3, "lieIndex"),
-        ):
-            response = await send_answer(
-                alice,
-                pair.duo_id,
-                run["id"],
-                "statements",
-                {"type": "statements", "statements": statements, "lieIndex": lie},
-            )
-            assert response.status_code == 422, statements
-            assert field in response.json()["fields"]
-
-
 # --- guess me ----------------------------------------------------------------------------------
 
 
@@ -371,30 +306,9 @@ async def test_a_first_hangout_is_checked_revealed_and_saved(auth: AuthHarness) 
         assert duo["savedPlanRunId"] == run["id"]
 
 
-async def test_bingo_and_song_swap_use_catalogue_ids(auth: AuthHarness) -> None:
+async def test_song_swap_uses_catalogue_ids(auth: AuthHarness) -> None:
     pair = await matched_pair(auth)
     async with client_of(auth, pair.a) as alice, client_of(auth, pair.b) as bob:
-        bingo = await start(alice, pair.duo_id, "campus_bingo")
-        for marks in ([], ["bingo-moon"], ["bingo-chai", "bingo-chai"]):
-            response = await send_answer(
-                alice, pair.duo_id, bingo["id"], "marks", {"type": "bingo", "marks": marks}
-            )
-            assert response.status_code == 422, marks
-        await answered(
-            alice, pair.duo_id, bingo["id"], "marks", {"type": "bingo", "marks": ["bingo-chai"]}
-        )
-        await answered(
-            bob,
-            pair.duo_id,
-            bingo["id"],
-            "marks",
-            {"type": "bingo", "marks": ["bingo-chai", "bingo-fest"]},
-        )
-        assert (await reveal(alice, pair.duo_id, bingo["id"])).json()["theirs"] == [
-            "bingo-chai",
-            "bingo-fest",
-        ]
-
         swap = await start(bob, pair.duo_id, "song_swap")
         unknown = await send_answer(
             bob, pair.duo_id, swap["id"], "pick", {"type": "track", "trackId": "trk-nope"}

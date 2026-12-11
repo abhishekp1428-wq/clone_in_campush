@@ -50,7 +50,7 @@ describe("tonightsGame", () => {
     expect(pick.reason).toBe("You're both funny.");
   });
   it("still starts with This or That after a game that was only ended: it wasn't played", () => {
-    const ended = { kind: "stone_paper_scissors", status: "completed", ended: true } as unknown as DuoActivityRun;
+    const ended = { kind: "dots_and_boxes", status: "completed", ended: true } as unknown as DuoActivityRun;
     const pick = tonightsGame(me, them, duo({ runs: [ended] }), presence("online"), 0, "Kavya");
     expect(pick).toEqual({ kind: "this_or_that", reason: "You're both funny." });
   });
@@ -72,7 +72,7 @@ describe("tonightsGame", () => {
     const d = duo({
       games: played(
         "this_or_that", "would_you_rather", "who_more_likely", "never_have_i_ever",
-        "stone_paper_scissors", "name_place_animal_thing",
+        "name_place_animal_thing",
       ),
     });
     expect(tonightsGame(me, them, d, presence("in_activity"), 0, "Kavya").kind).toBe("book_cricket");
@@ -93,9 +93,9 @@ describe("tonightsGame", () => {
   });
   it("still offers something once everything is played", () => {
     const all = played(
-      "this_or_that", "would_you_rather", "who_more_likely", "never_have_i_ever", "guess_me", "two_truths",
-      "campus_bingo", "stone_paper_scissors", "name_place_animal_thing", "book_cricket",
-      "tic_tac_toe", "dots_and_boxes", "drop_four", "petals", "rough_sketch",
+      "this_or_that", "would_you_rather", "who_more_likely", "never_have_i_ever", "guess_me",
+      "name_place_animal_thing", "book_cricket",
+      "tic_tac_toe", "dots_and_boxes", "petals", "rough_sketch",
       "quiz_battle", "word_battle", "chess", "ludo",
     );
     const pick = tonightsGame(me, them, duo({ games: all }), presence("offline"), 0, "Kavya");

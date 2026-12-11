@@ -178,7 +178,7 @@ describe("a game's cover", () => {
   });
 
   it("says when Kavya is in another game, and still lets you start or invite", () => {
-    cover("book_cricket", presenceOf("in_activity", "stone_paper_scissors"));
+    cover("book_cricket", presenceOf("in_activity", "tic_tac_toe"));
     expect(screen.getByText("Kavya is in another game.")).toBeInTheDocument();
     expect(screen.getByText("Try again in a bit.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start" })).toBeInTheDocument();
@@ -227,7 +227,7 @@ describe("a game's cover", () => {
     });
 
     it("isn't one to another game", () => {
-      cover("book_cricket", presenceOf("offline"), fresh({ invitations: [mine({ activity: "stone_paper_scissors" })] }));
+      cover("book_cricket", presenceOf("offline"), fresh({ invitations: [mine({ activity: "tic_tac_toe" })] }));
       expect(screen.getByRole("button", { name: "Invite Kavya" })).toBeEnabled();
     });
   });

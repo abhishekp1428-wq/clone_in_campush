@@ -14,25 +14,20 @@ import type { ActivityService } from "./ActivityService";
 type Schemas = components["schemas"];
 export type RunDto =
   | Schemas["ChoiceRunOut"]
-  | Schemas["TwoTruthsRunOut"]
   | Schemas["GuessMeRunOut"]
   | Schemas["WrittenRunOut"]
   | Schemas["HangoutRunOut"]
-  | Schemas["BingoRunOut"]
   | Schemas["SongSwapRunOut"]
   | Schemas["MoviePickRunOut"]
   | Schemas["LikelyRunOut"]
   | Schemas["NeverRunOut"]
-  | Schemas["SpsRunOut"]
   | Schemas["NameRunOut"]
   | Schemas["CricketRunOut"]
   | Schemas["TttRunOut"]
   | Schemas["DotsRunOut"]
-  | Schemas["DropFourRunOut"]
   | Schemas["PetalsRunOut"]
   | Schemas["SketchRunOut"]
   | Schemas["TruthOrDareRunOut"]
-  | Schemas["RaceRunOut"]
   | Schemas["SwimRunOut"]
   | Schemas["ChessRunOut"]
   | Schemas["LudoRunOut"]
@@ -94,15 +89,6 @@ export function runOf(dto: RunDto): DuoActivityRun | null {
         ? { ...base, kind: "this_or_that", ...fields }
         : { ...base, kind: "would_you_rather", ...fields };
     }
-    case "two_truths":
-      return {
-        ...base,
-        kind: "two_truths",
-        author: dto.author,
-        statements: dto.statements ?? null,
-        lieIndex: dto.lieIndex ?? null,
-        guess: dto.guess ?? null,
-      };
     case "guess_me":
       return {
         ...base,
@@ -139,14 +125,6 @@ export function runOf(dto: RunDto): DuoActivityRun | null {
           : null,
         partnerAnswered: dto.partnerAnswered,
         saved: dto.saved,
-      };
-    case "campus_bingo":
-      return {
-        ...base,
-        kind: "campus_bingo",
-        mine: dto.mine ?? null,
-        theirs: dto.theirs ?? null,
-        partnerAnswered: dto.partnerAnswered,
       };
     case "song_swap":
       return {
@@ -190,16 +168,6 @@ export function runOf(dto: RunDto): DuoActivityRun | null {
         rounds: dto.rounds.map((r) => ({ questionId: r.questionId, mine: r.mine, theirs: r.theirs })),
         sealed: dto.sealed.map((s) => ({ questionId: s.questionId, mine: s.mine })),
         partnerAnswered: dto.partnerAnswered,
-      };
-    case "stone_paper_scissors":
-      return {
-        ...base,
-        kind: "stone_paper_scissors",
-        rounds: dto.rounds.map((r) => ({ mine: r.mine, theirs: r.theirs, winner: r.winner })),
-        score: { mine: dto.score.mine, theirs: dto.score.theirs },
-        sealed: dto.sealed,
-        partnerThrew: dto.partnerThrew,
-        winner: dto.winner,
       };
     case "name_place_animal_thing": {
       const field = (f: Schemas["NameFieldOut"]) => ({
@@ -347,16 +315,6 @@ export function runOf(dto: RunDto): DuoActivityRun | null {
         score: { mine: dto.score.mine, theirs: dto.score.theirs },
         winner: dto.winner,
       };
-    case "drop_four":
-      return {
-        ...base,
-        kind: "drop_four",
-        columns: dto.columns,
-        moves: dto.moves.map((move) => ({ by: move.by, at: move.at, madeAt: Date.parse(move.madeAt) })),
-        turn: dto.turn,
-        line: dto.line,
-        winner: dto.winner,
-      };
     case "petals":
       return {
         ...base,
@@ -402,20 +360,6 @@ export function runOf(dto: RunDto): DuoActivityRun | null {
         })),
         turn: dto.turn ?? null,
         turnNumber: dto.turnNumber,
-      };
-    case "egg_race":
-      return {
-        ...base,
-        kind: "egg_race",
-        cols: dto.cols,
-        rows: dto.rows,
-        walls: dto.walls,
-        start: [dto.start[0] ?? 0, dto.start[1] ?? 0],
-        egg: [dto.egg[0] ?? 0, dto.egg[1] ?? 0],
-        mine: dto.mine ? { moves: dto.mine.moves, timeMs: dto.mine.timeMs } : null,
-        theirs: dto.theirs ? { moves: dto.theirs.moves, timeMs: dto.theirs.timeMs } : null,
-        partnerFinished: dto.partnerFinished,
-        winner: dto.winner ?? null,
       };
     case "swim_team":
       return {
