@@ -38,7 +38,6 @@ AFTER_DARK_KINDS: Final = frozenset(
         ActivityKind.WHO_MORE_LIKELY_AFTER_DARK,
         ActivityKind.NEVER_HAVE_I_EVER_AFTER_DARK,
         ActivityKind.TRUTH_OR_DARE,
-        ActivityKind.EGG_RACE,
         ActivityKind.SWIM_TEAM,
     }
 )

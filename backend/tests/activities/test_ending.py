@@ -29,7 +29,6 @@ SINGLE_ANSWER: dict[str, tuple[str, dict[str, Any]]] = {
     "our_questions": ("answer", text("Sunsets from the hostel roof.")),
     "campus_memory": ("answer", text("The first night of the fest.")),
     "first_hangout": ("picks", PICKS),
-    "campus_bingo": ("marks", {"type": "bingo", "marks": ["bingo-chai"]}),
     "song_swap": ("pick", {"type": "track", "trackId": "trk-chai-2am"}),
 }
 
@@ -179,20 +178,16 @@ async def test_an_ended_hangout_cannot_be_our_plan(auth: AuthHarness) -> None:
 async def test_a_run_says_whether_it_was_ended(auth: AuthHarness) -> None:
     pair = await matched_pair(auth)
     async with client_of(auth, pair.a) as alice, client_of(auth, pair.b) as bob:
-        played = await start(alice, pair.duo_id, "stone_paper_scissors")
+        played = await start(alice, pair.duo_id, "would_you_rather")
         assert played["ended"] is False
-        for n in (1, 2, 3):
-            await answered(alice, pair.duo_id, played["id"], f"r{n}", _throw("stone"))
-            await answered(bob, pair.duo_id, played["id"], f"r{n}", _throw("scissors"))
+        for question in played["questionIds"]:
+            await answered(alice, pair.duo_id, played["id"], question, choice(0))
+            await answered(bob, pair.duo_id, played["id"], question, choice(1))
         finished = await run_of(alice, pair.duo_id, played["id"])
         stopped = await start(alice, pair.duo_id, "book_cricket")
         ended = (await bob.post(runs_url(pair.duo_id, stopped["id"], "end"))).json()
     assert (finished["status"], finished["ended"]) == ("completed", False)
     assert (ended["status"], ended["ended"]) == ("completed", True)
-
-
-def _throw(value: str) -> dict[str, Any]:
-    return {"type": "throw", "throw": value}
 
 
 # --- M1: an ended run wasn't played ----------------------------------------------------------
@@ -227,7 +222,7 @@ async def test_an_ended_game_is_not_an_earlier_play_of_its_kind(auth: AuthHarnes
 # --- M3: the sweep goes a batch at a time ----------------------------------------------------
 
 QUIET = (
-    ActivityKind.STONE_PAPER_SCISSORS,
+    ActivityKind.THIS_OR_THAT,
     ActivityKind.BOOK_CRICKET,
     ActivityKind.NEVER_HAVE_I_EVER,
     ActivityKind.WHO_MORE_LIKELY,

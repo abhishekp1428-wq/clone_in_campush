@@ -29,7 +29,7 @@ from tests.rooms.conftest import invite, rooms_of
 
 LIKELY = "who_more_likely_after_dark"
 NEVER = "never_have_i_ever_after_dark"
-AFTER_DARK = {LIKELY, NEVER, "truth_or_dare", "egg_race", "swim_team"}
+AFTER_DARK = {LIKELY, NEVER, "truth_or_dare", "swim_team"}
 POINT = {"type": "point", "at": "me"}
 HAVE = {"type": "have", "have": True}
 
@@ -54,7 +54,7 @@ async def _set_up(auth: AuthHarness) -> Shelf:
         open_run = await start(alice, pair.duo_id, NEVER)
         await answered(alice, pair.duo_id, open_run["id"], open_run["questionIds"][0], HAVE)
         public = await start(alice, pair.duo_id, "this_or_that")
-        sent = await invite(alice, pair.duo_id, "games", "egg_race")
+        sent = await invite(alice, pair.duo_id, "games", "swim_team")
         assert sent.status_code == 201, sent.text
     await switch(auth, pair, b=False)
     return Shelf(pair, open_run, done, public, sent.json()["id"])

@@ -14,7 +14,7 @@ import type {
   SongSwapRun,
   RoughSketchRun,
   SketchStroke,
-  StonePaperScissorsRun,
+  TicTacToeRun,
   ThisOrThatRun,
 } from "@/types";
 import { parseAppState, saveAppState } from "../persistence";
@@ -205,39 +205,41 @@ describe("server runs in a Duo", () => {
     expect(next.movie.movieId).toBeNull();
   });
 
-  it("words a finished Stone Paper Scissors match by who took it, and suggests no opener", () => {
-    const playing: StonePaperScissorsRun = {
+  it("words a finished Tic-tac-toe by who took it, and suggests no opener", () => {
+    const playing: TicTacToeRun = {
       ...base,
-      id: "run-sps",
-      kind: "stone_paper_scissors",
+      id: "run-ttt",
+      kind: "tic_tac_toe",
       status: "inProgress",
       version: 4,
-      rounds: [
-        { mine: "stone", theirs: "paper", winner: "them" },
-        { mine: "paper", theirs: "stone", winner: "me" },
-        { mine: "scissors", theirs: "stone", winner: "them" },
-        { mine: "scissors", theirs: "paper", winner: "me" },
-      ],
-      score: { mine: 2, theirs: 2 },
-      sealed: "stone",
-      partnerThrew: false,
+      mark: "x",
+      board: ["them", "them", null, "me", "me", null, null, null, null],
+      moves: [],
+      turn: "them",
+      line: null,
       winner: null,
     };
-    const over: StonePaperScissorsRun = {
+    const over: TicTacToeRun = {
       ...playing,
       status: "completed",
       version: 5,
       completedAt: T0 + 1000,
       updatedAt: T0 + 1000,
-      moment: { id: "m-sps", createdAt: T0 + 1000 },
-      rounds: [...playing.rounds, { mine: "stone", theirs: "paper", winner: "them" }],
-      score: { mine: 2, theirs: 3 },
-      sealed: null,
+      moment: { id: "m-ttt", createdAt: T0 + 1000 },
+      board: ["them", "them", "them", "me", "me", null, null, null, null],
+      turn: null,
+      line: [0, 1, 2],
       winner: "them",
     };
     const next = withServerRun(withServerRun(duo(), playing, "Aarushi"), over, "Aarushi");
     expect(next.moments).toEqual([
-      expect.objectContaining({ id: "m-sps", type: "stone_paper_scissors", room: "games", title: "Aarushi took it, 3\u20132", detail: "5 rounds" }),
+      expect.objectContaining({
+        id: "m-ttt",
+        type: "tic_tac_toe",
+        room: "games",
+        title: "Aarushi took it, three in a line",
+        detail: "You played X",
+      }),
     ]);
     expect(next.starter).toBeNull();
   });
@@ -501,27 +503,28 @@ describe("isEndedRun", () => {
     moment: null,
     ended: false,
   };
-  const sps = (over: Partial<StonePaperScissorsRun>): StonePaperScissorsRun => ({
+  const ttt = (over: Partial<TicTacToeRun>): TicTacToeRun => ({
     ...base,
-    kind: "stone_paper_scissors",
+    kind: "tic_tac_toe",
     status: "completed",
-    rounds: [],
-    score: { mine: 1, theirs: 0 },
-    sealed: null,
-    partnerThrew: false,
+    mark: "x",
+    board: [null, null, null, null, null, null, null, null, null],
+    moves: [],
+    turn: null,
+    line: null,
     winner: null,
     ...over,
   });
 
   it("follows the server's ended on a completed run", () => {
-    expect(isEndedRun(sps({ ended: true }))).toBe(true);
-    expect(isEndedRun(sps({ ended: false, winner: "me" }))).toBe(false);
+    expect(isEndedRun(ttt({ ended: true }))).toBe(true);
+    expect(isEndedRun(ttt({ ended: false, winner: "me" }))).toBe(false);
   });
 
   it("never reads a draw, or a game still going, as ended", () => {
-    expect(isEndedRun(sps({ ended: false, winner: "draw" }))).toBe(false);
-    expect(isEndedRun(sps({ ended: false, winner: null }))).toBe(false);
-    expect(isEndedRun(sps({ status: "inProgress", ended: false }))).toBe(false);
+    expect(isEndedRun(ttt({ ended: false, winner: "draw" }))).toBe(false);
+    expect(isEndedRun(ttt({ ended: false, winner: null }))).toBe(false);
+    expect(isEndedRun(ttt({ status: "inProgress", ended: false }))).toBe(false);
   });
 
   it("reads an ended run of a kind without winners as ended", () => {

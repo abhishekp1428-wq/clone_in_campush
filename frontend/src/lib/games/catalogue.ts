@@ -57,15 +57,12 @@ export interface GameState {
 
 /**
  * A run under way that the other person hasn't moved in, whose next move is
- * still theirs: they're batting, they're guessing your two truths, or every
- * sheet of yours is handed in.
+ * still theirs: they're batting, or every sheet of yours is handed in.
  */
 function theirsNext(run: DuoActivityRun): boolean {
   switch (run.kind) {
     case "book_cricket":
       return run.batting === "them";
-    case "two_truths":
-      return run.author === "me" && run.statements !== null;
     case "name_place_animal_thing":
       return run.openRound === null && run.rounds.length + run.sealed.length >= NAME_GAME_ROUNDS;
     default:

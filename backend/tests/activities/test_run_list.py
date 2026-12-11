@@ -26,7 +26,6 @@ SECRET = "Moonlit-ferris-4b7e roof"
 WAVE_1 = (
     "who_more_likely",
     "never_have_i_ever",
-    "stone_paper_scissors",
     "name_place_animal_thing",
     "book_cricket",
 )

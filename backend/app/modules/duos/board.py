@@ -7,9 +7,8 @@ Two kinds of board, both from Monday 00:00 India time to the next:
   over and over to farm points stops counting, and two more for each day it played
   that follows a day it played.
 - **one per scoring game**: the Duo's best single game of the week, both scores
-  together (Quiz Battle, Word Battle), the distance swum (Swim Team), or both times
-  added, the lowest best (Egg Race). The best one, not a running total, so playing
-  well wins, not playing endlessly.
+  together (Quiz Battle, Word Battle) or the distance swum (Swim Team). The best
+  one, not a running total, so playing well wins, not playing endlessly.
 
 A Duo is on the board only if it has a name (``names``), neither member hides it, it's
 still on, and both accounts are in good standing. Its members' first names show only
@@ -54,14 +53,12 @@ GAME_OF: Final[dict[BoardKind, ActivityKind]] = {
     "quiz_battle": ActivityKind.QUIZ_BATTLE,
     "word_battle": ActivityKind.WORD_BATTLE,
     "swim_team": ActivityKind.SWIM_TEAM,
-    "egg_race": ActivityKind.EGG_RACE,
 }
-UNIT: Final[dict[BoardKind, Literal["points", "millimetres", "milliseconds"]]] = {
+UNIT: Final[dict[BoardKind, Literal["points", "millimetres"]]] = {
     "together": "points",
     "quiz_battle": "points",
     "word_battle": "points",
     "swim_team": "millimetres",
-    "egg_race": "milliseconds",
 }
 
 
@@ -176,7 +173,6 @@ async def _scores(
         for match_id, played_on, count in rows.tuples().all():
             days[str(match_id)][played_on] = int(count)
         return _together(days)
-    lower_wins = board == "egg_race"
     best: dict[str, int] = {}
     rows = await db.execute(
         select(ActivityRun.match_id, ActivityRun.outcome).where(
@@ -188,14 +184,14 @@ async def _scores(
         if value is None:
             continue
         key = str(match_id)
-        if key not in best or (value < best[key] if lower_wins else value > best[key]):
+        if key not in best or value > best[key]:
             best[key] = value
     return best
 
 
-def _ranked(scores: dict[str, int], lower_wins: bool) -> list[Ranked]:
+def _ranked(scores: dict[str, int]) -> list[Ranked]:
     """Best first; equal scores share a place (1, 2, 2, 4)."""
-    order = sorted(scores.items(), key=lambda item: (item[1] if lower_wins else -item[1], item[0]))
+    order = sorted(scores.items(), key=lambda item: (-item[1], item[0]))
     ranked: list[Ranked] = []
     for i, (duo_id, score) in enumerate(order):
         rank = ranked[-1].rank if ranked and ranked[-1].score == score else i + 1
@@ -224,7 +220,7 @@ async def _week(
             pass
     listed = [d.id for d in duos.values() if d.name is not None and not d.hidden]
     scores = await _scores(db, board, listed, start, start + timedelta(days=7))
-    ranking = _ranked({d: s for d, s in scores.items() if s > 0}, board == "egg_race")
+    ranking = _ranked({d: s for d, s in scores.items() if s > 0})
     try:
         await redis.set(key, json.dumps([asdict(r) for r in ranking]), ex=CACHE_SECONDS)
     except RedisError:
@@ -287,12 +283,7 @@ async def board(
     else:
         # Off the board: where it would be, said only to the Duo itself.
         score = (await _scores(db, kind, [mine], start, end)).get(mine, 0)
-        lower_wins = kind == "egg_race"
-        rank = (
-            1 + sum(1 for r in ranking if (r.score < score if lower_wins else r.score > score))
-            if score > 0
-            else None
-        )
+        rank = 1 + sum(1 for r in ranking if r.score > score) if score > 0 else None
     return BoardOut(
         board=kind,
         unit=UNIT[kind],

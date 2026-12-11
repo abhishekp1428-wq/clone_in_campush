@@ -31,16 +31,13 @@ export type ActivityKind =
   // Games room
   | "this_or_that"
   | "would_you_rather"
-  | "two_truths"
   | "guess_me"
   | "who_more_likely"
   | "never_have_i_ever"
-  | "stone_paper_scissors"
   | "name_place_animal_thing"
   | "book_cricket"
   | "tic_tac_toe"
   | "dots_and_boxes"
-  | "drop_four"
   | "petals"
   | "rough_sketch"
   // Desk games and more (from Abhishek's Campus Games)
@@ -52,14 +49,12 @@ export type ActivityKind =
   | "who_more_likely_after_dark"
   | "never_have_i_ever_after_dark"
   | "truth_or_dare"
-  | "egg_race"
   | "swim_team"
   // Questions room
   | "our_questions"
   // First hangout room
   | "first_hangout"
   // Campus room
-  | "campus_bingo"
   | "campus_memory"
   // Music room: "Pick a song for each other"
   | "song_swap"
@@ -190,19 +185,6 @@ export interface WouldYouRatherRun extends RunBase, ChoiceRunFields {
   kind: "would_you_rather";
 }
 
-/**
- * The author writes three statements, one of which isn't true; the other person
- * finds it. The guesser sees the statements, never the lie until they've guessed.
- */
-export interface TwoTruthsRun extends RunBase {
-  kind: "two_truths";
-  author: Participant;
-  /** Null until the author has written them. */
-  statements: string[] | null;
-  lieIndex: number | null;
-  guess: number | null;
-}
-
 /** A Guess Me question about the other person: their real answer among ones they didn't pick. */
 export interface GuessMePrompt {
   questionId: string;
@@ -252,11 +234,6 @@ export interface FirstHangoutRun extends RunBase, OneAnswerEach<HangoutPicks> {
   kind: "first_hangout";
   /** Pinned to the Duo as "our plan". */
   saved: boolean;
-}
-
-/** Campus Bingo: each marks what they've done; the overlap is the reveal. Bingo item ids. */
-export interface CampusBingoRun extends RunBase, OneAnswerEach<string[]> {
-  kind: "campus_bingo";
 }
 
 /** "Pick a song for each other." Track ids: mine is for them, theirs is for me. */
@@ -327,26 +304,6 @@ export interface NeverHaveIEverRun extends RunBase {
   rounds: NeverRound[];
   sealed: SealedNever[];
   partnerAnswered: string[];
-}
-
-export type Throw = "stone" | "paper" | "scissors";
-
-/** One thrown round of Stone Paper Scissors; `winner` is null on a draw. */
-export interface SpsRound {
-  mine: Throw;
-  theirs: Throw;
-  winner: Participant | null;
-}
-
-export interface StonePaperScissorsRun extends RunBase {
-  kind: "stone_paper_scissors";
-  rounds: SpsRound[];
-  score: { mine: number; theirs: number };
-  /** The viewer's throw this round, hidden from the other person until both have thrown. */
-  sealed: Throw | null;
-  partnerThrew: boolean;
-  /** Set once the match is over. */
-  winner: Participant | "draw" | null;
 }
 
 export type NameField = "name" | "place" | "animal" | "thing";
@@ -446,15 +403,6 @@ export interface DotsAndBoxesRun extends RunBase {
   winner: Participant | "draw" | null;
 }
 
-export interface DropFourRun extends RunBase {
-  kind: "drop_four";
-  columns: Participant[][];
-  moves: TurnMove[];
-  turn: Participant | null;
-  line: { column: number; row: number }[] | null;
-  winner: Participant | "draw" | null;
-}
-
 export interface PetalsOffer {
   word: string;
   hint: string;
@@ -517,26 +465,6 @@ export interface TruthOrDareRun extends RunBase {
   /** Whose turn it is; null once all six are in. */
   turn: Participant | null;
   turnNumber: number;
-}
-
-export interface RaceResult {
-  moves: string;
-  timeMs: number;
-}
-
-export interface EggRaceRun extends RunBase {
-  kind: "egg_race";
-  cols: number;
-  rows: number;
-  /** One hex digit of walls a cell, row by row (1 up, 2 right, 4 down, 8 left). */
-  walls: string;
-  start: readonly [number, number];
-  egg: readonly [number, number];
-  mine: RaceResult | null;
-  /** Only once both of you have finished. */
-  theirs: RaceResult | null;
-  partnerFinished: boolean;
-  winner: Participant | "draw" | null;
 }
 
 export interface SwimTeamRun extends RunBase {
@@ -677,7 +605,7 @@ export interface DuoNaming {
 }
 
 /** The weekly leaderboard's kinds: playing together, and the scoring games. */
-export type BoardKind = "together" | "quiz_battle" | "word_battle" | "swim_team" | "egg_race";
+export type BoardKind = "together" | "quiz_battle" | "word_battle" | "swim_team";
 
 export interface BoardEntry {
   rank: number;
@@ -702,26 +630,21 @@ export interface Board {
 export type DuoActivityRun =
   | ThisOrThatRun
   | WouldYouRatherRun
-  | TwoTruthsRun
   | GuessMeRun
   | OurQuestionsRun
   | CampusMemoryRun
   | FirstHangoutRun
-  | CampusBingoRun
   | SongSwapRun
   | MoviePickRun
   | WhoMoreLikelyRun
   | NeverHaveIEverRun
-  | StonePaperScissorsRun
   | NameGameRun
   | BookCricketRun
   | TicTacToeRun
   | DotsAndBoxesRun
-  | DropFourRun
   | PetalsRun
   | RoughSketchRun
   | TruthOrDareRun
-  | EggRaceRun
   | SwimTeamRun
   | ChessRun
   | LudoRun
@@ -732,19 +655,15 @@ export type DuoActivityRun =
 export type ActivityAnswer =
   | { type: "choice"; choice: Choice }
   | { type: "guess"; guess: number }
-  | { type: "statements"; statements: string[]; lieIndex: number }
   | { type: "text"; text: string }
   | ({ type: "hangout" } & HangoutPicks)
-  | { type: "bingo"; marks: string[] }
   | { type: "track"; trackId: string }
   | { type: "tod_pick"; choice: "truth" | "dare" }
   | { type: "tod_reply"; outcome: "answered" | "done" | "skipped"; text?: string }
-  | { type: "race"; moves: string; timeMs: number }
   | { type: "swim_result"; distance: number; ticks: number; dropped: boolean }
   | { type: "movie"; movieId: string }
   | { type: "point"; at: Participant }
   | { type: "have"; have: boolean }
-  | { type: "throw"; throw: Throw }
   | { type: "open" }
   | { type: "names"; name: string; place: string; animal: string; thing: string }
   | { type: "ball" }

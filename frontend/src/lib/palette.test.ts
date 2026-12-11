@@ -171,13 +171,6 @@ describe("the palette is calibrated to WCAG AA", () => {
     expect(contrast(paper[text] ?? "", paper[surface] ?? "")).toBeGreaterThanOrEqual(AA);
   });
 
-  it.each([
-    ["ink initials on a rani disc: your Drop Four discs", "ink", "primary", 4.5],
-    ["paper initials on an ink disc: their Drop Four discs", "paper", "ink", 4.5],
-  ] as const)("%s", (_where, text, surface, floor) => {
-    expect(contrast(board[text] ?? "", board[surface] ?? "")).toBeGreaterThanOrEqual(floor);
-  });
-
   it("keeps rani's pen on the Duo's board: the ring round a Petals offer, a fallen petal", () => {
     expect(contrast(board.primary ?? "", duoBoard)).toBeGreaterThanOrEqual(3);
   });

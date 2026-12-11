@@ -54,8 +54,7 @@ export interface SealedRoundsGameProps extends ActivityScreenProps {
 type Phase = "choose" | "locked" | "countdown" | "reveal";
 
 // Hand-drawn rings round an option, on a 300 x 80 board: yours, and (a little off) theirs.
-// Each is drawn on a box RING_REACH px outside the card, as Stone Paper Scissors does, so
-// it never crosses the label or the photo; and each starts and ends on the right, the
+// Each is drawn on a box RING_REACH px outside the card, so it never crosses the label or the photo; and each starts and ends on the right, the
 // side the words are not on.
 const RING_BOARD = { width: 300, height: 80 };
 const RING_MINE = "M 238 7 C 160 3 70 4 26 12 C 4 18 3 64 28 71 C 90 79 220 78 276 70 C 298 64 299 18 262 9";

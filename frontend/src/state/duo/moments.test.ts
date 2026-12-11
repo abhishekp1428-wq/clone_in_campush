@@ -37,8 +37,8 @@ const moment = (over: Partial<ServerMoment> = {}): ServerMoment => ({
 describe("the Duo's shared history from the server", () => {
   it("leaves an activity's moment for later while the other person's name isn't known", () => {
     const run = {
-      id: "run-sps",
-      kind: "stone_paper_scissors" as const,
+      id: "run-ttt",
+      kind: "tic_tac_toe" as const,
       status: "completed" as const,
       startedBy: "me" as const,
       startedAt: T0,
@@ -46,18 +46,19 @@ describe("the Duo's shared history from the server", () => {
       completedAt: T0 + 1000,
       ended: false,
       version: 5,
-      moment: { id: "m-sps", createdAt: T0 + 1000 },
-      rounds: [{ mine: "paper" as const, theirs: "stone" as const, winner: "me" as const }],
-      score: { mine: 3, theirs: 1 },
-      sealed: null,
-      partnerThrew: false,
+      moment: { id: "m-ttt", createdAt: T0 + 1000 },
+      mark: "x" as const,
+      board: ["them", "them", "them", "me", "me", null, null, null, null] as ("me" | "them" | null)[],
+      moves: [],
+      turn: null,
+      line: [0, 1, 2],
       winner: "them" as const,
     };
     const withRun: Duo = { ...duo(), runs: [run] };
-    const server = moment({ id: "m-sps", kind: "stone_paper_scissors", sourceKey: "run:run-sps", runId: "run-sps" });
+    const server = moment({ id: "m-ttt", kind: "tic_tac_toe", sourceKey: "run:run-ttt", runId: "run-ttt" });
     expect(withServerMoments(withRun, [server, moment()], null).moments.map((m) => m.id)).toEqual(["moment-1"]);
     expect(withServerMoments(withRun, [server], "Aarushi").moments).toEqual([
-      expect.objectContaining({ id: "m-sps", title: expect.stringMatching(/^Aarushi took it/) }),
+      expect.objectContaining({ id: "m-ttt", title: expect.stringMatching(/^Aarushi took it/) }),
     ]);
   });
 

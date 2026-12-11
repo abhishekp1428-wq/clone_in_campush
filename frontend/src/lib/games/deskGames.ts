@@ -30,7 +30,7 @@ export function ludoMoment(run: LudoRun, partnerName: string): MomentText {
 function scored(run: QuizBattleRun | WordBattleRun, partnerName: string, game: string): MomentText {
   const detail = `${run.totals.mine + run.totals.theirs} points between you`;
   if (run.winner === null) return { title: `You played ${game} together.`, detail: "Played together" };
-  const score = scoreFor(run.kind, run.totals, run.winner);
+  const score = scoreFor(run.totals, run.winner);
   if (run.winner === "draw") return { title: `A draw at ${game}, ${score}`, detail };
   return { title: `${run.winner === "me" ? "You" : partnerName} took ${game}, ${score}`, detail };
 }

@@ -441,8 +441,8 @@ Activities follow one framework:
   `common.py` (shared names and refusals), `classic.py` (the first activities'
   content and answer checks), `sealed.py` (when a run is ready, done or waiting,
   and whether it keeps a moment), `turns.py` (the turn engine the board games
-  share), one module per game (`sps.py`, `npat.py`, `cricket.py`, `ttt.py`, `dots.py`,
-  `drop_four.py`, `petals.py`, `sketch.py`, `truth.py`, `race.py`, `swim.py`,
+  share), one module per game (`npat.py`, `cricket.py`, `ttt.py`, `dots.py`,
+  `petals.py`, `sketch.py`, `truth.py`, `swim.py`,
   `after_dark_packs.py`), `views.py` (the only place a run becomes a DTO) and
   `outcome.py` (what a finished run settled on). One run type per activity in
   `types/duo.ts`, as the viewer may see it, with statuses
@@ -461,7 +461,7 @@ Activities follow one framework:
   new games play on `GameShell` (×, name, presence, ⋯ End game) with boards
   from `components/duo/games/boards/`, and share `TurnLine`, `GameFinish` and
   `Problem` from `activities/gameParts.tsx`. The first games (This or That,
-  Would You Rather, Guess Me, Two Truths, Campus Bingo) still play in
+  Would You Rather, Guess Me) still play in
   `ActivityShell` (the first two revealing with `RevealCountdown`). Each game's
   pure rules are in `src/lib/games/`, tested, so the screens can draw and
   predict; the server's are the authority.

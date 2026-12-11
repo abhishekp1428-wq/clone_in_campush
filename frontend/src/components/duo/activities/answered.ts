@@ -27,22 +27,14 @@ export function answered(run: DuoActivityRun, roundKey: string): boolean {
     }
     case "guess_me":
       return run.rounds.some((round) => round.questionId === roundKey);
-    case "two_truths":
-      return roundKey === "statements" ? run.statements !== null : roundKey === "guess" && run.guess !== null;
     case "our_questions":
     case "campus_memory":
     case "first_hangout":
-    case "campus_bingo":
     case "song_swap":
       return run.mine !== null;
     case "movie_pick": {
       const n = roundNumber(roundKey, "r");
       return n !== null && (run.rounds[n - 1]?.mine ?? null) !== null;
-    }
-    case "stone_paper_scissors": {
-      // Round n is thrown once it's revealed, or while it's the one your throw waits on.
-      const n = roundNumber(roundKey, "r");
-      return n !== null && (run.rounds.length >= n || (run.rounds.length === n - 1 && run.sealed !== null));
     }
     case "name_place_animal_thing": {
       const opened = roundNumber(roundKey, "r", "-open");
@@ -58,7 +50,6 @@ export function answered(run: DuoActivityRun, roundKey: string): boolean {
     }
     case "tic_tac_toe":
     case "dots_and_boxes":
-    case "drop_four":
     case "chess": {
       if (run.kind === "chess" && roundKey === "resign") return run.result === "resigned";
       const n = roundNumber(roundKey, "m");
@@ -92,8 +83,6 @@ export function answered(run: DuoActivityRun, roundKey: string): boolean {
       const n = roundNumber(roundKey, "t");
       return n !== null && (run.turns[n - 1]?.outcome ?? null) !== null;
     }
-    case "egg_race":
-      return roundKey === "run" && run.mine !== null;
     case "swim_team":
       return roundKey === "result" && run.submitted;
   }

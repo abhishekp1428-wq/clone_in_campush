@@ -55,10 +55,10 @@ const moment = (type: SharedMoment["type"], room: SharedMoment["room"], title: s
 
 describe("Your moments: Do it again", () => {
   it("opens the game a moment came from", () => {
-    open([moment("stone_paper_scissors", "games", "You won 3–2.")]);
+    open([moment("tic_tac_toe", "games", "You won 3–2.")]);
     fireEvent.click(screen.getByRole("button", { name: /You won 3–2/ }));
     fireEvent.click(screen.getByRole("button", { name: /Do it again/ }));
-    expect(screen.getByText("At /duo/duo-1/play/stone_paper_scissors")).toBeInTheDocument();
+    expect(screen.getByText("At /duo/duo-1/play/tic_tac_toe")).toBeInTheDocument();
   });
 
   it("opens the room for a movie night", () => {

@@ -28,7 +28,7 @@ Inside a Duo two people write on the same page. **Your pen is rani, theirs is in
 
 ## Games on paper
 
-Each game is played on the paper it would be played on in a classroom, lying on the lilac desk: ruled notebook paper with its soft pink margin (Name Place Animal Thing, Two Truths), graph paper (Tic-tac-toe, Dots & Boxes, Campus Bingo), plain blush (This or That, Drop Four, Stone Paper Scissors), a book's pages (Book Cricket), a folded chit (Never Have I Ever, Truth or Dare, and the bowl's chits in Pick a chit). The papers are drawn by `papers.tsx` (`Paper`, `RuledPaper`, `GraphPaper`, `Desk`).
+Each game is played on the paper it would be played on in a classroom, lying on the lilac desk: ruled notebook paper with its soft pink margin (Name Place Animal Thing), graph paper (Tic-tac-toe, Dots & Boxes), plain blush (This or That), a book's pages (Book Cricket), a folded chit (Never Have I Ever, Truth or Dare, and the bowl's chits in Pick a chit). The papers are drawn by `papers.tsx` (`Paper`, `RuledPaper`, `GraphPaper`, `Desk`).
 
 **Game marks.** Every game has an authored SVG drawing of itself mid-play, on its own paper and in the two pens (`components/duo/games/marks/`, `GAME_MARKS`). One drawing serves everywhere from 36px in a row to 150px on its cover, and on the landing page. No raster thumbnails, icons or 3D renders in their place.
 

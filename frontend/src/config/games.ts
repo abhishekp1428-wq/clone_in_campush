@@ -12,18 +12,16 @@ export const GAME_GROUPS: readonly GameGroup[] = [
   {
     id: "know",
     title: "Get to know each other",
-    kinds: ["this_or_that", "would_you_rather", "who_more_likely", "never_have_i_ever", "guess_me", "two_truths", "campus_bingo"],
+    kinds: ["this_or_that", "would_you_rather", "who_more_likely", "never_have_i_ever", "guess_me"],
   },
   {
     id: "play",
     title: "Just play",
     kinds: [
-      "stone_paper_scissors",
       "name_place_animal_thing",
       "book_cricket",
       "dots_and_boxes",
       "tic_tac_toe",
-      "drop_four",
       "petals",
       "rough_sketch",
       "quiz_battle",
@@ -39,7 +37,6 @@ export const GAME_GROUPS: readonly GameGroup[] = [
       "who_more_likely_after_dark",
       "never_have_i_ever_after_dark",
       "truth_or_dare",
-      "egg_race",
       "swim_team",
     ],
   },

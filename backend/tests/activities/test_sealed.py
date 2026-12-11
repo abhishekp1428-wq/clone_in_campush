@@ -29,9 +29,8 @@ from tests.realtime.conftest import Socket, deliver, ready, subscribed
 SECRET_TEXT = "Zebra-crossing-7f3a secret spot"
 SECRET_MEMORY = "Kiwi-lantern-91c2 memory"
 SECRET_TRACK = "trk-orion-roof"
-SECRET_MARK = "bingo-lost"
 SECRET_WHERE = "Food hunt"
-SECRETS = (SECRET_TEXT, SECRET_MEMORY, SECRET_TRACK, SECRET_MARK, SECRET_WHERE)
+SECRETS = (SECRET_TEXT, SECRET_MEMORY, SECRET_TRACK, SECRET_WHERE)
 
 
 class Seen:
@@ -84,8 +83,6 @@ async def _play(auth: AuthHarness) -> None:
         await answered(alice, duo, memory["id"], "answer", text(SECRET_MEMORY))
         swap = await start(alice, duo, "song_swap")
         await answered(alice, duo, swap["id"], "pick", {"type": "track", "trackId": SECRET_TRACK})
-        bingo = await start(alice, duo, "campus_bingo")
-        await answered(alice, duo, bingo["id"], "marks", {"type": "bingo", "marks": [SECRET_MARK]})
         hangout = await start(alice, duo, "first_hangout")
         picks = {
             "type": "hangout",
@@ -97,18 +94,6 @@ async def _play(auth: AuthHarness) -> None:
         game = await start(alice, duo, "this_or_that")
         question = game["questionIds"][0]
         await answered(alice, duo, game["id"], question, choice(1))
-        truths = await start(alice, duo, "two_truths")
-        await answered(
-            alice,
-            duo,
-            truths["id"],
-            "statements",
-            {
-                "type": "statements",
-                "statements": ["One thing.", "Another thing.", "A third."],
-                "lieIndex": 2,
-            },
-        )
         movie = await start(alice, duo, "movie_pick")
         await answered(
             alice,
@@ -122,9 +107,9 @@ async def _play(auth: AuthHarness) -> None:
         # Everything Bob can ask for, and every way of asking wrongly.
         listing = seen.response(await bob.get(runs_url(duo)))
         views = {run["kind"]: run for run in listing["items"]}
-        for run_id in (written["id"], swap["id"], game["id"], truths["id"], movie["id"]):
+        for run_id in (written["id"], swap["id"], game["id"], movie["id"]):
             seen.response(await bob.get(runs_url(duo, run_id)))
-        for kind in ("our_questions", "song_swap", "this_or_that", "two_truths"):
+        for kind in ("our_questions", "song_swap", "this_or_that"):
             seen.response(await bob.post(runs_url(duo), json={"kind": kind}))
         early = await reveal(bob, duo, written["id"])
         assert early.status_code == 425
@@ -140,14 +125,11 @@ async def _play(auth: AuthHarness) -> None:
         assert views["this_or_that"]["rounds"] == []
         assert views["this_or_that"]["sealed"] == []
         assert views["this_or_that"]["partnerAnswered"] == [question]
-        assert views["two_truths"]["lieIndex"] is None
-        assert views["two_truths"]["statements"] == ["One thing.", "Another thing.", "A third."]
         assert views["movie_pick"]["rounds"][0]["theirs"] is None
         for kind in (
             "our_questions",
             "campus_memory",
             "first_hangout",
-            "campus_bingo",
             "song_swap",
         ):
             assert views[kind]["theirs"] is None, kind

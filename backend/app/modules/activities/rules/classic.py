@@ -1,6 +1,6 @@
 """The classic activities: what a new run holds and how an answer is checked for
-this-or-that, would-you-rather, guess-me, two-truths, our-questions, campus-memory,
-first-hangout, campus-bingo, song-swap and movie-pick."""
+this-or-that, would-you-rather, guess-me, our-questions, campus-memory, first-hangout,
+song-swap and movie-pick."""
 
 from __future__ import annotations
 
@@ -18,14 +18,11 @@ from app.modules.activities.rules import (
     chess,
     cricket,
     dots,
-    drop_four,
     ludo,
     npat,
     petals,
     quiz,
-    race,
     sketch,
-    sps,
     swim,
     truth,
     ttt,
@@ -33,17 +30,12 @@ from app.modules.activities.rules import (
 )
 from app.modules.activities.rules.common import (
     CHOICE_KINDS,
-    GUESS,
-    STATEMENTS,
     WRITTEN_KINDS,
     Answers,
     Rand,
     answer_invalid,
-    author_of,
     clean_text,
     movie_rounds,
-    not_ready,
-    not_your_part,
     rotation,
     round_keys,
     stable_hash,
@@ -52,14 +44,12 @@ from app.modules.activities.rules.common import (
 )
 from app.modules.activities.schemas import (
     Answer,
-    BingoAnswer,
     ChoiceAnswer,
     GuessAnswer,
     HangoutAnswer,
     HaveAnswer,
     MovieAnswer,
     PointAnswer,
-    StatementsAnswer,
     TextAnswer,
     TrackAnswer,
 )
@@ -148,8 +138,7 @@ def clean_answer(
     kind = run.kind
     if kind is ActivityKind.TRUTH_OR_DARE:
         return truth.clean(run, viewer, round_key, answer, answers)
-    if kind is ActivityKind.EGG_RACE:
-        return race.clean(run, viewer, round_key, answer, answers)
+
     if kind is ActivityKind.SWIM_TEAM:
         return swim.clean(run, viewer, round_key, answer, answers, now=now)
     if kind is ActivityKind.TIC_TAC_TOE:
@@ -164,21 +153,17 @@ def clean_answer(
         return word.clean(run, viewer, round_key, answer, answers, now=now)
     if kind is ActivityKind.DOTS_AND_BOXES:
         return dots.clean(run, viewer, round_key, answer, answers, now=now)
-    if kind is ActivityKind.DROP_FOUR:
-        return drop_four.clean(run, viewer, round_key, answer, answers, now=now)
+
     if kind is ActivityKind.PETALS:
         return petals.clean(run, viewer, round_key, answer, answers, now=now)
     if kind is ActivityKind.ROUGH_SKETCH:
         return sketch.clean(run, viewer, round_key, answer, answers, now=now)
-    if kind is ActivityKind.STONE_PAPER_SCISSORS:
-        return sps.clean(run, viewer, round_key, answer, answers)
+
     if kind is ActivityKind.NAME_PLACE_ANIMAL_THING:
         return npat.clean(run, viewer, round_key, answer, answers, now=now)
     if kind is ActivityKind.BOOK_CRICKET:
         return cricket.clean(run, viewer, round_key, answer, answers, rand=rand)
     if round_key not in round_keys(run, viewer):
-        if kind is ActivityKind.TWO_TRUTHS and round_key in (STATEMENTS, GUESS):
-            raise not_your_part()
         raise answer_invalid("roundKey", "unknown")
 
     if kind in CHOICE_KINDS and isinstance(answer, ChoiceAnswer):
@@ -202,32 +187,6 @@ def clean_answer(
             raise answer_invalid("guess")
         return {"guess": answer.guess}
 
-    if kind is ActivityKind.TWO_TRUTHS:
-        if round_key == STATEMENTS and isinstance(answer, StatementsAnswer):
-            if len(answer.statements) != CONTENT.two_truths_statements:
-                raise answer_invalid("statements", "count")
-            statements = [
-                clean_text(
-                    raw,
-                    minimum=CONTENT.statement_min,
-                    maximum=CONTENT.statement_max,
-                    field="statements",
-                    lines=False,
-                )
-                for raw in answer.statements
-            ]
-            if len({s.casefold() for s in statements}) != len(statements):
-                raise answer_invalid("statements", "repeated")
-            if answer.lie_index >= len(statements):
-                raise answer_invalid("lieIndex")
-            return {"statements": statements, "lieIndex": answer.lie_index}
-        if round_key == GUESS and isinstance(answer, GuessAnswer):
-            if (author_of(run), STATEMENTS) not in answers:
-                raise not_ready()
-            if answer.guess >= CONTENT.two_truths_statements:
-                raise answer_invalid("guess")
-            return {"guess": answer.guess}
-
     if kind in WRITTEN_KINDS and isinstance(answer, TextAnswer):
         text = clean_text(
             answer.text,
@@ -246,11 +205,6 @@ def clean_answer(
                 raise answer_invalid(category, "count")
             picks[category] = unique(chosen, CONTENT.hangout_options[category], category)
         return picks
-
-    if kind is ActivityKind.CAMPUS_BINGO and isinstance(answer, BingoAnswer):
-        if not answer.marks:
-            raise answer_invalid("marks", "empty")
-        return {"marks": unique(answer.marks, CONTENT.bingo_items, "marks")}
 
     if kind is ActivityKind.SONG_SWAP and isinstance(answer, TrackAnswer):
         if answer.track_id not in CONTENT.track_ids:

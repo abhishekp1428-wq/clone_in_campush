@@ -22,7 +22,6 @@ const AFTER_DARK: readonly ActivityKind[] = [
   "who_more_likely_after_dark",
   "never_have_i_ever_after_dark",
   "truth_or_dare",
-  "egg_race",
   "swim_team",
 ];
 const here: DuoPresence = { state: "online", room: null, activity: null };
@@ -85,7 +84,7 @@ describe("After dark in the app", () => {
     const full: Duo = {
       ...duoWith(true, true),
       runs: [run("r1", "truth_or_dare"), run("r2", "this_or_that")],
-      moments: [moment("m1", "egg_race"), moment("m2", "tic_tac_toe")],
+      moments: [moment("m1", "swim_team"), moment("m2", "tic_tac_toe")],
       invitations: [invite("i1", "swim_team"), invite("i2", null)],
     };
     const state = { duos: [full] } as unknown as SocialState;

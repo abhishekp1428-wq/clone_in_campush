@@ -107,7 +107,7 @@ test("after dark shows only once both switch it on, and the other one's switch i
   for (const each of [page, bob]) {
     await openGames(each, duoId);
     await expect(shelf(each)).toBeVisible();
-    for (const title of ["Truth or Dare", "Egg Race", "Swim Team"]) await expect(row(each, title)).toBeVisible();
+    for (const title of ["Truth or Dare", "Swim Team"]) await expect(row(each, title)).toBeVisible();
   }
 });
 

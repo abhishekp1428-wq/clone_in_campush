@@ -116,11 +116,6 @@ export const GUESS_ME_QUESTIONS: readonly GuessMeQuestion[] = content.guessMe.qu
   },
 );
 
-/** Two Truths: how many statements, and how long each may be (characters). */
-export const TWO_TRUTHS_STATEMENTS = content.twoTruths.statements;
-export const TWO_TRUTHS_STATEMENT_MIN = content.twoTruths.statementMin;
-export const TWO_TRUTHS_STATEMENT_MAX = content.twoTruths.statementMax;
-
 /** Who's More Likely: each of you points at yourself or the other. */
 export interface LikelyQuestion {
   id: string;
@@ -163,15 +158,6 @@ export const ROUGH_SKETCH_MAX_COORDINATE = content.roughSketch.maxCoordinate;
 export const ROUGH_SKETCH_DRAW_SECONDS = content.roughSketch.drawSeconds;
 
 // ------------------------------------------------------------ Campus room
-
-export interface BingoItem {
-  id: string;
-  text: string;
-  /** Opener when both of you have done it. */
-  starter: string;
-}
-
-export const CAMPUS_BINGO: readonly BingoItem[] = content.campusBingo.items;
 
 /** Campus Memories: prompts only people from the same campus can really answer. */
 export const CAMPUS_MEMORY_PROMPTS: readonly OurQuestion[] = content.campusMemory.questions;

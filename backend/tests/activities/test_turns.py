@@ -56,7 +56,7 @@ def test_moves_come_in_key_order_and_stop_at_a_gap() -> None:
 
 
 def test_moves_are_not_capped_by_any_one_board() -> None:
-    # The engine is shared; no board's size (Drop Four's 42) limits how far it reads.
+    # The engine is shared; no board's size (Dots & Boxes' 40) limits how far it reads.
     answers: Answers = {
         (A if n % 2 else B, move_key(n)): {"at": 0, "madeAt": T} for n in range(1, 51)
     }

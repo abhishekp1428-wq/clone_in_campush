@@ -47,22 +47,18 @@ def test_the_package_is_well_formed() -> None:
         questions = raw[section]["questions"]
         assert len(questions) >= raw[section]["rounds"]
         assert all(len(q["options"]) == 2 for q in questions)
-    every_id = (
-        [
-            item["id"]
-            for section in (
-                "thisOrThat",
-                "wouldYouRather",
-                "guessMe",
-                "ourQuestions",
-                "campusMemory",
-                "whoMoreLikely",
-            )
-            for item in raw[section]["questions"]
-        ]
-        + [item["id"] for item in raw["campusBingo"]["items"]]
-        + [item["id"] for item in raw["neverHaveIEver"]["statements"]]
-    )
+    every_id = [
+        item["id"]
+        for section in (
+            "thisOrThat",
+            "wouldYouRather",
+            "guessMe",
+            "ourQuestions",
+            "campusMemory",
+            "whoMoreLikely",
+        )
+        for item in raw[section]["questions"]
+    ] + [item["id"] for item in raw["neverHaveIEver"]["statements"]]
     assert len(every_id) == len(set(every_id))
     assert {step["category"] for step in raw["firstHangout"]["steps"]} == {"where", "mood", "when"}
     assert len(CONTENT.guess_me_questions) >= CONTENT.guess_me_rounds
@@ -84,7 +80,6 @@ def test_new_content_loads() -> None:
     assert set(letters) <= set(string.ascii_uppercase)
     assert letters == "".join(sorted(set(letters)))
     assert len(letters) >= CONTENT.name_rounds
-    assert (CONTENT.sps_wins, CONTENT.sps_max_rounds) == (3, 9)
     assert (CONTENT.cricket_legal_balls, CONTENT.cricket_max_balls) == (6, 16)
 
 

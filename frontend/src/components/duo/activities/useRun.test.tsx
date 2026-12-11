@@ -8,19 +8,17 @@ import type {
   DotsAndBoxesRun,
   Duo,
   DuoActivityRun,
-  DropFourRun,
   NameGameRun,
   NeverHaveIEverRun,
   PetalsRun,
   ProfileId,
   RoughSketchRun,
-  StonePaperScissorsRun,
+  ThisOrThatRun,
   TicTacToeRun,
   TurnMove,
 } from "@/types";
 import { answered } from "./answered";
 import { NameGame } from "./NameGame";
-import { StonePaperScissors } from "./StonePaperScissors";
 import type { ActivityScreenProps } from "./types";
 import { useRun } from "./useRun";
 
@@ -130,9 +128,9 @@ function screenProps(on: Duo): ActivityScreenProps {
   };
 }
 
-const sps = (over: Partial<StonePaperScissorsRun> = {}): StonePaperScissorsRun => ({
-  id: "sps-1",
-  kind: "stone_paper_scissors",
+const tot = (over: Partial<ThisOrThatRun> = {}): ThisOrThatRun => ({
+  id: "tot-1",
+  kind: "this_or_that",
   status: "inProgress",
   startedBy: "me",
   startedAt: 1,
@@ -141,13 +139,15 @@ const sps = (over: Partial<StonePaperScissorsRun> = {}): StonePaperScissorsRun =
   version: 1,
   moment: null,
   ended: false,
+  questionIds: ["q1", "q2"],
   rounds: [],
-  score: { mine: 0, theirs: 0 },
-  sealed: null,
-  partnerThrew: false,
-  winner: null,
+  sealed: [],
+  partnerAnswered: [],
   ...over,
 });
+/** The viewer's pick on q1, kept by the server and sealed until the other person picks. */
+const picked = (choice: 0 | 1 = 0) => [{ questionId: "q1", mine: choice }];
+const pick = (choice: 0 | 1 = 0) => ({ type: "choice" as const, choice });
 
 const npat = (over: Partial<NameGameRun> = {}): NameGameRun => ({
   id: "npat-1",
@@ -173,29 +173,9 @@ const npat = (over: Partial<NameGameRun> = {}): NameGameRun => ({
 
 const withRun = (one: DuoActivityRun): Duo => ({ ...newDuo("duo-1", "p" as ProfileId, 1), runs: [one] });
 
-const THROW_LOST = "Couldn't send your throw.";
+const PICK_LOST = "Couldn't send your pick.";
 
 describe("useRun after a lost answer", () => {
-  it("Stone Paper Scissors: a lost throw, then its reveal, clears the error", async () => {
-    const before = sps({ partnerThrew: true });
-    app.startActivity.mockResolvedValue(before);
-    app.answerActivity.mockRejectedValueOnce(lostCall(THROW_LOST));
-    const view = render(<StonePaperScissors {...screenProps(withRun(before))} />);
-    fireEvent.click(await screen.findByRole("radio", { name: "Paper" }));
-    fireEvent.click(screen.getByRole("button", { name: "Lock in" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(THROW_LOST);
-
-    // The server took it after all: the next copy of the run has the round revealed.
-    const after = sps({
-      version: 2,
-      rounds: [{ mine: "paper", theirs: "stone", winner: "me" }],
-      score: { mine: 1, theirs: 0 },
-    });
-    view.rerender(<StonePaperScissors {...screenProps(withRun(after))} />);
-    expect(screen.getByRole("heading", { name: "Yours." })).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
-  });
-
   it("Name Place Animal Thing: a lost open, then the run showing it open, clears the error", async () => {
     const before = npat();
     app.startActivity.mockResolvedValue(before);
@@ -211,20 +191,24 @@ describe("useRun after a lost answer", () => {
   });
 
   it("keeps the error while newer copies of the run don't show the answer", async () => {
-    const before = sps();
+    const before = tot();
     app.startActivity.mockResolvedValue(before);
-    app.answerActivity.mockRejectedValueOnce(lostCall(THROW_LOST));
-    const view = render(<StonePaperScissors {...screenProps(withRun(before))} />);
-    fireEvent.click(await screen.findByRole("radio", { name: "Paper" }));
-    fireEvent.click(screen.getByRole("button", { name: "Lock in" }));
-    await screen.findByRole("alert");
-    // Only their throw arrived; yours isn't in.
-    view.rerender(<StonePaperScissors {...screenProps(withRun(sps({ version: 2, partnerThrew: true })))} />);
-    expect(screen.getByRole("alert")).toHaveTextContent(THROW_LOST);
+    app.answerActivity.mockRejectedValueOnce(lostCall(PICK_LOST));
+    const { result, rerender } = renderHook(({ on }) => useRun(on, "this_or_that"), {
+      initialProps: { on: withRun(before) },
+    });
+    await waitFor(() => expect(result.current.run?.id).toBe("tot-1"));
+    await act(async () => {
+      await result.current.answer("q1", pick());
+    });
+    expect(result.current.error).toBe(PICK_LOST);
+    // Only their pick arrived; yours isn't in.
+    rerender({ on: withRun(tot({ version: 2, partnerAnswered: ["q1"] })) });
+    expect(result.current.error).toBe(PICK_LOST);
   });
 
   it("clears it at once when the answer showed up before the call failed", async () => {
-    const before = sps();
+    const before = tot();
     app.startActivity.mockResolvedValue(before);
     let fail: (failure: unknown) => void = () => undefined;
     app.answerActivity.mockImplementationOnce(
@@ -233,106 +217,58 @@ describe("useRun after a lost answer", () => {
           fail = reject;
         }),
     );
-    const { result, rerender } = renderHook(({ on }) => useRun(on, "stone_paper_scissors"), {
+    const { result, rerender } = renderHook(({ on }) => useRun(on, "this_or_that"), {
       initialProps: { on: withRun(before) },
     });
-    await waitFor(() => expect(result.current.run?.id).toBe("sps-1"));
+    await waitFor(() => expect(result.current.run?.id).toBe("tot-1"));
     let sent: Promise<unknown> = Promise.resolve();
     act(() => {
-      sent = result.current.answer("r1", { type: "throw", throw: "paper" });
+      sent = result.current.answer("q1", pick());
     });
     // The live event lands first; then the response is lost.
-    rerender({ on: withRun(sps({ version: 2, sealed: "paper" })) });
+    rerender({ on: withRun(tot({ version: 2, sealed: picked() })) });
     await act(async () => {
-      fail(lostCall(THROW_LOST));
+      fail(lostCall(PICK_LOST));
       await sent;
     });
     await waitFor(() => expect(result.current.error).toBeNull());
   });
 
   it("leaves no error beside an answer the run already showed in when it was sent", async () => {
-    // A retry of a throw that had landed: the copy it went out against already has it sealed.
-    const landed = sps({ version: 2, sealed: "paper" });
+    // A retry of a pick that had landed: the copy it went out against already has it sealed.
+    const landed = tot({ version: 2, sealed: picked() });
     app.startActivity.mockResolvedValue(landed);
-    app.answerActivity.mockRejectedValueOnce(lostCall(THROW_LOST));
-    const { result } = renderHook(() => useRun(withRun(landed), "stone_paper_scissors"));
-    await waitFor(() => expect(result.current.run?.id).toBe("sps-1"));
+    app.answerActivity.mockRejectedValueOnce(lostCall(PICK_LOST));
+    const { result } = renderHook(() => useRun(withRun(landed), "this_or_that"));
+    await waitFor(() => expect(result.current.run?.id).toBe("tot-1"));
     await act(async () => {
-      await result.current.answer("r1", { type: "throw", throw: "paper" });
+      await result.current.answer("q1", pick());
     });
     await waitFor(() => expect(result.current.error).toBeNull());
   });
 
   it("sends a fresh command once the lost answer is shown in", async () => {
-    const before = sps();
+    const before = tot();
     app.startActivity.mockResolvedValue(before);
-    app.answerActivity.mockRejectedValueOnce(lostCall(THROW_LOST));
-    const { result, rerender } = renderHook(({ on }) => useRun(on, "stone_paper_scissors"), {
+    app.answerActivity.mockRejectedValueOnce(lostCall(PICK_LOST));
+    const { result, rerender } = renderHook(({ on }) => useRun(on, "this_or_that"), {
       initialProps: { on: withRun(before) },
     });
-    await waitFor(() => expect(result.current.run?.id).toBe("sps-1"));
+    await waitFor(() => expect(result.current.run?.id).toBe("tot-1"));
     await act(async () => {
-      await result.current.answer("r1", { type: "throw", throw: "paper" });
+      await result.current.answer("q1", pick());
     });
-    expect(result.current.error).toBe(THROW_LOST);
+    expect(result.current.error).toBe(PICK_LOST);
     const firstCommand: unknown = app.answerActivity.mock.calls[0]?.[4];
-    rerender({ on: withRun(sps({ version: 2, sealed: "paper" })) });
+    rerender({ on: withRun(tot({ version: 2, sealed: picked() })) });
     await waitFor(() => expect(result.current.error).toBeNull());
-    app.answerActivity.mockResolvedValueOnce(sps({ version: 3, sealed: "paper" }));
+    app.answerActivity.mockResolvedValueOnce(tot({ version: 3, sealed: picked() }));
     await act(async () => {
-      await result.current.answer("r1", { type: "throw", throw: "paper" });
+      await result.current.answer("q1", pick());
     });
     expect(app.answerActivity.mock.calls[1]?.[4]).not.toBe(firstCommand);
   });
 
-  it("Stone Paper Scissors: a lost last throw, then 'already answered' on the retry, shows that game's finish and starts no new one", async () => {
-    const mine = { mine: "paper", theirs: "stone", winner: "me" } as const;
-    const before = sps({ version: 4, rounds: [mine, mine], score: { mine: 2, theirs: 0 }, partnerThrew: true });
-    const finished = sps({
-      version: 5,
-      status: "completed",
-      updatedAt: 5,
-      completedAt: 5,
-      rounds: [mine, mine, mine],
-      score: { mine: 3, theirs: 0 },
-      winner: "me",
-    });
-    // The app's copy of the Duo: every run the server handed back, the latest copy of each.
-    const held = new Map<string, DuoActivityRun>();
-    const hold = (one: DuoActivityRun) => {
-      held.set(one.id, one);
-      return one;
-    };
-    // Opening resumes the game; a start once its last throw is in would open a new one.
-    app.startActivity
-      .mockImplementationOnce(async () => hold(before))
-      .mockImplementation(async () => hold(sps({ id: "sps-2" })));
-    app.answerActivity
-      .mockRejectedValueOnce(new ApiError({ kind: "network", status: 0, code: "network_error", title: "Offline" }))
-      .mockRejectedValueOnce(
-        new ApiError({ kind: "http", status: 409, code: "already_answered", title: "Already answered" }),
-      );
-    app.refreshActivity.mockImplementation(async () => hold(finished));
-
-    const view = render(<StonePaperScissors {...screenProps(withRun(before))} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Next round" }));
-    fireEvent.click(screen.getByRole("radio", { name: "Paper" }));
-    fireEvent.click(screen.getByRole("button", { name: "Lock in" }));
-    // The throw reached the server; its response never came back.
-    expect(await screen.findByRole("alert")).toBeInTheDocument();
-
-    // Sent again: the server had it already, and it was the game's last throw.
-    fireEvent.click(screen.getByRole("button", { name: "Lock in" }));
-    await act(async () => {
-      await new Promise((settle) => setTimeout(settle, 0));
-    });
-    view.rerender(<StonePaperScissors {...screenProps({ ...withRun(before), runs: [...held.values()] })} />);
-
-    expect(await screen.findByRole("heading", { name: "You take it." })).toBeInTheDocument();
-    expect(app.refreshActivity).toHaveBeenCalledExactlyOnceWith("duo-1", "sps-1");
-    expect(app.startActivity).toHaveBeenCalledOnce();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  });
 });
 
 describe("useRun refresh", () => {
@@ -417,71 +353,71 @@ describe("useRun sending an answer again", () => {
   const offline = () => new ApiError({ kind: "network", status: 0, code: "network_error", title: "Offline" });
   const commandOf = (call: number): unknown => app.answerActivity.mock.calls[call]?.[4];
 
-  async function hook(on: Duo = withRun(sps())) {
+  async function hook(on: Duo = withRun(tot())) {
     app.startActivity.mockResolvedValue(on.runs[0] as DuoActivityRun);
-    const view = renderHook(({ duo: current }) => useRun(current, "stone_paper_scissors"), {
+    const view = renderHook(({ duo: current }) => useRun(current, "this_or_that"), {
       initialProps: { duo: on },
     });
-    await waitFor(() => expect(view.result.current.run?.id).toBe("sps-1"));
+    await waitFor(() => expect(view.result.current.run?.id).toBe("tot-1"));
     return view;
   }
 
   it("retries a failed answer under the same command id, so the server never counts it twice", async () => {
     const { result } = await hook();
     app.answerActivity.mockRejectedValueOnce(offline());
-    app.answerActivity.mockResolvedValueOnce(sps({ version: 2, sealed: "paper" }));
+    app.answerActivity.mockResolvedValueOnce(tot({ version: 2, sealed: picked() }));
     await act(async () => {
-      await result.current.answer("r1", { type: "throw", throw: "paper" });
+      await result.current.answer("q1", pick());
     });
     expect(result.current.error).not.toBeNull();
     let got: unknown = null;
     await act(async () => {
-      got = await result.current.answer("r1", { type: "throw", throw: "paper" });
+      got = await result.current.answer("q1", pick());
     });
     expect(app.answerActivity).toHaveBeenCalledTimes(2);
     expect(commandOf(1)).toBe(commandOf(0));
-    expect(got).toMatchObject({ version: 2, sealed: "paper" });
+    expect(got).toMatchObject({ version: 2, sealed: picked() });
     expect(result.current.error).toBeNull();
   });
 
   it("sends a changed answer under a new command id", async () => {
     const { result } = await hook();
     app.answerActivity.mockRejectedValueOnce(offline());
-    app.answerActivity.mockResolvedValueOnce(sps({ version: 2, sealed: "stone" }));
+    app.answerActivity.mockResolvedValueOnce(tot({ version: 2, sealed: picked(1) }));
     await act(async () => {
-      await result.current.answer("r1", { type: "throw", throw: "paper" });
+      await result.current.answer("q1", pick());
     });
     await act(async () => {
-      await result.current.answer("r1", { type: "throw", throw: "stone" });
+      await result.current.answer("q1", pick(1));
     });
     expect(commandOf(1)).not.toBe(commandOf(0));
   });
 
   it("uses a new command id for the next answer once one went through", async () => {
     const { result } = await hook();
-    app.answerActivity.mockResolvedValueOnce(sps({ version: 2, sealed: "paper" }));
-    app.answerActivity.mockResolvedValueOnce(sps({ version: 3, sealed: "paper" }));
+    app.answerActivity.mockResolvedValueOnce(tot({ version: 2, sealed: picked() }));
+    app.answerActivity.mockResolvedValueOnce(tot({ version: 3, sealed: picked() }));
     await act(async () => {
-      await result.current.answer("r1", { type: "throw", throw: "paper" });
+      await result.current.answer("q1", pick());
     });
     await act(async () => {
-      await result.current.answer("r1", { type: "throw", throw: "paper" });
+      await result.current.answer("q1", pick());
     });
     expect(commandOf(1)).not.toBe(commandOf(0));
   });
 
   it("fetches that run when the server says it was sealed already (a retry whose first try got through)", async () => {
     const { result } = await hook();
-    const sealed = sps({ version: 2, sealed: "paper" });
+    const sealed = tot({ version: 2, sealed: picked() });
     app.answerActivity.mockRejectedValueOnce(
       new ApiError({ kind: "http", status: 409, code: "already_answered", title: "Already answered" }),
     );
     app.refreshActivity.mockResolvedValueOnce(sealed);
     let got: unknown = null;
     await act(async () => {
-      got = await result.current.answer("r1", { type: "throw", throw: "paper" });
+      got = await result.current.answer("q1", pick());
     });
-    expect(app.refreshActivity).toHaveBeenCalledExactlyOnceWith("duo-1", "sps-1");
+    expect(app.refreshActivity).toHaveBeenCalledExactlyOnceWith("duo-1", "tot-1");
     // Only the opening started anything.
     expect(app.startActivity).toHaveBeenCalledOnce();
     expect(got).toBe(sealed);
@@ -495,7 +431,7 @@ describe("useRun sending an answer again", () => {
     );
     let got: unknown = "x";
     await act(async () => {
-      got = await result.current.answer("r1", { type: "throw", throw: "paper" });
+      got = await result.current.answer("q1", pick());
     });
     expect(got).toBeNull();
     expect(result.current.error).toBe("This game is over.");
@@ -505,17 +441,17 @@ describe("useRun sending an answer again", () => {
 
 describe("useRun starting", () => {
   it("starts the next run on restart after a finish", async () => {
-    const finished = sps({ status: "completed", version: 9, winner: "me", score: { mine: 3, theirs: 0 } });
-    const next = sps({ id: "sps-2" });
+    const finished = tot({ status: "completed", version: 9 });
+    const next = tot({ id: "tot-2" });
     app.startActivity.mockResolvedValueOnce(finished).mockResolvedValueOnce(next);
-    const { result, rerender } = renderHook(({ duo: current }) => useRun(current, "stone_paper_scissors"), {
+    const { result, rerender } = renderHook(({ duo: current }) => useRun(current, "this_or_that"), {
       initialProps: { duo: { ...withRun(finished), runs: [finished, next] } },
     });
-    await waitFor(() => expect(result.current.run?.id).toBe("sps-1"));
+    await waitFor(() => expect(result.current.run?.id).toBe("tot-1"));
     act(() => result.current.restart());
     expect(result.current.run).toBeUndefined();
     rerender({ duo: { ...withRun(finished), runs: [finished, next] } });
-    await waitFor(() => expect(result.current.run?.id).toBe("sps-2"));
+    await waitFor(() => expect(result.current.run?.id).toBe("tot-2"));
     expect(app.startActivity).toHaveBeenCalledTimes(2);
   });
 
@@ -550,14 +486,14 @@ describe("useRun starting", () => {
 });
 
 describe("answered", () => {
-  const revealed = { mine: "paper", theirs: "stone", winner: "me" } as const;
+  const revealed = { questionId: "q1", mine: 0, theirs: 1 } as const;
 
-  it("has a throw in once it's sealed or revealed, and every round once the run is done", () => {
-    expect(answered(sps(), "r1")).toBe(false);
-    expect(answered(sps({ sealed: "stone" }), "r1")).toBe(true);
-    expect(answered(sps({ rounds: [revealed] }), "r1")).toBe(true);
-    expect(answered(sps({ rounds: [revealed] }), "r2")).toBe(false);
-    expect(answered(sps({ status: "completed" }), "r4")).toBe(true);
+  it("has a pick in once it's sealed or revealed, and every question once the run is done", () => {
+    expect(answered(tot(), "q1")).toBe(false);
+    expect(answered(tot({ sealed: picked() }), "q1")).toBe(true);
+    expect(answered(tot({ rounds: [revealed] }), "q1")).toBe(true);
+    expect(answered(tot({ rounds: [revealed] }), "q2")).toBe(false);
+    expect(answered(tot({ status: "completed" }), "q2")).toBe(true);
   });
 
   it("has a letter open while it's being written, and a sheet once handed in", () => {
@@ -605,14 +541,7 @@ describe("answered", () => {
       moves: [{ ...move, closed: [] }],
       score: { mine: 0, theirs: 0 },
     };
-    const drop: DropFourRun = {
-      ...common,
-      kind: "drop_four",
-      columns: Array.from({ length: 7 }, (_, i) => (i === 4 ? ["me"] : [])),
-      moves: [move],
-      line: null,
-    };
-    for (const run of [ttt, dots, drop]) {
+    for (const run of [ttt, dots]) {
       expect(answered(run, "m1")).toBe(true);
       expect(answered(run, "m2")).toBe(false);
       expect(answered(run, "word")).toBe(false);

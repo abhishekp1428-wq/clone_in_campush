@@ -12,14 +12,11 @@ from app.modules.activities.rules import (
     chess,
     cricket,
     dots,
-    drop_four,
     ludo,
     npat,
     petals,
     quiz,
-    race,
     sketch,
-    sps,
     swim,
     truth,
     ttt,
@@ -29,13 +26,10 @@ from app.modules.activities.rules.after_dark_packs import prompts_for
 from app.modules.activities.rules.common import (
     CHOICE_KIND,
     CHOICE_KINDS,
-    GUESS,
     SINGLE_ROUND,
-    STATEMENTS,
     WRITTEN_KIND,
     WRITTEN_KINDS,
     Answers,
-    author_of,
     movie_rounds,
     round_keys,
     round_revealed,
@@ -44,7 +38,6 @@ from app.modules.activities.rules.common import (
 from app.modules.activities.rules.sealed import status_of
 from app.modules.activities.schemas import (
     BallOut,
-    BingoRunOut,
     ChoiceRoundOut,
     ChoiceRunOut,
     CricketRunOut,
@@ -72,10 +65,6 @@ from app.modules.activities.schemas import (
     SealedNeverOut,
     Side,
     SongSwapRunOut,
-    SpsRoundOut,
-    SpsRunOut,
-    SpsScoreOut,
-    TwoTruthsRunOut,
     WrittenRunOut,
 )
 
@@ -212,52 +201,6 @@ def view(
             partner_answered=[key for key in keys if key in theirs],
         )
 
-    if run.kind is ActivityKind.TWO_TRUTHS:
-        author = author_of(run)
-        written = answers.get((author, STATEMENTS))
-        guesser = partner if author == viewer else viewer
-        guess = answers.get((guesser, GUESS))
-        # The author knows their lie; the guesser learns it by guessing (which ends the run).
-        shows_lie = written is not None and (author == viewer or guess is not None)
-        return TwoTruthsRunOut(
-            **base,
-            kind="two_truths",
-            author=side_of(author, viewer),
-            statements=list(written["statements"]) if written else None,
-            lie_index=int(written["lieIndex"]) if written and shows_lie else None,
-            guess=int(guess["guess"]) if guess and (guesser == viewer or done) else None,
-        )
-
-    if run.kind is ActivityKind.STONE_PAPER_SCISSORS:
-        pair = sps.members_of(run)
-        played = sps.revealed_rounds(pair, answers)
-        latest = sps.keys(pair, answers)[-1]
-        score = sps.score_of(pair, answers)
-        ended = sps.finished(pair, answers)
-        mine_points, their_points = score[viewer], score[partner]
-        if not ended:
-            winner: Side | Literal["draw"] | None = None
-        elif mine_points == their_points:
-            winner = "draw"
-        else:
-            winner = "me" if mine_points > their_points else "them"
-        return SpsRunOut(
-            **base,
-            kind="stone_paper_scissors",
-            rounds=[
-                SpsRoundOut(
-                    mine=mine[key]["throw"],
-                    theirs=theirs[key]["throw"],
-                    winner=None if taken is None else side_of(taken, viewer),
-                )
-                for key, taken in played
-            ],
-            sealed=mine[latest]["throw"] if latest in mine and latest not in theirs else None,
-            partner_threw=latest in theirs and latest not in mine and not ended,
-            score=SpsScoreOut(mine=mine_points, theirs=their_points),
-            winner=winner,
-        )
-
     if run.kind is ActivityKind.NAME_PLACE_ANIMAL_THING:
         pair = npat.members_of(run)
         scored = npat.scores_of(run, pair, answers)
@@ -365,14 +308,12 @@ def view(
         return word.view(run, viewer, partner, answers, base)
     if run.kind is ActivityKind.TRUTH_OR_DARE:
         return truth.view(run, viewer, partner, answers, base)
-    if run.kind is ActivityKind.EGG_RACE:
-        return race.view(run, viewer, partner, answers, base)
+
     if run.kind is ActivityKind.SWIM_TEAM:
         return swim.view(run, viewer, partner, answers, base)
     if run.kind is ActivityKind.DOTS_AND_BOXES:
         return dots.view(run, viewer, partner, answers, base)
-    if run.kind is ActivityKind.DROP_FOUR:
-        return drop_four.view(run, viewer, partner, answers, base)
+
     if run.kind is ActivityKind.PETALS:
         return petals.view(run, viewer, partner, answers, base)
     if run.kind is ActivityKind.ROUGH_SKETCH:
@@ -402,14 +343,7 @@ def view(
             partner_answered=answered,
             saved=run.saved_at is not None,
         )
-    if run.kind is ActivityKind.CAMPUS_BINGO:
-        return BingoRunOut(
-            **base,
-            kind="campus_bingo",
-            mine=list(own["marks"]) if own else None,
-            theirs=list(other["marks"]) if other else None,
-            partner_answered=answered,
-        )
+
     return SongSwapRunOut(
         **base,
         kind="song_swap",
