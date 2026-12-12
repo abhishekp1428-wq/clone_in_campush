@@ -37,3 +37,14 @@ describe("the Music Room's player", () => {
     expect(listener).toHaveBeenCalled();
   });
 });
+
+describe("a found song's stream", () => {
+  it("starts once it has arrived, when play was asked for before", async () => {
+    streamUrl.mockResolvedValueOnce("https://example.test/live.m3u8");
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+    const player = new MixedPlayer(new SynthPlayer(1));
+    player.load(streamed, 0);
+    await player.play();
+    await vi.waitFor(() => expect(play).toHaveBeenCalledTimes(1));
+  });
+});
