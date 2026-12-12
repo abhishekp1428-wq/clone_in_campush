@@ -56,10 +56,12 @@ from app.modules.activities.rules import (
 )
 from app.modules.activities.schemas import AnswerIn, RunOut, RunsPage
 from app.modules.activities.summary import NOT_ENDED
+from app.modules.chat.contact import refuse_contact_details
 from app.modules.duos import after_dark, moments
 from app.modules.duos.lifecycle import partner_of
 from app.modules.duos.service import member_duo
 from app.modules.likes import allowances
+from app.modules.likes.service import effective_plan
 from app.modules.profiles import catalog
 from app.modules.rooms import media, music
 
@@ -557,6 +559,15 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
+async def _within_plan(db: AsyncSession, viewer: uuid.UUID, text: str, now: datetime) -> None:
+    """A written answer reaches the other member as words, so it holds the Free plan's
+    shape the way a Free message does (``chat.contact``): where the plan limits
+    messages, it carries no contact details. A paid plan's words are not read."""
+    plan = await effective_plan(db, viewer, now)
+    if plan.message_char_limit is not None:
+        refuse_contact_details(text)
+
+
 async def answer(
     db: AsyncSession,
     cipher: FieldCipher,
@@ -597,6 +608,8 @@ async def answer(
     cleaned = rules.clean_answer(
         run, viewer, body.round_key, body.answer, answers, rand=secrets.randbelow, now=now
     )
+    if run.kind in rules.WRITTEN_KINDS:
+        await _within_plan(db, viewer, cleaned["text"], now)
 
     db.add(
         ActivityAnswer(

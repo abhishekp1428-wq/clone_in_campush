@@ -1,4 +1,5 @@
-"""Refusing contact details in a Free student's one message.
+"""Refusing contact details in a Free student's one message, and in their written
+answers to a Duo's games (``activities.service``), which would otherwise carry them.
 
 Free gives one message. At the app's full length that is not a conversation
 opener, it is one free delivery of a phone number: the student writes their
@@ -21,6 +22,8 @@ from __future__ import annotations
 
 import re
 import unicodedata
+
+from app.core.errors import unprocessable
 
 #: Digits in a row, once the things people put between them are taken out.
 #: Seven is below every Indian mobile number (ten) and above a room number, a
@@ -88,3 +91,16 @@ REFUSALS = {
     "platform": "Other apps can't go in a free message.",
     "link": "Links can't go in a free message.",
 }
+
+
+def refuse_contact_details(text: str) -> None:
+    """422 ``contact_details_refused`` when ``text`` carries a contact detail. The
+    caller decides whether the writer's plan holds them to this."""
+    found = contact_details_in(text)
+    if found is not None:
+        raise unprocessable(
+            "contact_details_refused",
+            REFUSALS[found],
+            fields={"text": "contact_details"},
+            detail="Say hello here — you can swap details once you're talking.",
+        )

@@ -34,7 +34,7 @@ from app.core.rate_limit import Limit
 from app.core.text import strip_invisible
 from app.db.models import DuoMember, DuoMessage, Match, MessageHide, MessageReaction
 from app.infra.outbox import emit
-from app.modules.chat.contact import REFUSALS, contact_details_in
+from app.modules.chat.contact import refuse_contact_details
 from app.modules.chat.schemas import (
     EMOJI,
     KIND,
@@ -152,14 +152,7 @@ async def _within_plan(db: AsyncSession, viewer_id: uuid.UUID, text: str) -> Non
             fields={"text": "too_long"},
             detail="Crush gives you the whole conversation.",
         )
-    found = contact_details_in(text)
-    if found is not None:
-        raise unprocessable(
-            "contact_details_refused",
-            REFUSALS[found],
-            fields={"text": "contact_details"},
-            detail="Say hello here — you can swap details once you're talking.",
-        )
+    refuse_contact_details(text)
 
 
 async def send(
