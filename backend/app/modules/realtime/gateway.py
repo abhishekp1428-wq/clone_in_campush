@@ -134,17 +134,18 @@ async def _authenticate(app: FastAPI, websocket: WebSocket) -> _Student | int:
         resolved = await resolve_session(db, token, settings)
         if resolved is None:
             return CLOSE_UNAUTHORIZED
-        if resolved.due_refresh:
-            await refresh_session(app.state.db, resolved, settings)
         found = await membership_of(db, resolved.user.id)
-        if (
-            found is None
-            or not found[1].is_active
-            or resolved.user.human_verified_at is None
-            or resolved.user.id_verified_at is None
-        ):
-            return CLOSE_FORBIDDEN
-        return _Student(user_id=resolved.user.id, session_id=resolved.session_id)
+    # Once the connection above is back in the pool: never two at a time (auth.deps).
+    if resolved.due_refresh:
+        await refresh_session(app.state.db, resolved, settings)
+    if (
+        found is None
+        or not found[1].is_active
+        or resolved.user.human_verified_at is None
+        or resolved.user.id_verified_at is None
+    ):
+        return CLOSE_FORBIDDEN
+    return _Student(user_id=resolved.user.id, session_id=resolved.session_id)
 
 
 @router.websocket("/realtime")

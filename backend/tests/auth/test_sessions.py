@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -9,12 +10,13 @@ import pytest
 from fastapi import Response
 from pydantic import ValidationError
 from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.core.security import sha256_hex
 from app.db.enums import UserStatus
 from app.db.models import AuditLog, User, UserSession
 from app.modules.auth.sessions import clear_session_cookie, set_session_cookie
-from tests.auth.conftest import AuthHarness
+from tests.auth.conftest import AuthHarness, open_harness
 from tests.conftest import deployed_overrides, make_settings
 
 pytestmark = pytest.mark.integration
@@ -99,6 +101,40 @@ async def test_activity_slides_the_expiry_forward(auth: AuthHarness) -> None:
     refreshed = await _session_row(auth)
     assert refreshed.expires_at > datetime.now(UTC) + timedelta(days=29)
     assert refreshed.last_seen_at > two_days_ago
+
+
+async def test_a_burst_of_first_requests_of_the_day_does_not_lock_up_the_pool(
+    db_engine: AsyncEngine,
+) -> None:
+    """Sliding a session's expiry needs a connection of its own. A request that
+    asked for it while holding another locked the pool up as soon as as many
+    asked at once as there are connections, until they all timed out."""
+    async for auth in open_harness(
+        db_engine,
+        database_pool_size=2,
+        database_max_overflow=0,
+        database_pool_timeout_seconds=3,
+    ):
+        tokens = []
+        for _ in range(4):
+            await auth.sign_in(_email())
+            tokens.append(auth.client.cookies["cc_session"])
+            auth.client.cookies.clear()
+        two_days_ago = datetime.now(UTC) - timedelta(days=2)
+        await auth.db.execute(update(UserSession).values(last_seen_at=two_days_ago))
+        await auth.db.commit()
+
+        responses = await asyncio.gather(
+            *(
+                auth.client.get("/v1/me", headers={"Cookie": f"cc_session={token}"})
+                for token in tokens
+            )
+        )
+        assert [response.status_code for response in responses] == [200] * 4
+        assert all("Max-Age=2592000" in response.headers["set-cookie"] for response in responses)
+        seen = (await auth.db.scalars(select(UserSession.last_seen_at))).all()
+        assert len(seen) == 4
+        assert min(seen) > two_days_ago
 
 
 async def test_logout_revokes_the_session_and_clears_the_cookie(auth: AuthHarness) -> None:
