@@ -46,6 +46,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Collection, Iterator
 from typing import Literal
 
 from app.core.errors import unprocessable
@@ -140,23 +141,35 @@ def _has_phone_number(text: str) -> bool:
     return _MOBILE.search(re.sub(r"\D", "", _NOT_A_NUMBER.sub(" ", text))) is not None
 
 
-def contact_details_in(text: str, *, platforms: bool = True) -> str | None:
+def _kinds(plain: str, platforms: bool) -> Iterator[str]:
+    """The kinds of contact detail in text already in its reading form, in the order
+    a refusal names them."""
+    if _has_phone_number(plain):
+        yield "number"
+    if _HANDLE.search(plain):
+        yield "handle"
+    if platforms and (_PLATFORM.search(plain) or _SNAP.search(plain)):
+        yield "platform"
+    if _LINK.search(plain):
+        yield "link"
+
+
+def contact_details_in(
+    text: str, *, platforms: bool = True, allowed: Collection[str] = ()
+) -> str | None:
     """What kind of contact detail this text carries, or None. ``platforms`` False:
-    another app's name alone is not one.
+    another app's name alone is not one. ``allowed``: kinds that don't count, because
+    where the text is going already holds them (a profile saved with a number).
 
     The answer names the kind rather than the characters, so a refusal can say
     something useful without quoting back what the student wrote.
     """
-    plain = _reading(text)
-    if _has_phone_number(plain):
-        return "number"
-    if _HANDLE.search(plain):
-        return "handle"
-    if platforms and (_PLATFORM.search(plain) or _SNAP.search(plain)):
-        return "platform"
-    if _LINK.search(plain):
-        return "link"
-    return None
+    return next((k for k in _kinds(_reading(text), platforms) if k not in allowed), None)
+
+
+def contact_kinds_in(text: str) -> frozenset[str]:
+    """Every kind of contact detail this text carries."""
+    return frozenset(_kinds(_reading(text), True))
 
 
 #: What the student is told: what can't go in, and what to do instead, because the
@@ -182,10 +195,14 @@ _INSTEAD: dict[Written, str] = {
 
 
 def contact_refusal(
-    text: str, written: Written | Literal["profile"], *, platforms: bool = True
+    text: str,
+    written: Written | Literal["profile"],
+    *,
+    platforms: bool = True,
+    allowed: Collection[str] = (),
 ) -> str | None:
     """Why ``text`` can't go where it's being written, in a sentence; None when it can."""
-    found = contact_details_in(text, platforms=platforms)
+    found = contact_details_in(text, platforms=platforms, allowed=allowed)
     return None if found is None else f"{_REFUSED[found]} can't go in {_WHERE[written]}."
 
 

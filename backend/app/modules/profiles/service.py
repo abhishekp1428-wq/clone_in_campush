@@ -50,11 +50,14 @@ from app.modules.profiles.rules import (
     check_name,
     check_option_or_own,
     check_prompts,
+    check_read_together,
     check_red_flags,
     check_selections,
     check_semester,
     check_username,
+    public_words,
     today_on_campus,
+    typed_words,
     username_problem,
 )
 from app.modules.profiles.schemas import ProfileAnswers, ProfileEdit, PromptIn
@@ -295,6 +298,20 @@ async def complete_onboarding(
     red_flags = check_red_flags(body.red_flags, body.custom_red_flag, problems)
     prompts = check_prompts(_prompt_pairs(body.prompts), problems, minimum=1)
     bio = check_bio(body.bio, problems)
+    check_read_together(
+        {},
+        public_words(
+            name=name,
+            username=username,
+            city=city,
+            campus_location=campus_location,
+            intent_custom=intent_custom,
+            bio=bio,
+            selections=selections,
+            prompts=prompts,
+        ),
+        problems,
+    )
     if "username" not in problems.fields and not await username_free(
         db, username, user_id, college_id
     ):
@@ -366,28 +383,25 @@ async def complete_onboarding(
 # --- editing -------------------------------------------------------------------------------
 
 
-async def _words_on(db: AsyncSession, profile: Profile) -> frozenset[str]:
-    """The words other students already read on this profile, each as it's stored."""
+async def _saved_lists(
+    db: AsyncSession, user_id: uuid.UUID
+) -> tuple[dict[SelectionCategory, list[Selection]], list[PromptAnswer]]:
+    """The lists and prompts a profile has now, as the checks see them."""
+    selections: dict[SelectionCategory, list[Selection]] = {}
     chosen = await db.scalars(
-        select(ProfileSelection.value).where(ProfileSelection.user_id == profile.user_id)
+        select(ProfileSelection)
+        .where(ProfileSelection.user_id == user_id)
+        .order_by(ProfileSelection.position)
     )
-    prompts = await db.execute(
-        select(ProfilePrompt.question, ProfilePrompt.answer).where(
-            ProfilePrompt.user_id == profile.user_id
-        )
+    for row in chosen:
+        selections.setdefault(row.category, []).append(Selection(row.value, row.is_custom))
+    answered = await db.scalars(
+        select(ProfilePrompt)
+        .where(ProfilePrompt.user_id == user_id)
+        .order_by(ProfilePrompt.position)
     )
-    return frozenset(
-        [
-            profile.name,
-            profile.username,
-            profile.city,
-            profile.campus_location or "",
-            profile.intent_custom or "",
-            profile.bio,
-            *chosen,
-            *(words for prompt in prompts.tuples() for words in prompt),
-        ]
-    )
+    prompts = [PromptAnswer(row.question, row.answer, row.is_custom) for row in answered]
+    return selections, prompts
 
 
 async def edit_profile(
@@ -403,7 +417,18 @@ async def edit_profile(
         )
 
     problems = Problems()
-    saved = await _words_on(db, profile)
+    saved_lists, saved_prompts = await _saved_lists(db, user_id)
+    before = public_words(
+        name=profile.name,
+        username=profile.username,
+        city=profile.city,
+        campus_location=profile.campus_location,
+        intent_custom=profile.intent_custom,
+        bio=profile.bio,
+        selections=saved_lists,
+        prompts=saved_prompts,
+    )
+    saved = typed_words(before)
     changed: list[str] = []
     if body.name is not None:
         profile.name = check_name(body.name, problems, saved)
@@ -454,6 +479,20 @@ async def edit_profile(
         check_prompts(_prompt_pairs(body.prompts), problems, saved, minimum=0)
         if body.prompts is not None
         else None
+    )
+    check_read_together(
+        before,
+        public_words(
+            name=profile.name,
+            username=profile.username,
+            city=profile.city,
+            campus_location=profile.campus_location,
+            intent_custom=profile.intent_custom,
+            bio=profile.bio,
+            selections={**saved_lists, **replaced},
+            prompts=saved_prompts if prompts is None else prompts,
+        ),
+        problems,
     )
     problems.raise_if_any()
 

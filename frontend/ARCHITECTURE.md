@@ -662,6 +662,8 @@ words for toasts, and a 401 notifies `onUnauthorized`. Types come from
   The server checks every field another student sees (name, username, city,
   campus location, the intention in their own words, the four lists, prompts and
   bio), new words only, and answers `profile_invalid` with the reason per field.
+  The fields are read one by one and then as one text, so half a number in the
+  bio and half in a prompt is refused, on the changed field that completes it.
   Onboarding goes back to the question, and both it and Edit profile say the
   reason under that field (`FieldProblem`) until the answer changes.
 - **Photos** (`PhotoGrid`): each is decoded upright, scaled to at most 2048 px

@@ -37,7 +37,7 @@ Supporting pieces:
 | Red flags | 1–5 including one in their own words (≤ 100); only known ids |
 | Prompts | Onboarding 2, Edit profile 0–3; bank or own question ≤ 70 (gets a trailing "…"); answers 3–160; questions distinct |
 | Bio | 8–180 |
-| Anything another student reads (name, username, city, campus location, own-words intent, interests, vibes, rhythm, hangout, prompts, bio) | No phone number, handle, link or other app, on any plan (`chat/contact.py`). New words only: what's on the profile already stays and doesn't block another edit |
+| Anything another student reads (name, username, city, campus location, own-words intent, interests, vibes, rhythm, hangout, prompts, bio) | No phone number, handle, link or other app, on any plan (`chat/contact.py`: a number is 7 digits or more written as one, or ten digits from a 6 to 9 in the text once times, years and dates are out; `@ name` with a space only with a digit or `_`; "snap" only where it reads as the app). Each field is read, then the whole profile as one text (`rules.check_read_together`), so half a number in the bio and half in a prompt is refused, on the changed field that completes it. New words only: what's on the profile already stays and doesn't block another edit, or a detail it already held |
 
 ## Frontend
 

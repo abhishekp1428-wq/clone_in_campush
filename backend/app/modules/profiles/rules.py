@@ -8,21 +8,23 @@ Whatever another student can read (name, username, city, campus location, the
 intention in their own words, the four lists, prompts and bio) also carries no
 contact details, on every plan: the whole campus reads a profile. ``saved`` is
 what's on the profile already (``service``): those words stay as they are, so only
-new ones are checked.
+new ones are checked. Each field is read on its own, and then the whole profile as one
+text (``check_read_together``), so half a number in the bio and half in a prompt is
+still a number.
 """
 
 from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta, timezone
 
 from app.core.errors import AppError, unprocessable
 from app.core.text import mixes_lookalike_scripts, strip_invisible
 from app.db.enums import Identity, SelectionCategory
-from app.modules.chat.contact import contact_refusal
+from app.modules.chat.contact import contact_kinds_in, contact_refusal
 from app.modules.profiles.catalog import (
     CAMPUS_LOCATION_OPTIONS,
     INTENT_IDS,
@@ -333,3 +335,87 @@ def check_red_flags(ids: list[str], custom: str, problems: Problems) -> RedFlags
     if not Limits.RED_FLAGS_MIN <= count <= Limits.RED_FLAGS_MAX:
         problems.add("redFlags", f"Pick {Limits.RED_FLAGS_MIN} to {Limits.RED_FLAGS_MAX}.")
     return RedFlags(ids=unique, custom=words)
+
+
+# --- the whole profile, read as one text ---------------------------------------------------
+
+#: What was typed in every field another student reads, under the key a refusal is shown
+#: on, in the order the profile page reads them.
+PublicWords = dict[str, list[str]]
+
+#: How the lists follow the intention on the profile page.
+_LISTS_IN_ORDER = (
+    SelectionCategory.HANGOUT,
+    SelectionCategory.INTEREST,
+    SelectionCategory.VIBE,
+    SelectionCategory.RHYTHM,
+)
+
+
+def public_words(
+    *,
+    name: str,
+    username: str,
+    city: str,
+    campus_location: str | None,
+    intent_custom: str | None,
+    bio: str,
+    selections: Mapping[SelectionCategory, Sequence[Selection]],
+    prompts: Sequence[PromptAnswer],
+) -> PublicWords:
+    """The typed words of a profile, field by field. A built-in option or question is
+    the app's, not theirs, so only their own are here."""
+    words: PublicWords = {
+        "name": [name],
+        "username": [username],
+        "city": [city],
+        "campusLocation": [campus_location or ""],
+        "bio": [bio],
+    }
+    for index, prompt in enumerate(prompts):
+        words[f"prompts.{index}"] = (
+            [prompt.question, prompt.answer] if prompt.is_custom else [prompt.answer]
+        )
+    words["customIntention"] = [intent_custom or ""]
+    for category in _LISTS_IN_ORDER:
+        words[FIELD_OF[category]] = [
+            item.value for item in selections.get(category, ()) if item.is_custom
+        ]
+    return words
+
+
+def typed_words(words: PublicWords) -> frozenset[str]:
+    return frozenset(word for field_words in words.values() for word in field_words)
+
+
+def check_read_together(before: PublicWords, after: PublicWords, problems: Problems) -> None:
+    """The profile's words, with the change made, read as one text.
+
+    Each field passing alone isn't enough: "98765" in the bio and "43210" in a prompt
+    is a phone number to whoever reads down the page. It is read in the order the page
+    shows it, and the other way round (a number starts with its first half), and
+    refused when it holds a kind of contact detail that the saved profile didn't, or
+    when the new words alone do. A profile that already holds a number can still change
+    its city. The message lands on the changed field that completes the detail, never
+    on one that wasn't touched.
+    """
+    saved = typed_words(before)
+    for backwards in (False, True):
+        order = slice(None, None, -1 if backwards else 1)
+        held = contact_kinds_in(
+            "\n".join(w for _, words in list(before.items())[order] for w in words)
+        )
+        read: list[str] = []
+        fresh: list[str] = []
+        changed: str | None = None
+        for key, words in list(after.items())[order]:
+            read.extend(words)
+            if new := [word for word in words if word not in saved]:
+                fresh.extend(new)
+                changed = key
+            refusal = contact_refusal("\n".join(fresh), "profile") or contact_refusal(
+                "\n".join(read), "profile", allowed=held
+            )
+            if refusal and changed:
+                problems.add(changed, refusal)
+                return
