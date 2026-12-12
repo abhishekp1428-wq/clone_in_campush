@@ -21,13 +21,14 @@ from __future__ import annotations
 
 import json
 import math
+import random
 import secrets
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select, text, update
+from sqlalchemy import ColumnElement, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -47,7 +48,6 @@ from app.modules.activities.rules import (
     ludo,
     petals,
     quiz,
-    quiz_bank,
     sketch,
     swim,
     truth,
@@ -79,6 +79,8 @@ IDLE_AFTER = timedelta(days=14)
 IDLE_BATCH = 200
 PAGE_DEFAULT = 50
 PAGE_MAX = 100
+# The deal's randomness, one for the server; a test puts a seeded ``random.Random`` here.
+_RNG: random.Random = secrets.SystemRandom()
 
 
 def run_not_found() -> AppError:
@@ -286,13 +288,38 @@ async def _profile_answers(
     }
 
 
+async def _last_seen(db: AsyncSession, match: Match, kind: ActivityKind) -> dict[str, datetime]:
+    """When this Duo last had each question of ``kind``: question id → ``created_at`` of
+    the latest earlier run that dealt it (``content["questions"]``; a written kind's one
+    ``content["question"]``). An ended run wasn't played, so it doesn't count; a Quiz
+    Battle's does, because a question once opened is used and ending can't bring it back.
+
+    Aggregated in SQL: one row a question, however long the Duo has played."""
+    if kind in rules.WRITTEN_KINDS:
+        dealt: ColumnElement[str] = ActivityRun.content["question"].astext
+    else:
+        dealt = func.jsonb_array_elements_text(ActivityRun.content["questions"])
+    counted = [ActivityRun.match_id == match.id, ActivityRun.kind == kind]
+    if kind is not ActivityKind.QUIZ_BATTLE:
+        counted.append(NOT_ENDED)
+    runs = select(dealt.label("question"), ActivityRun.created_at).where(*counted).subquery()
+    rows = await db.execute(
+        select(runs.c.question, func.max(runs.c.created_at))
+        .where(runs.c.question.is_not(None))
+        .group_by(runs.c.question)
+    )
+    return dict(rows.tuples().all())
+
+
 async def _new_content(
     db: AsyncSession, match: Match, kind: ActivityKind, viewer: uuid.UUID
 ) -> dict[str, Any]:
     """What the server picks for a new run.
 
-    Wave 1's unplayed questions ignore ended runs; Wave 2's per-kind history includes
-    them so a board role or private word isn't repeated just because a run was ended.
+    The question games deal the questions the Duo had longest ago (or never) first,
+    in a random order (``rules.fresh_order``, ``_last_seen``); the other games' history
+    includes ended runs, so a board role or private word isn't repeated just because a
+    run was ended.
     """
     if kind in {
         ActivityKind.TIC_TAC_TOE,
@@ -301,7 +328,6 @@ async def _new_content(
         ActivityKind.ROUGH_SKETCH,
         ActivityKind.CHESS,
         ActivityKind.LUDO,
-        ActivityKind.QUIZ_BATTLE,
         ActivityKind.WORD_BATTLE,
     }:
         earlier_games = await _earlier_of_kind(db, match, kind)
@@ -310,8 +336,6 @@ async def _new_content(
             return chess.new_content(match, viewer, earlier_games)
         if kind is ActivityKind.LUDO:
             return ludo.new_content(match, viewer, earlier_games)
-        if kind is ActivityKind.QUIZ_BATTLE:
-            return quiz.new_content(match.id, pair, earlier_games)
         if kind is ActivityKind.WORD_BATTLE:
             return word.new_content(pair, earlier_games, rand=secrets.randbelow)
         if kind is ActivityKind.TIC_TAC_TOE:
@@ -323,23 +347,17 @@ async def _new_content(
             return petals.new_content(match, viewer, earlier_games, rand=secrets.randbelow)
         return sketch.new_content(match, viewer, earlier_games, rand=secrets.randbelow)
 
-    earlier = list(
-        (
-            await db.scalars(
-                select(ActivityRun.content).where(
-                    ActivityRun.match_id == match.id, ActivityRun.kind == kind, NOT_ENDED
-                )
-            )
-        ).all()
-    )
+    if kind is ActivityKind.QUIZ_BATTLE:
+        pair = (match.user_low_id, match.user_high_id)
+        return quiz.new_content(pair, await _last_seen(db, match, kind), rng=_RNG)
     if kind in rules.CHOICE_KINDS:
-        played = [q for content in earlier for q in content.get("questions", [])]
-        order = rules.unplayed_first(
-            CONTENT.choice_questions[kind], f"{kind.value}:{match.id}", played
-        )
+        last_seen = await _last_seen(db, match, kind)
+        order = rules.fresh_order(CONTENT.choice_questions[kind], last_seen, _RNG)
         return {"questions": order[: CONTENT.choice_rounds[kind]]}
     if kind in after_dark_packs.PACKS:
-        return after_dark_packs.pack_content(match, kind, earlier)
+        return after_dark_packs.pack_content(
+            match, kind, await _last_seen(db, match, kind), rng=_RNG
+        )
     if kind is ActivityKind.SWIM_TEAM:
         # The lanes' seed: the server's randomness, stored, and new for every swim.
         return swim.new_content(match, viewer, secrets.randbits(31))
@@ -352,23 +370,21 @@ async def _new_content(
         likely = kind is ActivityKind.WHO_MORE_LIKELY
         ids = CONTENT.likely_ids if likely else CONTENT.never_ids
         rounds = CONTENT.likely_rounds if likely else CONTENT.never_rounds
-        played = [q for content in earlier for q in content.get("questions", [])]
-        order = rules.unplayed_first(ids, f"{kind.value}:{match.id}", played)
+        order = rules.fresh_order(ids, await _last_seen(db, match, kind), _RNG)
         # A pick of who is stored absolute, so the run keeps both members' ids.
         ids_of_both = [str(match.user_low_id), str(match.user_high_id)]
         return {"questions": order[:rounds], "members": ids_of_both}
     if kind is ActivityKind.GUESS_ME:
-        played = [q for content in earlier for q in content.get("questions", [])]
         members = [match.user_low_id, match.user_high_id]
-        content = rules.guess_me_content(match.id, played, await _profile_answers(db, members))
+        content = rules.guess_me_content(
+            await _last_seen(db, match, kind), await _profile_answers(db, members), rng=_RNG
+        )
         if not content["questions"]:
             raise conflict("nothing_to_guess", "There's nothing to guess about yet.")
         return content
     if kind in rules.WRITTEN_KINDS:
-        asked = [str(content["question"]) for content in earlier if "question" in content]
-        prefix = "oq" if kind is ActivityKind.OUR_QUESTIONS else "cm"
-        order = rules.unplayed_first(CONTENT.written_questions[kind], f"{prefix}:{match.id}", asked)
-        return {"question": order[0]}
+        last_seen = await _last_seen(db, match, kind)
+        return {"question": rules.fresh_order(CONTENT.written_questions[kind], last_seen, _RNG)[0]}
 
     if kind is ActivityKind.NAME_PLACE_ANIMAL_THING:
         letters = secrets.SystemRandom().sample(CONTENT.name_letters, CONTENT.name_rounds)
@@ -377,22 +393,20 @@ async def _new_content(
         other = match.user_high_id if viewer == match.user_low_id else match.user_low_id
         return {"order": [str(viewer), str(other)]}
     if kind is ActivityKind.MOVIE_PICK:
-        return {"rounds": [rules.movie_options(match.id, 1, [])]}
+        return {"rounds": [rules.movie_options([], rng=_RNG)]}
     return {}
 
 
 def _history_window(kind: ActivityKind) -> int:
     """How many of the latest runs a game's picker uses, ended ones included: only the
-    last game's order for Tic-tac-toe, Chess and Ludo; for the word, quiz and card games,
+    last game's order for Tic-tac-toe, Chess and Ludo; for the word and card games,
     as many runs as it takes to use their whole pool once (anything older could only be
     repeated anyway).
     Never the Duo's whole history, which one member can grow by starting and ending."""
     if kind in (ActivityKind.TIC_TAC_TOE, ActivityKind.CHESS, ActivityKind.LUDO):
         return 1
-    # Ended runs count too: a question or rack once opened is used, so ending a game
-    # can't bring the same ones back to be answered again.
-    if kind is ActivityKind.QUIZ_BATTLE:
-        return math.ceil(len(quiz_bank.BANK) / quiz.ROUNDS)
+    # Ended runs count too: a rack once opened is used, so ending a game can't bring
+    # the same ones back to be played again.
     if kind is ActivityKind.WORD_BATTLE:
         return math.ceil(len(word.RACK_WORDS) / word.ROUNDS)
     if kind is ActivityKind.PETALS:
@@ -732,7 +746,7 @@ async def next_round(
         if len(rounds) >= CONTENT.movie_max_rounds:
             raise conflict("no_more_rounds", "Time to choose together.")
         now = datetime.now(UTC)
-        options = rules.movie_options(match.id, after + 1, rules.picked_movies(answers))
+        options = rules.movie_options(rules.picked_movies(answers), rng=_RNG)
         run.content = {**run.content, "rounds": [*rounds, options]}
         _touch(run, now)
         emit(db, ACTIVITY_CHANGED, _changed(run, "updated", viewer))

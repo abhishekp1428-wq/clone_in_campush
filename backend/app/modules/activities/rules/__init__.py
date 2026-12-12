@@ -44,13 +44,12 @@ from app.modules.activities.rules.common import (
     Rand,
     answer_invalid,
     clean_text,
+    fresh_order,
     movie_rounds,
     not_ready,
     not_your_part,
-    rotation,
     round_keys,
     round_revealed,
-    unplayed_first,
 )
 from app.modules.activities.rules.outcome import outcome_of
 from app.modules.activities.rules.sealed import all_in, complete, keeps_moment
@@ -70,6 +69,7 @@ __all__ = [
     "clean_answer",
     "clean_text",
     "complete",
+    "fresh_order",
     "guess_me_content",
     "keeps_moment",
     "movie_options",
@@ -78,9 +78,7 @@ __all__ = [
     "not_your_part",
     "outcome_of",
     "picked_movies",
-    "rotation",
     "round_keys",
     "round_revealed",
-    "unplayed_first",
     "view",
 ]

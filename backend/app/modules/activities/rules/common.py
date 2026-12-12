@@ -1,21 +1,20 @@
 """What every activity's rules share: the kind groups, the problems an answer can
-raise, picking by a stable seed, and the round bookkeeping."""
+raise, the deal (least recently played first), and the round bookkeeping."""
 
 from __future__ import annotations
 
-import hashlib
+import random
 import unicodedata
 import uuid
-from collections.abc import Callable, Iterable, Mapping, Sequence
-from typing import Any, Final, Literal, TypeVar
+from collections.abc import Callable, Mapping, Sequence
+from datetime import datetime
+from typing import Any, Final, Literal
 
 from app.core.errors import AppError, conflict, too_early, unprocessable
 from app.core.text import strip_invisible
 from app.db.enums import ActivityKind
 from app.db.models import ActivityRun
 from app.modules.activities.schemas import Side
-
-T = TypeVar("T")
 
 # A ``secrets.randbelow``: a number in [0, n). Rules take it so tests can fix the draw.
 Rand = Callable[[int], int]
@@ -71,25 +70,24 @@ def not_your_part() -> AppError:
     return conflict("not_your_part", "That part of the activity is the other person's.")
 
 
-# --- picking -----------------------------------------------------------------------------------
+# --- the deal ----------------------------------------------------------------------------------
 
 
-def stable_hash(seed: str) -> int:
-    return int.from_bytes(hashlib.sha256(seed.encode()).digest()[:4], "big")
+def fresh_order(
+    ids: Sequence[str], last_seen: Mapping[str, datetime], rng: random.Random
+) -> list[str]:
+    """Every id once: ids never seen first, in random order; then seen ids, least
+    recently seen first, ties in random order.
 
-
-def rotation(items: Sequence[T], seed: str) -> list[T]:
-    """``items`` from a stable per-Duo starting point (the same seed, the same order)."""
-    if not items:
-        return []
-    start = stable_hash(seed) % len(items)
-    return [*items[start:], *items[:start]]
-
-
-def unplayed_first(ids: Sequence[str], seed: str, played: Iterable[str]) -> list[str]:
-    seen = set(played)
-    rotated = rotation(ids, seed)
-    return [i for i in rotated if i not in seen] + [i for i in rotated if i in seen]
+    ``rng`` is the server's ``secrets.SystemRandom()``; a test passes a seeded
+    ``random.Random``. A run stores what it was dealt: nothing is dealt again from a seed.
+    """
+    shuffled = list(ids)
+    rng.shuffle(shuffled)
+    never = [i for i in shuffled if i not in last_seen]
+    # A stable sort: ids last seen in the same run keep the shuffle's order.
+    seen = sorted((i for i in shuffled if i in last_seen), key=last_seen.__getitem__)
+    return never + seen
 
 
 # --- checking an answer ------------------------------------------------------------------------

@@ -8,6 +8,7 @@ From Abhishek's Campus Games (questions and timing), played on the Duo's own clo
 
 from __future__ import annotations
 
+import random
 import uuid
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
@@ -18,8 +19,8 @@ from app.modules.activities.rules import clocked
 from app.modules.activities.rules.common import (
     Answers,
     answer_invalid,
+    fresh_order,
     not_your_part,
-    unplayed_first,
 )
 from app.modules.activities.rules.quiz_bank import BANK, BY_ID, Question
 from app.modules.activities.schemas import (
@@ -41,13 +42,14 @@ SPEED: Final = 5
 
 
 def new_content(
-    match_id: uuid.UUID,
     members: tuple[uuid.UUID, uuid.UUID],
-    earlier: Sequence[Mapping[str, Any]],
+    last_seen: Mapping[str, datetime],
+    *,
+    rng: random.Random,
 ) -> dict[str, Any]:
-    """Seven questions, ones this Duo hasn't had first."""
-    played = [q for content in earlier for q in content.get("questions", [])]
-    order = unplayed_first([q["id"] for q in BANK], f"quiz:{match_id}", played)
+    """Seven questions: ones this Duo hasn't had first, then the ones it had longest ago
+    (``fresh_order``)."""
+    order = fresh_order([q["id"] for q in BANK], last_seen, rng)
     return {"members": [str(m) for m in members], "questions": order[:ROUNDS]}
 
 
