@@ -251,6 +251,17 @@ def test_choice_cards_follow_the_file() -> None:
     assert not any(card.tiebreak for card in CONTENT.choice_cards[ActivityKind.WOULD_YOU_RATHER])
 
 
+def test_this_or_that_has_a_full_deal_in_every_theme() -> None:
+    """A game deals nine cards from nine themes, then a tiebreak last. Every theme keeps
+    at least 20 cards for that and there are at least 24 tiebreaks, so a pair that
+    plays often still gets fresh cards."""
+    cards = CONTENT.choice_cards[ActivityKind.THIS_OR_THAT]
+    themed = Counter(card.theme for card in cards if not card.tiebreak)
+    assert len(themed) == 9, themed
+    assert min(themed.values()) >= 20, themed
+    assert sum(card.tiebreak for card in cards) >= 24
+
+
 def _card(raw: dict[str, Any], game: str, index: int = 0) -> dict[str, Any]:
     key = "statements" if game == "neverHaveIEver" else "questions"
     card: dict[str, Any] = raw[game][key][index]
@@ -423,6 +434,17 @@ def test_a_badly_written_card_is_refused(tmp_path: Path, case: str) -> None:
 # --- the copy: how the cards read side by side ------------------------------------------------
 
 
+# The four question decks, and where each keeps its cards.
+DECKS = (
+    ("thisOrThat", "questions"),
+    ("wouldYouRather", "questions"),
+    ("whoMoreLikely", "questions"),
+    ("neverHaveIEver", "statements"),
+)
+# The ideas that kept coming back while the cards were written.
+IDEAS = ("8 am", "fest", "dance", "chai", "rain", "song", "maggi", "canteen", "exam")
+
+
 def _package() -> dict[str, Any]:
     raw: dict[str, Any] = json.loads(PACKAGE.read_text(encoding="utf-8"))
     return raw
@@ -471,6 +493,20 @@ def test_starters_vary_within_each_game() -> None:
     assert sum("okay" in starter.lower() for starter in every) <= 2
     assert PACKAGE.read_text(encoding="utf-8").lower().count("be honest") <= 2
     assert [starter for starter in every if "!" in starter] == []
+
+
+def test_ideas_spread_across_each_deck() -> None:
+    """An idea that keeps coming back (chai, the fest, an exam...) is in no more than one
+    card in twenty of a deck, its starters included, and no card has an exclamation mark."""
+    raw = _package()
+    for game, key in DECKS:
+        cards = raw[game][key]
+        limit = math.ceil(len(cards) / 20)
+        words = {card["id"]: json.dumps({**card, "id": ""}).lower() for card in cards}
+        for idea in IDEAS:
+            hits = [i for i, text in words.items() if re.search(rf"\b{idea}\b", text)]
+            assert len(hits) <= limit, (game, idea, limit, hits)
+        assert [i for i, text in words.items() if "!" in text] == []
 
 
 def test_never_lines_name_nobody() -> None:
