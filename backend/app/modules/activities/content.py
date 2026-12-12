@@ -212,10 +212,11 @@ _DECKS: Final = (
 
 
 def _is_text(value: object, limit: int | None = None) -> bool:
-    """Words on a card: a non-empty string without surrounding spaces, within `limit`."""
+    """Words on a card: a non-empty line without surrounding spaces, within `limit`."""
     return (
         isinstance(value, str)
         and value == value.strip() != ""
+        and not any(ord(c) < 32 for c in value)
         and (limit is None or len(value) <= limit)
     )
 
@@ -270,6 +271,9 @@ def _card_problem(deck: _Deck, card: object) -> str | None:
             return f"{card_id}: {problem}"
     if all("rare" in option for option in options):
         return f"{card_id}: only one option can be rare"
+    # A tiebreak splits people about in half, so neither side is a rare pick.
+    if "tiebreak" in card and any("rare" in option for option in options):
+        return f"{card_id}: a tiebreak card has no rare option"
     return None
 
 

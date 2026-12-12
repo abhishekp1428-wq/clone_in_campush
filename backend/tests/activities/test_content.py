@@ -173,7 +173,7 @@ def test_new_lines_complete_their_sentence() -> None:
     ]
     for line in lines:
         assert line[0].islower(), line
-        assert not line.endswith((".", "!")), line
+        assert not line.endswith("."), line
         assert not line.lower().startswith(("to ", "who", "never", "i ")), line
 
 
@@ -309,6 +309,11 @@ def _same_id_in_two_sections(raw: dict[str, Any]) -> None:
     raw["campusMemory"]["questions"][0]["id"] = raw["ourQuestions"]["questions"][0]["id"]
 
 
+def _rare_on_a_tiebreak(raw: dict[str, Any]) -> None:
+    card = next(q for q in raw["thisOrThat"]["questions"] if q.get("tiebreak"))
+    card["options"][0]["rare"] = True
+
+
 def _not_a_card(raw: dict[str, Any]) -> None:
     raw["neverHaveIEver"]["statements"][0] = "slept in the library"
 
@@ -417,6 +422,12 @@ BAD_CARDS: dict[str, tuple[str, Callable[[dict[str, Any]], None]]] = {
     ),
     "an empty phrase": (r"phrase must be text", _set_option("phrase", "")),
     "a card that isn't an object": (r"neverHaveIEver\.statements\[0\]: not an object", _not_a_card),
+    "a line break inside a prompt": (
+        r"prompt must be text",
+        _set("whoMoreLikely", "prompt", "finish a whole Maggi\nat 2 AM"),
+    ),
+    "a tab inside a starter": (r"starter must be text", _set_option("starter", "Which\tone?")),
+    "a rare option on a tiebreak": (r"a tiebreak card has no rare option", _rare_on_a_tiebreak),
 }
 
 
@@ -473,7 +484,8 @@ def test_starters_vary_within_each_game() -> None:
     """Starters are read side by side, so they mustn't sound alike. In each game no
     opening (the first two words) starts more than one starter in twenty, and no
     lead-in ("Okay,", "Wait,") more than two. In the whole package no starter appears
-    twice, "okay" and "be honest" at most twice, and none has an exclamation mark."""
+    twice and "okay" and "be honest" at most twice; and nothing in it has an
+    exclamation mark."""
     raw = _package()
     every: list[str] = []
     for game, part in raw.items():
@@ -491,13 +503,14 @@ def test_starters_vary_within_each_game() -> None:
     assert len(every) > 100  # every game's starters, not one game's
     assert [s for s, n in Counter(every).items() if n > 1] == []
     assert sum("okay" in starter.lower() for starter in every) <= 2
-    assert PACKAGE.read_text(encoding="utf-8").lower().count("be honest") <= 2
-    assert [starter for starter in every if "!" in starter] == []
+    package = PACKAGE.read_text(encoding="utf-8")
+    assert package.lower().count("be honest") <= 2
+    assert "!" not in package
 
 
 def test_ideas_spread_across_each_deck() -> None:
     """An idea that keeps coming back (chai, the fest, an exam...) is in no more than one
-    card in twenty of a deck, its starters included, and no card has an exclamation mark."""
+    card in twenty of a deck, its starters included."""
     raw = _package()
     for game, key in DECKS:
         cards = raw[game][key]
@@ -506,7 +519,6 @@ def test_ideas_spread_across_each_deck() -> None:
         for idea in IDEAS:
             hits = [i for i, text in words.items() if re.search(rf"\b{idea}\b", text)]
             assert len(hits) <= limit, (game, idea, limit, hits)
-        assert [i for i, text in words.items() if "!" in text] == []
 
 
 def test_never_lines_name_nobody() -> None:
