@@ -166,3 +166,32 @@ async def test_three_reports_take_a_duo_name_down(auth: AuthHarness) -> None:
         assert sent.status_code == 204, sent.text
     async with client_of(auth, pair.a) as a:
         assert (await a.get(f"/v1/duos/{pair.duo_id}")).json()["name"]["name"] is None
+
+
+@pytest.mark.parametrize(
+    ("name", "title"),
+    [
+        ("98765 43210", "Phone numbers can't go in a Duo name on Free."),
+        ("insta rahul99", "Other apps can't go in a Duo name on Free."),
+    ],
+)
+async def test_a_free_members_name_cant_carry_contact_details(
+    auth: AuthHarness, name: str, title: str
+) -> None:
+    """A proposal reaches the other member, the way a message does."""
+    pair = await matched_pair(auth, plan=None)
+    async with client_of(auth, pair.a) as a:
+        refused = await a.put(f"/v1/duos/{pair.duo_id}/name", json={"name": name})
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["code"] == "contact_details_refused"
+    assert (refused.json()["title"], refused.json()["detail"]) == (
+        title,
+        "Pick a name without them.",
+    )
+
+
+async def test_a_paid_members_name_is_not_read(auth: AuthHarness) -> None:
+    pair = await matched_pair(auth)  # Crush+, the harness default
+    async with client_of(auth, pair.a) as a:
+        proposed = await a.put(f"/v1/duos/{pair.duo_id}/name", json={"name": "98765 43210"})
+    assert proposed.status_code == 200, proposed.text

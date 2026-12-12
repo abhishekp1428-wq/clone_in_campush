@@ -1,5 +1,6 @@
 """Refusing contact details in a Free student's one message, and in what they type in a
-Duo's games (``activities.service``), which would otherwise carry them.
+Duo's games (``activities.service``) or propose as its name (``duos.names``), which
+would otherwise carry them.
 
 Free gives one message. At the app's full length that is not a conversation
 opener, it is one free delivery of a phone number: the student writes their
@@ -125,23 +126,28 @@ _REFUSED = {
     "platform": "Other apps",
     "link": "Links",
 }
-_INSTEAD = {
+Written = Literal["message", "answer", "name"]
+_WHERE: dict[Written, str] = {
+    "message": "a free message",
+    "answer": "a free answer",
+    "name": "a Duo name on Free",
+}
+_INSTEAD: dict[Written, str] = {
     "message": "Say hello here — you can swap details once you're talking.",
     "answer": "Take that out and try again.",
+    "name": "Pick a name without them.",
 }
 
 
-def refuse_contact_details(
-    text: str, noun: Literal["message", "answer"], *, platforms: bool = True
-) -> None:
+def refuse_contact_details(text: str, written: Written, *, platforms: bool = True) -> None:
     """422 ``contact_details_refused`` when ``text`` carries a contact detail, worded
-    for what was being written (``noun``). The caller decides whether the writer's plan
-    holds them to this."""
+    for what was being written. The caller decides whether the writer's plan holds
+    them to this."""
     found = contact_details_in(text, platforms=platforms)
     if found is not None:
         raise unprocessable(
             "contact_details_refused",
-            f"{_REFUSED[found]} can't go in a free {noun}.",
+            f"{_REFUSED[found]} can't go in {_WHERE[written]}.",
             fields={"text": "contact_details"},
-            detail=_INSTEAD[noun],
+            detail=_INSTEAD[written],
         )
