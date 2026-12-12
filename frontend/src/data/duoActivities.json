@@ -6,6 +6,7 @@
       {
         "id": "tt-night-walk",
         "prompt": "Movie night or campus walk?",
+        "theme": "weekend",
         "options": [
           {
             "label": "Movie night",
@@ -22,6 +23,7 @@
       {
         "id": "tt-calls",
         "prompt": "Texting or calls?",
+        "theme": "social",
         "options": [
           {
             "label": "Texting",
@@ -36,6 +38,7 @@
       {
         "id": "tt-together",
         "prompt": "Study together or hang out?",
+        "theme": "social",
         "options": [
           {
             "label": "Study together",
@@ -52,6 +55,7 @@
       {
         "id": "tt-chai",
         "prompt": "Late-night chai or morning coffee?",
+        "theme": "food",
         "options": [
           {
             "label": "Late-night chai",
@@ -66,6 +70,7 @@
       {
         "id": "tt-study",
         "prompt": "Library or café?",
+        "theme": "campus",
         "options": [
           {
             "label": "Library",
@@ -82,6 +87,7 @@
       {
         "id": "tt-fest",
         "prompt": "Fest night or a quiet night in?",
+        "theme": "weekend",
         "options": [
           {
             "label": "Fest night",
@@ -98,6 +104,7 @@
       {
         "id": "tt-mountains",
         "prompt": "Mountains or beaches?",
+        "theme": "travel",
         "options": [
           {
             "label": "Mountains",
@@ -112,6 +119,7 @@
       {
         "id": "tt-plans",
         "prompt": "Plan everything or go with the flow?",
+        "theme": "habits",
         "options": [
           {
             "label": "Plan everything",
@@ -128,6 +136,7 @@
       {
         "id": "tt-voice",
         "prompt": "Texts or voice notes?",
+        "theme": "social",
         "options": [
           {
             "label": "Texts",
@@ -142,9 +151,11 @@
       {
         "id": "tt-sun",
         "prompt": "Sunrise or sunset?",
+        "theme": "habits",
         "options": [
           {
             "label": "Sunrise",
+            "rare": true,
             "starter": "What actually gets you up for a sunrise?"
           },
           {
@@ -156,6 +167,7 @@
       {
         "id": "tt-snack",
         "prompt": "Canteen samosa or 2am Maggi?",
+        "theme": "food",
         "options": [
           {
             "label": "Canteen samosa",
@@ -171,6 +183,8 @@
       {
         "id": "tt-screen",
         "prompt": "Movies or series?",
+        "theme": "screen",
+        "tiebreak": true,
         "options": [
           {
             "label": "Movies",
@@ -185,6 +199,7 @@
       {
         "id": "tt-class",
         "prompt": "Early morning class or late-night lab?",
+        "theme": "campus",
         "options": [
           {
             "label": "Early morning class",
@@ -201,6 +216,7 @@
       {
         "id": "tt-music",
         "prompt": "Shuffle or the full album?",
+        "theme": "music",
         "options": [
           {
             "label": "Shuffle",
@@ -210,6 +226,7 @@
           {
             "label": "Full album",
             "phrase": "the full album",
+            "rare": true,
             "starter": "Which album do you play start to finish?"
           }
         ]
@@ -217,6 +234,7 @@
       {
         "id": "tt-food",
         "prompt": "Street food or café brunch?",
+        "theme": "food",
         "options": [
           {
             "label": "Street food",
@@ -231,6 +249,7 @@
       {
         "id": "tt-read",
         "prompt": "Books or podcasts?",
+        "theme": "habits",
         "options": [
           {
             "label": "Books",
@@ -245,6 +264,7 @@
       {
         "id": "tt-trip",
         "prompt": "Road trip or train journey?",
+        "theme": "travel",
         "options": [
           {
             "label": "Road trip",
@@ -261,6 +281,7 @@
       {
         "id": "tt-bench",
         "prompt": "Front bench or back bench?",
+        "theme": "campus",
         "options": [
           {
             "label": "Front bench",
@@ -282,6 +303,7 @@
       {
         "id": "wyr-9am",
         "prompt": "Skip a 9 AM or stay up until 3 AM?",
+        "theme": "habits",
         "options": [
           {
             "label": "Skip the 9 AM",
@@ -298,6 +320,7 @@
       {
         "id": "wyr-food-week",
         "prompt": "Free food for a week or no classes for a day?",
+        "theme": "whatif",
         "options": [
           {
             "label": "Free food for a week",
@@ -314,6 +337,7 @@
       {
         "id": "wyr-date",
         "prompt": "Canteen date or coffee date?",
+        "theme": "social",
         "options": [
           {
             "label": "Canteen date",
@@ -330,6 +354,7 @@
       {
         "id": "wyr-fest",
         "prompt": "College fest or a quiet evening?",
+        "theme": "social",
         "options": [
           {
             "label": "College fest",
@@ -346,6 +371,7 @@
       {
         "id": "wyr-trip",
         "prompt": "A study break or a full-day trip?",
+        "theme": "travel",
         "options": [
           {
             "label": "Study break",
@@ -362,6 +388,7 @@
       {
         "id": "wyr-group",
         "prompt": "Lead the group project or quietly save it at 2 AM?",
+        "theme": "campus",
         "options": [
           {
             "label": "Lead it",
@@ -378,6 +405,7 @@
       {
         "id": "wyr-room",
         "prompt": "A hostel room with a view or one right next to the canteen?",
+        "theme": "campus",
         "options": [
           {
             "label": "Room with a view",
@@ -590,121 +618,145 @@
       {
         "id": "wml-proxy-attendance",
         "prompt": "mark a proxy for the other",
+        "tone": "chaotic",
         "starter": "Whose roll number do you know by heart?"
       },
       {
         "id": "wml-2am-maggi",
         "prompt": "finish a whole Maggi at 2 AM",
+        "tone": "chaotic",
         "starter": "Plain masala or the full upgrade: how do you make yours?"
       },
       {
         "id": "wml-canteen-uncle",
         "prompt": "know the canteen uncle by name",
+        "tone": "sweet",
         "starter": "What's your usual at the canteen?"
       },
       {
         "id": "wml-8am-alarm",
         "prompt": "sleep through the alarm for an 8 AM",
+        "tone": "teasing",
         "starter": "How many snoozes before you're actually up?"
       },
       {
         "id": "wml-night-before",
         "prompt": "start the assignment the night before it's due",
+        "tone": "teasing",
         "starter": "Latest you've ever hit submit? Exact time, please."
       },
       {
         "id": "wml-viva-charm",
         "prompt": "charm their way through a viva",
+        "tone": "chaotic",
         "starter": "Best answer you've ever made up on the spot?"
       },
       {
         "id": "wml-library-new-friend",
         "prompt": "go to the library to study and come back with a new friend",
+        "tone": "sweet",
         "starter": "Who's the best person you've met by accident on campus?"
       },
       {
         "id": "wml-fest-dance-floor",
         "prompt": "be first on the dance floor at the fest",
+        "tone": "chaotic",
         "starter": "Which song gets you dancing, no matter what?"
       },
       {
         "id": "wml-curfew-sprint",
         "prompt": "sprint back to make the hostel curfew",
+        "tone": "chaotic",
         "starter": "Closest you've ever cut it to curfew? In minutes."
       },
       {
         "id": "wml-group-chat-name",
         "prompt": "name the project group chat something dramatic",
+        "tone": "chaotic",
         "starter": "Best group chat name you've ever been added to?"
       },
       {
         "id": "wml-auto-bhaiya",
         "prompt": "end up chatting with the auto bhaiya the whole ride",
+        "tone": "sweet",
         "starter": "Has an auto bhaiya ever told you his whole life story?"
       },
       {
         "id": "wml-cancelled-class",
         "prompt": "know a class is cancelled before anyone else",
+        "tone": "chaotic",
         "starter": "Who in your batch always hears things first?"
       },
       {
         "id": "wml-two-hour-chai",
         "prompt": "turn one quick chai into a two-hour chat",
+        "tone": "sweet",
         "starter": "Which chai spot is worth two hours?"
       },
       {
         "id": "wml-question-at-the-bell",
         "prompt": "ask a question just as class is about to end",
+        "tone": "teasing",
         "starter": "Which class do you actually ask questions in?"
       },
       {
         "id": "wml-lost-id-card",
         "prompt": "lose their ID card in the first week",
+        "tone": "teasing",
         "starter": "Still on your first ID card?"
       },
       {
         "id": "wml-trip-that-never-happens",
         "prompt": "plan a group trip that never actually happens",
+        "tone": "chaotic",
         "starter": "Where's the trip your group keeps planning?"
       },
       {
         "id": "wml-movie-tears",
         "prompt": "tear up at a movie and blame the dust",
+        "tone": "teasing",
         "starter": "Which movie got you? No judgement."
       },
       {
         "id": "wml-birthdays",
         "prompt": "remember everyone's birthday",
+        "tone": "sweet",
         "starter": "When's yours? I'm writing it down."
       },
       {
         "id": "wml-first-rain",
         "prompt": "run out into the first rain of the year",
+        "tone": "chaotic",
         "starter": "What do you do first when it starts to rain?"
       },
       {
         "id": "wml-mass-bunk",
         "prompt": "get the whole class to bunk the last lecture",
+        "tone": "chaotic",
         "starter": "Where did your best mass bunk end up?"
       },
       {
         "id": "wml-campus-dog-name",
         "prompt": "name a campus dog and get the whole batch to use it",
+        "tone": "chaotic",
         "starter": "Which campus dog is your favourite, and what do you call it?"
       },
       {
         "id": "wml-five-minutes",
         "prompt": "say five minutes and turn up in thirty",
+        "tone": "teasing",
         "starter": "When you say five minutes, what's the real number?"
       },
       {
         "id": "wml-steal-a-bite",
         "prompt": "steal a bite from the other's plate",
+        "tone": "teasing",
         "starter": "What's the one thing on your plate that's off-limits?"
       },
       {
         "id": "wml-lend-every-pen",
         "prompt": "bring three pens to an exam and lend them all away",
+        "tone": "sweet",
         "starter": "How many pens have you lent and never got back?"
       }
     ]
@@ -715,151 +767,186 @@
       {
         "id": "nhie-bunked-lab-film",
         "text": "bunked a lab to watch a film",
+        "act": 2,
         "starter": "Which film is worth bunking a lab for?"
       },
       {
         "id": "nhie-library-nap",
         "text": "slept in the library",
+        "act": 1,
         "starter": "Which library corner is the best for a nap?"
       },
       {
         "id": "nhie-maggi-three-nights",
         "text": "had Maggi for dinner three nights running",
+        "act": 1,
         "starter": "Which mess dinner would you skip for a Maggi?"
       },
       {
         "id": "nhie-wrong-classroom",
         "text": "sat through a whole lecture in the wrong classroom",
+        "act": 1,
         "starter": "How long before you'd notice you were in the wrong lecture?"
       },
       {
         "id": "nhie-long-way-round",
         "text": "taken the long way to class just to walk past someone",
+        "act": 2,
         "starter": "Which bit of campus is worth taking the long way for?"
       },
       {
         "id": "nhie-midnight-order",
         "text": "ordered food to the hostel gate after midnight",
+        "act": 1,
         "starter": "What's worth ordering after midnight around here?"
       },
       {
         "id": "nhie-fest-stage",
         "text": "gone up on stage at the fest",
+        "act": 1,
+        "plannable": true,
         "starter": "Who's the best act you've seen on the fest stage?"
       },
       {
         "id": "nhie-one-minute-to-spare",
         "text": "submitted an assignment with one minute to spare",
+        "act": 1,
         "starter": "Which deadline this semester is going to be a close one?"
       },
       {
         "id": "nhie-unseen-slide",
         "text": "presented a group-project slide I'd never seen before",
+        "act": 2,
         "starter": "Who in your project group actually makes the slides?"
       },
       {
         "id": "nhie-five-chais",
         "text": "had five cups of chai in one day",
+        "act": 1,
+        "plannable": true,
         "starter": "How do you take your chai: adrak, elaichi or plain?"
       },
       {
         "id": "nhie-saved-seat",
         "text": "saved a seat for someone who never turned up",
+        "act": 2,
         "starter": "Who would you save a seat for?"
       },
       {
         "id": "nhie-mess-rating",
         "text": "rated the mess food out of ten in the group chat",
+        "act": 1,
         "starter": "What would you give today's mess food?"
       },
       {
         "id": "nhie-library-book-on-time",
         "text": "returned a library book on time",
+        "act": 1,
         "starter": "What's the best book you've found in the college library?"
       },
       {
         "id": "nhie-wrong-group-chat",
         "text": "sent a message to the wrong group chat",
+        "act": 2,
         "starter": "Which group chat would be the worst one to get wrong?"
       },
       {
         "id": "nhie-fake-call",
         "text": "pretended to be on a call to get out of small talk",
+        "act": 2,
         "starter": "Which small talk would you do anything to skip?"
       },
       {
         "id": "nhie-wrong-auto",
         "text": "got into the wrong auto and ended up across town",
+        "act": 1,
         "starter": "Which part of town do you still get lost in?"
       },
       {
         "id": "nhie-professor-selfie",
         "text": "taken a selfie with a professor",
+        "act": 1,
         "starter": "Which professor would you want a selfie with?"
       },
       {
         "id": "nhie-song-on-loop",
         "text": "played one song on loop for a whole day",
+        "act": 2,
         "starter": "What would you put on loop right now?"
       },
       {
         "id": "nhie-one-club-meeting",
         "text": "joined a club and gone to just one meeting",
+        "act": 2,
         "starter": "Which club on campus would you actually stick with?"
       },
       {
         "id": "nhie-kettle-chef",
         "text": "made something other than tea in a hostel kettle",
+        "act": 1,
         "starter": "If a kettle was all you had, what would you cook?"
       },
       {
         "id": "nhie-lent-notes",
         "text": "lent my notes to someone and not seen them since",
+        "act": 1,
         "starter": "Whose notes would you trust before an exam?"
       },
       {
         "id": "nhie-waved-back",
         "text": "waved back at someone who was waving at the person behind me",
+        "act": 2,
         "starter": "How would you style that one out?"
       },
       {
         "id": "nhie-forgot-name",
         "text": "forgotten someone's name right after they told me",
+        "act": 2,
         "starter": "How do you get a name back without asking again?"
       },
       {
         "id": "nhie-dog-snack",
         "text": "shared my canteen snack with a campus dog",
+        "act": 1,
+        "plannable": true,
         "starter": "Which canteen snack is worth the queue?"
       },
       {
         "id": "nhie-first-day-first-show",
         "text": "watched a film first day, first show",
+        "act": 1,
+        "plannable": true,
         "starter": "Single screen or multiplex for a big release?"
       },
       {
         "id": "nhie-library-laugh",
         "text": "laughed so hard in the library that someone shushed me",
+        "act": 1,
         "starter": "Who can make you laugh when you're meant to be quiet?"
       },
       {
         "id": "nhie-talked-till-sunrise",
         "text": "stayed up talking till sunrise",
+        "act": 2,
         "starter": "What's worth staying up till sunrise to talk about?"
       },
       {
         "id": "nhie-corridor-cricket",
         "text": "played cricket in the hostel corridor",
+        "act": 1,
         "starter": "What should count as a six in a corridor?"
       },
       {
         "id": "nhie-book-cricket-in-class",
         "text": "played book cricket in the middle of a lecture",
+        "act": 1,
+        "plannable": true,
         "starter": "Book Cricket next? I'll bat first."
       },
       {
         "id": "nhie-stone-paper-scissors",
         "text": "settled an argument with stone paper scissors",
+        "act": 1,
         "starter": "Stone, paper or scissors: what do you open with?"
       }
     ]
