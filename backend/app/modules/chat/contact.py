@@ -1,5 +1,5 @@
-"""Refusing contact details in a Free student's one message, and in their written
-answers to a Duo's games (``activities.service``), which would otherwise carry them.
+"""Refusing contact details in a Free student's one message, and in what they type in a
+Duo's games (``activities.service``), which would otherwise carry them.
 
 Free gives one message. At the app's full length that is not a conversation
 opener, it is one free delivery of a phone number: the student writes their
@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from typing import Literal
 
 from app.core.errors import unprocessable
 
@@ -76,8 +77,9 @@ def _is_phone_number(number: str) -> bool:
     return sum(c.isdigit() for c in number) >= DIGIT_RUN and not _YEARS_OR_DATE.fullmatch(number)
 
 
-def contact_details_in(text: str) -> str | None:
-    """What kind of contact detail this message carries, or None.
+def contact_details_in(text: str, *, platforms: bool = True) -> str | None:
+    """What kind of contact detail this text carries, or None. ``platforms`` False:
+    another app's name alone is not one.
 
     The answer names the kind rather than the characters, so a refusal can say
     something useful without quoting back what the student wrote.
@@ -87,31 +89,38 @@ def contact_details_in(text: str) -> str | None:
         return "number"
     if _HANDLE.search(plain):
         return "handle"
-    if _PLATFORM.search(plain):
+    if platforms and _PLATFORM.search(plain):
         return "platform"
     if _LINK.search(plain):
         return "link"
     return None
 
 
-#: What the student is told. Each says what to do instead, because the point is
-#: to keep the conversation here, not to tell somebody off.
-REFUSALS = {
-    "number": "Phone numbers can't go in a free message.",
-    "handle": "Usernames can't go in a free message.",
-    "platform": "Other apps can't go in a free message.",
-    "link": "Links can't go in a free message.",
+#: What the student is told: what can't go in, and what to do instead, because the
+#: point is to keep the conversation here, not to tell somebody off.
+_REFUSED = {
+    "number": "Phone numbers",
+    "handle": "Usernames",
+    "platform": "Other apps",
+    "link": "Links",
+}
+_INSTEAD = {
+    "message": "Say hello here — you can swap details once you're talking.",
+    "answer": "Take that out and try again.",
 }
 
 
-def refuse_contact_details(text: str) -> None:
-    """422 ``contact_details_refused`` when ``text`` carries a contact detail. The
-    caller decides whether the writer's plan holds them to this."""
-    found = contact_details_in(text)
+def refuse_contact_details(
+    text: str, noun: Literal["message", "answer"], *, platforms: bool = True
+) -> None:
+    """422 ``contact_details_refused`` when ``text`` carries a contact detail, worded
+    for what was being written (``noun``). The caller decides whether the writer's plan
+    holds them to this."""
+    found = contact_details_in(text, platforms=platforms)
     if found is not None:
         raise unprocessable(
             "contact_details_refused",
-            REFUSALS[found],
+            f"{_REFUSED[found]} can't go in a free {noun}.",
             fields={"text": "contact_details"},
-            detail="Say hello here — you can swap details once you're talking.",
+            detail=_INSTEAD[noun],
         )

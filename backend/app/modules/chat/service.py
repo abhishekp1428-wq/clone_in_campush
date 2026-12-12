@@ -152,7 +152,7 @@ async def _within_plan(db: AsyncSession, viewer_id: uuid.UUID, text: str) -> Non
             fields={"text": "too_long"},
             detail="Crush gives you the whole conversation.",
         )
-    refuse_contact_details(text)
+    refuse_contact_details(text, "message")
 
 
 async def send(

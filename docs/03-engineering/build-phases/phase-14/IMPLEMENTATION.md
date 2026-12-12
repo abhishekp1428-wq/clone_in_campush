@@ -44,8 +44,8 @@
     the partial index, with the index's literal predicate).
   - `answer` locks the run row, replays a known command id, refuses a second
     answer to a round (409) or a closed run (409), refuses a Free student's
-    written answer (Our Questions, Campus Memories) that carries contact details
-    (chat's 422 `contact_details_refused`, `chat/contact.py`), stores the
+    contact details in any words the other member will read (`rules.words_in`;
+    chat's 422 `contact_details_refused`, `chat/contact.py`), stores the
     ciphertext, and then emits events in the same transaction:
     - `answered`, always;
     - `revealed` when a round is now answered by both;

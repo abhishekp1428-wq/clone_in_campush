@@ -33,6 +33,7 @@ from app.modules.activities.rules.classic import (
     guess_me_content,
     movie_options,
     picked_movies,
+    words_in,
 )
 from app.modules.activities.rules.common import (
     CHOICE_KINDS,
@@ -81,4 +82,5 @@ __all__ = [
     "round_keys",
     "round_revealed",
     "view",
+    "words_in",
 ]

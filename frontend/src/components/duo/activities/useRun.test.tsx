@@ -437,6 +437,19 @@ describe("useRun sending an answer again", () => {
     expect(result.current.error).toBe("This game is over.");
     expect(app.startActivity).toHaveBeenCalledOnce();
   });
+
+  it("says when it was the words that were refused, until the next try", async () => {
+    const { result } = await hook();
+    expect(result.current.refused).toBe(false);
+    app.answerActivity.mockRejectedValueOnce(
+      new ApiError({ kind: "http", status: 422, code: "contact_details_refused", title: "Links can't go in a free answer." }),
+    );
+    await act(async () => void (await result.current.answer("q1", pick())));
+    expect(result.current.refused).toBe(true);
+    app.answerActivity.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => void (await result.current.answer("q1", pick())));
+    expect(result.current.refused).toBe(false);
+  });
 });
 
 describe("useRun starting", () => {

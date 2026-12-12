@@ -442,9 +442,13 @@ Activities follow one framework:
   longest ago, ties in a random order (`fresh_order` in `rules/common.py`, from
   the Duo's earlier runs; an ended one wasn't played, except a Quiz Battle's).
   Guess Me draws each run's wrong options and where the answer sits, and a Movie
-  Pick each round's films. A Free student's written answer (Our Questions,
-  Campus Memories) is refused with chat's `contact_details_refused` if it
-  carries contact details. The rules are a package,
+  Pick each round's films. What a Free student types in a game (Our Questions,
+  Campus Memories, Truth or Dare, a Rough Sketch guess, a Name Place Animal
+  Thing sheet) is refused with chat's `contact_details_refused` if the other
+  person would read contact details in it (an app's name is a fair Thing). A
+  sheet refused after its time is up can still be changed and handed in again
+  (`refused` from `useRun`), until the server's grace runs out. The rules are
+  a package,
   `backend/app/modules/activities/rules/`, behind the entry points `service.py`
   calls (`clean_answer`, `view`, `complete`, `round_keys`, `keeps_moment`):
   `common.py` (shared names and refusals), `classic.py` (the first activities'

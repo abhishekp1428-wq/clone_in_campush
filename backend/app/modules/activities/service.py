@@ -559,13 +559,17 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-async def _within_plan(db: AsyncSession, viewer: uuid.UUID, text: str, now: datetime) -> None:
-    """A written answer reaches the other member as words, so it holds the Free plan's
-    shape the way a Free message does (``chat.contact``): where the plan limits
+async def _within_plan(
+    db: AsyncSession, viewer: uuid.UUID, kind: ActivityKind, words: str, now: datetime
+) -> None:
+    """What's typed in a game reaches the other member as words, so it holds the Free
+    plan's shape the way a Free message does (``chat.contact``): where the plan limits
     messages, it carries no contact details. A paid plan's words are not read."""
     plan = await effective_plan(db, viewer, now)
     if plan.message_char_limit is not None:
-        refuse_contact_details(text)
+        # "Instagram" is a fair Thing: in that game only a number, handle or link is refused.
+        platforms = kind is not ActivityKind.NAME_PLACE_ANIMAL_THING
+        refuse_contact_details(words, "answer", platforms=platforms)
 
 
 async def answer(
@@ -608,8 +612,8 @@ async def answer(
     cleaned = rules.clean_answer(
         run, viewer, body.round_key, body.answer, answers, rand=secrets.randbelow, now=now
     )
-    if run.kind in rules.WRITTEN_KINDS:
-        await _within_plan(db, viewer, cleaned["text"], now)
+    if words := rules.words_in(run.kind, cleaned):
+        await _within_plan(db, viewer, run.kind, words, now)
 
     db.add(
         ActivityAnswer(

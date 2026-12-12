@@ -221,6 +221,14 @@ def clean_answer(
     raise answer_invalid("answer", "wrong_type")
 
 
+def words_in(kind: ActivityKind, cleaned: Mapping[str, Any]) -> str:
+    """What the writer typed in an answer (as ``clean_answer`` gave it) that the other
+    member will read; empty for a move, a pick or a drawing. A late Name Place Animal
+    Thing sheet shows blanks, so what it said is not among them."""
+    fields = npat.FIELDS if kind is ActivityKind.NAME_PLACE_ANIMAL_THING else ("text",)
+    return "\n".join(str(cleaned[field]) for field in fields if cleaned.get(field))
+
+
 def _prompt(run: ActivityRun, guesser: uuid.UUID, question: str) -> dict[str, Any]:
     rows: list[dict[str, Any]] = run.content["prompts"][str(guesser)]
     return next(row for row in rows if row["question"] == question)

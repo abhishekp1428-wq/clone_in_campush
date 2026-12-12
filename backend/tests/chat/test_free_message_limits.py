@@ -15,7 +15,8 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from app.modules.chat.contact import contact_details_in
+from app.core.errors import AppError
+from app.modules.chat.contact import contact_details_in, refuse_contact_details
 from tests.auth.conftest import AuthHarness
 from tests.chat.conftest import client_of, send, sent, texts
 from tests.duos.conftest import matched_pair
@@ -56,6 +57,22 @@ async def test_contact_details_are_refused_on_free(auth: AuthHarness, text: str)
         # Refused before the allowance is spent, so the one message is still
         # theirs: being told no must not also cost them their only hello.
         assert (await send(alice, pair.duo_id, "hey there")).status_code == 201
+
+
+@pytest.mark.parametrize(
+    ("text", "title"),
+    [
+        ("9876543210", "Phone numbers can't go in a free message."),
+        ("@rahul_99", "Usernames can't go in a free message."),
+        ("find me on snapchat", "Other apps can't go in a free message."),
+        ("www.rahul.example", "Links can't go in a free message."),
+    ],
+)
+def test_a_refusal_says_what_and_what_to_do_instead(text: str, title: str) -> None:
+    with pytest.raises(AppError) as refused:
+        refuse_contact_details(text, "message")
+    assert refused.value.title == title
+    assert refused.value.detail == "Say hello here — you can swap details once you're talking."
 
 
 async def test_a_paragraph_is_refused_on_free(auth: AuthHarness) -> None:
