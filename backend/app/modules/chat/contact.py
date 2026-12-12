@@ -25,7 +25,7 @@ import unicodedata
 
 from app.core.errors import unprocessable
 
-#: Digits in a row, once the things people put between them are taken out.
+#: Digits in one number, whatever people put between them.
 #: Seven is below every Indian mobile number (ten) and above a room number, a
 #: time, a year or a bus route, which is the kind of number a first message
 #: actually contains.
@@ -53,13 +53,27 @@ _LINK = re.compile(r"(https?://|www\.|\b[a-z0-9-]+\.(com|in|me|net|org|link|gg)\
 #: What people put between the digits of a number they are dictating. Slashes
 #: and colons are deliberately absent: dates and times use them far more often
 #: than phone numbers do, and "16/11/2026" is not an address book.
-_BETWEEN_DIGITS = re.compile(r"[\s.\-()+_]+")
-_DIGIT_RUNS = re.compile(r"\d+")
+_BETWEEN = r"[\s.\-()+_]"
+#: Every digit with nothing but those between it and the next: one number, as it
+#: would be read out. "98765 43210" and "9876-543-210" are each one of these.
+_NUMBER = re.compile(rf"\d(?:{_BETWEEN}*\d)*")
+_YEAR = r"(?:19|20)\d\d"
+#: Two years ("2022-2026") or a full date ("14.02.2025"), which have as many digits
+#: as a phone number and are what campus is talked about in. Only when they are the
+#: whole number: with any other digit joined on, it is counted like the rest.
+_YEARS_OR_DATE = re.compile(
+    rf"{_YEAR}{_BETWEEN}+{_YEAR}"
+    rf"|(?:0?[1-9]|[12]\d|3[01]){_BETWEEN}+(?:0?[1-9]|1[0-2]){_BETWEEN}+{_YEAR}"
+)
 
 
 def _as_ascii_digits(text: str) -> str:
     """Devanagari, Arabic-Indic and full-width digits as the numbers they are."""
     return "".join(str(unicodedata.digit(c)) if c.isdigit() else c for c in text)
+
+
+def _is_phone_number(number: str) -> bool:
+    return sum(c.isdigit() for c in number) >= DIGIT_RUN and not _YEARS_OR_DATE.fullmatch(number)
 
 
 def contact_details_in(text: str) -> str | None:
@@ -69,10 +83,7 @@ def contact_details_in(text: str) -> str | None:
     something useful without quoting back what the student wrote.
     """
     plain = _as_ascii_digits(text)
-    # Join up digits that were spaced or dashed apart before counting them, so
-    # "98765 43210" and "9876-543-210" are the one number they obviously are.
-    joined = _BETWEEN_DIGITS.sub("", plain)
-    if max((len(run) for run in _DIGIT_RUNS.findall(joined)), default=0) >= DIGIT_RUN:
+    if any(_is_phone_number(number) for number in _NUMBER.findall(plain)):
         return "number"
     if _HANDLE.search(plain):
         return "handle"

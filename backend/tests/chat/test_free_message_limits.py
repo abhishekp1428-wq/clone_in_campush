@@ -15,6 +15,7 @@ from __future__ import annotations
 import httpx
 import pytest
 
+from app.modules.chat.contact import contact_details_in
 from tests.auth.conftest import AuthHarness
 from tests.chat.conftest import client_of, send, sent, texts
 from tests.duos.conftest import matched_pair
@@ -94,6 +95,45 @@ async def test_a_paid_plan_is_not_read_at_all(auth: AuthHarness) -> None:
     async with client_of(auth, pair.a) as alice:
         sent = await send(alice, pair.duo_id, "my insta is @rahul_99, call 9876543210 anytime")
         assert sent.status_code == 201, sent.text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "batch of 2022-2026, so many memories",
+        "we met in 2023 2024",
+        "school (2019 - 2021) was louder",
+        "best day: 14.02.2025",
+        "i was born 12 03 2004",
+        "fest on 05-03-2026, come",
+    ],
+)
+def test_two_years_or_a_full_date_is_not_a_phone_number(text: str) -> None:
+    assert contact_details_in(text) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # A real number beside years or a date, either side, and after a comma.
+        "2022-2026 98765 43210",
+        "9876543210 2022-2026",
+        "2022-2026, 9876543210",
+        "14.02.2025 9876543210",
+        "98765 43210 14.02.2025",
+        # Part of one, joined to them: the digits are one number, not a date.
+        "98 14.02.2025",
+        "+91 2023 2024",
+        "12 03 2004 98765",
+        # Eight digits that are neither two years nor a day that exists.
+        "20222026",
+        "2022-3026",
+        "32.13.2025",
+        "98.76.5432",
+    ],
+)
+def test_a_number_cant_hide_beside_or_inside_years_and_dates(text: str) -> None:
+    assert contact_details_in(text) == "number"
 
 
 # --- an edit is held to the same plan ---------------------------------------------------------
