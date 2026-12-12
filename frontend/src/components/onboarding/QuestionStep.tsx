@@ -3,6 +3,7 @@ import { Eye, Loader2 } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { Rise } from "@/components/motion/Rise";
 import { AddOwn } from "@/components/ui/AddOwn";
+import { FieldProblem } from "@/components/ui/FieldProblem";
 import {
   CUSTOM_ANSWER_COPY,
   IDENTITIES,
@@ -14,7 +15,7 @@ import {
   type MultiSelectStepKey,
 } from "@/config/onboarding";
 import { useCustomOptions } from "@/hooks/useCustomOptions";
-import { MIN_AGE, sanitizeDisplayName } from "@/lib/onboarding";
+import { type FieldProblems, MIN_AGE, sanitizeDisplayName } from "@/lib/onboarding";
 import type {
   OnboardingData,
   OnboardingMultiSelectField,
@@ -40,6 +41,8 @@ interface QuestionStepProps {
   age: number | null;
   /** Shown instead of the selection count after a multi-select limit is hit. */
   limitHint: string;
+  /** What the server refused, by field: said under that field. */
+  problems: FieldProblems;
   preview: ProfilePreviewModel;
   /**
    * Set while an answer needs something the step can't settle on its own — a
@@ -77,6 +80,7 @@ function StepAnswer({
   data,
   age,
   limitHint,
+  problems,
   preview,
   onBlockedChange,
   onPatch,
@@ -94,6 +98,7 @@ function StepAnswer({
         stepKey={key}
         data={data}
         limitHint={limitHint}
+        problem={problems[MULTI_SELECT_STEPS[key].field]}
         onToggle={onToggle}
       />
     );
@@ -113,12 +118,14 @@ function StepAnswer({
             aria-label="Your name"
             className="mt-7 w-full field-paper rounded-[0.9rem] border border-transparent px-4 py-4 text-lg outline-hidden transition focus:border-foreground"
           />
+          <FieldProblem problem={problems.name} />
           <UsernameField
             value={data.username}
             name={data.name}
             onChange={(username) => onPatch({ username })}
             onBlockedChange={onBlockedChange}
           />
+          <FieldProblem problem={problems.username} />
           <p className="mt-4 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
             <Eye className="mt-px h-3.5 w-3.5 shrink-0 text-primary-ink" />
             Both are visible on your profile, and you can change them later.
@@ -201,10 +208,15 @@ function StepAnswer({
       return <StudyStep data={data} onPatch={onPatch} />;
 
     case "based":
-      return <BasedStep data={data} onPatch={onPatch} />;
+      return <BasedStep data={data} problems={problems} onPatch={onPatch} />;
 
     case "intention":
-      return <IntentStep data={data} onPatch={onPatch} labelledBy={titleId} />;
+      return (
+        <>
+          <IntentStep data={data} onPatch={onPatch} labelledBy={titleId} />
+          {data.intention === "custom" && <FieldProblem problem={problems.customIntention} />}
+        </>
+      );
 
     case "redFlags":
       return <RedFlagsStep data={data} onPatch={onPatch} labelledBy={titleId} />;
@@ -212,15 +224,18 @@ function StepAnswer({
     case "prompt1": {
       const current = data.prompt1;
       return (
-        <PromptFields
-          prompts={PROMPT_SET_1}
-          selected={current.q}
-          answer={current.a}
-          onSelect={(q) =>
-            onSetPrompt("prompt1", { q, a: q === current.q ? current.a : "" })
-          }
-          onAnswer={(a) => onSetPrompt("prompt1", { ...current, a })}
-        />
+        <>
+          <PromptFields
+            prompts={PROMPT_SET_1}
+            selected={current.q}
+            answer={current.a}
+            onSelect={(q) =>
+              onSetPrompt("prompt1", { q, a: q === current.q ? current.a : "" })
+            }
+            onAnswer={(a) => onSetPrompt("prompt1", { ...current, a })}
+          />
+          <FieldProblem problem={problems["prompts.0"]} />
+        </>
       );
     }
 
@@ -252,6 +267,7 @@ function StepAnswer({
             placeholder="Usually somewhere between the library, a coffee break, and a completely unnecessary late-night conversation."
             className="mt-6 w-full resize-none field-paper rounded-[0.9rem] border border-transparent px-4 py-3.5 text-[0.95rem] leading-relaxed outline-hidden transition focus:border-foreground"
           />
+          <FieldProblem problem={problems.bio} />
           <div className="mt-2 flex justify-between text-xs text-muted-foreground">
             <span>Give them something to reply to.</span>
             <span>
@@ -298,11 +314,12 @@ interface MultiSelectAnswerProps {
   stepKey: MultiSelectStepKey;
   data: OnboardingData;
   limitHint: string;
+  problem: string | undefined;
   onToggle: (field: OnboardingMultiSelectField, value: string, max: number) => void;
 }
 
 /** Chips where several answers can be picked, ending with "Add your own". */
-function MultiSelectAnswer({ stepKey, data, limitHint, onToggle }: MultiSelectAnswerProps) {
+function MultiSelectAnswer({ stepKey, data, limitHint, problem, onToggle }: MultiSelectAnswerProps) {
   const { field, options, max, emptyHint } = MULTI_SELECT_STEPS[stepKey];
   const chosen = data[field];
   const list = useCustomOptions(options, chosen);
@@ -334,6 +351,7 @@ function MultiSelectAnswer({ stepKey, data, limitHint, onToggle }: MultiSelectAn
           }}
         />
       </div>
+      <FieldProblem problem={problem} />
       <div className="mt-4 min-h-[1.2rem]">
         {limitHint ? (
           <p className="text-xs font-medium text-destructive">{limitHint}</p>

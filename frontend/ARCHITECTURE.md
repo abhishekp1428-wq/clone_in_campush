@@ -658,6 +658,12 @@ words for toasts, and a 401 notifies `onUnauthorized`. Types come from
   prompts get the built-in prompts' trailing "…" (`lib/customAnswers.ts`,
   `hooks/useCustomOptions.ts`). Custom answers show on the profile but only
   count as shared context when someone else wrote exactly the same thing.
+- **No contact details on a profile**, on any plan: the whole campus reads it.
+  The server checks every field another student sees (name, username, city,
+  campus location, the intention in their own words, the four lists, prompts and
+  bio), new words only, and answers `profile_invalid` with the reason per field.
+  Onboarding goes back to the question, and both it and Edit profile say the
+  reason under that field (`FieldProblem`) until the answer changes.
 - **Photos** (`PhotoGrid`): each is decoded upright, scaled to at most 2048 px
   and re-encoded as JPEG (`lib/image.ts`), then uploaded straight to object
   storage with a presigned form (`mediaService`). The server checks, strips,
