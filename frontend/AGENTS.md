@@ -126,9 +126,8 @@ before making structural changes, `../docs/03-engineering/build-phases/` for the
   module for each game with rules of its own, with its tests; the server's in
   `backend/app/modules/activities/rules/` are the authority). Boards in
   `components/duo/games/boards/`, drawings in `components/duo/games/marks/`.
-  Every game opens on its `GameCover`; a new game plays on `GameShell` (This or
-  That, Would You Rather and Guess Me still use
-  `ActivityShell`) and uses `TurnLine`, `GameFinish` and `Problem` from
+  Every game opens on its `GameCover`; a new game plays on `GameShell` (Would
+  You Rather and Guess Me still use `ActivityShell`) and uses `TurnLine`, `GameFinish` and `Problem` from
   `components/duo/activities/gameParts.tsx` rather than its own versions.
 - **After dark needs both.** Its games appear only while both members have
   switched it on (`afterDarkOn` in `lib/duo.ts`); either can switch it off, and

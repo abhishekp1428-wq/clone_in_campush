@@ -24,7 +24,7 @@ Per kind:
 
 | `kind` | Fields |
 |---|---|
-| `this_or_that`, `would_you_rather` | `questionIds`; `rounds` `[{questionId, mine, theirs}]` (both picked); `sealed` `[{questionId, mine}]` (theirs not in yet); `partnerAnswered` (question ids they picked on that the member hasn't: no pick) |
+| `this_or_that`, `would_you_rather` | `questionIds`; `hand` (a This or That played as one hand: nothing revealed until both have answered every card); `rounds` `[{questionId, mine, theirs, mineFlag, theirsFlag}]` (revealed: both picked or, in a hand, both hands in); `sealed` `[{questionId, mine, flag}]` (the member's own, not revealed yet); `partnerAnswered` (question ids they picked on that the member hasn't: no pick; always empty in a hand); `partnerProgress` (how many they've answered, never which) |
 | `two_truths` | `author` (`me`/`them`); `statements` (null until written); `lieIndex` (the author always; the guesser only after guessing); `guess` |
 | `guess_me` | `questionIds`; `prompts` `[{questionId, options}]` (about the other member); `rounds` `[{questionId, options, guess, answer}]` (the member's guesses, with the real answer); `partnerAnswered` |
 | `our_questions`, `campus_memory` | `questionId`; `mine`; `theirs` (only once completed); `partnerAnswered` |
@@ -53,7 +53,7 @@ id, `answer`, `picks`, `marks`, `pick`, `statements`, `guess`, or `r1`, `r2`…
 
 | `type` | Fields | For | Rules |
 |---|---|---|---|
-| `choice` | `choice` 0 or 1 | This or That, Would You Rather | round key = a question id of the run |
+| `choice` | `choice` 0 or 1; `flag` (default false: "I'll defend this") | This or That, Would You Rather | round key = a question id of the run; `flag` once per member in a This or That hand (a second is 409 `flag_used`), anywhere else 422 `flag_not_allowed` |
 | `guess` | `guess` | Guess Me (an option index); Two Truths (a statement index) | within the options; Two Truths: the guesser only, after the statements |
 | `statements` | `statements` (3), `lieIndex` | Two Truths | the author only; 3–120 characters each, no control characters, all different |
 | `text` | `text` | Our Questions, Campus Memories | 3–200 characters after trimming; line breaks allowed, other control characters not |

@@ -463,7 +463,7 @@ Activities follow one framework:
   content and answer checks), `sealed.py` (when a run is ready, done or waiting,
   and whether it keeps a moment), `turns.py` (the turn engine the board games
   share), one module per game (`npat.py`, `cricket.py`, `ttt.py`, `dots.py`,
-  `petals.py`, `sketch.py`, `truth.py`, `swim.py`,
+  `petals.py`, `sketch.py`, `truth.py`, `swim.py`, `this_or_that.py`,
   `after_dark_packs.py`), `views.py` (the only place a run becomes a DTO) and
   `outcome.py` (what a finished run settled on). One run type per activity in
   `types/duo.ts`, as the viewer may see it, with statuses
@@ -481,11 +481,18 @@ Activities follow one framework:
   resume their run with `useRun`; the turn games make moves with `useTurnMove`;
   new games play on `GameShell` (×, name, presence, ⋯ End game) with boards
   from `components/duo/games/boards/`, and share `TurnLine`, `GameFinish` and
-  `Problem` from `activities/gameParts.tsx`. The first games (This or That,
-  Would You Rather, Guess Me) still play in
-  `ActivityShell` (the first two revealing with `RevealCountdown`). Each game's
+  `Problem` from `activities/gameParts.tsx`. Would You Rather and Guess Me, two of
+  the first games, still play in `ActivityShell`. Each game's
   pure rules are in `src/lib/games/`, tested, so the screens can draw and
   predict; the server's are the authority.
+- **This or That is played as one hand.** Its runs carry `"v": 2` (`hand` in the
+  DTO): ten cards answered in one go, and nothing revealed to either member until
+  both have answered every card, then all of it at once, with no `activity:revealed`
+  a question on the way. Until then each sees only how many the other has answered
+  (`partnerProgress`; `activity:answered` names no card). One pick a hand may carry a
+  flag ("I'll defend this"), sealed with it. The app sends picks one at a time behind
+  the cards. A run from before this (no `v`) still reveals a question at a time on the
+  server. Campus This or That has its own five rounds (`campusRounds` in the content).
 - A finished run's `SharedMoment` is the server's (one per run); it may also
   leave a `ConversationStarter` that the chat offers (never sends).
 
