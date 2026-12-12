@@ -64,7 +64,7 @@ Motion comes from how paper behaves, and is budgeted by how often it's seen.
 | **Ink** | Every move in a game: an X, a line, a circled pick | `InkPath`: the stroke draws along its path (`stroke-dashoffset`, `pathLength` 1). 160ms (`INK_MS`): dozens a game, so nearly invisible |
 | **Flip** | Book Cricket's page | `PageFlip`: the right page turns on the spine (`rotateY`), the number lands at the end. 320ms (`FLIP_MS`) |
 | **Unfold** | Pick a chit, on the Games screen | `Unfold`: the chit opens from its fold (`scaleY` from 0.08) and settles 1° crooked. 420ms (`UNFOLD_MS`) |
-| **Deal** | This or That's next card | `ThisOrThat`: the answered card slides off up and to the left, opaque, as the next rises from the pad; its words come once the sheet is clear of them. One spring of about 200ms (`DEAL`), after the ring's Ink |
+| **Deal** | This or That's next card | `ChartPad`: the answered card slides off up and to the left, opaque, as the next rises from the pad; its words come once the sheet is clear of them. 240ms (`DEAL`), after the ring's Ink. CSS transitions on a card that's already there, so it keeps time while the phone is busy and a quick tap can interrupt it |
 | **Punch** | A match on This or That's strip | `TicketStrip`: a marigold hole scales in from 0.6 as its row prints (a row every 40ms, `PRINT_STAGGER`). 90ms (`PUNCH`) |
 | **Lift** | Opening a game from a row | `useLift` (`motion/LiftFrom.tsx`): the mark grows from its row into the cover, measured rects rather than framer `layout`. A spring of about 280ms (`LIFT`), so it can be interrupted |
 | **Staple** | A new Duo's first visit | The staple lands on the two passport photos with the stamp's curve (2.2× → 1). 300ms, once |
@@ -75,7 +75,7 @@ Motion comes from how paper behaves, and is budgeted by how often it's seen.
 Rules:
 
 - **Delight lives where it's rare.** A match can take 500ms. Something done 50 times a day stays under 300ms and mostly invisible.
-- **Interruptible things use springs**, not keyframes.
+- **Interruptible things use springs** (or a CSS transition), not keyframes.
 - **Live signals stay small.** The typing dots (`TypingBubble`) take the shape of the other person's next bubble, enter in 160ms, and loop on CSS keyframes so they keep time while a keyboard is open and the list scrolls.
 - **Transform and opacity only**, plus `clip-path` for the iris. Hover motion is gated to fine pointers.
 - **A sheet never crosses live text.** Text scrolls with the page; only pictures pin. This is why `Hero` pins the poster and not the words. A diagonal edge moving through a sentence reads as a mistake, however good the frame looks.

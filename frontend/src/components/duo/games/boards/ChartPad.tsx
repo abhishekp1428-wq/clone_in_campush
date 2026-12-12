@@ -32,6 +32,9 @@ interface ChartPadProps {
 const DROP = 7;
 const STEP = 9;
 
+/** Past this many letters a question is set smaller: then every one in the deck fits the room kept for it, at 320px and up. */
+const LONG_QUESTION = 28;
+
 type Place = "gone" | "top" | "pad";
 
 // The same functions in the same order, so one place runs into the next.
@@ -67,14 +70,17 @@ export function ChartPad({ cards, top, picks, keepFocus, reduce, onPick, childre
 
   return (
     <>
-      {/* Two lines kept for the question, so a short one doesn't pull the pad up. */}
-      <div className="mx-5 mt-6 grid min-h-[2.3em] items-end text-center font-display text-[clamp(22px,8vw,1.75rem)] leading-[1.15]">
+      {/* The same room for every question, so the pad never moves between cards. */}
+      <div className="mx-5 mt-4 grid min-h-[4.9rem] items-end text-center font-display leading-[1.15]">
         {held.map(({ card, at }) => (
           <h1
             key={card.id}
             aria-hidden={at !== top || undefined}
             style={inkedIn(at === top)}
-            className="[grid-area:1/1] [overflow-wrap:break-word] [word-break:normal]"
+            className={cn(
+              "[grid-area:1/1] [overflow-wrap:break-word] [word-break:normal]",
+              card.prompt.length > LONG_QUESTION ? "text-[clamp(19px,6vw,1.4rem)]" : "text-[clamp(22px,8vw,1.75rem)]",
+            )}
           >
             {card.prompt}
           </h1>
