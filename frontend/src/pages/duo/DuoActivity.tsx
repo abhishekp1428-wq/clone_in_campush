@@ -32,7 +32,7 @@ const PILL = "inline-flex min-h-11 max-w-full items-center justify-center rounde
  * cover; Play on it says it can't open.
  */
 const LOADERS: Readonly<Partial<Record<ActivityKind, () => Promise<{ default: Screen }>>>> = {
-  this_or_that: () => import("@/components/duo/activities/ChoiceGame").then((m) => ({ default: m.ThisOrThat })),
+  this_or_that: () => import("@/components/duo/activities/ThisOrThat").then((m) => ({ default: m.ThisOrThat })),
   would_you_rather: () =>
     import("@/components/duo/activities/ChoiceGame").then((m) => ({ default: m.WouldYouRather })),
   guess_me: () => import("@/components/duo/activities/GuessMe").then((m) => ({ default: m.GuessMe })),

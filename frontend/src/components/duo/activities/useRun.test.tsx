@@ -140,14 +140,16 @@ const tot = (over: Partial<ThisOrThatRun> = {}): ThisOrThatRun => ({
   moment: null,
   ended: false,
   questionIds: ["q1", "q2"],
+  hand: true,
   rounds: [],
   sealed: [],
   partnerAnswered: [],
+  partnerProgress: 0,
   ...over,
 });
 /** The viewer's pick on q1, kept by the server and sealed until the other person picks. */
-const picked = (choice: 0 | 1 = 0) => [{ questionId: "q1", mine: choice }];
-const pick = (choice: 0 | 1 = 0) => ({ type: "choice" as const, choice });
+const picked = (choice: 0 | 1 = 0) => [{ questionId: "q1", mine: choice, flag: false }];
+const pick = (choice: 0 | 1 = 0) => ({ type: "choice" as const, choice, flag: false });
 
 const npat = (over: Partial<NameGameRun> = {}): NameGameRun => ({
   id: "npat-1",
@@ -499,7 +501,7 @@ describe("useRun starting", () => {
 });
 
 describe("answered", () => {
-  const revealed = { questionId: "q1", mine: 0, theirs: 1 } as const;
+  const revealed = { questionId: "q1", mine: 0, theirs: 1, mineFlag: false, theirsFlag: false } as const;
 
   it("has a pick in once it's sealed or revealed, and every question once the run is done", () => {
     expect(answered(tot(), "q1")).toBe(false);

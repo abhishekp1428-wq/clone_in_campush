@@ -77,13 +77,17 @@ export function runOf(dto: RunDto): DuoActivityRun | null {
     case "would_you_rather": {
       const fields = {
         questionIds: dto.questionIds,
+        hand: dto.hand,
         rounds: dto.rounds.map((r) => ({
           questionId: r.questionId,
           mine: choice(r.mine),
           theirs: choice(r.theirs),
+          mineFlag: r.mineFlag,
+          theirsFlag: r.theirsFlag,
         })),
-        sealed: dto.sealed.map((s) => ({ questionId: s.questionId, mine: choice(s.mine) })),
+        sealed: dto.sealed.map((s) => ({ questionId: s.questionId, mine: choice(s.mine), flag: s.flag })),
         partnerAnswered: dto.partnerAnswered,
+        partnerProgress: dto.partnerProgress,
       };
       return dto.kind === "this_or_that"
         ? { ...base, kind: "this_or_that", ...fields }

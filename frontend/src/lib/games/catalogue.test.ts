@@ -151,8 +151,8 @@ describe("gameCatalogue", () => {
 function tot(over: Partial<ThisOrThatRun>): ThisOrThatRun {
   return {
     id: "r", kind: "this_or_that", status: "inProgress", startedBy: "me", startedAt: 1, updatedAt: 1,
-    completedAt: null, ended: false, version: 1, moment: null, questionIds: ["q1", "q2"], rounds: [], sealed: [],
-    partnerAnswered: [], ...over,
+    completedAt: null, ended: false, version: 1, moment: null, questionIds: ["q1", "q2"], hand: true, rounds: [],
+    sealed: [], partnerAnswered: [], partnerProgress: 0, ...over,
   };
 }
 
@@ -200,8 +200,10 @@ describe("gameState", () => {
     expect(gameState(d, "book_cricket", "Kavya")).toEqual({ label: "3 min", tone: "plain" });
   });
   it("is your turn when the partner has answered", () => {
-    const d = duo({ runs: [tot({ partnerAnswered: ["q1"] })] });
-    expect(gameState(d, "this_or_that", "Kavya")).toEqual({ label: "Your turn", tone: "turn" });
+    // A hand says only how many; an older run, which.
+    for (const run of [tot({ partnerProgress: 1 }), tot({ hand: false, partnerAnswered: ["q1"], partnerProgress: 1 })]) {
+      expect(gameState(duo({ runs: [run] }), "this_or_that", "Kavya")).toEqual({ label: "Your turn", tone: "turn" });
+    }
   });
   it("is the partner's turn when waiting for them: theirs, not the viewer's", () => {
     const d = duo({ runs: [tot({ status: "waitingForPartner" })] });

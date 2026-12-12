@@ -47,7 +47,7 @@ export function momentText(duo: Duo, run: DuoActivityRun, partnerName: string): 
   switch (run.kind) {
     case "this_or_that":
     case "would_you_rather":
-      return choiceMoment(run);
+      return choiceMoment(run, partnerName);
     case "guess_me":
       return guessMeMoment(run, partnerName);
     case "our_questions": {

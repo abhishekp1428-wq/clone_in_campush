@@ -36,6 +36,7 @@ import type {
   WouldYouRatherRun,
 } from "@/types";
 import { likelyLine } from "./games/likely";
+import { headline, type HeadlineRow } from "./games/thisOrThat";
 import { trackById } from "./media";
 import { listPhrase } from "./sharedContext";
 
@@ -106,7 +107,32 @@ export function bothPickedLine(phrase: string): string {
   return `You both picked ${phrase}.`;
 }
 
-export function choiceMoment(run: ChoiceRun): MomentText {
+/** A hand's cards as its headline reads them (a card this build doesn't have is left out). */
+export function handRows(run: ChoiceRun): HeadlineRow[] {
+  return run.rounds.flatMap((round) => {
+    const question = choiceQuestion(run.kind, round.questionId);
+    if (!question) return [];
+    const { mine, theirs, mineFlag, theirsFlag } = round;
+    return [{ options: question.options, mine, theirs, mineFlag, theirsFlag }];
+  });
+}
+
+/** A hand's kept line: the sides you both picked (the first two, each in one piece), never a tally. */
+export function handSides(run: ChoiceRun): string {
+  const shared = describeRounds(run)
+    .filter((round) => round.same)
+    .map((round) => round.mine.replace(/ /g, "\u00a0"));
+  return shared.length > 0 ? shared.slice(0, 2).join(" · ") : "Different sides on every card";
+}
+
+export function choiceMoment(run: ChoiceRun, partnerName: string): MomentText {
+  // A hand is remembered by its headline and the sides you share.
+  if (run.hand) {
+    return {
+      title: headline(handRows(run), partnerName)?.line ?? "You played This or That together.",
+      detail: handSides(run),
+    };
+  }
   const rounds = describeRounds(run);
   const same = rounds.filter((round) => round.same);
   const [first] = same;
@@ -121,6 +147,7 @@ export function choiceMoment(run: ChoiceRun): MomentText {
 }
 
 export function choiceStarter(run: ChoiceRun, partnerName: string): ConversationStarter | null {
+  if (run.hand) return headline(handRows(run), partnerName)?.starter ?? null;
   const rounds = describeRounds(run);
   const agreed = rounds.find((round) => round.same);
   if (agreed) {

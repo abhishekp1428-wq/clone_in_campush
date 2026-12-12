@@ -7,7 +7,6 @@ import {
   choiceQuestion,
   describeRounds,
   optionPhrase,
-  type ChoiceGameKind,
   type ChoiceRun,
 } from "@/lib/activities";
 import { EASE_OUT_QUINT, SPRING } from "@/lib/motion";
@@ -26,20 +25,13 @@ import { useRun } from "./useRun";
 type Phase = "choose" | "locked" | "countdown" | "reveal";
 
 /**
- * This or That and Would You Rather: choose, lock in, and both picks reveal
- * together, one question at a time. Each pick is sealed on the server until the
- * other person has picked too; then the countdown, then both.
+ * Would You Rather: choose, lock in, and both picks reveal together, one
+ * question at a time. Each pick is sealed on the server until the other person
+ * has picked too; then the countdown, then both. (This or That has its own
+ * screen, ThisOrThat.tsx.)
  */
-export function ChoiceGame({
-  kind,
-  duo,
-  partner,
-  me,
-  presence,
-  live,
-  onClose,
-  onTalk,
-}: ActivityScreenProps & { kind: ChoiceGameKind }) {
+export function WouldYouRather({ duo, partner, me, presence, live, onClose, onTalk }: ActivityScreenProps) {
+  const kind = "would_you_rather";
   const info = ACTIVITIES[kind];
   const { run, error, limit, busy, answer, restart } = useRun(duo, kind);
   const [selected, setSelected] = useState<Choice | null>(null);
@@ -81,7 +73,7 @@ export function ChoiceGame({
   const lockIn = async () => {
     if (selected === null || !question || busy) return;
     setAwaiting(question.id);
-    const next = await answer(question.id, { type: "choice", choice: selected });
+    const next = await answer(question.id, { type: "choice", choice: selected, flag: false });
     if (!next) {
       setAwaiting(null);
       return;
@@ -172,7 +164,7 @@ export function ChoiceGame({
               )}
             >
               <span className="text-[0.75rem] font-semibold uppercase tracking-[0.18em] opacity-55">
-                {kind === "this_or_that" ? (i === 0 ? "This" : "That") : i === 0 ? "Or this" : "Or that"}
+                {i === 0 ? "Or this" : "Or that"}
               </span>
               <span className="mt-1 font-display text-[1.55rem] leading-tight">{option.label}</span>
               {revealed && (mine || theirs) && (
@@ -334,12 +326,4 @@ function Summary({
       </div>
     </ActivityShell>
   );
-}
-
-export function ThisOrThat(props: ActivityScreenProps) {
-  return <ChoiceGame {...props} kind="this_or_that" />;
-}
-
-export function WouldYouRather(props: ActivityScreenProps) {
-  return <ChoiceGame {...props} kind="would_you_rather" />;
 }

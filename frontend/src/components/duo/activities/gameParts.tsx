@@ -171,7 +171,7 @@ export function FinishActions({
  * formatting (the costliest part of the finish, the first time) runs in the
  * render after the heading's, never in it.
  */
-const FinishStub = memo(function FinishStub({ title, line, at }: { title: string; line: string; at: number }) {
+export const FinishStub = memo(function FinishStub({ title, line, at }: { title: string; line: string; at: number }) {
   // The score and the day each stay in one piece when the line wraps ("110 to 90", never "110 / to 90").
   const day = formatShortDate(at).replace(/ /g, NBSP);
   return (

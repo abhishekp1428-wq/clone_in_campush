@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest";
+import type { Choice } from "@/types";
+import { headline, type HeadlineOption, type HeadlineRow } from "./thisOrThat";
+
+const chai: HeadlineOption = { label: "Late-night chai", starter: "Which chai spot is your favourite?", rare: true };
+const coffee: HeadlineOption = { label: "Morning coffee", starter: "Black, or with milk and sugar?" };
+const series: HeadlineOption = { label: "Series", starter: "What series should I start next?" };
+const movies: HeadlineOption = { label: "Movies", starter: "Which movie would you happily watch again tonight?" };
+const plan: HeadlineOption = { label: "Plan everything", phrase: "planning everything", starter: "What's on this week's list?" };
+const flow: HeadlineOption = { label: "Go with the flow", phrase: "going with the flow", starter: "Most spontaneous thing?" };
+
+function row(
+  options: readonly [HeadlineOption, HeadlineOption],
+  mine: Choice,
+  theirs: Choice,
+  flags: { mineFlag?: boolean; theirsFlag?: boolean } = {},
+): HeadlineRow {
+  return { options, mine, theirs, mineFlag: flags.mineFlag ?? false, theirsFlag: flags.theirsFlag ?? false };
+}
+
+describe("the headline of a This or That hand", () => {
+  it("leads with their flag on a card you split on, in their words", () => {
+    const rows = [
+      row([chai, coffee], 0, 0),
+      row([movies, series], 0, 1, { theirsFlag: true }),
+      row([plan, flow], 1, 0, { mineFlag: true }),
+    ];
+    expect(headline(rows, "Kavya")).toEqual({
+      line: "Kavya will die on the hill of series.",
+      starter: { context: "Kavya will die on the hill of series.", text: "What series should I start next?" },
+    });
+  });
+
+  it("then your flag on a split, with the phrase it reads as mid-sentence", () => {
+    const rows = [row([chai, coffee], 0, 0), row([plan, flow], 0, 1, { mineFlag: true })];
+    expect(headline(rows, "Kavya")?.line).toBe("You'll die on the hill of planning everything.");
+    expect(headline(rows, "Kavya")?.starter.text).toBe("What's on this week's list?");
+  });
+
+  it("passes over a flag on a pick you share", () => {
+    const rows = [row([movies, series], 1, 1, { mineFlag: true, theirsFlag: true })];
+    expect(headline(rows, "Kavya")?.line).toBe("You both picked series.");
+  });
+
+  it("puts a rare side you both picked over any other you share", () => {
+    const rows = [row([movies, series], 0, 0), row([chai, coffee], 0, 0)];
+    expect(headline(rows, "Kavya")).toEqual({
+      line: "You both picked late-night chai over morning coffee. Not everyone does.",
+      starter: {
+        context: "You both picked late-night chai over morning coffee. Not everyone does.",
+        text: "Which chai spot is your favourite?",
+      },
+    });
+  });
+
+  it("names the first side you share when none is rare", () => {
+    const rows = [row([chai, coffee], 0, 1), row([plan, flow], 1, 1), row([movies, series], 0, 0)];
+    expect(headline(rows, "Kavya")?.line).toBe("You both picked going with the flow.");
+    expect(headline(rows, "Kavya")?.starter.text).toBe("Most spontaneous thing?");
+  });
+
+  it("calls ten splits a conversation, never a score, and asks for their case", () => {
+    const rows = Array.from({ length: 10 }, () => row([movies, series], 0, 1));
+    expect(headline(rows, "Kavya")).toEqual({
+      line: "Different sides on all ten. Plenty to talk about.",
+      starter: { context: "Different sides on all ten. Plenty to talk about.", text: "Make your case for series." },
+    });
+    expect(headline(rows.slice(0, 5), "Kavya")?.line).toBe("Different sides on every one. Plenty to talk about.");
+  });
+
+  it("has nothing to say about a hand with no cards", () => {
+    expect(headline([], "Kavya")).toBeNull();
+  });
+});

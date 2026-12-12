@@ -69,8 +69,10 @@ vi.mock("@/components/duo/games/marks", async (importOriginal) => {
 // `arriving.hold` keeps This or That's code from ever arriving, as on a slow network.
 const arriving = { hold: false };
 const NeverArrives = lazy(() => new Promise<never>(() => undefined));
-vi.mock("@/components/duo/activities/ChoiceGame", () => ({
+vi.mock("@/components/duo/activities/ThisOrThat", () => ({
   ThisOrThat: () => (arriving.hold ? <NeverArrives /> : <p>The This or That screen</p>),
+}));
+vi.mock("@/components/duo/activities/ChoiceGame", () => ({
   WouldYouRather: () => <p>The Would You Rather screen</p>,
 }));
 vi.mock("@/components/duo/activities/WrittenAnswer", () => ({
@@ -150,9 +152,11 @@ const underWay: ThisOrThatRun = {
   version: 2,
   moment: null,
   questionIds: ["a", "b", "c", "d", "e"],
+  hand: false,
   rounds: [],
   sealed: [],
   partnerAnswered: ["a"],
+  partnerProgress: 1,
 };
 
 beforeEach(() => {

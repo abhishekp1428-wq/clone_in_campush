@@ -27,6 +27,7 @@ const GAME_SCREENS = [
     "NameFields",
     "TimerBar",
     "BookCricket",
+    "ThisOrThat",
     "gameParts",
   ].map((name) => resolve(src, `components/duo/activities/${name}.tsx`)),
   resolve(src, "pages/duo/DuoActivity.tsx"),

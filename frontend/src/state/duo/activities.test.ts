@@ -164,11 +164,45 @@ describe("server runs in a Duo", () => {
       status: "completed",
       version: 9,
       questionIds: ["tt-calls"],
-      rounds: [{ questionId: "tt-calls", mine: 0, theirs: 1 }],
+      hand: true,
+      rounds: [{ questionId: "tt-calls", mine: 0, theirs: 1, mineFlag: false, theirsFlag: false }],
       sealed: [],
       partnerAnswered: [],
+      partnerProgress: 1,
     };
     expect(withServerRun(duo(), game, "Aarushi").moments).toEqual([]);
+  });
+
+  it("remembers a This or That hand by its headline and the sides you share, with no tally", () => {
+    const round = (questionId: string, mine: 0 | 1, theirs: 0 | 1, theirsFlag = false) =>
+      ({ questionId, mine, theirs, mineFlag: false, theirsFlag });
+    const game: ThisOrThatRun = {
+      ...base,
+      id: "run-tt",
+      kind: "this_or_that",
+      status: "completed",
+      version: 9,
+      questionIds: ["tt-calls", "tt-chai", "tt-screen"],
+      hand: true,
+      rounds: [round("tt-calls", 0, 0), round("tt-chai", 0, 0), round("tt-screen", 0, 1, true)],
+      sealed: [],
+      partnerAnswered: [],
+      partnerProgress: 3,
+      moment: { id: "m-tt", createdAt: T0 },
+    };
+    const open = withServerRun(duo(), { ...game, status: "inProgress", version: 1, rounds: [], moment: null }, "Aarushi");
+    const played = withServerRun(open, game, "Aarushi");
+    expect(played.moments[0]).toMatchObject({
+      title: "Aarushi will die on the hill of series.",
+      detail: "Texting · Late-night\u00a0chai",
+    });
+    expect(played.starter).toEqual({
+      context: "Aarushi will die on the hill of series.",
+      text: "What series should I start next?",
+    });
+    // One from before the hand keeps the words it always had.
+    const older = withServerRun(duo(), { ...game, hand: false }, "Aarushi");
+    expect(older.moments[0]).toMatchObject({ title: "You both picked texting.", detail: "2 things in common" });
   });
 
   it("words a finished swap or film pick, and leaves the rooms to the server", () => {
@@ -533,9 +567,11 @@ describe("isEndedRun", () => {
       kind: "this_or_that",
       status: "completed",
       questionIds: [],
+      hand: true,
       rounds: [],
       sealed: [],
       partnerAnswered: [],
+      partnerProgress: 0,
       ended: true,
     };
     expect(isEndedRun(tot)).toBe(true);

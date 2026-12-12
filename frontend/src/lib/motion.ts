@@ -59,6 +59,38 @@ export const UNFOLD_MS = 420;
  */
 export const LIFT = { type: "spring", stiffness: 350, damping: 37 } as const satisfies Transition;
 
+/**
+ * Deal: This or That's answered card slides off up and to the left as the next
+ * comes up off the pad, two layers on this one spring. About 200ms, just under
+ * critically damped, so a quick tap can interrupt it. It waits for the ring's Ink.
+ */
+export const DEAL = { type: "spring", stiffness: 680, damping: 52 } as const satisfies Transition;
+
+/** Punch: the marigold hole through a match on This or That's strip, scaling in from 0.6. */
+export const PUNCH = { duration: 0.09, ease: EASE_OUT_QUINT } as const satisfies Transition;
+
+/** This or That's strip prints a row this many seconds after the one before. */
+export const PRINT_STAGGER = 0.04;
+
+/**
+ * The words around a Deal: the old question goes at once, and the new card's
+ * words (and its question) ink in once the sheet sliding off is out of their
+ * way, so it never crosses them.
+ */
+export const DEAL_WORDS = {
+  out: { duration: 0.08, ease: "linear" },
+  in: { duration: 0.12, delay: 0.12, ease: INK_EASE },
+} as const satisfies Record<string, Transition>;
+
+/** By now Deal's answered card has left its band, and what takes its place may come in. Seconds. */
+export const DEAL_CLEAR = 0.22;
+
+/** Reduced motion's stand-in for Deal: the answered card simply fades off the next, gone before its words come. */
+export const CROSSFADE = { duration: 0.12, ease: "linear" } as const satisfies Transition;
+
+/** A Stamp has landed and settled this long after it starts. */
+export const STAMP_SETTLE_MS = 320;
+
 /*
  * The games' other timings, named so every screen plays to the same clock.
  */
