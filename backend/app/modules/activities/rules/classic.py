@@ -25,6 +25,7 @@ from app.modules.activities.rules import (
     quiz,
     sketch,
     swim,
+    this_or_that,
     truth,
     ttt,
     word,
@@ -168,6 +169,8 @@ def clean_answer(
         raise answer_invalid("roundKey", "unknown")
 
     if kind in CHOICE_KINDS and isinstance(answer, ChoiceAnswer):
+        if answer.flag:
+            return this_or_that.flagged(run, viewer, round_key, answer.choice, answers)
         return {"choice": answer.choice}
 
     if kind in (

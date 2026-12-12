@@ -68,7 +68,8 @@ INVITE_SECONDS = 60
 DECLINE_COOLDOWN_SECONDS = 600
 GAME_SECONDS = 600
 AFTER_END_SECONDS = 120
-ROUNDS = CONTENT.choice_rounds[ActivityKind.THIS_OR_THAT]
+# Its own round count, not the Duo's hand (content.json's ``campusRounds``).
+ROUNDS = CONTENT.campus_rounds
 QUESTIONS = CONTENT.choice_questions[ActivityKind.THIS_OR_THAT]
 INVITES_PER_HOUR = Limit("campus_invite", 20, 3_600)
 

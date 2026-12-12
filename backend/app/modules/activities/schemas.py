@@ -12,7 +12,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import Field, StrictBool
 
 from app.core.schemas import ApiModel
 from app.db.enums import ActivityKind, MomentKind
@@ -33,10 +33,12 @@ class RunStart(ApiModel):
 
 
 class ChoiceAnswer(ApiModel):
-    """This or That, Would You Rather: the option picked (0 or 1)."""
+    """This or That, Would You Rather: the option picked (0 or 1). ``flag``: "I'll
+    defend this", once per This or That hand (refused anywhere else)."""
 
     type: Literal["choice"]
     choice: int = Field(ge=0, le=1)
+    flag: StrictBool = False
 
 
 class PointAnswer(ApiModel):
@@ -301,23 +303,32 @@ class ChoiceRoundOut(ApiModel):
     question_id: str
     mine: int
     theirs: int
+    # "I'll defend this" on each pick, shown with the pick.
+    mine_flag: bool
+    theirs_flag: bool
 
 
 class SealedChoiceOut(ApiModel):
     question_id: str
     mine: int
+    flag: bool
 
 
 class ChoiceRunOut(RunBase):
-    """Rounds reveal one at a time, as soon as both have picked."""
+    """Rounds reveal one at a time, as soon as both have picked; a ``hand`` (This or
+    That since Wave 1) reveals every round at once, when both have answered all."""
 
     kind: Literal["this_or_that", "would_you_rather"]
     question_ids: list[str]
+    hand: bool
     rounds: list[ChoiceRoundOut]
-    # The member's own picks the other hasn't matched yet.
+    # The member's own picks not revealed yet.
     sealed: list[SealedChoiceOut]
-    # Questions the other has picked on that the member hasn't: no pick shown.
+    # Questions the other has picked on that the member hasn't: no pick shown. Never
+    # filled in a hand, where only how many is shown (``partnerProgress``).
     partner_answered: list[str]
+    # How many questions the other has answered: never which, never what.
+    partner_progress: int
 
 
 class LikelyRoundOut(ApiModel):

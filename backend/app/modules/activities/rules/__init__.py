@@ -8,7 +8,9 @@ and it adds the other member's answer only where the run says so.
 Kinds and their rounds (``round_key``):
 
 - ``this_or_that``, ``would_you_rather``: a round per question id; a round
-  reveals as soon as both have picked; the run completes after the last.
+  reveals as soon as both have picked; the run completes after the last. A This
+  or That run made since Wave 1 is one hand (``this_or_that``): nothing reveals
+  until both have answered every card.
 - ``guess_me``: a round per question id; each member guesses the other's real
   profile answer and sees it right after guessing; completes when both finish.
 - ``our_questions``, ``campus_memory`` (``answer``), ``first_hangout``
@@ -24,7 +26,8 @@ shared board-game move bookkeeping.
 
 The package: ``common`` (shared names), ``classic`` (content and answer checks),
 ``sealed`` (ready/done/status), ``views`` (the DTO), ``outcome`` (what a run settled on),
-``turns`` (shared board-game move bookkeeping).
+``turns`` (shared board-game move bookkeeping), ``this_or_that`` (the hand: its deal
+and its flag).
 """
 
 from app.modules.activities.rules.classic import (

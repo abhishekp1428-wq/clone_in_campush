@@ -1,7 +1,8 @@
 {
   "version": 1,
   "thisOrThat": {
-    "rounds": 5,
+    "rounds": 10,
+    "campusRounds": 5,
     "questions": [
       {
         "id": "tt-night-walk",

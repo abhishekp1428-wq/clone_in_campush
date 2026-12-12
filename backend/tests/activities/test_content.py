@@ -64,6 +64,11 @@ def test_new_content_loads() -> None:
     assert (CONTENT.cricket_legal_balls, CONTENT.cricket_max_balls) == (6, 16)
 
 
+def test_this_or_that_deals_a_hand_of_ten_and_campus_plays_five() -> None:
+    assert CONTENT.choice_rounds[ActivityKind.THIS_OR_THAT] == 10
+    assert CONTENT.campus_rounds == 5
+
+
 def test_wave2_content_loads() -> None:
     assert (
         CONTENT.petals_wrong,
@@ -194,6 +199,10 @@ def _this_or_that_one_question_many_times(raw: dict[str, Any]) -> None:
     raw["thisOrThat"]["questions"] = [questions[0]] * len(questions)
 
 
+def _campus_rounds_past_the_questions(raw: dict[str, Any]) -> None:
+    raw["thisOrThat"]["campusRounds"] = len(raw["thisOrThat"]["questions"]) + 1
+
+
 def _guess_me_no_rounds(raw: dict[str, Any]) -> None:
     raw["guessMe"]["rounds"] = 0
 
@@ -206,6 +215,7 @@ BAD_PACKAGES: dict[str, tuple[str, Callable[[dict[str, Any]], None]]] = {
     "more rounds than questions": ("whoMoreLikely", _likely_rounds_past_its_questions),
     "fewer statements than rounds": ("neverHaveIEver", _never_down_to_five_statements),
     "one question repeated": ("thisOrThat", _this_or_that_one_question_many_times),
+    "more Campus rounds than questions": ("thisOrThat", _campus_rounds_past_the_questions),
     "no rounds at all": ("guessMe", _guess_me_no_rounds),
     "fewer letters than rounds": ("nameGame", _name_game_two_letters),
 }

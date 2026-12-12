@@ -49,6 +49,9 @@ class Content:
     choice_questions: dict[ActivityKind, tuple[str, ...]]
     # The same cards in file order, with what a deal reads.
     choice_cards: dict[ActivityKind, tuple[ChoiceCard, ...]]
+    # Campus This or That (a game from the feed): its own round count, so the Duo's
+    # longer hand never changes it.
+    campus_rounds: int
     guess_me_rounds: int
     guess_me_options: int
     guess_me_questions: tuple[GuessMeQuestion, ...]
@@ -312,6 +315,9 @@ def _check_rounds(raw: dict[str, Any]) -> None:
         rounds = int(raw[game]["rounds"])
         if not 1 <= rounds <= len(pool):
             raise ValueError(f"{game} plays {rounds} rounds from {len(pool)} different questions")
+    campus, questions = int(raw["thisOrThat"]["campusRounds"]), len(pools["thisOrThat"])
+    if not 1 <= campus <= questions:
+        raise ValueError(f"thisOrThat plays {campus} Campus rounds from {questions} questions")
 
 
 def load(path: Path = PACKAGE) -> Content:
@@ -334,6 +340,7 @@ def load(path: Path = PACKAGE) -> Content:
             ActivityKind.THIS_OR_THAT: _choice_cards(raw["thisOrThat"]["questions"]),
             ActivityKind.WOULD_YOU_RATHER: _choice_cards(raw["wouldYouRather"]["questions"]),
         },
+        campus_rounds=int(raw["thisOrThat"]["campusRounds"]),
         guess_me_rounds=int(raw["guessMe"]["rounds"]),
         guess_me_options=int(raw["guessMe"]["options"]),
         guess_me_questions=tuple(

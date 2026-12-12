@@ -50,6 +50,7 @@ from app.modules.activities.rules import (
     quiz,
     sketch,
     swim,
+    this_or_that,
     truth,
     ttt,
     word,
@@ -355,7 +356,10 @@ async def _new_content(
     if kind in rules.CHOICE_KINDS:
         last_seen = await _last_seen(db, match, kind)
         order = rules.fresh_order(CONTENT.choice_questions[kind], last_seen, _RNG)
-        return {"questions": order[: CONTENT.choice_rounds[kind]]}
+        questions = order[: CONTENT.choice_rounds[kind]]
+        if kind is ActivityKind.THIS_OR_THAT:
+            return {"questions": questions, "v": this_or_that.HAND}
+        return {"questions": questions}
     if kind in after_dark_packs.PACKS:
         return after_dark_packs.pack_content(
             match, kind, await _last_seen(db, match, kind), rng=_RNG
@@ -631,13 +635,23 @@ async def answer(
     answers = {**answers, (viewer, body.round_key): cleaned}
     members = (viewer, partner)
     _touch(run, now)
-    # Ids only: what was answered is never in an event.
-    emit(db, ACTIVITY_CHANGED, _changed(run, "answered", viewer, body.round_key))
-    rounds_reveal = run.kind in rules.SEALED_ROUND_KINDS or run.kind in (
-        ActivityKind.MOVIE_PICK,
-        ActivityKind.NAME_PLACE_ANIMAL_THING,
-        ActivityKind.QUIZ_BATTLE,
-        ActivityKind.WORD_BATTLE,
+    hand = this_or_that.is_hand(run)
+    # Ids only: what was answered is never in an event (nor, in a hand, which).
+    emit(
+        db,
+        ACTIVITY_CHANGED,
+        _changed(run, "answered", viewer, None if hand else body.round_key),
+    )
+    # A hand reveals nothing a round at a time: all of it comes with "completed".
+    rounds_reveal = not hand and (
+        run.kind in rules.SEALED_ROUND_KINDS
+        or run.kind
+        in (
+            ActivityKind.MOVIE_PICK,
+            ActivityKind.NAME_PLACE_ANIMAL_THING,
+            ActivityKind.QUIZ_BATTLE,
+            ActivityKind.WORD_BATTLE,
+        )
     )
     # Opening a round (``r<n>-open``) is never a reveal, even when both have.
     if (
