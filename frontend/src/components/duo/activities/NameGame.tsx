@@ -45,7 +45,7 @@ export function NameGame({ duo, partner, presence, onClose, onTalk, unseen }: Ac
   const info = ACTIVITIES[KIND];
   const reduce = useReducedMotion() === true;
   const talkWith = useTalk(duo.id, onTalk);
-  const { run, error, limit, busy, answer, end, restart } = useRun(duo, KIND, { unseen });
+  const { run, error, refused, limit, busy, answer, end, restart } = useRun(duo, KIND, { unseen });
   const [opened, setOpened] = useState<string | null>(null);
   // Revealed sheets this screen has moved past; the next one is on screen once you're not writing.
   const [seen, setSeen] = useState(0);
@@ -250,7 +250,9 @@ export function NameGame({ duo, partner, presence, onClose, onTalk, unseen }: Ac
       event.preventDefault();
       handIn(false);
     };
-    // Past zero the sheet stays as it stood, and Hand it in sends it again.
+    // Past zero the sheet stays as it stood, and Hand it in sends it again. One refused
+    // for its words would only be refused again, so that one can still be changed.
+    const frozen = clock.expired && !refused;
     const problem = clock.expired && stuck === key && error ? `Time's up, but your sheet didn't go in. ${error}` : error;
     body = (
       // A new round is a new sheet: the letter lands, the clock starts, the first field takes focus.
@@ -269,9 +271,9 @@ export function NameGame({ duo, partner, presence, onClose, onTalk, unseen }: Ac
         <NameFields
           letter={run.openLetter ?? ""}
           values={values}
-          readOnly={busy || clock.expired}
+          readOnly={busy || frozen}
           onChange={(field, value) => {
-            if (clock.expired) return;
+            if (frozen) return;
             setDraft((was) => ({ key, values: { ...(was.key === key ? was.values : EMPTY), [field]: value } }));
           }}
           onDone={() => handIn(false)}

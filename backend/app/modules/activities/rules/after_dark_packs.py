@@ -8,13 +8,15 @@ run carries the prompts of its own six cards, and no others.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+import random
+from collections.abc import Mapping
+from datetime import datetime
 from typing import Any, Final
 
 from app.db.enums import ActivityKind
 from app.db.models import ActivityRun, Match
 from app.modules.activities.content import PRIVATE, PromptCard
-from app.modules.activities.rules.common import unplayed_first
+from app.modules.activities.rules.common import fresh_order
 from app.modules.activities.schemas import PromptOut
 
 PACKS: Final[dict[ActivityKind, tuple[tuple[PromptCard, ...], int]]] = {
@@ -31,13 +33,12 @@ _PROMPTS: Final = {card.id: card.prompt for cards, _rounds in PACKS.values() for
 
 
 def pack_content(
-    match: Match, kind: ActivityKind, earlier: Sequence[Mapping[str, Any]]
+    match: Match, kind: ActivityKind, last_seen: Mapping[str, datetime], *, rng: random.Random
 ) -> dict[str, Any]:
-    """The run's cards (unplayed by this Duo first, from a stable per-Duo start) and
-    both members' ids, as the public packs store them."""
+    """The run's cards (unplayed by this Duo first, then the ones it played longest
+    ago: ``fresh_order``) and both members' ids, as the public packs store them."""
     cards, rounds = PACKS[kind]
-    played = [q for content in earlier for q in content.get("questions", [])]
-    order = unplayed_first([card.id for card in cards], f"{kind.value}:{match.id}", played)
+    order = fresh_order([card.id for card in cards], last_seen, rng)
     return {
         "questions": order[:rounds],
         "members": [str(match.user_low_id), str(match.user_high_id)],

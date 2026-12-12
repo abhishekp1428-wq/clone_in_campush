@@ -77,7 +77,8 @@ class Plan(Base):
     # student writes their Instagram handle, the pair leave for WhatsApp, and
     # the app has given away the only thing it had to sell. A short message is
     # enough to say something and not enough to hand over an address book.
-    # Where this is set, contact details are refused as well (``chat.service``).
+    # Where this is set, contact details are refused as well (``chat.service``, and
+    # what's typed in a Duo's games in ``activities.service``).
     message_char_limit: Mapped[int | None] = mapped_column(Integer)
     # Uses of everything else that isn't free to all: Duo rooms and activities.
     # Campus is open to everyone and never counted.

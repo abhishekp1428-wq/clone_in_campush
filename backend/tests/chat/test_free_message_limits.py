@@ -12,13 +12,22 @@ Neither is applied to a plan that has bought the conversation.
 
 from __future__ import annotations
 
+import httpx
 import pytest
 
+from app.core.errors import AppError
+from app.modules.chat.contact import contact_details_in, refuse_contact_details
 from tests.auth.conftest import AuthHarness
-from tests.chat.conftest import client_of, send
+from tests.chat.conftest import client_of, send, sent, texts
 from tests.duos.conftest import matched_pair
 
 pytestmark = pytest.mark.integration
+
+
+async def edit(
+    client: httpx.AsyncClient, duo_id: str, message_id: str, text: str
+) -> httpx.Response:
+    return await client.patch(f"/v1/duos/{duo_id}/messages/{message_id}", json={"text": text})
 
 
 async def test_a_free_student_may_say_hello(auth: AuthHarness) -> None:
@@ -48,6 +57,22 @@ async def test_contact_details_are_refused_on_free(auth: AuthHarness, text: str)
         # Refused before the allowance is spent, so the one message is still
         # theirs: being told no must not also cost them their only hello.
         assert (await send(alice, pair.duo_id, "hey there")).status_code == 201
+
+
+@pytest.mark.parametrize(
+    ("text", "title"),
+    [
+        ("9876543210", "Phone numbers can't go in a free message."),
+        ("@rahul_99", "Usernames can't go in a free message."),
+        ("find me on snapchat", "Other apps can't go in a free message."),
+        ("www.rahul.example", "Links can't go in a free message."),
+    ],
+)
+def test_a_refusal_says_what_and_what_to_do_instead(text: str, title: str) -> None:
+    with pytest.raises(AppError) as refused:
+        refuse_contact_details(text, "message")
+    assert refused.value.title == title
+    assert refused.value.detail == "Say hello here — you can swap details once you're talking."
 
 
 async def test_a_paragraph_is_refused_on_free(auth: AuthHarness) -> None:
@@ -87,3 +112,193 @@ async def test_a_paid_plan_is_not_read_at_all(auth: AuthHarness) -> None:
     async with client_of(auth, pair.a) as alice:
         sent = await send(alice, pair.duo_id, "my insta is @rahul_99, call 9876543210 anytime")
         assert sent.status_code == 201, sent.text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "batch of 2022-2026, so many memories",
+        "we met in 2023 2024",
+        "school (2019 - 2021) was louder",
+        "best day: 14.02.2025",
+        "i was born 12 03 2004",
+        "fest on 05-03-2026, come",
+    ],
+)
+def test_two_years_or_a_full_date_is_not_a_phone_number(text: str) -> None:
+    assert contact_details_in(text) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # A real number beside years or a date, either side, and after a comma.
+        "2022-2026 98765 43210",
+        "9876543210 2022-2026",
+        "2022-2026, 9876543210",
+        "14.02.2025 9876543210",
+        "98765 43210 14.02.2025",
+        # Part of one, joined to them: the digits are one number, not a date.
+        "98 14.02.2025",
+        "+91 2023 2024",
+        "12 03 2004 98765",
+        # Eight digits that are neither two years nor a day that exists.
+        "20222026",
+        "2022-3026",
+        "32.13.2025",
+        "98.76.5432",
+    ],
+)
+def test_a_number_cant_hide_beside_or_inside_years_and_dates(text: str) -> None:
+    assert contact_details_in(text) == "number"
+
+
+KEYCAPS = "".join(f"{digit}\ufe0f\u20e3" for digit in "9876543210")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Read as one number, whatever invisible or combining character is between.
+        f"call {KEYCAPS}",
+        "98765\u200d43210",  # zero-width joiner
+        "98765\u200c43210",  # zero-width non-joiner
+        "98765\u034f43210",  # combining grapheme joiner
+        "98765\ufe0f43210",  # variation selectors
+        "98765\ufe0043210",
+        "98765\u180b43210",  # Mongolian free variation selector
+        "98765\u17b443210",  # Khmer inherent vowel
+        "".join(f"{digit}\u0301" for digit in "9876543210"),  # a mark on each digit
+        "".join(f"{digit}\u0332" for digit in "9876543210"),
+        # Whatever separates its halves.
+        "call 98765, 43210",
+        "call 98765/43210",
+        "98765\u201343210",  # en dash
+        "98765\u201443210",  # em dash
+        "98765\u201043210",
+        "98765\u201143210",
+        "98765\u221243210",  # minus sign
+        "98765\uff0d43210",  # full-width hyphen
+        "98765\u00b743210",
+        "98765\u202243210",
+        "98765|43210",
+        "98765*43210",
+        "98765'43210",
+        "98765\U0001f52543210",  # an emoji between
+        # Ten digits in one text are a number, even with words between.
+        "98765 then 43210",
+        "98765:43210",
+    ],
+)
+def test_a_number_is_read_as_its_reader_would(text: str) -> None:
+    assert contact_details_in(text) == "number"
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("find me \uff20rahul_99", "handle"),  # a full-width @
+        ("\ufe6brahul_99", "handle"),
+        ("@ rahul_99", "handle"),
+        ("ig: rahul_99", "platform"),
+        ("rahul_99 on ig", "platform"),
+        ("in\u200dsta rahul", "platform"),
+        ("t\uff0eme/rahul", "link"),  # a full-width dot
+    ],
+)
+def test_a_handle_app_or_link_is_read_as_its_reader_would(text: str, found: str) -> None:
+    assert contact_details_in(text) == found
+
+
+def test_an_app_name_in_a_link_is_still_a_link_where_apps_are_allowed() -> None:
+    assert contact_details_in("instagram\uff0ecom", platforms=False) == "link"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "see you 16/11/2026",
+        "meet at 6:30",
+        "class 10:30-11:30 then lab",
+        "scored 3-2, then 4-1",
+        "\u20b9500 for 2 plates",
+        "1,50,000 fees",
+        "room 204, 305 and 410",
+        "2nd year, 4th sem, 21 yrs",
+        "@ 5pm at the canteen",
+        # Hindi, with a digit.
+        "\u092e\u0948\u0902 3 \u092c\u091c\u0947 \u0906\u090a\u0901\u0917\u093e",
+        "big plans for the weekend",
+        "the fest on 16/11/2026",
+    ],
+)
+def test_everyday_numbers_and_words_are_still_fine(text: str) -> None:
+    assert contact_details_in(text) is None
+
+
+# --- an edit is held to the same plan ---------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "code"),
+    [
+        ("call me on 9876543210", "contact_details_refused"),
+        ("hello there friend " * 10, "message_too_long_for_plan"),
+    ],
+)
+async def test_an_edit_cant_say_what_a_free_message_cant(
+    auth: AuthHarness, text: str, code: str
+) -> None:
+    """Otherwise "hi" is sent and then edited into the phone number."""
+    pair = await matched_pair(auth, plan=None)
+    async with client_of(auth, pair.a) as alice:
+        message = await sent(alice, pair.duo_id, "hi")
+        refused = await edit(alice, pair.duo_id, message["id"], text)
+        assert refused.status_code == 422, refused.text
+        assert refused.json()["code"] == code
+        assert await texts(alice, pair.duo_id) == ["hi"]
+
+
+async def test_an_ordinary_edit_is_accepted_on_free(auth: AuthHarness) -> None:
+    pair = await matched_pair(auth, plan=None)
+    async with client_of(auth, pair.a) as alice:
+        message = await sent(alice, pair.duo_id, "hi")
+        edited = await edit(alice, pair.duo_id, message["id"], "hi, loved your campus post")
+        assert edited.status_code == 200, edited.text
+        assert edited.json()["text"] == "hi, loved your campus post"
+
+
+async def test_a_paid_plans_edit_is_not_read(auth: AuthHarness) -> None:
+    pair = await matched_pair(auth)  # Crush+, the harness default
+    words = "my insta is @rahul_99, call 9876543210 anytime. " * 3
+    async with client_of(auth, pair.a) as alice:
+        message = await sent(alice, pair.duo_id, "hi")
+        edited = await edit(alice, pair.duo_id, message["id"], words)
+        assert edited.status_code == 200, edited.text
+        assert edited.json()["text"] == words.strip()
+
+
+async def test_on_free_a_message_can_be_changed_only_until_its_read(auth: AuthHarness) -> None:
+    """Otherwise one Free message is an open channel: edited again and again, a piece of
+    a number at a time. Until it's read, the other member only sees checked words."""
+    pair = await matched_pair(auth, plan=None)
+    async with client_of(auth, pair.a) as alice, client_of(auth, pair.b) as bob:
+        message = await sent(alice, pair.duo_id, "hi")
+        changed = await edit(alice, pair.duo_id, message["id"], "hi there")
+        assert changed.status_code == 200, changed.text
+        read = await bob.post(f"/v1/duos/{pair.duo_id}/messages/read", json={"upToSeq": 1})
+        assert read.status_code == 200, read.text
+        refused = await edit(alice, pair.duo_id, message["id"], "hi again")
+        assert refused.status_code == 409, refused.text
+        assert refused.json()["code"] == "message_already_read"
+        assert refused.json()["title"] == "It's been read, so it can't be changed now."
+        assert await texts(bob, pair.duo_id) == ["hi there"]
+
+
+async def test_a_paid_message_can_be_changed_after_its_read(auth: AuthHarness) -> None:
+    pair = await matched_pair(auth)  # Crush+, the harness default
+    async with client_of(auth, pair.a) as alice, client_of(auth, pair.b) as bob:
+        message = await sent(alice, pair.duo_id, "hi")
+        await bob.post(f"/v1/duos/{pair.duo_id}/messages/read", json={"upToSeq": 1})
+        changed = await edit(alice, pair.duo_id, message["id"], "hi again")
+        assert changed.status_code == 200, changed.text

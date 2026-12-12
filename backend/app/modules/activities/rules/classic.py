@@ -4,6 +4,7 @@ song-swap and movie-pick."""
 
 from __future__ import annotations
 
+import random
 import secrets
 import uuid
 from collections.abc import Iterable, Mapping, Sequence
@@ -35,12 +36,10 @@ from app.modules.activities.rules.common import (
     Rand,
     answer_invalid,
     clean_text,
+    fresh_order,
     movie_rounds,
-    rotation,
     round_keys,
-    stable_hash,
     unique,
-    unplayed_first,
 )
 from app.modules.activities.schemas import (
     Answer,
@@ -76,16 +75,19 @@ def _pool(field: SelectionCategory | None) -> tuple[str, ...]:
 
 
 def guess_me_content(
-    duo_id: uuid.UUID,
-    played: Iterable[str],
+    last_seen: Mapping[str, datetime],
     profiles: Mapping[uuid.UUID, ProfileAnswers],
+    *,
+    rng: random.Random,
 ) -> dict[str, Any]:
-    """Questions both members can be asked about, and each guesser's options (about
-    the other): the other's real answer among ones they didn't pick. Which option
-    is right is kept here, and shown to a guesser only after they guess."""
+    """Questions both members can be asked about (``fresh_order``), and each guesser's
+    options (about the other): the other's real answer (their first pick) among ones
+    they didn't pick, drawn for this run, in a place drawn for it. The run stores them,
+    so it never changes; which option is right is kept here, and shown to a guesser
+    only after they guess."""
     members = list(profiles)
     questions = {q.id: q for q in CONTENT.guess_me_questions}
-    order = unplayed_first(list(questions), f"gm:{duo_id}", played)
+    order = fresh_order(list(questions), last_seen, rng)
     chosen = [
         qid
         for qid in order
@@ -99,12 +101,9 @@ def guess_me_content(
             field = questions[qid].field
             theirs = profiles[target].values(field)
             actual = theirs[0]
-            wrong = [
-                value
-                for value in rotation(_pool(field), f"gm:{duo_id}:{qid}:{target}")
-                if value not in theirs
-            ][: CONTENT.guess_me_options - 1]
-            slot = stable_hash(f"gm-slot:{duo_id}:{qid}:{target}") % (len(wrong) + 1)
+            others = [value for value in _pool(field) if value not in theirs]
+            wrong = rng.sample(others, min(len(others), CONTENT.guess_me_options - 1))
+            slot = rng.randrange(len(wrong) + 1)
             rows.append(
                 {"question": qid, "options": [*wrong[:slot], actual, *wrong[slot:]], "answer": slot}
             )
@@ -112,11 +111,13 @@ def guess_me_content(
     return {"questions": chosen, "prompts": prompts}
 
 
-def movie_options(duo_id: uuid.UUID, round_no: int, exclude: Iterable[str]) -> list[str]:
+def movie_options(exclude: Iterable[str], *, rng: random.Random) -> list[str]:
+    """A round's films, drawn at random from those not picked yet in the run (from
+    every film once too few are left). The run stores each round as it's drawn."""
     excluded = set(exclude)
     pool = [movie for movie in CONTENT.movie_ids if movie not in excluded]
     source = pool if len(pool) >= CONTENT.movie_options else list(CONTENT.movie_ids)
-    return rotation(source, f"mp:{duo_id}:{round_no}")[: CONTENT.movie_options]
+    return rng.sample(source, CONTENT.movie_options)
 
 
 def picked_movies(answers: Answers) -> list[str]:
@@ -218,6 +219,14 @@ def clean_answer(
         return {"movieId": answer.movie_id}
 
     raise answer_invalid("answer", "wrong_type")
+
+
+def words_in(kind: ActivityKind, cleaned: Mapping[str, Any]) -> str:
+    """What the writer typed in an answer (as ``clean_answer`` gave it) that the other
+    member will read; empty for a move, a pick or a drawing. A late Name Place Animal
+    Thing sheet shows blanks, so what it said is not among them."""
+    fields = npat.FIELDS if kind is ActivityKind.NAME_PLACE_ANIMAL_THING else ("text",)
+    return "\n".join(str(cleaned[field]) for field in fields if cleaned.get(field))
 
 
 def _prompt(run: ActivityRun, guesser: uuid.UUID, question: str) -> dict[str, Any]:
