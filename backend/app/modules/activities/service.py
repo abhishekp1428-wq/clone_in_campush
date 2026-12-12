@@ -613,7 +613,10 @@ async def answer(
         run, viewer, body.round_key, body.answer, answers, rand=secrets.randbelow, now=now
     )
     if words := rules.words_in(run.kind, cleaned):
-        await _within_plan(db, viewer, run.kind, words, now)
+        # Read with what they've already written in this run, so a number split over a
+        # sheet's fields, its rounds, guesses or truths is still one number.
+        earlier = [rules.words_in(run.kind, a) for (by, _key), a in answers.items() if by == viewer]
+        await _within_plan(db, viewer, run.kind, "\n".join([*earlier, words]), now)
 
     db.add(
         ActivityAnswer(

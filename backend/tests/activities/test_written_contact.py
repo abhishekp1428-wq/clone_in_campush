@@ -110,3 +110,60 @@ async def test_a_late_name_sheet_still_goes_in_as_blanks(
         at += timedelta(seconds=CONTENT.name_seconds + CONTENT.name_grace + 1)
         late = await answered(alice, pair.duo_id, run["id"], "r1", _names(name="9876543210"))
     assert late["sealed"] == [1]
+
+
+# --- a number split over a game's answers is still one number ----------------------------------
+
+
+async def test_a_number_split_over_a_sheets_fields_or_rounds_is_refused(auth: AuthHarness) -> None:
+    pair = await matched_pair(auth, plan=None)
+    async with client_of(auth, pair.a) as alice:
+        run = await start(alice, pair.duo_id, "name_place_animal_thing")
+        await answered(alice, pair.duo_id, run["id"], "r1-open", {"type": "open"})
+        # A letter between the halves doesn't make them two numbers.
+        apart = _names(name="98765", place="M", animal="43210")
+        _refused(
+            await send_answer(alice, pair.duo_id, run["id"], "r1", apart),
+            "Phone numbers can't go in a free answer.",
+        )
+        await answered(alice, pair.duo_id, run["id"], "r1", _names(name="98765"))
+        await answered(alice, pair.duo_id, run["id"], "r2-open", {"type": "open"})
+        _refused(
+            await send_answer(alice, pair.duo_id, run["id"], "r2", _names(name="43210")),
+            "Phone numbers can't go in a free answer.",
+        )
+
+
+async def test_a_number_split_over_guesses_is_refused(auth: AuthHarness) -> None:
+    pair = await matched_pair(auth, plan=None)
+    async with client_of(auth, pair.a) as alice, client_of(auth, pair.b) as bob:
+        run = await start(alice, pair.duo_id, "rough_sketch")
+        strokes = sketch([[[0, 0, 0], [500, 500, 400]]])
+        await answered(alice, pair.duo_id, run["id"], "sketch", strokes)
+        await answered(bob, pair.duo_id, run["id"], "g1", word_guess("98765"))
+        _refused(
+            await send_answer(bob, pair.duo_id, run["id"], "g2", word_guess("43210")),
+            "Phone numbers can't go in a free answer.",
+        )
+
+
+async def test_a_number_split_over_truths_is_refused(auth: AuthHarness) -> None:
+    pair = await matched_pair(auth, plan=None)
+    await both_on(auth, pair)
+    async with client_of(auth, pair.a) as alice, client_of(auth, pair.b) as bob:
+        run = await start(alice, pair.duo_id, "truth_or_dare")
+        truth = {"type": "tod_pick", "choice": "truth"}
+
+        def reply(words: str) -> dict[str, Any]:
+            return {"type": "tod_reply", "outcome": "answered", "text": words}
+
+        await answered(alice, pair.duo_id, run["id"], "t1-pick", truth)
+        await answered(alice, pair.duo_id, run["id"], "t1", reply("ask me, 98765"))
+        # The other member's words are theirs, never joined to these.
+        await answered(bob, pair.duo_id, run["id"], "t2-pick", truth)
+        await answered(bob, pair.duo_id, run["id"], "t2", reply("43210 times, honestly"))
+        await answered(alice, pair.duo_id, run["id"], "t3-pick", truth)
+        _refused(
+            await send_answer(alice, pair.duo_id, run["id"], "t3", reply("then 43210")),
+            "Phone numbers can't go in a free answer.",
+        )
