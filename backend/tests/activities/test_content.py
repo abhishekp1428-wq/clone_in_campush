@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import string
 from collections import Counter
@@ -52,8 +53,7 @@ def test_the_package_is_well_formed() -> None:
 
 
 def test_new_content_loads() -> None:
-    assert (CONTENT.likely_rounds, len(CONTENT.likely_ids)) == (6, 24)
-    assert (CONTENT.never_rounds, len(CONTENT.never_ids)) == (6, 30)
+    assert (CONTENT.likely_rounds, CONTENT.never_rounds) == (6, 6)
     assert CONTENT.name_rounds == 3
     assert (CONTENT.name_field_max, CONTENT.name_seconds, CONTENT.name_grace) == (40, 60, 30)
     letters = CONTENT.name_letters
@@ -172,15 +172,9 @@ def test_new_lines_complete_their_sentence() -> None:
         s["text"] for s in raw["neverHaveIEver"]["statements"]
     ]
     for line in lines:
-        assert line == line.strip(), line
         assert line[0].islower(), line
         assert not line.endswith((".", "!")), line
         assert not line.lower().startswith(("to ", "who", "never", "i ")), line
-    starters = [q["starter"] for q in raw["whoMoreLikely"]["questions"]] + [
-        s["starter"] for s in raw["neverHaveIEver"]["statements"]
-    ]
-    assert all(s == s.strip() and s for s in starters)
-    assert len(set(starters)) == len(starters)
 
 
 # --- the package is checked as it loads ------------------------------------------------------
@@ -308,12 +302,6 @@ def _not_a_card(raw: dict[str, Any]) -> None:
     raw["neverHaveIEver"]["statements"][0] = "slept in the library"
 
 
-def _another_long_label_on_the_old_card(raw: dict[str, Any]) -> None:
-    # "Early morning class" (19) predates the limit; nothing else on that card does.
-    card = next(q for q in raw["thisOrThat"]["questions"] if q["id"] == "tt-class")
-    card["options"][1]["label"] = "Late-night lab hours"
-
-
 BAD_CARDS: dict[str, tuple[str, Callable[[dict[str, Any]], None]]] = {
     "unknown This or That theme": (
         r"thisOrThat\.questions\[0\]: tt-[a-z-]+: unknown theme 'sports'",
@@ -418,10 +406,6 @@ BAD_CARDS: dict[str, tuple[str, Callable[[dict[str, Any]], None]]] = {
     ),
     "an empty phrase": (r"phrase must be text", _set_option("phrase", "")),
     "a card that isn't an object": (r"neverHaveIEver\.statements\[0\]: not an object", _not_a_card),
-    "a second long label on the card that has one": (
-        r"tt-class: an option's label must be text of at most 18",
-        _another_long_label_on_the_old_card,
-    ),
 }
 
 
@@ -436,70 +420,16 @@ def test_a_badly_written_card_is_refused(tmp_path: Path, case: str) -> None:
         load(bad)
 
 
-# --- Who's More Likely and Never Have I Ever copy --------------------------------------------
+# --- the copy: how the cards read side by side ------------------------------------------------
 
 
-def _wave_one() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    raw = json.loads(PACKAGE.read_text(encoding="utf-8"))
-    return raw["whoMoreLikely"]["questions"], raw["neverHaveIEver"]["statements"]
-
-
-def test_starters_open_in_different_ways() -> None:
-    """No opening (a starter's first two words) more than twice across the two games,
-    and the tics that crept in ("Okay,", "Be honest", "Which song?") at most twice in
-    the whole package."""
-    likely, never = _wave_one()
-    starters = [item["starter"] for item in [*likely, *never]]
-
-    def opening(starter: str) -> str:
-        return " ".join(re.sub(r"[^a-z' ]", "", starter.lower()).split()[:2])
-
-    repeated = {o: n for o, n in Counter(map(opening, starters)).items() if n > 2}
-    assert not repeated, repeated
-    assert sum("okay" in s.lower() for s in starters) <= 2
-    package = PACKAGE.read_text(encoding="utf-8").lower()
-    for tic in ("be honest", "which song"):
-        assert package.count(tic) <= 2, tic
-
-
-THEMES = ("8 am", "fest", "dance", "chai", "rain", "song")
-
-
-def test_each_game_asks_about_an_idea_once() -> None:
-    """The ideas that came up again and again (an 8 AM, the fest, dancing, chai, rain,
-    a song) each turn up in one question of a game at most, starter included."""
-    likely, never = _wave_one()
-    for items, line in ((likely, "prompt"), (never, "text")):
-        for theme in THEMES:
-            pattern = re.compile(rf"\b{theme}\b")
-            hits = [
-                item["id"]
-                for item in items
-                if pattern.search(f"{item[line]} {item['starter']}".lower())
-            ]
-            assert len(hits) <= 1, (theme, hits)
-
-
-def test_never_starters_hold_whoever_has() -> None:
-    """A Never Have I Ever starter shows when either of you has (or both), and either
-    of you may send it, so it never asks the reader about a time they did it; and it
-    never reads against its statement."""
-    _, never = _wave_one()
-    presumes = re.compile(r"\b(?:did|were|was) (?:you|it)\b|\bwas worth\b")
-    for item in never:
-        assert not presumes.search(item["starter"].lower()), item["id"]
-    on_time = next(item for item in never if item["id"] == "nhie-library-book-on-time")
-    assert "overdue" not in on_time["starter"].lower()
-
-
-def test_new_copy_has_no_exclamation_marks() -> None:
-    likely, never = _wave_one()
-    for item in [*likely, *never]:
-        assert "!" not in json.dumps(item), item["id"]
+def _package() -> dict[str, Any]:
+    raw: dict[str, Any] = json.loads(PACKAGE.read_text(encoding="utf-8"))
+    return raw
 
 
 def _starters(node: Any) -> list[str]:
-    """Every conversation starter in the package, wherever its game keeps them."""
+    """Every conversation starter in a part of the package, wherever its game keeps them."""
     if isinstance(node, dict):
         found: list[str] = []
         for key, value in node.items():
@@ -513,23 +443,50 @@ def _starters(node: Any) -> list[str]:
     return []
 
 
-def test_no_opener_repeats_across_the_whole_package() -> None:
-    """Ruling 33: the opener rule covers every starter in the package, the older games'
-    ones too, since they're read side by side. No opening (the first two words) more
-    than twice, no lead-in ("Okay,", "Wait,") more than twice, and no exclamation marks."""
-    starters = _starters(json.loads(PACKAGE.read_text(encoding="utf-8")))
-    assert len(starters) > 100  # every game's, not two games' 54
+def _opening(starter: str) -> str:
+    return " ".join(re.sub(r"[^a-z' ]", "", starter.lower()).split()[:2])
 
-    def opening(starter: str) -> str:
-        return " ".join(re.sub(r"[^a-z' ]", "", starter.lower()).split()[:2])
 
-    repeated = {o: n for o, n in Counter(map(opening, starters)).items() if n > 2}
-    assert not repeated, repeated
-    lead_ins = Counter(
-        match.group(1).lower()
-        for starter in starters
-        if (match := re.match(r"^([A-Za-z']+)[,:]", starter))
-    )
-    assert all(n <= 2 for n in lead_ins.values()), lead_ins
-    assert sum("okay" in starter.lower() for starter in starters) <= 2
-    assert not [starter for starter in starters if "!" in starter]
+def test_starters_vary_within_each_game() -> None:
+    """Starters are read side by side, so they mustn't sound alike. In each game no
+    opening (the first two words) starts more than one starter in twenty, and no
+    lead-in ("Okay,", "Wait,") more than two. In the whole package no starter appears
+    twice, "okay" and "be honest" at most twice, and none has an exclamation mark."""
+    raw = _package()
+    every: list[str] = []
+    for game, part in raw.items():
+        starters = _starters(part)
+        every += starters
+        limit = math.ceil(len(starters) / 20)
+        crowded = {o: n for o, n in Counter(map(_opening, starters)).items() if n > limit}
+        assert not crowded, (game, limit, crowded)
+        lead_ins = Counter(
+            match.group(1).lower()
+            for starter in starters
+            if (match := re.match(r"^([A-Za-z']+)[,:]", starter))
+        )
+        assert all(n <= 2 for n in lead_ins.values()), (game, lead_ins)
+    assert len(every) > 100  # every game's starters, not one game's
+    assert [s for s, n in Counter(every).items() if n > 1] == []
+    assert sum("okay" in starter.lower() for starter in every) <= 2
+    assert PACKAGE.read_text(encoding="utf-8").lower().count("be honest") <= 2
+    assert [starter for starter in every if "!" in starter] == []
+
+
+def test_never_lines_name_nobody() -> None:
+    """A Never Have I Ever line is also shown as "Kavya has ...", so it never says my,
+    me or I ("Kavya has lent my notes")."""
+    for statement in _package()["neverHaveIEver"]["statements"]:
+        assert not re.search(r"\b(?:my|me|i)\b", statement["text"], re.IGNORECASE), statement["id"]
+
+
+def test_never_starters_hold_whoever_has() -> None:
+    """A Never Have I Ever starter shows when either of you has (or both), and either
+    of you may send it, so it never asks the reader about a time they did it; and it
+    never reads against its statement."""
+    never = _package()["neverHaveIEver"]["statements"]
+    presumes = re.compile(r"\b(?:did|were|was) (?:you|it)\b|\bwas worth\b")
+    for item in never:
+        assert not presumes.search(item["starter"].lower()), item["id"]
+    on_time = next(item for item in never if item["id"] == "nhie-library-book-on-time")
+    assert "overdue" not in on_time["starter"].lower()

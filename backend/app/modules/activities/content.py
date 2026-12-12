@@ -153,8 +153,6 @@ _ID_MAX: Final = 32
 _STARTER_MAX: Final = 90
 _KEBAB: Final = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 _OPTION_FIELDS: Final = frozenset({"label", "phrase", "rare", "starter"})
-# Written before the label limit; a card's words never change.
-_LONG_LABELS: Final = frozenset({("tt-class", "Early morning class")})
 
 
 @dataclass(frozen=True, slots=True)
@@ -222,13 +220,12 @@ def _is_text(value: object, limit: int | None = None) -> bool:
     )
 
 
-def _option_problem(card_id: str, option: object, label_max: int) -> str | None:
+def _option_problem(option: object, label_max: int) -> str | None:
     if not isinstance(option, dict):
         return "an option is not an object"
     if unknown := sorted(set(option) - _OPTION_FIELDS):
         return f"unknown option field {', '.join(unknown)}"
-    label = option.get("label")
-    if not _is_text(label, label_max) and (card_id, label) not in _LONG_LABELS:
+    if not _is_text(option.get("label"), label_max):
         return f"an option's label must be text of at most {label_max} characters"
     if "phrase" in option and not _is_text(option["phrase"]):
         return "an option's phrase must be text"
@@ -269,7 +266,7 @@ def _card_problem(deck: _Deck, card: object) -> str | None:
     if not isinstance(options, list) or len(options) != 2:
         return f"{card_id}: needs exactly two options"
     for option in options:
-        if problem := _option_problem(card_id, option, deck.label_max):
+        if problem := _option_problem(option, deck.label_max):
             return f"{card_id}: {problem}"
     if all("rare" in option for option in options):
         return f"{card_id}: only one option can be rare"
