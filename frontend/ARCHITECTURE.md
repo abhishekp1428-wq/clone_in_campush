@@ -225,7 +225,10 @@ Most of it is a view of the server:
   client id); `message:new`, `message:reaction`, `message:read`,
   `message:removed` and `typing` arrive over the live connection. Matches and
   the Duo home read each Duo's `conversation` summary (last message, unread).
-  Messages are never saved on the device.
+  Messages are never saved on the device. An edit isn't optimistic: the edit
+  stays open with its words until the server takes them, since on Free it can
+  refuse them (contact details, or `message_already_read`: a Free message can be
+  changed only until it's read).
 - **Activities are the server's** (`activityService`, Phase 14): the Duo loads
   its runs when it opens (`loadActivities`), each screen starts or resumes its
   run (`useRun`: the server picks the questions) and seals answers with a
@@ -445,7 +448,8 @@ Activities follow one framework:
   Pick each round's films. What a Free student types in a game (Our Questions,
   Campus Memories, Truth or Dare, a Rough Sketch guess, a Name Place Animal
   Thing sheet) is refused with chat's `contact_details_refused` if the other
-  person would read contact details in it (an app's name is a fair Thing). A
+  person would read contact details in it, read together with what they already
+  wrote in that run (an app's name is a fair Thing). A
   sheet refused after its time is up can still be changed and handed in again
   (`refused` from `useRun`), until the server's grace runs out. The rules are
   a package,
