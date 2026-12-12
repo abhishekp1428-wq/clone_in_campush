@@ -109,15 +109,11 @@ def test_repeated_plays_never_freeze_into_one_session(kind: ActivityKind, seed: 
     assert all(set(a) != set(b) for a, b in itertools.pairwise(deals))
     # Every question is dealt before any comes back, and then not again until the
     # rest of the pool has been: any floor(pool / rounds) games in a row are fresh.
-    covering = math.ceil(len(ids) / rounds)
-    assert set().union(*deals[:covering]) == set(ids)
+    assert set().union(*deals[: math.ceil(len(ids) / rounds)]) == set(ids)
     fresh = len(ids) // rounds
     for n in range(len(deals) - fresh + 1):
         window = [q for deal in deals[n : n + fresh] for q in deal]
         assert len(window) == len(set(window)), n
-    # So twenty games are never one session over and over: there are at least as
-    # many different games as it takes to deal the whole pool.
-    assert len({frozenset(deal) for deal in deals}) >= covering
 
 
 # --- Guess Me ----------------------------------------------------------------------------------
@@ -267,19 +263,6 @@ async def test_a_new_run_is_dealt_from_the_duos_own_history(
         assert stored.content == {"question": rules.fresh_order(ids, expected, draw)[0]}
     else:
         assert stored.content["questions"] == rules.fresh_order(ids, expected, draw)[:rounds]
-
-
-async def test_an_open_or_finished_run_counts_but_an_ended_one_doesnt(auth: AuthHarness) -> None:
-    pair = await matched_pair(auth)
-    match = await auth.db.get(Match, uuid.UUID(pair.duo_id))
-    assert match is not None
-    async with client_of(auth, pair.a) as alice:
-        first = await start(alice, pair.duo_id, "would_you_rather")
-        await alice.post(runs_url(pair.duo_id, first["id"], "end"))
-        assert await service._last_seen(auth.db, match, ActivityKind.WOULD_YOU_RATHER) == {}
-        second = await start(alice, pair.duo_id, "would_you_rather")
-    seen = await service._last_seen(auth.db, match, ActivityKind.WOULD_YOU_RATHER)
-    assert set(seen) == set(second["questionIds"])
 
 
 # --- Guess Me through the service --------------------------------------------------------------

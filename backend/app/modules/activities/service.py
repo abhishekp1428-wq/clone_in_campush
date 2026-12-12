@@ -389,7 +389,7 @@ async def _new_content(
         return {"question": rules.fresh_order(CONTENT.written_questions[kind], last_seen, _RNG)[0]}
 
     if kind is ActivityKind.NAME_PLACE_ANIMAL_THING:
-        letters = secrets.SystemRandom().sample(CONTENT.name_letters, CONTENT.name_rounds)
+        letters = _RNG.sample(CONTENT.name_letters, CONTENT.name_rounds)
         return {"members": [str(match.user_low_id), str(match.user_high_id)], "letters": letters}
     if kind is ActivityKind.BOOK_CRICKET:
         other = match.user_high_id if viewer == match.user_low_id else match.user_low_id
