@@ -4,16 +4,15 @@ card, the flag, and the runs from before that still reveal a question at a time.
 from __future__ import annotations
 
 import uuid
-from contextlib import suppress
-from dataclasses import dataclass
+from collections import defaultdict
 from typing import Any
 
 from sqlalchemy import update
 
 from app.db.enums import ActivityKind
 from app.db.models import ActivityRun
-from app.modules.activities.content import CONTENT
-from app.modules.activities.rules.this_or_that import THEMED, deal
+from app.modules.activities.content import CONTENT, ChoiceCard
+from app.modules.activities.rules.this_or_that import deal
 from tests.activities.conftest import answered, choice, run_of, send_answer, start
 from tests.auth.conftest import AuthHarness
 from tests.chat.conftest import client_of
@@ -25,28 +24,21 @@ from tests.realtime.conftest import deliver, ready, subscribed
 THEMES = ("food", "campus", "weekend", "screen", "music", "travel", "habits", "social", "whatif")
 
 
-@dataclass(frozen=True, slots=True)
-class Card:
-    id: str
-    theme: str
-    tiebreak: bool = False
-
-
-def test_the_hand_is_as_long_as_the_package_says() -> None:
-    assert CONTENT.choice_rounds[ActivityKind.THIS_OR_THAT] == THEMED + 1
+def card(card_id: str, theme: str, *, tiebreak: bool = False) -> ChoiceCard:
+    return ChoiceCard(id=card_id, theme=theme, tiebreak=tiebreak)
 
 
 def test_a_hand_is_nine_themes_in_order_then_the_first_tiebreaker() -> None:
-    cards = [Card(f"{theme}-{n}", theme) for n in range(3) for theme in THEMES]
-    cards += [Card("tie-1", "food", tiebreak=True), Card("tie-2", "music", tiebreak=True)]
-    order = [card.id for card in reversed(cards)]
+    cards = [card(f"{theme}-{n}", theme) for n in range(3) for theme in THEMES]
+    cards += [card("tie-1", "food", tiebreak=True), card("tie-2", "music", tiebreak=True)]
+    order = [c.id for c in reversed(cards)]
     assert deal(order, cards) == [*(f"{theme}-2" for theme in reversed(THEMES)), "tie-2"]
 
 
 def test_short_of_nine_themes_the_hand_takes_the_next_cards() -> None:
-    cards = [Card(f"{theme}-{n}", theme) for theme in ("food", "music") for n in range(6)]
-    cards.append(Card("tie", "campus", tiebreak=True))
-    hand = deal([card.id for card in cards], cards)
+    cards = [card(f"{theme}-{n}", theme) for theme in ("food", "music") for n in range(6)]
+    cards.append(card("tie", "campus", tiebreak=True))
+    hand = deal([c.id for c in cards], cards)
     assert hand == [
         "food-0",
         "music-0",
@@ -58,13 +50,13 @@ def test_short_of_nine_themes_the_hand_takes_the_next_cards() -> None:
 
 
 def test_with_no_tiebreak_card_the_last_is_the_next_card_not_dealt() -> None:
-    cards = [Card(f"{theme}-{n}", theme) for n in range(2) for theme in THEMES]
-    hand = deal([card.id for card in cards], cards)
+    cards = [card(f"{theme}-{n}", theme) for n in range(2) for theme in THEMES]
+    hand = deal([c.id for c in cards], cards)
     assert hand == [*(f"{theme}-0" for theme in THEMES), "food-1"]
 
 
 def test_a_small_pool_deals_what_there_is_and_skips_ids_it_does_not_know() -> None:
-    cards = [Card("a", "food"), Card("b", "food")]
+    cards = [card("a", "food"), card("b", "food")]
     assert deal(["gone", "b", "a"], cards) == ["b", "a"]
     assert deal([], cards) == []
 
@@ -85,6 +77,9 @@ async def test_nothing_of_theirs_shows_until_both_have_answered_every_card(
         run = await start(alice, duo, "this_or_that")
         keys = run["questionIds"]
         assert (run["hand"], len(keys), run["partnerProgress"]) == (True, 10, 0)
+        cards = {c.id: c for c in CONTENT.choice_cards[ActivityKind.THIS_OR_THAT]}
+        assert len({cards[key].theme for key in keys[:-1]}) == 9
+        assert cards[keys[-1]].tiebreak
         await answered(bob, duo, run["id"], keys[0], choice(1))
         mine = await answered(alice, duo, run["id"], keys[0], choice(1))
         # Both have picked the first card, and it still isn't shown.
@@ -137,15 +132,15 @@ async def test_live_a_hand_says_they_answered_never_which_and_reveals_once(
             await answered(alice, duo, run["id"], key, choice(0))
             await answered(bob, duo, run["id"], key, choice(1))
         await deliver(auth)
-        heard: list[dict[str, Any]] = []
-        with suppress(TimeoutError):  # until nothing more comes
-            while True:
-                heard.append(await bob_live.next(within=0.5))
-    answers = [event for event in heard if event["type"] == "activity:answered"]
-    assert len(answers) == 20
-    assert {event["roundKey"] for event in answers} == {None}
-    assert "activity:revealed" not in {event["type"] for event in heard}
-    (done,) = [event for event in heard if event["type"] == "activity:completed"]
+        heard: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        # A run's last answer and its end commit together, so they come in either order.
+        while len(heard["activity:answered"]) < 20 or not heard["activity:completed"]:
+            event = await bob_live.next()
+            heard[event["type"]].append(event)
+        await bob_live.silent("activity:answered", "activity:completed", "activity:revealed")
+    assert {event["roundKey"] for event in heard["activity:answered"]} == {None}
+    assert "activity:revealed" not in heard
+    (done,) = heard["activity:completed"]
     assert len(done["run"]["rounds"]) == 10
 
 

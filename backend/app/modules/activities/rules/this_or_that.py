@@ -15,36 +15,24 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
-from typing import Any, Final, Protocol
+from typing import Any, Final
 
 from app.core.errors import conflict, unprocessable
 from app.db.enums import ActivityKind
 from app.db.models import ActivityRun
+from app.modules.activities.content import CONTENT, ChoiceCard
 from app.modules.activities.rules.common import Answers
 
 # The content version of a run played as one hand.
 HAND: Final = 2
-# Cards from different themes before the tiebreaker; with it, the hand is
-# ``content.json``'s ``thisOrThat.rounds`` (a test holds the two equal).
-THEMED: Final = 9
+# Cards from different themes, before the tiebreaker that makes the hand up to
+# ``content.json``'s ``thisOrThat.rounds``.
+THEMED: Final = CONTENT.choice_rounds[ActivityKind.THIS_OR_THAT] - 1
 
 
-class Card(Protocol):
-    """A This or That card as the deal needs it."""
-
-    @property
-    def id(self) -> str: ...
-
-    @property
-    def theme(self) -> str: ...
-
-    @property
-    def tiebreak(self) -> bool: ...
-
-
-def deal(order: Sequence[str], cards: Sequence[Card]) -> list[str]:
-    """The hand, from ``order`` (every card id, the one to deal first first): the first
-    card of each theme not yet dealt until there are nine, then the first tiebreak
+def deal(order: Sequence[str], cards: Sequence[ChoiceCard]) -> list[str]:
+    """The hand, from ``order`` (``fresh_order``'s: the card to deal first first): the
+    first card of each theme not yet dealt until there are nine, then the first tiebreak
     card. It never fails on a small pool: short of nine themes it takes the next
     cards whatever their theme, and with no tiebreak card the last is the next card
     not dealt."""

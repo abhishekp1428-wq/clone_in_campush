@@ -20,7 +20,7 @@ from app.db.enums import ActivityKind, ActivityRunStatus, SelectionCategory
 from app.db.models import ActivityRun, Match
 from app.modules.activities import rules, service
 from app.modules.activities.content import CONTENT, PRIVATE
-from app.modules.activities.rules import quiz, quiz_bank
+from app.modules.activities.rules import quiz, quiz_bank, this_or_that
 from app.modules.profiles import catalog
 from tests.activities.conftest import run_of, runs_url, start
 from tests.after_dark.conftest import both_on
@@ -31,12 +31,9 @@ from tests.duos.conftest import Pair, matched_pair
 T0 = datetime(2026, 12, 1, 9, tzinfo=UTC)
 IDS = [f"q{n}" for n in range(10)]
 
-# Each game the deal serves: its whole pool, and how many questions a run takes.
+# Each game the deal serves: its whole pool, and how many questions a run takes. (This
+# or That deals a card a theme from the same order: its own test below.)
 POOLS: dict[ActivityKind, tuple[tuple[str, ...], int]] = {
-    ActivityKind.THIS_OR_THAT: (
-        CONTENT.choice_questions[ActivityKind.THIS_OR_THAT],
-        CONTENT.choice_rounds[ActivityKind.THIS_OR_THAT],
-    ),
     ActivityKind.WOULD_YOU_RATHER: (
         CONTENT.choice_questions[ActivityKind.WOULD_YOU_RATHER],
         CONTENT.choice_rounds[ActivityKind.WOULD_YOU_RATHER],
@@ -88,7 +85,7 @@ def test_the_draw_orders_the_unseen_and_breaks_ties() -> None:
 # --- spec 5.1: repeated plays never freeze ------------------------------------------------------
 
 
-def _plays(ids: tuple[str, ...], rounds: int, seed: int, count: int = 20) -> list[tuple[str, ...]]:
+def _plays(ids: tuple[str, ...], rounds: int, seed: int, count: int) -> list[tuple[str, ...]]:
     """``count`` games in a row, each dealt from the ones before it."""
     rng = random.Random(seed)
     last_seen: dict[str, datetime] = {}
@@ -104,16 +101,39 @@ def _plays(ids: tuple[str, ...], rounds: int, seed: int, count: int = 20) -> lis
 @pytest.mark.parametrize("seed", range(5))
 def test_repeated_plays_never_freeze_into_one_session(kind: ActivityKind, seed: int) -> None:
     ids, rounds = POOLS[kind]
-    deals = _plays(ids, rounds, seed)
+    whole = math.ceil(len(ids) / rounds)  # games to see the whole pool once
+    deals = _plays(ids, rounds, seed, max(20, 2 * whole))
     # No two games in a row deal the same questions.
     assert all(set(a) != set(b) for a, b in itertools.pairwise(deals))
     # Every question is dealt before any comes back, and then not again until the
     # rest of the pool has been: any floor(pool / rounds) games in a row are fresh.
-    assert set().union(*deals[: math.ceil(len(ids) / rounds)]) == set(ids)
+    assert set().union(*deals[:whole]) == set(ids)
     fresh = len(ids) // rounds
     for n in range(len(deals) - fresh + 1):
         window = [q for deal in deals[n : n + fresh] for q in deal]
         assert len(window) == len(set(window)), n
+
+
+def test_this_or_that_deals_twenty_fresh_hands_and_never_freezes() -> None:
+    """The real cards (spec 9.1): nine themes and a tiebreaker last in every hand, no
+    card twice in a Duo's first twenty games, and no hand like the one before it long
+    after every card has been seen."""
+    kind = ActivityKind.THIS_OR_THAT
+    cards = {card.id: card for card in CONTENT.choice_cards[kind]}
+    rng = random.Random(7)
+    last_seen: dict[str, datetime] = {}
+    hands: list[list[str]] = []
+    for n in range(80):
+        order = rules.fresh_order(CONTENT.choice_questions[kind], last_seen, rng)
+        hand = this_or_that.deal(order, CONTENT.choice_cards[kind])
+        assert len(hand) == CONTENT.choice_rounds[kind]
+        assert len({cards[card_id].theme for card_id in hand[:-1]}) == 9
+        assert [cards[card_id].tiebreak for card_id in hand] == [False] * 9 + [True]
+        last_seen.update(dict.fromkeys(hand, T0 + timedelta(hours=n)))
+        hands.append(hand)
+    first = [card_id for hand in hands[:20] for card_id in hand]
+    assert len(first) == len(set(first))
+    assert all(not set(a) & set(b) for a, b in itertools.pairwise(hands))
 
 
 # --- Guess Me ----------------------------------------------------------------------------------

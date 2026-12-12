@@ -356,10 +356,10 @@ async def _new_content(
     if kind in rules.CHOICE_KINDS:
         last_seen = await _last_seen(db, match, kind)
         order = rules.fresh_order(CONTENT.choice_questions[kind], last_seen, _RNG)
-        questions = order[: CONTENT.choice_rounds[kind]]
         if kind is ActivityKind.THIS_OR_THAT:
-            return {"questions": questions, "v": this_or_that.HAND}
-        return {"questions": questions}
+            hand = this_or_that.deal(order, CONTENT.choice_cards[kind])
+            return {"questions": hand, "v": this_or_that.HAND}
+        return {"questions": order[: CONTENT.choice_rounds[kind]]}
     if kind in after_dark_packs.PACKS:
         return after_dark_packs.pack_content(
             match, kind, await _last_seen(db, match, kind), rng=_RNG

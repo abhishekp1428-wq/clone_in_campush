@@ -7,7 +7,9 @@ from typing import Any
 from redis.asyncio import Redis
 from sqlalchemy import func, select
 
+from app.db.enums import ActivityKind
 from app.db.models import ActivityRun
+from app.modules.activities.content import CONTENT
 from app.modules.campus.games import GAME_SECONDS, INVITE_SECONDS, QUESTIONS, ROUNDS
 from tests.auth.conftest import AuthHarness
 from tests.campus.conftest import Student, act_as, make_student, post_photo
@@ -125,6 +127,10 @@ async def test_picks_stay_hidden_until_both_are_in(auth: AuthHarness) -> None:
     assert game["round"] == 0
     assert len(game["questionIds"]) == ROUNDS
     assert set(game["questionIds"]) <= set(QUESTIONS)
+    # Tiebreakers close a Duo's hand; a Campus game never deals one.
+    tiebreakers = {c.id for c in CONTENT.choice_cards[ActivityKind.THIS_OR_THAT] if c.tiebreak}
+    assert tiebreakers
+    assert not tiebreakers & set(QUESTIONS)
 
     mine = await _pick(auth, game["id"], 0, 1)
     assert mine["myPick"] == 1
