@@ -142,6 +142,23 @@ describe("answering a hand", () => {
     expect(screen.getByRole("progressbar", { name: "Your cards" })).toHaveAttribute("aria-valuenow", "1");
   });
 
+  it("has the next card ready under this one, blank and out of reach until it's dealt", async () => {
+    const { container } = render(<ThisOrThat {...props()} />);
+    const placed = () => [...container.querySelectorAll<HTMLElement>("[inert]")];
+    const under = placed().find((el) => el.textContent?.includes("Late-night chai"));
+    expect(under).toHaveAttribute("aria-hidden", "true");
+    expect(within(under as HTMLElement).getByText("Late-night chai")).toHaveStyle({ opacity: "0" });
+    fireEvent.click(screen.getByRole("button", { name: "Mountains" }));
+    const chai = await card("Late-night chai or morning coffee?");
+    // The same card, not a new one: only its place changed.
+    expect(under).toContainElement(chai);
+    expect(within(chai).getByText("Late-night chai")).toHaveStyle({ opacity: "1" });
+    // The answered card leaves with its ring, and goes once the Deal is over.
+    const left = placed().find((el) => el.textContent?.includes("Mountains")) as HTMLElement;
+    expect(ring(left)).toHaveLength(2);
+    await waitFor(() => expect(container).not.toHaveTextContent("Beaches"));
+  });
+
   it("moves between the halves with ←/→, picks with Enter, and gives the next card focus", async () => {
     render(<ThisOrThat {...props()} />);
     const [mountains, beaches] = within(screen.getByRole("group", { name: "Mountains or beaches?" })).getAllByRole(

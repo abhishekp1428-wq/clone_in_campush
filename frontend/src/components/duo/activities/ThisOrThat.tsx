@@ -1,15 +1,14 @@
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { Flag } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChartCard } from "@/components/duo/games/boards/ChartCard";
-import { stocksOf } from "@/components/duo/games/boards/chartStocks";
+import { ChartPad, type PadCard } from "@/components/duo/games/boards/ChartPad";
 import { type StripRow, TicketStrip } from "@/components/duo/games/boards/TicketStrip";
 import { GameShell } from "@/components/duo/games/GameShell";
 import { INK as INK_PEN } from "@/components/duo/games/marks/papers";
 import { ACTIVITIES } from "@/config/activities";
 import { type ChoiceRun, choiceQuestion, handRows, handSides } from "@/lib/activities";
 import { headline, optionPhrase } from "@/lib/games/thisOrThat";
-import { CROSSFADE, DEAL, DEAL_CLEAR, DEAL_WORDS, INK, INK_MS, SPRING } from "@/lib/motion";
+import { DEAL, INK, INK_MS, SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { Choice, ConversationStarter, DuoParticipant } from "@/types";
 import { RevealCountdown } from "./ActivityShell";
@@ -49,7 +48,6 @@ export function ThisOrThat({ duo, partner, presence, live, onClose, onTalk, unse
   const [armed, setArmed] = useState(false);
   // Focus was on the card when it was picked, so the next card takes it.
   const refocus = useRef(false);
-  const band = useRef<HTMLDivElement>(null);
   const queue = useRef<LocalPick[]>([]);
   const flushing = useRef(false);
 
@@ -135,7 +133,14 @@ export function ThisOrThat({ duo, partner, presence, live, onClose, onTalk, unse
   const done = run.questionIds.filter((id) => kept.has(id)).length;
   const cardId = holding ?? run.questionIds.find((id) => !kept.has(id)) ?? null;
   const index = cardId === null ? total : run.questionIds.indexOf(cardId);
-  const question = cardId === null ? undefined : choiceQuestion("this_or_that", cardId);
+  const cards = run.questionIds.map((id): PadCard => {
+    const question = choiceQuestion("this_or_that", id);
+    return {
+      id,
+      prompt: question?.prompt ?? "",
+      labels: question ? [question.options[0].label, question.options[1].label] : null,
+    };
+  });
   const flaggedId = run.questionIds.find((id) => kept.get(id)?.flag) ?? null;
   const flagged = flaggedId === null ? undefined : choiceQuestion("this_or_that", flaggedId);
   const flaggedPick = flaggedId === null ? undefined : kept.get(flaggedId);
@@ -143,7 +148,7 @@ export function ThisOrThat({ duo, partner, presence, live, onClose, onTalk, unse
   const pick = (id: string, choice: Choice) => {
     // Not the card before this one, still leaving; nor one that's picked already.
     if (kept.has(id) || (holding !== null && holding !== id)) return;
-    refocus.current = band.current?.contains(document.activeElement) ?? false;
+    refocus.current = document.activeElement?.hasAttribute("data-half") ?? false;
     const made: LocalPick = { runId: run.id, id, choice, flag: armed && run.hand && flaggedId === null };
     setLocal((old) => [...old.filter((other) => other.runId === run.id), made]);
     setArmed(false);
@@ -154,77 +159,29 @@ export function ThisOrThat({ duo, partner, presence, live, onClose, onTalk, unse
     void flush();
   };
 
-  // Opaque both ways, as paper is: the answered card slides off the next, which
-  // rises from where it lay on the pad. A tap on the next goes through at once.
-  const tilt = index % 2 === 0 ? -0.6 : 0.5;
-  const deal = reduce
-    ? { initial: { zIndex: 1 }, animate: { zIndex: 1 }, exit: { opacity: 0, zIndex: 2, pointerEvents: "none" }, transition: CROSSFADE }
-    : {
-        initial: { y: PAD_DROP, scale: PAD_SCALE, rotate: 0, zIndex: 1 },
-        animate: { x: 0, y: 0, scale: 1, rotate: tilt, zIndex: 1 },
-        exit: { x: "-118%", y: -12, rotate: -7, zIndex: 2, pointerEvents: "none" },
-        transition: DEAL,
-      };
-
   return shell(
     <div className="flex flex-1 flex-col">
-      {/* Two lines kept for the question, so a short one doesn't pull the card up as it deals. */}
-      <div className="mx-5 mt-6 grid min-h-[2.3em] items-end text-center font-display text-[clamp(22px,8vw,1.75rem)] leading-[1.15]">
-        <AnimatePresence initial={false}>
-          {question && (
-            <motion.h1
-              key={question.id}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0, transition: DEAL_WORDS.out }}
-              transition={DEAL_WORDS.in}
-              className={cn("[grid-area:1/1]", WRAP_WORDS)}
-            >
-              {question.prompt}
-            </motion.h1>
-          )}
-        </AnimatePresence>
-      </div>
-
-      <div ref={band} className="relative mt-7 px-5 [overflow-x:clip]">
-        {cardId !== null && <Pad index={index} left={total - index - 1} />}
-        <div className="relative grid min-h-[min(22rem,calc(var(--app-h)/2.4))]">
-          <AnimatePresence initial={false}>
-            {question && cardId !== null && (
-              <motion.div
-                key={cardId}
-                initial={deal.initial}
-                animate={deal.animate}
-                exit={deal.exit}
-                transition={deal.transition}
-                className="[grid-area:1/1]"
-              >
-                <ChartCard
-                  index={index}
-                  prompt={question.prompt}
-                  labels={[question.options[0].label, question.options[1].label]}
-                  last={index === total - 1}
-                  picked={kept.get(cardId)?.choice ?? null}
-                  focusOnArrive={refocus.current}
-                  onPick={(side) => pick(cardId, side)}
-                />
-              </motion.div>
-            )}
-          </AnimatePresence>
-          {cardId !== null && !question && (
-            <p className="m-auto text-center [grid-area:1/1]">This card didn't load. Update the app to play it.</p>
-          )}
-          {cardId === null && (
-            <Waiting
-              partnerName={partner.name}
-              live={live}
-              bothIn={run.partnerProgress >= total}
-              focus={refocus.current}
-              onDone={onClose}
-            />
-          )}
-        </div>
-      </div>
+      <ChartPad
+        key={run.id}
+        cards={cards}
+        top={index}
+        picks={kept}
+        keepFocus={refocus.current}
+        reduce={reduce}
+        onPick={pick}
+      >
+        {cardId === null ? (
+          <Waiting
+            partnerName={partner.name}
+            live={live}
+            bothIn={run.partnerProgress >= total}
+            focus={refocus.current}
+            onDone={onClose}
+          />
+        ) : cards[index]?.labels === null ? (
+          <p className="m-auto text-center [grid-area:1/1]">This card didn't load. Update the app to play it.</p>
+        ) : null}
+      </ChartPad>
 
       <Progress total={total} mine={done} theirs={run.partnerProgress} partnerName={partner.name} />
 
@@ -254,39 +211,6 @@ export function ThisOrThat({ duo, partner, presence, live, onClose, onTalk, unse
       </div>
     </div>,
     leave,
-  );
-}
-
-/** How far each sheet of the pad peeks out below the one on it, and how much narrower it is, in px. */
-const PAD_DROP = 7;
-const PAD_STEP = 9;
-/** A card's size while it's still the pad's top sheet, as its Deal starts. */
-const PAD_SCALE = 0.95;
-
-/** The cards still to come, peeking under the one on top: the next in its two stocks, then one more. */
-function Pad({ index, left }: { index: number; left: number }) {
-  const sheets = [1, 2].filter((depth) => depth <= left);
-  return (
-    <>
-      {sheets.reverse().map((depth) => {
-        const [first, second] = stocksOf(index + depth);
-        return (
-          <div
-            key={depth}
-            aria-hidden
-            className="absolute bottom-0 top-0 flex overflow-hidden rounded-[0.5rem] soft-shadow"
-            style={{
-              left: `calc(1.25rem + ${depth * PAD_STEP}px)`,
-              right: `calc(1.25rem + ${depth * PAD_STEP}px)`,
-              translate: `0 ${depth * PAD_DROP}px`,
-            }}
-          >
-            <span className={cn("flex-1", first)} />
-            <span className={cn("flex-1", second)} />
-          </div>
-        );
-      })}
-    </>
   );
 }
 
@@ -370,7 +294,7 @@ function Waiting({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       // Once the last card has left the band.
-      transition={{ ...INK, delay: DEAL_CLEAR }}
+      transition={{ ...INK, delay: DEAL.ms / 1000 }}
       className="m-auto flex flex-col items-center px-3 text-center [grid-area:1/1]"
     >
       <p ref={ref} tabIndex={-1} aria-live="polite" className="text-balance text-[1.0625rem] outline-none">

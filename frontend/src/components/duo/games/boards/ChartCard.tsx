@@ -1,8 +1,6 @@
-import { motion } from "framer-motion";
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { scaledRing, useSize } from "@/components/duo/activities/inkRing";
 import { InkPath } from "@/components/motion/InkPath";
-import { DEAL_WORDS } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { Choice } from "@/types";
 import { INK, YOU } from "../marks/papers";
@@ -44,8 +42,10 @@ interface ChartCardProps {
   last: boolean;
   /** Your pick, once made: its ring inks in, and the card can't be picked again. */
   picked: Choice | null;
-  /** The card takes focus as it arrives (the one before had it). */
-  focusOnArrive: boolean;
+  /** How its words show: a card waiting under another is blank chart paper. */
+  words: CSSProperties;
+  /** Turns true as the card is dealt to take the focus the last one had. */
+  takesFocus: boolean;
   onPick(side: Choice): void;
 }
 
@@ -54,7 +54,7 @@ interface ChartCardProps {
  * a hand-ruled line, the two answers large in aubergine. A tap on a half is the
  * pick (no Lock in); ←/→ move between the halves and Enter or Space picks.
  */
-export function ChartCard({ index, prompt, labels, last, picked, focusOnArrive, onPick }: ChartCardProps) {
+export function ChartCard({ index, prompt, labels, last, picked, words, takesFocus, onPick }: ChartCardProps) {
   const root = useRef<HTMLDivElement>(null);
   const [focused, setFocused] = useState<Choice>(0);
   const stocks = stocksOf(index);
@@ -62,10 +62,8 @@ export function ChartCard({ index, prompt, labels, last, picked, focusOnArrive, 
   const halves = () => root.current?.querySelectorAll<HTMLButtonElement>("button[data-half]");
 
   useEffect(() => {
-    if (focusOnArrive) halves()?.[0]?.focus();
-    // Only as it arrives: a card already on screen keeps whatever has focus.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (takesFocus) halves()?.[0]?.focus();
+  }, [takesFocus]);
 
   const onKeys = (event: KeyboardEvent<HTMLDivElement>) => {
     const to = event.key === "ArrowLeft" ? 0 : event.key === "ArrowRight" ? 1 : null;
@@ -95,6 +93,7 @@ export function ChartCard({ index, prompt, labels, last, picked, focusOnArrive, 
         <Half
           key={side}
           label={labels[side]}
+          words={words}
           stock={stocks[side]}
           side={side}
           picked={picked === side}
@@ -126,6 +125,7 @@ export function ChartCard({ index, prompt, labels, last, picked, focusOnArrive, 
 
 function Half({
   label,
+  words,
   stock,
   side,
   picked,
@@ -135,6 +135,7 @@ function Half({
   onPick,
 }: {
   label: string;
+  words: CSSProperties;
   stock: string;
   side: Choice;
   picked: boolean;
@@ -167,10 +168,7 @@ function Half({
         stock,
       )}
     >
-      {/* A card dealt in is blank chart paper until the one above it has slid off its words. */}
-      <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={DEAL_WORDS.in}>
-        {label}
-      </motion.span>
+      <span style={words}>{label}</span>
       <svg
         aria-hidden
         data-ring
