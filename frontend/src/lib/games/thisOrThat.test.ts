@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { THIS_OR_THAT_QUESTIONS, type ThisOrThatOption } from "@/data/duoActivities";
+import { loadDeck, type ThisOrThatOption } from "@/data/decks";
 import type { Choice } from "@/types";
 import { headline, type HeadlineRow } from "./thisOrThat";
+
+const THIS_OR_THAT_QUESTIONS = await loadDeck("this_or_that");
 
 const chai: ThisOrThatOption = { label: "Late-night chai", starter: "Which chai spot is your favourite?", rare: true };
 const coffee: ThisOrThatOption = { label: "Morning coffee", starter: "Black, or with milk and sugar?" };

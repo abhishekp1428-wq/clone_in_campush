@@ -2,20 +2,14 @@
 // the moment and conversation starter it leaves behind. The server picks the
 // questions, seals the answers and decides which runs keep a moment (only
 // meaningful things: a finished activity, a shared answer, a shared choice).
+import { type ChoiceQuestion, type LikelyQuestion, type NeverStatement, loadedDeck } from "@/data/decks";
 import {
   CAMPUS_MEMORY_PROMPTS,
   GUESS_ME_QUESTIONS,
-  NEVER_HAVE_I_EVER_STATEMENTS,
-  WHO_MORE_LIKELY_QUESTIONS,
   HANGOUT_STEPS,
   OUR_QUESTIONS,
-  THIS_OR_THAT_QUESTIONS,
-  WOULD_YOU_RATHER_QUESTIONS,
-  type ChoiceQuestion,
   type GuessMeQuestion,
   type HangoutOption,
-  type LikelyQuestion,
-  type NeverStatement,
   type OurQuestion,
 } from "@/data/duoActivities";
 import type {
@@ -52,13 +46,13 @@ const HANGOUT_CATEGORIES: readonly HangoutCategory[] = ["where", "mood", "when"]
 type ChoiceGameKind = "this_or_that" | "would_you_rather";
 export type ChoiceRun = ThisOrThatRun | WouldYouRatherRun;
 
-const CHOICE_QUESTIONS: Readonly<Record<ChoiceGameKind, readonly ChoiceQuestion[]>> = {
-  this_or_that: THIS_OR_THAT_QUESTIONS,
-  would_you_rather: WOULD_YOU_RATHER_QUESTIONS,
-};
+// The words of the four games with a deck are looked up in the deck once it has
+// been loaded (data/decks.ts). A card the deck doesn't have, or a deck that
+// hasn't arrived, is undefined: a screen loads its game's deck before it draws
+// (useDeck), and what words a finished game is only given the run once it has.
 
 export function choiceQuestion(kind: ChoiceGameKind, id: string): ChoiceQuestion | undefined {
-  return CHOICE_QUESTIONS[kind].find((question) => question.id === id);
+  return loadedDeck(kind)?.find((question) => question.id === id);
 }
 
 export function thisOrThatQuestion(id: string): ChoiceQuestion | undefined {
@@ -319,11 +313,11 @@ export function sceneStarter(movie: Movie): ConversationStarter {
 // ------------------------------------------- Who's More Likely / Never Have I Ever
 
 export function likelyQuestion(id: string): LikelyQuestion | undefined {
-  return WHO_MORE_LIKELY_QUESTIONS.find((question) => question.id === id);
+  return loadedDeck("who_more_likely")?.find((question) => question.id === id);
 }
 
 export function neverStatement(id: string): NeverStatement | undefined {
-  return NEVER_HAVE_I_EVER_STATEMENTS.find((statement) => statement.id === id);
+  return loadedDeck("never_have_i_ever")?.find((statement) => statement.id === id);
 }
 
 /** The rounds whose question is still in the content (the server's ids may outlive it). */

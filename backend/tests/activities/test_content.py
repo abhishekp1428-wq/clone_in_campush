@@ -29,12 +29,28 @@ from app.modules.rooms.catalogue import CATALOGUE
 FRONTEND = Path(__file__).resolve().parents[3] / "frontend" / "src" / "data"
 
 
-def test_the_servers_package_is_the_apps_byte_for_byte() -> None:
-    app = (FRONTEND / "duoActivities.json").read_bytes()
-    assert PACKAGE.read_bytes() == app, (
-        "backend/app/modules/activities/content.json differs from "
-        "frontend/src/data/duoActivities.json: copy the app's file over it"
-    )
+# The app keeps each big question deck in a file of its own, so that it is fetched
+# only when a game needs it: section -> (the key its cards sit under, the app's file).
+APP_DECKS = {
+    "thisOrThat": ("questions", "thisOrThat.json"),
+    "wouldYouRather": ("questions", "wouldYouRather.json"),
+    "whoMoreLikely": ("questions", "whoMoreLikely.json"),
+    "neverHaveIEver": ("statements", "neverHaveIEver.json"),
+}
+
+
+def test_the_servers_package_is_the_apps_files_joined() -> None:
+    app = json.loads((FRONTEND / "duoActivities.json").read_text(encoding="utf-8"))
+    for section, (key, name) in APP_DECKS.items():
+        assert key not in app[section], f"{section}.{key} belongs in frontend/src/data/decks/{name}"
+        app[section][key] = json.loads((FRONTEND / "decks" / name).read_text(encoding="utf-8"))
+    server = json.loads(PACKAGE.read_text(encoding="utf-8"))
+    assert server.keys() == app.keys()
+    for section, cards in app.items():
+        assert server[section] == cards, (
+            f"backend/app/modules/activities/content.json differs from the app's {section} "
+            "(frontend/src/data/duoActivities.json and decks/): make them say the same"
+        )
 
 
 def test_song_swap_and_movie_pick_use_the_demo_catalogue() -> None:

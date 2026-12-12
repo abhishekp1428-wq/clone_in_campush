@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { THIS_OR_THAT_QUESTIONS } from "@/data/duoActivities";
+import { loadedDeck } from "@/data/decks";
 import { parseDuo } from "@/lib/parseDuo";
 import type {
   BookCricketRun,
@@ -207,7 +207,7 @@ describe("server runs in a Duo", () => {
   });
 
   it("keeps one sentence of a hand's headline as its title, and the whole line as the opener", () => {
-    const rare = THIS_OR_THAT_QUESTIONS.find(({ options }) => options.some((option) => option.rare));
+    const rare = loadedDeck("this_or_that")?.find(({ options }) => options.some((option) => option.rare));
     if (!rare) throw new Error("the deck has no rare side");
     const side = rare.options[0].rare ? 0 : 1;
     const game: ThisOrThatRun = {

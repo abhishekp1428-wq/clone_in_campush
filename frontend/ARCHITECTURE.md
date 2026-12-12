@@ -431,15 +431,33 @@ once, room visits and subtitles).
 
 Activities follow one framework:
 
-- Metadata in `config/activities.ts`; content in `data/duoActivities.json`, the
-  one package the server reads too (its copy, `backend/app/modules/activities/content.json`,
-  must stay byte-identical: a backend test checks); `data/duoActivities.ts`
-  gives it types (a card's theme, tone, act and flags are typed as the file has
-  them and not checked at start: no screen reads them yet). The server checks the question cards as it loads the package
+- Metadata in `config/activities.ts`; content in `data/duoActivities.json` (sizes,
+  limits and the small decks the whole app uses; `data/duoActivities.ts` gives
+  it types: a card's theme, tone, act and flags are typed as the file has them and
+  not checked at start, as no screen reads them yet) and the four big question decks, one file each in `data/decks/`
+  (This or That, Would You Rather, Who's More Likely, Never Have I Ever). Joined,
+  they are the one package the server reads too: its copy,
+  `backend/app/modules/activities/content.json`, must say the same (a backend
+  test checks). The server checks the question cards as it loads the package
   (`content.py`: each game's fields, a This or That or Would You Rather `theme`,
   a Who's More Likely `tone`, a Never Have I Ever `act`, the `tiebreak`, `rare`
   and `plannable` flags, length limits, ids unique in the whole file) and won't
   start on a bad one. `lib/activities.ts` words results, moments and starters.
+- **The question decks are not in the app's first download.** `data/decks.ts`
+  fetches a deck (`loadDeck(kind)`, a dynamic import that remembers its result and
+  forgets a failure, so Try again fetches again) the first time something needs its
+  words; `loadedDeck(kind)` is the synchronous lookup for code that has waited.
+  State keeps question ids and never a deck. A game's screen waits for its deck
+  where it's opened (`DuoActivity`, `CampusGame`, through `useDeck`, which starts
+  the fetch while the cover is read): the game's own layout says "Opening the
+  game…", and offline it says so in plain text with Try again. What a finished
+  game says (its Kept moment, its starter) is worded in state from the deck, so
+  `loadActivities` loads the decks the Duo's finished runs use before it merges
+  them, and a live finish waits for its deck in `applyRun`; a deck that can't be
+  fetched merges the run unworded and `momentText` and `starterFor` say nothing
+  rather than word from a missing card, so the next time the run is seen (opening
+  the Duo, a reconnect) words it. A new deck-backed game adds its file and its
+  kind in `data/decks.ts`, and its screen gets its deck the same way.
 - Content that would give answers away (the Petals and Rough Sketch words) and
   After dark's cards live only on the server, in
   `backend/app/modules/activities/private_content.json`; the app sees one only

@@ -1,10 +1,12 @@
 """The activity content package: which questions exist, and what an answer may be.
 
-``content.json`` is the app's ``frontend/src/data/duoActivities.json``, byte for
-byte (``tests/activities/test_content.py`` fails when they differ: edit the
-app's copy, then copy it here). The server reads only what it needs to pick
-questions and check answers; the words are the app's to show. Track and film
-ids come from the demo catalogue (``rooms/catalogue.py``).
+``content.json`` is the app's ``frontend/src/data/duoActivities.json`` with the
+four question decks in ``frontend/src/data/decks/`` put back (the app fetches each
+deck only when its game needs it). ``tests/activities/test_content.py`` fails when
+they differ: edit the app's files, then make this one say the same. The server
+reads only what it needs to pick questions and check answers; the words are the
+app's to show. Track and film ids come from the demo catalogue
+(``rooms/catalogue.py``).
 """
 
 from __future__ import annotations

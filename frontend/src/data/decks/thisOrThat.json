@@ -1,0 +1,4109 @@
+[
+  {
+    "id": "tt-night-walk",
+    "prompt": "Movie night or campus walk?",
+    "theme": "weekend",
+    "options": [
+      {
+        "label": "Movie night",
+        "phrase": "movie night",
+        "starter": "Movie night it is. What are we watching?"
+      },
+      {
+        "label": "Campus walk",
+        "phrase": "a campus walk",
+        "starter": "Which route are we taking?"
+      }
+    ]
+  },
+  {
+    "id": "tt-calls",
+    "prompt": "Texting or calls?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Texting",
+        "starter": "Careful typer or rapid-fire texter?"
+      },
+      {
+        "label": "Calls",
+        "starter": "Longest call you've ever been on?"
+      }
+    ]
+  },
+  {
+    "id": "tt-together",
+    "prompt": "Study together or hang out?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Study together",
+        "phrase": "studying together",
+        "starter": "Which subject are we pretending to study?"
+      },
+      {
+        "label": "Hang out",
+        "phrase": "hanging out",
+        "starter": "Where are we hanging out?"
+      }
+    ]
+  },
+  {
+    "id": "tt-chai",
+    "prompt": "Late-night chai or morning coffee?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Late-night chai",
+        "starter": "Which chai spot is your favourite?"
+      },
+      {
+        "label": "Morning coffee",
+        "starter": "Black, or with milk and sugar?"
+      }
+    ]
+  },
+  {
+    "id": "tt-study",
+    "prompt": "Library or café?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Library",
+        "phrase": "the library",
+        "starter": "Which corner of the library is yours?"
+      },
+      {
+        "label": "Café",
+        "phrase": "the café",
+        "starter": "Which café are we talking about?"
+      }
+    ]
+  },
+  {
+    "id": "tt-fest",
+    "prompt": "Fest night or a quiet night in?",
+    "theme": "weekend",
+    "options": [
+      {
+        "label": "Fest night",
+        "phrase": "fest night",
+        "starter": "Best fest night you've had so far?"
+      },
+      {
+        "label": "Quiet night in",
+        "phrase": "a quiet night in",
+        "starter": "What does a perfect quiet night look like for you?"
+      }
+    ]
+  },
+  {
+    "id": "tt-mountains",
+    "prompt": "Mountains or beaches?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Mountains",
+        "starter": "Which mountain trip is at the top of your list?"
+      },
+      {
+        "label": "Beaches",
+        "starter": "Goa, Gokarna or somewhere secret?"
+      }
+    ]
+  },
+  {
+    "id": "tt-plans",
+    "prompt": "Plan everything or go with the flow?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Plan everything",
+        "phrase": "planning everything",
+        "starter": "What's on this week's list, planner?"
+      },
+      {
+        "label": "Go with the flow",
+        "phrase": "going with the flow",
+        "starter": "Most spontaneous thing you've done this year?"
+      }
+    ]
+  },
+  {
+    "id": "tt-voice",
+    "prompt": "Texts or voice notes?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Texts",
+        "starter": "Fast typist or careful editor?"
+      },
+      {
+        "label": "Voice notes",
+        "starter": "How long was your longest voice note?"
+      }
+    ]
+  },
+  {
+    "id": "tt-sun",
+    "prompt": "Sunrise or sunset?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Sunrise",
+        "rare": true,
+        "starter": "What actually gets you up for a sunrise?"
+      },
+      {
+        "label": "Sunset",
+        "starter": "Best sunset spot on campus. Go."
+      }
+    ]
+  },
+  {
+    "id": "tt-snack",
+    "prompt": "Canteen samosa or 2am Maggi?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Canteen samosa",
+        "starter": "Rate the canteen samosa out of ten. Honestly."
+      },
+      {
+        "label": "2am Maggi",
+        "phrase": "2am Maggi",
+        "starter": "What's your secret Maggi upgrade?"
+      }
+    ]
+  },
+  {
+    "id": "tt-screen",
+    "prompt": "Movies or series?",
+    "theme": "screen",
+    "tiebreak": true,
+    "options": [
+      {
+        "label": "Movies",
+        "starter": "Which movie would you happily watch again tonight?"
+      },
+      {
+        "label": "Series",
+        "starter": "What series should I start next?"
+      }
+    ]
+  },
+  {
+    "id": "tt-class",
+    "prompt": "Early morning class or late-night lab?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Early class",
+        "phrase": "the early morning class",
+        "starter": "Early bird, then. What's your morning like?"
+      },
+      {
+        "label": "Late-night lab",
+        "phrase": "the late-night lab",
+        "starter": "Strangest thing that's happened in a late-night lab?"
+      }
+    ]
+  },
+  {
+    "id": "tt-music",
+    "prompt": "Shuffle or the full album?",
+    "theme": "music",
+    "options": [
+      {
+        "label": "Shuffle",
+        "phrase": "shuffle",
+        "starter": "Which song always sneaks onto your shuffle?"
+      },
+      {
+        "label": "Full album",
+        "phrase": "the full album",
+        "rare": true,
+        "starter": "Which album do you play start to finish?"
+      }
+    ]
+  },
+  {
+    "id": "tt-food",
+    "prompt": "Street food or café brunch?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Street food",
+        "starter": "Best street-food stall near campus?"
+      },
+      {
+        "label": "Café brunch",
+        "starter": "Brunch order. Go."
+      }
+    ]
+  },
+  {
+    "id": "tt-read",
+    "prompt": "Books or podcasts?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Books",
+        "starter": "What are you reading right now?"
+      },
+      {
+        "label": "Podcasts",
+        "starter": "One podcast episode everyone should hear?"
+      }
+    ]
+  },
+  {
+    "id": "tt-trip",
+    "prompt": "Road trip or train journey?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Road trip",
+        "phrase": "a road trip",
+        "starter": "Dream road-trip route?"
+      },
+      {
+        "label": "Train journey",
+        "phrase": "a train journey",
+        "starter": "Window seat views: best train route you've taken?"
+      }
+    ]
+  },
+  {
+    "id": "tt-bench",
+    "prompt": "Front bench or back bench?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Front bench",
+        "phrase": "the front bench",
+        "starter": "Which class is worth the front bench?"
+      },
+      {
+        "label": "Back bench",
+        "phrase": "the back bench",
+        "starter": "Best thing that's ever happened on the back bench?"
+      }
+    ]
+  },
+  {
+    "id": "tt-momos-steamed-or-fried",
+    "prompt": "Momos: steamed or fried?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Steamed",
+        "phrase": "steamed momos",
+        "starter": "The red chutney does most of the work in a plate of steamed momos. Discuss."
+      },
+      {
+        "label": "Fried",
+        "phrase": "fried momos",
+        "starter": "Mayo on fried momos: genius or a crime?"
+      }
+    ]
+  },
+  {
+    "id": "tt-kadak-or-milky-chai",
+    "prompt": "Kadak chai or sweet, milky chai?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Kadak",
+        "phrase": "kadak chai",
+        "starter": "How long should the tea leaves boil? I take this seriously."
+      },
+      {
+        "label": "Sweet and milky",
+        "phrase": "sweet, milky chai",
+        "starter": "Two spoons of sugar or three? No judgement here."
+      }
+    ]
+  },
+  {
+    "id": "tt-poha-or-aloo-paratha",
+    "prompt": "Poha or aloo paratha for breakfast?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Poha",
+        "phrase": "poha",
+        "starter": "Poha without sev on top is just sad rice. Your view?"
+      },
+      {
+        "label": "Aloo paratha",
+        "phrase": "aloo paratha",
+        "starter": "Butter, curd or pickle: which one could you give up?"
+      }
+    ]
+  },
+  {
+    "id": "tt-pani-puri-or-bhel",
+    "prompt": "Pani puri or bhel puri?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Pani puri",
+        "phrase": "pani puri",
+        "starter": "Extra spicy pani or half sweet? Decide fast, the bhaiya's waiting."
+      },
+      {
+        "label": "Bhel puri",
+        "phrase": "bhel puri",
+        "starter": "Dry bhel, or the full wet and messy version?"
+      }
+    ]
+  },
+  {
+    "id": "tt-mess-thali-or-canteen",
+    "prompt": "Mess thali or a canteen order?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Mess thali",
+        "phrase": "the mess thali",
+        "starter": "Which day's mess menu won you over?"
+      },
+      {
+        "label": "Canteen order",
+        "phrase": "a canteen order",
+        "starter": "Name the canteen order you've never once regretted."
+      }
+    ]
+  },
+  {
+    "id": "tt-chips-or-biscuits",
+    "prompt": "Chips or biscuits at midnight?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Chips",
+        "phrase": "chips",
+        "starter": "Every packet of chips is half air. Which flavour do you forgive for it?"
+      },
+      {
+        "label": "Biscuits",
+        "phrase": "biscuits",
+        "starter": "Seconds a biscuit survives being dunked: your best estimate?"
+      }
+    ]
+  },
+  {
+    "id": "tt-cone-or-kulfi",
+    "prompt": "An ice cream cone or a kulfi?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Ice cream cone",
+        "phrase": "an ice cream cone",
+        "starter": "Twenty flavours at the counter. Do you still order the same one?"
+      },
+      {
+        "label": "Kulfi",
+        "phrase": "a kulfi",
+        "starter": "Matka kulfi or kulfi on a stick? Think it through."
+      }
+    ]
+  },
+  {
+    "id": "tt-lassi-or-nimbu-pani",
+    "prompt": "Lassi or nimbu pani at 45 degrees?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Lassi",
+        "phrase": "lassi",
+        "starter": "One tall lassi and the afternoon's cancelled. Who makes the best one in Gwalior?"
+      },
+      {
+        "label": "Nimbu pani",
+        "phrase": "nimbu pani",
+        "starter": "Sweet, salted or half of each? Order for both of us."
+      }
+    ]
+  },
+  {
+    "id": "tt-extra-spicy-or-mild",
+    "prompt": "Extra spicy or keep it mild?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Extra spicy",
+        "phrase": "extra spicy food",
+        "starter": "Tell me about the dish that finally beat you."
+      },
+      {
+        "label": "Keep it mild",
+        "phrase": "keeping it mild",
+        "starter": "'It's not even spicy,' they said. Who lied to you?"
+      }
+    ]
+  },
+  {
+    "id": "tt-mango-or-watermelon",
+    "prompt": "Mango or watermelon in summer?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Mango",
+        "phrase": "mango",
+        "starter": "Neat slices, or leaning over the sink with juice up to your elbows?"
+      },
+      {
+        "label": "Watermelon",
+        "phrase": "watermelon",
+        "rare": true,
+        "starter": "Mango gets all the fame. Make the case for watermelon."
+      }
+    ]
+  },
+  {
+    "id": "tt-gajar-halwa-or-jalebi",
+    "prompt": "Gajar halwa or hot jalebi in winter?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Gajar halwa",
+        "phrase": "gajar halwa",
+        "starter": "Hot from the pan, or cold from the fridge at midnight?"
+      },
+      {
+        "label": "Hot jalebi",
+        "phrase": "hot jalebi",
+        "starter": "Jalebi goes with milk, rabri or dahi. Pick your side."
+      }
+    ]
+  },
+  {
+    "id": "tt-khichdi-or-dal-chawal",
+    "prompt": "Khichdi or dal chawal for comfort?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Khichdi",
+        "phrase": "khichdi",
+        "starter": "Khichdi isn't sick-day food, it's a whole mood. What goes on the side?"
+      },
+      {
+        "label": "Dal chawal",
+        "phrase": "dal chawal",
+        "starter": "Finish the plate: dal, chawal, a spoon of ghee and..."
+      }
+    ]
+  },
+  {
+    "id": "tt-green-or-sweet-chutney",
+    "prompt": "Green chutney or sweet chutney?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Green chutney",
+        "phrase": "green chutney",
+        "starter": "Things green chutney can rescue: sandwiches, samosas, bad days. Add one."
+      },
+      {
+        "label": "Sweet chutney",
+        "phrase": "sweet chutney",
+        "starter": "Where do you draw the line with sweet chutney? I don't have one."
+      }
+    ]
+  },
+  {
+    "id": "tt-pav-bhaji-or-vada-pav",
+    "prompt": "Pav bhaji or vada pav?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Pav bhaji",
+        "phrase": "pav bhaji",
+        "starter": "The bhaji always outlasts the pav. How many extra do you ask for?"
+      },
+      {
+        "label": "Vada pav",
+        "phrase": "vada pav",
+        "starter": "That fried chilli on the side: eat it, or admire it from a distance?"
+      }
+    ]
+  },
+  {
+    "id": "tt-bhutta-or-peanuts",
+    "prompt": "Bhutta in the rain or peanuts in winter?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Bhutta in rain",
+        "phrase": "bhutta in the rain",
+        "starter": "Extra nimbu, extra masala. Which thela are we walking to?"
+      },
+      {
+        "label": "Winter peanuts",
+        "phrase": "peanuts in winter",
+        "starter": "Nobody has ever stopped at one handful of peanuts. Prove me wrong."
+      }
+    ]
+  },
+  {
+    "id": "tt-full-thali-or-one-dish",
+    "prompt": "A full thali or one dish you love?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "A full thali",
+        "phrase": "a full thali",
+        "starter": "Thali strategy: a bit of everything, or one bowl at a time?"
+      },
+      {
+        "label": "One dish",
+        "phrase": "one dish you love",
+        "starter": "Same dish, every day, for a month. Say it before you overthink it."
+      }
+    ]
+  },
+  {
+    "id": "tt-fruit-or-papdi-chaat",
+    "prompt": "Fruit chaat or papdi chaat?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Fruit chaat",
+        "phrase": "fruit chaat",
+        "rare": true,
+        "starter": "Does banana belong in fruit chaat? Choose carefully."
+      },
+      {
+        "label": "Papdi chaat",
+        "phrase": "papdi chaat",
+        "starter": "Papdi chaat is a race against sogginess. How fast are you?"
+      }
+    ]
+  },
+  {
+    "id": "tt-noodles-or-fried-rice",
+    "prompt": "Hakka noodles or fried rice?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Hakka noodles",
+        "phrase": "Hakka noodles",
+        "starter": "Thela noodles beat restaurant noodles. I'm ready to hear arguments."
+      },
+      {
+        "label": "Fried rice",
+        "phrase": "fried rice",
+        "starter": "Half rice, half noodles on one plate: smart, or cheating?"
+      }
+    ]
+  },
+  {
+    "id": "tt-first-bite-or-last",
+    "prompt": "Best bite first or saved for last?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Best bite first",
+        "phrase": "the best bite first",
+        "starter": "Fries go cold and life is short. What do you reach for first?"
+      },
+      {
+        "label": "Saved for last",
+        "phrase": "saving the best for last",
+        "starter": "Someone reaches for the bite you've been saving. What happens next?"
+      }
+    ]
+  },
+  {
+    "id": "tt-paneer-or-rajma-day",
+    "prompt": "Paneer day or rajma day at the mess?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Paneer day",
+        "phrase": "paneer day",
+        "starter": "Paneer pieces in one mess bowl: what's your record?"
+      },
+      {
+        "label": "Rajma day",
+        "phrase": "rajma day",
+        "starter": "Rajma chawal, then a long nap. Is there a better Sunday?"
+      }
+    ]
+  },
+  {
+    "id": "tt-haldi-doodh-or-hot-choc",
+    "prompt": "Haldi doodh or hot chocolate in winter?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Haldi doodh",
+        "phrase": "haldi doodh",
+        "starter": "Fancy cafes call it a turmeric latte now. Proud or offended?"
+      },
+      {
+        "label": "Hot chocolate",
+        "phrase": "hot chocolate",
+        "starter": "Marshmallows on top: yes, no, or only in films?"
+      }
+    ]
+  },
+  {
+    "id": "tt-gajak-or-chikki",
+    "prompt": "Gajak or chikki in winter?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Gajak",
+        "phrase": "gajak",
+        "starter": "Nobody does gajak like Morena does. Anyone want to argue?"
+      },
+      {
+        "label": "Chikki",
+        "phrase": "chikki",
+        "starter": "Peanut chikki or til? And who in your room finishes the box?"
+      }
+    ]
+  },
+  {
+    "id": "tt-handwritten-or-typed",
+    "prompt": "Handwritten notes or typed notes?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Handwritten",
+        "phrase": "handwritten notes",
+        "starter": "Send me a photo of one page of your notes. I'm judging the headings."
+      },
+      {
+        "label": "Typed",
+        "phrase": "typed notes",
+        "starter": "Neat folders, or everything inside 'New Folder (7)'?"
+      }
+    ]
+  },
+  {
+    "id": "tt-lab-file-write-or-draw",
+    "prompt": "Lab file: write it up or draw the diagrams?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Write it up",
+        "phrase": "writing it up",
+        "starter": "Pages of lab file in one sitting: I'll say twelve. Beat that."
+      },
+      {
+        "label": "Draw diagrams",
+        "phrase": "drawing the diagrams",
+        "starter": "Ruler and a sharp pencil, or freehand and confidence?"
+      }
+    ]
+  },
+  {
+    "id": "tt-study-alone-or-group",
+    "prompt": "Study alone or in a group?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Alone",
+        "phrase": "studying alone",
+        "starter": "Where do you disappear to when you really need to study?"
+      },
+      {
+        "label": "In a group",
+        "phrase": "studying in a group",
+        "starter": "Group study is about forty percent study. What's your group's number?"
+      }
+    ]
+  },
+  {
+    "id": "tt-week-early-or-night-before",
+    "prompt": "Revision: start a week early or the night before?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "A week early",
+        "phrase": "starting a week early",
+        "rare": true,
+        "starter": "So you're the one everybody messages at midnight before a paper."
+      },
+      {
+        "label": "Night before",
+        "phrase": "the night before",
+        "starter": "11 PM, five units left. Walk me through the plan."
+      }
+    ]
+  },
+  {
+    "id": "tt-ask-in-class-or-after",
+    "prompt": "Ask your doubt in class or after it?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "In class",
+        "phrase": "asking in class",
+        "starter": "Somebody has to ask what all sixty of us think. Hardest class to do it in?"
+      },
+      {
+        "label": "After class",
+        "phrase": "asking after class",
+        "starter": "Some professors turn into different people once class ends. Who surprised you?"
+      }
+    ]
+  },
+  {
+    "id": "tt-canteen-or-gate-tapri",
+    "prompt": "The canteen or the tapri outside the gate?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "The canteen",
+        "phrase": "the canteen",
+        "starter": "Which canteen table is basically yours by now?"
+      },
+      {
+        "label": "The tapri",
+        "phrase": "the tapri outside the gate",
+        "starter": "Everything important here gets decided at the tapri. Last big decision?"
+      }
+    ]
+  },
+  {
+    "id": "tt-theory-or-practical",
+    "prompt": "Theory paper or practical exam?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Theory",
+        "phrase": "the theory paper",
+        "starter": "How do you win a theory paper: write more, or write neater?"
+      },
+      {
+        "label": "Practical",
+        "phrase": "the practical exam",
+        "starter": "Nothing's working and the examiner is two tables away. How do you look busy?"
+      }
+    ]
+  },
+  {
+    "id": "tt-every-class-or-75",
+    "prompt": "Every class or exactly 75 percent?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Every class",
+        "phrase": "every class",
+        "starter": "Full attendance deserves a small trophy. Which class made you earn it?"
+      },
+      {
+        "label": "Exactly 75%",
+        "phrase": "exactly 75 percent",
+        "starter": "There's an art to landing on exactly 75. Teach me."
+      }
+    ]
+  },
+  {
+    "id": "tt-seniors-notes-or-own",
+    "prompt": "Seniors' notes or your own?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Seniors' notes",
+        "phrase": "seniors' notes",
+        "starter": "Whoever wrote those notes deserves a statue. Where do we put it?"
+      },
+      {
+        "label": "My own",
+        "phrase": "your own notes",
+        "starter": "Could anybody else pass using only your notes?"
+      }
+    ]
+  },
+  {
+    "id": "tt-tech-or-cultural-club",
+    "prompt": "Technical club or cultural club?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Technical",
+        "phrase": "the technical club",
+        "starter": "A free month and all the parts you need. What gets built?"
+      },
+      {
+        "label": "Cultural",
+        "phrase": "the cultural club",
+        "starter": "On stage, backstage or running around with the mic: where do you belong?"
+      }
+    ]
+  },
+  {
+    "id": "tt-mcqs-or-long-answers",
+    "prompt": "MCQs or long answers?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "MCQs",
+        "phrase": "MCQs",
+        "starter": "When in doubt, mark C. Or have you got a better system?"
+      },
+      {
+        "label": "Long answers",
+        "phrase": "long answers",
+        "starter": "How much of a ten-mark answer is actually the answer?"
+      }
+    ]
+  },
+  {
+    "id": "tt-campus-wifi-or-hotspot",
+    "prompt": "Campus Wi-Fi or your own hotspot?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Campus Wi-Fi",
+        "phrase": "the campus Wi-Fi",
+        "starter": "Brave. Has the campus Wi-Fi ever let you finish a whole film?"
+      },
+      {
+        "label": "Own hotspot",
+        "phrase": "your own hotspot",
+        "starter": "Turn a hotspot on and five friends appear. Who's always first?"
+      }
+    ]
+  },
+  {
+    "id": "tt-first-or-last-day",
+    "prompt": "First day of the semester or the last?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "First day",
+        "phrase": "the first day",
+        "starter": "New notebook, big promises. Which promise breaks first?"
+      },
+      {
+        "label": "Last day",
+        "phrase": "the last day",
+        "starter": "The last class of the semester just ended. Where's everyone heading?"
+      }
+    ]
+  },
+  {
+    "id": "tt-highlighters-or-sticky",
+    "prompt": "Highlighters or sticky notes?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Highlighters",
+        "phrase": "highlighters",
+        "starter": "Yellow means important, pink means very important. So what's green for?"
+      },
+      {
+        "label": "Sticky notes",
+        "phrase": "sticky notes",
+        "starter": "If I shook your textbook, how many sticky notes would fall out?"
+      }
+    ]
+  },
+  {
+    "id": "tt-main-sheet-or-extra",
+    "prompt": "Exam hall: just the main sheet or extra sheets?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Main sheet only",
+        "phrase": "the main sheet only",
+        "starter": "Done with half an hour to spare. Check it again, or study the ceiling?"
+      },
+      {
+        "label": "Extra sheets",
+        "phrase": "extra sheets",
+        "starter": "Tying that thread through the extra sheets is half the stress. Any technique?"
+      }
+    ]
+  },
+  {
+    "id": "tt-power-cut-study-or-sleep",
+    "prompt": "Power cut before an exam: study on or sleep?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Study on",
+        "phrase": "studying through it",
+        "starter": "Candle, torch, or a phone on nine percent: what are you reading by?"
+      },
+      {
+        "label": "Sleep",
+        "phrase": "going to sleep",
+        "starter": "The lights have spoken. Do you actually get up at 5, though?"
+      }
+    ]
+  },
+  {
+    "id": "tt-same-seat-or-new",
+    "prompt": "Same seat every class or a new one each time?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Same seat",
+        "phrase": "the same seat",
+        "starter": "Give me directions to your seat, like I've never seen the room."
+      },
+      {
+        "label": "New each time",
+        "phrase": "a new seat each time",
+        "starter": "You've tried them all, so which seat in class is the worst?"
+      }
+    ]
+  },
+  {
+    "id": "tt-drawing-or-workshop",
+    "prompt": "Engineering drawing or the workshop?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Drawing",
+        "phrase": "engineering drawing",
+        "starter": "One wrong line and the whole sheet's gone. How do you recover?"
+      },
+      {
+        "label": "Workshop",
+        "phrase": "the workshop",
+        "starter": "Everyone's first workshop job comes out a bit crooked. Where's yours now?"
+      }
+    ]
+  },
+  {
+    "id": "tt-free-period-canteen-or-nap",
+    "prompt": "Free period: a canteen run or a nap on the desk?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Canteen run",
+        "phrase": "a canteen run",
+        "starter": "Fifty minutes, no class. How much can we eat in that time?"
+      },
+      {
+        "label": "Desk nap",
+        "phrase": "a nap on the desk",
+        "starter": "Bag for a pillow, bell for an alarm. Rate your best desk nap out of ten."
+      }
+    ]
+  },
+  {
+    "id": "tt-mess-first-or-last",
+    "prompt": "The mess: first in line or the last ten minutes?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "First in line",
+        "phrase": "being first in line",
+        "starter": "Only the first ten people get truly hot rotis. How early do you show up?"
+      },
+      {
+        "label": "Last ten minutes",
+        "phrase": "the last ten minutes",
+        "starter": "No queue and total peace. But what's actually left by then?"
+      }
+    ]
+  },
+  {
+    "id": "tt-slides-or-blackboard",
+    "prompt": "Slides on the projector or chalk on the board?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Slides",
+        "phrase": "slides",
+        "starter": "Slide 94 of 120 and the lights are off. How do you stay awake?"
+      },
+      {
+        "label": "Chalk",
+        "phrase": "chalk on the board",
+        "starter": "A full board in three colours of chalk is a work of art. Whose class is it?"
+      }
+    ]
+  },
+  {
+    "id": "tt-build-or-explain-project",
+    "prompt": "Project team: build the thing or explain it?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Build it",
+        "phrase": "building it",
+        "starter": "It's 3 AM and it finally works. Who gets woken up to see it?"
+      },
+      {
+        "label": "Explain it",
+        "phrase": "explaining it",
+        "starter": "The demo freezes mid-sentence. What do you say while it restarts?"
+      }
+    ]
+  },
+  {
+    "id": "tt-explore-city-or-campus",
+    "prompt": "Explore Gwalior or stay on campus?",
+    "theme": "weekend",
+    "options": [
+      {
+        "label": "Explore the city",
+        "phrase": "exploring the city",
+        "starter": "We've got four hours and one auto. Where does it drop us first?"
+      },
+      {
+        "label": "Stay on campus",
+        "phrase": "staying on campus",
+        "starter": "Campus feels like a different place when it's empty. Best spot to enjoy it?"
+      }
+    ]
+  },
+  {
+    "id": "tt-fort-or-market",
+    "prompt": "A walk up the fort or a walk through the market?",
+    "theme": "weekend",
+    "options": [
+      {
+        "label": "The fort",
+        "phrase": "the fort",
+        "starter": "Evening light, the whole city below us. Which snack did you carry up?"
+      },
+      {
+        "label": "The market",
+        "phrase": "the market",
+        "starter": "Went in for one phone cover, came out with..."
+      }
+    ]
+  },
+  {
+    "id": "tt-play-or-watch-match",
+    "prompt": "Play a match or watch one?",
+    "theme": "weekend",
+    "options": [
+      {
+        "label": "Play",
+        "phrase": "playing the match",
+        "starter": "Which position do you play, and which one do you think you could play?"
+      },
+      {
+        "label": "Watch",
+        "phrase": "watching the match",
+        "starter": "Every match needs an expert who's never played. I think we've found ours."
+      }
+    ]
+  },
+  {
+    "id": "tt-long-walk-or-long-nap",
+    "prompt": "A long walk or a long nap?",
+    "theme": "weekend",
+    "options": [
+      {
+        "label": "Long walk",
+        "phrase": "a long walk",
+        "starter": "A proper long walk needs a snack stop in the middle. Where's ours?"
+      },
+      {
+        "label": "Long nap",
+        "phrase": "a long nap",
+        "starter": "You wake up, it's dark, and you don't know what day it is. First thought?"
+      }
+    ]
+  },
+  {
+    "id": "tt-trek-or-picnic",
+    "prompt": "A trek or a picnic?",
+    "theme": "weekend",
+    "options": [
+      {
+        "label": "Trek",
+        "phrase": "a trek",
+        "starter": "Front of the group setting the pace, or at the back taking photos?"
+      },
+      {
+        "label": "Picnic",
+        "phrase": "a picnic",
+        "starter": "I'll bring the bedsheet and the cards. What are you bringing?"
+      }
+    ]
+  },
+  {
+    "id": "tt-saturday-night-or-sunday",
+    "prompt": "Saturday night or Sunday morning?",
+    "theme": "weekend",
+    "options": [
+      {
+        "label": "Saturday night",
+        "phrase": "Saturday night",
+        "starter": "9 PM on a Saturday and nobody has a plan. Save the evening."
+      },
+      {
+        "label": "Sunday morning",
+        "phrase": "Sunday morning",
+        "starter": "Describe your ideal Sunday up to 11 AM. Be as lazy as you like."
+      }
+    ]
+  },
+  {
+    "id": "tt-rainy-sunday-out-or-in",
+    "prompt": "Rainy Sunday: out in it or watching from inside?",
+    "theme": "weekend",
+    "options": [
+      {
+        "label": "Out in it",
+        "phrase": "going out in the rain",
+        "starter": "Shoes are already ruined, so where are we going?"
+      },
+      {
+        "label": "Watch from inside",
+        "phrase": "watching from inside",
+        "starter": "Window, blanket, something hot to drink. What else does it need?"
+      }
+    ]
+  },
+  {
+    "id": "tt-winter-sun-or-blanket",
+    "prompt": "Winter afternoon: sit in the sun or nap under a quilt?",
+    "theme": "weekend",
+    "options": [
+      {
+        "label": "Sit in the sun",
+        "phrase": "sitting in the sun",
+        "starter": "Whoever finds the best patch of winter sun owes the rest of us the location."
+      },
+      {
+        "label": "Quilt nap",
+        "phrase": "a nap under a quilt",
+        "starter": "Leaving a quilt in December takes real courage. What finally gets you out?"
+      }
+    ]
+  },
+  {
+    "id": "tt-carrom-or-cricket",
+    "prompt": "Carrom indoors or cricket outdoors?",
+    "theme": "weekend",
+    "options": [
+      {
+        "label": "Carrom",
+        "phrase": "carrom",
+        "starter": "Do you go for the queen early or wait for the perfect shot?"
+      },
+      {
+        "label": "Cricket",
+        "phrase": "cricket",
+        "starter": "One tip, one hand: out or not out? A lot depends on this."
+      }
+    ]
+  },
+  {
+    "id": "tt-music-night-or-standup",
+    "prompt": "A live music night or a stand-up night?",
+    "theme": "weekend",
+    "options": [
+      {
+        "label": "Live music",
+        "phrase": "live music",
+        "starter": "The band's taking requests. What do you shout?"
+      },
+      {
+        "label": "Stand-up",
+        "phrase": "stand-up",
+        "starter": "Sit in the front row at stand-up and you're part of the act. Would you risk it?"
+      }
+    ]
+  },
+  {
+    "id": "tt-rearrange-or-leave-room",
+    "prompt": "Rearrange your room or leave it as it is?",
+    "theme": "weekend",
+    "options": [
+      {
+        "label": "Rearrange it",
+        "phrase": "rearranging the room",
+        "rare": true,
+        "starter": "Moving the bed two feet left solves most problems. What did you move last?"
+      },
+      {
+        "label": "Leave it",
+        "phrase": "leaving it as it is",
+        "starter": "I bet there's a chair in your room that's really a wardrobe."
+      }
+    ]
+  },
+  {
+    "id": "tt-trade-fair-or-book-fair",
+    "prompt": "The trade fair or a book fair?",
+    "theme": "weekend",
+    "options": [
+      {
+        "label": "Trade fair",
+        "phrase": "the trade fair",
+        "starter": "Rides first or food first? The order matters here."
+      },
+      {
+        "label": "Book fair",
+        "phrase": "the book fair",
+        "starter": "Nobody leaves a book fair with just one. What would be top of your pile?"
+      }
+    ]
+  },
+  {
+    "id": "tt-stargazing-or-bonfire",
+    "prompt": "Stargazing on the roof or a bonfire?",
+    "theme": "weekend",
+    "options": [
+      {
+        "label": "Stargazing",
+        "phrase": "stargazing",
+        "starter": "Point at a star and make up its name. I'll believe you."
+      },
+      {
+        "label": "Bonfire",
+        "phrase": "a bonfire",
+        "starter": "Somebody sings, somebody burns the potatoes. Which somebody are you?"
+      }
+    ]
+  },
+  {
+    "id": "tt-sunday-plan-or-pretend",
+    "prompt": "Sunday night: plan the week or pretend Monday isn't coming?",
+    "theme": "weekend",
+    "options": [
+      {
+        "label": "Plan the week",
+        "phrase": "planning the week",
+        "starter": "Read me Monday's list. I want to see how ambitious we're being."
+      },
+      {
+        "label": "Pretend",
+        "phrase": "pretending Monday isn't coming",
+        "starter": "Last thing you did on a Sunday night instead of getting ready for Monday?"
+      }
+    ]
+  },
+  {
+    "id": "tt-treasure-hunt-or-quiz",
+    "prompt": "A treasure hunt or a quiz night?",
+    "theme": "weekend",
+    "options": [
+      {
+        "label": "Treasure hunt",
+        "phrase": "a treasure hunt",
+        "starter": "Write me one clue for a spot on campus. I'll try to solve it."
+      },
+      {
+        "label": "Quiz night",
+        "phrase": "a quiz night",
+        "starter": "Films, cricket, science or useless facts: which round do you win for us?"
+      }
+    ]
+  },
+  {
+    "id": "tt-chores-music-or-series",
+    "prompt": "Weekend chores: with music or with a series on?",
+    "theme": "weekend",
+    "options": [
+      {
+        "label": "With music",
+        "phrase": "chores with music",
+        "starter": "Laundry needs a strong opening track. What's yours?"
+      },
+      {
+        "label": "Series on",
+        "phrase": "chores with a series on",
+        "starter": "One shirt takes twenty minutes to fold when the episode's good. Which show?"
+      }
+    ]
+  },
+  {
+    "id": "tt-chess-or-dumb-charades",
+    "prompt": "A quiet game of chess or loud dumb charades?",
+    "theme": "weekend",
+    "options": [
+      {
+        "label": "Chess",
+        "phrase": "chess",
+        "starter": "Got an opening, or do you just push pawns and hope?"
+      },
+      {
+        "label": "Dumb charades",
+        "phrase": "dumb charades",
+        "starter": "Picking charades teams: who do you want, and who's banned for cheating?"
+      }
+    ]
+  },
+  {
+    "id": "tt-dance-step-or-magic-trick",
+    "prompt": "A free Sunday: learn a dance step or a magic trick?",
+    "theme": "weekend",
+    "options": [
+      {
+        "label": "Dance step",
+        "phrase": "a dance step",
+        "starter": "We all have one step we use at every wedding. Describe yours."
+      },
+      {
+        "label": "Magic trick",
+        "phrase": "a magic trick",
+        "starter": "Cards, coins, or making your attendance reappear?"
+      }
+    ]
+  },
+  {
+    "id": "tt-sudoku-or-crossword",
+    "prompt": "Sudoku or a crossword?",
+    "theme": "weekend",
+    "options": [
+      {
+        "label": "Sudoku",
+        "phrase": "sudoku",
+        "starter": "Solving it in pen takes nerve. Are you that confident?"
+      },
+      {
+        "label": "Crossword",
+        "phrase": "a crossword",
+        "starter": "Six letters, 'what every student is waiting for'. Go."
+      }
+    ]
+  },
+  {
+    "id": "tt-photo-walk-or-food-walk",
+    "prompt": "A photo walk or a food walk?",
+    "theme": "weekend",
+    "options": [
+      {
+        "label": "Photo walk",
+        "phrase": "a photo walk",
+        "starter": "Old doors, street dogs or strangers' scooters: what fills up your camera?"
+      },
+      {
+        "label": "Food walk",
+        "phrase": "a food walk",
+        "starter": "Stop one is pani puri. You plan the next three."
+      }
+    ]
+  },
+  {
+    "id": "tt-game-or-film-marathon",
+    "prompt": "A gaming marathon or a film marathon?",
+    "theme": "weekend",
+    "options": [
+      {
+        "label": "Gaming marathon",
+        "phrase": "a gaming marathon",
+        "starter": "Phones away, snacks in reach. What are we playing till morning?"
+      },
+      {
+        "label": "Film marathon",
+        "phrase": "a film marathon",
+        "starter": "Three films, back to back. The order matters, so choose well."
+      }
+    ]
+  },
+  {
+    "id": "tt-visitor-tour-or-long-chat",
+    "prompt": "Friend visiting for a day: grand tour or one long chat?",
+    "theme": "weekend",
+    "options": [
+      {
+        "label": "Grand tour",
+        "phrase": "the grand tour",
+        "starter": "First stop on your tour, and the story you'd tell there?"
+      },
+      {
+        "label": "One long chat",
+        "phrase": "one long chat",
+        "starter": "Six hours at one table and you still won't be done. Which friend is this?"
+      }
+    ]
+  },
+  {
+    "id": "tt-dark-or-light-mode",
+    "prompt": "Dark mode or light mode?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Dark mode",
+        "phrase": "dark mode",
+        "starter": "Someone opens a bright white page at 2 AM. Describe the pain."
+      },
+      {
+        "label": "Light mode",
+        "phrase": "light mode",
+        "rare": true,
+        "starter": "Light mode, even at midnight? You owe the world an explanation."
+      }
+    ]
+  },
+  {
+    "id": "tt-theatre-or-hostel-laptop",
+    "prompt": "The theatre or the hostel laptop?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Theatre",
+        "phrase": "the theatre",
+        "starter": "Whistling when the hero walks in: for it or against it?"
+      },
+      {
+        "label": "Hostel laptop",
+        "phrase": "the hostel laptop",
+        "starter": "Six people around one laptop and nobody has a good angle. Where do you sit?"
+      }
+    ]
+  },
+  {
+    "id": "tt-reels-or-long-videos",
+    "prompt": "Reels or long videos?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Reels",
+        "phrase": "reels",
+        "starter": "What does your feed think you're into? Mine's a little embarrassing."
+      },
+      {
+        "label": "Long videos",
+        "phrase": "long videos",
+        "starter": "Forty minutes on how bridges get built, zero regrets. Send me one like that."
+      }
+    ]
+  },
+  {
+    "id": "tt-anime-or-kdrama",
+    "prompt": "Anime or K-drama?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Anime",
+        "phrase": "anime",
+        "starter": "Pick one anime for a complete beginner. No pressure."
+      },
+      {
+        "label": "K-drama",
+        "phrase": "K-dramas",
+        "starter": "Second lead or main lead? Say it and stand by it."
+      }
+    ]
+  },
+  {
+    "id": "tt-comedy-or-thriller",
+    "prompt": "Comedy or thriller?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Comedy",
+        "phrase": "a comedy",
+        "starter": "Hera Pheri set the bar very high. What comes close?"
+      },
+      {
+        "label": "Thriller",
+        "phrase": "a thriller",
+        "starter": "Do you watch quietly, or announce the killer in the first ten minutes?"
+      }
+    ]
+  },
+  {
+    "id": "tt-horror-yes-or-no",
+    "prompt": "Horror films: bring it on or no thanks?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Bring it on",
+        "phrase": "horror films",
+        "starter": "Lights off, volume up. Where do we start?"
+      },
+      {
+        "label": "No thanks",
+        "phrase": "skipping horror",
+        "starter": "Watching through your fingers still counts. Which film made you do it?"
+      }
+    ]
+  },
+  {
+    "id": "tt-90s-films-or-new",
+    "prompt": "90s films or new releases?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "90s films",
+        "phrase": "90s films",
+        "starter": "DDLJ, Baazigar, Andaz Apna Apna: one has to go. Choose."
+      },
+      {
+        "label": "New releases",
+        "phrase": "new releases",
+        "starter": "Rate the last new film you watched. One number, one reason."
+      }
+    ]
+  },
+  {
+    "id": "tt-full-match-or-highlights",
+    "prompt": "The full match or just the highlights?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Full match",
+        "phrase": "the full match",
+        "starter": "Nobody's allowed to change seats while we're winning. Any other house rules?"
+      },
+      {
+        "label": "Highlights",
+        "phrase": "the highlights",
+        "starter": "All the sixes in ten minutes and no heartbreak. Why watch the rest?"
+      }
+    ]
+  },
+  {
+    "id": "tt-mobile-or-pc-games",
+    "prompt": "Mobile games or PC games?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Mobile",
+        "phrase": "mobile games",
+        "starter": "Which game have you deleted and downloaded again the most?"
+      },
+      {
+        "label": "PC",
+        "phrase": "PC games",
+        "rare": true,
+        "starter": "Story mode or straight online? And who do you blame when you lose?"
+      }
+    ]
+  },
+  {
+    "id": "tt-trailer-or-go-blind",
+    "prompt": "Watch the trailer or go in blind?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Trailer",
+        "phrase": "the trailer",
+        "starter": "Trailers give away the whole film now. Worst offender?"
+      },
+      {
+        "label": "Go in blind",
+        "phrase": "going in blind",
+        "starter": "Let's swap: I name a film, you name a film, nobody looks anything up."
+      }
+    ]
+  },
+  {
+    "id": "tt-reality-or-documentary",
+    "prompt": "Reality shows or documentaries?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Reality shows",
+        "phrase": "reality shows",
+        "starter": "You're on a reality show from tomorrow. Which one, and which week are you out?"
+      },
+      {
+        "label": "Documentaries",
+        "phrase": "documentaries",
+        "starter": "Crime, space, food or animals? I'm building a watchlist."
+      }
+    ]
+  },
+  {
+    "id": "tt-send-memes-or-scroll",
+    "prompt": "Send every meme or just laugh and scroll?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Send them",
+        "phrase": "sending memes",
+        "starter": "Send me the last one you saved. No explaining it."
+      },
+      {
+        "label": "Just scroll",
+        "phrase": "laughing and scrolling",
+        "starter": "All those good memes and you told nobody. Time to share one."
+      }
+    ]
+  },
+  {
+    "id": "tt-happy-or-sad-endings",
+    "prompt": "Happy endings or heartbreaking ones?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Happy endings",
+        "phrase": "happy endings",
+        "starter": "You can fix one film's ending. Which film, and what changes?"
+      },
+      {
+        "label": "Heartbreak",
+        "phrase": "heartbreaking endings",
+        "starter": "Sad endings stay longer. Which one still hasn't left you?"
+      }
+    ]
+  },
+  {
+    "id": "tt-animated-or-live-action",
+    "prompt": "Animated films or live action?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Animated",
+        "phrase": "animated films",
+        "rare": true,
+        "starter": "'Cartoons are for kids.' Give me one film that ends the argument."
+      },
+      {
+        "label": "Live action",
+        "phrase": "live action",
+        "starter": "They're filming your semester. Who plays you?"
+      }
+    ]
+  },
+  {
+    "id": "tt-popcorn-or-samosa",
+    "prompt": "Popcorn or a samosa at the interval?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Popcorn",
+        "phrase": "popcorn",
+        "starter": "The tub's always empty before the film starts. Can we fix this?"
+      },
+      {
+        "label": "Samosa",
+        "phrase": "a samosa",
+        "starter": "An interval samosa tastes better than any other samosa. Explain the science."
+      }
+    ]
+  },
+  {
+    "id": "tt-watch-with-friends-or-alone",
+    "prompt": "Watch with friends or alone?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "With friends",
+        "phrase": "watching with friends",
+        "starter": "Every group has someone asking 'wait, who's that?' all film long. Yours?"
+      },
+      {
+        "label": "Alone",
+        "phrase": "watching alone",
+        "starter": "Which film do you refuse to watch with other people in the room?"
+      }
+    ]
+  },
+  {
+    "id": "tt-guess-twist-or-surprise",
+    "prompt": "Guess the twist or let it surprise you?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Guess it",
+        "phrase": "guessing the twist",
+        "starter": "Proudest moment: which twist did you call before everyone else?"
+      },
+      {
+        "label": "Be surprised",
+        "phrase": "being surprised",
+        "starter": "Which twist made you say 'no way' out loud?"
+      }
+    ]
+  },
+  {
+    "id": "tt-pause-or-push-through",
+    "prompt": "Pause for a snack or push through to the end?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Pause",
+        "phrase": "pausing for a snack",
+        "starter": "How many pauses does a two-hour film really take you?"
+      },
+      {
+        "label": "Push through",
+        "phrase": "pushing through",
+        "starter": "Hungry, thirsty and still not pausing. Which film had that hold on you?"
+      }
+    ]
+  },
+  {
+    "id": "tt-quiz-show-or-cooking-show",
+    "prompt": "A quiz show or a cooking show?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Quiz show",
+        "phrase": "a quiz show",
+        "starter": "Last question, one lifeline left. Which friend do you phone?"
+      },
+      {
+        "label": "Cooking show",
+        "phrase": "a cooking show",
+        "starter": "Be the judge: I've made toast, slightly burnt. Your comments?"
+      }
+    ]
+  },
+  {
+    "id": "tt-end-credits-or-skip",
+    "prompt": "Watch the end credits or skip them?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Watch them",
+        "phrase": "watching the credits",
+        "starter": "They're sweeping the hall and we're still in our seats. For which film?"
+      },
+      {
+        "label": "Skip them",
+        "phrase": "skipping the credits",
+        "starter": "First words out of your mouth when a film ends?"
+      }
+    ]
+  },
+  {
+    "id": "tt-book-first-or-film-first",
+    "prompt": "Read the book first or watch the film first?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Book first",
+        "phrase": "the book first",
+        "starter": "'The book was better.' For which film is that most painfully true?"
+      },
+      {
+        "label": "Film first",
+        "phrase": "the film first",
+        "starter": "Has a film ever sent you looking for the book?"
+      }
+    ]
+  },
+  {
+    "id": "tt-wallpaper-own-or-found",
+    "prompt": "Phone wallpaper: your own photo or one you found?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "My own photo",
+        "phrase": "your own photo",
+        "starter": "Lock screen reveal, right now. No changing it first."
+      },
+      {
+        "label": "One I found",
+        "phrase": "one you found",
+        "starter": "Mountains, a quote or something nobody understands? Describe your wallpaper."
+      }
+    ]
+  },
+  {
+    "id": "tt-headphones-or-speaker",
+    "prompt": "Headphones or a speaker?",
+    "theme": "music",
+    "options": [
+      {
+        "label": "Headphones",
+        "phrase": "headphones",
+        "starter": "Do people actually get the hint when you put headphones on?"
+      },
+      {
+        "label": "Speaker",
+        "phrase": "a speaker",
+        "starter": "Who controls the speaker in your group? Was there a vote?"
+      }
+    ]
+  },
+  {
+    "id": "tt-sing-along-or-listen",
+    "prompt": "Sing along or just listen?",
+    "theme": "music",
+    "options": [
+      {
+        "label": "Sing along",
+        "phrase": "singing along",
+        "starter": "Confidence: ten. Lyrics: four. What are we singing?"
+      },
+      {
+        "label": "Just listen",
+        "phrase": "just listening",
+        "starter": "Some voices deserve a silent room. Whose does, for you?"
+      }
+    ]
+  },
+  {
+    "id": "tt-own-playlist-or-friends",
+    "prompt": "Your own playlist or a friend's?",
+    "theme": "music",
+    "options": [
+      {
+        "label": "My playlist",
+        "phrase": "your own playlist",
+        "starter": "If I press play on yours right now, what comes on?"
+      },
+      {
+        "label": "A friend's",
+        "phrase": "a friend's playlist",
+        "starter": "You can learn a lot from a friend's playlist. What gave them away?"
+      }
+    ]
+  },
+  {
+    "id": "tt-bollywood-or-english",
+    "prompt": "Bollywood songs or English songs?",
+    "theme": "music",
+    "options": [
+      {
+        "label": "Bollywood",
+        "phrase": "Bollywood songs",
+        "starter": "Kishore Kumar, Arijit or Rahman: only one gets the last slot. Who?"
+      },
+      {
+        "label": "English",
+        "phrase": "English songs",
+        "starter": "First English track you learnt every word of? Embarrassing answers welcome."
+      }
+    ]
+  },
+  {
+    "id": "tt-sad-or-happy-songs",
+    "prompt": "On a low day: sad songs or happy ones?",
+    "theme": "music",
+    "options": [
+      {
+        "label": "Sad songs",
+        "phrase": "sad songs",
+        "starter": "A sad playlist is good company sometimes. Who's on yours?"
+      },
+      {
+        "label": "Happy songs",
+        "phrase": "happy songs",
+        "starter": "Give me one tune that's impossible to stay grumpy through."
+      }
+    ]
+  },
+  {
+    "id": "tt-dance-or-nod-along",
+    "prompt": "Music at the fest: dance or nod along?",
+    "theme": "music",
+    "options": [
+      {
+        "label": "Dance",
+        "phrase": "dancing",
+        "starter": "Two left feet and no shame is the right way to do it. Who's coming with you?"
+      },
+      {
+        "label": "Nod along",
+        "phrase": "nodding along",
+        "starter": "The nod, the foot tap, one raised hand. How far do you go?"
+      }
+    ]
+  },
+  {
+    "id": "tt-star-night-front-or-back",
+    "prompt": "Star night: right at the front or back with room?",
+    "theme": "music",
+    "options": [
+      {
+        "label": "Right at the front",
+        "phrase": "being right at the front",
+        "starter": "How many hours early would you turn up to get that spot?"
+      },
+      {
+        "label": "Back with room",
+        "phrase": "having room at the back",
+        "starter": "From the back you get to watch the whole crowd lose it. Best seen so far?"
+      }
+    ]
+  },
+  {
+    "id": "tt-study-music-instrumental",
+    "prompt": "Study music: instrumental or songs with words?",
+    "theme": "music",
+    "options": [
+      {
+        "label": "Instrumental",
+        "phrase": "instrumental music",
+        "starter": "Film scores, lo-fi or somebody's flute: what gets the work done?"
+      },
+      {
+        "label": "Songs with words",
+        "phrase": "songs with words",
+        "starter": "Ever caught yourself writing lyrics into an assignment?"
+      }
+    ]
+  },
+  {
+    "id": "tt-guitar-or-keyboard",
+    "prompt": "Guitar or keyboard, if you could play one?",
+    "theme": "music",
+    "options": [
+      {
+        "label": "Guitar",
+        "phrase": "the guitar",
+        "starter": "Every hostel has a guitar and someone who knows three chords. Is it you?"
+      },
+      {
+        "label": "Keyboard",
+        "phrase": "the keyboard",
+        "starter": "Learn one piece all the way through. Which one is worth a semester?"
+      }
+    ]
+  },
+  {
+    "id": "tt-antakshari-or-karaoke",
+    "prompt": "Antakshari or karaoke?",
+    "theme": "music",
+    "options": [
+      {
+        "label": "Antakshari",
+        "phrase": "antakshari",
+        "starter": "Your letter is M. Five seconds."
+      },
+      {
+        "label": "Karaoke",
+        "phrase": "karaoke",
+        "starter": "The mic's yours and everybody's watching. What are they about to hear?"
+      }
+    ]
+  },
+  {
+    "id": "tt-full-volume-or-low",
+    "prompt": "Volume all the way up or just enough?",
+    "theme": "music",
+    "options": [
+      {
+        "label": "All the way up",
+        "phrase": "full volume",
+        "starter": "Your neighbours know your taste by now. Would they approve?"
+      },
+      {
+        "label": "Just enough",
+        "phrase": "just enough volume",
+        "starter": "What do you put on late at night, when it has to stay low?"
+      }
+    ]
+  },
+  {
+    "id": "tt-music-or-silence-morning",
+    "prompt": "Mornings: music first thing or a bit of silence?",
+    "theme": "music",
+    "options": [
+      {
+        "label": "Music first",
+        "phrase": "music first thing",
+        "starter": "Track one decides the whole day. What was it this morning?"
+      },
+      {
+        "label": "Silence",
+        "phrase": "a silent morning",
+        "starter": "How long after waking up are people allowed to talk to you?"
+      }
+    ]
+  },
+  {
+    "id": "tt-classical-or-rap",
+    "prompt": "Classical or rap?",
+    "theme": "music",
+    "options": [
+      {
+        "label": "Classical",
+        "phrase": "classical music",
+        "rare": true,
+        "starter": "Sitar, tabla, violin: which one would you learn properly?"
+      },
+      {
+        "label": "Rap",
+        "phrase": "rap",
+        "starter": "Four lines about today's lunch. They have to rhyme."
+      }
+    ]
+  },
+  {
+    "id": "tt-earphones-or-campus-sounds",
+    "prompt": "Earphones on the walk to class or the campus sounds?",
+    "theme": "music",
+    "options": [
+      {
+        "label": "Earphones in",
+        "phrase": "earphones in",
+        "starter": "Admit it, you walk in time with the beat. What's on today?"
+      },
+      {
+        "label": "Campus sounds",
+        "phrase": "the campus sounds",
+        "starter": "Birds, a generator, someone yelling for a friend. Add your favourite."
+      }
+    ]
+  },
+  {
+    "id": "tt-send-songs-or-keep",
+    "prompt": "Send songs to people or keep your music to yourself?",
+    "theme": "music",
+    "options": [
+      {
+        "label": "Send songs",
+        "phrase": "sending songs",
+        "starter": "Then send me one. No context, no warning."
+      },
+      {
+        "label": "Keep it to myself",
+        "phrase": "keeping it to yourself",
+        "starter": "There's one artist you'd rather not explain to people. A hint will do."
+      }
+    ]
+  },
+  {
+    "id": "tt-dhol-or-dj",
+    "prompt": "Dhol or DJ?",
+    "theme": "music",
+    "options": [
+      {
+        "label": "Dhol",
+        "phrase": "the dhol",
+        "starter": "Shoulders move on their own when a dhol starts. Is anyone immune?"
+      },
+      {
+        "label": "DJ",
+        "phrase": "the DJ",
+        "starter": "You get one request and the DJ actually plays it. Spend it wisely."
+      }
+    ]
+  },
+  {
+    "id": "tt-hum-or-whistle",
+    "prompt": "Hum or whistle?",
+    "theme": "music",
+    "options": [
+      {
+        "label": "Hum",
+        "phrase": "humming",
+        "starter": "What are you humming these days? Pass it on."
+      },
+      {
+        "label": "Whistle",
+        "phrase": "whistling",
+        "rare": true,
+        "starter": "Can you do the two-finger whistle? All I ever get is wind."
+      }
+    ]
+  },
+  {
+    "id": "tt-stuck-song-play-or-wait",
+    "prompt": "Song stuck in your head: play it or wait it out?",
+    "theme": "music",
+    "options": [
+      {
+        "label": "Play it",
+        "phrase": "playing it",
+        "starter": "Name the one that's living in your head this week, rent-free."
+      },
+      {
+        "label": "Wait it out",
+        "phrase": "waiting it out",
+        "starter": "Day three and it's still going round. Any known cure?"
+      }
+    ]
+  },
+  {
+    "id": "tt-music-app-or-youtube",
+    "prompt": "A music app or YouTube for songs?",
+    "theme": "music",
+    "options": [
+      {
+        "label": "Music app",
+        "phrase": "a music app",
+        "starter": "Your year-end top five goes up on the notice board. How bad is it?"
+      },
+      {
+        "label": "YouTube",
+        "phrase": "YouTube",
+        "starter": "Comments under old music videos are a world of their own. Best one you've read?"
+      }
+    ]
+  },
+  {
+    "id": "tt-hostel-music-join-or-stop",
+    "prompt": "Loud music next door: join in or ask for quiet?",
+    "theme": "music",
+    "options": [
+      {
+        "label": "Join in",
+        "phrase": "joining in",
+        "starter": "Their speaker, your snacks. Sounds like a fair deal?"
+      },
+      {
+        "label": "Ask for quiet",
+        "phrase": "asking for quiet",
+        "starter": "Knock, text, or bang on the wall? Put them in order."
+      }
+    ]
+  },
+  {
+    "id": "tt-first-or-hundredth-listen",
+    "prompt": "A song's first listen or its hundredth?",
+    "theme": "music",
+    "options": [
+      {
+        "label": "First listen",
+        "phrase": "the first listen",
+        "starter": "You only get one first listen. Which would you love to have again?"
+      },
+      {
+        "label": "Hundredth",
+        "phrase": "the hundredth listen",
+        "starter": "By now you know exactly where the singer breathes. Which one is it?"
+      }
+    ]
+  },
+  {
+    "id": "tt-film-songs-or-independent",
+    "prompt": "Film songs or independent artists?",
+    "theme": "music",
+    "options": [
+      {
+        "label": "Film songs",
+        "phrase": "film songs",
+        "starter": "The film flopped, the music didn't. Name it."
+      },
+      {
+        "label": "Independent",
+        "phrase": "independent artists",
+        "starter": "Give me an artist nobody in our batch has heard of. I'll play it tonight."
+      }
+    ]
+  },
+  {
+    "id": "tt-pack-early-or-last-minute",
+    "prompt": "Pack a week early or an hour before?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "A week early",
+        "phrase": "packing a week early",
+        "rare": true,
+        "starter": "And then you unpack it twice to check. Which thing do you check for?"
+      },
+      {
+        "label": "An hour before",
+        "phrase": "packing an hour before",
+        "starter": "Something always gets left on the bed. What was it last time?"
+      }
+    ]
+  },
+  {
+    "id": "tt-station-snacks-or-tiffin",
+    "prompt": "Station snacks or your own tiffin?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Station snacks",
+        "phrase": "station snacks",
+        "starter": "The train stops for ten minutes. What are you getting off for?"
+      },
+      {
+        "label": "Own tiffin",
+        "phrase": "your own tiffin",
+        "starter": "Open the tiffin and the whole coach looks over. Do you share?"
+      }
+    ]
+  },
+  {
+    "id": "tt-sleep-or-window-gaze",
+    "prompt": "Long journey: sleep or stare out the window?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Sleep",
+        "phrase": "sleeping",
+        "starter": "Asleep before the train's even left the platform. Teach me how."
+      },
+      {
+        "label": "Stare out",
+        "phrase": "staring out the window",
+        "starter": "Fields, a goat, more fields. Why does it never get boring?"
+      }
+    ]
+  },
+  {
+    "id": "tt-big-city-or-small-town",
+    "prompt": "A day to explore: a big city or a small town?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Big city",
+        "phrase": "a big city",
+        "starter": "Twelve hours in a city you've never seen. Where do you go first?"
+      },
+      {
+        "label": "Small town",
+        "phrase": "a small town",
+        "starter": "One main road and one famous sweet shop. How do we fill the day?"
+      }
+    ]
+  },
+  {
+    "id": "tt-photos-or-souvenirs",
+    "prompt": "Photos or souvenirs?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Photos",
+        "phrase": "photos",
+        "starter": "Four hundred photos from one weekend. Who's going to sort them?"
+      },
+      {
+        "label": "Souvenirs",
+        "phrase": "souvenirs",
+        "starter": "Fridge magnets are a waste of a fridge. Agree, or are you offended?"
+      }
+    ]
+  },
+  {
+    "id": "tt-maps-or-ask-someone",
+    "prompt": "The map app or ask someone on the street?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Map app",
+        "phrase": "the map app",
+        "starter": "The map says turn left. Left is a wall. Now what?"
+      },
+      {
+        "label": "Ask someone",
+        "phrase": "asking someone",
+        "starter": "Ask three people and you'll get four directions. Who do you trust?"
+      }
+    ]
+  },
+  {
+    "id": "tt-backpack-or-suitcase",
+    "prompt": "Backpack or suitcase?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Backpack",
+        "phrase": "a backpack",
+        "starter": "Everything fits if you push hard enough. What goes in last?"
+      },
+      {
+        "label": "Suitcase",
+        "phrase": "a suitcase",
+        "starter": "Station stairs, one suitcase, one broken wheel. Tell me how it ends."
+      }
+    ]
+  },
+  {
+    "id": "tt-solo-or-group-trip",
+    "prompt": "A solo trip or a group trip?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Solo trip",
+        "phrase": "a solo trip",
+        "starter": "No votes, no waiting for anyone. So where are you off to?"
+      },
+      {
+        "label": "Group trip",
+        "phrase": "a group trip",
+        "starter": "Twelve people said yes in the group chat. How many turn up?"
+      }
+    ]
+  },
+  {
+    "id": "tt-see-everything-or-slow",
+    "prompt": "See everything or see a few things slowly?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "See everything",
+        "phrase": "seeing everything",
+        "starter": "Six places before lunch: holiday or marathon?"
+      },
+      {
+        "label": "A few, slowly",
+        "phrase": "going slowly",
+        "starter": "One bench, one view, no schedule. How long could you last?"
+      }
+    ]
+  },
+  {
+    "id": "tt-overnight-or-day-train",
+    "prompt": "An overnight train or a day train?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Overnight",
+        "phrase": "the overnight train",
+        "starter": "Lights off at ten and one person is still on a loud call. Survival tips?"
+      },
+      {
+        "label": "Day train",
+        "phrase": "the day train",
+        "starter": "You pack three things to do and end up doing none. What are they?"
+      }
+    ]
+  },
+  {
+    "id": "tt-power-bank-or-book",
+    "prompt": "A power bank or a good book for the journey?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Power bank",
+        "phrase": "the power bank",
+        "starter": "Suddenly everyone in the coach is your friend. How much charge do you give away?"
+      },
+      {
+        "label": "A good book",
+        "phrase": "a good book",
+        "starter": "How many pages before you're asleep on it?"
+      }
+    ]
+  },
+  {
+    "id": "tt-getting-lost-fun-or-not",
+    "prompt": "Getting lost: an adventure or a nightmare?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Adventure",
+        "phrase": "getting lost",
+        "starter": "'We're not lost, we're exploring.' How long can you keep that up?"
+      },
+      {
+        "label": "Nightmare",
+        "phrase": "never getting lost",
+        "starter": "Map screenshotted, landmark noted, phone charged. What's step four?"
+      }
+    ]
+  },
+  {
+    "id": "tt-travel-light-or-everything",
+    "prompt": "Travel light or pack for every possibility?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Travel light",
+        "phrase": "travelling light",
+        "starter": "Three days away, two T-shirts. Talk me through it."
+      },
+      {
+        "label": "Pack it all",
+        "phrase": "packing for everything",
+        "starter": "Torch, first-aid kit, second torch. What else could we possibly need?"
+      }
+    ]
+  },
+  {
+    "id": "tt-local-food-or-familiar",
+    "prompt": "On a trip: local food or what you know?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Local food",
+        "phrase": "the local food",
+        "starter": "Would you point at the next table and say 'one of those, please'?"
+      },
+      {
+        "label": "What I know",
+        "phrase": "what you know",
+        "starter": "New city, same old order. It's comforting. What is it?"
+      }
+    ]
+  },
+  {
+    "id": "tt-local-words-or-gestures",
+    "prompt": "Somewhere new: learn local words or use gestures?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Local words",
+        "phrase": "learning local words",
+        "starter": "Three words of the local language and the whole street smiles. Which three?"
+      },
+      {
+        "label": "Gestures",
+        "phrase": "gestures",
+        "starter": "How would you mime 'where's the railway station'? Describe it, step by step."
+      }
+    ]
+  },
+  {
+    "id": "tt-fastest-or-scenic-route",
+    "prompt": "The fastest route or the scenic route?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Fastest",
+        "phrase": "the fastest route",
+        "starter": "Quickest route, then half an hour finding the entrance. Where was this?"
+      },
+      {
+        "label": "Scenic",
+        "phrase": "the scenic route",
+        "starter": "Tell me about a road worth being late for."
+      }
+    ]
+  },
+  {
+    "id": "tt-houseboat-or-treehouse",
+    "prompt": "A night on a houseboat or in a treehouse?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Houseboat",
+        "phrase": "a houseboat",
+        "starter": "The boat's ours for one night. Cooking or steering?"
+      },
+      {
+        "label": "Treehouse",
+        "phrase": "a treehouse",
+        "starter": "Rule one of the treehouse: no phones. You write rule two."
+      }
+    ]
+  },
+  {
+    "id": "tt-train-chat-or-keep-to-self",
+    "prompt": "On a train: chat with co-passengers or keep to yourself?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Chat away",
+        "phrase": "chatting with co-passengers",
+        "starter": "Three stations in and they know your branch and your life plan. Too much?"
+      },
+      {
+        "label": "Keep to myself",
+        "phrase": "keeping to yourself",
+        "starter": "Earphones in with nothing playing. Rude, or just clever?"
+      }
+    ]
+  },
+  {
+    "id": "tt-ruins-or-lakes",
+    "prompt": "On a trip: old forts and ruins or lakes and hills?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Forts and ruins",
+        "phrase": "forts and ruins",
+        "starter": "According to the guide, every fort has a secret tunnel. Do you believe them?"
+      },
+      {
+        "label": "Lakes and hills",
+        "phrase": "lakes and hills",
+        "starter": "Skim stones, dip your feet or just sit there? Your lake routine, please."
+      }
+    ]
+  },
+  {
+    "id": "tt-trip-map-or-snacks",
+    "prompt": "On a group trip: in charge of the map or the snacks?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "The map",
+        "phrase": "the map",
+        "starter": "'Trust me, it's a shortcut.' How does that usually end?"
+      },
+      {
+        "label": "The snacks",
+        "phrase": "the snacks",
+        "starter": "All the snacks are gone before the first stop. Who do we question?"
+      }
+    ]
+  },
+  {
+    "id": "tt-explore-by-day-or-night",
+    "prompt": "Somewhere new: explore by day or after dark?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "By day",
+        "phrase": "exploring by day",
+        "starter": "Out before the shops even open. Too keen, or just right?"
+      },
+      {
+        "label": "After dark",
+        "phrase": "exploring after dark",
+        "starter": "Old lanes, yellow lights, one stall still open. What's it selling?"
+      }
+    ]
+  },
+  {
+    "id": "tt-kulhad-or-paper-cup",
+    "prompt": "Station chai: a kulhad or a paper cup?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Kulhad",
+        "phrase": "a kulhad",
+        "starter": "Is it really the chai, or is the clay doing all the work?"
+      },
+      {
+        "label": "Paper cup",
+        "phrase": "a paper cup",
+        "rare": true,
+        "starter": "Nobody writes poems about paper cups. Start one."
+      }
+    ]
+  },
+  {
+    "id": "tt-silent-or-ringing",
+    "prompt": "Phone on silent or ringing?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Silent",
+        "phrase": "silent mode",
+        "starter": "Eleven missed calls and the phone was in your hand. Who was it?"
+      },
+      {
+        "label": "Ringing",
+        "phrase": "a ringing phone",
+        "starter": "Ringtone check: the default, an old hit, or something worse?"
+      }
+    ]
+  },
+  {
+    "id": "tt-to-do-list-or-head",
+    "prompt": "A to-do list or keep it all in your head?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "A list",
+        "phrase": "a to-do list",
+        "starter": "Paper, an app, or the back of your hand?"
+      },
+      {
+        "label": "In my head",
+        "phrase": "keeping it in your head",
+        "starter": "It's all up there somewhere. What slipped out this week?"
+      }
+    ]
+  },
+  {
+    "id": "tt-ten-tabs-or-one",
+    "prompt": "Ten tabs open or one at a time?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Ten tabs",
+        "phrase": "ten tabs open",
+        "starter": "One of those tabs is making noise and nobody knows which. Close them all?"
+      },
+      {
+        "label": "One at a time",
+        "phrase": "one tab at a time",
+        "starter": "Such discipline. Does your desk look like that too?"
+      }
+    ]
+  },
+  {
+    "id": "tt-walk-fast-or-stroll",
+    "prompt": "Walk fast or stroll?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Walk fast",
+        "phrase": "walking fast",
+        "starter": "You're stuck behind slow walkers in a narrow corridor. Your move?"
+      },
+      {
+        "label": "Stroll",
+        "phrase": "strolling",
+        "starter": "Strollers notice things. Best thing you've spotted on campus lately?"
+      }
+    ]
+  },
+  {
+    "id": "tt-charge-full-or-twenty",
+    "prompt": "Charge to 100 or live on 20 percent?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Always 100",
+        "phrase": "a full charge",
+        "starter": "At what percent do you start hunting for a socket? I panic at 60."
+      },
+      {
+        "label": "Live on 20%",
+        "phrase": "living on 20 percent",
+        "starter": "The last five percent somehow lasts an hour. What do you use it for?"
+      }
+    ]
+  },
+  {
+    "id": "tt-study-desk-or-bed",
+    "prompt": "Study at the desk or on the bed?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Desk",
+        "phrase": "the desk",
+        "starter": "First you clean the desk, then you study. How long does step one take?"
+      },
+      {
+        "label": "Bed",
+        "phrase": "the bed",
+        "starter": "Sitting up, leaning back, lying down, gone. How many minutes is that?"
+      }
+    ]
+  },
+  {
+    "id": "tt-power-nap-or-long-nap",
+    "prompt": "A 20-minute nap or a three-hour nap?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "20 minutes",
+        "phrase": "a 20-minute nap",
+        "starter": "Up after exactly twenty minutes? I'd like to see a demonstration."
+      },
+      {
+        "label": "Three hours",
+        "phrase": "a three-hour nap",
+        "starter": "That isn't a nap, it's a second night. How do you feel after?"
+      }
+    ]
+  },
+  {
+    "id": "tt-winter-layers-or-hoodie",
+    "prompt": "Gwalior winter: three layers or one hoodie and hope?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Three layers",
+        "phrase": "three layers",
+        "starter": "Thermals, sweater, jacket, cap. Can you still reach your own phone?"
+      },
+      {
+        "label": "One hoodie",
+        "phrase": "one hoodie and hope",
+        "starter": "'It's not even that cold.' At how many degrees do you give in?"
+      }
+    ]
+  },
+  {
+    "id": "tt-cooler-or-fan",
+    "prompt": "Summer nights: cooler or fan on full?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Cooler",
+        "phrase": "the cooler",
+        "starter": "Whose turn is it to fill the cooler? There's always a fight about this."
+      },
+      {
+        "label": "Fan on full",
+        "phrase": "the fan on full",
+        "starter": "Every fan has its own noise on full speed. Do an impression of yours."
+      }
+    ]
+  },
+  {
+    "id": "tt-alarm-song-or-tone",
+    "prompt": "Alarm: a song or the default ring?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "A song",
+        "phrase": "a song for an alarm",
+        "rare": true,
+        "starter": "Never use a favourite as your alarm. Which one did you lose that way?"
+      },
+      {
+        "label": "Default ring",
+        "phrase": "the default ring",
+        "starter": "You hear that tone in someone else's room. What does it do to you?"
+      }
+    ]
+  },
+  {
+    "id": "tt-gallery-sorted-or-chaos",
+    "prompt": "Phone gallery: sorted albums or a sea of screenshots?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Sorted albums",
+        "phrase": "sorted albums",
+        "starter": "Race: find a photo from two years ago. I'm timing you."
+      },
+      {
+        "label": "Screenshots",
+        "phrase": "a sea of screenshots",
+        "starter": "Scroll to your tenth screenshot and tell me what on earth it was for."
+      }
+    ]
+  },
+  {
+    "id": "tt-umbrella-or-run-for-it",
+    "prompt": "Monsoon: carry an umbrella or run for it?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Umbrella",
+        "phrase": "the umbrella",
+        "starter": "Umbrella up, shoes still soaked. Did it help at all?"
+      },
+      {
+        "label": "Run for it",
+        "phrase": "running for it",
+        "starter": "Zigzag between the drops, or straight down the middle?"
+      }
+    ]
+  },
+  {
+    "id": "tt-id-card-fixed-or-wherever",
+    "prompt": "ID card in one fixed place or wherever it lands?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Fixed place",
+        "phrase": "a fixed place",
+        "starter": "Same pocket every single day. Has the system ever failed you?"
+      },
+      {
+        "label": "Wherever",
+        "phrase": "wherever it lands",
+        "starter": "Guard's waiting, bag's upside down on the road. Where was it this time?"
+      }
+    ]
+  },
+  {
+    "id": "tt-scroll-or-get-up",
+    "prompt": "Wake up and scroll or wake up and get up?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Scroll first",
+        "phrase": "scrolling first",
+        "starter": "First app of the day, one eye open. Which is it?"
+      },
+      {
+        "label": "Get straight up",
+        "phrase": "getting straight up",
+        "starter": "Feet on the floor before your brain's awake. How did you train for this?"
+      }
+    ]
+  },
+  {
+    "id": "tt-handwriting-neat-or-fast",
+    "prompt": "Neat handwriting or fast handwriting?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Neat",
+        "phrase": "neat handwriting",
+        "starter": "Write my name and send a photo. I need proof."
+      },
+      {
+        "label": "Fast",
+        "phrase": "fast handwriting",
+        "starter": "Can you still read what you wrote last week?"
+      }
+    ]
+  },
+  {
+    "id": "tt-check-screen-time",
+    "prompt": "Check your screen time or never look?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Check it",
+        "phrase": "checking your screen time",
+        "starter": "Last week's number, please. I'll tell you mine after."
+      },
+      {
+        "label": "Never look",
+        "phrase": "never looking",
+        "starter": "Guess it, then check it. How far off were you?"
+      }
+    ]
+  },
+  {
+    "id": "tt-iron-or-hanger",
+    "prompt": "Iron your clothes or trust the hanger?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Iron them",
+        "phrase": "ironing",
+        "starter": "Collar first or sleeves first? There's a correct order."
+      },
+      {
+        "label": "Trust the hanger",
+        "phrase": "trusting the hanger",
+        "starter": "Got a trick for getting creases out with no iron? Asking for my whole floor."
+      }
+    ]
+  },
+  {
+    "id": "tt-read-terms-or-accept",
+    "prompt": "Read the terms or just tap accept?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Read them",
+        "phrase": "reading the terms",
+        "rare": true,
+        "starter": "So you're the one who reads them. What have the rest of us agreed to?"
+      },
+      {
+        "label": "Tap accept",
+        "phrase": "tapping accept",
+        "starter": "For all we know, we've promised them our laptops. Which app would you suspect?"
+      }
+    ]
+  },
+  {
+    "id": "tt-margins-or-clean-books",
+    "prompt": "Write in the margins of books or keep them clean?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Write in them",
+        "phrase": "writing in the margins",
+        "rare": true,
+        "starter": "Arrows, questions, tiny arguments with the author: what's in your margins?"
+      },
+      {
+        "label": "Keep them clean",
+        "phrase": "keeping books clean",
+        "starter": "Folding the corner of a page: small crime or big crime?"
+      }
+    ]
+  },
+  {
+    "id": "tt-shortcuts-or-menus",
+    "prompt": "Keyboard shortcuts or clicking through the menus?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Shortcuts",
+        "phrase": "keyboard shortcuts",
+        "starter": "Take away Ctrl+Z and I'm finished. Which one could you not live without?"
+      },
+      {
+        "label": "The menus",
+        "phrase": "the menus",
+        "starter": "File, Edit, View, panic. Which option do you hunt for every time?"
+      }
+    ]
+  },
+  {
+    "id": "tt-matka-or-fridge-water",
+    "prompt": "In May: matka water or fridge water?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Matka water",
+        "phrase": "matka water",
+        "starter": "Matka water has a taste. Describe it to someone who's never had it."
+      },
+      {
+        "label": "Fridge water",
+        "phrase": "fridge water",
+        "starter": "Someone keeps putting empty bottles back in the fridge. Decide their punishment."
+      }
+    ]
+  },
+  {
+    "id": "tt-phone-case-or-bare",
+    "prompt": "Phone: case on or no case at all?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Case on",
+        "phrase": "a phone case",
+        "starter": "That case has taken a few falls for you. Tell me about the worst one."
+      },
+      {
+        "label": "No case",
+        "phrase": "no case",
+        "rare": true,
+        "starter": "No case, no fear. How many times has it hit the floor?"
+      }
+    ]
+  },
+  {
+    "id": "tt-host-or-guest",
+    "prompt": "Host the get-together or turn up as a guest?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Host",
+        "phrase": "hosting",
+        "starter": "House rules at your place: shoes off, nobody leaves hungry, and..."
+      },
+      {
+        "label": "Guest",
+        "phrase": "being a guest",
+        "starter": "Arrive with something in hand, or is your company enough?"
+      }
+    ]
+  },
+  {
+    "id": "tt-say-hi-first-or-wait",
+    "prompt": "Say hi first or wait for them to?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Say hi first",
+        "phrase": "saying hi first",
+        "starter": "How do you start talking to someone without making it weird?"
+      },
+      {
+        "label": "Wait for them",
+        "phrase": "waiting for them",
+        "starter": "If everyone waits for the other person to say hi, how does anyone make friends?"
+      }
+    ]
+  },
+  {
+    "id": "tt-group-chats-muted-or-loud",
+    "prompt": "Group chats: muted or on loud?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Muted",
+        "phrase": "muted group chats",
+        "starter": "Which is the one group you've never dared to mute?"
+      },
+      {
+        "label": "On loud",
+        "phrase": "group chats on loud",
+        "starter": "Which group of yours is still going strong at 2 AM?"
+      }
+    ]
+  },
+  {
+    "id": "tt-advice-or-listen",
+    "prompt": "Give advice or just listen?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Give advice",
+        "phrase": "giving advice",
+        "starter": "What do people always come to you for advice about?"
+      },
+      {
+        "label": "Just listen",
+        "phrase": "just listening",
+        "starter": "Good listeners rarely get asked, so: how are you, really?"
+      }
+    ]
+  },
+  {
+    "id": "tt-bought-or-handmade-gift",
+    "prompt": "A bought gift or a handmade one?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Bought",
+        "phrase": "a bought gift",
+        "starter": "Wrapped properly, or handed over in the shop's own bag?"
+      },
+      {
+        "label": "Handmade",
+        "phrase": "a handmade gift",
+        "rare": true,
+        "starter": "Glue on your fingers and glitter for a week. What are you making?"
+      }
+    ]
+  },
+  {
+    "id": "tt-take-photos-or-be-in-them",
+    "prompt": "Take the photos or be in them?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Take them",
+        "phrase": "taking the photos",
+        "starter": "One, two, three, somebody blinked. How many do you take to be safe?"
+      },
+      {
+        "label": "Be in them",
+        "phrase": "being in the photos",
+        "starter": "Back row, middle, or lying across the front like a cricket team?"
+      }
+    ]
+  },
+  {
+    "id": "tt-midnight-or-morning-wish",
+    "prompt": "Birthday wishes at midnight or in the morning?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "At midnight",
+        "phrase": "midnight wishes",
+        "starter": "A full paragraph at 12:00, or two words and a promise of cake?"
+      },
+      {
+        "label": "In the morning",
+        "phrase": "morning wishes",
+        "starter": "At last, someone who lets birthday people sleep. Latest wish you've ever sent?"
+      }
+    ]
+  },
+  {
+    "id": "tt-funny-one-or-calm-one",
+    "prompt": "The funny one in the group or the calm one?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "The funny one",
+        "phrase": "being the funny one",
+        "starter": "No pressure, but tell me the funniest thing that happened to you this week."
+      },
+      {
+        "label": "The calm one",
+        "phrase": "being the calm one",
+        "starter": "Everyone's panicking and you're eating a biscuit. How do you do it?"
+      }
+    ]
+  },
+  {
+    "id": "tt-wave-or-pretend",
+    "prompt": "Someone you half know: wave or pretend you didn't see?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Wave",
+        "phrase": "waving",
+        "starter": "You wave, they look straight past you. How do you recover?"
+      },
+      {
+        "label": "Pretend",
+        "phrase": "pretending not to see",
+        "starter": "Suddenly the notice board is fascinating. Any better disguises?"
+      }
+    ]
+  },
+  {
+    "id": "tt-small-talk-or-real-talk",
+    "prompt": "Small talk or straight to a real conversation?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Small talk",
+        "phrase": "small talk",
+        "starter": "Weather, food, classes... what's a good fourth topic?"
+      },
+      {
+        "label": "Real talk",
+        "phrase": "straight to real talk",
+        "starter": "Skipping the weather, then. What's been on your mind this week?"
+      }
+    ]
+  },
+  {
+    "id": "tt-share-plates-or-own",
+    "prompt": "Share every plate or order your own?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Share everything",
+        "phrase": "sharing every plate",
+        "starter": "One table, six plates, forks everywhere. What do you order for all of us?"
+      },
+      {
+        "label": "My own plate",
+        "phrase": "your own plate",
+        "starter": "'I'm not hungry,' they said, then ate half your fries. Who does this to you?"
+      }
+    ]
+  },
+  {
+    "id": "tt-last-to-leave-or-first",
+    "prompt": "At a get-together: last to leave or first out?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Last to leave",
+        "phrase": "staying till the end",
+        "starter": "The good conversations start once half the room has left. Remember one?"
+      },
+      {
+        "label": "First out",
+        "phrase": "leaving early",
+        "starter": "Goodbye to every single person, or quietly vanish?"
+      }
+    ]
+  },
+  {
+    "id": "tt-names-or-faces",
+    "prompt": "Better at names or faces?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Names",
+        "phrase": "remembering names",
+        "starter": "Repeat it three times in your head, or is there a better trick?"
+      },
+      {
+        "label": "Faces",
+        "phrase": "remembering faces",
+        "starter": "Who have you been greeting for months without knowing their name?"
+      }
+    ]
+  },
+  {
+    "id": "tt-school-or-college-friends",
+    "prompt": "School friends or college friends?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "School friends",
+        "phrase": "school friends",
+        "starter": "They knew you before all this. What would they tell me about you?"
+      },
+      {
+        "label": "College friends",
+        "phrase": "college friends",
+        "starter": "When did 'people from class' turn into actual friends?"
+      }
+    ]
+  },
+  {
+    "id": "tt-pick-film-or-let-others",
+    "prompt": "Pick the film or let someone else?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Pick it",
+        "phrase": "picking the film",
+        "starter": "If it's bad, you never get to choose again. What do you go with?"
+      },
+      {
+        "label": "Let them",
+        "phrase": "letting someone else pick",
+        "starter": "Has letting someone else choose ever gone badly wrong?"
+      }
+    ]
+  },
+  {
+    "id": "tt-first-impression-or-wait",
+    "prompt": "Trust first impressions or wait and see?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "First impressions",
+        "phrase": "first impressions",
+        "starter": "What do you notice first when you start talking to someone?"
+      },
+      {
+        "label": "Wait and see",
+        "phrase": "waiting to see",
+        "starter": "Some people take a whole semester to get funny. Who did?"
+      }
+    ]
+  },
+  {
+    "id": "tt-loud-cheer-or-quiet-proud",
+    "prompt": "Cheer for a friend loudly or be proud quietly?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Cheer loudly",
+        "phrase": "cheering loudly",
+        "starter": "Whistles, chants or an embarrassing banner: how do you support a friend?"
+      },
+      {
+        "label": "Quietly proud",
+        "phrase": "being quietly proud",
+        "starter": "Tell me about a friend you're proud of. They don't have to find out."
+      }
+    ]
+  },
+  {
+    "id": "tt-room-door-open-or-closed",
+    "prompt": "Room door: open to all or closed for focus?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Open to all",
+        "phrase": "an open door",
+        "starter": "People wander in, eat something, wander out. Who's the regular?"
+      },
+      {
+        "label": "Closed",
+        "phrase": "a closed door",
+        "starter": "Is there a secret knock? There should be a secret knock."
+      }
+    ]
+  },
+  {
+    "id": "tt-mix-or-separate-friends",
+    "prompt": "Mix your friend groups or keep them apart?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Mix them",
+        "phrase": "mixing friend groups",
+        "starter": "Put your two favourite groups in one room. What happens by 10 PM?"
+      },
+      {
+        "label": "Keep apart",
+        "phrase": "keeping them apart",
+        "starter": "Different friends get a different you. Which version am I talking to?"
+      }
+    ]
+  },
+  {
+    "id": "tt-walk-in-silence-or-talk",
+    "prompt": "A walk with a friend: easy silence or nonstop talk?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Easy silence",
+        "phrase": "easy silence",
+        "starter": "It takes a while to be quiet with someone and not mind. Who's that for you?"
+      },
+      {
+        "label": "Nonstop talk",
+        "phrase": "nonstop talk",
+        "starter": "Reach the gate, turn around, keep talking. What was the topic last time?"
+      }
+    ]
+  },
+  {
+    "id": "tt-unknown-number-pick-up",
+    "prompt": "Unknown number calling: pick up or let it ring?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Pick up",
+        "phrase": "picking up",
+        "starter": "Courier, wrong number or an old friend. Strangest one you've answered?"
+      },
+      {
+        "label": "Let it ring",
+        "phrase": "letting it ring",
+        "starter": "If it's important, they'll text. Has that rule ever backfired?"
+      }
+    ]
+  },
+  {
+    "id": "tt-wake-friend-or-let-sleep",
+    "prompt": "Friend asleep at plan time: wake them or let them sleep?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Wake them",
+        "phrase": "waking them up",
+        "starter": "A gentle shake, loud music, or stealing the blanket?"
+      },
+      {
+        "label": "Let them sleep",
+        "phrase": "letting them sleep",
+        "starter": "They'll be annoyed either way. Do you at least save them some food?"
+      }
+    ]
+  },
+  {
+    "id": "tt-read-minds-or-invisible",
+    "prompt": "Read minds or turn invisible?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Read minds",
+        "phrase": "reading minds",
+        "starter": "One professor's mind, while they're checking your paper. Would you look?"
+      },
+      {
+        "label": "Invisible",
+        "phrase": "turning invisible",
+        "starter": "One invisible hour on campus. Which meeting do you sit in on?"
+      }
+    ]
+  },
+  {
+    "id": "tt-fly-or-breathe-underwater",
+    "prompt": "Fly or breathe underwater?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Fly",
+        "phrase": "flying",
+        "starter": "Flying to class means no more excuses for being late. Still want it?"
+      },
+      {
+        "label": "Breathe underwater",
+        "phrase": "breathing underwater",
+        "starter": "They can have the sky, we've got the whole ocean. Where to first?"
+      }
+    ]
+  },
+  {
+    "id": "tt-animals-or-every-language",
+    "prompt": "Talk to animals or speak every language?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Talk to animals",
+        "phrase": "talking to animals",
+        "starter": "The campus dogs know everything. What's your first question to them?"
+      },
+      {
+        "label": "Every language",
+        "phrase": "every language",
+        "starter": "You're fluent in everything from tomorrow. Where do you go to show off?"
+      }
+    ]
+  },
+  {
+    "id": "tt-skip-exams-or-know-answers",
+    "prompt": "Skip every exam or know every answer?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Skip them",
+        "phrase": "skipping every exam",
+        "starter": "No papers ever again. How do you spend December?"
+      },
+      {
+        "label": "Know every answer",
+        "phrase": "knowing every answer",
+        "starter": "Full marks every time gets suspicious. Do you get a few wrong on purpose?"
+      }
+    ]
+  },
+  {
+    "id": "tt-live-in-film-or-game",
+    "prompt": "Live inside a film or a video game?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "A film",
+        "phrase": "living in a film",
+        "starter": "Hero, villain, or the fruit seller in the chase scene? Pick your role."
+      },
+      {
+        "label": "A video game",
+        "phrase": "living in a game",
+        "starter": "Three lives, no pause button. Which game do you dare to enter?"
+      }
+    ]
+  },
+  {
+    "id": "tt-tiny-elephant-or-giant-dog",
+    "prompt": "A dog-sized elephant or an elephant-sized dog?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Tiny elephant",
+        "phrase": "a tiny elephant",
+        "starter": "It's small, it's grey, it lives under your desk. What's it called?"
+      },
+      {
+        "label": "Giant dog",
+        "phrase": "a giant dog",
+        "starter": "You ride it to class, obviously. Where do you park?"
+      }
+    ]
+  },
+  {
+    "id": "tt-lyrics-or-dialogues",
+    "prompt": "Know every song's lyrics or every film's dialogues?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Every lyric",
+        "phrase": "every song's lyrics",
+        "starter": "Unbeatable at antakshari, for ever. Will anyone still play with you?"
+      },
+      {
+        "label": "Every dialogue",
+        "phrase": "every film's dialogues",
+        "starter": "You can end any argument with the perfect film line. Use one now."
+      }
+    ]
+  },
+  {
+    "id": "tt-maggi-or-chai-for-life",
+    "prompt": "Free Maggi for life or free chai for life?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Maggi for life",
+        "phrase": "Maggi for life",
+        "starter": "Year ten of free Maggi. What are you putting in it by now?"
+      },
+      {
+        "label": "Chai for life",
+        "phrase": "chai for life",
+        "starter": "Sixty years of free chai. Who's always sitting across from you?"
+      }
+    ]
+  },
+  {
+    "id": "tt-instant-ride-or-nap-pods",
+    "prompt": "An instant ride to class or nap pods everywhere?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Instant ride",
+        "phrase": "an instant ride to class",
+        "starter": "Leave at 8:59, arrive at 8:59. What do you do with the extra half hour?"
+      },
+      {
+        "label": "Nap pods",
+        "phrase": "nap pods everywhere",
+        "starter": "One nap pod, sixty tired students. Draw up the rules."
+      }
+    ]
+  },
+  {
+    "id": "tt-robot-or-one-wish",
+    "prompt": "A robot that does chores or one genie wish?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Chore robot",
+        "phrase": "a chore robot",
+        "starter": "It starts tomorrow at 7. Write its to-do list."
+      },
+      {
+        "label": "One wish",
+        "phrase": "one genie wish",
+        "starter": "Genies love a loophole. Word your wish very carefully."
+      }
+    ]
+  },
+  {
+    "id": "tt-professor-or-canteen-owner",
+    "prompt": "Swap for a day: a professor or the canteen owner?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Professor",
+        "phrase": "being the professor",
+        "starter": "Your lecture, your rules. What do you teach us?"
+      },
+      {
+        "label": "Canteen owner",
+        "phrase": "being the canteen owner",
+        "starter": "New owner, new menu. What's gone by lunchtime?"
+      }
+    ]
+  },
+  {
+    "id": "tt-forever-winter-or-monsoon",
+    "prompt": "Gwalior forever in winter or forever in monsoon?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Forever winter",
+        "phrase": "forever winter",
+        "starter": "Foggy mornings and afternoon sun, all year round. What do you do in June?"
+      },
+      {
+        "label": "Forever monsoon",
+        "phrase": "forever monsoon",
+        "starter": "Your clothes will never be dry again. Still worth it for the smell of wet earth?"
+      }
+    ]
+  },
+  {
+    "id": "tt-superhero-or-sidekick",
+    "prompt": "The superhero or the sidekick?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Superhero",
+        "phrase": "the superhero",
+        "starter": "Hero name, plus one very average power. Go."
+      },
+      {
+        "label": "Sidekick",
+        "phrase": "the sidekick",
+        "rare": true,
+        "starter": "All the adventure, none of the pressure. Whose sidekick are you?"
+      }
+    ]
+  },
+  {
+    "id": "tt-extra-hour-or-extra-day",
+    "prompt": "An extra hour every day or an extra day every week?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Extra hour",
+        "phrase": "an extra hour a day",
+        "starter": "Where does the extra hour go: morning, evening, or straight to sleep?"
+      },
+      {
+        "label": "Extra day",
+        "phrase": "an extra day a week",
+        "starter": "The new day needs a name. It can't end in 'day'."
+      }
+    ]
+  },
+  {
+    "id": "tt-campus-dog-or-cat",
+    "prompt": "A day as a campus dog or a campus cat?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Campus dog",
+        "phrase": "a campus dog",
+        "starter": "Everyone knows you and lunch is free. Where's your sleeping spot?"
+      },
+      {
+        "label": "Campus cat",
+        "phrase": "a campus cat",
+        "starter": "You answer to nobody. Whose lecture do you wander into?"
+      }
+    ]
+  },
+  {
+    "id": "tt-forget-film-or-keep",
+    "prompt": "Forget a favourite film to watch it fresh, or keep it?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Watch it fresh",
+        "phrase": "watching it fresh",
+        "starter": "Memory wiped, popcorn ready. What are we watching?"
+      },
+      {
+        "label": "Keep the memory",
+        "phrase": "keeping the memory",
+        "starter": "Some films are really about who you watched them with. Which one's yours?"
+      }
+    ]
+  },
+  {
+    "id": "tt-bottomless-pocket-or-clone",
+    "prompt": "A pocket that holds anything or a clone for a day?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Bottomless pocket",
+        "phrase": "a bottomless pocket",
+        "starter": "An umbrella, a kettle, a folding chair. What else goes in?"
+      },
+      {
+        "label": "A clone",
+        "phrase": "a clone for a day",
+        "starter": "Your clone did all the work and took the credit. Now what?"
+      }
+    ]
+  },
+  {
+    "id": "tt-undo-texts-or-skip-queues",
+    "prompt": "An undo button for texts or a skip button for queues?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Undo for texts",
+        "phrase": "undo for texts",
+        "starter": "How far back would you scroll with that button?"
+      },
+      {
+        "label": "Skip queues",
+        "phrase": "skipping queues",
+        "starter": "Straight to the counter while fifty people stare. Any guilt?"
+      }
+    ]
+  },
+  {
+    "id": "tt-soundtrack-or-narrator",
+    "prompt": "Your own background music or your own narrator?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Background music",
+        "phrase": "background music",
+        "starter": "You've just walked into class ten minutes late. What starts playing?"
+      },
+      {
+        "label": "A narrator",
+        "phrase": "a narrator",
+        "starter": "'Little did they know, the assignment was due today.' Continue the story."
+      }
+    ]
+  },
+  {
+    "id": "tt-secret-room-or-tunnel",
+    "prompt": "A secret room in the hostel or a tunnel to the canteen?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Secret room",
+        "phrase": "a secret room",
+        "starter": "What's the password? I'm standing outside."
+      },
+      {
+        "label": "Canteen tunnel",
+        "phrase": "a tunnel to the canteen",
+        "starter": "That tunnel stays secret for two days at most. Who do you tell first?"
+      }
+    ]
+  },
+  {
+    "id": "tt-character-or-author",
+    "prompt": "Tea with a favourite character or a favourite author?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "A character",
+        "phrase": "a favourite character",
+        "starter": "They've sat down, the tea's here. Who is it, and who talks first?"
+      },
+      {
+        "label": "An author",
+        "phrase": "a favourite author",
+        "starter": "You're allowed one complaint about an ending, to their face. Which book?"
+      }
+    ]
+  },
+  {
+    "id": "tt-swap-rooms-or-timetables",
+    "prompt": "Swap with a friend for a week: rooms or timetables?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Rooms",
+        "phrase": "swapping rooms",
+        "starter": "A week in someone else's room. What would annoy you by day two?"
+      },
+      {
+        "label": "Timetables",
+        "phrase": "swapping timetables",
+        "starter": "Somebody out there has no class before eleven. Would you ever swap back?"
+      }
+    ]
+  },
+  {
+    "id": "tt-maggi-soupy-or-dry",
+    "prompt": "Maggi: soupy or dry?",
+    "theme": "food",
+    "tiebreak": true,
+    "options": [
+      {
+        "label": "Soupy",
+        "phrase": "soupy Maggi",
+        "starter": "If you can't drink the last bit, it isn't Maggi. Who's with me?"
+      },
+      {
+        "label": "Dry",
+        "phrase": "dry Maggi",
+        "starter": "Dry, slightly stuck to the pan, perfect. What do you throw in?"
+      }
+    ]
+  },
+  {
+    "id": "tt-pineapple-on-pizza",
+    "prompt": "Pineapple on pizza: yes or no?",
+    "theme": "food",
+    "tiebreak": true,
+    "options": [
+      {
+        "label": "Yes, pineapple",
+        "phrase": "pineapple on pizza",
+        "starter": "Finally, a person of taste. What other food crime do you defend?"
+      },
+      {
+        "label": "No pineapple",
+        "phrase": "no pineapple",
+        "starter": "Fruit has its place and it isn't on a pizza. What else should be banned?"
+      }
+    ]
+  },
+  {
+    "id": "tt-gulab-jamun-or-rasgulla",
+    "prompt": "Gulab jamun or rasgulla?",
+    "theme": "food",
+    "tiebreak": true,
+    "options": [
+      {
+        "label": "Gulab jamun",
+        "phrase": "gulab jamun",
+        "starter": "Warm gulab jamun with cold ice cream: the best idea anyone's ever had?"
+      },
+      {
+        "label": "Rasgulla",
+        "phrase": "rasgulla",
+        "starter": "Squeeze out the syrup first, or eat it dripping?"
+      }
+    ]
+  },
+  {
+    "id": "tt-gel-or-ball-pen",
+    "prompt": "Gel pen or ball pen in the exam hall?",
+    "theme": "campus",
+    "tiebreak": true,
+    "options": [
+      {
+        "label": "Gel pen",
+        "phrase": "the gel pen",
+        "starter": "Gel pens write like a dream and smudge like a nightmare. Got a trick?"
+      },
+      {
+        "label": "Ball pen",
+        "phrase": "the ball pen",
+        "starter": "Never leaked, never failed. Which ball pen would you advertise for free?"
+      }
+    ]
+  },
+  {
+    "id": "tt-viva-first-or-last",
+    "prompt": "First into the viva or last?",
+    "theme": "campus",
+    "tiebreak": true,
+    "options": [
+      {
+        "label": "First",
+        "phrase": "going first",
+        "starter": "The first one out has to report back. What do you tell the queue?"
+      },
+      {
+        "label": "Last",
+        "phrase": "going last",
+        "starter": "By your turn the examiner's tired too. Does that help or hurt?"
+      }
+    ]
+  },
+  {
+    "id": "tt-lecture-or-youtube",
+    "prompt": "The lecture or a YouTube explainer?",
+    "theme": "campus",
+    "tiebreak": true,
+    "options": [
+      {
+        "label": "The lecture",
+        "phrase": "the lecture",
+        "starter": "Name the professor no video can replace."
+      },
+      {
+        "label": "YouTube",
+        "phrase": "a YouTube explainer",
+        "starter": "Double speed, the night before. Who's the teacher saving your semester?"
+      }
+    ]
+  },
+  {
+    "id": "tt-sunday-noon-or-early",
+    "prompt": "Sunday: sleep till noon or up early?",
+    "theme": "weekend",
+    "tiebreak": true,
+    "options": [
+      {
+        "label": "Sleep till noon",
+        "phrase": "sleeping till noon",
+        "starter": "Is a meal at 1 PM breakfast or lunch? We need a ruling."
+      },
+      {
+        "label": "Up early",
+        "phrase": "getting up early",
+        "starter": "Everyone else is asleep. What do you do with all that quiet?"
+      }
+    ]
+  },
+  {
+    "id": "tt-ludo-or-uno",
+    "prompt": "Ludo or UNO?",
+    "theme": "weekend",
+    "tiebreak": true,
+    "options": [
+      {
+        "label": "Ludo",
+        "phrase": "Ludo",
+        "starter": "Your token gets cut one step from home. How long do you sulk?"
+      },
+      {
+        "label": "UNO",
+        "phrase": "UNO",
+        "starter": "Stacking a +4 on a +4: legal or not? State your house rules."
+      }
+    ]
+  },
+  {
+    "id": "tt-subtitles-on-or-off",
+    "prompt": "Subtitles on or off?",
+    "theme": "screen",
+    "tiebreak": true,
+    "options": [
+      {
+        "label": "On",
+        "phrase": "subtitles on",
+        "starter": "Once you start using subtitles, you can't hear without them. Who got you hooked?"
+      },
+      {
+        "label": "Off",
+        "phrase": "subtitles off",
+        "starter": "Subtitles give the punchline away two seconds early. There, I said it."
+      }
+    ]
+  },
+  {
+    "id": "tt-binge-or-one-a-day",
+    "prompt": "Binge it in a night or one episode a day?",
+    "theme": "screen",
+    "tiebreak": true,
+    "options": [
+      {
+        "label": "Binge it",
+        "phrase": "binge-watching",
+        "starter": "'Are you still watching?' Rude. Which show made it ask?"
+      },
+      {
+        "label": "One a day",
+        "phrase": "one episode a day",
+        "starter": "Which cliffhanger nearly broke your one-a-day rule?"
+      }
+    ]
+  },
+  {
+    "id": "tt-rewatch-or-something-new",
+    "prompt": "Rewatch a favourite or start something new?",
+    "theme": "screen",
+    "tiebreak": true,
+    "options": [
+      {
+        "label": "Rewatch",
+        "phrase": "rewatching a favourite",
+        "starter": "There's a show you could recite by now. Give me one line from it."
+      },
+      {
+        "label": "Something new",
+        "phrase": "something new",
+        "starter": "Two people, one new show, starting this week. Your suggestion?"
+      }
+    ]
+  },
+  {
+    "id": "tt-lyrics-or-beat",
+    "prompt": "The lyrics or the beat?",
+    "theme": "music",
+    "tiebreak": true,
+    "options": [
+      {
+        "label": "Lyrics",
+        "phrase": "the lyrics",
+        "starter": "Type one line that still gets you. I'll guess where it's from."
+      },
+      {
+        "label": "The beat",
+        "phrase": "the beat",
+        "starter": "Half the words are wrong but the beat's perfect. What's playing?"
+      }
+    ]
+  },
+  {
+    "id": "tt-old-songs-or-new",
+    "prompt": "Old songs or new songs?",
+    "theme": "music",
+    "tiebreak": true,
+    "options": [
+      {
+        "label": "Old songs",
+        "phrase": "old songs",
+        "starter": "'They don't make them like this any more.' Evidence, please."
+      },
+      {
+        "label": "New songs",
+        "phrase": "new songs",
+        "starter": "Something came out this month and you can't stop playing it. What?"
+      }
+    ]
+  },
+  {
+    "id": "tt-unplugged-or-original",
+    "prompt": "The unplugged version or the original?",
+    "theme": "music",
+    "tiebreak": true,
+    "options": [
+      {
+        "label": "Unplugged",
+        "phrase": "the unplugged version",
+        "starter": "One voice, one guitar, lights low. Which hit deserves that?"
+      },
+      {
+        "label": "Original",
+        "phrase": "the original",
+        "starter": "Remakes should need written permission. Which one went too far?"
+      }
+    ]
+  },
+  {
+    "id": "tt-upper-or-lower-berth",
+    "prompt": "Upper berth or lower berth?",
+    "theme": "travel",
+    "tiebreak": true,
+    "options": [
+      {
+        "label": "Upper berth",
+        "phrase": "the upper berth",
+        "starter": "Nobody asks you to move when you're up there. How graceful is the climb?"
+      },
+      {
+        "label": "Lower berth",
+        "phrase": "the lower berth",
+        "starter": "Four strangers on your berth and it's 10 PM. How do you ask for your bed?"
+      }
+    ]
+  },
+  {
+    "id": "tt-window-or-aisle-seat",
+    "prompt": "Window seat or aisle seat?",
+    "theme": "travel",
+    "tiebreak": true,
+    "options": [
+      {
+        "label": "Window",
+        "phrase": "the window seat",
+        "starter": "A small child asks for your window seat. What do you do?"
+      },
+      {
+        "label": "Aisle",
+        "phrase": "the aisle seat",
+        "starter": "Get up whenever you like, lose an elbow to every trolley. Still worth it?"
+      }
+    ]
+  },
+  {
+    "id": "tt-one-alarm-or-five-snoozes",
+    "prompt": "One alarm or five snoozes?",
+    "theme": "habits",
+    "tiebreak": true,
+    "options": [
+      {
+        "label": "One alarm",
+        "phrase": "one alarm",
+        "starter": "Up on the first ring. Does your room thank you or throw pillows?"
+      },
+      {
+        "label": "Five snoozes",
+        "phrase": "five snoozes",
+        "starter": "6:00, 6:05, 6:07, 6:09. Which one actually works?"
+      }
+    ]
+  },
+  {
+    "id": "tt-clear-or-pile-notifications",
+    "prompt": "Clear every notification or let them pile up?",
+    "theme": "habits",
+    "tiebreak": true,
+    "options": [
+      {
+        "label": "Clear them all",
+        "phrase": "clearing every notification",
+        "starter": "That little red dot has to go. Which app's is the worst?"
+      },
+      {
+        "label": "Let them pile",
+        "phrase": "letting them pile up",
+        "starter": "Read me the biggest unread number on your phone. I'll try to stay calm."
+      }
+    ]
+  },
+  {
+    "id": "tt-tidy-or-organised-chaos",
+    "prompt": "A tidy room or organised chaos?",
+    "theme": "habits",
+    "tiebreak": true,
+    "options": [
+      {
+        "label": "Tidy",
+        "phrase": "a tidy room",
+        "starter": "A friend drops onto your freshly made bed. How are you feeling?"
+      },
+      {
+        "label": "Organised chaos",
+        "phrase": "organised chaos",
+        "starter": "Somebody tidied your room and now nothing can be found. What's lost first?"
+      }
+    ]
+  },
+  {
+    "id": "tt-reply-now-or-later",
+    "prompt": "Reply at once or let it sit a while?",
+    "theme": "social",
+    "tiebreak": true,
+    "options": [
+      {
+        "label": "At once",
+        "phrase": "replying at once",
+        "starter": "Do people ever get scared by how fast you reply?"
+      },
+      {
+        "label": "Let it sit",
+        "phrase": "letting it sit",
+        "starter": "You've already replied in your head. When does the real one go out?"
+      }
+    ]
+  },
+  {
+    "id": "tt-big-group-or-two-friends",
+    "prompt": "A big group or two close friends?",
+    "theme": "social",
+    "tiebreak": true,
+    "options": [
+      {
+        "label": "Big group",
+        "phrase": "a big group",
+        "starter": "Ten people, one table, four conversations. Which one are you in?"
+      },
+      {
+        "label": "Two close friends",
+        "phrase": "two close friends",
+        "starter": "Good news, right this second. Who hears it first?"
+      }
+    ]
+  },
+  {
+    "id": "tt-surprise-or-known-plan",
+    "prompt": "Birthday: a surprise or a plan you know about?",
+    "theme": "social",
+    "tiebreak": true,
+    "options": [
+      {
+        "label": "Surprise",
+        "phrase": "a surprise",
+        "starter": "Everyone's been acting strange all week. How long before you work it out?"
+      },
+      {
+        "label": "Known plan",
+        "phrase": "a plan you know about",
+        "starter": "You're the manager of your own birthday. What's non-negotiable?"
+      }
+    ]
+  },
+  {
+    "id": "tt-teleport-or-stop-time",
+    "prompt": "Teleport or stop time?",
+    "theme": "whatif",
+    "tiebreak": true,
+    "options": [
+      {
+        "label": "Teleport",
+        "phrase": "teleporting",
+        "starter": "Lunch in one city, dinner in another. Plan today for us."
+      },
+      {
+        "label": "Stop time",
+        "phrase": "stopping time",
+        "starter": "Everyone's frozen except you. Finish the assignment, or rearrange the classroom?"
+      }
+    ]
+  },
+  {
+    "id": "tt-day-in-past-or-future",
+    "prompt": "A day in the past or a day in the future?",
+    "theme": "whatif",
+    "tiebreak": true,
+    "options": [
+      {
+        "label": "The past",
+        "phrase": "a day in the past",
+        "starter": "Set the date. 'Last week' doesn't count."
+      },
+      {
+        "label": "The future",
+        "phrase": "a day in the future",
+        "starter": "One photo is all you can bring back. What's in it?"
+      }
+    ]
+  }
+]

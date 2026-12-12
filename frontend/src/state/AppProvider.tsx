@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { DEFAULT_PREFERENCES } from "@/config/discovery";
+import { loadDecks } from "@/data/decks";
 import { whenIdle } from "@/lib/idle";
 import { presenceFromEvent, UNKNOWN_PRESENCE } from "@/lib/duo";
 import { userProfileFrom } from "@/lib/onboarding";
@@ -1098,14 +1099,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [commit],
   );
 
-  /** A run as the server showed it, merged into its Duo (the higher version wins). */
+  /**
+   * A run as the server showed it, merged into its Duo (the higher version wins).
+   * A finish is worded as it's merged, from its game's question deck, so one that
+   * arrives before the deck waits for it (a deck that can't be fetched merges the
+   * run unworded: opening the Duo, or a reconnect, words it).
+   */
   const applyRun = useCallback(
     (duoId: DuoId, run: DuoActivityRun, events: DuoEvent[] = []) => {
-      const before = findDuo(socialRef.current, duoId);
-      commit(withActivityRun(socialRef.current, duoId, run, partnerNameOf(duoId)), events);
-      // A game seen finishing, by a response or a live event (whichever comes first;
-      // the other finds it finished already): its played count and last result change.
-      if (finishedSince(before, findDuo(socialRef.current, duoId))) refreshGames(duoId);
+      const merge = () => {
+        const before = findDuo(socialRef.current, duoId);
+        commit(withActivityRun(socialRef.current, duoId, run, partnerNameOf(duoId)), events);
+        // A game seen finishing, by a response or a live event (whichever comes first;
+        // the other finds it finished already): its played count and last result change.
+        if (finishedSince(before, findDuo(socialRef.current, duoId))) refreshGames(duoId);
+      };
+      const decks = run.status === "completed" ? loadDecks([run.kind]) : null;
+      if (decks) void decks.then(merge, merge);
+      else merge();
     },
     [commit, partnerNameOf, refreshGames],
   );
@@ -1139,6 +1150,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const loadActivities = useCallback(
     async (duoId: DuoId) => {
       const runs = await activityService.list(duoId, { limit: 100 });
+      // What a finished run says (its moment, its opener) comes from its game's
+      // question deck, so the decks these runs use arrive before they're merged.
+      // A deck that can't be fetched leaves those runs unworded until next time.
+      await loadDecks(runs.filter((run) => run.status === "completed").map((run) => run.kind))?.catch(
+        () => undefined,
+      );
       const reload = loadedActivities.current.has(duoId);
       loadedActivities.current.add(duoId);
       const partnerName = partnerNameOf(duoId);

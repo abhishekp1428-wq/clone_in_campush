@@ -1,4 +1,4 @@
-import type { ThisOrThatOption } from "@/data/duoActivities";
+import type { ThisOrThatOption } from "@/data/decks";
 import type { Choice, ConversationStarter, Participant } from "@/types";
 
 /** A card once both picks are revealed. */

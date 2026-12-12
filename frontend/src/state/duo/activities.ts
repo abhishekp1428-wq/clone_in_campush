@@ -3,6 +3,7 @@
 // queue, the chosen film); this keeps the runs the viewer has been shown (the
 // higher version wins) and, as a run finishes, the words of its moment and the
 // conversation starter it suggests.
+import { wordsReady } from "@/data/decks";
 import {
   campusMemoryMoment,
   campusMemoryPrompt,
@@ -42,8 +43,13 @@ import type {
 } from "@/types";
 import { roomOf } from "./model";
 
-/** The words of a finished run's moment, as the viewer reads them. */
+/**
+ * The words of a finished run's moment, as the viewer reads them. Null when they
+ * can't be said yet: a game with a question deck is worded only once its deck is
+ * in, never from a missing card, so the moment waits for the next time the run is seen.
+ */
 export function momentText(duo: Duo, run: DuoActivityRun, partnerName: string): MomentText | null {
+  if (!wordsReady(run.kind)) return null;
   switch (run.kind) {
     case "this_or_that":
     case "would_you_rather":
@@ -114,9 +120,9 @@ export function momentText(duo: Duo, run: DuoActivityRun, partnerName: string): 
   }
 }
 
-/** The opener a finished run suggests (never sent on its own); an ended run, which you didn't play out, suggests none. */
+/** The opener a finished run suggests (never sent on its own); an ended run, which you didn't play out, suggests none, and nor does one whose deck isn't in. */
 export function starterFor(run: DuoActivityRun, partnerName: string): ConversationStarter | null {
-  if (run.ended) return null;
+  if (run.ended || !wordsReady(run.kind)) return null;
   switch (run.kind) {
     case "this_or_that":
     case "would_you_rather":

@@ -23,6 +23,7 @@ const PARTNER = "Kavya";
 const fresh = (): Duo => newDuo("duo-1", "profile-1", T0);
 
 const base = {
+  status: "completed" as const,
   startedBy: "me" as const,
   startedAt: T0,
   updatedAt: T0 + 1000,
@@ -144,7 +145,7 @@ describe("a finished This or That hand", () => {
       {
         "moment": [
           {
-            "detail": "Late-night chai",
+            "detail": "Late-night\u00a0chai",
             "title": "You'll die on the hill of going with the flow.",
           },
         ],
@@ -162,7 +163,7 @@ describe("a finished This or That hand", () => {
       {
         "moment": [
           {
-            "detail": "Late-night chai · Sunrise",
+            "detail": "Late-night\u00a0chai · Sunrise",
             "title": "You both picked sunrise over sunset. Not everyone does.",
           },
         ],
@@ -180,7 +181,7 @@ describe("a finished This or That hand", () => {
       {
         "moment": [
           {
-            "detail": "Morning coffee · The library",
+            "detail": "Morning\u00a0coffee · The\u00a0library",
             "title": "You both picked morning coffee.",
           },
         ],
@@ -198,7 +199,7 @@ describe("a finished This or That hand", () => {
       {
         "moment": [
           {
-            "detail": "Morning coffee",
+            "detail": "Morning\u00a0coffee",
             "title": "You both picked morning coffee.",
           },
         ],
@@ -226,7 +227,7 @@ describe("a finished This or That hand", () => {
 
   it("reads each card's sides in the stub and the headline's rows", () => {
     const run = hand([pick("tt-night-walk", 1, 1), pick("tt-plans", 0, 1)]);
-    expect(handSides(run)).toMatchInlineSnapshot(`"A campus walk"`);
+    expect(handSides(run)).toMatchInlineSnapshot(`"A\u00a0campus\u00a0walk"`);
     expect(
       handRows(run).map((row) => ({ options: row.options.map((option) => option.label), mine: row.mine })),
     ).toMatchInlineSnapshot(`
@@ -528,7 +529,7 @@ describe("a Kept moment the server lists for a run already here", () => {
     expect(next.moments.map(({ title, detail, type, runId }) => ({ title, detail, type, runId }))).toMatchInlineSnapshot(`
       [
         {
-          "detail": "Morning coffee",
+          "detail": "Morning\u00a0coffee",
           "runId": "run-hand",
           "title": "You both picked morning coffee.",
           "type": "this_or_that",
