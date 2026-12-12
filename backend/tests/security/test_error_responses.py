@@ -30,6 +30,22 @@ class _OrigError(Exception):
     sqlstate = "23505"
 
 
+class _CanceledError(Exception):
+    """PostgreSQL cancelled a statement that ran past statement_timeout."""
+
+    sqlstate = "57014"
+
+
+class _LockNotAvailableError(Exception):
+    """PostgreSQL stopped waiting for a lock (lock_timeout)."""
+
+    sqlstate = "55P03"
+
+
+class _ConnectionClosedError(Exception):
+    """The connection went (a transaction left idle past its limit is closed)."""
+
+
 class _Text(BaseModel):
     type: Literal["text"]
     text: str = Field(max_length=5)
@@ -90,6 +106,22 @@ def _app(level: str = "DEBUG", **overrides: object) -> FastAPI:
             ),
         )
 
+    @router.get("/gave-up/{why}")
+    async def gave_up(why: str) -> None:
+        if why == "connection":
+            raise DBAPIError(
+                "SELECT 1",
+                {},
+                _ConnectionClosedError("connection is closed"),
+                connection_invalidated=True,
+            )
+        orig = (
+            _CanceledError(f"canceling statement for {EMAIL}")
+            if why == "statement"
+            else _LockNotAvailableError()
+        )
+        raise DBAPIError("SELECT 1", {"email": EMAIL}, orig)
+
     @router.post("/answers")
     async def answers(body: _Answer) -> dict[str, str]:
         return {"ok": "yes"}
@@ -149,6 +181,23 @@ async def test_a_database_fault_is_logged_by_sqlstate_not_by_its_text(
     assert EMAIL not in response.text
     assert line["sqlstate"] == "23505"
     assert line["error_type"] == "DBAPIError"
+
+
+@pytest.mark.parametrize(
+    ("why", "sqlstate"), [("statement", "57014"), ("lock", "55P03"), ("connection", None)]
+)
+async def test_the_database_giving_up_is_a_503_to_retry(
+    capsys: pytest.CaptureFixture[str], why: str, sqlstate: str | None
+) -> None:
+    async with running_app(app=_app()) as (_, client):
+        logs = capture(capsys)
+        response = await client.get(f"/v1/_security/gave-up/{why}")
+    assert response.status_code == 503
+    assert response.json()["code"] == "server_busy"
+    assert response.headers["retry-after"] == "2"
+    assert logs.event("database_gave_up")["sqlstate"] == sqlstate
+    assert EMAIL not in logs.text
+    assert EMAIL not in response.text
 
 
 async def test_a_422_names_the_field_and_never_echoes_the_value(

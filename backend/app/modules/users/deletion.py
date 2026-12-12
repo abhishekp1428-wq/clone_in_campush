@@ -53,6 +53,7 @@ from app.core.audit import record_audit
 from app.core.errors import AppError, service_unavailable
 from app.core.logging import get_logger
 from app.core.security import keyed_hash
+from app.db.database import allow_long_statements
 from app.db.enums import MediaStatus, UserStatus
 from app.db.models import DeletedAccount, Match, MediaAsset, User, UserSession
 from app.infra.outbox import emit
@@ -173,6 +174,7 @@ async def erase_held(
 
 async def erase_duo(db: AsyncSession, duo_id: uuid.UUID) -> None:
     """One Duo and everything in it (it all cascades from the match), committed."""
+    await allow_long_statements(db)
     await db.execute(delete(Match).where(Match.id == duo_id))
     await db.commit()
 
@@ -218,6 +220,7 @@ async def erase_account(
 
         # The account last, while nothing else waits on it: until now it stayed
         # whole, so each Duo not yet erased still showed a deleted account.
+        await allow_long_statements(db)
         user = await db.get(User, user_id, with_for_update=True, populate_existing=True)
         if user is None:
             return  # erased meanwhile (both API processes run this job)
