@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final
@@ -33,9 +34,21 @@ class GuessMeQuestion:
 
 
 @dataclass(frozen=True, slots=True)
+class ChoiceCard:
+    """A This or That or Would You Rather card, as a deal needs it: a tiebreak card
+    (This or That only) splits people about in half and is dealt last."""
+
+    id: str
+    theme: str
+    tiebreak: bool
+
+
+@dataclass(frozen=True, slots=True)
 class Content:
     choice_rounds: dict[ActivityKind, int]
     choice_questions: dict[ActivityKind, tuple[str, ...]]
+    # The same cards in file order, with what a deal reads.
+    choice_cards: dict[ActivityKind, tuple[ChoiceCard, ...]]
     guess_me_rounds: int
     guess_me_options: int
     guess_me_questions: tuple[GuessMeQuestion, ...]
@@ -126,6 +139,169 @@ def _ids(items: list[dict[str, Any]]) -> tuple[str, ...]:
     return tuple(str(item["id"]) for item in items)
 
 
+def _choice_cards(items: list[dict[str, Any]]) -> tuple[ChoiceCard, ...]:
+    return tuple(
+        ChoiceCard(id=str(q["id"]), theme=str(q["theme"]), tiebreak=q.get("tiebreak") is True)
+        for q in items
+    )
+
+
+# How the four question decks are written, so a card fits its place on a phone. An
+# id is also an answer's round key, a 40-character column, and later waves add
+# suffixes to it; a starter is the opener a reveal offers.
+_ID_MAX: Final = 32
+_STARTER_MAX: Final = 90
+_KEBAB: Final = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
+_OPTION_FIELDS: Final = frozenset({"label", "phrase", "rare", "starter"})
+# Written before the label limit; a card's words never change.
+_LONG_LABELS: Final = frozenset({("tt-class", "Early morning class")})
+
+
+@dataclass(frozen=True, slots=True)
+class _Deck:
+    game: str
+    key: str
+    prefix: str
+    # The card's words ("prompt" or "text") and their limit in characters.
+    line: str
+    line_max: int
+    # The field every card carries (theme, tone or act) and its values.
+    tag: str
+    tags: tuple[str | int, ...]
+    # Optional card flags: written as true, or left out.
+    flags: frozenset[str] = frozenset()
+    # Two options, each with a label of at most this many characters; None for a
+    # card with a single starter.
+    label_max: int | None = None
+
+
+_DECKS: Final = (
+    _Deck(
+        "thisOrThat",
+        "questions",
+        "tt-",
+        "prompt",
+        60,
+        "theme",
+        ("food", "campus", "weekend", "screen", "music", "travel", "habits", "social", "whatif"),
+        flags=frozenset({"tiebreak"}),
+        label_max=18,
+    ),
+    _Deck(
+        "wouldYouRather",
+        "questions",
+        "wyr-",
+        "prompt",
+        110,
+        "theme",
+        ("campus", "food", "social", "travel", "screen", "habits", "future", "whatif"),
+        label_max=28,
+    ),
+    _Deck(
+        "whoMoreLikely", "questions", "wml-", "prompt", 70, "tone", ("teasing", "chaotic", "sweet")
+    ),
+    _Deck(
+        "neverHaveIEver",
+        "statements",
+        "nhie-",
+        "text",
+        80,
+        "act",
+        (1, 2),
+        flags=frozenset({"plannable"}),
+    ),
+)
+
+
+def _is_text(value: object, limit: int | None = None) -> bool:
+    """Words on a card: a non-empty string without surrounding spaces, within `limit`."""
+    return (
+        isinstance(value, str)
+        and value == value.strip() != ""
+        and (limit is None or len(value) <= limit)
+    )
+
+
+def _option_problem(card_id: str, option: object, label_max: int) -> str | None:
+    if not isinstance(option, dict):
+        return "an option is not an object"
+    if unknown := sorted(set(option) - _OPTION_FIELDS):
+        return f"unknown option field {', '.join(unknown)}"
+    label = option.get("label")
+    if not _is_text(label, label_max) and (card_id, label) not in _LONG_LABELS:
+        return f"an option's label must be text of at most {label_max} characters"
+    if "phrase" in option and not _is_text(option["phrase"]):
+        return "an option's phrase must be text"
+    if "rare" in option and option["rare"] is not True:
+        return "rare must be true or left out"
+    if not _is_text(option.get("starter"), _STARTER_MAX):
+        return f"an option's starter must be text of at most {_STARTER_MAX} characters"
+    return None
+
+
+def _card_problem(deck: _Deck, card: object) -> str | None:
+    if not isinstance(card, dict):
+        return "not an object"
+    words = "options" if deck.label_max is not None else "starter"
+    if unknown := sorted(set(card) - {"id", deck.line, deck.tag, words, *deck.flags}):
+        return f"unknown field {', '.join(unknown)}"
+    card_id = card.get("id")
+    if (
+        not isinstance(card_id, str)
+        or len(card_id) > _ID_MAX
+        or not card_id.startswith(deck.prefix)
+        or _KEBAB.fullmatch(card_id) is None
+    ):
+        return f"an id is lowercase kebab, starts {deck.prefix}, at most {_ID_MAX} characters"
+    if not _is_text(card.get(deck.line), deck.line_max):
+        return f"{card_id}: {deck.line} must be text of at most {deck.line_max} characters"
+    tag = card.get(deck.tag)
+    if type(tag) is not type(deck.tags[0]) or tag not in deck.tags:
+        return f"{card_id}: unknown {deck.tag} {tag!r}"
+    for flag in sorted(deck.flags & set(card)):
+        if card[flag] is not True:
+            return f"{card_id}: {flag} must be true or left out"
+    if deck.label_max is None:
+        if not _is_text(card.get("starter"), _STARTER_MAX):
+            return f"{card_id}: starter must be text of at most {_STARTER_MAX} characters"
+        return None
+    options = card.get("options")
+    if not isinstance(options, list) or len(options) != 2:
+        return f"{card_id}: needs exactly two options"
+    for option in options:
+        if problem := _option_problem(card_id, option, deck.label_max):
+            return f"{card_id}: {problem}"
+    if all("rare" in option for option in options):
+        return f"{card_id}: only one option can be rare"
+    return None
+
+
+def _every_id(node: object, where: str = "") -> Iterator[tuple[str, object]]:
+    """Each `id` in the package, with where it is (``thisOrThat.questions[3]``)."""
+    if isinstance(node, dict):
+        if "id" in node:
+            yield where, node["id"]
+        for key, value in node.items():
+            yield from _every_id(value, f"{where}.{key}" if where else str(key))
+    elif isinstance(node, list):
+        for index, item in enumerate(node):
+            yield from _every_id(item, f"{where}[{index}]")
+
+
+def _check_cards(raw: dict[str, Any], path: Path) -> None:
+    """Every card of the four question decks is written as the style sheet says, and
+    no id appears twice anywhere in the package (an id names a round for good)."""
+    for deck in _DECKS:
+        for index, card in enumerate(raw[deck.game][deck.key]):
+            if problem := _card_problem(deck, card):
+                raise ValueError(f"{path.name}: {deck.game}.{deck.key}[{index}]: {problem}")
+    first: dict[object, str] = {}
+    for where, card_id in _every_id(raw):
+        if card_id in first:
+            raise ValueError(f"{path.name}: {where}: duplicate id {card_id!r} ({first[card_id]})")
+        first[card_id] = where
+
+
 def _check_rounds(raw: dict[str, Any]) -> None:
     """A game can't play more rounds than it has questions (letters, for the name
     game): a run would come up short and never finish."""
@@ -139,6 +315,7 @@ def _check_rounds(raw: dict[str, Any]) -> None:
 
 def load(path: Path = PACKAGE) -> Content:
     raw = json.loads(path.read_text(encoding="utf-8"))
+    _check_cards(raw, path)
     _check_rounds(raw)
     written = (raw["ourQuestions"], raw["campusMemory"])
     if len({(w["answerMin"], w["answerMax"]) for w in written}) != 1:
@@ -151,6 +328,10 @@ def load(path: Path = PACKAGE) -> Content:
         choice_questions={
             ActivityKind.THIS_OR_THAT: _ids(raw["thisOrThat"]["questions"]),
             ActivityKind.WOULD_YOU_RATHER: _ids(raw["wouldYouRather"]["questions"]),
+        },
+        choice_cards={
+            ActivityKind.THIS_OR_THAT: _choice_cards(raw["thisOrThat"]["questions"]),
+            ActivityKind.WOULD_YOU_RATHER: _choice_cards(raw["wouldYouRather"]["questions"]),
         },
         guess_me_rounds=int(raw["guessMe"]["rounds"]),
         guess_me_options=int(raw["guessMe"]["options"]),

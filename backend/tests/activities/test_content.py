@@ -12,12 +12,14 @@ from typing import Any
 
 import pytest
 
+from app.db.enums import ActivityKind
 from app.modules.activities.content import (
     CONTENT,
     PACKAGE,
     PETALS_HINTS,
     PRIVATE,
     PRIVATE_PACKAGE,
+    ChoiceCard,
     load,
     load_private,
 )
@@ -44,35 +46,14 @@ def test_song_swap_and_movie_pick_use_the_demo_catalogue() -> None:
 def test_the_package_is_well_formed() -> None:
     raw = json.loads(PACKAGE.read_text(encoding="utf-8"))
     for section in ("thisOrThat", "wouldYouRather"):
-        questions = raw[section]["questions"]
-        assert len(questions) >= raw[section]["rounds"]
-        assert all(len(q["options"]) == 2 for q in questions)
-    every_id = [
-        item["id"]
-        for section in (
-            "thisOrThat",
-            "wouldYouRather",
-            "guessMe",
-            "ourQuestions",
-            "campusMemory",
-            "whoMoreLikely",
-        )
-        for item in raw[section]["questions"]
-    ] + [item["id"] for item in raw["neverHaveIEver"]["statements"]]
-    assert len(every_id) == len(set(every_id))
+        assert len(raw[section]["questions"]) >= raw[section]["rounds"]
     assert {step["category"] for step in raw["firstHangout"]["steps"]} == {"where", "mood", "when"}
     assert len(CONTENT.guess_me_questions) >= CONTENT.guess_me_rounds
-
-
-KEBAB = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 
 
 def test_new_content_loads() -> None:
     assert (CONTENT.likely_rounds, len(CONTENT.likely_ids)) == (6, 24)
     assert (CONTENT.never_rounds, len(CONTENT.never_ids)) == (6, 30)
-    for ids, prefix in ((CONTENT.likely_ids, "wml-"), (CONTENT.never_ids, "nhie-")):
-        assert len(set(ids)) == len(ids)
-        assert all(i.startswith(prefix) and KEBAB.fullmatch(i) for i in ids), ids
     assert CONTENT.name_rounds == 3
     assert (CONTENT.name_field_max, CONTENT.name_seconds, CONTENT.name_grace) == (40, 60, 30)
     letters = CONTENT.name_letters
@@ -251,6 +232,208 @@ def test_a_package_with_too_few_questions_for_its_rounds_is_refused(
 
 def test_the_real_package_loads_as_it_is() -> None:
     assert load(PACKAGE) == CONTENT
+
+
+# --- the cards' own fields (themes, tones, acts, flags) ---------------------------------------
+
+
+def test_choice_cards_follow_the_file() -> None:
+    """The deal's view of This or That and Would You Rather: every card, in file order,
+    with its theme and whether it's a tiebreak (never, for Would You Rather)."""
+    raw = json.loads(PACKAGE.read_text(encoding="utf-8"))
+    for kind, game in (
+        (ActivityKind.THIS_OR_THAT, "thisOrThat"),
+        (ActivityKind.WOULD_YOU_RATHER, "wouldYouRather"),
+    ):
+        questions = raw[game]["questions"]
+        assert CONTENT.choice_cards[kind] == tuple(
+            ChoiceCard(id=q["id"], theme=q["theme"], tiebreak=q.get("tiebreak", False))
+            for q in questions
+        )
+        assert (
+            tuple(card.id for card in CONTENT.choice_cards[kind])
+            == (CONTENT.choice_questions[kind])
+        )
+    assert not any(card.tiebreak for card in CONTENT.choice_cards[ActivityKind.WOULD_YOU_RATHER])
+
+
+def _card(raw: dict[str, Any], game: str, index: int = 0) -> dict[str, Any]:
+    key = "statements" if game == "neverHaveIEver" else "questions"
+    card: dict[str, Any] = raw[game][key][index]
+    return card
+
+
+def _set(game: str, field: str, value: Any, index: int = 0) -> Callable[[dict[str, Any]], None]:
+    def spoil(raw: dict[str, Any]) -> None:
+        _card(raw, game, index)[field] = value
+
+    return spoil
+
+
+def _set_option(
+    field: str, value: Any, game: str = "thisOrThat"
+) -> Callable[[dict[str, Any]], None]:
+    def spoil(raw: dict[str, Any]) -> None:
+        _card(raw, game)["options"][0][field] = value
+
+    return spoil
+
+
+def _without(game: str, field: str) -> Callable[[dict[str, Any]], None]:
+    def spoil(raw: dict[str, Any]) -> None:
+        del _card(raw, game)[field]
+
+    return spoil
+
+
+def _both_rare(raw: dict[str, Any]) -> None:
+    for option in _card(raw, "wouldYouRather")["options"]:
+        option["rare"] = True
+
+
+def _three_options(raw: dict[str, Any]) -> None:
+    options = _card(raw, "thisOrThat")["options"]
+    options.append(dict(options[0]))
+
+
+def _same_id_twice_in_a_deck(raw: dict[str, Any]) -> None:
+    _card(raw, "whoMoreLikely", 5)["id"] = _card(raw, "whoMoreLikely", 2)["id"]
+
+
+def _same_id_in_two_sections(raw: dict[str, Any]) -> None:
+    raw["campusMemory"]["questions"][0]["id"] = raw["ourQuestions"]["questions"][0]["id"]
+
+
+def _not_a_card(raw: dict[str, Any]) -> None:
+    raw["neverHaveIEver"]["statements"][0] = "slept in the library"
+
+
+def _another_long_label_on_the_old_card(raw: dict[str, Any]) -> None:
+    # "Early morning class" (19) predates the limit; nothing else on that card does.
+    card = next(q for q in raw["thisOrThat"]["questions"] if q["id"] == "tt-class")
+    card["options"][1]["label"] = "Late-night lab hours"
+
+
+BAD_CARDS: dict[str, tuple[str, Callable[[dict[str, Any]], None]]] = {
+    "unknown This or That theme": (
+        r"thisOrThat\.questions\[0\]: tt-[a-z-]+: unknown theme 'sports'",
+        _set("thisOrThat", "theme", "sports"),
+    ),
+    "a Would You Rather card with a This or That theme": (
+        r"wouldYouRather\.questions\[0\]: .*unknown theme 'weekend'",
+        _set("wouldYouRather", "theme", "weekend"),
+    ),
+    "no theme": (
+        r"thisOrThat\.questions\[0\]: .*unknown theme None",
+        _without("thisOrThat", "theme"),
+    ),
+    "unknown tone": (
+        r"whoMoreLikely\.questions\[0\]: .*unknown tone 'savage'",
+        _set("whoMoreLikely", "tone", "savage"),
+    ),
+    "act 3 (Wave 3's)": (
+        r"neverHaveIEver\.statements\[0\]: .*unknown act 3",
+        _set("neverHaveIEver", "act", 3),
+    ),
+    "act 0": (r"unknown act 0", _set("neverHaveIEver", "act", 0)),
+    "act as text": (r"unknown act '1'", _set("neverHaveIEver", "act", "1")),
+    "act as a boolean": (r"unknown act True", _set("neverHaveIEver", "act", True)),
+    "act as a float": (r"unknown act 1\.0", _set("neverHaveIEver", "act", 1.0)),
+    "tiebreak as text": (r"tiebreak must be true", _set("thisOrThat", "tiebreak", "yes")),
+    "tiebreak written as false": (r"tiebreak must be true", _set("thisOrThat", "tiebreak", False)),
+    "plannable as a number": (r"plannable must be true", _set("neverHaveIEver", "plannable", 1)),
+    "rare as text": (r"rare must be true", _set_option("rare", "true")),
+    "rare on both options": (
+        r"wouldYouRather\.questions\[0\]: .*only one option can be rare",
+        _both_rare,
+    ),
+    "a tiebreak on Would You Rather": (
+        r"wouldYouRather\.questions\[0\]: unknown field tiebreak",
+        _set("wouldYouRather", "tiebreak", True),
+    ),
+    "a tiebreak on Who's More Likely": (
+        r"whoMoreLikely\.questions\[0\]: unknown field tiebreak",
+        _set("whoMoreLikely", "tiebreak", True),
+    ),
+    "a misspelt flag": (r"unknown field plannabel", _set("neverHaveIEver", "plannabel", True)),
+    "an unknown option field": (r"unknown option field rarity", _set_option("rarity", True)),
+    "three options": (r"needs exactly two options", _three_options),
+    "the same id twice in a deck": (
+        r"whoMoreLikely\.questions\[5\]: duplicate id 'wml-[a-z0-9-]+' "
+        r"\(whoMoreLikely\.questions\[2\]\)",
+        _same_id_twice_in_a_deck,
+    ),
+    "the same id in two sections": (
+        r"campusMemory\.questions\[0\]: duplicate id 'oq-[a-z-]+' \(ourQuestions\.questions\[0\]\)",
+        _same_id_in_two_sections,
+    ),
+    "an id over 32 characters": (
+        r"thisOrThat\.questions\[0\]: an id is lowercase kebab",
+        _set("thisOrThat", "id", "tt-" + "a" * 30),
+    ),
+    "an id with another game's prefix": (
+        r"wouldYouRather\.questions\[0\]: an id is lowercase kebab, starts wyr-",
+        _set("wouldYouRather", "id", "tt-new-card"),
+    ),
+    "an id in capitals": (
+        r"an id is lowercase kebab",
+        _set("neverHaveIEver", "id", "nhie-New-Card"),
+    ),
+    "a This or That prompt over 60": (
+        r"prompt must be text of at most 60 characters",
+        _set("thisOrThat", "prompt", "A" * 60 + "?"),
+    ),
+    "a This or That label over 18": (
+        r"label must be text of at most 18 characters",
+        _set_option("label", "A" * 19),
+    ),
+    "a Would You Rather prompt over 110": (
+        r"prompt must be text of at most 110 characters",
+        _set("wouldYouRather", "prompt", "A" * 110 + "?"),
+    ),
+    "a Would You Rather label over 28": (
+        r"label must be text of at most 28 characters",
+        _set_option("label", "A" * 29, "wouldYouRather"),
+    ),
+    "a Who's More Likely prompt over 70": (
+        r"prompt must be text of at most 70 characters",
+        _set("whoMoreLikely", "prompt", "a" * 71),
+    ),
+    "a Never Have I Ever line over 80": (
+        r"text must be text of at most 80 characters",
+        _set("neverHaveIEver", "text", "a" * 81),
+    ),
+    "an option's starter over 90": (
+        r"starter must be text of at most 90 characters",
+        _set_option("starter", "A" * 90 + "?"),
+    ),
+    "a card's starter over 90": (
+        r"neverHaveIEver\.statements\[0\]: .*starter must be text of at most 90",
+        _set("neverHaveIEver", "starter", "A" * 90 + "?"),
+    ),
+    "an empty prompt": (r"prompt must be text", _set("whoMoreLikely", "prompt", "")),
+    "a prompt with a trailing space": (
+        r"prompt must be text",
+        _set("thisOrThat", "prompt", "A or B? "),
+    ),
+    "an empty phrase": (r"phrase must be text", _set_option("phrase", "")),
+    "a card that isn't an object": (r"neverHaveIEver\.statements\[0\]: not an object", _not_a_card),
+    "a second long label on the card that has one": (
+        r"tt-class: an option's label must be text of at most 18",
+        _another_long_label_on_the_old_card,
+    ),
+}
+
+
+@pytest.mark.parametrize("case", list(BAD_CARDS))
+def test_a_badly_written_card_is_refused(tmp_path: Path, case: str) -> None:
+    pattern, spoil = BAD_CARDS[case]
+    raw = json.loads(PACKAGE.read_text(encoding="utf-8"))
+    spoil(raw)
+    bad = tmp_path / "content.json"
+    bad.write_text(json.dumps(raw), encoding="utf-8")
+    with pytest.raises(ValueError, match=rf"^content\.json: .*{pattern}"):
+        load(bad)
 
 
 # --- Who's More Likely and Never Have I Ever copy --------------------------------------------
