@@ -22,6 +22,11 @@ export function optionPhrase(option: ThisOrThatOption): string {
   return option.phrase ?? option.label.toLowerCase();
 }
 
+const OF_THEM: Readonly<Record<string, string>> = { you: "they", your: "their", yourself: "themselves" };
+
+/** Phrases speak to you ("your own notes"); in a line about the other person they speak of them. */
+const ofThem = (phrase: string): string => phrase.replace(/\b(?:yourself|your|you)\b/g, (word) => OF_THEM[word] ?? word);
+
 const other = (choice: Choice): Choice => (choice === 0 ? 1 : 0);
 
 /**
@@ -36,7 +41,7 @@ export function headline(rows: readonly HeadlineRow[], partnerName: string): Hea
   const theirStand = rows.find((row) => row.theirsFlag && row.mine !== row.theirs);
   if (theirStand) {
     const option = theirStand.options[theirStand.theirs];
-    return said(`${partnerName} will die on the hill of ${optionPhrase(option)}.`, option.starter);
+    return said(`${partnerName} will die on the hill of ${ofThem(optionPhrase(option))}.`, option.starter);
   }
   const myStand = rows.find((row) => row.mineFlag && row.mine !== row.theirs);
   if (myStand) {

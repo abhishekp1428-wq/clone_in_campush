@@ -32,6 +32,15 @@ describe("the headline of a This or That hand", () => {
     });
   });
 
+  it("speaks of them, not to you, on every card in the deck", () => {
+    const lines = THIS_OR_THAT_QUESTIONS.flatMap(({ options }) =>
+      ([0, 1] as const).map((side) => headline([row(options, side === 0 ? 1 : 0, side, { theirsFlag: true })], "Kavya")?.line),
+    );
+    expect(lines.filter((line) => /\byou(r|rself)?\b/.test(line ?? ""))).toEqual([]);
+    expect(lines).toContain("Kavya will die on the hill of their own notes.");
+    expect(lines).toContain("Kavya will die on the hill of keeping to themselves.");
+  });
+
   it("then your flag on a split, with the phrase it reads as mid-sentence", () => {
     const rows = [row([chai, coffee], 0, 0), row([plan, flow], 0, 1, { mineFlag: true })];
     expect(headline(rows, "Kavya")?.line).toBe("You'll die on the hill of planning everything.");
