@@ -276,3 +276,29 @@ async def test_a_paid_plans_edit_is_not_read(auth: AuthHarness) -> None:
         edited = await edit(alice, pair.duo_id, message["id"], words)
         assert edited.status_code == 200, edited.text
         assert edited.json()["text"] == words.strip()
+
+
+async def test_on_free_a_message_can_be_changed_only_until_its_read(auth: AuthHarness) -> None:
+    """Otherwise one Free message is an open channel: edited again and again, a piece of
+    a number at a time. Until it's read, the other member only sees checked words."""
+    pair = await matched_pair(auth, plan=None)
+    async with client_of(auth, pair.a) as alice, client_of(auth, pair.b) as bob:
+        message = await sent(alice, pair.duo_id, "hi")
+        changed = await edit(alice, pair.duo_id, message["id"], "hi there")
+        assert changed.status_code == 200, changed.text
+        read = await bob.post(f"/v1/duos/{pair.duo_id}/messages/read", json={"upToSeq": 1})
+        assert read.status_code == 200, read.text
+        refused = await edit(alice, pair.duo_id, message["id"], "hi again")
+        assert refused.status_code == 409, refused.text
+        assert refused.json()["code"] == "message_already_read"
+        assert refused.json()["title"] == "It's been read, so it can't be changed now."
+        assert await texts(bob, pair.duo_id) == ["hi there"]
+
+
+async def test_a_paid_message_can_be_changed_after_its_read(auth: AuthHarness) -> None:
+    pair = await matched_pair(auth)  # Crush+, the harness default
+    async with client_of(auth, pair.a) as alice, client_of(auth, pair.b) as bob:
+        message = await sent(alice, pair.duo_id, "hi")
+        await bob.post(f"/v1/duos/{pair.duo_id}/messages/read", json={"upToSeq": 1})
+        changed = await edit(alice, pair.duo_id, message["id"], "hi again")
+        assert changed.status_code == 200, changed.text
