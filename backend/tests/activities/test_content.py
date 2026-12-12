@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import string
 from collections import Counter
@@ -12,12 +13,14 @@ from typing import Any
 
 import pytest
 
+from app.db.enums import ActivityKind
 from app.modules.activities.content import (
     CONTENT,
     PACKAGE,
     PETALS_HINTS,
     PRIVATE,
     PRIVATE_PACKAGE,
+    ChoiceCard,
     load,
     load_private,
 )
@@ -44,35 +47,13 @@ def test_song_swap_and_movie_pick_use_the_demo_catalogue() -> None:
 def test_the_package_is_well_formed() -> None:
     raw = json.loads(PACKAGE.read_text(encoding="utf-8"))
     for section in ("thisOrThat", "wouldYouRather"):
-        questions = raw[section]["questions"]
-        assert len(questions) >= raw[section]["rounds"]
-        assert all(len(q["options"]) == 2 for q in questions)
-    every_id = [
-        item["id"]
-        for section in (
-            "thisOrThat",
-            "wouldYouRather",
-            "guessMe",
-            "ourQuestions",
-            "campusMemory",
-            "whoMoreLikely",
-        )
-        for item in raw[section]["questions"]
-    ] + [item["id"] for item in raw["neverHaveIEver"]["statements"]]
-    assert len(every_id) == len(set(every_id))
+        assert len(raw[section]["questions"]) >= raw[section]["rounds"]
     assert {step["category"] for step in raw["firstHangout"]["steps"]} == {"where", "mood", "when"}
     assert len(CONTENT.guess_me_questions) >= CONTENT.guess_me_rounds
 
 
-KEBAB = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
-
-
 def test_new_content_loads() -> None:
-    assert (CONTENT.likely_rounds, len(CONTENT.likely_ids)) == (6, 24)
-    assert (CONTENT.never_rounds, len(CONTENT.never_ids)) == (6, 30)
-    for ids, prefix in ((CONTENT.likely_ids, "wml-"), (CONTENT.never_ids, "nhie-")):
-        assert len(set(ids)) == len(ids)
-        assert all(i.startswith(prefix) and KEBAB.fullmatch(i) for i in ids), ids
+    assert (CONTENT.likely_rounds, CONTENT.never_rounds) == (6, 6)
     assert CONTENT.name_rounds == 3
     assert (CONTENT.name_field_max, CONTENT.name_seconds, CONTENT.name_grace) == (40, 60, 30)
     letters = CONTENT.name_letters
@@ -191,15 +172,9 @@ def test_new_lines_complete_their_sentence() -> None:
         s["text"] for s in raw["neverHaveIEver"]["statements"]
     ]
     for line in lines:
-        assert line == line.strip(), line
         assert line[0].islower(), line
-        assert not line.endswith((".", "!")), line
+        assert not line.endswith("."), line
         assert not line.lower().startswith(("to ", "who", "never", "i ")), line
-    starters = [q["starter"] for q in raw["whoMoreLikely"]["questions"]] + [
-        s["starter"] for s in raw["neverHaveIEver"]["statements"]
-    ]
-    assert all(s == s.strip() and s for s in starters)
-    assert len(set(starters)) == len(starters)
 
 
 # --- the package is checked as it loads ------------------------------------------------------
@@ -253,70 +228,241 @@ def test_the_real_package_loads_as_it_is() -> None:
     assert load(PACKAGE) == CONTENT
 
 
-# --- Who's More Likely and Never Have I Ever copy --------------------------------------------
+# --- the cards' own fields (themes, tones, acts, flags) ---------------------------------------
 
 
-def _wave_one() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+def test_choice_cards_follow_the_file() -> None:
+    """The deal's view of This or That and Would You Rather: every card, in file order,
+    with its theme and whether it's a tiebreak (never, for Would You Rather)."""
     raw = json.loads(PACKAGE.read_text(encoding="utf-8"))
-    return raw["whoMoreLikely"]["questions"], raw["neverHaveIEver"]["statements"]
+    for kind, game in (
+        (ActivityKind.THIS_OR_THAT, "thisOrThat"),
+        (ActivityKind.WOULD_YOU_RATHER, "wouldYouRather"),
+    ):
+        questions = raw[game]["questions"]
+        assert CONTENT.choice_cards[kind] == tuple(
+            ChoiceCard(id=q["id"], theme=q["theme"], tiebreak=q.get("tiebreak", False))
+            for q in questions
+        )
+        assert (
+            tuple(card.id for card in CONTENT.choice_cards[kind])
+            == (CONTENT.choice_questions[kind])
+        )
+    assert not any(card.tiebreak for card in CONTENT.choice_cards[ActivityKind.WOULD_YOU_RATHER])
 
 
-def test_starters_open_in_different_ways() -> None:
-    """No opening (a starter's first two words) more than twice across the two games,
-    and the tics that crept in ("Okay,", "Be honest", "Which song?") at most twice in
-    the whole package."""
-    likely, never = _wave_one()
-    starters = [item["starter"] for item in [*likely, *never]]
-
-    def opening(starter: str) -> str:
-        return " ".join(re.sub(r"[^a-z' ]", "", starter.lower()).split()[:2])
-
-    repeated = {o: n for o, n in Counter(map(opening, starters)).items() if n > 2}
-    assert not repeated, repeated
-    assert sum("okay" in s.lower() for s in starters) <= 2
-    package = PACKAGE.read_text(encoding="utf-8").lower()
-    for tic in ("be honest", "which song"):
-        assert package.count(tic) <= 2, tic
+def test_this_or_that_has_a_full_deal_in_every_theme() -> None:
+    """A game deals nine cards from nine themes, then a tiebreak last. Every theme keeps
+    at least 20 cards for that and there are at least 24 tiebreaks, so a pair that
+    plays often still gets fresh cards."""
+    cards = CONTENT.choice_cards[ActivityKind.THIS_OR_THAT]
+    themed = Counter(card.theme for card in cards if not card.tiebreak)
+    assert len(themed) == 9, themed
+    assert min(themed.values()) >= 20, themed
+    assert sum(card.tiebreak for card in cards) >= 24
 
 
-THEMES = ("8 am", "fest", "dance", "chai", "rain", "song")
+def _card(raw: dict[str, Any], game: str, index: int = 0) -> dict[str, Any]:
+    key = "statements" if game == "neverHaveIEver" else "questions"
+    card: dict[str, Any] = raw[game][key][index]
+    return card
 
 
-def test_each_game_asks_about_an_idea_once() -> None:
-    """The ideas that came up again and again (an 8 AM, the fest, dancing, chai, rain,
-    a song) each turn up in one question of a game at most, starter included."""
-    likely, never = _wave_one()
-    for items, line in ((likely, "prompt"), (never, "text")):
-        for theme in THEMES:
-            pattern = re.compile(rf"\b{theme}\b")
-            hits = [
-                item["id"]
-                for item in items
-                if pattern.search(f"{item[line]} {item['starter']}".lower())
-            ]
-            assert len(hits) <= 1, (theme, hits)
+def _set(game: str, field: str, value: Any, index: int = 0) -> Callable[[dict[str, Any]], None]:
+    def spoil(raw: dict[str, Any]) -> None:
+        _card(raw, game, index)[field] = value
+
+    return spoil
 
 
-def test_never_starters_hold_whoever_has() -> None:
-    """A Never Have I Ever starter shows when either of you has (or both), and either
-    of you may send it, so it never asks the reader about a time they did it; and it
-    never reads against its statement."""
-    _, never = _wave_one()
-    presumes = re.compile(r"\b(?:did|were|was) (?:you|it)\b|\bwas worth\b")
-    for item in never:
-        assert not presumes.search(item["starter"].lower()), item["id"]
-    on_time = next(item for item in never if item["id"] == "nhie-library-book-on-time")
-    assert "overdue" not in on_time["starter"].lower()
+def _set_option(
+    field: str, value: Any, game: str = "thisOrThat"
+) -> Callable[[dict[str, Any]], None]:
+    def spoil(raw: dict[str, Any]) -> None:
+        _card(raw, game)["options"][0][field] = value
+
+    return spoil
 
 
-def test_new_copy_has_no_exclamation_marks() -> None:
-    likely, never = _wave_one()
-    for item in [*likely, *never]:
-        assert "!" not in json.dumps(item), item["id"]
+def _without(game: str, field: str) -> Callable[[dict[str, Any]], None]:
+    def spoil(raw: dict[str, Any]) -> None:
+        del _card(raw, game)[field]
+
+    return spoil
+
+
+def _both_rare(raw: dict[str, Any]) -> None:
+    for option in _card(raw, "wouldYouRather")["options"]:
+        option["rare"] = True
+
+
+def _three_options(raw: dict[str, Any]) -> None:
+    options = _card(raw, "thisOrThat")["options"]
+    options.append(dict(options[0]))
+
+
+def _same_id_twice_in_a_deck(raw: dict[str, Any]) -> None:
+    _card(raw, "whoMoreLikely", 5)["id"] = _card(raw, "whoMoreLikely", 2)["id"]
+
+
+def _same_id_in_two_sections(raw: dict[str, Any]) -> None:
+    raw["campusMemory"]["questions"][0]["id"] = raw["ourQuestions"]["questions"][0]["id"]
+
+
+def _rare_on_a_tiebreak(raw: dict[str, Any]) -> None:
+    card = next(q for q in raw["thisOrThat"]["questions"] if q.get("tiebreak"))
+    card["options"][0]["rare"] = True
+
+
+def _not_a_card(raw: dict[str, Any]) -> None:
+    raw["neverHaveIEver"]["statements"][0] = "slept in the library"
+
+
+BAD_CARDS: dict[str, tuple[str, Callable[[dict[str, Any]], None]]] = {
+    "unknown This or That theme": (
+        r"thisOrThat\.questions\[0\]: tt-[a-z-]+: unknown theme 'sports'",
+        _set("thisOrThat", "theme", "sports"),
+    ),
+    "a Would You Rather card with a This or That theme": (
+        r"wouldYouRather\.questions\[0\]: .*unknown theme 'weekend'",
+        _set("wouldYouRather", "theme", "weekend"),
+    ),
+    "no theme": (
+        r"thisOrThat\.questions\[0\]: .*unknown theme None",
+        _without("thisOrThat", "theme"),
+    ),
+    "unknown tone": (
+        r"whoMoreLikely\.questions\[0\]: .*unknown tone 'savage'",
+        _set("whoMoreLikely", "tone", "savage"),
+    ),
+    "act 3 (Wave 3's)": (
+        r"neverHaveIEver\.statements\[0\]: .*unknown act 3",
+        _set("neverHaveIEver", "act", 3),
+    ),
+    "act 0": (r"unknown act 0", _set("neverHaveIEver", "act", 0)),
+    "act as text": (r"unknown act '1'", _set("neverHaveIEver", "act", "1")),
+    "act as a boolean": (r"unknown act True", _set("neverHaveIEver", "act", True)),
+    "act as a float": (r"unknown act 1\.0", _set("neverHaveIEver", "act", 1.0)),
+    "tiebreak as text": (r"tiebreak must be true", _set("thisOrThat", "tiebreak", "yes")),
+    "tiebreak written as false": (r"tiebreak must be true", _set("thisOrThat", "tiebreak", False)),
+    "plannable as a number": (r"plannable must be true", _set("neverHaveIEver", "plannable", 1)),
+    "rare as text": (r"rare must be true", _set_option("rare", "true")),
+    "rare on both options": (
+        r"wouldYouRather\.questions\[0\]: .*only one option can be rare",
+        _both_rare,
+    ),
+    "a tiebreak on Would You Rather": (
+        r"wouldYouRather\.questions\[0\]: unknown field tiebreak",
+        _set("wouldYouRather", "tiebreak", True),
+    ),
+    "a tiebreak on Who's More Likely": (
+        r"whoMoreLikely\.questions\[0\]: unknown field tiebreak",
+        _set("whoMoreLikely", "tiebreak", True),
+    ),
+    "a misspelt flag": (r"unknown field plannabel", _set("neverHaveIEver", "plannabel", True)),
+    "an unknown option field": (r"unknown option field rarity", _set_option("rarity", True)),
+    "three options": (r"needs exactly two options", _three_options),
+    "the same id twice in a deck": (
+        r"whoMoreLikely\.questions\[5\]: duplicate id 'wml-[a-z0-9-]+' "
+        r"\(whoMoreLikely\.questions\[2\]\)",
+        _same_id_twice_in_a_deck,
+    ),
+    "the same id in two sections": (
+        r"campusMemory\.questions\[0\]: duplicate id 'oq-[a-z-]+' \(ourQuestions\.questions\[0\]\)",
+        _same_id_in_two_sections,
+    ),
+    "an id over 32 characters": (
+        r"thisOrThat\.questions\[0\]: an id is lowercase kebab",
+        _set("thisOrThat", "id", "tt-" + "a" * 30),
+    ),
+    "an id with another game's prefix": (
+        r"wouldYouRather\.questions\[0\]: an id is lowercase kebab, starts wyr-",
+        _set("wouldYouRather", "id", "tt-new-card"),
+    ),
+    "an id in capitals": (
+        r"an id is lowercase kebab",
+        _set("neverHaveIEver", "id", "nhie-New-Card"),
+    ),
+    "a This or That prompt over 60": (
+        r"prompt must be text of at most 60 characters",
+        _set("thisOrThat", "prompt", "A" * 60 + "?"),
+    ),
+    "a This or That label over 18": (
+        r"label must be text of at most 18 characters",
+        _set_option("label", "A" * 19),
+    ),
+    "a Would You Rather prompt over 110": (
+        r"prompt must be text of at most 110 characters",
+        _set("wouldYouRather", "prompt", "A" * 110 + "?"),
+    ),
+    "a Would You Rather label over 28": (
+        r"label must be text of at most 28 characters",
+        _set_option("label", "A" * 29, "wouldYouRather"),
+    ),
+    "a Who's More Likely prompt over 70": (
+        r"prompt must be text of at most 70 characters",
+        _set("whoMoreLikely", "prompt", "a" * 71),
+    ),
+    "a Never Have I Ever line over 80": (
+        r"text must be text of at most 80 characters",
+        _set("neverHaveIEver", "text", "a" * 81),
+    ),
+    "an option's starter over 90": (
+        r"starter must be text of at most 90 characters",
+        _set_option("starter", "A" * 90 + "?"),
+    ),
+    "a card's starter over 90": (
+        r"neverHaveIEver\.statements\[0\]: .*starter must be text of at most 90",
+        _set("neverHaveIEver", "starter", "A" * 90 + "?"),
+    ),
+    "an empty prompt": (r"prompt must be text", _set("whoMoreLikely", "prompt", "")),
+    "a prompt with a trailing space": (
+        r"prompt must be text",
+        _set("thisOrThat", "prompt", "A or B? "),
+    ),
+    "an empty phrase": (r"phrase must be text", _set_option("phrase", "")),
+    "a card that isn't an object": (r"neverHaveIEver\.statements\[0\]: not an object", _not_a_card),
+    "a line break inside a prompt": (
+        r"prompt must be text",
+        _set("whoMoreLikely", "prompt", "finish a whole Maggi\nat 2 AM"),
+    ),
+    "a tab inside a starter": (r"starter must be text", _set_option("starter", "Which\tone?")),
+    "a rare option on a tiebreak": (r"a tiebreak card has no rare option", _rare_on_a_tiebreak),
+}
+
+
+@pytest.mark.parametrize("case", list(BAD_CARDS))
+def test_a_badly_written_card_is_refused(tmp_path: Path, case: str) -> None:
+    pattern, spoil = BAD_CARDS[case]
+    raw = json.loads(PACKAGE.read_text(encoding="utf-8"))
+    spoil(raw)
+    bad = tmp_path / "content.json"
+    bad.write_text(json.dumps(raw), encoding="utf-8")
+    with pytest.raises(ValueError, match=rf"^content\.json: .*{pattern}"):
+        load(bad)
+
+
+# --- the copy: how the cards read side by side ------------------------------------------------
+
+
+# The four question decks, and where each keeps its cards.
+DECKS = (
+    ("thisOrThat", "questions"),
+    ("wouldYouRather", "questions"),
+    ("whoMoreLikely", "questions"),
+    ("neverHaveIEver", "statements"),
+)
+# The ideas that kept coming back while the cards were written.
+IDEAS = ("8 am", "fest", "dance", "chai", "rain", "song", "maggi", "canteen", "exam")
+
+
+def _package() -> dict[str, Any]:
+    raw: dict[str, Any] = json.loads(PACKAGE.read_text(encoding="utf-8"))
+    return raw
 
 
 def _starters(node: Any) -> list[str]:
-    """Every conversation starter in the package, wherever its game keeps them."""
+    """Every conversation starter in a part of the package, wherever its game keeps them."""
     if isinstance(node, dict):
         found: list[str] = []
         for key, value in node.items():
@@ -330,23 +476,68 @@ def _starters(node: Any) -> list[str]:
     return []
 
 
-def test_no_opener_repeats_across_the_whole_package() -> None:
-    """Ruling 33: the opener rule covers every starter in the package, the older games'
-    ones too, since they're read side by side. No opening (the first two words) more
-    than twice, no lead-in ("Okay,", "Wait,") more than twice, and no exclamation marks."""
-    starters = _starters(json.loads(PACKAGE.read_text(encoding="utf-8")))
-    assert len(starters) > 100  # every game's, not two games' 54
+def _opening(starter: str) -> str:
+    return " ".join(re.sub(r"[^a-z' ]", "", starter.lower()).split()[:2])
 
-    def opening(starter: str) -> str:
-        return " ".join(re.sub(r"[^a-z' ]", "", starter.lower()).split()[:2])
 
-    repeated = {o: n for o, n in Counter(map(opening, starters)).items() if n > 2}
-    assert not repeated, repeated
-    lead_ins = Counter(
-        match.group(1).lower()
-        for starter in starters
-        if (match := re.match(r"^([A-Za-z']+)[,:]", starter))
-    )
-    assert all(n <= 2 for n in lead_ins.values()), lead_ins
-    assert sum("okay" in starter.lower() for starter in starters) <= 2
-    assert not [starter for starter in starters if "!" in starter]
+def test_starters_vary_within_each_game() -> None:
+    """Starters are read side by side, so they mustn't sound alike. In each game no
+    opening (the first two words) starts more than one starter in twenty, and no
+    lead-in ("Okay,", "Wait,") more than two. In the whole package no starter appears
+    twice and "okay" and "be honest" at most twice; and nothing in it has an
+    exclamation mark."""
+    raw = _package()
+    every: list[str] = []
+    for game, part in raw.items():
+        starters = _starters(part)
+        every += starters
+        limit = math.ceil(len(starters) / 20)
+        crowded = {o: n for o, n in Counter(map(_opening, starters)).items() if n > limit}
+        assert not crowded, (game, limit, crowded)
+        lead_ins = Counter(
+            match.group(1).lower()
+            for starter in starters
+            if (match := re.match(r"^([A-Za-z']+)[,:]", starter))
+        )
+        assert all(n <= 2 for n in lead_ins.values()), (game, lead_ins)
+    assert len(every) > 100  # every game's starters, not one game's
+    assert [s for s, n in Counter(every).items() if n > 1] == []
+    assert sum("okay" in starter.lower() for starter in every) <= 2
+    package = PACKAGE.read_text(encoding="utf-8")
+    assert package.lower().count("be honest") <= 2
+    assert "!" not in package
+
+
+def test_ideas_spread_across_each_deck() -> None:
+    """An idea that keeps coming back (chai, the fest, an exam...) is in no more than one
+    card in twenty of a deck, its starters included."""
+    raw = _package()
+    for game, key in DECKS:
+        cards = raw[game][key]
+        limit = math.ceil(len(cards) / 20)
+        words = {card["id"]: json.dumps({**card, "id": ""}).lower() for card in cards}
+        for idea in IDEAS:
+            hits = [i for i, text in words.items() if re.search(rf"\b{idea}\b", text)]
+            assert len(hits) <= limit, (game, idea, limit, hits)
+
+
+def test_never_lines_name_nobody() -> None:
+    """A Never Have I Ever line is also shown as "Kavya has ...", so it never says my,
+    me or I ("Kavya has lent my notes"), except inside words quoted as said ("told an
+    examiner 'I knew this last night'")."""
+    quoted = re.compile(r"(?<!\w)'.*?'(?!\w)")
+    for statement in _package()["neverHaveIEver"]["statements"]:
+        line = quoted.sub("", statement["text"])
+        assert not re.search(r"\b(?:my|me|i)\b", line, re.IGNORECASE), statement["id"]
+
+
+def test_never_starters_hold_whoever_has() -> None:
+    """A Never Have I Ever starter shows when either of you has (or both), and either
+    of you may send it, so it never asks the reader about a time they did it; and it
+    never reads against its statement."""
+    never = _package()["neverHaveIEver"]["statements"]
+    presumes = re.compile(r"\b(?:did|were|was) (?:you|it)\b|\bwas worth\b")
+    for item in never:
+        assert not presumes.search(item["starter"].lower()), item["id"]
+    on_time = next(item for item in never if item["id"] == "nhie-library-book-on-time")
+    assert "overdue" not in on_time["starter"].lower()

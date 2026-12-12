@@ -431,7 +431,11 @@ Activities follow one framework:
 - Metadata in `config/activities.ts`; content in `data/duoActivities.json`, the
   one package the server reads too (its copy, `backend/app/modules/activities/content.json`,
   must stay byte-identical: a backend test checks); `data/duoActivities.ts`
-  gives it types. `lib/activities.ts` words results, moments and starters.
+  gives it types. The server checks the question cards as it loads the package
+  (`content.py`: each game's fields, a This or That or Would You Rather `theme`,
+  a Who's More Likely `tone`, a Never Have I Ever `act`, the `tiebreak`, `rare`
+  and `plannable` flags, length limits, ids unique in the whole file) and won't
+  start on a bad one. `lib/activities.ts` words results, moments and starters.
 - Content that would give answers away (the Petals and Rough Sketch words) and
   After dark's cards live only on the server, in
   `backend/app/modules/activities/private_content.json`; the app sees one only
