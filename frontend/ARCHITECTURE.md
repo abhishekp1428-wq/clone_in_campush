@@ -435,7 +435,16 @@ Activities follow one framework:
   inside a run's view, when the rules allow.
 - The server deals the questions, words, letters, pages and seeds (with
   `secrets`, stored once in the run), checks every answer and move, and decides
-  turns, reveals, results and moments. The rules are a package,
+  turns, reveals, results and moments. The question games (This or That, Would
+  You Rather, Who's More Likely, Never Have I Ever, both After dark packs, Guess
+  Me, Quiz Battle, Our Questions and Campus Memories) deal least recently played
+  first: questions the Duo hasn't had, in a random order, then the ones it had
+  longest ago, ties in a random order (`fresh_order` in `rules/common.py`, from
+  the Duo's earlier runs; an ended one wasn't played, except a Quiz Battle's).
+  Guess Me draws each run's wrong options and where the answer sits, and a Movie
+  Pick each round's films. A Free student's written answer (Our Questions,
+  Campus Memories) is refused with chat's `contact_details_refused` if it
+  carries contact details. The rules are a package,
   `backend/app/modules/activities/rules/`, behind the entry points `service.py`
   calls (`clean_answer`, `view`, `complete`, `round_keys`, `keeps_moment`):
   `common.py` (shared names and refusals), `classic.py` (the first activities'

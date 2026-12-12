@@ -16,12 +16,16 @@
   question ids, rounds, options, limits, hangout choices, bingo squares, track
   and film ids.
 - **`rules.py`**: the rules as pure functions.
-  - Picking: `unplayed_first` rotates the questions from a starting point of
-    the Duo's own (SHA-256 of the Duo id), unplayed first.
+  - Picking: `fresh_order` (now in `rules/common.py`) deals least recently
+    played first: questions the Duo hasn't had, in a random order, then the
+    ones it had longest ago, ties in a random order. `service._last_seen` gives
+    it, in one SQL aggregate, when the Duo last had each question (an ended run
+    wasn't played). The randomness is one `secrets.SystemRandom()`; the run
+    stores what it was dealt.
     - `guess_me_content` picks questions both members can be asked about and
       builds each guesser's options from the *other's* real profile answer and
-      three they didn't pick.
-    - `movie_options` offers films not picked earlier in the run.
+      three they didn't pick, drawn per run, the answer in a place drawn per run.
+    - `movie_options` offers a random draw of films not picked earlier in the run.
   - `clean_answer` checks an answer against the run:
     - the round must be the member's (Two Truths: the author writes, the
       other guesses, else 409 `not_your_part`);
@@ -39,8 +43,10 @@
   - `start` resumes the open run or inserts one (`on_conflict_do_nothing` on
     the partial index, with the index's literal predicate).
   - `answer` locks the run row, replays a known command id, refuses a second
-    answer to a round (409) or a closed run (409), stores the ciphertext, and
-    then emits events in the same transaction:
+    answer to a round (409) or a closed run (409), refuses a Free student's
+    written answer (Our Questions, Campus Memories) that carries contact details
+    (chat's 422 `contact_details_refused`, `chat/contact.py`), stores the
+    ciphertext, and then emits events in the same transaction:
     - `answered`, always;
     - `revealed` when a round is now answered by both;
     - `ready` when both are in for an activity revealed together;
