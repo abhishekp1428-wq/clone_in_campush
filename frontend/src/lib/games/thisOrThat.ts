@@ -1,5 +1,5 @@
 import type { ThisOrThatOption } from "@/data/duoActivities";
-import type { Choice, ConversationStarter } from "@/types";
+import type { Choice, ConversationStarter, Participant } from "@/types";
 
 /** A card once both picks are revealed. */
 export interface HeadlineRow {
@@ -26,6 +26,16 @@ const OF_THEM: Readonly<Record<string, string>> = { you: "they", your: "their", 
 
 /** Phrases speak to you ("your own notes"); in a line about the other person they speak of them. */
 const ofThem = (phrase: string): string => phrase.replace(/\b(?:yourself|your|you)\b/g, (word) => OF_THEM[word] ?? word);
+
+/**
+ * A side on its own, away from its question ("Steamed momos", where the card
+ * says "Steamed"): yours speaks to you, the other person's speaks of them.
+ */
+export function sideName(option: ThisOrThatOption, whose: Participant): string {
+  const phrase = optionPhrase(option);
+  const said = whose === "me" ? phrase : ofThem(phrase);
+  return said.charAt(0).toUpperCase() + said.slice(1);
+}
 
 const other = (choice: Choice): Choice => (choice === 0 ? 1 : 0);
 

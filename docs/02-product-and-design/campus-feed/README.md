@@ -93,8 +93,9 @@ media worker after 24 hours; the sweep excludes assets attached to a live post
 
 ## The game (This or That)
 
-Five questions drawn at random from the Duo activity content, so the app
-already has the words for them (`lib/activities.ts`).
+Five questions (`thisOrThat.campusRounds`) drawn at random from the Duo activity
+content, so the app already has the words for them (`lib/activities.ts`). The
+`tiebreak` cards, which close a Duo's hand, are left out.
 
 Redis keys, all self-expiring:
 

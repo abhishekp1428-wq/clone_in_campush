@@ -35,7 +35,7 @@ import type {
   WouldYouRatherRun,
 } from "@/types";
 import { likelyLine } from "./games/likely";
-import { headline, type HeadlineRow, optionPhrase } from "./games/thisOrThat";
+import { headline, type HeadlineRow, optionPhrase, sideName } from "./games/thisOrThat";
 import { trackById } from "./media";
 import { listPhrase } from "./sharedContext";
 
@@ -113,9 +113,9 @@ export function handRows(run: ChoiceRun): HeadlineRow[] {
 
 /** A hand's kept line: the sides you both picked (the first two, each in one piece), never a tally. */
 export function handSides(run: ChoiceRun): string {
-  const shared = describeRounds(run)
-    .filter((round) => round.same)
-    .map((round) => round.mine.replace(/ /g, "\u00a0"));
+  const shared = handRows(run)
+    .filter((row) => row.mine === row.theirs)
+    .map((row) => sideName(row.options[row.mine], "me").replace(/ /g, "\u00a0"));
   return shared.length > 0 ? shared.slice(0, 2).join(" · ") : "Different sides on every card";
 }
 

@@ -78,11 +78,11 @@ export const DEAL = {
 /** Reduced motion's stand-in for Deal: the answered card fades where it is, gone before the next one's words come. */
 export const CROSSFADE_MS = DEAL.wordsDelayMs;
 
-/** Punch: the marigold hole through a match on This or That's strip, scaling in from 0.6. */
-export const PUNCH = { duration: 0.09, ease: EASE_OUT_QUINT } as const satisfies Transition;
+/** Punch: the marigold hole through a match on This or That's strip, scaling in (a CSS transition). */
+export const PUNCH = { ms: 90, from: 0.6, ease: "cubic-bezier(0.22, 1, 0.36, 1)" } as const;
 
-/** This or That's strip prints a row this many seconds after the one before. */
-export const PRINT_STAGGER = 0.04;
+/** This or That's strip prints a row this often, at an even pace. */
+export const PRINT_ROW_MS = 40;
 
 /** A Stamp has landed and settled this long after it starts. */
 export const STAMP_SETTLE_MS = 320;

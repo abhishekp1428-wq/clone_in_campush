@@ -279,7 +279,7 @@ describe("the reveal", () => {
     const rows = within(await screen.findByRole("list", { name: "How each card went" })).getAllByRole("listitem");
     expect(rows).toHaveLength(10);
     expect(rows[0]).toHaveTextContent("Mountains or beaches? You: Mountains. Kavya: Beaches.");
-    expect(rows[1]).toHaveTextContent("You both picked Late-night chai.");
+    expect(rows[1]).toHaveTextContent("You both picked the same: Late-night chai.");
     expect(rows[1]?.querySelector("[data-punch]")).not.toBeNull();
     expect(rows[0]?.querySelector("[data-punch]")).toBeNull();
     const line = await screen.findByRole("heading", { name: "You both picked late-night chai." });
@@ -295,6 +295,18 @@ describe("the reveal", () => {
     expect(onTalk).toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Rematch" }));
     expect(restart).toHaveBeenCalled();
+  });
+
+  it("names each side so it makes sense without its question", async () => {
+    const run = finished();
+    run.rounds[0] = { questionId: "tt-own-playlist-or-friends", mine: 0, theirs: 1, mineFlag: false, theirsFlag: false };
+    run.rounds[2] = { questionId: "tt-station-snacks-or-tiffin", mine: 0, theirs: 1, mineFlag: false, theirsFlag: false };
+    handle.run = run;
+    render(<ThisOrThat {...props()} />);
+    const list = await screen.findByRole("list", { name: "How each card went" });
+    // The cards say "My playlist" and "Own tiffin".
+    expect(list).toHaveTextContent("You: Your own playlist. Kavya: A friend's playlist.");
+    expect(list).toHaveTextContent("You: Station snacks. Kavya: Their own tiffin.");
   });
 
   it("leads with their stand, and says in the row who will defend what", async () => {
@@ -317,7 +329,7 @@ describe("the reveal", () => {
     fireEvent.click(screen.getByRole("status"));
     expect(screen.getByRole("heading", { name: "You both picked late-night chai." })).toBeVisible();
     // The roll is there whole, not on its way out.
-    expect(container.querySelector("[data-strip]")?.innerHTML).not.toMatch(/translateY\((?!0)/);
+    expect(container.querySelector("[data-slot]")).toHaveStyle({ transform: "translateY(0%)", transition: "none" });
     expect(screen.getByRole("button", { name: "Back to games" })).toBeInTheDocument();
   });
 

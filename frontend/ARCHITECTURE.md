@@ -486,13 +486,15 @@ Activities follow one framework:
   pure rules are in `src/lib/games/`, tested, so the screens can draw and
   predict; the server's are the authority.
 - **This or That is played as one hand.** Its runs carry `"v": 2` (`hand` in the
-  DTO): ten cards answered in one go, and nothing revealed to either member until
+  DTO): ten cards answered in one go (from that fresh order, the first card of each
+  of nine themes, then a `tiebreak` card last: `deal` in `this_or_that.py`), and nothing revealed to either member until
   both have answered every card, then all of it at once, with no `activity:revealed`
   a question on the way. Until then each sees only how many the other has answered
   (`partnerProgress`; `activity:answered` names no card). One pick a hand may carry a
   flag ("I'll defend this"), sealed with it. The app sends picks one at a time behind
   the cards. A run from before this (no `v`) still reveals a question at a time on the
-  server. Campus This or That has its own five rounds (`campusRounds` in the content).
+  server. Campus This or That has its own five rounds (`campusRounds` in the content)
+  and never draws a tiebreak card.
 - A finished run's `SharedMoment` is the server's (one per run); it may also
   leave a `ConversationStarter` that the chat offers (never sends).
 

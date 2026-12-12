@@ -7,7 +7,7 @@ import { GameShell } from "@/components/duo/games/GameShell";
 import { INK as INK_PEN } from "@/components/duo/games/marks/papers";
 import { ACTIVITIES } from "@/config/activities";
 import { type ChoiceRun, choiceQuestion, handRows, handSides } from "@/lib/activities";
-import { headline, optionPhrase } from "@/lib/games/thisOrThat";
+import { headline, optionPhrase, sideName } from "@/lib/games/thisOrThat";
 import { DEAL, INK, INK_MS, SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { Choice, ConversationStarter, DuoParticipant } from "@/types";
@@ -328,7 +328,8 @@ function stripRows(run: ChoiceRun): StripRow[] {
         questionId: round.questionId,
         index: run.questionIds.indexOf(round.questionId),
         prompt: question.prompt,
-        labels: [question.options[0].label, question.options[1].label] as const,
+        mineName: sideName(question.options[round.mine], "me"),
+        theirsName: sideName(question.options[round.theirs], "them"),
         mine: round.mine,
         theirs: round.theirs,
         mineFlag: round.mineFlag,
@@ -377,61 +378,41 @@ function Reveal({
     setSkipped(true);
     setStage("done");
   };
-  const still = reduce || skipped;
   const shown = stage === "done";
+  const print = stage === "count" ? "rolled" : reduce || skipped ? "whole" : "printing";
+  const fade = { opacity: shown ? 1 : 0, transition: `opacity ${INK_MS}ms` };
 
   return (
-    // A tap anywhere skips the show; the ways on come once it's over.
-    <div className="flex flex-1 flex-col" onClick={shown ? undefined : skip}>
+    // A tap anywhere skips the show; the ways on come once it's over. All of it is
+    // laid out under the count, unseen: the print then starts on time on a slow phone.
+    <div className="relative flex flex-1 flex-col" onClick={shown ? undefined : skip}>
       <p className="sr-only" aria-live="polite">
         {shown && found ? found.line : ""}
       </p>
-      {stage === "count" ? (
-        <div className="relative min-h-[16rem] flex-1">
+      {stage === "count" && (
+        <div className="absolute inset-x-0 top-0 h-[calc(var(--app-h)/1.25)]">
           <RevealCountdown onDone={() => setStage("print")} />
         </div>
-      ) : (
-        <>
-          <motion.h1
-            aria-hidden={!shown}
-            initial={still ? false : { opacity: 0 }}
-            animate={{ opacity: shown ? 1 : 0 }}
-            transition={INK}
-            className={cn(
-              "mx-5 mt-[26px] text-balance text-center font-display text-[clamp(24px,8.5vw,2rem)] leading-[1.08]",
-              WRAP_WORDS,
-            )}
-          >
-            {found?.line ?? "That's all of them."}
-          </motion.h1>
-          <div className="mt-5">
-            <TicketStrip
-              key={skipped ? "whole" : "printing"}
-              rows={rows}
-              partnerName={partner.name}
-              printing={!still}
-              onPrinted={printed}
-            />
-          </div>
-          <motion.div
-            inert={!shown}
-            initial={still ? false : { opacity: 0 }}
-            animate={{ opacity: shown ? 1 : 0 }}
-            transition={INK}
-            className="flex flex-1 flex-col"
-          >
-            {run.moment && (
-              <FinishStub title={ACTIVITIES.this_or_that.title} line={handSides(run)} at={run.completedAt ?? run.updatedAt} />
-            )}
-            <FinishActions
-              error={error}
-              onAgain={onAgain}
-              onTalk={() => onTalk(found?.starter ?? null)}
-              onDone={onDone}
-            />
-          </motion.div>
-        </>
       )}
+      <h1
+        aria-hidden={!shown}
+        style={fade}
+        className={cn(
+          "mx-5 mt-[26px] text-balance text-center font-display text-[clamp(24px,8.5vw,2rem)] leading-[1.08]",
+          WRAP_WORDS,
+        )}
+      >
+        {found?.line ?? "That's all of them."}
+      </h1>
+      <div className="mt-5" aria-hidden={stage === "count"}>
+        <TicketStrip rows={rows} partnerName={partner.name} print={print} onPrinted={printed} />
+      </div>
+      <div inert={!shown} style={fade} className="flex flex-1 flex-col">
+        {run.moment && (
+          <FinishStub title={ACTIVITIES.this_or_that.title} line={handSides(run)} at={run.completedAt ?? run.updatedAt} />
+        )}
+        <FinishActions error={error} onAgain={onAgain} onTalk={() => onTalk(found?.starter ?? null)} onDone={onDone} />
+      </div>
     </div>
   );
 }

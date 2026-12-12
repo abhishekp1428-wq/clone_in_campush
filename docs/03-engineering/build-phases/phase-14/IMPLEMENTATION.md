@@ -21,7 +21,9 @@
     ones it had longest ago, ties in a random order. `service._last_seen` gives
     it, in one SQL aggregate, when the Duo last had each question (an ended run
     wasn't played). The randomness is one `secrets.SystemRandom()`; the run
-    stores what it was dealt.
+    stores what it was dealt. This or That takes that order a card a theme: the
+    first of each of its nine themes, then the first `tiebreak` card
+    (`rules/this_or_that.py`).
     - `guess_me_content` picks questions both members can be asked about and
       builds each guesser's options from the *other's* real profile answer and
       three they didn't pick, drawn per run, the answer in a place drawn per run.
