@@ -475,9 +475,12 @@ def test_starters_vary_within_each_game() -> None:
 
 def test_never_lines_name_nobody() -> None:
     """A Never Have I Ever line is also shown as "Kavya has ...", so it never says my,
-    me or I ("Kavya has lent my notes")."""
+    me or I ("Kavya has lent my notes"), except inside words quoted as said ("told an
+    examiner 'I knew this last night'")."""
+    quoted = re.compile(r"(?<!\w)'.*?'(?!\w)")
     for statement in _package()["neverHaveIEver"]["statements"]:
-        assert not re.search(r"\b(?:my|me|i)\b", statement["text"], re.IGNORECASE), statement["id"]
+        line = quoted.sub("", statement["text"])
+        assert not re.search(r"\b(?:my|me|i)\b", line, re.IGNORECASE), statement["id"]
 
 
 def test_never_starters_hold_whoever_has() -> None:
