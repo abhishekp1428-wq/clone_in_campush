@@ -34,11 +34,7 @@ from app.modules.colleges.service import membership_of
 from app.modules.media.service import PHOTO_LIMITS, profile_photo_assets, profile_photos_for
 from app.modules.notifications import service as notifications
 from app.modules.profiles import onboarding_service, private_service
-from app.modules.profiles.catalog import (
-    CAMPUS_LOCATION_OPTIONS,
-    PROGRAM_OPTIONS,
-    YEAR_OPTIONS,
-)
+from app.modules.profiles.catalog import PROGRAM_OPTIONS, YEAR_OPTIONS
 from app.modules.profiles.rules import (
     Problems,
     PromptAnswer,
@@ -46,6 +42,7 @@ from app.modules.profiles.rules import (
     age_on,
     check_bio,
     check_birth_date,
+    check_campus_location,
     check_city,
     check_graduation_year,
     check_identity,
@@ -281,9 +278,7 @@ async def complete_onboarding(
     semester = check_semester(body.semester, problems)
     graduation_year = check_graduation_year(body.graduation_year, problems)
     city = check_city(body.city, problems)
-    campus_location = check_option_or_own(
-        body.campus_location, CAMPUS_LOCATION_OPTIONS, "campusLocation", problems, required=False
-    )
+    campus_location = check_campus_location(body.campus_location, problems)
     intent_id, intent_custom = check_intent(body.intention, body.custom_intention, problems)
     selections = {
         SelectionCategory.INTEREST: check_selections(
@@ -371,6 +366,30 @@ async def complete_onboarding(
 # --- editing -------------------------------------------------------------------------------
 
 
+async def _words_on(db: AsyncSession, profile: Profile) -> frozenset[str]:
+    """The words other students already read on this profile, each as it's stored."""
+    chosen = await db.scalars(
+        select(ProfileSelection.value).where(ProfileSelection.user_id == profile.user_id)
+    )
+    prompts = await db.execute(
+        select(ProfilePrompt.question, ProfilePrompt.answer).where(
+            ProfilePrompt.user_id == profile.user_id
+        )
+    )
+    return frozenset(
+        [
+            profile.name,
+            profile.username,
+            profile.city,
+            profile.campus_location or "",
+            profile.intent_custom or "",
+            profile.bio,
+            *chosen,
+            *(words for prompt in prompts.tuples() for words in prompt),
+        ]
+    )
+
+
 async def edit_profile(
     db: AsyncSession, user_id: uuid.UUID, body: ProfileEdit, ip_hash: str | None
 ) -> ProfileBundle:
@@ -384,12 +403,13 @@ async def edit_profile(
         )
 
     problems = Problems()
+    saved = await _words_on(db, profile)
     changed: list[str] = []
     if body.name is not None:
-        profile.name = check_name(body.name, problems)
+        profile.name = check_name(body.name, problems, saved)
         changed.append("name")
     if body.username is not None:
-        username = check_username(body.username, problems)
+        username = check_username(body.username, problems, saved)
         if "username" not in problems.fields and not await username_free(
             db, username, user_id, profile.college_id
         ):
@@ -409,34 +429,29 @@ async def edit_profile(
         profile.graduation_year = check_graduation_year(body.graduation_year, problems)
         changed.append("graduationYear")
     if body.city is not None:
-        profile.city = check_city(body.city, problems)
+        profile.city = check_city(body.city, problems, saved)
         changed.append("city")
     if body.campus_location is not None:
-        location = check_option_or_own(
-            body.campus_location,
-            CAMPUS_LOCATION_OPTIONS,
-            "campusLocation",
-            problems,
-            required=False,
+        profile.campus_location = (
+            check_campus_location(body.campus_location, problems, saved) or None
         )
-        profile.campus_location = location or None
         changed.append("campusLocation")
     if body.intention is not None:
         profile.intent_id, profile.intent_custom = check_intent(
-            body.intention, body.custom_intention or "", problems
+            body.intention, body.custom_intention or "", problems, saved
         )
         changed.append("intention")
     if body.bio is not None:
-        profile.bio = check_bio(body.bio, problems)
+        profile.bio = check_bio(body.bio, problems, saved)
         changed.append("bio")
     replaced: dict[SelectionCategory, list[Selection]] = {}
     for category, attribute in _FIELDS.items():
         values = getattr(body, attribute)
         if values is not None:
-            replaced[category] = check_selections(category, values, problems)
+            replaced[category] = check_selections(category, values, problems, saved)
             changed.append(attribute)
     prompts = (
-        check_prompts(_prompt_pairs(body.prompts), problems, minimum=0)
+        check_prompts(_prompt_pairs(body.prompts), problems, saved, minimum=0)
         if body.prompts is not None
         else None
     )

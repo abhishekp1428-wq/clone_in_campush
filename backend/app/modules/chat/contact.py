@@ -2,6 +2,10 @@
 Duo's games (``activities.service``) or propose as its name (``duos.names``), which
 would otherwise carry them.
 
+A profile's words are held to the same rule on every plan (``profiles.rules``): the
+whole campus reads a profile, so a number on it reaches people nobody chose. The rest
+of this note is about the Free plan.
+
 Free gives one message. At the app's full length that is not a conversation
 opener, it is one free delivery of a phone number: the student writes their
 Instagram handle, the pair leave for WhatsApp, and the app has given away the
@@ -127,10 +131,11 @@ _REFUSED = {
     "link": "Links",
 }
 Written = Literal["message", "answer", "name"]
-_WHERE: dict[Written, str] = {
+_WHERE: dict[Written | Literal["profile"], str] = {
     "message": "a free message",
     "answer": "a free answer",
     "name": "a Duo name on Free",
+    "profile": "your profile",
 }
 _INSTEAD: dict[Written, str] = {
     "message": "Say hello here — you can swap details once you're talking.",
@@ -139,15 +144,23 @@ _INSTEAD: dict[Written, str] = {
 }
 
 
+def contact_refusal(
+    text: str, written: Written | Literal["profile"], *, platforms: bool = True
+) -> str | None:
+    """Why ``text`` can't go where it's being written, in a sentence; None when it can."""
+    found = contact_details_in(text, platforms=platforms)
+    return None if found is None else f"{_REFUSED[found]} can't go in {_WHERE[written]}."
+
+
 def refuse_contact_details(text: str, written: Written, *, platforms: bool = True) -> None:
     """422 ``contact_details_refused`` when ``text`` carries a contact detail, worded
     for what was being written. The caller decides whether the writer's plan holds
     them to this."""
-    found = contact_details_in(text, platforms=platforms)
-    if found is not None:
+    refusal = contact_refusal(text, written, platforms=platforms)
+    if refusal is not None:
         raise unprocessable(
             "contact_details_refused",
-            f"{_REFUSED[found]} can't go in {_WHERE[written]}.",
+            refusal,
             fields={"text": "contact_details"},
             detail=_INSTEAD[written],
         )

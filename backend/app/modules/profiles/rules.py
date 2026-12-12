@@ -3,19 +3,28 @@
 Every value is cleaned the way the app cleans it (control characters dropped,
 spaces collapsed) and then checked. Problems are collected per field and
 reported together as one 422 ``profile_invalid`` with ``fields``.
+
+Whatever another student can read (name, username, city, campus location, the
+intention in their own words, the four lists, prompts and bio) also carries no
+contact details, on every plan: the whole campus reads a profile. ``saved`` is
+what's on the profile already (``service``): those words stay as they are, so only
+new ones are checked.
 """
 
 from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta, timezone
 
 from app.core.errors import AppError, unprocessable
 from app.core.text import mixes_lookalike_scripts, strip_invisible
 from app.db.enums import Identity, SelectionCategory
+from app.modules.chat.contact import contact_refusal
 from app.modules.profiles.catalog import (
+    CAMPUS_LOCATION_OPTIONS,
     INTENT_IDS,
     PROMPT_BANK,
     RED_FLAG_IDS,
@@ -68,10 +77,19 @@ def invalid(fields: dict[str, str]) -> AppError:
     return unprocessable("profile_invalid", "Some answers need another look.", fields=fields)
 
 
+def _check_contact(
+    words: Iterable[str], name: str, problems: Problems, saved: Collection[str]
+) -> None:
+    """No contact details in the new words of one field, read together."""
+    refusal = contact_refusal("\n".join(w for w in words if w not in saved), "profile")
+    if refusal:
+        problems.add(name, refusal)
+
+
 # --- single values ----------------------------------------------------------------------
 
 
-def check_name(value: str, problems: Problems) -> str:
+def check_name(value: str, problems: Problems, saved: Collection[str] = ()) -> str:
     name = clean_text(value)
     allowed = all(
         ch.isalpha() or ch.isdigit() or ch in " .'-" for ch in name
@@ -82,6 +100,7 @@ def check_name(value: str, problems: Problems) -> str:
         # Latin letters with Cyrillic or Greek ones that look the same is how a
         # name is made to pass for someone else's (SEC-023).
         problems.add("name", "Write your name in one alphabet.")
+    _check_contact([name], "name", problems, saved)
     return name
 
 
@@ -95,11 +114,12 @@ def username_problem(value: str) -> str | None:
     return None
 
 
-def check_username(value: str, problems: Problems) -> str:
+def check_username(value: str, problems: Problems, saved: Collection[str] = ()) -> str:
     username = value.strip().lower()
     problem = username_problem(username)
     if problem:
         problems.add("username", problem)
+    _check_contact([username], "username", problems, saved)
     return username
 
 
@@ -146,6 +166,14 @@ def check_option_or_own(
     return answer
 
 
+def check_campus_location(value: str, problems: Problems, saved: Collection[str] = ()) -> str:
+    location = check_option_or_own(
+        value, CAMPUS_LOCATION_OPTIONS, "campusLocation", problems, required=False
+    )
+    _check_contact([location], "campusLocation", problems, saved)
+    return location
+
+
 def check_semester(value: str, problems: Problems) -> str:
     semester = clean_text(value)
     if not SEMESTER_PATTERN.match(semester):
@@ -161,16 +189,19 @@ def check_graduation_year(value: str, problems: Problems) -> str:
     return year
 
 
-def check_city(value: str, problems: Problems) -> str:
+def check_city(value: str, problems: Problems, saved: Collection[str] = ()) -> str:
     city = clean_text(value)
     if not Limits.CITY_MIN <= len(city) <= Limits.CITY_MAX or not all(
         ch.isalpha() or ch in " .'-" for ch in city
     ):
         problems.add("city", "Enter your city.")
+    _check_contact([city], "city", problems, saved)
     return city
 
 
-def check_intent(intention: str, custom: str, problems: Problems) -> tuple[str | None, str | None]:
+def check_intent(
+    intention: str, custom: str, problems: Problems, saved: Collection[str] = ()
+) -> tuple[str | None, str | None]:
     """→ (intent id, own words). Exactly one is set."""
     if intention in INTENT_IDS:
         return intention, None
@@ -180,15 +211,17 @@ def check_intent(intention: str, custom: str, problems: Problems) -> tuple[str |
             problems.add("customIntention", "Tell us a little more.")
         elif len(words) > Limits.CUSTOM_INTENT:
             problems.add("customIntention", f"Keep it under {Limits.CUSTOM_INTENT} characters.")
+        _check_contact([words], "customIntention", problems, saved)
         return None, words
     problems.add("intention", "Choose what brings you here.")
     return None, None
 
 
-def check_bio(value: str, problems: Problems) -> str:
+def check_bio(value: str, problems: Problems, saved: Collection[str] = ()) -> str:
     bio = clean_text(value)
     if not Limits.BIO_MIN <= len(bio) <= Limits.BIO_MAX:
         problems.add("bio", f"Write {Limits.BIO_MIN} to {Limits.BIO_MAX} characters.")
+    _check_contact([bio], "bio", problems, saved)
     return bio
 
 
@@ -210,7 +243,10 @@ FIELD_OF: dict[SelectionCategory, str] = {
 
 
 def check_selections(
-    category: SelectionCategory, values: list[str], problems: Problems
+    category: SelectionCategory,
+    values: list[str],
+    problems: Problems,
+    saved: Collection[str] = (),
 ) -> list[Selection]:
     options, minimum, maximum = SELECTIONS[category]
     name = FIELD_OF[category]
@@ -226,6 +262,7 @@ def check_selections(
         problems.add(
             name, f"Pick {minimum} to {maximum}." if minimum > 1 else f"Pick up to {maximum}."
         )
+    _check_contact((item.value for item in chosen if item.is_custom), name, problems, saved)
     return chosen
 
 
@@ -242,7 +279,11 @@ def to_prompt_question(value: str) -> str:
 
 
 def check_prompts(
-    prompts: list[tuple[str, str]], problems: Problems, *, minimum: int
+    prompts: list[tuple[str, str]],
+    problems: Problems,
+    saved: Collection[str] = (),
+    *,
+    minimum: int,
 ) -> list[PromptAnswer]:
     checked: list[PromptAnswer] = []
     questions: set[str] = set()
@@ -265,6 +306,7 @@ def check_prompts(
         if question.lower() in questions:
             problems.add(name, "Pick a different prompt.")
         questions.add(question.lower())
+        _check_contact([question, answer] if is_custom else [answer], name, problems, saved)
         checked.append(PromptAnswer(question=question, answer=answer, is_custom=is_custom))
     if not minimum <= len(checked) <= Limits.PROMPTS_MAX:
         problems.add("prompts", f"Answer {minimum} to {Limits.PROMPTS_MAX} prompts.")

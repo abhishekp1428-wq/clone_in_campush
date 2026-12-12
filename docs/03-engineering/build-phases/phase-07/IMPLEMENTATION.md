@@ -37,6 +37,7 @@ Supporting pieces:
 | Red flags | 1–5 including one in their own words (≤ 100); only known ids |
 | Prompts | Onboarding 2, Edit profile 0–3; bank or own question ≤ 70 (gets a trailing "…"); answers 3–160; questions distinct |
 | Bio | 8–180 |
+| Anything another student reads (name, username, city, campus location, own-words intent, interests, vibes, rhythm, hangout, prompts, bio) | No phone number, handle, link or other app, on any plan (`chat/contact.py`). New words only: what's on the profile already stays and doesn't block another edit |
 
 ## Frontend
 
