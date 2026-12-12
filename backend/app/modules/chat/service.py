@@ -332,23 +332,29 @@ async def edit(
     """New words for a message the student sent. Editing costs no allowance:
     the message was already paid for when it was sent. The plan holds the new
     words as it held the first ones, or "hi" could be edited into a phone number;
-    on Free it can be changed only until the other member has read it."""
+    on Free it can be changed only until the other member has seen it."""
     cleaned = clean_text(text)
     if not cleaned:
         raise unprocessable("message_empty", "Say something, or delete it instead.")
     match, message = await _own_message(db, viewer_id, duo_id, message_id)
     plan = await effective_plan(db, viewer_id, datetime.now(UTC))
     if plan.message_char_limit is not None:
-        # On Free, only until it's read: each version is checked, but edited again and
-        # again one message would carry a number a piece at a time.
-        read = await db.scalar(
-            select(DuoMember.last_read_seq).where(
-                DuoMember.match_id == match.id,
-                DuoMember.user_id == partner_of(match, viewer_id),
+        # On Free, only until it's seen: each version is checked, but edited again and
+        # again one message would carry a number a piece at a time. "Seen" is what the
+        # sender can already tell: the read where both have receipts on, otherwise the
+        # delivery (the second tick). A read the receipts hide must not show here.
+        partner = partner_of(match, viewer_id)
+        receipts = await receipts_on(db, viewer_id, partner)
+        reached = await db.scalar(
+            select(DuoMember.last_read_seq if receipts else DuoMember.delivered_up_to_seq).where(
+                DuoMember.match_id == match.id, DuoMember.user_id == partner
             )
         )
-        if (read or 0) >= message.seq:
-            raise conflict("message_already_read", "It's been read, so it can't be changed now.")
+        if (reached or 0) >= message.seq:
+            raise conflict(
+                "message_edit_closed",
+                f"It's been {'seen' if receipts else 'delivered'}, so it can't be changed now.",
+            )
     _held_to(plan, cleaned)
     message.body = encrypt_text(cipher, match.id, cleaned)
     message.edited_at = datetime.now(UTC)

@@ -18,7 +18,7 @@ import pytest
 from app.core.errors import AppError
 from app.modules.chat.contact import contact_details_in, refuse_contact_details
 from tests.auth.conftest import AuthHarness
-from tests.chat.conftest import client_of, send, sent, texts
+from tests.chat.conftest import client_of, page, send, sent, texts
 from tests.duos.conftest import matched_pair
 
 pytestmark = pytest.mark.integration
@@ -344,21 +344,56 @@ async def test_a_paid_plans_edit_is_not_read(auth: AuthHarness) -> None:
         assert edited.json()["text"] == words.strip()
 
 
-async def test_on_free_a_message_can_be_changed_only_until_its_read(auth: AuthHarness) -> None:
+async def deliver(client: httpx.AsyncClient, duo_id: str, up_to: int) -> None:
+    delivered = await client.post(f"/v1/duos/{duo_id}/messages/delivered", json={"upToSeq": up_to})
+    assert delivered.status_code == 200, delivered.text
+
+
+async def test_on_free_a_message_can_be_changed_only_until_its_seen(auth: AuthHarness) -> None:
     """Otherwise one Free message is an open channel: edited again and again, a piece of
-    a number at a time. Until it's read, the other member only sees checked words."""
+    a number at a time. Until they've seen it, the other member only sees checked words."""
     pair = await matched_pair(auth, plan=None)
     async with client_of(auth, pair.a) as alice, client_of(auth, pair.b) as bob:
         message = await sent(alice, pair.duo_id, "hi")
         changed = await edit(alice, pair.duo_id, message["id"], "hi there")
         assert changed.status_code == 200, changed.text
+        # Delivered is the second tick; with receipts on, "Seen" is what closes it.
+        await deliver(bob, pair.duo_id, 1)
+        still = await edit(alice, pair.duo_id, message["id"], "hi there again")
+        assert still.status_code == 200, still.text
         read = await bob.post(f"/v1/duos/{pair.duo_id}/messages/read", json={"upToSeq": 1})
         assert read.status_code == 200, read.text
         refused = await edit(alice, pair.duo_id, message["id"], "hi again")
         assert refused.status_code == 409, refused.text
-        assert refused.json()["code"] == "message_already_read"
-        assert refused.json()["title"] == "It's been read, so it can't be changed now."
-        assert await texts(bob, pair.duo_id) == ["hi there"]
+        assert refused.json()["code"] == "message_edit_closed"
+        assert refused.json()["title"] == "It's been seen, so it can't be changed now."
+        assert await texts(bob, pair.duo_id) == ["hi there again"]
+
+
+@pytest.mark.parametrize("who", ["sender", "partner"])
+async def test_with_receipts_off_the_edit_window_follows_delivery_not_the_read(
+    auth: AuthHarness, who: str
+) -> None:
+    """Read receipts are off for one of them, so the sender can't be told about a read:
+    the window closes at what they can already see, the second tick."""
+    pair = await matched_pair(auth, plan=None)
+    async with client_of(auth, pair.a) as alice, client_of(auth, pair.b) as bob:
+        quiet = alice if who == "sender" else bob
+        turned = await quiet.patch("/v1/me/settings", json={"readReceipts": False})
+        assert turned.status_code == 200, turned.text
+        message = await sent(alice, pair.duo_id, "hi")
+        read = await bob.post(f"/v1/duos/{pair.duo_id}/messages/read", json={"upToSeq": 1})
+        assert read.status_code == 200, read.text
+        # Read, and nothing the sender can see says so: the edit goes through.
+        unseen = await edit(alice, pair.duo_id, message["id"], "hi there")
+        assert unseen.status_code == 200, unseen.text
+        assert (await page(alice, pair.duo_id))["partnerReadUpTo"] is None
+        await deliver(bob, pair.duo_id, 1)
+        refused = await edit(alice, pair.duo_id, message["id"], "hi again")
+        assert refused.status_code == 409, refused.text
+        assert refused.json()["code"] == "message_edit_closed"
+        assert refused.json()["title"] == "It's been delivered, so it can't be changed now."
+        assert (await page(alice, pair.duo_id))["partnerDeliveredUpTo"] == 1
 
 
 async def test_a_paid_message_can_be_changed_after_its_read(auth: AuthHarness) -> None:

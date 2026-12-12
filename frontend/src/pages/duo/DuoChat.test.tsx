@@ -109,8 +109,8 @@ describe("editing a message", () => {
       new ApiError({
         kind: "http",
         status: 409,
-        code: "message_already_read",
-        title: "It's been read, so it can't be changed now.",
+        code: "message_edit_closed",
+        title: "It's been seen, so it can't be changed now.",
       }),
     );
     open();
@@ -119,7 +119,7 @@ describe("editing a message", () => {
     expect(app.editMessage).toHaveBeenCalledWith("duo-1", "m1", "hi, call me at 9876543210");
     expect(toast).toHaveBeenCalledWith({
       title: "Couldn't change it",
-      description: "It's been read, so it can't be changed now.",
+      description: "It's been seen, so it can't be changed now.",
     });
     expect(screen.getByText("Editing")).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Message Kavya" })).toHaveValue("hi, call me at 9876543210");

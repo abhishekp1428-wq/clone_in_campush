@@ -227,8 +227,9 @@ Most of it is a view of the server:
   the Duo home read each Duo's `conversation` summary (last message, unread).
   Messages are never saved on the device. An edit isn't optimistic: the edit
   stays open with its words until the server takes them, since on Free it can
-  refuse them (contact details, or `message_already_read`: a Free message can be
-  changed only until it's read).
+  refuse them (contact details, or `message_edit_closed`: a Free message can be
+  changed only until it's seen: read where both members have read receipts on,
+  delivered (the second tick) where not, so a read the receipts hide never shows).
 - **Activities are the server's** (`activityService`, Phase 14): the Duo loads
   its runs when it opens (`loadActivities`), each screen starts or resumes its
   run (`useRun`: the server picks the questions) and seals answers with a
