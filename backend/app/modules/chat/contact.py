@@ -17,6 +17,25 @@ says so. Someone who has paid for the conversation is not policed: they bought
 it, and reading their words to decide whether they may say "insta" is both
 hostile and beside the point.
 
+What counts as a contact detail is what a reader would take for one, and no more,
+because the same rule reads a whole campus's bios (``profiles.rules``) and an ordinary
+sentence is full of numbers:
+
+- A number: seven digits or more with only spaces, dots, dashes, brackets, "+" or "_"
+  between them, or ten digits from a 6 to 9 in the text with anything between them
+  ("98765 then 43210"), once times, years and dates are taken out. A date or two
+  years ("14.02.2025", "2023-2027") on their own are not one, so "Batch 2023-2027,
+  5'10" is a bio and "98765, 43210" is a number.
+- A handle: an "@" with three characters after it, or with a space after it and a name
+  that has a digit or an underscore ("@ rahul_99", not "@ the canteen").
+- An app: a platform's name as a whole word ("insta", "whatsapp", "ig"), and "snap"
+  where it reads as the app ("snap me", "snap:", "on snap", "snap rahul_99") and not
+  as a word ("snap judgements").
+- A link.
+
+Everything is read in its reading form (``_reading``): the way it looks to a reader,
+with look-alike and invisible characters folded away.
+
 What this is *not*: moderation. It makes no judgement about anybody, nothing
 is recorded, and the student is told plainly what happened and what to do
 instead. It is a paywall holding its shape, not a filter on what students may
@@ -31,21 +50,17 @@ from typing import Literal
 
 from app.core.errors import unprocessable
 
-#: Digits in one number, whatever people put between them.
-#: Seven is below every Indian mobile number (ten) and above a room number, a
+#: Digits in one number, with only the separators a number is dictated with between
+#: them. Seven is below every Indian mobile number (ten) and above a room number, a
 #: time, a year or a bus route, which is the kind of number a first message
 #: actually contains.
 DIGIT_RUN = 7
-#: Digits in the whole text, however they're spread out ("98765 then 43210"): a
-#: mobile number's worth, outside two years or a date.
-DIGITS_IN_ALL = 10
 
 #: Where a conversation goes to stop being ours. Matched as whole words, so
-#: "snapped", "instant" and "telegraph" are left alone.
+#: "snapped", "instant" and "telegraph" are left alone. "snap" is below.
 PLATFORMS = (
     "insta",
     "instagram",
-    "snap",
     "snapchat",
     "whatsapp",
     "whatsap",
@@ -56,16 +71,25 @@ PLATFORMS = (
 )
 
 _PLATFORM = re.compile(rf"\b({'|'.join(PLATFORMS)})\b", re.IGNORECASE)
+#: "snap" is also a word ("snap judgements", "a snap decision"), so by itself it is
+#: not the app. It is where it reads as one: "snap me", "snap:", "snap - rahul", "on
+#: snap", or with a handle after it ("snap rahul_99").
+_SNAP = re.compile(
+    r"\bon\s+snap\b|\bsnap(?:\s*:|\s+[-\u2013\u2014]|\s+me\b|\s+[a-z][a-z0-9._]*[\d_])",
+    re.IGNORECASE,
+)
 #: A handle somebody can be found by. Three characters is the shortest handle
-#: worth having; "@" alone, or "@ 5pm", is not one, but "@ rahul_99" is.
-_HANDLE = re.compile(r"@(?:[a-z0-9._]{3,}|\s?[a-z_][a-z0-9._]{2,})", re.IGNORECASE)
+#: worth having; "@" alone, or "@ 5pm", is not one. With a space after the "@" it is
+#: only when the name has a digit or an underscore, as "@ rahul_99" does and "meet
+#: me @ the canteen" doesn't.
+_HANDLE = re.compile(r"@(?:[a-z0-9._]{3,}|\s+[a-z_][a-z0-9._]+[\d_])", re.IGNORECASE)
 _LINK = re.compile(r"(https?://|www\.|\b[a-z0-9-]+\.(com|in|me|net|org|link|gg)\b)", re.IGNORECASE)
-#: What can sit between the digits of one number: anything that isn't a letter or a
-#: digit ("98765 43210", "98765, 43210", a dash of any length, an emoji), except a
-#: colon, which is how a time is written ("6:30").
-_BETWEEN = r"(?:[^\w:]|_)"
+#: What can sit between the digits of one number, when it is dictated as a number:
+#: spaces, dots, dashes, brackets, "+" and "_". Not a comma, a slash, a colon or a
+#: word, which a date, a time or a list uses far more often than a phone number.
+_BETWEEN = r"[\s.\-()+_]"
 #: Every digit with nothing but those between it and the next: one number, as it
-#: would be read out.
+#: would be read out. "98765 43210" and "9876-543-210" are each one of these.
 _NUMBER = re.compile(rf"\d(?:{_BETWEEN}*\d)*")
 _YEAR = r"(?:19|20)\d\d"
 #: Two years ("2022-2026") or a full date ("14.02.2025"), which have as many digits
@@ -74,6 +98,15 @@ _YEAR = r"(?:19|20)\d\d"
 _YEARS_OR_DATE = re.compile(
     rf"{_YEAR}{_BETWEEN}+{_YEAR}"
     rf"|(?:0?[1-9]|[12]\d|3[01]){_BETWEEN}+(?:0?[1-9]|1[0-2]){_BETWEEN}+{_YEAR}"
+)
+#: An Indian mobile number: ten digits, the first of them 6 to 9.
+_MOBILE = re.compile(r"[6-9]\d{9}")
+#: What no number in a text is a phone number's: a time ("6:30"), a year, or a day, month
+#: and year with a few characters between them ("16/11/2026"). Taken out before the
+#: text's digits are read as one run, so a bio's "2027" and "5'11" don't add up to one.
+_NOT_A_NUMBER = re.compile(
+    rf"(?<![\d:])(?:(?:0?[1-9]|[12]\d|3[01])[^\w:]{{1,3}}(?:0?[1-9]|1[0-2])[^\w:]{{1,3}}{_YEAR}"
+    rf"|\d{{1,2}}:\d\d|{_YEAR})(?![\d:])"
 )
 
 
@@ -97,10 +130,14 @@ def _digits(number: str) -> int:
 
 
 def _has_phone_number(text: str) -> bool:
-    numbers = [n for n in _NUMBER.findall(text) if not _YEARS_OR_DATE.fullmatch(n)]
-    return any(_digits(n) >= DIGIT_RUN for n in numbers) or (
-        sum(map(_digits, numbers)) >= DIGITS_IN_ALL
-    )
+    """A number written as one (seven digits or more, a year or a date aside), or a
+    mobile number's ten digits in the text whatever is written between them: "98765
+    then 43210", "98765, 43210", a dash of any length."""
+    if any(
+        _digits(n) >= DIGIT_RUN and not _YEARS_OR_DATE.fullmatch(n) for n in _NUMBER.findall(text)
+    ):
+        return True
+    return _MOBILE.search(re.sub(r"\D", "", _NOT_A_NUMBER.sub(" ", text))) is not None
 
 
 def contact_details_in(text: str, *, platforms: bool = True) -> str | None:
@@ -115,7 +152,7 @@ def contact_details_in(text: str, *, platforms: bool = True) -> str | None:
         return "number"
     if _HANDLE.search(plain):
         return "handle"
-    if platforms and _PLATFORM.search(plain):
+    if platforms and (_PLATFORM.search(plain) or _SNAP.search(plain)):
         return "platform"
     if _LINK.search(plain):
         return "link"

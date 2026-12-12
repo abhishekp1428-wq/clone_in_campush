@@ -210,6 +210,72 @@ def test_a_handle_app_or_link_is_read_as_its_reader_would(text: str, found: str)
     assert contact_details_in(text) == found
 
 
+#: What a student writes about themselves: numbers everywhere, none of them a phone's.
+BIOS = [
+    "Class of 2027 \u2022 5'11 \u2022 20 yo",
+    "CSE '27 | 19 | 5'8 | Gwalior",
+    "Batch 2023-2027, 5'10, chai over coffee",
+    "2nd year, 19, 5'6, hostel 3",
+    "Born 14 Feb 2005, batch of 2023",
+    "14/02/2005 | Aquarius | Batch 2027",
+    "6'1, 21, gym at 6:30, class at 9:00",
+    "JEE 2022 survivor. 2 backlogs, 0 regrets. 10/10 maggi.",
+    "Find me @ the canteen",
+    "Meet me @ library after 5",
+    "Awake at 2am, asleep at 10:30 class",
+    "CGPA 8.45, IELTS 7.5, 2 cats",
+    "Top 3: Interstellar (2014), Dangal (2016), 3 Idiots (2009)",
+    "Snap judgements are usually wrong",
+    "400m in 58.2 s, 10k in 52:14",
+    "Reader: 1984, Catch-22, Fahrenheit 451",
+    "Chai, long walks, terrible puns.",
+    "20 | CSE | 5'9 | Delhi -> Gwalior",
+    "Cricket: 142 runs in 2024, 6 wickets",
+    "\u092e\u0948\u0902 20 \u0938\u093e\u0932 \u0915\u0940 \u0939\u0942\u0901, "  # Hindi
+    "\u092c\u0948\u091a 2027",
+]
+
+
+@pytest.mark.parametrize("text", BIOS)
+def test_an_ordinary_bio_is_not_a_contact_detail(text: str) -> None:
+    assert contact_details_in(text) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("Discord mods stay away", "platform"),
+        ("I don't have insta, talk to me here", "platform"),
+        # A space after the @ is a handle only when the name reads as one.
+        ("find me @ rahul99", "handle"),
+        ("find me @ rahul_k", "handle"),
+        ("find me @  rahul_99", "handle"),
+        # "snap" is the app when it reads as one, and a word otherwise.
+        ("snap me", "platform"),
+        ("Snap: rahul", "platform"),
+        ("snap - rahul", "platform"),
+        ("add me on snap", "platform"),
+        ("my snap rahul_99", "platform"),
+        ("snap rahul99", "platform"),
+    ],
+)
+def test_an_app_or_a_handle_is_still_one(text: str, found: str) -> None:
+    assert contact_details_in(text) == found
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Snap judgements are usually wrong",
+        "a snap decision, then a snapshot",
+        "it was a snap to learn",
+        "@ the canteen, @ 5pm",
+    ],
+)
+def test_a_word_that_is_also_an_apps_name_is_a_word(text: str) -> None:
+    assert contact_details_in(text) is None
+
+
 def test_an_app_name_in_a_link_is_still_a_link_where_apps_are_allowed() -> None:
     assert contact_details_in("instagram\uff0ecom", platforms=False) == "link"
 
