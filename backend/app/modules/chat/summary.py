@@ -9,8 +9,9 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 
-from sqlalchemy import ColumnElement, and_, exists, func, select
+from sqlalchemy import ColumnElement, and_, exists, func, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.core.crypto import DecryptionError, FieldCipher
 from app.core.logging import get_logger
@@ -78,15 +79,20 @@ async def summaries(
     ids = [match.id for match in matches]
     visible = visible_to(viewer_id)
 
-    last_rows = (
-        await db.scalars(
-            select(DuoMessage)
-            .where(DuoMessage.match_id.in_(ids), *visible)
-            .order_by(DuoMessage.match_id, DuoMessage.seq.desc())
-            .distinct(DuoMessage.match_id)
-        )
-    ).all()
-    last = {message.match_id: message for message in last_rows}
+    # Per Duo, back from its newest message to the first one the viewer can see:
+    # a row or two each. DISTINCT ON would read every message ever sent in them.
+    newest = aliased(
+        DuoMessage,
+        select(DuoMessage)
+        .where(DuoMessage.match_id == Match.id, *visible)
+        .order_by(DuoMessage.seq.desc())
+        .limit(1)
+        .lateral(),
+    )
+    last_rows = await db.scalars(
+        select(newest).select_from(Match).join(newest, true()).where(Match.id.in_(ids))
+    )
+    last = {message.match_id: message for message in last_rows.all()}
 
     unread_rows = await db.execute(
         select(DuoMessage.match_id, func.count())
