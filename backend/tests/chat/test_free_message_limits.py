@@ -153,6 +153,89 @@ def test_a_number_cant_hide_beside_or_inside_years_and_dates(text: str) -> None:
     assert contact_details_in(text) == "number"
 
 
+KEYCAPS = "".join(f"{digit}\ufe0f\u20e3" for digit in "9876543210")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Read as one number, whatever invisible or combining character is between.
+        f"call {KEYCAPS}",
+        "98765\u200d43210",  # zero-width joiner
+        "98765\u200c43210",  # zero-width non-joiner
+        "98765\u034f43210",  # combining grapheme joiner
+        "98765\ufe0f43210",  # variation selectors
+        "98765\ufe0043210",
+        "98765\u180b43210",  # Mongolian free variation selector
+        "98765\u17b443210",  # Khmer inherent vowel
+        "".join(f"{digit}\u0301" for digit in "9876543210"),  # a mark on each digit
+        "".join(f"{digit}\u0332" for digit in "9876543210"),
+        # Whatever separates its halves.
+        "call 98765, 43210",
+        "call 98765/43210",
+        "98765\u201343210",  # en dash
+        "98765\u201443210",  # em dash
+        "98765\u201043210",
+        "98765\u201143210",
+        "98765\u221243210",  # minus sign
+        "98765\uff0d43210",  # full-width hyphen
+        "98765\u00b743210",
+        "98765\u202243210",
+        "98765|43210",
+        "98765*43210",
+        "98765'43210",
+        "98765\U0001f52543210",  # an emoji between
+        # Ten digits in one text are a number, even with words between.
+        "98765 then 43210",
+        "98765:43210",
+    ],
+)
+def test_a_number_is_read_as_its_reader_would(text: str) -> None:
+    assert contact_details_in(text) == "number"
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("find me \uff20rahul_99", "handle"),  # a full-width @
+        ("\ufe6brahul_99", "handle"),
+        ("@ rahul_99", "handle"),
+        ("ig: rahul_99", "platform"),
+        ("rahul_99 on ig", "platform"),
+        ("in\u200dsta rahul", "platform"),
+        ("t\uff0eme/rahul", "link"),  # a full-width dot
+    ],
+)
+def test_a_handle_app_or_link_is_read_as_its_reader_would(text: str, found: str) -> None:
+    assert contact_details_in(text) == found
+
+
+def test_an_app_name_in_a_link_is_still_a_link_where_apps_are_allowed() -> None:
+    assert contact_details_in("instagram\uff0ecom", platforms=False) == "link"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "see you 16/11/2026",
+        "meet at 6:30",
+        "class 10:30-11:30 then lab",
+        "scored 3-2, then 4-1",
+        "\u20b9500 for 2 plates",
+        "1,50,000 fees",
+        "room 204, 305 and 410",
+        "2nd year, 4th sem, 21 yrs",
+        "@ 5pm at the canteen",
+        # Hindi, with a digit.
+        "\u092e\u0948\u0902 3 \u092c\u091c\u0947 \u0906\u090a\u0901\u0917\u093e",
+        "big plans for the weekend",
+        "the fest on 16/11/2026",
+    ],
+)
+def test_everyday_numbers_and_words_are_still_fine(text: str) -> None:
+    assert contact_details_in(text) is None
+
+
 # --- an edit is held to the same plan ---------------------------------------------------------
 
 

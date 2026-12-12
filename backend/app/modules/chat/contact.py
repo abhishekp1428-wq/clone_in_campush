@@ -31,6 +31,9 @@ from app.core.errors import unprocessable
 #: time, a year or a bus route, which is the kind of number a first message
 #: actually contains.
 DIGIT_RUN = 7
+#: Digits in the whole text, however they're spread out ("98765 then 43210"): a
+#: mobile number's worth, outside two years or a date.
+DIGITS_IN_ALL = 10
 
 #: Where a conversation goes to stop being ours. Matched as whole words, so
 #: "snapped", "instant" and "telegraph" are left alone.
@@ -44,19 +47,20 @@ PLATFORMS = (
     "wtsp",
     "telegram",
     "discord",
+    "ig",
 )
 
 _PLATFORM = re.compile(rf"\b({'|'.join(PLATFORMS)})\b", re.IGNORECASE)
 #: A handle somebody can be found by. Three characters is the shortest handle
-#: worth having; "@" alone, or "@ 5pm", is not one.
-_HANDLE = re.compile(r"@[a-z0-9._]{3,}", re.IGNORECASE)
+#: worth having; "@" alone, or "@ 5pm", is not one, but "@ rahul_99" is.
+_HANDLE = re.compile(r"@(?:[a-z0-9._]{3,}|\s?[a-z_][a-z0-9._]{2,})", re.IGNORECASE)
 _LINK = re.compile(r"(https?://|www\.|\b[a-z0-9-]+\.(com|in|me|net|org|link|gg)\b)", re.IGNORECASE)
-#: What people put between the digits of a number they are dictating. Slashes
-#: and colons are deliberately absent: dates and times use them far more often
-#: than phone numbers do, and "16/11/2026" is not an address book.
-_BETWEEN = r"[\s.\-()+_]"
+#: What can sit between the digits of one number: anything that isn't a letter or a
+#: digit ("98765 43210", "98765, 43210", a dash of any length, an emoji), except a
+#: colon, which is how a time is written ("6:30").
+_BETWEEN = r"(?:[^\w:]|_)"
 #: Every digit with nothing but those between it and the next: one number, as it
-#: would be read out. "98765 43210" and "9876-543-210" are each one of these.
+#: would be read out.
 _NUMBER = re.compile(rf"\d(?:{_BETWEEN}*\d)*")
 _YEAR = r"(?:19|20)\d\d"
 #: Two years ("2022-2026") or a full date ("14.02.2025"), which have as many digits
@@ -68,13 +72,30 @@ _YEARS_OR_DATE = re.compile(
 )
 
 
-def _as_ascii_digits(text: str) -> str:
-    """Devanagari, Arabic-Indic and full-width digits as the numbers they are."""
-    return "".join(str(unicodedata.digit(c)) if c.isdigit() else c for c in text)
+#: What a reader doesn't see as a character of its own: combining marks (a keycap's
+#: box, an accent on a digit), and the invisible ones (the zero-width joiners kept in
+#: stored text for Hindi and emoji, variation selectors).
+_UNSEEN = frozenset({"Mn", "Me", "Cf"})
 
 
-def _is_phone_number(number: str) -> bool:
-    return sum(c.isdigit() for c in number) >= DIGIT_RUN and not _YEARS_OR_DATE.fullmatch(number)
+def _reading(text: str) -> str:
+    """The text as its reader takes it in: compatibility forms folded (a full-width @
+    or dot is an @ or a dot), every kind of digit as an ASCII one, and nothing unseen.
+    Only for matching; the text is stored as it was written."""
+    folded = unicodedata.normalize("NFKC", text)
+    digits = "".join(str(unicodedata.digit(c)) if c.isdigit() else c for c in folded)
+    return "".join(c for c in digits if unicodedata.category(c) not in _UNSEEN)
+
+
+def _digits(number: str) -> int:
+    return sum(c.isdigit() for c in number)
+
+
+def _has_phone_number(text: str) -> bool:
+    numbers = [n for n in _NUMBER.findall(text) if not _YEARS_OR_DATE.fullmatch(n)]
+    return any(_digits(n) >= DIGIT_RUN for n in numbers) or (
+        sum(map(_digits, numbers)) >= DIGITS_IN_ALL
+    )
 
 
 def contact_details_in(text: str, *, platforms: bool = True) -> str | None:
@@ -84,8 +105,8 @@ def contact_details_in(text: str, *, platforms: bool = True) -> str | None:
     The answer names the kind rather than the characters, so a refusal can say
     something useful without quoting back what the student wrote.
     """
-    plain = _as_ascii_digits(text)
-    if any(_is_phone_number(number) for number in _NUMBER.findall(plain)):
+    plain = _reading(text)
+    if _has_phone_number(plain):
         return "number"
     if _HANDLE.search(plain):
         return "handle"
