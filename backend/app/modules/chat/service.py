@@ -325,11 +325,13 @@ async def edit(
     text: str,
 ) -> MessageOut:
     """New words for a message the student sent. Editing costs no allowance:
-    the message was already paid for when it was sent."""
+    the message was already paid for when it was sent. The plan holds the new
+    words as it held the first ones, or "hi" could be edited into a phone number."""
     cleaned = clean_text(text)
     if not cleaned:
         raise unprocessable("message_empty", "Say something, or delete it instead.")
     match, message = await _own_message(db, viewer_id, duo_id, message_id)
+    await _within_plan(db, viewer_id, cleaned)
     message.body = encrypt_text(cipher, match.id, cleaned)
     message.edited_at = datetime.now(UTC)
     emit(db, MESSAGE_CHANGED, {"duoId": str(match.id), "messageId": str(message.id)})

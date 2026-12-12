@@ -12,13 +12,20 @@ Neither is applied to a plan that has bought the conversation.
 
 from __future__ import annotations
 
+import httpx
 import pytest
 
 from tests.auth.conftest import AuthHarness
-from tests.chat.conftest import client_of, send
+from tests.chat.conftest import client_of, send, sent, texts
 from tests.duos.conftest import matched_pair
 
 pytestmark = pytest.mark.integration
+
+
+async def edit(
+    client: httpx.AsyncClient, duo_id: str, message_id: str, text: str
+) -> httpx.Response:
+    return await client.patch(f"/v1/duos/{duo_id}/messages/{message_id}", json={"text": text})
 
 
 async def test_a_free_student_may_say_hello(auth: AuthHarness) -> None:
@@ -87,3 +94,45 @@ async def test_a_paid_plan_is_not_read_at_all(auth: AuthHarness) -> None:
     async with client_of(auth, pair.a) as alice:
         sent = await send(alice, pair.duo_id, "my insta is @rahul_99, call 9876543210 anytime")
         assert sent.status_code == 201, sent.text
+
+
+# --- an edit is held to the same plan ---------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "code"),
+    [
+        ("call me on 9876543210", "contact_details_refused"),
+        ("hello there friend " * 10, "message_too_long_for_plan"),
+    ],
+)
+async def test_an_edit_cant_say_what_a_free_message_cant(
+    auth: AuthHarness, text: str, code: str
+) -> None:
+    """Otherwise "hi" is sent and then edited into the phone number."""
+    pair = await matched_pair(auth, plan=None)
+    async with client_of(auth, pair.a) as alice:
+        message = await sent(alice, pair.duo_id, "hi")
+        refused = await edit(alice, pair.duo_id, message["id"], text)
+        assert refused.status_code == 422, refused.text
+        assert refused.json()["code"] == code
+        assert await texts(alice, pair.duo_id) == ["hi"]
+
+
+async def test_an_ordinary_edit_is_accepted_on_free(auth: AuthHarness) -> None:
+    pair = await matched_pair(auth, plan=None)
+    async with client_of(auth, pair.a) as alice:
+        message = await sent(alice, pair.duo_id, "hi")
+        edited = await edit(alice, pair.duo_id, message["id"], "hi, loved your campus post")
+        assert edited.status_code == 200, edited.text
+        assert edited.json()["text"] == "hi, loved your campus post"
+
+
+async def test_a_paid_plans_edit_is_not_read(auth: AuthHarness) -> None:
+    pair = await matched_pair(auth)  # Crush+, the harness default
+    words = "my insta is @rahul_99, call 9876543210 anytime. " * 3
+    async with client_of(auth, pair.a) as alice:
+        message = await sent(alice, pair.duo_id, "hi")
+        edited = await edit(alice, pair.duo_id, message["id"], words)
+        assert edited.status_code == 200, edited.text
+        assert edited.json()["text"] == words.strip()
