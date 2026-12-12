@@ -79,7 +79,7 @@ def flagged(
     if not is_hand(run):
         raise unprocessable(
             "flag_not_allowed",
-            "Only a This or That pick can carry a flag.",
+            "This game doesn't take a flag.",
             {"flag": "not_allowed"},
         )
     if any(

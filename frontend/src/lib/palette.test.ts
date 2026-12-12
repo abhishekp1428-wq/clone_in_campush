@@ -190,17 +190,14 @@ describe("the palette is calibrated to WCAG AA", () => {
   });
 
   // A game's own paper: This or That's chart-paper stocks. Aubergine words sit on
-  // every stock; rani is drawn on them over an aubergine edge (rani alone falls
-  // under 3:1 there), so the edge is what has to read as a mark.
+  // every stock, and rani is drawn on them over an aubergine edge (rani alone falls
+  // under 3:1 there), so the edge is what reads as the mark. Words at 4.5:1 means
+  // that edge clears the 3:1 a graphic needs as well.
   const STOCKS = ["stock-parrot", "stock-lemon", "stock-sky", "stock-coral"] as const;
 
-  it.each(STOCKS)("aubergine words on %s", (stock) => {
+  it.each(STOCKS)("aubergine words, and the edge under rani's ring, on %s", (stock) => {
     expect(board[stock]).toBeDefined();
     expect(contrast(board.ink ?? "", board[stock] ?? "")).toBeGreaterThanOrEqual(AA);
-  });
-
-  it.each(STOCKS)("the aubergine edge under rani's ring on %s", (stock) => {
-    expect(contrast(board.ink ?? "", board[stock] ?? "")).toBeGreaterThanOrEqual(3);
   });
 
   it("needs that edge: rani alone is under 3:1 on some stock", () => {

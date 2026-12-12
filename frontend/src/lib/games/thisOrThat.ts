@@ -22,7 +22,7 @@ export interface HeadlineRow {
 }
 
 /** The one thing a finished hand says, and the opener Talk about it puts in the draft. */
-export interface Headline {
+interface Headline {
   line: string;
   starter: ConversationStarter;
 }
