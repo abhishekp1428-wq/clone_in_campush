@@ -6,9 +6,9 @@ import {
   bothPickedLine,
   choiceQuestion,
   describeRounds,
-  optionPhrase,
   type ChoiceRun,
 } from "@/lib/activities";
+import { optionPhrase } from "@/lib/games/thisOrThat";
 import { EASE_OUT_QUINT, SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { Choice } from "@/types";

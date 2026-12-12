@@ -30,7 +30,7 @@ function labelSize(labels: readonly [string, string]): string {
   const widest = Math.max(...labels.join(" ").split(/[\s-]+/).map(ems));
   const vw = Math.min(8, 35 / widest).toFixed(2);
   const rem = Math.min(2.1, 8.5 / widest).toFixed(2);
-  return `clamp(16px, ${vw}vw, ${rem}rem)`;
+  return `clamp(15px, ${vw}vw, ${rem}rem)`;
 }
 
 const SIDES = [0, 1] as const satisfies readonly Choice[];

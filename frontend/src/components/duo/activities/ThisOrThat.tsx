@@ -7,8 +7,8 @@ import { type StripRow, TicketStrip } from "@/components/duo/games/boards/Ticket
 import { GameShell } from "@/components/duo/games/GameShell";
 import { INK as INK_PEN } from "@/components/duo/games/marks/papers";
 import { ACTIVITIES } from "@/config/activities";
-import { type ChoiceRun, choiceQuestion, handRows, handSides, optionPhrase } from "@/lib/activities";
-import { headline } from "@/lib/games/thisOrThat";
+import { type ChoiceRun, choiceQuestion, handRows, handSides } from "@/lib/activities";
+import { headline, optionPhrase } from "@/lib/games/thisOrThat";
 import { CROSSFADE, DEAL, DEAL_CLEAR, DEAL_WORDS, INK, INK_MS, SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { Choice, ConversationStarter, DuoParticipant } from "@/types";

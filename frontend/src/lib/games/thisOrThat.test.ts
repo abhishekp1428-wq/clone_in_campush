@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
+import { THIS_OR_THAT_QUESTIONS, type ThisOrThatOption } from "@/data/duoActivities";
 import type { Choice } from "@/types";
-import { headline, type HeadlineOption, type HeadlineRow } from "./thisOrThat";
+import { headline, type HeadlineRow } from "./thisOrThat";
 
-const chai: HeadlineOption = { label: "Late-night chai", starter: "Which chai spot is your favourite?", rare: true };
-const coffee: HeadlineOption = { label: "Morning coffee", starter: "Black, or with milk and sugar?" };
-const series: HeadlineOption = { label: "Series", starter: "What series should I start next?" };
-const movies: HeadlineOption = { label: "Movies", starter: "Which movie would you happily watch again tonight?" };
-const plan: HeadlineOption = { label: "Plan everything", phrase: "planning everything", starter: "What's on this week's list?" };
-const flow: HeadlineOption = { label: "Go with the flow", phrase: "going with the flow", starter: "Most spontaneous thing?" };
+const chai: ThisOrThatOption = { label: "Late-night chai", starter: "Which chai spot is your favourite?", rare: true };
+const coffee: ThisOrThatOption = { label: "Morning coffee", starter: "Black, or with milk and sugar?" };
+const series: ThisOrThatOption = { label: "Series", starter: "What series should I start next?" };
+const movies: ThisOrThatOption = { label: "Movies", starter: "Which movie would you happily watch again tonight?" };
+const plan: ThisOrThatOption = { label: "Plan everything", phrase: "planning everything", starter: "What's on this week's list?" };
+const flow: ThisOrThatOption = { label: "Go with the flow", phrase: "going with the flow", starter: "Most spontaneous thing?" };
 
 function row(
-  options: readonly [HeadlineOption, HeadlineOption],
+  options: readonly [ThisOrThatOption, ThisOrThatOption],
   mine: Choice,
   theirs: Choice,
   flags: { mineFlag?: boolean; theirsFlag?: boolean } = {},
@@ -51,6 +52,17 @@ describe("the headline of a This or That hand", () => {
         text: "Which chai spot is your favourite?",
       },
     });
+  });
+
+  it("says so for each side the editors marked rare, never for its other side", () => {
+    const rare = THIS_OR_THAT_QUESTIONS.filter(({ options }) => options.some((option) => option.rare));
+    expect(rare.length).toBeGreaterThan(10);
+    for (const { id, options } of rare) {
+      const side: Choice = options[0].rare ? 0 : 1;
+      expect(headline([row(options, side, side)], "Kavya")?.line, id).toMatch(/^You both picked .+ over .+\. Not everyone does\.$/);
+      const common: Choice = side === 0 ? 1 : 0;
+      expect(headline([row(options, common, common)], "Kavya")?.line, id).not.toMatch(/Not everyone/);
+    }
   });
 
   it("names the first side you share when none is rare", () => {

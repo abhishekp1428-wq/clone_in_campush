@@ -17,7 +17,6 @@ import {
   type LikelyQuestion,
   type NeverStatement,
   type OurQuestion,
-  type ThisOrThatOption,
 } from "@/data/duoActivities";
 import type {
   ChoiceRound,
@@ -36,7 +35,7 @@ import type {
   WouldYouRatherRun,
 } from "@/types";
 import { likelyLine } from "./games/likely";
-import { headline, type HeadlineRow } from "./games/thisOrThat";
+import { headline, type HeadlineRow, optionPhrase } from "./games/thisOrThat";
 import { trackById } from "./media";
 import { listPhrase } from "./sharedContext";
 
@@ -74,11 +73,6 @@ export interface RoundView {
   minePhrase: string;
   theirsPhrase: string;
   same: boolean;
-}
-
-/** An option as it reads mid-sentence. */
-export function optionPhrase(option: ThisOrThatOption): string {
-  return option.phrase ?? option.label.toLowerCase();
 }
 
 function describeRound(kind: ChoiceGameKind, round: ChoiceRound): RoundView | null {

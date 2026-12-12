@@ -1,19 +1,9 @@
+import type { ThisOrThatOption } from "@/data/duoActivities";
 import type { Choice, ConversationStarter } from "@/types";
-
-/** One side of a This or That card, as the finish reads it. */
-export interface HeadlineOption {
-  label: string;
-  /** How it reads mid-sentence ("planning everything"); else the label, lower-cased. */
-  phrase?: string;
-  /** An editor's mark: few people pick this side. */
-  rare?: boolean;
-  /** The opener this side suggests. */
-  starter: string;
-}
 
 /** A card once both picks are revealed. */
 export interface HeadlineRow {
-  options: readonly [HeadlineOption, HeadlineOption];
+  options: readonly [ThisOrThatOption, ThisOrThatOption];
   mine: Choice;
   theirs: Choice;
   /** "I'll defend this" on your pick, and on theirs. */
@@ -27,7 +17,10 @@ interface Headline {
   starter: ConversationStarter;
 }
 
-const phraseOf = (option: HeadlineOption): string => option.phrase ?? option.label.toLowerCase();
+/** An option as it reads mid-sentence ("planning everything"). */
+export function optionPhrase(option: ThisOrThatOption): string {
+  return option.phrase ?? option.label.toLowerCase();
+}
 
 const other = (choice: Choice): Choice => (choice === 0 ? 1 : 0);
 
@@ -43,30 +36,30 @@ export function headline(rows: readonly HeadlineRow[], partnerName: string): Hea
   const theirStand = rows.find((row) => row.theirsFlag && row.mine !== row.theirs);
   if (theirStand) {
     const option = theirStand.options[theirStand.theirs];
-    return said(`${partnerName} will die on the hill of ${phraseOf(option)}.`, option.starter);
+    return said(`${partnerName} will die on the hill of ${optionPhrase(option)}.`, option.starter);
   }
   const myStand = rows.find((row) => row.mineFlag && row.mine !== row.theirs);
   if (myStand) {
     const option = myStand.options[myStand.mine];
-    return said(`You'll die on the hill of ${phraseOf(option)}.`, option.starter);
+    return said(`You'll die on the hill of ${optionPhrase(option)}.`, option.starter);
   }
   const shared = rows.filter((row) => row.mine === row.theirs);
   const rare = shared.find((row) => row.options[row.mine].rare === true);
   if (rare) {
     const option = rare.options[rare.mine];
     const passed = rare.options[other(rare.mine)];
-    return said(`You both picked ${phraseOf(option)} over ${phraseOf(passed)}. Not everyone does.`, option.starter);
+    return said(`You both picked ${optionPhrase(option)} over ${optionPhrase(passed)}. Not everyone does.`, option.starter);
   }
   const [first] = shared;
   if (first) {
     const option = first.options[first.mine];
-    return said(`You both picked ${phraseOf(option)}.`, option.starter);
+    return said(`You both picked ${optionPhrase(option)}.`, option.starter);
   }
   const [opening] = rows;
   if (!opening) return null;
   const all = rows.length === 10 ? "all ten" : "every one";
   return said(
     `Different sides on ${all}. Plenty to talk about.`,
-    `Make your case for ${phraseOf(opening.options[opening.theirs])}.`,
+    `Make your case for ${optionPhrase(opening.options[opening.theirs])}.`,
   );
 }
