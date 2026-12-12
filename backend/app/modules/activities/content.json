@@ -202,7 +202,7 @@
         "theme": "campus",
         "options": [
           {
-            "label": "Early morning class",
+            "label": "Early class",
             "phrase": "the early morning class",
             "starter": "Early bird, then. What's your morning like?"
           },
@@ -302,7 +302,7 @@
     "questions": [
       {
         "id": "wyr-9am",
-        "prompt": "Skip a 9 AM or stay up until 3 AM?",
+        "prompt": "Would you rather skip a 9 AM class to sleep in, or make it there after staying up till 3?",
         "theme": "habits",
         "options": [
           {
@@ -319,7 +319,7 @@
       },
       {
         "id": "wyr-food-week",
-        "prompt": "Free food for a week or no classes for a day?",
+        "prompt": "Would you rather have free food for a whole week, or one whole day with no classes?",
         "theme": "whatif",
         "options": [
           {
@@ -336,24 +336,24 @@
       },
       {
         "id": "wyr-date",
-        "prompt": "Canteen date or coffee date?",
+        "prompt": "Would you rather catch up over a noisy canteen lunch, or a quiet coffee that's an auto ride away?",
         "theme": "social",
         "options": [
           {
-            "label": "Canteen date",
-            "phrase": "a canteen date",
+            "label": "Noisy canteen lunch",
+            "phrase": "the noisy canteen lunch",
             "starter": "Which canteen order are we sharing?"
           },
           {
-            "label": "Coffee date",
-            "phrase": "a coffee date",
+            "label": "Quiet coffee, far off",
+            "phrase": "the quiet coffee an auto ride away",
             "starter": "Coffee order. Go."
           }
         ]
       },
       {
         "id": "wyr-fest",
-        "prompt": "College fest or a quiet evening?",
+        "prompt": "Would you rather be in the thick of the fest crowd, or skip it for a quiet evening with one friend?",
         "theme": "social",
         "options": [
           {
@@ -370,12 +370,12 @@
       },
       {
         "id": "wyr-trip",
-        "prompt": "A study break or a full-day trip?",
+        "prompt": "Would you rather take short study breaks all week, or one full-day trip and catch up after?",
         "theme": "travel",
         "options": [
           {
-            "label": "Study break",
-            "phrase": "a study break",
+            "label": "Short study breaks",
+            "phrase": "short study breaks",
             "starter": "Best study-break snack?"
           },
           {
@@ -387,7 +387,7 @@
       },
       {
         "id": "wyr-group",
-        "prompt": "Lead the group project or quietly save it at 2 AM?",
+        "prompt": "Would you rather lead the group project from day one, or quietly save it at 2 AM the night before?",
         "theme": "campus",
         "options": [
           {
@@ -404,7 +404,7 @@
       },
       {
         "id": "wyr-room",
-        "prompt": "A hostel room with a view or one right next to the canteen?",
+        "prompt": "Would you rather have a hostel room with a view and a long walk to food, or one next to the noisy canteen?",
         "theme": "campus",
         "options": [
           {
@@ -617,7 +617,7 @@
     "questions": [
       {
         "id": "wml-proxy-attendance",
-        "prompt": "mark a proxy for the other",
+        "prompt": "mark proxy for the whole bench",
         "tone": "chaotic",
         "starter": "Whose roll number do you know by heart?"
       },
@@ -749,7 +749,7 @@
       },
       {
         "id": "wml-steal-a-bite",
-        "prompt": "steal a bite from the other's plate",
+        "prompt": "steal a bite from everyone's plate",
         "tone": "teasing",
         "starter": "What's the one thing on your plate that's off-limits?"
       },
@@ -815,7 +815,7 @@
       },
       {
         "id": "nhie-unseen-slide",
-        "text": "presented a group-project slide I'd never seen before",
+        "text": "presented a group-project slide without having seen it before",
         "act": 2,
         "starter": "Who in your project group actually makes the slides?"
       },
@@ -888,25 +888,25 @@
       },
       {
         "id": "nhie-lent-notes",
-        "text": "lent my notes to someone and not seen them since",
+        "text": "lent notes to someone and never seen them again",
         "act": 1,
         "starter": "Whose notes would you trust before an exam?"
       },
       {
         "id": "nhie-waved-back",
-        "text": "waved back at someone who was waving at the person behind me",
+        "text": "waved back at someone who was waving at the person behind",
         "act": 2,
         "starter": "How would you style that one out?"
       },
       {
         "id": "nhie-forgot-name",
-        "text": "forgotten someone's name right after they told me",
+        "text": "forgotten someone's name seconds after hearing it",
         "act": 2,
         "starter": "How do you get a name back without asking again?"
       },
       {
         "id": "nhie-dog-snack",
-        "text": "shared my canteen snack with a campus dog",
+        "text": "shared a canteen snack with a campus dog",
         "act": 1,
         "plannable": true,
         "starter": "Which canteen snack is worth the queue?"
@@ -920,7 +920,7 @@
       },
       {
         "id": "nhie-library-laugh",
-        "text": "laughed so hard in the library that someone shushed me",
+        "text": "been shushed for laughing too loud in the library",
         "act": 1,
         "starter": "Who can make you laugh when you're meant to be quiet?"
       },
