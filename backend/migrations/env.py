@@ -12,6 +12,7 @@ parameters or PostgreSQL's DETAIL line) and the engine hides parameters.
 from __future__ import annotations
 
 import asyncio
+import time
 from logging.config import fileConfig
 
 from alembic import context
@@ -40,9 +41,17 @@ elif config.config_file_name is not None and not config.attributes.get("skip_log
 
 target_metadata = Base.metadata
 # Every API container runs the migrations as it starts. Two starting together
-# would both try to apply the same revision; this lock, held for the migrating
-# transaction, makes the second wait, then find there is nothing left to do.
+# would both try to apply the same revision; this lock makes the second wait,
+# then find there is nothing left to do. The connection holds it, not a
+# transaction: a migration that builds an index CONCURRENTLY commits part way,
+# and a transaction's lock would go with that commit. Closing the connection
+# releases it, however the run ends.
 MIGRATION_LOCK = 0x43434D47  # "CCMG"
+# The second asks again every second instead of queueing for the lock: a
+# statement waiting on a lock holds a snapshot, and CREATE INDEX CONCURRENTLY
+# waits for every older snapshot to end, so the first would be waiting for the
+# second while the second waits for the first.
+LOCK_RETRY_SECONDS = 1.0
 
 
 def _database_url() -> str:
@@ -79,10 +88,20 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
+def _take_migration_lock(connection: Connection) -> None:
+    """Waits for the migration lock outside any transaction, holding no snapshot."""
+    connection.execution_options(isolation_level="AUTOCOMMIT")
+    lock = text("SELECT pg_try_advisory_lock(:key)")
+    while not connection.scalar(lock, {"key": MIGRATION_LOCK}):
+        time.sleep(LOCK_RETRY_SECONDS)
+    connection.commit()
+    connection.execution_options(isolation_level=connection.default_isolation_level)
+
+
 def _run_sync(connection: Connection) -> None:
+    _take_migration_lock(connection)
     _configure(connection=connection)
     with context.begin_transaction():
-        connection.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": MIGRATION_LOCK})
         context.run_migrations()
 
 

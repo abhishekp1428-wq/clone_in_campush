@@ -15,6 +15,7 @@ from sqlalchemy import (
     Integer,
     String,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -54,6 +55,11 @@ class Match(Base):
         CheckConstraint("user_low_id < user_high_id", name="ordered_pair"),
         CheckConstraint("version >= 1", name="version_positive"),
         Index("ix_matches_user_high_id", "user_high_id"),
+        Index(
+            "ix_matches_ended_by_id",
+            "ended_by_id",
+            postgresql_where=text("ended_by_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()
@@ -131,7 +137,10 @@ class DuoName(Base):
     Unique on its campus while the Duo lasts; a Duo that ends gives its name back."""
 
     __tablename__ = "duo_names"
-    __table_args__ = (UniqueConstraint("college_id", "name_key"),)
+    __table_args__ = (
+        UniqueConstraint("college_id", "name_key"),
+        Index("ix_duo_names_named_by_id", "named_by_id"),
+    )
 
     match_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("matches.id", ondelete="CASCADE"), primary_key=True
@@ -218,6 +227,11 @@ class SwapBonus(Base):
     __table_args__ = (
         UniqueConstraint("user_id", "reason", "ref"),
         CheckConstraint("amount > 0", name="amount_positive"),
+        Index(
+            "ix_swap_bonuses_source_user_id",
+            "source_user_id",
+            postgresql_where=text("source_user_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()

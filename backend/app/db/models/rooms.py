@@ -60,6 +60,7 @@ class DuoInvitation(Base):
             "expires_at",
             postgresql_where=text("status = 'pending'"),
         ),
+        Index("ix_duo_invitations_from_user_id", "from_user_id"),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()
@@ -91,6 +92,11 @@ class DuoQueueItem(Base):
         UniqueConstraint("match_id", "track_id"),
         UniqueConstraint("match_id", "position"),
         CheckConstraint("position >= 1", name="position_positive"),
+        Index(
+            "ix_duo_queue_items_added_by_id",
+            "added_by_id",
+            postgresql_where=text("added_by_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()
@@ -113,7 +119,10 @@ class DuoQueueItem(Base):
 
 class DuoTrackReaction(Base):
     __tablename__ = "duo_track_reactions"
-    __table_args__ = (PrimaryKeyConstraint("match_id", "track_id", "user_id"),)
+    __table_args__ = (
+        PrimaryKeyConstraint("match_id", "track_id", "user_id"),
+        Index("ix_duo_track_reactions_user_id", "user_id"),
+    )
 
     match_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("matches.id", ondelete="CASCADE"), nullable=False
@@ -131,7 +140,10 @@ class DuoTrackReaction(Base):
 
 class DuoSceneReaction(Base):
     __tablename__ = "duo_scene_reactions"
-    __table_args__ = (PrimaryKeyConstraint("match_id", "movie_id", "user_id"),)
+    __table_args__ = (
+        PrimaryKeyConstraint("match_id", "movie_id", "user_id"),
+        Index("ix_duo_scene_reactions_user_id", "user_id"),
+    )
 
     match_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("matches.id", ondelete="CASCADE"), nullable=False
