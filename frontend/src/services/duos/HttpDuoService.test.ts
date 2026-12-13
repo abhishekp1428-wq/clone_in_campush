@@ -24,11 +24,11 @@ describe("HttpDuoService", () => {
           activity: { runs: 2, readyAt: "2026-09-26T09:00:00Z" },
           savedPlanRunId: "run-plan",
           games: {
-            stone_paper_scissors: {
+            dots_and_boxes: {
               played: 3,
               last: {
                 winner: "draw",
-                summary: "2 – 2",
+                summary: "2 to 2",
                 score: { mine: 2, theirs: 2 },
                 at: "2026-09-27T12:00:00Z",
               },
@@ -54,11 +54,11 @@ describe("HttpDuoService", () => {
     expect(duo.activity).toEqual({ runs: 2, readyAt: Date.parse("2026-09-26T09:00:00Z") });
     expect(duo.savedPlanRunId).toBe("run-plan");
     expect(duo.games).toEqual({
-      stone_paper_scissors: {
+      dots_and_boxes: {
         played: 3,
         last: {
           winner: "draw",
-          summary: "2 – 2",
+          summary: "2 to 2",
           score: { mine: 2, theirs: 2 },
           at: Date.parse("2026-09-27T12:00:00Z"),
         },

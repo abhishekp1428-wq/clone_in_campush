@@ -88,28 +88,6 @@ export function TruthOrDare({ title, className }: MarkProps) {
   );
 }
 
-/** Egg Race: a maze corner, your path through it, and the egg. */
-export function EggRace({ title, className }: MarkProps) {
-  return (
-    <MarkFrame title={title} className={className}>
-      <Desk />
-      <g fill="none" stroke={THEM} strokeWidth="2.4" strokeLinecap="square">
-        <path d="M6 6h52v52H6zM6 20h16M34 6v14h12M20 34h24v24M34 34V46M6 46h14" />
-      </g>
-      <path
-        d="M10 13h18v14h16"
-        fill="none"
-        stroke={YOU}
-        strokeWidth="2.1"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeDasharray="3 3"
-      />
-      <ellipse cx="51" cy="48" rx="5" ry="6.4" fill={PAPER} stroke={THEM} strokeWidth="1.8" />
-    </MarkFrame>
-  );
-}
-
 /** Swim Team: one swimmer between two lane ropes, your arm steering. */
 export function SwimTeam({ title, className }: MarkProps) {
   return (

@@ -13,14 +13,11 @@ from app.modules.activities.rules import (
     chess,
     cricket,
     dots,
-    drop_four,
     ludo,
     npat,
     petals,
     quiz,
-    race,
     sketch,
-    sps,
     swim,
     truth,
     ttt,
@@ -33,16 +30,13 @@ def outcome_of(
     run: ActivityRun, members: Sequence[uuid.UUID], answers: Answers
 ) -> dict[str, Any] | None:
     """The outcome to store as ``run`` completes, or None (the run keeps what it has)."""
-    if run.kind is ActivityKind.STONE_PAPER_SCISSORS:
-        return sps.outcome(members, answers)
     if run.kind is ActivityKind.NAME_PLACE_ANIMAL_THING:
         return npat.outcome(run, members, answers)
     if run.kind is ActivityKind.BOOK_CRICKET:
         return cricket.outcome(run, answers)
     if run.kind is ActivityKind.TRUTH_OR_DARE:
         return truth.outcome(run, answers)
-    if run.kind is ActivityKind.EGG_RACE:
-        return race.outcome(run, answers)
+
     if run.kind is ActivityKind.SWIM_TEAM:
         return swim.outcome(run, answers)
     if run.kind is ActivityKind.TIC_TAC_TOE:
@@ -57,8 +51,7 @@ def outcome_of(
         return word.outcome(run, answers)
     if run.kind is ActivityKind.DOTS_AND_BOXES:
         return dots.outcome(run, answers)
-    if run.kind is ActivityKind.DROP_FOUR:
-        return drop_four.outcome(run, answers)
+
     if run.kind is ActivityKind.PETALS:
         return petals.outcome(run, answers)
     if run.kind is ActivityKind.ROUGH_SKETCH:

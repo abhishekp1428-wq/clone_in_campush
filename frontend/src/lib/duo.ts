@@ -233,8 +233,6 @@ function progressOf(run: DuoActivityRun): string | null {
     }
     case "guess_me":
       return `Question ${Math.min(run.rounds.length + 1, run.questionIds.length)} of ${run.questionIds.length}`;
-    case "two_truths":
-      return run.author === "me" ? "Write yours" : "Your guess";
     case "movie_pick": {
       const latest = run.rounds[run.rounds.length - 1];
       return latest?.theirs ? "Choose together" : "Pick a film";
@@ -380,7 +378,6 @@ const OWED: Readonly<Partial<Record<ActivityKind, (name: string) => { title: str
   our_questions: (name) => ({ title: `${name} answered tonight's question`, detail: "Answer to see theirs" }),
   campus_memory: (name) => ({ title: `${name} shared a campus memory`, detail: "Write yours to see it" }),
   first_hangout: (name) => ({ title: `${name} made their hangout picks`, detail: "Pick yours to see where you meet" }),
-  campus_bingo: (name) => ({ title: `${name} marked their Campus Bingo`, detail: "Mark yours to compare" }),
   song_swap: (name) => ({ title: `${name} picked a song for you`, detail: "Pick one for them to swap" }),
 };
 
@@ -393,7 +390,6 @@ const READY: Readonly<Partial<Record<ActivityKind, (name: string) => { title: st
   our_questions: (name) => ({ title: `${name} answered tonight's question too`, detail: "Reveal both answers together" }),
   campus_memory: (name) => ({ title: `${name} shared a campus memory too`, detail: "Reveal both memories together" }),
   first_hangout: (name) => ({ title: `${name} made their hangout picks too`, detail: "Reveal them to see where you meet" }),
-  campus_bingo: (name) => ({ title: `${name} marked their Campus Bingo too`, detail: "Reveal both cards to compare" }),
   song_swap: (name) => ({ title: `${name} picked a song for you too`, detail: "Reveal both songs together" }),
 };
 

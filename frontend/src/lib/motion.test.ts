@@ -22,7 +22,6 @@ const GAME_SCREENS = [
     "SealedRoundsGame",
     "LikelyGame",
     "NeverGame",
-    "StonePaperScissors",
     "NameGame",
     "NameSheet",
     "NameFields",

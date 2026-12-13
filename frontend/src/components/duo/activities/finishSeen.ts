@@ -28,12 +28,10 @@ const shownHere = new Set<string>();
 const FINISHING: ReadonlySet<ActivityKind> = new Set<ActivityKind>([
   "who_more_likely",
   "never_have_i_ever",
-  "stone_paper_scissors",
   "name_place_animal_thing",
   "book_cricket",
   "tic_tac_toe",
   "dots_and_boxes",
-  "drop_four",
   "petals",
   "rough_sketch",
   "chess",
@@ -43,7 +41,6 @@ const FINISHING: ReadonlySet<ActivityKind> = new Set<ActivityKind>([
   "who_more_likely_after_dark",
   "never_have_i_ever_after_dark",
   "truth_or_dare",
-  "egg_race",
   "swim_team",
 ]);
 

@@ -126,7 +126,7 @@ describe("the result stub", () => {
   });
 
   it("can be plain paper", () => {
-    render(<ResultStub title="A draw" line="Stone Paper Scissors · 3–3" tone="paper" />);
+    render(<ResultStub title="A draw" line="Dots & Boxes · 8 to 8" tone="paper" />);
     expect(screen.getByText("A draw").closest(".stub")).toHaveClass("bg-paper");
   });
 });

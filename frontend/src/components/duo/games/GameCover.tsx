@@ -260,7 +260,7 @@ export function GameCover({
   // Any of yours to this game still waiting, not just the newest you sent (that may be to a room).
   const invited = invitedToGame(duo, kind, now);
   const played = duo.games[kind]?.played ?? 0;
-  const last = lastResultLine(kind, duo.games[kind]?.last ?? null, partner.name);
+  const last = lastResultLine(duo.games[kind]?.last ?? null, partner.name);
   // A live-only game needs them here: the invitation leads, and Start follows it.
   const inviteFirst = info.plays === "live";
   const startButton = (

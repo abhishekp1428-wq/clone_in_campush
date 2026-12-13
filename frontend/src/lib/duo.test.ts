@@ -8,7 +8,6 @@ import type {
   DuoInvitation,
   DuoPresence,
   DotsAndBoxesRun,
-  DropFourRun,
   DuoRoomId,
   OurQuestionsRun,
   Participant,
@@ -17,7 +16,6 @@ import type {
   RoughSketchRun,
   TicTacToeRun,
   SharedMoment,
-  StonePaperScissorsRun,
   TurnMove,
 } from "@/types";
 import {
@@ -34,10 +32,13 @@ import { formatShortDate } from "./date";
 
 const NOW = 10 * 60_000;
 const base = { startedBy: "me", startedAt: 1, updatedAt: 1, completedAt: null, ended: false, version: 1, moment: null } as const;
-const spsRun = (id: string, over: Partial<StonePaperScissorsRun> = {}): StonePaperScissorsRun => ({
-  ...base, id, kind: "stone_paper_scissors", status: "inProgress", rounds: [], score: { mine: 0, theirs: 0 },
-  sealed: null, partnerThrew: false, winner: null, ...over,
+const tttRun = (id: string, over: Partial<TicTacToeRun> = {}): TicTacToeRun => ({
+  ...base, id, kind: "tic_tac_toe", status: "inProgress", mark: "x", board: Array<"me" | "them" | null>(9).fill(null),
+  moves: [], turn: "them", line: null, winner: null, ...over,
 });
+/** A Tic-tac-toe the other person has moved in: the viewer's go. */
+const theirMoveMade = (id: string, over: Partial<TicTacToeRun> = {}) =>
+  tttRun(id, { turn: "me", moves: [{ by: "them", at: 4, madeAt: 1 }], ...over });
 const cricket = (id: string, over: Partial<BookCricketRun> = {}): BookCricketRun => ({
   ...base, id, kind: "book_cricket", status: "inProgress", batting: "them", innings: [], target: null, winner: null, ...over,
 });
@@ -91,9 +92,6 @@ function turnRun(kind: ActivityKind, over: TurnOverrides = {}): DuoActivityRun {
       winner: null,
     } satisfies DotsAndBoxesRun;
   }
-  if (kind === "drop_four") {
-    return { ...runBase, kind, columns: Array.from({ length: 7 }, () => []), moves, turn, line: null, winner: null } satisfies DropFourRun;
-  }
   if (kind === "petals") {
     return {
       ...runBase,
@@ -130,14 +128,12 @@ describe("yourMoves", () => {
     const names: Readonly<Record<string, string>> = {
       tic_tac_toe: "Tic-tac-toe",
       dots_and_boxes: "Dots & Boxes",
-      drop_four: "Drop Four",
       petals: "Petals",
       rough_sketch: "Rough Sketch",
     };
     const kinds: ActivityKind[] = [
       "tic_tac_toe",
       "dots_and_boxes",
-      "drop_four",
       "petals",
       "rough_sketch",
     ];
@@ -190,7 +186,7 @@ describe("yourMoves", () => {
     expect(yourMoves(duo(), "Kavya", NOW)).toEqual([]);
   });
   it("leads with an incoming invitation", () => {
-    const [first] = yourMoves(duo([spsRun("a", { partnerThrew: true })], [invite()]), "Kavya", NOW);
+    const [first] = yourMoves(duo([theirMoveMade("a")], [invite()]), "Kavya", NOW);
     expect(first).toEqual({
       kind: "invitation",
       title: "Kavya invited you to Book Cricket.",
@@ -209,8 +205,8 @@ describe("yourMoves", () => {
     expect(yourMoves(duo([], [invite({ from: "me" })]), "Kavya", NOW)).toEqual([]);
   });
   it("lists a turn game where the other person has moved", () => {
-    expect(yourMoves(duo([spsRun("a", { partnerThrew: true })]), "Kavya", NOW)).toEqual([
-      { kind: "turn", title: "Your turn in Stone Paper Scissors", detail: "", room: "games", activity: "stone_paper_scissors" },
+    expect(yourMoves(duo([theirMoveMade("a")]), "Kavya", NOW)).toEqual([
+      { kind: "turn", title: "Your turn in Tic-tac-toe", detail: "", room: "games", activity: "tic_tac_toe" },
     ]);
   });
   it("lists a sealed game the other person answered as owed", () => {
@@ -222,7 +218,6 @@ describe("yourMoves", () => {
     const cases: [DuoActivityRun, string, string][] = [
       [{ ...sealed("a", { partnerAnswered: true }), kind: "campus_memory" } as DuoActivityRun, "Kavya shared a campus memory", "Write yours to see it"],
       [{ ...sealed("a", { partnerAnswered: true }), kind: "first_hangout", saved: false } as unknown as DuoActivityRun, "Kavya made their hangout picks", "Pick yours to see where you meet"],
-      [{ ...sealed("a", { partnerAnswered: true }), kind: "campus_bingo" } as unknown as DuoActivityRun, "Kavya marked their Campus Bingo", "Mark yours to compare"],
       [{ ...sealed("a", { partnerAnswered: true }), kind: "song_swap" } as unknown as DuoActivityRun, "Kavya picked a song for you", "Pick one for them to swap"],
     ];
     for (const [run, title, detail] of cases) {
@@ -242,7 +237,7 @@ describe("yourMoves", () => {
     ]);
   });
   it("orders invitation, then partner-moved, then resume, and caps at 3", () => {
-    const runs = [cricket("c"), spsRun("a", { partnerThrew: true }), sealed("b", { partnerAnswered: true })];
+    const runs = [cricket("c"), theirMoveMade("a"), sealed("b", { partnerAnswered: true })];
     expect(yourMoves(duo(runs, [invite()]), "Kavya", NOW).map((m) => m.kind)).toEqual(["invitation", "turn", "owed"]);
     expect(yourMoves(duo(runs), "Kavya", NOW).map((m) => m.kind)).toEqual(["turn", "owed", "resume"]);
   });
@@ -253,7 +248,6 @@ describe("yourMoves", () => {
     const cases: [DuoActivityRun["kind"], string, string, DuoRoomId][] = [
       ["song_swap", "Kavya picked a song for you too", "Reveal both songs together", "music"],
       ["first_hangout", "Kavya made their hangout picks too", "Reveal them to see where you meet", "hangout"],
-      ["campus_bingo", "Kavya marked their Campus Bingo too", "Reveal both cards to compare", "campus"],
       ["campus_memory", "Kavya shared a campus memory too", "Reveal both memories together", "campus"],
       ["our_questions", "Kavya answered tonight's question too", "Reveal both answers together", "questions"],
     ];
@@ -263,12 +257,12 @@ describe("yourMoves", () => {
   });
   it("puts a reveal with the games the other person has moved in, by when it happened", () => {
     const reveal = { ...sealed("r"), kind: "song_swap", status: "readyToReveal", updatedAt: 5 } as unknown as DuoActivityRun;
-    const runs = [cricket("c"), spsRun("a", { partnerThrew: true, updatedAt: 3 }), reveal];
+    const runs = [cricket("c"), theirMoveMade("a", { updatedAt: 3 }), reveal];
     expect(yourMoves(duo(runs), "Kavya", NOW).map((m) => m.kind)).toEqual(["reveal", "turn", "resume"]);
     expect(yourMoves(duo(runs, [invite()]), "Kavya", NOW).map((m) => m.kind)).toEqual(["invitation", "reveal", "turn"]);
   });
   it("skips runs that are not in progress", () => {
-    const d = duo([spsRun("a", { status: "waitingForPartner", partnerThrew: true }), spsRun("b", { status: "completed" })]);
+    const d = duo([theirMoveMade("a", { status: "waitingForPartner" }), tttRun("b", { status: "completed" })]);
     expect(yourMoves(d, "Kavya", NOW)).toEqual([]);
   });
 });
@@ -320,8 +314,7 @@ describe("momentPlace", () => {
   });
   it("goes back to the game a moment came from, not its room", () => {
     expect(momentPlace(moment("book_cricket", "games"))).toEqual({ room: "games", activity: "book_cricket" });
-    expect(momentPlace(moment("stone_paper_scissors", "games"))).toEqual({ room: "games", activity: "stone_paper_scissors" });
-    expect(momentPlace(moment("campus_bingo", "campus"))).toEqual({ room: "campus", activity: "campus_bingo" });
+    expect(momentPlace(moment("tic_tac_toe", "games"))).toEqual({ room: "games", activity: "tic_tac_toe" });
     expect(momentPlace(moment("campus_memory", "campus"))).toEqual({ room: "campus", activity: "campus_memory" });
   });
   it("goes to the room for what no game made", () => {
@@ -403,7 +396,7 @@ describe("invitedToGame", () => {
     }
     expect(invitedToGame(duo([], [mine({ expiresAt: NOW })]), "book_cricket", NOW)).toBe(false);
     expect(invitedToGame(duo([], [invite()]), "book_cricket", NOW)).toBe(false);
-    expect(invitedToGame(duo([], [mine({ activity: "stone_paper_scissors" })]), "book_cricket", NOW)).toBe(false);
+    expect(invitedToGame(duo([], [mine({ activity: "tic_tac_toe" })]), "book_cricket", NOW)).toBe(false);
   });
 });
 

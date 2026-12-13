@@ -13,7 +13,7 @@ import type {
   Duo,
   DuoPresence,
   ProfileId,
-  StonePaperScissorsRun,
+  TicTacToeRun,
 } from "@/types";
 import { markFinishSeen } from "@/components/duo/activities/finishSeen";
 import { ChitBowl } from "./ChitBowl";
@@ -44,10 +44,10 @@ const presenceOf = (state: DuoPresence["state"], activity: ActivityKind | null =
   activity,
 });
 
-function sps(over: Partial<StonePaperScissorsRun> = {}): StonePaperScissorsRun {
+function ttt(over: Partial<TicTacToeRun> = {}): TicTacToeRun {
   return {
-    id: "sps-1",
-    kind: "stone_paper_scissors",
+    id: "ttt-1",
+    kind: "tic_tac_toe",
     status: "inProgress",
     startedBy: "them",
     startedAt: NOW - 60_000,
@@ -56,10 +56,11 @@ function sps(over: Partial<StonePaperScissorsRun> = {}): StonePaperScissorsRun {
     ended: false,
     version: 2,
     moment: null,
-    rounds: [],
-    score: { mine: 0, theirs: 0 },
-    sealed: null,
-    partnerThrew: false,
+    mark: "o",
+    board: Array<"me" | "them" | null>(9).fill(null),
+    moves: [],
+    turn: "them",
+    line: null,
     winner: null,
     ...over,
   };
@@ -137,10 +138,10 @@ describe("the Games screen", () => {
   it("says how many games each group has", () => {
     open(fresh());
     const know = screen.getByRole("list", { name: "Get to know each other" });
-    expect(within(know).getAllByRole("listitem")).toHaveLength(7);
-    // The count reads "7"; a screen reader hears "7 games". Its own group's, whatever another counts.
+    expect(within(know).getAllByRole("listitem")).toHaveLength(5);
+    // The count reads "5"; a screen reader hears "5 games". Its own group's, whatever another counts.
     const section = screen.getByRole("region", { name: "Get to know each other" });
-    expect(within(section).getByText("7")).toHaveTextContent("7 games");
+    expect(within(section).getByText("5")).toHaveTextContent("5 games");
   });
 
   it("names a game never played as new, with what it is", () => {
@@ -168,30 +169,30 @@ describe("the Games screen", () => {
   });
 
   it("says it's your turn, in your pen, once the other person has moved", () => {
-    const { onOpen } = open(fresh({ runs: [sps({ partnerThrew: true })] }));
-    const status = within(row("Stone Paper Scissors")).getByText("Your turn");
+    const { onOpen } = open(fresh({ runs: [ttt({ turn: "me" })] }));
+    const status = within(row("Tic-tac-toe")).getByText("Your turn");
     expect(status).toHaveClass("text-primary-ink");
 
     // …and leads the screen with it, one tap from playing.
     const turns = screen.getByRole("list", { name: "Your turns" });
-    expect(within(turns).getByText("Stone Paper Scissors · your move")).toBeInTheDocument();
+    expect(within(turns).getByText("Tic-tac-toe · your move")).toBeInTheDocument();
     const play = within(turns).getByRole("button", { name: "Play" });
     // A short word with the row's room to spare: 44px each way.
     expect(play).toHaveClass("min-h-11", "min-w-11");
     fireEvent.click(play);
-    expect(onOpen).toHaveBeenCalledWith("stone_paper_scissors", false);
+    expect(onOpen).toHaveBeenCalledWith("tic_tac_toe", false);
   });
 
   it("keeps its lists lists for VoiceOver, which drops an unstyled list's role", () => {
-    open(fresh({ runs: [sps({ partnerThrew: true })] }));
+    open(fresh({ runs: [ttt({ turn: "me" })] }));
     const lists = [...document.body.querySelectorAll("ul, ol")].filter((list) => !list.closest('[aria-hidden="true"]'));
     expect(lists.length).toBeGreaterThan(1);
     for (const list of lists) expect(list).toHaveAttribute("role", "list");
   });
 
   it("keeps their turn quiet: it isn't yours", () => {
-    open(fresh({ runs: [sps({ status: "waitingForPartner", sealed: "stone" })] }));
-    const status = within(row("Stone Paper Scissors")).getByText("Kavya's turn");
+    open(fresh({ runs: [ttt({ status: "waitingForPartner", turn: "them" })] }));
+    const status = within(row("Tic-tac-toe")).getByText("Kavya's turn");
     expect(status).not.toHaveClass("text-primary-ink");
     expect(screen.queryByRole("list", { name: "Your turns" })).not.toBeInTheDocument();
   });
@@ -210,9 +211,9 @@ describe("the Games screen", () => {
   });
 
   it("doesn't lift into a game already under way: there's no cover to land on", () => {
-    const { onOpen } = open(fresh({ runs: [sps()] }));
-    fireEvent.click(row("Stone Paper Scissors"));
-    expect(onOpen).toHaveBeenCalledWith("stone_paper_scissors", false);
+    const { onOpen } = open(fresh({ runs: [ttt()] }));
+    fireEvent.click(row("Tic-tac-toe"));
+    expect(onOpen).toHaveBeenCalledWith("tic_tac_toe", false);
   });
 
   it("doesn't lift with reduced motion", () => {
@@ -223,19 +224,19 @@ describe("the Games screen", () => {
   });
 
   describe("a game whose finish you haven't seen (Ruling 31)", () => {
-    const finished = (id: string) => sps({ id, status: "completed", winner: "me", score: { mine: 3, theirs: 0 } });
+    const finished = (id: string) => ttt({ id, status: "completed", turn: null, winner: "me", line: [0, 1, 2] });
 
     it("opens on that finish without a lift: there's no cover to land on", () => {
-      const { onOpen } = open(fresh({ runs: [finished("sps-missed")] }));
-      fireEvent.click(row("Stone Paper Scissors"));
-      expect(onOpen).toHaveBeenCalledWith("stone_paper_scissors", false);
+      const { onOpen } = open(fresh({ runs: [finished("ttt-missed")] }));
+      fireEvent.click(row("Tic-tac-toe"));
+      expect(onOpen).toHaveBeenCalledWith("tic_tac_toe", false);
     });
 
     it("lifts again once that finish has been on screen, opening on the cover", () => {
-      markFinishSeen("sps-seen");
-      const { onOpen } = open(fresh({ runs: [finished("sps-seen")] }));
-      fireEvent.click(row("Stone Paper Scissors"));
-      expect(onOpen).toHaveBeenCalledWith("stone_paper_scissors", true);
+      markFinishSeen("ttt-seen");
+      const { onOpen } = open(fresh({ runs: [finished("ttt-seen")] }));
+      fireEvent.click(row("Tic-tac-toe"));
+      expect(onOpen).toHaveBeenCalledWith("tic_tac_toe", true);
     });
   });
 
@@ -290,7 +291,7 @@ describe("the Games screen", () => {
 });
 
 describe("the chit bowl", () => {
-  const kinds: ActivityKind[] = ["book_cricket", "this_or_that", "two_truths"];
+  const kinds: ActivityKind[] = ["book_cricket", "this_or_that", "guess_me"];
 
   it("draws a chit naming a game from the bowl, and Play picks it", () => {
     const onPick = vi.fn();

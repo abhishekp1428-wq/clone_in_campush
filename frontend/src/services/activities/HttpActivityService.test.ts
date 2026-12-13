@@ -64,18 +64,6 @@ describe("HttpActivityService", () => {
     });
   });
 
-  it("reads Two Truths without the lie until it's shown", () => {
-    const run = toRun({
-      ...base,
-      kind: "two_truths",
-      author: "them",
-      statements: ["One.", "Two.", "Three."],
-      lieIndex: null,
-      guess: null,
-    });
-    expect(run).toMatchObject({ author: "them", statements: ["One.", "Two.", "Three."], lieIndex: null });
-  });
-
   it("reads written answers, plans and movie rounds with the other side hidden until revealed", () => {
     expect(
       toRun({ ...base, kind: "campus_memory", questionId: "cm-x", mine: "Mine", theirs: null, partnerAnswered: true }),
@@ -166,27 +154,6 @@ describe("HttpActivityService", () => {
       kind: "never_have_i_ever",
       rounds: [{ questionId: "nhie-a", mine: true, theirs: false }],
       partnerAnswered: ["nhie-b"],
-    });
-  });
-
-  it("reads Stone Paper Scissors with the score, the sealed throw and who won", () => {
-    expect(
-      toRun({
-        ...base,
-        kind: "stone_paper_scissors",
-        rounds: [{ mine: "stone", theirs: "scissors", winner: "me" }],
-        score: { mine: 1, theirs: 0 },
-        sealed: "paper",
-        partnerThrew: true,
-        winner: null,
-      }),
-    ).toMatchObject({
-      kind: "stone_paper_scissors",
-      rounds: [{ mine: "stone", theirs: "scissors", winner: "me" }],
-      score: { mine: 1, theirs: 0 },
-      sealed: "paper",
-      partnerThrew: true,
-      winner: null,
     });
   });
 
@@ -296,17 +263,6 @@ describe("HttpActivityService", () => {
     expect(
       toRun({
         ...base,
-        kind: "drop_four",
-        columns: [["me"], [], [], [], [], [], []],
-        moves: [{ by: "me", at: 0, madeAt: AT }],
-        turn: "them",
-        line: null,
-        winner: null,
-      }),
-    ).toMatchObject({ kind: "drop_four", moves: [{ madeAt }], line: null });
-    expect(
-      toRun({
-        ...base,
         kind: "petals",
         setter: "them",
         offers: null,
@@ -347,17 +303,18 @@ describe("HttpActivityService", () => {
       [`POST /v1/duos/${DUO}/activity-runs/${RUN}/end`]: () =>
         jsonResponse(200, {
           ...base,
-          kind: "stone_paper_scissors",
+          kind: "tic_tac_toe",
           status: "completed",
-          rounds: [],
-          score: { mine: 0, theirs: 0 },
-          sealed: null,
-          partnerThrew: false,
+          mark: "x",
+          board: [null, null, null, null, null, null, null, null, null],
+          moves: [],
+          turn: null,
+          line: null,
           winner: null,
         }),
     });
     const run = await new HttpActivityService().end(DUO, RUN);
-    expect(run).toMatchObject({ kind: "stone_paper_scissors", status: "completed" });
+    expect(run).toMatchObject({ kind: "tic_tac_toe", status: "completed" });
     expect(String(fetchMock.mock.calls[0]?.[0])).toContain(`/activity-runs/${RUN}/end`);
   });
 
@@ -367,15 +324,15 @@ describe("HttpActivityService", () => {
         jsonResponse(201, { ...base, kind: "song_swap", mine: null, theirs: null, partnerAnswered: false }),
       [`GET /v1/duos/${DUO}/activity-runs`]: () =>
         jsonResponse(200, {
-          items: [{ ...base, kind: "campus_bingo", mine: ["bingo-chai"], theirs: null, partnerAnswered: false }],
+          items: [{ ...base, kind: "campus_memory", questionId: "cm-x", mine: "Mine", theirs: null, partnerAnswered: false }],
         }),
     });
     const service = new HttpActivityService();
     expect((await service.start(DUO, "song_swap")).kind).toBe("song_swap");
     expect(sentBody(fetchMock.mock.calls[0]?.[1])).toEqual({ kind: "song_swap" });
-    const runs = await service.list(DUO, { kind: "campus_bingo", limit: 10 });
-    expect(runs.map((run) => run.kind)).toEqual(["campus_bingo"]);
-    expect(String(fetchMock.mock.calls[1]?.[0])).toContain("kind=campus_bingo&limit=10");
+    const runs = await service.list(DUO, { kind: "campus_memory", limit: 10 });
+    expect(runs.map((run) => run.kind)).toEqual(["campus_memory"]);
+    expect(String(fetchMock.mock.calls[1]?.[0])).toContain("kind=campus_memory&limit=10");
   });
 
   describe("a run of a kind this build doesn't know (a newer server)", () => {
@@ -391,7 +348,7 @@ describe("HttpActivityService", () => {
         [`GET /v1/duos/${DUO}/activity-runs`]: () =>
           jsonResponse(200, {
             items: [
-              { ...base, id: "run-a", kind: "campus_bingo", mine: null, theirs: null, partnerAnswered: false },
+              { ...base, id: "run-a", kind: "campus_memory", questionId: "cm-x", mine: null, theirs: null, partnerAnswered: false },
               { ...unknown, id: "run-b" },
               { ...base, id: "run-c", kind: "song_swap", mine: null, theirs: null, partnerAnswered: false },
               { ...unknown, id: "run-d" },

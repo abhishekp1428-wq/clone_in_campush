@@ -39,15 +39,11 @@ class Content:
     guess_me_rounds: int
     guess_me_options: int
     guess_me_questions: tuple[GuessMeQuestion, ...]
-    two_truths_statements: int
-    statement_min: int
-    statement_max: int
     written_questions: dict[ActivityKind, tuple[str, ...]]
     answer_min: int
     answer_max: int
     hangout_max_picks: int
     hangout_options: dict[str, tuple[str, ...]]
-    bingo_items: tuple[str, ...]
     track_ids: tuple[str, ...]
     movie_options: int
     movie_max_rounds: int
@@ -64,8 +60,6 @@ class Content:
     name_seconds: int
     name_grace: int
     name_letters: str
-    sps_wins: int
-    sps_max_rounds: int
     # Book Cricket: legal balls in an innings, and the most balls (no-balls
     # included) before it ends anyway.
     cricket_legal_balls: int
@@ -164,9 +158,6 @@ def load(path: Path = PACKAGE) -> Content:
             GuessMeQuestion(id=str(q["id"]), field=_GUESS_ME_FIELDS[q["field"]])
             for q in raw["guessMe"]["questions"]
         ),
-        two_truths_statements=int(raw["twoTruths"]["statements"]),
-        statement_min=int(raw["twoTruths"]["statementMin"]),
-        statement_max=int(raw["twoTruths"]["statementMax"]),
         written_questions={
             ActivityKind.OUR_QUESTIONS: _ids(raw["ourQuestions"]["questions"]),
             ActivityKind.CAMPUS_MEMORY: _ids(raw["campusMemory"]["questions"]),
@@ -178,7 +169,6 @@ def load(path: Path = PACKAGE) -> Content:
             str(step["category"]): tuple(str(option["value"]) for option in step["options"])
             for step in raw["firstHangout"]["steps"]
         },
-        bingo_items=_ids(raw["campusBingo"]["items"]),
         track_ids=tuple(CATALOGUE.tracks),
         movie_options=int(raw["moviePick"]["options"]),
         movie_max_rounds=int(raw["moviePick"]["maxRounds"]),
@@ -192,8 +182,6 @@ def load(path: Path = PACKAGE) -> Content:
         name_seconds=int(raw["nameGame"]["secondsToAnswer"]),
         name_grace=int(raw["nameGame"]["graceSeconds"]),
         name_letters=str(raw["nameGame"]["letters"]),
-        sps_wins=int(raw["stonePaperScissors"]["winsNeeded"]),
-        sps_max_rounds=int(raw["stonePaperScissors"]["maxRounds"]),
         cricket_legal_balls=int(raw["bookCricket"]["legalBalls"]),
         cricket_max_balls=int(raw["bookCricket"]["maxBalls"]),
         petals_wrong=int(raw["petals"]["wrongLetters"]),

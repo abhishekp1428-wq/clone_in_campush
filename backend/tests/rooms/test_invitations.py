@@ -217,8 +217,8 @@ async def _waiting_for_locks(auth: AuthHarness, count: int) -> None:
 
 
 async def test_moving_an_invitation_never_rewrites_one_just_joined(auth: AuthHarness) -> None:
-    """Bob taps Join on Book Cricket just as Alice moves her invitation to Stone Paper
-    Scissors. The row is held while Bob's Join and then Alice's move queue for it, so
+    """Bob taps Join on Book Cricket just as Alice moves her invitation to Tic-tac-toe.
+    The row is held while Bob's Join and then Alice's move queue for it, so
     Bob's lands first: what he joined stays Book Cricket, and Alice's move becomes a
     new invitation instead of rewriting the accepted one."""
     pair = await matched_pair(auth)
@@ -236,9 +236,7 @@ async def test_moving_an_invitation_never_rewrites_one_just_joined(auth: AuthHar
                 )
             )
             await _waiting_for_locks(auth, 1)
-            moving = asyncio.create_task(
-                invite(alice, pair.duo_id, "games", "stone_paper_scissors")
-            )
+            moving = asyncio.create_task(invite(alice, pair.duo_id, "games", "tic_tac_toe"))
             await _waiting_for_locks(auth, 2)
             await holder.rollback()
         joined, moved = await joining, await moving
@@ -250,4 +248,4 @@ async def test_moving_an_invitation_never_rewrites_one_just_joined(auth: AuthHar
     assert (row.status, row.activity) == (InvitationStatus.ACCEPTED, ActivityKind.BOOK_CRICKET)
     assert moved.status_code == 201, moved.text
     assert moved.json()["id"] != sent["id"]
-    assert moved.json()["activity"] == "stone_paper_scissors"
+    assert moved.json()["activity"] == "tic_tac_toe"

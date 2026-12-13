@@ -89,7 +89,7 @@ export function chaseLine(run: BookCricketRun, partnerName: string): string {
  */
 export function cricketMoment(run: BookCricketRun, partnerName: string): MomentText {
   if (run.winner === null) return { title: "You played Book Cricket together.", detail: "Played together" };
-  const score = scoreFor(run.kind, { mine: totalOf(run, "me"), theirs: totalOf(run, "them") }, run.winner);
+  const score = scoreFor({ mine: totalOf(run, "me"), theirs: totalOf(run, "them") }, run.winner);
   const balls = run.innings.reduce((count, innings) => count + innings.legalBalls, 0);
   return {
     title: run.winner === "draw" ? `A draw, ${score}` : `${run.winner === "me" ? "You" : partnerName} took it, ${score}`,

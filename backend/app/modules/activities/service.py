@@ -44,12 +44,10 @@ from app.modules.activities.rules import (
     after_dark_packs,
     chess,
     dots,
-    drop_four,
     ludo,
     petals,
     quiz,
     quiz_bank,
-    race,
     sketch,
     swim,
     truth,
@@ -299,7 +297,6 @@ async def _new_content(
     if kind in {
         ActivityKind.TIC_TAC_TOE,
         ActivityKind.DOTS_AND_BOXES,
-        ActivityKind.DROP_FOUR,
         ActivityKind.PETALS,
         ActivityKind.ROUGH_SKETCH,
         ActivityKind.CHESS,
@@ -321,8 +318,7 @@ async def _new_content(
             return ttt.new_content(match, viewer, earlier_games)
         if kind is ActivityKind.DOTS_AND_BOXES:
             return dots.new_content(match, viewer, earlier_games)
-        if kind is ActivityKind.DROP_FOUR:
-            return drop_four.new_content(match, viewer, earlier_games)
+
         if kind is ActivityKind.PETALS:
             return petals.new_content(match, viewer, earlier_games, rand=secrets.randbelow)
         return sketch.new_content(match, viewer, earlier_games, rand=secrets.randbelow)
@@ -347,9 +343,7 @@ async def _new_content(
     if kind is ActivityKind.SWIM_TEAM:
         # The lanes' seed: the server's randomness, stored, and new for every swim.
         return swim.new_content(match, viewer, secrets.randbits(31))
-    if kind is ActivityKind.EGG_RACE:
-        # A fresh maze every run, from the server's randomness (stored, never re-rolled).
-        return race.new_content(match, secrets.randbits(32))
+
     if kind is ActivityKind.TRUTH_OR_DARE:
         # The latest runs (ended ones too): a card shown is a card used.
         played = await _earlier_of_kind(db, match, kind)
@@ -375,10 +369,7 @@ async def _new_content(
         prefix = "oq" if kind is ActivityKind.OUR_QUESTIONS else "cm"
         order = rules.unplayed_first(CONTENT.written_questions[kind], f"{prefix}:{match.id}", asked)
         return {"question": order[0]}
-    if kind is ActivityKind.TWO_TRUTHS:
-        return {"author": str(viewer)}
-    if kind is ActivityKind.STONE_PAPER_SCISSORS:
-        return {"members": [str(match.user_low_id), str(match.user_high_id)]}
+
     if kind is ActivityKind.NAME_PLACE_ANIMAL_THING:
         letters = secrets.SystemRandom().sample(CONTENT.name_letters, CONTENT.name_rounds)
         return {"members": [str(match.user_low_id), str(match.user_high_id)], "letters": letters}
@@ -410,7 +401,7 @@ def _history_window(kind: ActivityKind) -> int:
         return len(PRIVATE.sketch_words)
     if kind is ActivityKind.TRUTH_OR_DARE:
         return math.ceil(max(len(PRIVATE.truths), len(PRIVATE.dares)) / truth.TURNS)
-    return 0  # Dots & Boxes and Drop Four: the starter goes first, whatever came before
+    return 0  # Dots & Boxes: the starter goes first, whatever came before
 
 
 async def _earlier_of_kind(
@@ -610,7 +601,6 @@ async def answer(
     emit(db, ACTIVITY_CHANGED, _changed(run, "answered", viewer, body.round_key))
     rounds_reveal = run.kind in rules.SEALED_ROUND_KINDS or run.kind in (
         ActivityKind.MOVIE_PICK,
-        ActivityKind.STONE_PAPER_SCISSORS,
         ActivityKind.NAME_PLACE_ANIMAL_THING,
         ActivityKind.QUIZ_BATTLE,
         ActivityKind.WORD_BATTLE,

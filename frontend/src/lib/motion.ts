@@ -63,7 +63,7 @@ export const LIFT = { type: "spring", stiffness: 350, damping: 37 } as const sat
  * The games' other timings, named so every screen plays to the same clock.
  */
 
-/** Paper dealt one after another (a question's options, the three throws, a thrown pair): this many seconds apart. */
+/** Paper dealt one after another (a question's options): this many seconds apart. */
 export const DEAL_STAGGER = 0.06;
 
 /** A sealed game's question coming in, and the one before it going. */

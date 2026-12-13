@@ -20,7 +20,7 @@ import type {
   ProfileId,
   SharedMoment,
   SongSwapRun,
-  StonePaperScissorsRun,
+  TicTacToeRun,
   WhoMoreLikelyRun,
 } from "@/types";
 import DuoHome from "./DuoHome";
@@ -552,13 +552,6 @@ describe("Do it again, from a kept stub", () => {
     expect(screen.getByText("At /duo/duo-1/play/book_cricket")).toBeInTheDocument();
   });
 
-  it("opens Campus Bingo itself, not the Campus room nothing links to", () => {
-    open({ ...fresh(), moments: [kept("campus_bingo", "campus", "You both marked the canteen.")] });
-    fireEvent.click(screen.getByRole("button", { name: /^Campus Bingo/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Do it again/ }));
-    expect(screen.getByText("At /duo/duo-1/play/campus_bingo")).toBeInTheDocument();
-  });
-
   it("opens the room for a song you both loved", () => {
     open({ ...fresh(), moments: [kept("song_loved", "music", "You both loved Monsoon Letters.")] });
     fireEvent.click(screen.getByRole("button", { name: /^Music Room/ }));
@@ -581,9 +574,9 @@ describe("Not now, from the keyboard", () => {
     );
   }
   const declined: DuoInvitation = { ...invitation, status: "declined", respondedAt: NOW };
-  const sps: StonePaperScissorsRun = {
-    id: "sps-1",
-    kind: "stone_paper_scissors",
+  const ttt: TicTacToeRun = {
+    id: "ttt-1",
+    kind: "tic_tac_toe",
     status: "inProgress",
     startedBy: "them",
     startedAt: NOW - 60_000,
@@ -592,19 +585,20 @@ describe("Not now, from the keyboard", () => {
     ended: false,
     version: 2,
     moment: null,
-    rounds: [],
-    score: { mine: 0, theirs: 0 },
-    sealed: null,
-    partnerThrew: true,
+    mark: "o",
+    board: ["them", null, null, null, null, null, null, null, null],
+    moves: [{ by: "them", at: 0, madeAt: NOW - 30_000 }],
+    turn: "me",
+    line: null,
     winner: null,
   };
 
   it("moves focus to what's waiting next once the invitation goes", () => {
-    const view = render(home({ ...fresh(), invitations: [invitation], runs: [sps] }));
+    const view = render(home({ ...fresh(), invitations: [invitation], runs: [ttt] }));
     const notNow = screen.getByRole("button", { name: "Not now" });
     notNow.focus();
     fireEvent.click(notNow);
-    view.rerender(home({ ...fresh(), invitations: [declined], runs: [sps] }));
+    view.rerender(home({ ...fresh(), invitations: [declined], runs: [ttt] }));
     const move = screen.getByRole("group", { name: "Your move" });
     expect(within(move).getByRole("button", { name: "Play" })).toHaveFocus();
   });
@@ -666,9 +660,9 @@ describe("opening a game from the home", () => {
   });
 
   it("goes straight into a game under way, with nothing to lift", () => {
-    const sps: StonePaperScissorsRun = {
-      id: "sps-1",
-      kind: "stone_paper_scissors",
+    const ttt: TicTacToeRun = {
+      id: "ttt-1",
+      kind: "tic_tac_toe",
       status: "inProgress",
       startedBy: "me",
       startedAt: NOW - 60_000,
@@ -677,16 +671,17 @@ describe("opening a game from the home", () => {
       ended: false,
       version: 2,
       moment: null,
-      rounds: [],
-      score: { mine: 0, theirs: 0 },
-      sealed: null,
-      partnerThrew: false,
+      mark: "x",
+      board: [null, null, null, null, null, null, null, null, null],
+      moves: [],
+      turn: "me",
+      line: null,
       winner: null,
     };
-    open({ ...fresh(), runs: [sps] });
+    open({ ...fresh(), runs: [ttt] });
     const move = screen.getByRole("group", { name: "Your move" });
     fireEvent.click(within(move).getByRole("button", { name: "Continue" }));
-    expect(screen.getByText("At /duo/duo-1/play/stone_paper_scissors")).toBeInTheDocument();
+    expect(screen.getByText("At /duo/duo-1/play/tic_tac_toe")).toBeInTheDocument();
     expect(arrivedWith()).toEqual({ canGoBack: true });
     expect(lift.capture).not.toHaveBeenCalled();
   });

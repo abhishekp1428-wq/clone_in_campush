@@ -13,7 +13,6 @@ from app.core.errors import AppError, conflict, too_early, unprocessable
 from app.core.text import strip_invisible
 from app.db.enums import ActivityKind
 from app.db.models import ActivityRun
-from app.modules.activities.content import CONTENT
 from app.modules.activities.schemas import Side
 
 T = TypeVar("T")
@@ -29,7 +28,6 @@ REVEAL_KINDS: Final = frozenset(
         ActivityKind.OUR_QUESTIONS,
         ActivityKind.CAMPUS_MEMORY,
         ActivityKind.FIRST_HANGOUT,
-        ActivityKind.CAMPUS_BINGO,
         ActivityKind.SONG_SWAP,
     }
 )
@@ -52,11 +50,8 @@ SINGLE_ROUND: Final[dict[ActivityKind, str]] = {
     ActivityKind.OUR_QUESTIONS: "answer",
     ActivityKind.CAMPUS_MEMORY: "answer",
     ActivityKind.FIRST_HANGOUT: "picks",
-    ActivityKind.CAMPUS_BINGO: "marks",
     ActivityKind.SONG_SWAP: "pick",
 }
-STATEMENTS: Final = "statements"
-GUESS: Final = "guess"
 
 # Answers: (member, round key) → the stored (decrypted) answer.
 Answers = Mapping[tuple[uuid.UUID, str], dict[str, Any]]
@@ -118,10 +113,6 @@ def unique(values: Sequence[str], allowed: Sequence[str], field: str) -> list[st
     return list(values)
 
 
-def author_of(run: ActivityRun) -> uuid.UUID:
-    return uuid.UUID(str(run.content["author"]))
-
-
 def movie_rounds(run: ActivityRun) -> list[list[str]]:
     return [list(options) for options in run.content.get("rounds", [])]
 
@@ -131,13 +122,8 @@ def round_keys(run: ActivityRun, viewer: uuid.UUID) -> list[str]:
     kind = run.kind
     if kind in SEALED_ROUND_KINDS or kind is ActivityKind.GUESS_ME:
         return [str(q) for q in run.content["questions"]]
-    if kind is ActivityKind.TWO_TRUTHS:
-        return [STATEMENTS] if author_of(run) == viewer else [GUESS]
     if kind is ActivityKind.MOVIE_PICK:
         return [f"r{n}" for n in range(1, len(movie_rounds(run)) + 1)]
-    if kind is ActivityKind.STONE_PAPER_SCISSORS:
-        # Lists every possible round; the playable one comes from sps.keys.
-        return [f"r{n}" for n in range(1, CONTENT.sps_max_rounds + 1)]
     return [SINGLE_ROUND[kind]]
 
 

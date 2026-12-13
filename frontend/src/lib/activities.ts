@@ -3,7 +3,6 @@
 // questions, seals the answers and decides which runs keep a moment (only
 // meaningful things: a finished activity, a shared answer, a shared choice).
 import {
-  CAMPUS_BINGO,
   CAMPUS_MEMORY_PROMPTS,
   GUESS_ME_QUESTIONS,
   NEVER_HAVE_I_EVER_STATEMENTS,
@@ -12,7 +11,6 @@ import {
   OUR_QUESTIONS,
   THIS_OR_THAT_QUESTIONS,
   WOULD_YOU_RATHER_QUESTIONS,
-  type BingoItem,
   type ChoiceQuestion,
   type GuessMeQuestion,
   type HangoutOption,
@@ -22,7 +20,6 @@ import {
   type ThisOrThatOption,
 } from "@/data/duoActivities";
 import type {
-  CampusBingoRun,
   ChoiceRound,
   ConversationStarter,
   GuessMeRound,
@@ -35,7 +32,6 @@ import type {
   NeverRound,
   SongSwapRun,
   ThisOrThatRun,
-  TwoTruthsRun,
   WhoMoreLikelyRun,
   WouldYouRatherRun,
 } from "@/types";
@@ -137,33 +133,6 @@ export function choiceStarter(run: ChoiceRun, partnerName: string): Conversation
     context: `You picked ${first.minePhrase}. ${partnerName} picked ${first.theirsPhrase}.`,
     text: `Make your case for ${first.theirsPhrase}.`,
   };
-}
-
-// ---------------------------------------------------------------- Two Truths
-
-/** The statements that are true (once the lie is known). */
-function truths(run: TwoTruthsRun): string[] {
-  return (run.statements ?? []).filter((_, i) => i !== run.lieIndex);
-}
-
-export function twoTruthsMoment(run: TwoTruthsRun, partnerName: string): MomentText {
-  const [first = ""] = truths(run);
-  return {
-    title: run.author === "me" ? `${partnerName} learned two truths about you.` : `Two truths about ${partnerName}.`,
-    detail: `“${first}”`,
-  };
-}
-
-export function twoTruthsStarter(run: TwoTruthsRun, partnerName: string): ConversationStarter {
-  if (run.author === "me") {
-    const found = run.guess !== null && run.guess === run.lieIndex;
-    return {
-      context: found ? `${partnerName} spotted your lie.` : `${partnerName} didn't spot your lie.`,
-      text: "Want the stories behind the true ones?",
-    };
-  }
-  const [first = ""] = truths(run);
-  return { context: `True: “${first}”`, text: "Wait, I need the story behind that one." };
 }
 
 // ------------------------------------------------------------------ Guess Me
@@ -278,27 +247,6 @@ export function hangoutStarter(overlap: HangoutPicks): ConversationStarter {
     : { context: "You had different ideas for a first hangout.", text: "Go on, pitch me yours." };
 }
 
-export function bingoOverlap(run: CampusBingoRun): BingoItem[] {
-  const mine = new Set(run.mine ?? []);
-  const theirs = new Set(run.theirs ?? []);
-  return CAMPUS_BINGO.filter((item) => mine.has(item.id) && theirs.has(item.id));
-}
-
-export function bingoMoment(shared: readonly BingoItem[]): MomentText {
-  return shared.length > 0
-    ? {
-        title: `You both checked ${shared.length}.`,
-        detail: shared.slice(0, 3).map((item) => item.text).join(" · "),
-      }
-    : { title: "You played Campus Bingo.", detail: "Different campus stories so far" };
-}
-
-export function bingoStarter(shared: readonly BingoItem[]): ConversationStarter | null {
-  const [first] = shared;
-  if (!first) return null;
-  return { context: `You both: ${lowerFirst(first.text)}.`, text: first.starter };
-}
-
 // ---------------------------------------------------------------- Song swap
 
 export function songSwapMoment(run: SongSwapRun, partnerName: string): MomentText {
@@ -345,10 +293,6 @@ export function moviePickedMoment(movie: Movie, together: boolean): MomentText {
 /** After "That scene…" from both of you. */
 export function sceneStarter(movie: Movie): ConversationStarter {
   return { context: `You both reacted to ${movie.moment.label}.`, text: movie.moment.starter };
-}
-
-function lowerFirst(text: string): string {
-  return text.charAt(0).toLowerCase() + text.slice(1);
 }
 
 // ------------------------------------------- Who's More Likely / Never Have I Ever

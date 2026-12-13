@@ -21,7 +21,7 @@ const TONES: Readonly<Record<GameState["tone"], string>> = {
 function lineOf(duo: Duo, kind: ActivityKind, partnerName: string): string {
   const played = duo.games[kind]?.played ?? 0;
   if (played <= 0) return ACTIVITIES[kind].tagline;
-  const last = lastResultLine(kind, duo.games[kind]?.last ?? null, partnerName);
+  const last = lastResultLine(duo.games[kind]?.last ?? null, partnerName);
   return last ? `${playedLine(played)} · ${last}` : playedLine(played);
 }
 

@@ -16,7 +16,7 @@ function gameLine(duo: Duo, kind: ActivityKind, partnerName: string): { text: st
   if (state.tone === "theirs") return { text: state.label, turn: false };
   const played = duo.games[kind]?.played ?? 0;
   if (played > 0) {
-    return { text: lastResultLine(kind, duo.games[kind]?.last ?? null, partnerName) ?? playedLine(played), turn: false };
+    return { text: lastResultLine(duo.games[kind]?.last ?? null, partnerName) ?? playedLine(played), turn: false };
   }
   const plays = PLAYS[ACTIVITIES[kind].plays];
   return { text: plays.charAt(0).toUpperCase() + plays.slice(1), turn: false };

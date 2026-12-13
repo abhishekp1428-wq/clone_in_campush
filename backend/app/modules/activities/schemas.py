@@ -54,18 +54,10 @@ class HaveAnswer(ApiModel):
 
 
 class GuessAnswer(ApiModel):
-    """Guess Me (an option) and Two Truths (which statement isn't true)."""
+    """Guess Me: which option the other person picked."""
 
     type: Literal["guess"]
     guess: int = Field(ge=0, le=9)
-
-
-class StatementsAnswer(ApiModel):
-    """Two Truths: the author's three statements, and which one isn't true."""
-
-    type: Literal["statements"]
-    statements: list[str] = Field(min_length=1, max_length=5)
-    lie_index: int = Field(ge=0, le=4)
 
 
 class TextAnswer(ApiModel):
@@ -82,26 +74,11 @@ class HangoutAnswer(ApiModel):
     when: list[str] = Field(max_length=10)
 
 
-class BingoAnswer(ApiModel):
-    type: Literal["bingo"]
-    marks: list[str] = Field(max_length=40)
-
-
 class TrackAnswer(ApiModel):
     """Song Swap: the track picked for the other member."""
 
     type: Literal["track"]
     track_id: str = Field(max_length=80)
-
-
-Throw = Literal["stone", "paper", "scissors"]
-
-
-class ThrowAnswer(ApiModel):
-    """Stone Paper Scissors: the throw for the round."""
-
-    type: Literal["throw"]
-    throw: Throw
 
 
 class OpenAnswer(ApiModel):
@@ -137,8 +114,8 @@ SKETCH_SHAPE_MAX = 600
 
 
 class MoveAnswer(ApiModel):
-    """Tic-tac-toe, Dots & Boxes, Drop Four: one move. ``at`` is a cell (0-8), a line
-    (0-39) or a column (0-6); each game refuses what its own board doesn't have."""
+    """Tic-tac-toe, Dots & Boxes: one move. ``at`` is a cell (0-8) or a line (0-39);
+    each game refuses what its own board doesn't have."""
 
     type: Literal["move"]
     at: int = Field(ge=0, le=39)
@@ -178,15 +155,6 @@ class WordGuessAnswer(ApiModel):
 
     type: Literal["word_guess"]
     text: str = Field(max_length=40)
-
-
-class RaceAnswer(ApiModel):
-    """Egg Race: the moves from the start to the egg (U, D, L, R), and the time from
-    the first move to the egg, in milliseconds."""
-
-    type: Literal["race"]
-    moves: str = Field(pattern=r"^[UDLR]{1,768}$")
-    time_ms: int = Field(ge=0, le=3_600_000)
 
 
 class SwimResultAnswer(ApiModel):
@@ -259,13 +227,10 @@ Answer = Annotated[
     | PointAnswer
     | HaveAnswer
     | GuessAnswer
-    | StatementsAnswer
     | TextAnswer
     | HangoutAnswer
-    | BingoAnswer
     | TrackAnswer
     | MovieAnswer
-    | ThrowAnswer
     | OpenAnswer
     | NameAnswer
     | BallAnswer
@@ -276,7 +241,6 @@ Answer = Annotated[
     | WordGuessAnswer
     | TodPickAnswer
     | TodReplyAnswer
-    | RaceAnswer
     | SwimResultAnswer
     | ChessMoveAnswer
     | ResignAnswer
@@ -410,17 +374,6 @@ class NeverRunOut(RunBase):
     partner_answered: list[str]
 
 
-class TwoTruthsRunOut(RunBase):
-    """The author writes three statements; the other finds the one that isn't true.
-    The guesser sees the statements, never which is the lie until they've guessed."""
-
-    kind: Literal["two_truths"]
-    author: Side
-    statements: list[str] | None
-    lie_index: int | None
-    guess: int | None
-
-
 class GuessMePromptOut(ApiModel):
     question_id: str
     # About the other member: their real answer among ones they didn't pick.
@@ -468,13 +421,6 @@ class HangoutRunOut(RunBase):
     saved: bool
 
 
-class BingoRunOut(RunBase):
-    kind: Literal["campus_bingo"]
-    mine: list[str] | None
-    theirs: list[str] | None
-    partner_answered: bool
-
-
 class SongSwapRunOut(RunBase):
     """Track ids: ``mine`` is the member's pick for the other; ``theirs`` is for them."""
 
@@ -499,31 +445,6 @@ class MoviePickRunOut(RunBase):
     rounds: list[MovieRoundOut]
     chosen_id: str | None
     together: bool | None
-
-
-class SpsRoundOut(ApiModel):
-    mine: Throw
-    theirs: Throw
-    # Who took the round; null for a tie.
-    winner: Side | None
-
-
-class SpsScoreOut(ApiModel):
-    mine: int
-    theirs: int
-
-
-class SpsRunOut(RunBase):
-    """Rounds of Stone Paper Scissors, one at a time; a round reveals once both have
-    thrown. ``sealed`` is the member's own throw the other hasn't matched yet."""
-
-    kind: Literal["stone_paper_scissors"]
-    rounds: list[SpsRoundOut]
-    sealed: Throw | None
-    partner_threw: bool
-    score: SpsScoreOut
-    # Null while it is being played; "draw" when it ends level.
-    winner: Side | Literal["draw"] | None
 
 
 class NameFieldOut(ApiModel):
@@ -645,17 +566,6 @@ class DiscOut(ApiModel):
     row: int  # 0 is the bottom row
 
 
-class DropFourRunOut(RunBase):
-    """Drop Four, 7 columns x 6 rows. ``columns``: seven lists, each bottom first."""
-
-    kind: Literal["drop_four"]
-    columns: list[list[Side]]
-    moves: list[MoveOut]
-    turn: Side | None
-    line: list[DiscOut] | None
-    winner: Side | Literal["draw"] | None
-
-
 class PetalsOfferOut(ApiModel):
     word: str
     hint: str
@@ -711,27 +621,6 @@ class TruthOrDareRunOut(RunBase):
     turns: list[TodTurnOut]
     turn: Side | None
     turn_number: int
-
-
-class RaceResultOut(ApiModel):
-    moves: str
-    time_ms: int
-
-
-class RaceRunOut(RunBase):
-    """Egg Race: the maze (one hex digit of walls a cell: 1 up, 2 right, 4 down, 8 left),
-    the viewer's own result, and the other's only once both have finished."""
-
-    kind: Literal["egg_race"]
-    cols: int
-    rows: int
-    walls: str
-    start: tuple[int, int]
-    egg: tuple[int, int]
-    mine: RaceResultOut | None
-    theirs: RaceResultOut | None
-    partner_finished: bool
-    winner: Literal["me", "them", "draw"] | None
 
 
 class SwimRunOut(RunBase):
@@ -908,23 +797,18 @@ RunOut = Annotated[
     ChoiceRunOut
     | LikelyRunOut
     | NeverRunOut
-    | TwoTruthsRunOut
     | GuessMeRunOut
     | WrittenRunOut
     | HangoutRunOut
-    | BingoRunOut
     | SongSwapRunOut
     | MoviePickRunOut
-    | SpsRunOut
     | NameRunOut
     | CricketRunOut
     | TttRunOut
     | DotsRunOut
-    | DropFourRunOut
     | PetalsRunOut
     | SketchRunOut
     | TruthOrDareRunOut
-    | RaceRunOut
     | SwimRunOut
     | ChessRunOut
     | LudoRunOut

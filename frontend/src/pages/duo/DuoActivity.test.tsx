@@ -14,13 +14,11 @@ import type {
   DiscoveryProfile,
   Duo,
   DuoActivityRun,
-  EggRaceRun,
   NameFieldResult,
   NameGameRun,
   NameRound,
   NeverHaveIEverRun,
   ProfileId,
-  StonePaperScissorsRun,
   ThisOrThatRun,
   TicTacToeRun,
   WhoMoreLikelyRun,
@@ -313,22 +311,6 @@ const done = {
   ended: false,
 };
 
-const spsDone = (over: Partial<StonePaperScissorsRun> = {}): StonePaperScissorsRun => ({
-  ...done,
-  id: runId("sps"),
-  kind: "stone_paper_scissors",
-  rounds: [
-    { mine: "paper", theirs: "stone", winner: "me" },
-    { mine: "stone", theirs: "scissors", winner: "me" },
-    { mine: "scissors", theirs: "paper", winner: "me" },
-  ],
-  score: { mine: 3, theirs: 0 },
-  sealed: null,
-  partnerThrew: false,
-  winner: "me",
-  ...over,
-});
-
 const field = (mine: string, theirs: string): NameFieldResult => ({ mine, mineScore: 10, theirs, theirsScore: 10 });
 const sheet = (letter: string): NameRound => ({
   letter,
@@ -381,7 +363,7 @@ const neverDone = (): NeverHaveIEverRun => ({
   partnerAnswered: [],
 });
 
-const ticTacToeDone = (): TicTacToeRun => ({
+const ticTacToeDone = (over: Partial<TicTacToeRun> = {}): TicTacToeRun => ({
   ...done,
   id: runId("ttt"),
   kind: "tic_tac_toe",
@@ -391,21 +373,7 @@ const ticTacToeDone = (): TicTacToeRun => ({
   turn: null,
   line: [0, 1, 2],
   winner: "me",
-});
-
-const eggRaceDone = (): EggRaceRun => ({
-  ...done,
-  id: runId("egg"),
-  kind: "egg_race",
-  cols: 2,
-  rows: 1,
-  walls: "00",
-  start: [0, 0],
-  egg: [1, 0],
-  mine: { moves: "R", timeMs: 38_100 },
-  theirs: { moves: "R", timeMs: 41_300 },
-  partnerFinished: true,
-  winner: "me",
+  ...over,
 });
 
 const cover = () => screen.queryByRole("button", { name: "Start" });
@@ -419,7 +387,6 @@ describe("opening a game whose finish you didn't see (Ruling 31)", { timeout: 15
   afterEach(() => vi.restoreAllMocks());
 
   it.each<[string, () => DuoActivityRun, string]>([
-    ["Stone Paper Scissors", () => spsDone(), "You take it."],
     ["Name Place Animal Thing", npatDone, "Nobody takes it."],
     ["Book Cricket", cricketDone, "You take it."],
     ["Who's More Likely", likelyDone, "That's all of them."],
@@ -433,18 +400,18 @@ describe("opening a game whose finish you didn't see (Ruling 31)", { timeout: 15
   });
 
   it("shows the result stub, Rematch and Back to games on a scored game's finish", async () => {
-    open("stone_paper_scissors", fresh({ runs: [spsDone()] }));
+    open("tic_tac_toe", fresh({ runs: [ticTacToeDone()] }));
     expect(await screen.findByText("You won", {}, REAL_SCREEN)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Rematch" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Back to games" })).toBeInTheDocument();
   });
 
   it("opens on the cover once that finish has been on screen", async () => {
-    const duo = fresh({ runs: [spsDone()] });
-    const first = open("stone_paper_scissors", duo);
+    const duo = fresh({ runs: [ticTacToeDone()] });
+    const first = open("tic_tac_toe", duo);
     await screen.findByRole("heading", { level: 1, name: "You take it." }, REAL_SCREEN);
     first.unmount();
-    open("stone_paper_scissors", duo);
+    open("tic_tac_toe", duo);
     expect(cover()).toBeInTheDocument();
     expect(screen.queryByRole("heading", { level: 1, name: "You take it." })).not.toBeInTheDocument();
   });
@@ -455,15 +422,6 @@ describe("opening a game whose finish you didn't see (Ruling 31)", { timeout: 15
     expect(await screen.findByText("You won", {}, REAL_SCREEN)).toBeInTheDocument();
     expect(cover()).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Start" })).not.toBeInTheDocument();
-  });
-
-  // After dark too: whoever found the egg first and left comes back to both times and both paths.
-  it("opens an unseen finished Egg Race run on its finish, not the cover", async () => {
-    open("egg_race", fresh({ runs: [eggRaceDone()], afterDark: { mine: true, theirs: true } }));
-    expect(await screen.findByRole("heading", { level: 1, name: "You found it first." }, REAL_SCREEN)).toBeInTheDocument();
-    expect(screen.getByText("41.3 s")).toBeInTheDocument();
-    expect(cover()).not.toBeInTheDocument();
-    expect(app.startActivity).not.toHaveBeenCalled();
   });
 
   // The sealed games' finish is their own summary, not GameFinish: it records itself.
@@ -482,29 +440,29 @@ describe("opening a game whose finish you didn't see (Ruling 31)", { timeout: 15
   });
 
   it("remembers it on the device, under the run's own key", async () => {
-    const run = spsDone();
-    open("stone_paper_scissors", fresh({ runs: [run] }));
+    const run = ticTacToeDone();
+    open("tic_tac_toe", fresh({ runs: [run] }));
     await screen.findByRole("heading", { level: 1, name: "You take it." }, REAL_SCREEN);
     expect(Number(window.localStorage.getItem(`campus_crush_finish_seen_v1:${run.id}`))).toBeGreaterThan(0);
   });
 
   it("goes on to the cover from Rematch, and the next game starts there", async () => {
-    open("stone_paper_scissors", fresh({ runs: [spsDone()] }));
+    open("tic_tac_toe", fresh({ runs: [ticTacToeDone()] }));
     fireEvent.click(await screen.findByRole("button", { name: "Rematch" }, REAL_SCREEN));
     expect(cover()).toBeInTheDocument();
     expect(app.startActivity).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
-    await waitFor(() => expect(app.startActivity).toHaveBeenCalledWith("duo-1", "stone_paper_scissors"));
+    await waitFor(() => expect(app.startActivity).toHaveBeenCalledWith("duo-1", "tic_tac_toe"));
   });
 
   it("goes back from Back to games", async () => {
-    open("stone_paper_scissors", fresh({ runs: [spsDone()] }));
+    open("tic_tac_toe", fresh({ runs: [ticTacToeDone()] }));
     fireEvent.click(await screen.findByRole("button", { name: "Back to games" }, REAL_SCREEN));
     expect(screen.getByText("The Duo home")).toBeInTheDocument();
   });
 
   it("shows nothing special for a game that was ended early", () => {
-    open("stone_paper_scissors", fresh({ runs: [spsDone({ winner: null, moment: null, ended: true })] }));
+    open("tic_tac_toe", fresh({ runs: [ticTacToeDone({ winner: null, line: null, moment: null, ended: true })] }));
     expect(cover()).toBeInTheDocument();
   });
 
@@ -515,12 +473,12 @@ describe("opening a game whose finish you didn't see (Ruling 31)", { timeout: 15
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("denied");
     });
-    const duo = fresh({ runs: [spsDone()] });
-    const first = open("stone_paper_scissors", duo);
+    const duo = fresh({ runs: [ticTacToeDone()] });
+    const first = open("tic_tac_toe", duo);
     expect(await screen.findByRole("heading", { level: 1, name: "You take it." }, REAL_SCREEN)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Rematch" })).toBeInTheDocument();
     first.unmount();
-    open("stone_paper_scissors", duo);
+    open("tic_tac_toe", duo);
     expect(cover()).toBeInTheDocument();
   });
 });

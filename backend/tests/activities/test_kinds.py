@@ -23,14 +23,12 @@ from tests.rooms.conftest import invite
 NEW_KINDS = (
     "who_more_likely",
     "never_have_i_ever",
-    "stone_paper_scissors",
     "name_place_animal_thing",
     "book_cricket",
 )
 WAVE2_KINDS = (
     "tic_tac_toe",
     "dots_and_boxes",
-    "drop_four",
     "petals",
     "rough_sketch",
 )
@@ -38,7 +36,6 @@ AFTER_DARK_KINDS = (
     "who_more_likely_after_dark",
     "never_have_i_ever_after_dark",
     "truth_or_dare",
-    "egg_race",
     "swim_team",
 )
 
