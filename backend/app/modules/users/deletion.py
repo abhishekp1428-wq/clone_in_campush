@@ -55,7 +55,7 @@ from app.core.logging import get_logger
 from app.core.security import keyed_hash
 from app.db.database import allow_long_statements
 from app.db.enums import MediaStatus, UserStatus
-from app.db.models import DeletedAccount, Match, MediaAsset, User, UserSession
+from app.db.models import DeletedAccount, Match, MediaAsset, Profile, User, UserSession
 from app.infra.outbox import emit
 from app.infra.storage import ObjectStorage, ObjectStorageError
 from app.modules.media.service import stored_keys
@@ -250,6 +250,9 @@ async def erase_account(
                     update(MediaAsset)
                     .where(MediaAsset.owner_id == user_id, MediaAsset.status != MediaStatus.DELETED)
                     .values(status=MediaStatus.DELETED, deleted_at=now, purged_at=now)
+                )
+                await db.execute(
+                    update(Profile).where(Profile.user_id == user_id).values(has_ready_photo=False)
                 )
                 await db.commit()
         raise service_unavailable(

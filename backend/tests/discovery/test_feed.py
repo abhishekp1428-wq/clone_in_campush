@@ -6,9 +6,9 @@ import json
 import re
 from typing import Any
 
-from sqlalchemy import delete
+from sqlalchemy import select
 
-from app.db.models import ProfilePhoto
+from app.db.models import Profile
 from tests.auth.conftest import AuthHarness
 from tests.discovery.conftest import (
     act_as,
@@ -20,8 +20,10 @@ from tests.discovery.conftest import (
     other_campus_student,
     set_preferences,
     suspend,
+    take_photos_down,
     whole_deck,
 )
+from tests.media.helpers import ensure_profile_photos
 from tests.profiles.conftest import verified_student
 
 NOTHING_IN_COMMON: dict[str, Any] = {
@@ -42,6 +44,25 @@ async def test_discover_needs_a_student_with_a_profile(auth: AuthHarness) -> Non
     assert response.json()["code"] == "profile_required"
 
 
+async def test_a_student_with_no_photo_left_leaves_the_deck_until_they_add_one(
+    auth: AuthHarness,
+) -> None:
+    pictured = await make_student(auth)
+    viewer = await make_student(auth)
+    assert await whole_deck(auth) == [pictured.public_id]
+
+    await take_photos_down(auth, pictured.user_id)
+    flag = select(Profile.has_ready_photo).where(Profile.user_id == pictured.user_id)
+    assert await auth.db.scalar(flag.execution_options(populate_existing=True)) is False
+    assert await whole_deck(auth) == []
+
+    act_as(auth, pictured)
+    await ensure_profile_photos(auth, 2)
+    assert await auth.db.scalar(flag.execution_options(populate_existing=True)) is True
+    act_as(auth, viewer)
+    assert await whole_deck(auth) == [pictured.public_id]
+
+
 async def test_only_eligible_students_are_in_the_deck(auth: AuthHarness) -> None:
     eligible = await make_student(auth)
     suspended = await make_student(auth)
@@ -50,8 +71,7 @@ async def test_only_eligible_students_are_in_the_deck(auth: AuthHarness) -> None
     viewer = await make_student(auth)
     await verified_student(auth)  # signed up and verified, never finished a profile
     await suspend(auth, suspended)
-    await auth.db.execute(delete(ProfilePhoto).where(ProfilePhoto.user_id == no_photos.user_id))
-    await auth.db.commit()
+    await take_photos_down(auth, no_photos.user_id)
 
     act_as(auth, viewer)
     deck = await whole_deck(auth)
@@ -233,6 +253,40 @@ async def test_the_filter_sheet_count(auth: AuthHarness) -> None:
     assert (
         await auth.client.get("/v1/discovery/count", params={"years": "9th"})
     ).status_code == 422
+
+
+async def test_a_count_is_kept_a_minute_and_counted_again_after_a_decision(
+    auth: AuthHarness,
+) -> None:
+    first = await make_student(auth, program="Civil")
+    viewer = await make_student(auth)
+
+    async def count(**params: str) -> int:
+        response = await auth.client.get("/v1/discovery/count", params=params)
+        assert response.status_code == 200, response.text
+        return int(response.json()["count"])
+
+    assert await count() == 1
+    newcomer = await make_student(auth)
+    act_as(auth, viewer)
+    assert await count() == 1  # counted a moment ago
+    assert await count(programs="Civil") == 1  # other filters: counted now
+
+    passed = await auth.client.post("/v1/discovery/passes", json={"profileId": first.public_id})
+    assert passed.status_code == 204, passed.text
+    assert await count() == 1  # the newcomer, and not the one passed
+    assert (await auth.client.delete("/v1/discovery/passes/last")).status_code == 200
+    assert await count() == 2
+    liked = await auth.client.post(
+        "/v1/likes",
+        json={"profileId": newcomer.public_id},
+        headers={"Idempotency-Key": "count-then-like"},
+    )
+    assert liked.status_code == 200, liked.text
+    assert await count() == 1
+    blocked = await auth.client.post("/v1/blocks", json={"profileId": first.public_id})
+    assert blocked.status_code == 204, blocked.text
+    assert await count() == 0
 
 
 async def test_why_the_deck_is_empty(auth: AuthHarness) -> None:

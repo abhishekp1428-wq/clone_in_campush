@@ -77,6 +77,7 @@ async def post_like(
         # A like is a decision: the last pass can no longer be undone.
         await discovery.forget_undo(redis, viewer.user_id)
     await discovery.forget_asked_for_profile(db, redis, viewer, body.profile_id)
+    await discovery.forget_counts(redis, viewer.user_id)
     return done.result
 
 

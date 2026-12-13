@@ -305,7 +305,8 @@ async def complete_onboarding(
     ):
         problems.add("username", "That username is taken.")
     # Photos are uploaded and ordered beforehand (PUT /v1/profile/me/photos).
-    if len(await profile_photo_assets(db, user_id)) < PHOTO_LIMITS[0]:
+    photos = await profile_photo_assets(db, user_id)
+    if len(photos) < PHOTO_LIMITS[0]:
         problems.add("photos", f"Add at least {PHOTO_LIMITS[0]} photos.")
     problems.raise_if_any()
 
@@ -317,6 +318,8 @@ async def complete_onboarding(
         await db.execute(delete(ProfileSelection).where(ProfileSelection.user_id == user_id))
         await db.execute(delete(ProfilePrompt).where(ProfilePrompt.user_id == user_id))
     existing.college_id = college_id
+    # Attached before the profile existed, so set_profile_photos couldn't record it.
+    existing.has_ready_photo = bool(photos)
     existing.username = username
     existing.name = name
     existing.birth_date = birth_date

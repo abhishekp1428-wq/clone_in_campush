@@ -204,6 +204,8 @@ async def test_each_duo_goes_whole_and_a_stopped_erase_carries_on(
             await sent(leaving, duo_id, "hello")
             await sent(staying, duo_id, "hi")
     as_member(auth, pair.a)
+    pictured = select(Profile.has_ready_photo).where(Profile.user_id == pair.a.student.user_id)
+    assert await auth.db.scalar(pictured) is True
     assert (await _delete(auth)).status_code == 204
 
     real_erase_duo = deletion.erase_duo
@@ -223,6 +225,8 @@ async def test_each_duo_goes_whole_and_a_stopped_erase_carries_on(
     assert await _count(auth, DuoMessage, DuoMessage.match_id == gone) == 0
     assert await _count(auth, DuoMessage, DuoMessage.match_id == uuid.UUID(kept)) == 2
     assert await _count(auth, User, User.id == pair.a.student.user_id) == 1
+    # Its photos left storage before the stop: Discover no longer counts them.
+    assert await auth.db.scalar(pictured.execution_options(populate_existing=True)) is False
     act_as(auth, duos[str(gone)].student)
     assert (await auth.client.get("/v1/matches")).json()["items"] == []
     act_as(auth, duos[kept].student)

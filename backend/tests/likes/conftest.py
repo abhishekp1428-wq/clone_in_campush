@@ -48,6 +48,7 @@ async def likeable(harness: AuthHarness, college_slug: str = "test-college") -> 
     )
     profile = await make_profile(db, user)
     profile.onboarding_completed_at = datetime.now(UTC)
+    profile.has_ready_photo = True
     asset = await make_media(db, user)
     asset.variants = {
         "large": f"media/{asset.id}/large.jpg",

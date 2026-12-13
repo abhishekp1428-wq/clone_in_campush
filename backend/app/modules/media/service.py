@@ -25,7 +25,7 @@ from app.core.ids import uuid7
 from app.core.logging import get_logger
 from app.core.rate_limit import Limit, RateLimiter
 from app.db.enums import JobStatus, MediaPurpose, MediaStatus
-from app.db.models import MediaAsset, MediaProcessingJob, ProfilePhoto, User
+from app.db.models import MediaAsset, MediaProcessingJob, Profile, ProfilePhoto, User
 from app.infra.storage import ObjectStorage, ObjectStorageError, PresignedPost
 from app.modules.media import video
 from app.modules.media.schemas import MediaAssetOut, PhotoOut, VisibleStatus
@@ -430,6 +430,10 @@ async def set_profile_photos(
         db.add(ProfilePhoto(user_id=user_id, media_asset_id=asset_id, position=position))
         # Touching the row keeps the unused-upload sweep away from it (see worker.py).
         assets[asset_id].updated_at = now
+    # Every photo attached is processed (checked above), so this is Discover's test.
+    await db.execute(
+        update(Profile).where(Profile.user_id == user_id).values(has_ready_photo=bool(wanted))
+    )
     kept = set(wanted)
     removed = [assets[a] for a in current if a not in kept and a in assets]
     for asset in removed:

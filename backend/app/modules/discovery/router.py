@@ -101,6 +101,7 @@ async def get_feed(
 async def get_count(
     viewer: ViewerDep,
     db: SessionDep,
+    redis: RedisDep,
     gender_pref: Annotated[GenderPreference, Query(alias="genderPref")] = GenderPreference.EVERYONE,
     years: Annotated[list[str], Query(max_length=10)] = [],  # noqa: B006
     programs: Annotated[list[str], Query(max_length=30)] = [],  # noqa: B006
@@ -122,7 +123,7 @@ async def get_count(
     )
     # A swallowed error here reads as "nobody matches these filters", and it
     # also hid the 422 an unknown year or programme is supposed to raise.
-    return DiscoveryCount(count=await service.count(db, viewer, preferences))
+    return DiscoveryCount(count=await service.count(db, redis, viewer, preferences))
 
 
 @router.get(
@@ -215,9 +216,11 @@ async def get_preferences(student: CurrentStudentDep, db: SessionDep) -> Discove
     summary='Save "Show me" and the filters (D2)',
 )
 async def put_preferences(
-    body: DiscoveryPreferences, student: CurrentStudentDep, db: SessionDep
+    body: DiscoveryPreferences, student: CurrentStudentDep, db: SessionDep, redis: RedisDep
 ) -> DiscoveryPreferences:
-    return await service.save_preferences(db, student.user.id, body)
+    saved = await service.save_preferences(db, student.user.id, body)
+    await service.forget_counts(redis, student.user.id)
+    return saved
 
 
 # --- people who like you -----------------------------------------------------------------------
@@ -254,6 +257,7 @@ async def post_block(
         db, student.user.id, student.college.id, body.profile_id, ip_hash
     )
     await service.forget_undo(redis, student.user.id, other_id)
+    await service.forget_counts(redis, student.user.id)
 
 
 @router.delete(
@@ -262,9 +266,14 @@ async def post_block(
     summary="Unblock someone; they return as someone new (B2)",
 )
 async def delete_block(
-    profile_id: uuid.UUID, student: CurrentStudentDep, db: SessionDep, ip_hash: IpHashDep
+    profile_id: uuid.UUID,
+    student: CurrentStudentDep,
+    db: SessionDep,
+    redis: RedisDep,
+    ip_hash: IpHashDep,
 ) -> None:
     await service.unblock(db, student.user.id, student.college.id, profile_id, ip_hash)
+    await service.forget_counts(redis, student.user.id)
 
 
 @router.get(
