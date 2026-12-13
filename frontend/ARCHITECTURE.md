@@ -476,9 +476,9 @@ Activities follow one framework:
 - Metadata in `config/activities.ts`; content in `data/duoActivities.json` (sizes,
   limits and the small decks the whole app uses; `data/duoActivities.ts` gives
   it types: a card's theme, tone, act and flags are typed as the file has them and
-  not checked at start, as no screen reads them yet) and the four big question decks, one file each in `data/decks/`
-  (This or That, Would You Rather, Who's More Likely, Never Have I Ever). Joined,
-  they are the one package the server reads too: its copy,
+  not checked at start, as no screen reads them yet) and the four big question
+  decks, one file each in `data/decks/` (This or That, Would You Rather, Who's
+  More Likely, Never Have I Ever). Joined, they are the one package the server reads too: its copy,
   `backend/app/modules/activities/content.json`, must say the same (a backend
   test checks). The server checks the question cards as it loads the package
   (`content.py`: each game's fields, a This or That or Would You Rather `theme`,
