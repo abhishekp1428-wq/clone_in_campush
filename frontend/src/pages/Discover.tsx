@@ -376,7 +376,7 @@ export default function Discover() {
       />
       <MatchMoment
         profile={match?.profile ?? null}
-        viewerPhoto={currentUser?.photos[0]}
+        viewerPhoto={currentUser?.thumbnails[0]}
         viewerName={currentUser?.name ?? ""}
         signals={match?.signals ?? []}
         firstMatch={!flags.firstMatchSeen}

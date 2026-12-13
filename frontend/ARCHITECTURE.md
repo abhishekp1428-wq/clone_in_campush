@@ -250,6 +250,11 @@ Most of it is a view of the server:
   server about it (`syncDuo`: `duoService.get`); a 410 ends it here. "Seen" is
   sent a few seconds after the first look (`duoService.markSeen`); mute is saved
   on the server and the switch moves back if that fails.
+- **Notifications are the server's** (`notificationService`, `useNotifications`): the
+  screen starts from the last list the student saw this session and swaps the fresh
+  one in behind it, so only a first visit shows a loader and a failed refresh leaves
+  the list as it was. That list is kept in memory only, per student, and dropped on
+  sign-out.
 - **The conversation is the server's** (`chatService`, Phase 13): `DuoChat`
   loads it (`openConversation`) and marks it read (`readConversation`); sends
   are optimistic ("sending" → "sent"/"failed", "tap to retry" resends the same
@@ -769,11 +774,12 @@ at runtime, in configuration or in the lockfile depends on Base44.
   longest side, a fraction of the bytes), and `loading="lazy"` where it sits in a
   list. `DiscoveryProfile` and `UserProfile` keep both addresses, `photos` and
   `thumbnails`, in the same order: the Chats and Matches rows, Likes You tiles, the
-  Settings avatar and everyone in a Duo (`DuoParticipant.photo` is the thumbnail,
-  as a Duo never draws a person larger) use `thumbnails`; a swipe card, the gallery,
-  the Match Moment (which the full photo has just been seen in), the Profile hero and
-  the "new match" card on Matches use `photos`. Campus people and the blocked list
-  arrive from the server as thumbnails already.
+  Settings avatar, the Match Moment and everyone in a Duo (`DuoParticipant.photo` is
+  the thumbnail, as a Duo never draws a person larger) use `thumbnails`; a swipe
+  card, the gallery, the Profile hero and the "new match" card on Matches use
+  `photos`. The Match Moment and the Duo it opens into draw the same image, so the
+  photos that fly into the Duo's header are already there. Campus people and the
+  blocked list arrive from the server as thumbnails already.
 - Sheets use `BottomSheet` (backdrop, spring, Escape, focus handling, scroll lock).
 - **Contrast (WCAG AA).** Brand coral (`--primary`) reads 3.2:1 on cream: fine
   for fills, icons and large display type, not for small text. Small coral text
