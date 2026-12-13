@@ -188,6 +188,12 @@ KEYCAPS = "".join(f"{digit}\ufe0f\u20e3" for digit in "9876543210")
         # Ten digits in one text are a number, even with words between.
         "98765 then 43210",
         "98765:43210",
+        # A part of it written as a time or a year is still a part of it.
+        "9, 9:29, 583699",
+        "98, 7:65, 43210",
+        "98, 2022, 1234",
+        "98765, 6:30, 43210",
+        "call 98 76, 2005, 543210",
     ],
 )
 def test_a_number_is_read_as_its_reader_would(text: str) -> None:
@@ -257,6 +263,10 @@ def test_an_ordinary_bio_is_not_a_contact_detail(text: str) -> None:
         ("add me on snap", "platform"),
         ("my snap rahul_99", "platform"),
         ("snap rahul99", "platform"),
+        ("my snap is rahul_99", "platform"),
+        ("my snap is rahul", "platform"),
+        ("snap id rahul99", "platform"),
+        ("Snap ID: rahul", "platform"),
     ],
 )
 def test_an_app_or_a_handle_is_still_one(text: str, found: str) -> None:
@@ -274,6 +284,35 @@ def test_an_app_or_a_handle_is_still_one(text: str, found: str) -> None:
 )
 def test_a_word_that_is_also_an_apps_name_is_a_word(text: str) -> None:
     assert contact_details_in(text) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "98765\n43210",
+        "Ring me on 98765\nMy ideal Sunday is\u2026\n43210 is my lucky number",
+        "987\nabc\n654\nxyz\n3210",
+        "9876\nabc\n543210",
+        "919876543210",
+    ],
+)
+def test_several_fields_read_as_one_still_hold_a_number(text: str) -> None:
+    assert contact_details_in(text, across_fields=True) == "number"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Small numbers from different fields don't add up to a mobile's ten digits.
+        "rahul_k07\nHostel 4\nClass of 2027 \u2022 5'11 \u2022 20 yo\nBatch 2023-2027, room 204",
+        "Hostel 4\nroom 987\nCGPA 8.45, 2 cats, 10/10 maggi",
+        # The ten digits have to start where a written number starts.
+        "id 19876\nabc\n543210",
+        "hostel 12\n98 \u2022 76 \u2022 54 \u2022 32",
+    ],
+)
+def test_several_fields_read_as_one_dont_add_up_small_numbers(text: str) -> None:
+    assert contact_details_in(text, across_fields=True) is None
 
 
 def test_an_app_name_in_a_link_is_still_a_link_where_apps_are_allowed() -> None:
@@ -296,6 +335,12 @@ def test_an_app_name_in_a_link_is_still_a_link_where_apps_are_allowed() -> None:
         "\u092e\u0948\u0902 3 \u092c\u091c\u0947 \u0906\u090a\u0901\u0917\u093e",
         "big plans for the weekend",
         "the fest on 16/11/2026",
+        # A time, year or date on its own, or a range of them, is not part of a number.
+        "meet at 7:45, room 204",
+        "class of 2027, 5'11",
+        "room 987, batch 2023-2027",
+        "class 9:30-10:30 then lab, class 10:30-11:30 then lab",
+        "room 987, see you 16/11/2026",
     ],
 )
 def test_everyday_numbers_and_words_are_still_fine(text: str) -> None:

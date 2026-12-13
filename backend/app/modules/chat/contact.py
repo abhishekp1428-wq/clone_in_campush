@@ -23,14 +23,16 @@ sentence is full of numbers:
 
 - A number: seven digits or more with only spaces, dots, dashes, brackets, "+" or "_"
   between them, or ten digits from a 6 to 9 in the text with anything between them
-  ("98765 then 43210"), once times, years and dates are taken out. A date or two
-  years ("14.02.2025", "2023-2027") on their own are not one, so "Batch 2023-2027,
-  5'10" is a bio and "98765, 43210" is a number.
+  ("98765 then 43210"). A date, two years or a year ("14.02.2025", "2023-2027") or a
+  time are not a number, so "Batch 2023-2027, 5'10" is a bio, but only where they stand
+  alone: with a digit joined to them by a comma or a space ("98, 2022, 1234", "9,
+  9:29, 583699") they are part of one. Several fields read together (a profile) add
+  up only numbers of three digits or more that begin where a number is written.
 - A handle: an "@" with three characters after it, or with a space after it and a name
   that has a digit or an underscore ("@ rahul_99", not "@ the canteen").
 - An app: a platform's name as a whole word ("insta", "whatsapp", "ig"), and "snap"
-  where it reads as the app ("snap me", "snap:", "on snap", "snap rahul_99") and not
-  as a word ("snap judgements").
+  where it reads as the app ("snap me", "snap:", "on snap", "snap is", "snap rahul_99")
+  and not as a word ("snap judgements").
 - A link.
 
 Everything is read in its reading form (``_reading``): the way it looks to a reader,
@@ -74,9 +76,10 @@ PLATFORMS = (
 _PLATFORM = re.compile(rf"\b({'|'.join(PLATFORMS)})\b", re.IGNORECASE)
 #: "snap" is also a word ("snap judgements", "a snap decision"), so by itself it is
 #: not the app. It is where it reads as one: "snap me", "snap:", "snap - rahul", "on
-#: snap", or with a handle after it ("snap rahul_99").
+#: snap", "snap is", "snap id", or with a handle after it ("snap rahul_99").
 _SNAP = re.compile(
-    r"\bon\s+snap\b|\bsnap(?:\s*:|\s+[-\u2013\u2014]|\s+me\b|\s+[a-z][a-z0-9._]*[\d_])",
+    r"\bon\s+snap\b"
+    r"|\bsnap(?:\s*:|\s+[-\u2013\u2014]|\s+(?:me|is|id)\b|\s+[a-z][a-z0-9._]*[\d_])",
     re.IGNORECASE,
 )
 #: A handle somebody can be found by. Three characters is the shortest handle
@@ -100,15 +103,24 @@ _YEARS_OR_DATE = re.compile(
     rf"{_YEAR}{_BETWEEN}+{_YEAR}"
     rf"|(?:0?[1-9]|[12]\d|3[01]){_BETWEEN}+(?:0?[1-9]|1[0-2]){_BETWEEN}+{_YEAR}"
 )
-#: An Indian mobile number: ten digits, the first of them 6 to 9.
-_MOBILE = re.compile(r"[6-9]\d{9}")
-#: What no number in a text is a phone number's: a time ("6:30"), a year, or a day, month
-#: and year with a few characters between them ("16/11/2026"). Taken out before the
-#: text's digits are read as one run, so a bio's "2027" and "5'11" don't add up to one.
+#: Where an Indian mobile number could begin: ten digits, the first of them 6 to 9.
+_MOBILE_AT = re.compile(r"(?=[6-9]\d{9})")
+_TIME = r"\d{1,2}:\d\d"
+#: What no number in a text is a phone number's: a time ("6:30") or a range of them, a
+#: year or two, or a day, month and year with a few characters between them
+#: ("16/11/2026"). They are taken out before the text's digits are read as one run, so a
+#: bio's "2027" and "5'11" don't add up to one, but only where they stand alone (see
+#: ``_mobile_in``).
 _NOT_A_NUMBER = re.compile(
     rf"(?<![\d:])(?:(?:0?[1-9]|[12]\d|3[01])[^\w:]{{1,3}}(?:0?[1-9]|1[0-2])[^\w:]{{1,3}}{_YEAR}"
-    rf"|\d{{1,2}}:\d\d|{_YEAR})(?![\d:])"
+    rf"|{_TIME}(?:\s?[-\u2013\u2014]\s?{_TIME})?"
+    rf"|{_YEAR}(?:{_BETWEEN}+{_YEAR})?)(?![\d:])"
 )
+#: A group of one or two digits ("5'11", "20 yo", "Hostel 4"): in several fields read
+#: together it adds nothing, however many of them there are.
+_SMALL_GROUP = re.compile(r"(?<!\d)\d{1,2}(?!\d)")
+#: Each time, year or date, and each other run of digits, in the order they're written.
+_DIGITS_AND_DATES = re.compile(rf"(?P<date>{_NOT_A_NUMBER.pattern})|(?P<run>\d+)")
 
 
 #: What a reader doesn't see as a character of its own: combining marks (a keycap's
@@ -130,21 +142,64 @@ def _digits(number: str) -> int:
     return sum(c.isdigit() for c in number)
 
 
-def _has_phone_number(text: str) -> bool:
+def _digit_beside(text: str, start: int, end: int) -> bool:
+    """Whether a digit is next to ``text[start:end]``, with only separators (anything
+    that isn't a letter or a digit, a comma and a space included) between."""
+    before = start
+    while before > 0 and not text[before - 1].isalnum():
+        before -= 1
+    after = end
+    while after < len(text) and not text[after].isalnum():
+        after += 1
+    return (before > 0 and text[before - 1].isdigit()) or (
+        after < len(text) and text[after].isdigit()
+    )
+
+
+def _mobile_in(text: str, across_fields: bool) -> bool:
+    """Whether the text's digits, run together, hold a mobile number's ten.
+
+    A time, year or date that stands alone is taken out first, but one with a digit
+    joined to it ("98, 7:65, 43210", "98, 2022, 1234") is part of the number, so it
+    stays, and the ten digits take all of it or none of it. With ``across_fields``, the
+    ten digits begin where a number is written from the start."""
+    digits: list[str] = []
+    begins: set[int] = set()
+    inside: set[int] = set()
+    for found in _DIGITS_AND_DATES.finditer(text):
+        if found.lastgroup == "date" and not _digit_beside(text, *found.span()):
+            continue
+        run = re.sub(r"\D", "", found.group())
+        begins.add(len(digits))
+        if found.lastgroup == "date":
+            inside.update(range(len(digits) + 1, len(digits) + len(run)))
+        digits.extend(run)
+    return any(
+        start not in inside and start + 10 not in inside and (start in begins or not across_fields)
+        for start in (found.start() for found in _MOBILE_AT.finditer("".join(digits)))
+    )
+
+
+def _has_phone_number(text: str, across_fields: bool) -> bool:
     """A number written as one (seven digits or more, a year or a date aside), or a
     mobile number's ten digits in the text whatever is written between them: "98765
-    then 43210", "98765, 43210", a dash of any length."""
-    if any(
+    then 43210", "98765, 43210", a dash of any length.
+
+    ``across_fields``: the text is several fields read together, where small numbers
+    that have nothing to do with each other would add up to ten digits. A group of one
+    or two digits counts for nothing, and the ten digits have to begin where a number
+    is written from the start."""
+    if across_fields:
+        text = _SMALL_GROUP.sub(" ", text)
+    return any(
         _digits(n) >= DIGIT_RUN and not _YEARS_OR_DATE.fullmatch(n) for n in _NUMBER.findall(text)
-    ):
-        return True
-    return _MOBILE.search(re.sub(r"\D", "", _NOT_A_NUMBER.sub(" ", text))) is not None
+    ) or _mobile_in(text, across_fields)
 
 
-def _kinds(plain: str, platforms: bool) -> Iterator[str]:
+def _kinds(plain: str, platforms: bool, across_fields: bool) -> Iterator[str]:
     """The kinds of contact detail in text already in its reading form, in the order
     a refusal names them."""
-    if _has_phone_number(plain):
+    if _has_phone_number(plain, across_fields):
         yield "number"
     if _HANDLE.search(plain):
         yield "handle"
@@ -155,21 +210,27 @@ def _kinds(plain: str, platforms: bool) -> Iterator[str]:
 
 
 def contact_details_in(
-    text: str, *, platforms: bool = True, allowed: Collection[str] = ()
+    text: str,
+    *,
+    platforms: bool = True,
+    allowed: Collection[str] = (),
+    across_fields: bool = False,
 ) -> str | None:
     """What kind of contact detail this text carries, or None. ``platforms`` False:
     another app's name alone is not one. ``allowed``: kinds that don't count, because
     where the text is going already holds them (a profile saved with a number).
+    ``across_fields``: the text is several fields read as one (``_has_phone_number``).
 
     The answer names the kind rather than the characters, so a refusal can say
     something useful without quoting back what the student wrote.
     """
-    return next((k for k in _kinds(_reading(text), platforms) if k not in allowed), None)
+    kinds = _kinds(_reading(text), platforms, across_fields)
+    return next((kind for kind in kinds if kind not in allowed), None)
 
 
-def contact_kinds_in(text: str) -> frozenset[str]:
+def contact_kinds_in(text: str, *, across_fields: bool = False) -> frozenset[str]:
     """Every kind of contact detail this text carries."""
-    return frozenset(_kinds(_reading(text), True))
+    return frozenset(_kinds(_reading(text), True, across_fields))
 
 
 #: What the student is told: what can't go in, and what to do instead, because the
@@ -200,9 +261,12 @@ def contact_refusal(
     *,
     platforms: bool = True,
     allowed: Collection[str] = (),
+    across_fields: bool = False,
 ) -> str | None:
     """Why ``text`` can't go where it's being written, in a sentence; None when it can."""
-    found = contact_details_in(text, platforms=platforms, allowed=allowed)
+    found = contact_details_in(
+        text, platforms=platforms, allowed=allowed, across_fields=across_fields
+    )
     return None if found is None else f"{_REFUSED[found]} can't go in {_WHERE[written]}."
 
 
