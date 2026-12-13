@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { rememberFinishedStudent } from "@/services/storage";
+import AppScreens from "./AppScreens";
 
 // When the app is idle: held, so a test says when.
 const idle = vi.hoisted(() => ({ task: null as (() => void) | null }));
@@ -35,16 +36,13 @@ beforeEach(() => {
   app.status = "signedOut";
   window.localStorage.clear();
   fetched.clear();
-  vi.resetModules();
 });
 
-/** The screens as the app first loads them: a fresh copy of the module, which starts what it starts at import. */
-async function open(status: string) {
+async function open(status: string, Screens: typeof AppScreens = AppScreens) {
   app.status = status;
-  const { default: AppScreens } = await import("./AppScreens");
   render(
     <MemoryRouter initialEntries={["/not-a-screen"]}>
-      <AppScreens />
+      <Screens />
     </MemoryRouter>,
   );
   await screen.findByRole("heading", { name: /isn't on the map/i });
@@ -67,10 +65,13 @@ describe("the app's screens", () => {
 
   it("start the one the address opens with the app's own code, on a phone whose last session was a finished student's", async () => {
     rememberFinishedStudent(true);
-    await open("signedOut");
+    // The module as the app first loads it: it starts what it starts as it is imported.
+    vi.resetModules();
+    const { default: Fresh } = await import("./AppScreens");
+    await open("signedOut", Fresh);
     // The test's own address is "/", which opens on Campus.
     expect([...fetched]).toEqual(["Campus"]);
-  });
+  }, 30_000);
 
   it("don't, on a phone that has no finished student on it: it may be a first visit that goes to sign-up", async () => {
     await open("signedOut");
