@@ -600,10 +600,17 @@ presence from the server into `duo:joined` / `duo:left`.
 `/v1/realtime` per signed-in, verified student; protocol in
 `docs/03-engineering/build-phases/phase-12/EVENTS.md`): it reconnects with backoff, pings every
 25 s, reports visibility, and re-joins the open Duo and room after every
-reconnect. `AppProvider` keeps each Duo's presence from `presence:update`
+reconnect. A deploy closes every phone's connection in the same moment (1001, 1012,
+or 1006 as the proxy goes), so after one of those on a phone that is online the
+first retry waits a random 1 to 20 s (`SERVER_CLOSE_RETRY_MS`) rather than all of
+them coming back in the same second; a phone that was offline, or a connection the
+app itself gave up on, keeps the usual second, and bringing the app to the front
+connects at once. `AppProvider` keeps each Duo's presence from `presence:update`
 (`presenceOf`; "Reconnecting…" while the socket is down), re-reads the matches
 on `match:new` and after a reconnect, ends a Duo on `duo:ended`, and signs out on
-`session:revoked`. `DuoLayout` joins the Duo's live room while it's open.
+`session:revoked`. After a reconnect it reads again only the Duo on screen (its
+chat, runs and rooms: `realtime.isJoined`); every other Duo is read when it is
+opened, which always reads it. `DuoLayout` joins the Duo's live room while it's open.
 
 **Shared moments** are only recorded for things that actually happened together
 (a reveal, a game played to the end, both loving the same song, a film chosen,

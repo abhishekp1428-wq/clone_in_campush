@@ -1500,15 +1500,24 @@ export function AppProvider({ children }: { children: ReactNode }) {
             readyCount.current += 1;
             if (readyCount.current > 1) {
               refreshMatches().catch(() => undefined);
-              for (const duoId of loadedChats.current) openConversation(duoId).catch(() => undefined);
+              // Only the Duo on screen (the one this app has joined) is read again now: it
+              // is the one the student can see missing something. Every other Duo is
+              // read when it is opened, which always reads it, so after a deploy brings
+              // every phone back at once the server isn't asked for them all.
+              for (const duoId of loadedChats.current) {
+                if (realtime.isJoined(duoId)) openConversation(duoId).catch(() => undefined);
+              }
               // The Duo first: an After dark switch flipped while away (its event missed)
               // decides which runs stay shown, as on `duo:after-dark`.
               for (const duoId of loadedActivities.current) {
+                if (!realtime.isJoined(duoId)) continue;
                 void syncDuo(duoId)
                   .then(() => loadActivities(duoId))
                   .catch(() => undefined);
               }
-              for (const duoId of loadedRooms.current) loadRooms(duoId).catch(() => undefined);
+              for (const duoId of loadedRooms.current) {
+                if (realtime.isJoined(duoId)) loadRooms(duoId).catch(() => undefined);
+              }
             }
             return;
           case "message:new": {

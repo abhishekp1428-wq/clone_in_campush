@@ -3,7 +3,9 @@
 //
 // - It reconnects on its own (backoff with jitter, sooner when the device comes
 //   back online), except when the server says the student must sign in (4401)
-//   or isn't allowed (4403).
+//   or isn't allowed (4403). When the server is what closed it (a deploy closes
+//   every connection at once), the first retry waits a random 1 to 20 s, so the
+//   phones don't all come back in the same second.
 // - It pings every 25 s (the server closes a silent connection after 75 s).
 // - It remembers what the app asked for (the Duo that's open, the room it's in,
 //   whether the app is visible) and says it again after every reconnect, so a
@@ -147,7 +149,17 @@ export const WAKE_ANSWER_MS = 4_000;
 /** How long an attempt to connect gets before it counts as failed. */
 export const CONNECT_TIMEOUT_MS = 10_000;
 const BACKOFF_MS = [1_000, 2_000, 4_000, 8_000, 15_000, 30_000];
+/**
+ * How long the first retry waits after the server closed the connection (not
+ * the phone losing its signal): somewhere in this range, the same for every
+ * code below. Every connected phone is closed at the same moment on a deploy.
+ */
+export const SERVER_CLOSE_RETRY_MS = { min: 1_000, max: 20_000 } as const;
+const CLOSE_GOING_AWAY = 1001;
 const CLOSE_ABNORMAL = 1006;
+const CLOSE_SERVICE_RESTART = 1012;
+/** Closes that mean the server (or the path to it) went away. */
+const SERVER_CLOSES: ReadonlySet<number> = new Set([CLOSE_GOING_AWAY, CLOSE_ABNORMAL, CLOSE_SERVICE_RESTART]);
 const CLOSE_UNAUTHORIZED = 4401;
 const CLOSE_FORBIDDEN = 4403;
 
@@ -301,6 +313,11 @@ export class RealtimeClient {
     if (this.room?.duoId === duoId) this.send({ type: "room:enter", ...this.room });
   }
 
+  /** Whether this Duo is the one the app has joined: the one on screen. */
+  isJoined(duoId: DuoId): boolean {
+    return this.duos.has(duoId);
+  }
+
   leaveDuo(duoId: DuoId): void {
     this.duos.delete(duoId);
     if (this.room?.duoId === duoId) this.room = null;
@@ -394,7 +411,7 @@ export class RealtimeClient {
       if (this.socket !== socket) return;
       this.socket = null;
       this.stopTimers();
-      this.closed(close.code);
+      this.closed(close.code, true);
     };
   }
 
@@ -418,18 +435,28 @@ export class RealtimeClient {
     for (const listener of [...this.eventListeners]) listener(event);
   }
 
-  private closed(code: number): void {
+  /**
+   * `byServer`: the browser said the connection closed, with `code`. Otherwise this
+   * app gave up on it (it went quiet, or never answered), which is the phone's own
+   * connection, not something every phone is told at once.
+   */
+  private closed(code: number, byServer: boolean): void {
     if (!this.wanted) return;
     if (code === CLOSE_UNAUTHORIZED || code === CLOSE_FORBIDDEN) {
       this.wanted = false;
       this.setStatus("unauthorized");
       return;
     }
-    const base = BACKOFF_MS[Math.min(this.attempt, BACKOFF_MS.length - 1)] ?? 30_000;
-    const jitter = 0.7 + 0.6 * (this.options.random ?? Math.random)();
+    const roll = (this.options.random ?? Math.random)();
+    // A phone that's offline is the phone's own trouble (and the `online` event
+    // brings it back at once): it retries after the usual second.
+    const spread = byServer && this.attempt === 0 && SERVER_CLOSES.has(code) && navigator.onLine;
+    const wait = spread
+      ? SERVER_CLOSE_RETRY_MS.min + roll * (SERVER_CLOSE_RETRY_MS.max - SERVER_CLOSE_RETRY_MS.min)
+      : (BACKOFF_MS[Math.min(this.attempt, BACKOFF_MS.length - 1)] ?? 30_000) * (0.7 + 0.6 * roll);
     this.attempt += 1;
     this.setStatus("reconnecting");
-    this.reconnectTimer = setTimeout(() => this.connect("reconnecting"), Math.round(base * jitter));
+    this.reconnectTimer = setTimeout(() => this.connect("reconnecting"), Math.round(wait));
   }
 
   private send(command: Command): boolean {
@@ -443,7 +470,7 @@ export class RealtimeClient {
   /** Gives up on this socket and takes the reconnect path, as if it had closed. */
   private drop(): void {
     this.teardown();
-    this.closed(CLOSE_ABNORMAL);
+    this.closed(CLOSE_ABNORMAL, false);
   }
 
   private stopTimers(): void {

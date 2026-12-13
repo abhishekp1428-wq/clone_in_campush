@@ -19,6 +19,7 @@ vi.mock("@/services", async (importOriginal) => {
     wake: () => undefined,
     setVisible: () => undefined,
     joinDuo: () => undefined,
+    isJoined: () => false,
     leaveDuo: () => undefined,
     enterRoom: () => undefined,
     leaveRoom: () => undefined,

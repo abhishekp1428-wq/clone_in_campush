@@ -1,5 +1,7 @@
 // What the app waits for, one thing after another, when it opens and when a Duo does:
-// each wait that doesn't depend on the one before is asked together with it.
+// each wait that doesn't depend on the one before is asked together with it. And what
+// it asks for when the live connection comes back, so a deploy that brings every phone
+// back at once doesn't ask the server for every Duo of every phone.
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Services from "@/services";
@@ -8,17 +10,32 @@ import { useApp } from "@/state/useApp";
 import { MITS, ownProfile, publicProfile } from "@/test/fixtures";
 import { jsonResponse, problemResponse, stubApi } from "@/test/http";
 
+// The live connection, faked: the test says what the server sends and which Duo is open.
+const live = vi.hoisted(() => {
+  const listeners = new Set<(event: unknown) => void>();
+  return {
+    listeners,
+    joined: new Set<string>(),
+    send(event: unknown) {
+      for (const listener of [...listeners]) listener(event);
+    },
+  };
+});
 vi.mock("@/services", async (importOriginal) => {
   const real = await importOriginal<typeof Services>();
   const realtime = {
     status: "idle",
     onStatus: () => () => undefined,
-    on: () => () => undefined,
+    on: (listener: (event: unknown) => void) => {
+      live.listeners.add(listener);
+      return () => live.listeners.delete(listener);
+    },
     start: () => undefined,
     stop: () => undefined,
     wake: () => undefined,
     setVisible: () => undefined,
     joinDuo: () => undefined,
+    isJoined: (duoId: string) => live.joined.has(duoId),
     leaveDuo: () => undefined,
     enterRoom: () => undefined,
     leaveRoom: () => undefined,
@@ -58,7 +75,10 @@ const requested = (fetchMock: ReturnType<typeof stubApi>, route: string) =>
     ([url, init]) => `${init?.method ?? "GET"} ${new URL(String(url), "http://localhost").pathname}` === route,
   ).length;
 
-beforeEach(() => window.localStorage.clear());
+beforeEach(() => {
+  window.localStorage.clear();
+  live.joined.clear();
+});
 afterEach(() => vi.unstubAllGlobals());
 
 describe("opening the app", () => {
@@ -291,5 +311,85 @@ describe("opening a Duo's history", () => {
     );
     fireEvent.click(await screen.findByRole("button", { name: "Open the Duo" }));
     await waitFor(() => expect(screen.getByText(/^1 runs/)).toBeInTheDocument());
+  });
+});
+
+describe("when the live connection comes back", () => {
+  function Opened() {
+    const { duos, loadActivities } = useApp();
+    if (duos.length < 2) return <p>Waiting for the Duos</p>;
+    return (
+      <>
+        {[DUO_A, DUO_B].map((id) => (
+          <button key={id} type="button" onClick={() => void loadActivities(id).catch(() => undefined)}>
+            {`Open ${id.slice(0, 2)}`}
+          </button>
+        ))}
+      </>
+    );
+  }
+
+  const snapshot = (id: string) => ({
+    id,
+    createdAt: "2026-09-24T08:30:00Z",
+    version: 1,
+    partner: { profile: publicProfile(), signals: [] },
+    me: MEMBER,
+    conversation: CONVERSATION,
+    activity: { runs: 0, readyAt: null },
+    savedPlanRunId: null,
+    games: {},
+  });
+
+  /** Two Duos, both opened once, the app connected, and then connected again. */
+  async function reconnect() {
+    const routes: Record<string, () => Response> = {
+      "GET /v1/auth/session": () => jsonResponse(200, SIGNED_IN),
+      "GET /v1/profile/me": () => jsonResponse(200, ownProfile()),
+      "GET /v1/matches": () => jsonResponse(200, { items: [match(DUO_A), match(DUO_B)], nextCursor: null }),
+    };
+    for (const id of [DUO_A, DUO_B]) {
+      routes[`GET /v1/duos/${id}`] = () => jsonResponse(200, snapshot(id));
+      routes[`GET /v1/duos/${id}/activity-runs`] = () => jsonResponse(200, { items: [] });
+      routes[`GET /v1/duos/${id}/moments`] = () => jsonResponse(200, { items: [], nextBefore: null, nextBeforeId: null });
+    }
+    const fetchMock = stubApi(routes);
+    render(
+      <AppProvider>
+        <Opened />
+      </AppProvider>,
+    );
+    for (const id of [DUO_A, DUO_B]) fireEvent.click(await screen.findByRole("button", { name: `Open ${id.slice(0, 2)}` }));
+    await waitFor(() => expect(requested(fetchMock, `GET /v1/duos/${DUO_B}/activity-runs`)).toBe(1));
+    expect(requested(fetchMock, `GET /v1/duos/${DUO_A}/activity-runs`)).toBe(1);
+    act(() => live.send({ type: "ready" }));
+    // A was on screen when the connection dropped; B had been opened before and left.
+    live.joined.add(DUO_A);
+    return fetchMock;
+  }
+
+  it("reads the Duo on screen again at once, and every other Duo only when it is opened", async () => {
+    const fetchMock = await reconnect();
+    act(() => live.send({ type: "ready" }));
+    await waitFor(() => expect(requested(fetchMock, `GET /v1/duos/${DUO_A}/activity-runs`)).toBe(2));
+    expect(requested(fetchMock, `GET /v1/duos/${DUO_A}`)).toBe(1);
+    // The list is read again for both, but nothing inside B.
+    await waitFor(() => expect(requested(fetchMock, "GET /v1/matches")).toBe(2));
+    expect(requested(fetchMock, `GET /v1/duos/${DUO_B}/activity-runs`)).toBe(1);
+    expect(requested(fetchMock, `GET /v1/duos/${DUO_B}/moments`)).toBe(1);
+    expect(requested(fetchMock, `GET /v1/duos/${DUO_B}`)).toBe(0);
+
+    // Opening B reads it, as it always does.
+    fireEvent.click(screen.getByRole("button", { name: `Open ${DUO_B.slice(0, 2)}` }));
+    await waitFor(() => expect(requested(fetchMock, `GET /v1/duos/${DUO_B}/activity-runs`)).toBe(2));
+  });
+
+  it("reads nothing but the list when no Duo is open", async () => {
+    const fetchMock = await reconnect();
+    live.joined.clear();
+    act(() => live.send({ type: "ready" }));
+    await waitFor(() => expect(requested(fetchMock, "GET /v1/matches")).toBe(2));
+    expect(requested(fetchMock, `GET /v1/duos/${DUO_A}/activity-runs`)).toBe(1);
+    expect(requested(fetchMock, `GET /v1/duos/${DUO_B}/activity-runs`)).toBe(1);
   });
 });
