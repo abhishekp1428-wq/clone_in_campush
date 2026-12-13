@@ -301,8 +301,8 @@ def _seen_window(kind: ActivityKind) -> int:
 
     Never the Duo's whole history, which one member can grow by starting and ending."""
     if kind is ActivityKind.THIS_OR_THAT:
-        # A hand takes nine plain cards and one tiebreak card, so the 25 tiebreak
-        # cards take the longest to come round.
+        # A hand takes nine plain cards and one tiebreak card, so the tiebreak
+        # cards (fewer of them, one a hand) are the ones that take longest to come round.
         cards = CONTENT.choice_cards[kind]
         tiebreaks = sum(card.tiebreak for card in cards)
         return max(tiebreaks, math.ceil((len(cards) - tiebreaks) / this_or_that.THEMED))
