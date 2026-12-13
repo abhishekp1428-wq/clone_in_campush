@@ -123,7 +123,7 @@ export function choiceMoment(run: ChoiceRun, partnerName: string): MomentText {
   // A hand is remembered by its headline and the sides you share.
   if (run.hand) {
     return {
-      title: headline(handRows(run), partnerName)?.line ?? "You played This or That together.",
+      title: headline(handRows(run), partnerName)?.kept ?? "You played This or That together.",
       detail: handSides(run),
     };
   }

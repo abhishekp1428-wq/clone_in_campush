@@ -14,6 +14,8 @@ export interface HeadlineRow {
 /** The one thing a finished hand says, and the opener Talk about it puts in the draft. */
 interface Headline {
   line: string;
+  /** The line's first sentence: a moment's title and a stub read it, where the line's remark would run long. */
+  kept: string;
   starter: ConversationStarter;
 }
 
@@ -46,7 +48,10 @@ const other = (choice: Choice): Choice => (choice === 0 ? 1 : 0);
  * a hand with no cards.
  */
 export function headline(rows: readonly HeadlineRow[], partnerName: string): Headline | null {
-  const said = (line: string, text: string): Headline => ({ line, starter: { context: line, text } });
+  const said = (kept: string, text: string, remark?: string): Headline => {
+    const line = remark ? `${kept} ${remark}` : kept;
+    return { line, kept, starter: { context: line, text } };
+  };
 
   const theirStand = rows.find((row) => row.theirsFlag && row.mine !== row.theirs);
   if (theirStand) {
@@ -63,7 +68,7 @@ export function headline(rows: readonly HeadlineRow[], partnerName: string): Hea
   if (rare) {
     const option = rare.options[rare.mine];
     const passed = rare.options[other(rare.mine)];
-    return said(`You both picked ${optionPhrase(option)} over ${optionPhrase(passed)}. Not everyone does.`, option.starter);
+    return said(`You both picked ${optionPhrase(option)} over ${optionPhrase(passed)}.`, option.starter, "Not everyone does.");
   }
   const [first] = shared;
   if (first) {
@@ -74,7 +79,8 @@ export function headline(rows: readonly HeadlineRow[], partnerName: string): Hea
   if (!opening) return null;
   const all = rows.length === 10 ? "all ten" : "every one";
   return said(
-    `Different sides on ${all}. Plenty to talk about.`,
+    `Different sides on ${all}.`,
     `Make your case for ${optionPhrase(opening.options[opening.theirs])}.`,
+    "Plenty to talk about.",
   );
 }
