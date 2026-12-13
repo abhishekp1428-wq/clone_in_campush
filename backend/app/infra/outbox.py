@@ -54,8 +54,9 @@ log = get_logger(__name__)
 
 MAX_ATTEMPTS = 6
 BACKOFF_SECONDS = (1, 5, 30, 120, 600)
-# Long enough for the slowest handler (an email through SES, which locks the
-# order it is about while it sends, so a takeover waits rather than repeats).
+# Long enough for the slowest handler. A handler that talks to something slow gives
+# up on it sooner than this (the receipt email: `receipts.SEND_WITHIN_SECONDS`), or
+# a takeover would repeat what the first dispatcher is still doing.
 STALE_AFTER = timedelta(seconds=60)
 KEEP_DISPATCHED = timedelta(days=7)
 POLL_SECONDS = 1.0
