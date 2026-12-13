@@ -5,10 +5,10 @@ import { ACTIVITIES } from "@/config/activities";
 import {
   bothPickedLine,
   choiceQuestion,
+  describeRound,
   describeRounds,
   type ChoiceRun,
 } from "@/lib/activities";
-import { optionPhrase } from "@/lib/games/thisOrThat";
 import { EASE_OUT_QUINT, SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { Choice } from "@/types";
@@ -123,7 +123,7 @@ export function WouldYouRather({ duo, partner, me, presence, live, onClose, onTa
   const longLabels = question.options.some((option) => option.label.length > LONG_LABEL);
   const revealed = phase === "reveal" && round !== null;
   const same = revealed && round.mine === round.theirs;
-  const pickedPhrase = round ? optionPhrase(question.options[round.mine]) : "";
+  const pickedPhrase = round ? (describeRound(kind, round)?.minePhrase ?? "") : "";
   const reaction = same ? bothPickedLine(pickedPhrase) : "You went different ways.";
 
   return (

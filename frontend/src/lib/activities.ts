@@ -49,7 +49,7 @@ const HANGOUT_CATEGORIES: readonly HangoutCategory[] = ["where", "mood", "when"]
 
 // ------------------------------------------------- This or That / Would You Rather
 
-export type ChoiceGameKind = "this_or_that" | "would_you_rather";
+type ChoiceGameKind = "this_or_that" | "would_you_rather";
 export type ChoiceRun = ThisOrThatRun | WouldYouRatherRun;
 
 const CHOICE_QUESTIONS: Readonly<Record<ChoiceGameKind, readonly ChoiceQuestion[]>> = {
@@ -75,7 +75,7 @@ export interface RoundView {
   same: boolean;
 }
 
-function describeRound(kind: ChoiceGameKind, round: ChoiceRound): RoundView | null {
+export function describeRound(kind: ChoiceGameKind, round: ChoiceRound): RoundView | null {
   const question = choiceQuestion(kind, round.questionId);
   if (!question) return null;
   const mine = question.options[round.mine];
