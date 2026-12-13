@@ -19,6 +19,12 @@ export const STORAGE_KEYS = {
    * per run, `<this>:<run id>`, holding when it was shown.
    */
   finishSeen: "campus_crush_finish_seen_v1",
+  /**
+   * When this phone last reloaded itself because a deploy had removed a file its
+   * old build asked for (lib/reloadForNewBuild.ts): a second failure soon after
+   * is not a stale build, so it doesn't reload again.
+   */
+  reloadedForNewBuildAt: "campus_crush_reloaded_for_new_build_at_v1",
 } as const;
 
 /**
