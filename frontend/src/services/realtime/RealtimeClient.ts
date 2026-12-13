@@ -155,6 +155,11 @@ const BACKOFF_MS = [1_000, 2_000, 4_000, 8_000, 15_000, 30_000];
  * code below. Every connected phone is closed at the same moment on a deploy.
  */
 export const SERVER_CLOSE_RETRY_MS = { min: 1_000, max: 20_000 } as const;
+/**
+ * A close within this long of the phone's network changing kind (Wi-Fi to mobile
+ * data) is the phone's own doing, whatever the code says: it isn't spread out.
+ */
+const NETWORK_SWITCH_MS = 10_000;
 const CLOSE_GOING_AWAY = 1001;
 const CLOSE_ABNORMAL = 1006;
 const CLOSE_SERVICE_RESTART = 1012;
@@ -164,6 +169,14 @@ const CLOSE_UNAUTHORIZED = 4401;
 const CLOSE_FORBIDDEN = 4403;
 
 type SocketFactory = (url: string) => WebSocket;
+
+/** The browser's network information (not in every browser, nor in the DOM's types). */
+interface NetworkInformation extends EventTarget {
+  /** "wifi", "cellular"…, where the browser says. */
+  type?: string;
+}
+
+const networkInformation = () => (navigator as Navigator & { connection?: NetworkInformation }).connection;
 
 export interface RealtimeOptions {
   url?: string;
@@ -248,6 +261,8 @@ export class RealtimeClient {
   private room: { duoId: DuoId; room: DuoRoomId; activity?: ActivityKind } | null = null;
   private visible = true;
   private readonly typedAt = new Map<DuoId, number>();
+  private networkType: string | undefined;
+  private networkSwitchedAt = -Infinity;
 
   private readonly options: RealtimeOptions;
 
@@ -274,6 +289,9 @@ export class RealtimeClient {
     if (this.wanted) return;
     this.wanted = true;
     this.attempt = 0;
+    const network = networkInformation();
+    this.networkType = network?.type;
+    network?.addEventListener("change", this.networkChanged);
     this.connect("connecting");
   }
 
@@ -282,6 +300,7 @@ export class RealtimeClient {
     this.wanted = false;
     this.duos.clear();
     this.room = null;
+    networkInformation()?.removeEventListener("change", this.networkChanged);
     clearTimeout(this.reconnectTimer);
     this.teardown();
     this.setStatus("idle");
@@ -388,6 +407,20 @@ export class RealtimeClient {
 
   // ------------------------------------------------------------------ internals
 
+  /**
+   * The phone's network changed under the connection. Only a change of kind counts
+   * (Wi-Fi to mobile data), not a new speed estimate: it kills the socket without
+   * the server having closed anything, and the phone, not a deploy, is the reason.
+   * A connection that looks open is checked, one that is down is retried at once.
+   */
+  private readonly networkChanged = (): void => {
+    const type = networkInformation()?.type;
+    if (type !== undefined && type === this.networkType) return;
+    this.networkType = type;
+    this.networkSwitchedAt = Date.now();
+    this.wake();
+  };
+
   private connect(status: RealtimeStatus): void {
     this.teardown();
     this.setStatus(status);
@@ -448,9 +481,15 @@ export class RealtimeClient {
       return;
     }
     const roll = (this.options.random ?? Math.random)();
-    // A phone that's offline is the phone's own trouble (and the `online` event
-    // brings it back at once): it retries after the usual second.
-    const spread = byServer && this.attempt === 0 && SERVER_CLOSES.has(code) && navigator.onLine;
+    // A phone that's offline, or that just switched networks, is the phone's own
+    // trouble (and the `online` event or the switch brings it back at once): it
+    // retries after the usual second.
+    const spread =
+      byServer &&
+      this.attempt === 0 &&
+      SERVER_CLOSES.has(code) &&
+      navigator.onLine &&
+      Date.now() - this.networkSwitchedAt > NETWORK_SWITCH_MS;
     const wait = spread
       ? SERVER_CLOSE_RETRY_MS.min + roll * (SERVER_CLOSE_RETRY_MS.max - SERVER_CLOSE_RETRY_MS.min)
       : (BACKOFF_MS[Math.min(this.attempt, BACKOFF_MS.length - 1)] ?? 30_000) * (0.7 + 0.6 * roll);

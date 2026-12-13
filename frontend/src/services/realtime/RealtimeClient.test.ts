@@ -170,6 +170,86 @@ describe("RealtimeClient", () => {
       expect(sockets).toHaveLength(3);
     });
 
+    describe("on a phone that switches networks", () => {
+      // Walking from the hostel's Wi-Fi onto mobile data kills the socket with a 1006 while
+      // `navigator.onLine` stays true. That is the phone's own doing, not a deploy.
+      class Connection extends EventTarget {
+        type: string | undefined = "wifi";
+        switchTo(type: string | undefined) {
+          this.type = type;
+          this.dispatchEvent(new Event("change"));
+        }
+      }
+      let connection: Connection;
+
+      beforeEach(() => {
+        connection = new Connection();
+        Object.defineProperty(navigator, "connection", { configurable: true, value: connection });
+      });
+      afterEach(() => {
+        client.stop();
+        Reflect.deleteProperty(navigator, "connection");
+      });
+
+      it("retries after the usual second when the socket died just after the switch", () => {
+        client.start();
+        latest().ready();
+        connection.switchTo("cellular");
+        latest().drop(1006);
+        vi.advanceTimersByTime(999);
+        expect(sockets).toHaveLength(1);
+        vi.advanceTimersByTime(1);
+        expect(sockets).toHaveLength(2);
+      });
+
+      it("connects at once when the switch is announced after the socket died", () => {
+        client.start();
+        latest().ready();
+        latest().drop(1006); // a server-side close, as far as it can tell: the spread begins
+        expect(sockets).toHaveLength(1);
+        connection.switchTo("cellular");
+        expect(sockets).toHaveLength(2);
+      });
+
+      it("checks a connection that is still open when the network changes under it", () => {
+        client.start();
+        latest().ready();
+        connection.switchTo("cellular");
+        expect(latest().sent.at(-1)).toEqual({ type: "ping" });
+      });
+
+      it("keeps the spread when the network only changed in speed, not in kind", () => {
+        client.start();
+        latest().ready();
+        connection.switchTo("wifi");
+        latest().drop(1006);
+        vi.advanceTimersByTime(1_000);
+        expect(sockets).toHaveLength(1);
+        vi.advanceTimersByTime(9_500);
+        expect(sockets).toHaveLength(2);
+      });
+
+      it("keeps the spread for a server-side close some time after the last switch", () => {
+        client.start();
+        latest().ready();
+        connection.switchTo("cellular");
+        latest().emit({ type: "pong", at: "2026-09-26T10:00:00Z" }); // the connection survived it
+        vi.advanceTimersByTime(11_000);
+        latest().drop(1012);
+        vi.advanceTimersByTime(1_000);
+        expect(sockets).toHaveLength(1);
+        vi.advanceTimersByTime(9_500);
+        expect(sockets).toHaveLength(2);
+      });
+
+      it("stops listening when the connection is stopped", () => {
+        const remove = vi.spyOn(connection, "removeEventListener");
+        client.start();
+        client.stop();
+        expect(remove).toHaveBeenCalledWith("change", expect.any(Function));
+      });
+    });
+
     it("leaves a phone that was offline to retry after the usual second", () => {
       client.start();
       latest().ready();

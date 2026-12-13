@@ -622,9 +622,11 @@ presence from the server into `duo:joined` / `duo:left`.
 reconnect. A deploy closes every phone's connection in the same moment (1001, 1012,
 or 1006 as the proxy goes), so after one of those on a phone that is online the
 first retry waits a random 1 to 20 s (`SERVER_CLOSE_RETRY_MS`) rather than all of
-them coming back in the same second; a phone that was offline, or a connection the
-app itself gave up on, keeps the usual second, and bringing the app to the front
-connects at once. `AppProvider` keeps each Duo's presence from `presence:update`
+them coming back in the same second; a phone that was offline, a connection the
+app itself gave up on, and a phone that has just switched networks (Wi-Fi to mobile
+data: `navigator.connection` changed kind within 10 s, which also checks or
+reconnects the socket at once) keep the usual second, and bringing the app to the
+front connects at once. `AppProvider` keeps each Duo's presence from `presence:update`
 (`presenceOf`; "Reconnecting…" while the socket is down), re-reads the matches
 on `match:new` and after a reconnect, ends a Duo on `duo:ended`, and signs out on
 `session:revoked`. After a reconnect it reads again only the Duo on screen (its
