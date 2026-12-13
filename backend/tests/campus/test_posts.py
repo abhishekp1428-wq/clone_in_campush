@@ -5,11 +5,13 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from sqlalchemy import select, update
 
 from app.db.enums import CaseStatus, MediaStatus, ReportReason, ReportStatus, ReportSubject
 from app.db.models import CampusPost, MediaAsset, ModerationCase, Report
 from app.modules.campus.service import POST_LIFETIME, expire_posts
+from app.modules.likes import admin as plan_admin
 from tests.auth.conftest import AuthHarness
 from tests.campus.conftest import (
     act_as,
@@ -22,7 +24,7 @@ from tests.campus.conftest import (
     report_post,
 )
 from tests.discovery.conftest import suspend
-from tests.profiles.conftest import verified_student
+from tests.profiles.conftest import new_email, verified_student
 
 
 async def test_campus_needs_a_finished_profile(auth: AuthHarness) -> None:
@@ -93,6 +95,56 @@ async def test_captions_are_limited(auth: AuthHarness) -> None:
         "/v1/campus/posts", json={"mediaAssetId": asset_id, "caption": "x" * 221}
     )
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize("paid", [False, True], ids=["free", "paid"])
+@pytest.mark.parametrize(
+    ("caption", "title"),
+    [
+        ("call me 98765 43210", "Phone numbers can't go in a Campus post."),
+        ("dm @rahul_99", "Usernames can't go in a Campus post."),
+        ("see rahul.com", "Links can't go in a Campus post."),
+        ("insta rahul99", "Other apps can't go in a Campus post."),
+    ],
+)
+async def test_a_caption_cant_carry_contact_details_on_any_plan(
+    auth: AuthHarness, paid: bool, caption: str, title: str
+) -> None:
+    """The whole campus reads a caption, so every plan is read, as a profile is."""
+    email = new_email()
+    await make_student(auth, email=email)
+    if paid:
+        await plan_admin.grant(auth.db, email=email, plan_id="crush_weekly", days=7, note=None)
+        await auth.db.commit()
+    asset_id = await campus_photo(auth)
+    refused = await auth.client.post(
+        "/v1/campus/posts", json={"mediaAssetId": asset_id, "caption": caption}
+    )
+    assert refused.status_code == 422, refused.text
+    body = refused.json()
+    assert body["code"] == "contact_details_refused"
+    assert (body["title"], body["detail"]) == (title, "Take that out and try again.")
+    assert body["fields"] == {"caption": "contact_details"}
+    assert "plan" not in body["title"].lower() + body["detail"].lower()
+
+    # Nothing was posted and the photo is still free to use.
+    assert await feed_ids(auth) == []
+    posted = await auth.client.post(
+        "/v1/campus/posts", json={"mediaAssetId": asset_id, "caption": "Golden hour"}
+    )
+    assert posted.status_code == 201, posted.text
+
+
+@pytest.mark.parametrize(
+    "caption",
+    ["Fest day 12 of 2026, see you at 6 pm", "Hostel 4, room 212 had chai", "Fresher's 2.0 \u2728"],
+)
+async def test_an_ordinary_caption_with_numbers_is_accepted(
+    auth: AuthHarness, caption: str
+) -> None:
+    await make_student(auth)
+    post = await post_photo(auth, caption=caption)
+    assert post["caption"] == caption
 
 
 async def test_likes_count_only_for_the_author(auth: AuthHarness) -> None:

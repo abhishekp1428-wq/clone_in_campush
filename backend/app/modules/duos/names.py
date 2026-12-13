@@ -9,8 +9,9 @@
   gives its name back (``lifecycle.end`` deletes it).
 - **Clean.** 3-24 letters, digits, spaces and ' - . & !, and nothing from a short list
   of slurs and swearing, English and Hindi, however it's spelled. The rest is for
-  reports: three from different students take a name down (``count_report``). A Free
-  member's proposal carries no contact details, as their message can't (``chat.contact``).
+  reports: three from different students take a name down (``count_report``). A
+  proposal carries no contact details on any plan, because the weekly board shows a
+  name to the whole campus (``chat.contact``).
 - **The board switches are each member's own.** Either member hiding takes the Duo
   off the board; names show only while both members show theirs.
 
@@ -44,7 +45,6 @@ from app.modules.duos.schemas import (
     DuoNameOut,
     DuoNameProposalOut,
 )
-from app.modules.likes.service import effective_plan
 
 # A name is chosen now and then; this only bounds a member proposing in a loop (each
 # proposal tells the other phone).
@@ -232,9 +232,8 @@ async def propose(
 ) -> DuoNameOut:
     match, _partner = await duo_service.member_duo(db, viewer_id, duo_id, lock=True)
     name, key = clean_name(raw)
-    # A proposal reaches the other member: on Free, no contact details, as in a message.
-    if (await effective_plan(db, viewer_id, datetime.now(UTC))).message_char_limit is not None:
-        refuse_contact_details(name, "name")
+    # The weekly board shows a name to the whole campus, so every plan is read.
+    refuse_contact_details(name, "name")
     current = await db.get(DuoName, match.id)
     if current is not None and current.name_key == key:
         raise conflict("same_name", "That's already your Duo's name.")

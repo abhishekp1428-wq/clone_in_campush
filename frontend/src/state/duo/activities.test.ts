@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { THIS_OR_THAT_QUESTIONS } from "@/data/duoActivities";
 import { parseDuo } from "@/lib/parseDuo";
 import type {
   BookCricketRun,
@@ -203,6 +204,32 @@ describe("server runs in a Duo", () => {
     // One from before the hand keeps the words it always had.
     const older = withServerRun(duo(), { ...game, hand: false }, "Aarushi");
     expect(older.moments[0]).toMatchObject({ title: "You both picked texting.", detail: "2 things in common" });
+  });
+
+  it("keeps one sentence of a hand's headline as its title, and the whole line as the opener", () => {
+    const rare = THIS_OR_THAT_QUESTIONS.find(({ options }) => options.some((option) => option.rare));
+    if (!rare) throw new Error("the deck has no rare side");
+    const side = rare.options[0].rare ? 0 : 1;
+    const game: ThisOrThatRun = {
+      ...base,
+      id: "run-tt",
+      kind: "this_or_that",
+      status: "completed",
+      version: 9,
+      questionIds: [rare.id],
+      hand: true,
+      rounds: [{ questionId: rare.id, mine: side, theirs: side, mineFlag: false, theirsFlag: false }],
+      sealed: [],
+      partnerAnswered: [],
+      partnerProgress: 1,
+      moment: { id: "m-rare", createdAt: T0 },
+    };
+    const open = withServerRun(duo(), { ...game, status: "inProgress", version: 1, rounds: [], moment: null }, "Aarushi");
+    const played = withServerRun(open, game, "Aarushi");
+    const [moment] = played.moments;
+    expect(moment?.title).toMatch(/^You both picked .+ over .+\.$/);
+    expect(moment?.title).not.toMatch(/Not everyone/);
+    expect(played.starter?.context).toBe(`${moment?.title ?? ""} Not everyone does.`);
   });
 
   it("words a finished swap or film pick, and leaves the rooms to the server", () => {

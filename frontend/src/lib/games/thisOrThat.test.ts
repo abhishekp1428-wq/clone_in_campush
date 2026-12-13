@@ -28,6 +28,7 @@ describe("the headline of a This or That hand", () => {
     ];
     expect(headline(rows, "Kavya")).toEqual({
       line: "Kavya will die on the hill of series.",
+      kept: "Kavya will die on the hill of series.",
       starter: { context: "Kavya will die on the hill of series.", text: "What series should I start next?" },
     });
   });
@@ -56,6 +57,7 @@ describe("the headline of a This or That hand", () => {
     const rows = [row([movies, series], 0, 0), row([chai, coffee], 0, 0)];
     expect(headline(rows, "Kavya")).toEqual({
       line: "You both picked late-night chai over morning coffee. Not everyone does.",
+      kept: "You both picked late-night chai over morning coffee.",
       starter: {
         context: "You both picked late-night chai over morning coffee. Not everyone does.",
         text: "Which chai spot is your favourite?",
@@ -84,9 +86,29 @@ describe("the headline of a This or That hand", () => {
     const rows = Array.from({ length: 10 }, () => row([movies, series], 0, 1));
     expect(headline(rows, "Kavya")).toEqual({
       line: "Different sides on all ten. Plenty to talk about.",
+      kept: "Different sides on all ten.",
       starter: { context: "Different sides on all ten. Plenty to talk about.", text: "Make your case for series." },
     });
     expect(headline(rows.slice(0, 5), "Kavya")?.line).toBe("Different sides on every one. Plenty to talk about.");
+  });
+
+  it("keeps one sentence of it, for a moment's title and a stub", () => {
+    const rare = [row([chai, coffee], 0, 0)];
+    const split = Array.from({ length: 10 }, () => row([movies, series], 0, 1));
+    const plain = [row([movies, series], 1, 1)];
+    expect([rare, split, plain].map((rows) => headline(rows, "Kavya")?.kept)).toEqual([
+      "You both picked late-night chai over morning coffee.",
+      "Different sides on all ten.",
+      "You both picked series.",
+    ]);
+    // Every card of the deck: a kept line is a whole sentence of the line, never two.
+    for (const { id, options } of THIS_OR_THAT_QUESTIONS) {
+      for (const side of [0, 1] as const) {
+        const { line, kept } = headline([row(options, side, side)], "Kavya") ?? { line: "", kept: "" };
+        expect(kept, id).not.toMatch(/\. /);
+        expect(line.startsWith(kept), id).toBe(true);
+      }
+    }
   });
 
   it("has nothing to say about a hand with no cards", () => {

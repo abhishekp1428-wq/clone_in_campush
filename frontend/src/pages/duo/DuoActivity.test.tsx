@@ -72,7 +72,7 @@ const NeverArrives = lazy(() => new Promise<never>(() => undefined));
 vi.mock("@/components/duo/activities/ThisOrThat", () => ({
   ThisOrThat: () => (arriving.hold ? <NeverArrives /> : <p>The This or That screen</p>),
 }));
-vi.mock("@/components/duo/activities/ChoiceGame", () => ({
+vi.mock("@/components/duo/activities/WouldYouRather", () => ({
   WouldYouRather: () => <p>The Would You Rather screen</p>,
 }));
 vi.mock("@/components/duo/activities/WrittenAnswer", () => ({

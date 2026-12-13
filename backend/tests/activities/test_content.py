@@ -199,8 +199,11 @@ def _this_or_that_one_question_many_times(raw: dict[str, Any]) -> None:
     raw["thisOrThat"]["questions"] = [questions[0]] * len(questions)
 
 
-def _campus_rounds_past_the_questions(raw: dict[str, Any]) -> None:
-    raw["thisOrThat"]["campusRounds"] = len(raw["thisOrThat"]["questions"]) + 1
+def _campus_rounds_past_the_plain_cards(raw: dict[str, Any]) -> None:
+    # Campus deals from the cards that aren't tiebreakers: more rounds than those would
+    # load and then fail at the first invitation.
+    questions = raw["thisOrThat"]["questions"]
+    raw["thisOrThat"]["campusRounds"] = sum(not q.get("tiebreak") for q in questions) + 1
 
 
 def _guess_me_no_rounds(raw: dict[str, Any]) -> None:
@@ -215,7 +218,7 @@ BAD_PACKAGES: dict[str, tuple[str, Callable[[dict[str, Any]], None]]] = {
     "more rounds than questions": ("whoMoreLikely", _likely_rounds_past_its_questions),
     "fewer statements than rounds": ("neverHaveIEver", _never_down_to_five_statements),
     "one question repeated": ("thisOrThat", _this_or_that_one_question_many_times),
-    "more Campus rounds than questions": ("thisOrThat", _campus_rounds_past_the_questions),
+    "more Campus rounds than plain cards": ("thisOrThat", _campus_rounds_past_the_plain_cards),
     "no rounds at all": ("guessMe", _guess_me_no_rounds),
     "fewer letters than rounds": ("nameGame", _name_game_two_letters),
 }
@@ -417,13 +420,13 @@ BAD_CARDS: dict[str, tuple[str, Callable[[dict[str, Any]], None]]] = {
         r"text must be text of at most 80 characters",
         _set("neverHaveIEver", "text", "a" * 81),
     ),
-    "an option's starter over 90": (
-        r"starter must be text of at most 90 characters",
-        _set_option("starter", "A" * 90 + "?"),
+    "an option's starter over 80": (
+        r"starter must be text of at most 80 characters",
+        _set_option("starter", "A" * 80 + "?"),
     ),
-    "a card's starter over 90": (
-        r"neverHaveIEver\.statements\[0\]: .*starter must be text of at most 90",
-        _set("neverHaveIEver", "starter", "A" * 90 + "?"),
+    "a card's starter over 80": (
+        r"neverHaveIEver\.statements\[0\]: .*starter must be text of at most 80",
+        _set("neverHaveIEver", "starter", "A" * 80 + "?"),
     ),
     "an empty prompt": (r"prompt must be text", _set("whoMoreLikely", "prompt", "")),
     "a prompt with a trailing space": (

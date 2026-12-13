@@ -151,9 +151,10 @@ def _choice_cards(items: list[dict[str, Any]]) -> tuple[ChoiceCard, ...]:
 
 # How the four question decks are written, so a card fits its place on a phone. An
 # id is also an answer's round key, a 40-character column, and later waves add
-# suffixes to it; a starter is the opener a reveal offers.
+# suffixes to it; a starter is the opener a reveal offers, and "Talk about it" puts it
+# in the draft whole, so it fits a Free message (80 characters, the plan's limit).
 _ID_MAX: Final = 32
-_STARTER_MAX: Final = 90
+_STARTER_MAX: Final = 80
 _KEBAB: Final = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 _OPTION_FIELDS: Final = frozenset({"label", "phrase", "rare", "starter"})
 
@@ -315,9 +316,11 @@ def _check_rounds(raw: dict[str, Any]) -> None:
         rounds = int(raw[game]["rounds"])
         if not 1 <= rounds <= len(pool):
             raise ValueError(f"{game} plays {rounds} rounds from {len(pool)} different questions")
-    campus, questions = int(raw["thisOrThat"]["campusRounds"]), len(pools["thisOrThat"])
-    if not 1 <= campus <= questions:
-        raise ValueError(f"thisOrThat plays {campus} Campus rounds from {questions} questions")
+    # Campus deals from the cards that aren't tiebreakers, which close a Duo's hand.
+    campus = int(raw["thisOrThat"]["campusRounds"])
+    plain = len({str(q["id"]) for q in raw["thisOrThat"]["questions"] if not q.get("tiebreak")})
+    if not 1 <= campus <= plain:
+        raise ValueError(f"thisOrThat plays {campus} Campus rounds from {plain} plain questions")
 
 
 def load(path: Path = PACKAGE) -> Content:

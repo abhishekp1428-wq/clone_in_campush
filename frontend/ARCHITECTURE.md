@@ -230,6 +230,8 @@ Most of it is a view of the server:
   refuse them (contact details, or `message_edit_closed`: a Free message can be
   changed only until it's seen: read where both members have read receipts on,
   delivered (the second tick) where not, so a read the receipts hide never shows).
+  The message actions sheet leaves Edit out once that rule has closed it
+  (`lib/messageReceipt.ts`, `editOpen`), so nobody types new words for nothing.
 - **Activities are the server's** (`activityService`, Phase 14): the Duo loads
   its runs when it opens (`loadActivities`), each screen starts or resumes its
   run (`useRun`: the server picks the questions) and seals answers with a
@@ -432,7 +434,8 @@ Activities follow one framework:
 - Metadata in `config/activities.ts`; content in `data/duoActivities.json`, the
   one package the server reads too (its copy, `backend/app/modules/activities/content.json`,
   must stay byte-identical: a backend test checks); `data/duoActivities.ts`
-  gives it types. The server checks the question cards as it loads the package
+  gives it types (a card's theme, tone, act and flags are typed as the file has
+  them and not checked at start: no screen reads them yet). The server checks the question cards as it loads the package
   (`content.py`: each game's fields, a This or That or Would You Rather `theme`,
   a Who's More Likely `tone`, a Never Have I Ever `act`, the `tiebreak`, `rare`
   and `plannable` flags, length limits, ids unique in the whole file) and won't

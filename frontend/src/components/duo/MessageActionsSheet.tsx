@@ -5,6 +5,8 @@ import type { Message } from "@/types";
 
 interface MessageActionsSheetProps {
   message: Message | null;
+  /** The server would still take new words for it (`editOpen`); Edit is only offered then. */
+  editable: boolean;
   onClose: () => void;
   onEdit: (message: Message) => void;
   onDeleteForEveryone: (message: Message) => void;
@@ -12,14 +14,15 @@ interface MessageActionsSheetProps {
 }
 
 /**
- * Long press on a message. The viewer's own message can be edited or taken
- * back; anything can be hidden for them alone.
+ * Long press on a message. The viewer's own message can be edited (while the
+ * plan still allows it) or taken back; anything can be hidden for them alone.
  *
  * Deleting asks a second time, because the two deletes do very different
  * things and the words are the only thing telling them apart.
  */
 export function MessageActionsSheet({
   message,
+  editable,
   onClose,
   onEdit,
   onDeleteForEveryone,
@@ -41,7 +44,7 @@ export function MessageActionsSheet({
     >
       {message && !confirming && (
         <ul className="space-y-2">
-          {mine && (
+          {mine && editable && (
             <li>
               <button
                 type="button"

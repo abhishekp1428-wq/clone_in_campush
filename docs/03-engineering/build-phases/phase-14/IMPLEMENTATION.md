@@ -49,8 +49,9 @@
     contact details in any words the other member will read (`rules.words_in`;
     chat's 422 `contact_details_refused`, `chat/contact.py`), stores the
     ciphertext, and then emits events in the same transaction:
-    - `answered`, always;
-    - `revealed` when a round is now answered by both;
+    - `answered`, always (in a This or That hand with no round key);
+    - `revealed` when a round is now answered by both (never in a hand: its
+      picks all come with `completed`);
     - `ready` when both are in for an activity revealed together;
     - `completed` (with its moment) when the last round is in.
   - `reveal` locks the run: `ready` becomes `completed` with its moment; an

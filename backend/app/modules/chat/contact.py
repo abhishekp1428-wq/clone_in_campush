@@ -241,17 +241,19 @@ _REFUSED = {
     "platform": "Other apps",
     "link": "Links",
 }
-Written = Literal["message", "answer", "name"]
+Written = Literal["message", "answer", "name", "post"]
 _WHERE: dict[Written | Literal["profile"], str] = {
     "message": "a free message",
     "answer": "a free answer",
-    "name": "a Duo name on Free",
+    "name": "a Duo name",
+    "post": "a Campus post",
     "profile": "your profile",
 }
 _INSTEAD: dict[Written, str] = {
     "message": "Say hello here — you can swap details once you're talking.",
     "answer": "Take that out and try again.",
     "name": "Pick a name without them.",
+    "post": "Take that out and try again.",
 }
 
 
@@ -270,15 +272,17 @@ def contact_refusal(
     return None if found is None else f"{_REFUSED[found]} can't go in {_WHERE[written]}."
 
 
-def refuse_contact_details(text: str, written: Written, *, platforms: bool = True) -> None:
+def refuse_contact_details(
+    text: str, written: Written, *, platforms: bool = True, field: str = "text"
+) -> None:
     """422 ``contact_details_refused`` when ``text`` carries a contact detail, worded
-    for what was being written. The caller decides whether the writer's plan holds
-    them to this."""
+    for what was being written, on the request's ``field``. The caller decides whether
+    the writer's plan holds them to this."""
     refusal = contact_refusal(text, written, platforms=platforms)
     if refusal is not None:
         raise unprocessable(
             "contact_details_refused",
             refusal,
-            fields={"text": "contact_details"},
+            fields={field: "contact_details"},
             detail=_INSTEAD[written],
         )

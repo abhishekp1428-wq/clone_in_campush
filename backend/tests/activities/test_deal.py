@@ -285,6 +285,79 @@ async def test_a_new_run_is_dealt_from_the_duos_own_history(
         assert stored.content["questions"] == rules.fresh_order(ids, expected, draw)[:rounds]
 
 
+@pytest.mark.parametrize("kind", [*POOLS, ActivityKind.THIS_OR_THAT], ids=lambda kind: kind.value)
+def test_the_window_of_runs_deals_the_whole_pool_once(kind: ActivityKind) -> None:
+    """``_last_seen`` reads this many of a Duo's latest runs of a game: enough that the
+    questions dealt in them are the whole pool, so anything older is older than all of them."""
+    window = service._seen_window(kind)
+    if kind is ActivityKind.THIS_OR_THAT:
+        cards = CONTENT.choice_cards[kind]
+        tiebreaks = sum(card.tiebreak for card in cards)
+        # A hand takes one tiebreak card, and nine of the others.
+        assert window == max(tiebreaks, math.ceil((len(cards) - tiebreaks) / this_or_that.THEMED))
+        return
+    ids, rounds = POOLS[kind]
+    assert window == math.ceil(len(ids) / rounds)
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [
+        ActivityKind.THIS_OR_THAT,
+        ActivityKind.QUIZ_BATTLE,
+        ActivityKind.OUR_QUESTIONS,
+        ActivityKind.NEVER_HAVE_I_EVER_AFTER_DARK,
+    ],
+    ids=lambda kind: kind.value,
+)
+async def test_only_the_latest_window_of_runs_is_read(
+    auth: AuthHarness, kind: ActivityKind
+) -> None:
+    pair = await matched_pair(auth)
+    if kind in AFTER_DARK:
+        await both_on(auth, pair)
+    window = service._seen_window(kind)
+    starter = pair.a.student.user_id
+    with_ended = kind is not ActivityKind.QUIZ_BATTLE
+    # Two more runs than the window, each dealing a question of its own, oldest first.
+    for n in range(window + 2):
+        at = T0 + timedelta(minutes=n)
+        auth.db.add(
+            ActivityRun(
+                id=uuid.uuid4(),
+                match_id=uuid.UUID(pair.duo_id),
+                kind=kind,
+                status=ActivityRunStatus.COMPLETED,
+                started_by_id=starter,
+                content=_content(kind, [f"x{n}"]),
+                created_at=at,
+                completed_at=at,
+            )
+        )
+    if with_ended:
+        # Runs that were ended since (not played, so not counted) don't use up the window.
+        for n in range(4):
+            at = T0 + timedelta(days=1, minutes=n)
+            auth.db.add(
+                ActivityRun(
+                    id=uuid.uuid4(),
+                    match_id=uuid.UUID(pair.duo_id),
+                    kind=kind,
+                    status=ActivityRunStatus.COMPLETED,
+                    started_by_id=starter,
+                    content=_content(kind, [f"ended{n}"]),
+                    outcome={"ended": {"by": str(starter)}},
+                    created_at=at,
+                    completed_at=at,
+                )
+            )
+    await auth.db.commit()
+    match = await auth.db.get(Match, uuid.UUID(pair.duo_id))
+    assert match is not None
+    seen = await service._last_seen(auth.db, match, kind)
+    assert set(seen) == {f"x{n}" for n in range(2, window + 2)}
+
+
 # --- Guess Me through the service --------------------------------------------------------------
 
 

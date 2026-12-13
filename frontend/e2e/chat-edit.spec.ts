@@ -3,6 +3,7 @@
 import type { Page } from "@playwright/test";
 import { createProfile } from "./support/auth";
 import { uniqueHandle } from "./support/onboarding";
+import { grantPlan } from "./support/plans";
 import { apiStudent, campusEmail, likeByApi, profileIdOf, signUpByApi } from "./support/students";
 import { expect, test } from "./support/test";
 
@@ -42,6 +43,10 @@ test("a message can be edited, taken back, or hidden for one side only", async (
   const bob = await apiStudent(browser, CAMPUS, { name: "Bob Kapoor", identity: "man" });
   await signUpByApi(page, campusEmail(CAMPUS));
   await createProfile(page, uniqueHandle(), { name: "Alice Rao" });
+  // These tests are about editing and taking back, so Alice is a paying student: on Free
+  // an edit closes once the message is delivered, which `tests/chat/test_free_message_limits.py`
+  // and `DuoChat.test.tsx` cover.
+  await grantPlan(page);
   const [aliceId, bobId] = await Promise.all([profileIdOf(page), profileIdOf(bob)]);
   await likeByApi(bob, aliceId);
   const duoId = (await likeByApi(page, bobId)).matchId ?? "";
@@ -80,6 +85,10 @@ test("delete for me leaves the other person's copy alone", async ({ page, browse
   const bob = await apiStudent(browser, CAMPUS, { name: "Bob Kapoor", identity: "man" });
   await signUpByApi(page, campusEmail(CAMPUS));
   await createProfile(page, uniqueHandle(), { name: "Alice Rao" });
+  // These tests are about editing and taking back, so Alice is a paying student: on Free
+  // an edit closes once the message is delivered, which `tests/chat/test_free_message_limits.py`
+  // and `DuoChat.test.tsx` cover.
+  await grantPlan(page);
   const [aliceId, bobId] = await Promise.all([profileIdOf(page), profileIdOf(bob)]);
   await likeByApi(bob, aliceId);
   const duoId = (await likeByApi(page, bobId)).matchId ?? "";

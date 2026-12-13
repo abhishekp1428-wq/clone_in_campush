@@ -5,10 +5,10 @@ import { ACTIVITIES } from "@/config/activities";
 import {
   bothPickedLine,
   choiceQuestion,
+  describeRound,
   describeRounds,
   type ChoiceRun,
 } from "@/lib/activities";
-import { optionPhrase } from "@/lib/games/thisOrThat";
 import { EASE_OUT_QUINT, SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { Choice } from "@/types";
@@ -23,6 +23,19 @@ import type { ActivityScreenProps } from "./types";
 import { useRun } from "./useRun";
 
 type Phase = "choose" | "locked" | "countdown" | "reveal";
+
+/**
+ * Shrikhand is for feeling, never long text (DESIGN.md): a question past this many
+ * letters, or a pair of answers with one past LONG_LABEL, is set in Anek Latin and
+ * smaller. Every card of the game is long (a question runs to 110 letters, an answer
+ * to 27), so this is what lets the question, both answers and Lock in show together
+ * on a 360 x 640 phone.
+ */
+const LONG_PROMPT = 40;
+/** What fits one line of Shrikhand in a card, beside the room kept for the two portraits. */
+const LONG_LABEL = 14;
+/** The same for the line that follows a reveal: one line of Shrikhand at 360px. */
+const LONG_REACTION = 24;
 
 /**
  * Would You Rather: choose, lock in, and both picks reveal together, one
@@ -107,9 +120,11 @@ export function WouldYouRather({ duo, partner, me, presence, live, onClose, onTa
         ? `${partner.name} is choosing…`
         : `Waiting for ${partner.name}`;
 
+  const longLabels = question.options.some((option) => option.label.length > LONG_LABEL);
   const revealed = phase === "reveal" && round !== null;
   const same = revealed && round.mine === round.theirs;
-  const pickedPhrase = round ? optionPhrase(question.options[round.mine]) : "";
+  const pickedPhrase = round ? (describeRound(kind, round)?.minePhrase ?? "") : "";
+  const reaction = same ? bothPickedLine(pickedPhrase) : "You went different ways.";
 
   return (
     <ActivityShell
@@ -119,7 +134,7 @@ export function WouldYouRather({ duo, partner, me, presence, live, onClose, onTa
       partner={{ person: partner, presence }}
       onClose={onClose}
     >
-      <p className="mt-5 text-center text-sm text-white/70">
+      <p className="mt-3 text-center text-sm text-white/70">
         Choose your answer. Your choices reveal together.
       </p>
       <AnimatePresence mode="wait">
@@ -129,13 +144,18 @@ export function WouldYouRather({ duo, partner, me, presence, live, onClose, onTa
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -8 }}
           transition={{ duration: 0.3, ease: EASE_OUT_QUINT }}
-          className="mt-3 text-center font-display text-[1.75rem] leading-tight"
+          className={cn(
+            "mt-3 text-center [overflow-wrap:break-word]",
+            question.prompt.length > LONG_PROMPT
+              ? "font-title text-[clamp(1.15rem,5.4vw,1.4rem)] leading-snug"
+              : "font-display text-[1.75rem] leading-tight",
+          )}
         >
           {question.prompt}
         </motion.h1>
       </AnimatePresence>
 
-      <div className="relative mt-7 flex flex-col gap-3" role="radiogroup" aria-label={question.prompt}>
+      <div className="relative mt-4 flex flex-col gap-3" role="radiogroup" aria-label={question.prompt}>
         {question.options.map((option, i) => {
           const choice: Choice = i === 0 ? 0 : 1;
           const isSelected = selected === choice;
@@ -157,7 +177,8 @@ export function WouldYouRather({ duo, partner, me, presence, live, onClose, onTa
               }}
               transition={{ ...SPRING.card, delay: phase === "choose" ? i * 0.06 : 0 }}
               className={cn(
-                "relative flex min-h-29 w-full flex-col justify-center rounded-[1.6rem] px-6 text-left transition-colors",
+                // The right side is kept for the portraits that show who picked it.
+                "relative flex min-h-[clamp(5.25rem,calc(var(--app-h)*0.13),7.25rem)] w-full flex-col justify-center rounded-[1.6rem] py-3 pl-6 pr-[5.25rem] text-left transition-colors",
                 isSelected || mine || theirs
                   ? "bg-paper text-ink shadow-2xl"
                   : "bg-white/10 text-white ring-1 ring-white/15 hover:bg-white/15",
@@ -166,7 +187,16 @@ export function WouldYouRather({ duo, partner, me, presence, live, onClose, onTa
               <span className="text-[0.75rem] font-semibold uppercase tracking-[0.18em] opacity-55">
                 {i === 0 ? "Or this" : "Or that"}
               </span>
-              <span className="mt-1 font-display text-[1.55rem] leading-tight">{option.label}</span>
+              <span
+                className={cn(
+                  "mt-1 [overflow-wrap:break-word]",
+                  longLabels
+                    ? "font-title text-[1.2rem] leading-snug"
+                    : "font-display text-[1.55rem] leading-tight",
+                )}
+              >
+                {option.label}
+              </span>
               {revealed && (mine || theirs) && (
                 <motion.span
                   initial={{ opacity: 0, scale: 0.6 }}
@@ -203,7 +233,7 @@ export function WouldYouRather({ duo, partner, me, presence, live, onClose, onTa
         )}
       </div>
 
-      <div className="mt-auto pt-6">
+      <div className="mt-auto pt-3">
         <AnimatePresence mode="wait">
           {revealed ? (
             <motion.div
@@ -213,8 +243,13 @@ export function WouldYouRather({ duo, partner, me, presence, live, onClose, onTa
               exit={{ opacity: 0 }}
               className="text-center"
             >
-              <p className="font-display text-[1.35rem] leading-snug">
-                {same ? bothPickedLine(pickedPhrase) : "You went different ways."}
+              <p
+                className={cn(
+                  "leading-snug",
+                  reaction.length > LONG_REACTION ? "font-title text-[1.3rem]" : "font-display text-[1.35rem]",
+                )}
+              >
+                {reaction}
               </p>
               <p className="mt-1 text-sm text-white/70">
                 {same ? "Okay, that's a start." : "Maybe that's more interesting."}
@@ -222,7 +257,7 @@ export function WouldYouRather({ duo, partner, me, presence, live, onClose, onTa
               <button
                 type="button"
                 onClick={goOn}
-                className="mt-5 flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-paper text-sm font-semibold text-ink tap"
+                className="mt-4 flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-paper text-sm font-semibold text-ink tap"
               >
                 {run.status === "completed" ? "See how it went" : "Next question"}
                 <ArrowRight className="h-4 w-4" aria-hidden />

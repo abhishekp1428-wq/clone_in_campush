@@ -183,6 +183,27 @@ async def test_an_ordinary_profile_full_of_numbers_is_welcome(auth: AuthHarness)
     assert status == 201, body
 
 
+@pytest.mark.parametrize("username", ["its.me", "not.me", "ajay.in", "x.gg", "its.insta"])
+async def test_a_username_is_read_only_for_numbers(auth: AuthHarness, username: str) -> None:
+    """A username can't hold an @, a slash or a space, and its dot joins a name, not a
+    site: ``ajay.in`` is a student, not a link. Alone and with the rest of the profile."""
+    await verified_student(auth)
+    status, body = await complete(auth, username=username, bio="Tea, trees and chess.")
+    assert status == 201, body
+    assert (await auth.client.get(ME)).json()["username"] == username
+    form = await _form(auth)
+    changed = await auth.client.patch(ME, json={**form, "city": "Bhopal"})
+    assert changed.status_code == 200, changed.text
+
+
+async def test_a_number_in_a_username_still_counts_beside_the_bio(auth: AuthHarness) -> None:
+    await verified_student(auth)
+    status, body = await complete(auth, username="ajay.98765", bio="Ring me on 43210")
+    assert status == 422, body
+    assert body["code"] == "profile_invalid"
+    assert set(body["fields"].values()) == {NUMBER}
+
+
 async def test_a_number_split_over_two_fields_is_one_number(auth: AuthHarness) -> None:
     """The bio and the prompt below it read in a row. The message lands on the field
     that completes the number, which is the one the reader reaches second."""
