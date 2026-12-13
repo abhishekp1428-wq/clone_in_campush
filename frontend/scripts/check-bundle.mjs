@@ -32,8 +32,7 @@ const DIST = "dist/assets";
 
 /**
  * What the app may download, gzip, before it shows anything: what the build reaches
- * today plus 5%, so growth has to be argued for. (It was 636 kB before hls.js, the
- * question decks and most screens left the first download.)
+ * today plus 5%, so growth has to be argued for.
  */
 const FIRST_OPEN_BUDGET_KB = 294;
 /** The chunks App.tsx starts fetching at launch, whatever the surface: the app's shell and its screens. */
