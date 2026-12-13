@@ -403,7 +403,8 @@ def check_read_together(before: PublicWords, after: PublicWords, problems: Probl
     for backwards in (False, True):
         order = slice(None, None, -1 if backwards else 1)
         held = contact_kinds_in(
-            "\n".join(w for _, words in list(before.items())[order] for w in words)
+            "\n".join(w for _, words in list(before.items())[order] for w in words),
+            across_fields=True,
         )
         read: list[str] = []
         fresh: list[str] = []
@@ -413,9 +414,9 @@ def check_read_together(before: PublicWords, after: PublicWords, problems: Probl
             if new := [word for word in words if word not in saved]:
                 fresh.extend(new)
                 changed = key
-            refusal = contact_refusal("\n".join(fresh), "profile") or contact_refusal(
-                "\n".join(read), "profile", allowed=held
-            )
+            refusal = contact_refusal(
+                "\n".join(fresh), "profile", across_fields=True
+            ) or contact_refusal("\n".join(read), "profile", allowed=held, across_fields=True)
             if refusal and changed:
                 problems.add(changed, refusal)
                 return

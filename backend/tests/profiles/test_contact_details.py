@@ -169,7 +169,7 @@ async def test_an_ordinary_profile_full_of_numbers_is_welcome(auth: AuthHarness)
     status, body = await complete(
         auth,
         name="Rahul K",
-        username="rahul_k",
+        username="rahul_k07",
         campusLocation="Hostel 4",
         bio="Class of 2027 \u2022 5'11 \u2022 20 yo",
         prompts=[
