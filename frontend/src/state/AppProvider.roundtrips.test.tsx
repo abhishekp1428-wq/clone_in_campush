@@ -6,6 +6,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Services from "@/services";
 import { AppProvider } from "@/state/AppProvider";
+import { initialAppState, saveAppState } from "@/state/persistence";
 import { useApp } from "@/state/useApp";
 import { MITS, ownProfile, publicProfile } from "@/test/fixtures";
 import { jsonResponse, problemResponse, stubApi } from "@/test/http";
@@ -92,8 +93,11 @@ describe("opening the app", () => {
         <Who />
       </AppProvider>,
     );
+  /** A device someone has been signed in on: it holds that student's saved state. */
+  const returning = () => saveAppState(ALICE.id, initialAppState());
 
-  it("asks for the student's profile while the server is still saying who they are", async () => {
+  it("asks for a returning student's profile while the server is still saying who they are", async () => {
+    returning();
     const session = gate();
     const fetchMock = stubApi({
       "GET /v1/auth/session": () => session.response,
@@ -110,7 +114,23 @@ describe("opening the app", () => {
     expect(requested(fetchMock, "GET /v1/profile/me")).toBe(1);
   });
 
-  it("drops the early profile for someone who isn't signed in, and says nothing about it", async () => {
+  it("waits for the session on a device nobody has been signed in on: there's no profile to ask for yet", async () => {
+    const session = gate();
+    const fetchMock = stubApi({
+      "GET /v1/auth/session": () => session.response,
+      "GET /v1/profile/me": () => jsonResponse(200, ownProfile()),
+      "GET /v1/matches": () => jsonResponse(200, { items: [], nextCursor: null }),
+    });
+    open();
+    await waitFor(() => expect(requested(fetchMock, "GET /v1/auth/session")).toBe(1));
+    expect(requested(fetchMock, "GET /v1/profile/me")).toBe(0);
+    await act(async () => session.open(jsonResponse(200, SIGNED_IN)));
+    expect(await screen.findByText("In as Aarushi Sharma")).toBeInTheDocument();
+    expect(requested(fetchMock, "GET /v1/profile/me")).toBe(1);
+  });
+
+  it("drops the early profile for someone who isn't signed in any more, and says nothing about it", async () => {
+    returning();
     stubApi({
       "GET /v1/auth/session": () => jsonResponse(200, { authenticated: false }),
       "GET /v1/profile/me": () => problemResponse(401, "unauthenticated"),
@@ -120,6 +140,7 @@ describe("opening the app", () => {
   });
 
   it("reads the profile again, as before, when the early one didn't arrive", async () => {
+    returning();
     let tries = 0;
     const fetchMock = stubApi({
       "GET /v1/auth/session": () => jsonResponse(200, SIGNED_IN),
@@ -132,6 +153,7 @@ describe("opening the app", () => {
   });
 
   it("still says so, as before, when the profile can't be read at all", async () => {
+    returning();
     stubApi({
       "GET /v1/auth/session": () => jsonResponse(200, SIGNED_IN),
       "GET /v1/profile/me": () => problemResponse(503, "service_unavailable"),

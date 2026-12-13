@@ -81,6 +81,7 @@ import { AppContext, type AppContextValue, type SessionState } from "./app-conte
 import { finishedSince } from "./duo/activities";
 import * as rooms from "./duo/rooms";
 import {
+  deviceHasHadAStudent,
   initialAppState,
   loadAppState,
   saveAppState,
@@ -310,7 +311,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
    *
    * `early` is a read of the profile that was started with the session's, because
    * the same cookie covers both: when it arrived it is the profile, and when it
-   * didn't (nobody is signed in, or the read failed) the profile is read now.
+   * didn't (none was started, nobody is signed in, or the read failed) the profile
+   * is read now.
    */
   const admit = useCallback(
     async (
@@ -339,9 +341,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     removeRetiredStorage();
     const controller = new AbortController();
     // A returning student's profile is asked for while the server says who they are,
-    // instead of after it. Anyone else's read fails here (signed out is a 401, not
-    // yet onboarded a 404) and is dropped: nothing reads its failure.
-    const early = profileService.getOwnProfile().catch(() => undefined);
+    // instead of after it. Only on a device someone has been signed in on: for a first
+    // visit, or a sign-up still under way, the answer would be a 401, 403 or 404, and
+    // the browser prints each of those to the console. A read that fails here is dropped.
+    const early = deviceHasHadAStudent()
+      ? profileService.getOwnProfile().catch(() => undefined)
+      : undefined;
     authService
       .currentSession(controller.signal)
       .then((user) => admit(user, controller.signal, early))

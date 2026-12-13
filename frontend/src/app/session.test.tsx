@@ -70,15 +70,13 @@ describe("session routing", () => {
           authenticated: true,
           user: { ...ALICE, profileComplete: false },
         }),
-      // Asked for with the session, before it was known there was none: the answer is dropped.
-      "GET /v1/profile/me": noProfile,
     });
     renderAt("/discover");
     expect(await screen.findByText("onboarding")).toBeInTheDocument();
-    // No profile to wait for, so it isn't asked for a second time.
-    expect(
-      fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/v1/profile/me")),
-    ).toHaveLength(1);
+    // No profile to fetch, so the app doesn't ask for one.
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).not.toContain(
+      "/v1/profile/me",
+    );
   });
 
   it("lets a student in when the server has their finished profile", async () => {

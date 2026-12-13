@@ -231,10 +231,13 @@ Most of it is a view of the server:
 
 - **The session.** On startup the provider asks `authService.currentSession()`
   (the server's HttpOnly cookie). A 401 from any request signs the app out
-  (`onUnauthorized` in `services/api`). The profile is asked for in the same
-  breath, since one cookie covers both, and is used when the session turns out to
-  be a student with a finished profile (otherwise it is read again as before, or
-  simply dropped): the app opens one wait sooner, and there is no bootstrap endpoint.
+  (`onUnauthorized` in `services/api`). On a device someone has been signed in on
+  (`deviceHasHadAStudent`: it holds a student's saved state) the profile is asked
+  for in the same breath, since one cookie covers both, and is used when the session
+  turns out to be a student with a finished profile (otherwise it is read again as
+  before, or simply dropped): the app opens one wait sooner, and there is no
+  bootstrap endpoint. A first visit, or a sign-up under way, would only be told 401,
+  403 or 404 (each printed to the browser's console), so it waits for the session.
 - **The student's own data:** the profile (`profileService`, refreshed every 20
   minutes so its signed photo URLs stay fresh), Discover's "Show me" and filters
   (`discoveryService`), the like quota and plan (`likesService.quota()`, asked

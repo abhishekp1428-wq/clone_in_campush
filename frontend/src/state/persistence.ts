@@ -17,6 +17,7 @@ import {
   readStoredJson,
   STORAGE_KEYS,
   userScopedKey,
+  userScopedKeys,
   writeStoredJson,
 } from "@/services/storage";
 import type { AppSettings } from "@/types";
@@ -88,6 +89,11 @@ function parseSocial(stored: Record<string, unknown>): SocialState {
 }
 
 const stateKey = (userId: string) => userScopedKey(STORAGE_KEYS.appState, userId);
+
+/** Whether this device has saved a student's state before: someone has been signed in here. */
+export function deviceHasHadAStudent(): boolean {
+  return userScopedKeys(STORAGE_KEYS.appState).length > 0;
+}
 
 /** Reads a student's saved state, repairing or defaulting anything malformed. */
 export function loadAppState(userId: string): PersistedAppState {
