@@ -299,6 +299,8 @@ async def _week(
     last = _parsed(raw) if raw is not None else None
     if last is not None and fresh is not None:
         return last
+    # With nothing kept yet, every request works it out until one has kept it: at a
+    # week's first view (when the week has few games yet) or after Valkey was emptied.
     if last is not None:
         try:
             ours = await redis.set(f"{key}:ranking", 1, nx=True, ex=RANKING_SECONDS)

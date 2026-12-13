@@ -4,7 +4,8 @@ Discover joined every profile photo on campus to every media asset to answer it
 on each page and each count (about 50 ms of a 100 to 180 ms query on a
 20,000-student test campus). A partial index on ready assets saved 5%; reading a
 column on the profile saves the rest. ``media.service.set_profile_photos`` keeps
-it, the one place a profile's photos change (it attaches only processed photos).
+it, the one place a profile's photos change (it attaches only processed photos),
+and onboarding sets it, because photos are attached before the profile exists.
 
 Adding the column with a constant default rewrites nothing; the backfill touches
 only profiles that have a photo.
