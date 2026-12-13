@@ -1,9 +1,10 @@
-import { CloudOff, Loader2 } from "lucide-react";
+import { CloudOff } from "lucide-react";
 import { Navigate, Outlet } from "react-router-dom";
 import { EmptyState } from "@/components/ui/Feedback";
 import { UNREACHABLE_MESSAGE } from "@/services/api";
 import { useApp } from "@/state/useApp";
 import { ROUTES } from "./routes";
+import { ScreenLoading } from "./ScreenLoading";
 
 /**
  * Screens that need a signed-in student. The server decides (the session
@@ -15,11 +16,7 @@ export function RequireSession() {
 
   switch (session.status) {
     case "loading":
-      return (
-        <div className="flex min-h-app items-center justify-center" role="status" aria-label="Loading">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden />
-        </div>
-      );
+      return <ScreenLoading />;
     case "unavailable":
       return (
         <div className="flex min-h-app items-center justify-center">
