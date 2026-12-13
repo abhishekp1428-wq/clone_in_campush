@@ -1143,8 +1143,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   /**
    * A run as the server showed it, merged into its Duo (the higher version wins).
    * A finish is worded as it's merged, from its game's question deck, so one that
-   * arrives before the deck waits for it (a deck that can't be fetched merges the
-   * run unworded: opening the Duo, or a reconnect, words it).
+   * arrives before the deck waits for it. If the deck can't be fetched the finish
+   * isn't taken: the device's copy stays as it was, so the next time the Duo is read
+   * (opening it, a reconnect) it is seen finishing, worded, with its opener.
    */
   const applyRun = useCallback(
     (duoId: DuoId, run: DuoActivityRun, events: DuoEvent[] = []) => {
@@ -1156,7 +1157,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (finishedSince(before, findDuo(socialRef.current, duoId))) refreshGames(duoId);
       };
       const decks = run.status === "completed" ? loadDecks([run.kind]) : null;
-      if (decks) void decks.then(merge, merge);
+      if (decks) void decks.then(merge, () => undefined);
       else merge();
     },
     [commit, partnerNameOf, refreshGames],

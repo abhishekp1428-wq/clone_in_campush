@@ -503,10 +503,10 @@ Activities follow one framework:
   game…", and offline it says so in plain text with Try again. What a finished
   game says (its Kept moment, its starter) is worded in state from the deck, so
   `loadActivities` loads the decks the Duo's finished runs use before it merges
-  them, and a live finish waits for its deck in `applyRun`; a deck that can't be
-  fetched merges the run unworded and `momentText` and `starterFor` say nothing
-  rather than word from a missing card, so the next time the run is seen (opening
-  the Duo, a reconnect) words it. A new deck-backed game adds its file and its
+  them, and a live finish waits for its deck in `applyRun`; if that deck can't be
+  fetched the finish isn't taken at all, so the next time the Duo is read (opening
+  it, a reconnect) it is seen finishing, with its moment and its opener, and
+  `momentText` and `starterFor` say nothing rather than word from a missing card. A new deck-backed game adds its file and its
   kind in `data/decks.ts`, and its screen gets its deck the same way.
 - Content that would give answers away (the Petals and Rough Sketch words) and
   After dark's cards live only on the server, in

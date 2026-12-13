@@ -48,7 +48,10 @@ vi.mock("@/services", async (importOriginal) => {
 
 // The decks, held back until the test lets them arrive (they're loaded for every
 // test file by the setup, so this is how a test sees the app before they are).
-const decks = vi.hoisted(() => ({ arrived: true, release: [] as (() => void)[] }));
+const decks = vi.hoisted(() => ({
+  arrived: true,
+  waiting: [] as { resolve: () => void; reject: (error: Error) => void }[],
+}));
 vi.mock("@/data/decks", async (importOriginal) => {
   const real = await importOriginal<typeof Decks>();
   return {
@@ -57,14 +60,20 @@ vi.mock("@/data/decks", async (importOriginal) => {
     loadedDeck: ((kind: Decks.DeckKind) => (decks.arrived ? real.loadedDeck(kind) : undefined)) as typeof real.loadedDeck,
     loadDecks: (activities: Iterable<string>) => {
       if (decks.arrived || ![...activities].some((activity) => real.deckOf(activity) !== null)) return null;
-      return new Promise<void>((resolve) => decks.release.push(resolve));
+      return new Promise<void>((resolve, reject) => decks.waiting.push({ resolve, reject }));
     },
   };
 });
 const arrive = async () => {
   decks.arrived = true;
   await act(async () => {
-    for (const release of decks.release.splice(0)) release();
+    for (const waiting of decks.waiting.splice(0)) waiting.resolve();
+  });
+};
+/** The decks can't be fetched (offline); they are in later, when the phone is back. */
+const fail = async () => {
+  await act(async () => {
+    for (const waiting of decks.waiting.splice(0)) waiting.reject(new Error("offline"));
   });
 };
 
@@ -179,7 +188,7 @@ const event = (type: string, run: unknown) => ({ type, duoId: DUO, run, at: AT }
 beforeEach(() => {
   window.localStorage.clear();
   decks.arrived = false;
-  decks.release.length = 0;
+  decks.waiting.length = 0;
   stub();
 });
 afterEach(() => {
@@ -241,6 +250,23 @@ describe("a game that finishes while the app is open", () => {
     expect(screen.getByText("No opener")).toBeInTheDocument();
 
     await arrive();
+    expect(await screen.findByText(WORDS)).toBeInTheDocument();
+    expect(screen.getByText("Opener: Black, or with milk and sugar?")).toBeInTheDocument();
+  });
+
+  it("is not taken as seen when its deck can't be fetched: it keeps its opener for the next time it is read", async () => {
+    await openDuo();
+    act(() => live.send(event("activity:updated", hand(false))));
+    expect(await screen.findByText("1 games here")).toBeInTheDocument();
+
+    act(() => live.send(event("activity:completed", hand(true))));
+    await fail();
+    expect(screen.queryByText(WORDS)).not.toBeInTheDocument();
+    expect(screen.getByText("No opener")).toBeInTheDocument();
+
+    // The phone is back, and the Duo is read again: the finish is seen now, with its opener.
+    decks.arrived = true;
+    fireEvent.click(screen.getByRole("button", { name: "Load the games" }));
     expect(await screen.findByText(WORDS)).toBeInTheDocument();
     expect(screen.getByText("Opener: Black, or with milk and sugar?")).toBeInTheDocument();
   });
