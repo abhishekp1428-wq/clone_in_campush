@@ -1,5 +1,5 @@
 import { formatTimeAgo } from "@/lib/date";
-import type { Message } from "@/types";
+import type { ConversationSummary, Message } from "@/types";
 
 /** One tick, two ticks, or nothing yet. */
 export type Ticks = "none" | "sent" | "delivered";
@@ -14,6 +14,21 @@ export type Ticks = "none" | "sent" | "delivered";
 export function ticksFor(message: Message, partnerDeliveredUpTo: number): Ticks {
   if (message.from !== "me" || message.seq === null) return "none";
   return message.seq <= partnerDeliveredUpTo ? "delivered" : "sent";
+}
+
+/**
+ * Whether the server would still take a change to the viewer's own message
+ * (`chat/service.py`, `edit`). On a plan with a message limit (Free) it can be
+ * changed only until the other person has seen it: the read, where receipts
+ * show it, otherwise the delivery (the second tick). Anywhere else, always.
+ */
+export function editOpen(
+  message: Message,
+  conversation: Pick<ConversationSummary, "partnerReadUpTo" | "partnerDeliveredUpTo">,
+  free: boolean,
+): boolean {
+  if (!free || message.seq === null) return true;
+  return message.seq > (conversation.partnerReadUpTo ?? conversation.partnerDeliveredUpTo);
 }
 
 /**

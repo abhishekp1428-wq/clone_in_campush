@@ -26,7 +26,7 @@ import { Photo } from "@/components/ui/Photo";
 import { CAN_GO_BACK, useBackNavigation } from "@/hooks/useBackNavigation";
 import { useMusicPlayer } from "@/hooks/useMediaPlayers";
 import { formatMessageTime } from "@/lib/date";
-import { seenLabel, ticksFor } from "@/lib/messageReceipt";
+import { editOpen, seenLabel, ticksFor } from "@/lib/messageReceipt";
 import { presenceLine } from "@/lib/duo";
 import { SPRING } from "@/lib/motion";
 import type { SharedSignal } from "@/lib/sharedContext";
@@ -483,6 +483,9 @@ export default function DuoChat() {
 
       <MessageActionsSheet
         message={acting}
+        editable={
+          acting === null || editOpen(acting, duo.conversation, likeQuota?.messageCharLimit != null)
+        }
         onClose={() => setActing(null)}
         onEdit={(message) => {
           setEditing(message);

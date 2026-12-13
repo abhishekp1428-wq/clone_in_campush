@@ -6,7 +6,7 @@ import type { DuoContext } from "@/components/duo/duoContext";
 import { UNKNOWN_PRESENCE } from "@/lib/duo";
 import { ApiError } from "@/services/api";
 import { newDuo } from "@/state/duo/model";
-import type { DiscoveryProfile, Duo, Message, ProfileId } from "@/types";
+import type { ConversationSummary, DiscoveryProfile, Duo, Message, ProfileId } from "@/types";
 import DuoChat from "./DuoChat";
 
 vi.mock("framer-motion", async (importOriginal) => ({
@@ -30,7 +30,7 @@ const app = {
   editMessage: vi.fn(),
   deleteMessage: vi.fn(),
   hideMessage: vi.fn(),
-  likeQuota: null,
+  likeQuota: null as { messageCharLimit: number | null } | null,
 };
 vi.mock("@/state/useApp", () => ({ useApp: () => app }));
 
@@ -48,8 +48,9 @@ const hi: Message = {
   deleted: false,
 };
 
-function context(): DuoContext {
-  const duo: Duo = { ...newDuo("duo-1", "p" as ProfileId, NOW), messages: [hi] };
+function context(conversation: Partial<ConversationSummary> = {}): DuoContext {
+  const fresh = newDuo("duo-1", "p" as ProfileId, NOW);
+  const duo: Duo = { ...fresh, messages: [hi], conversation: { ...fresh.conversation, ...conversation } };
   return {
     duo,
     profile: { id: "p", name: "Kavya" } as unknown as DiscoveryProfile,
@@ -64,11 +65,11 @@ function context(): DuoContext {
   };
 }
 
-function open() {
+function open(conversation: Partial<ConversationSummary> = {}) {
   render(
     <MemoryRouter initialEntries={["/duo/duo-1/chat"]}>
       <Routes>
-        <Route element={<Outlet context={context()} />}>
+        <Route element={<Outlet context={context(conversation)} />}>
           <Route path="/duo/:duoId/chat" element={<DuoChat />} />
         </Route>
       </Routes>
@@ -97,6 +98,7 @@ beforeEach(() => {
   Element.prototype.scrollTo = () => undefined;
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
   vi.clearAllMocks();
+  app.likeQuota = null;
 });
 
 afterEach(() => {
@@ -135,5 +137,39 @@ describe("editing a message", () => {
     expect(screen.queryByText("Editing")).not.toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Message Kavya" })).toHaveValue("");
     expect(toast).not.toHaveBeenCalled();
+  });
+});
+
+describe("the actions on a message of yours", () => {
+  /** Holds "hi" open and says whether Edit is on the sheet. */
+  function editOffered(): boolean {
+    fireEvent.pointerDown(screen.getByRole("button", { name: /React to or change “hi/ }));
+    act(() => void vi.advanceTimersByTime(500));
+    expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
+    return screen.queryByRole("button", { name: "Edit" }) !== null;
+  }
+
+  it("offers Edit on Free until the message is delivered, as the server does", () => {
+    app.likeQuota = { messageCharLimit: 80 };
+    open({ partnerDeliveredUpTo: 0 });
+    expect(editOffered()).toBe(true);
+  });
+
+  it("leaves Edit out on Free once the second tick shows", () => {
+    app.likeQuota = { messageCharLimit: 80 };
+    open({ partnerDeliveredUpTo: 1 });
+    expect(editOffered()).toBe(false);
+  });
+
+  it("leaves Edit out on Free once they have read it, where receipts show it", () => {
+    app.likeQuota = { messageCharLimit: 80 };
+    open({ partnerDeliveredUpTo: 1, partnerReadUpTo: 1 });
+    expect(editOffered()).toBe(false);
+  });
+
+  it("keeps Edit on a paid plan whatever the ticks say", () => {
+    app.likeQuota = { messageCharLimit: null };
+    open({ partnerDeliveredUpTo: 1, partnerReadUpTo: 1 });
+    expect(editOffered()).toBe(true);
   });
 });
