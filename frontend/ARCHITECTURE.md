@@ -66,9 +66,14 @@ launch (`InstalledApp`, `AppScreens`) with theirs. Keep it that way:
   stream (`services/audio/HlsAudio.ts`), and each question deck with the game that
   deals from it (see "Duos", `data/decks.ts`).
 - A phone still running the build from before a deploy asks for files the deploy
-  removed. Vite says so with `vite:preloadError`; `main.tsx` hands it to
-  `lib/reloadForNewBuild.ts`, which reloads the app once (never in a loop, and not
-  offline, where the screen's own Try again is the way on).
+  removed. Vite says so with `vite:preloadError`, but it says the same for any
+  file that fails to arrive, including the ones the app fetches in the background
+  (the Duo's screens, a deck, hls.js) on a bad connection, and a reload then would
+  wipe what the student is doing. `main.tsx` hands the event to
+  `lib/reloadForNewBuild.ts`, which fetches the front page (never from the
+  browser's memory) and reloads the app only when its entry script isn't the one
+  running: once, never in a loop, and not offline. Otherwise the failed screen's
+  own Try again (or the deck's) is the way on.
 - `npm run check:bundle` (CI runs it after the build) fails when the first open
   passes its budget (`FIRST_OPEN_BUDGET_KB` in `scripts/check-bundle.mjs`, gzip,
   measured from the build's own import graph) and names the biggest chunk in it.
