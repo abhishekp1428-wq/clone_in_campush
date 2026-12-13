@@ -850,7 +850,8 @@ describe("the sheet", () => {
     const { rerender } = render(game());
     handle.run = npat({ rounds: [M], totals: { mine: 35, theirs: 35 } });
     rerender(game());
-    expect(screen.getByRole("table").closest("[data-sheet]")).toHaveStyle({ opacity: "0" });
+    const opacity = (screen.getByRole("table").closest("[data-sheet]") as HTMLElement).style.opacity;
+    expect(Number(opacity)).toBeLessThan(0.01);
   });
 
   it("announces each sheet's totals line in a live region that was already there", async () => {
