@@ -58,6 +58,7 @@ from app.modules.campus.schemas import (
     CampusPostOut,
     MusicOut,
 )
+from app.modules.chat.contact import refuse_contact_details
 from app.modules.media.service import MediaUrls, profile_photos_for
 from app.modules.moderation.policy import account_usable, not_blocked_between
 from app.modules.realtime.hub import to_users
@@ -396,6 +397,9 @@ async def create_post(
     music_start_ms: int = 0,
 ) -> CampusPostOut:
     await require_profile(db, viewer.user_id)
+    caption = clean_caption(caption)
+    # The whole campus reads a caption, so every plan is held to the profile's rule.
+    refuse_contact_details(caption, "post", field="caption")
     asset = await db.scalar(
         select(MediaAsset)
         .where(MediaAsset.id == asset_id, MediaAsset.owner_id == viewer.user_id)
@@ -423,7 +427,7 @@ async def create_post(
         author_id=viewer.user_id,
         college_id=viewer.college_id,
         media_asset_id=asset.id,
-        caption=clean_caption(caption),
+        caption=caption,
         music_track_id=track_id,
         music_start_ms=start_ms,
         created_at=now,

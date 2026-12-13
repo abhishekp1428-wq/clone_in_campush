@@ -26,6 +26,11 @@ async function post(page: Page, caption: string): Promise<void> {
   // The photo uploads and is checked before Share is offered.
   const share = page.getByRole("button", { name: "Share with campus" });
   await expect(share).toBeEnabled({ timeout: 60_000 });
+  // A number in the caption is refused in the server's own words, and the photo stays.
+  await page.getByLabel("Caption").fill("Call me on 98765 43210");
+  await share.click();
+  await expect(page.getByRole("alert")).toContainText("Phone numbers can't go in a Campus post.");
+  await expect(share).toBeEnabled();
   await page.getByLabel("Caption").fill(caption);
   await share.click();
   await expect(page.getByText(caption, { exact: false })).toBeVisible({ timeout: 30_000 });
@@ -50,8 +55,10 @@ async function expectPhotoLoaded(page: Page, name: RegExp): Promise<void> {
 test("a post reaches the campus, and a game is played from it and never saved", async ({
   page,
   browser,
+  browserErrors,
 }) => {
   test.setTimeout(240_000);
+  browserErrors.allowStatus(422); // the caption with a phone number, on purpose
   const bob = await apiStudent(browser, CAMPUS, { name: "Bob Kapoor", identity: "man" });
   await signUpByApi(page, campusEmail(CAMPUS));
   await createProfile(page, uniqueHandle(), { name: "Alice Rao" });
