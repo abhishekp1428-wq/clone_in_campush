@@ -45,6 +45,10 @@ export interface LikesService {
   /** Likes someone. Retries of one tap reuse its key, so a like is never spent twice. */
   like(id: ProfileId, source?: LikeSource): Promise<LikeResult>;
   quota(): Promise<LikeQuota>;
-  matches(): Promise<ServerMatch[]>;
+  /**
+   * Reads every page of the student's matches, newest first, handing each page to
+   * `onPage` as it arrives; resolves once the last page has been handed over.
+   */
+  matches(onPage: (page: ServerMatch[]) => void): Promise<void>;
   unmatch(matchId: string): Promise<void>;
 }

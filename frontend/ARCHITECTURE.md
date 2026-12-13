@@ -231,17 +231,22 @@ Most of it is a view of the server:
 
 - **The session.** On startup the provider asks `authService.currentSession()`
   (the server's HttpOnly cookie). A 401 from any request signs the app out
-  (`onUnauthorized` in `services/api`).
+  (`onUnauthorized` in `services/api`). The profile is asked for in the same
+  breath, since one cookie covers both, and is used when the session turns out to
+  be a student with a finished profile (otherwise it is read again as before, or
+  simply dropped): the app opens one wait sooner, and there is no bootstrap endpoint.
 - **The student's own data:** the profile (`profileService`, refreshed every 20
   minutes so its signed photo URLs stay fresh), Discover's "Show me" and filters
   (`discoveryService`), the like quota and plan (`likesService.quota()`, asked
   again when the period ends and every 15 s after a failure) and the matches
-  (`likesService.matches()`, every page), which are the student's Duos.
+  (`likesService.matches(onPage)`, every page, each handed over as it arrives so the
+  first is on screen while the rest are read), which are the student's Duos.
 - **Which Duos exist, and each one's seen and mute state, are the server's.** A
   Duo's id is its match's id. `refreshMatches` keeps the device's Duos in step
   (`withServerDuo`: adds missing ones, renames any saved under the old
   `duo-<profileId>` id, takes mute from the server, only moves seen times
-  forward) and ends those the server no longer has open. Opening a Duo asks the
+  forward) and ends those the server no longer has open, but only after the last
+  page (a Duo on a later page isn't missing). Opening a Duo asks the
   server about it (`syncDuo`: `duoService.get`); a 410 ends it here. "Seen" is
   sent a few seconds after the first look (`duoService.markSeen`); mute is saved
   on the server and the switch moves back if that fails.
@@ -259,7 +264,9 @@ Most of it is a view of the server:
   The message actions sheet leaves Edit out once that rule has closed it
   (`lib/messageReceipt.ts`, `editOpen`), so nobody types new words for nothing.
 - **Activities are the server's** (`activityService`, Phase 14): the Duo loads
-  its runs when it opens (`loadActivities`), each screen starts or resumes its
+  its runs when it opens (`loadActivities`; the shared moments are asked for in
+  the same breath and put in after the runs, since a moment is worded from its
+  run), each screen starts or resumes its
   run (`useRun`: the server picks the questions) and seals answers with a
   command id (a retry never answers twice). Every run is as the viewer may see
   it: the other person's answers only once revealed. `activity:*` events keep

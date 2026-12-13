@@ -30,6 +30,7 @@ import {
   type RealtimeStatus,
   type OwnProfile,
   type ProfileChanges,
+  type ServerMatch,
 } from "@/services";
 import { describeError, isApiError, onUnauthorized } from "@/services/api";
 import { toast } from "@/components/ui/use-toast";
@@ -306,9 +307,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
    * again is what settles it, and it is the only thing they can do. A student
    * who has passed the live check has their profile fetched (null before
    * onboarding). Rejects if the profile can't be fetched.
+   *
+   * `early` is a read of the profile that was started with the session's, because
+   * the same cookie covers both: when it arrived it is the profile, and when it
+   * didn't (nobody is signed in, or the read failed) the profile is read now.
    */
   const admit = useCallback(
-    async (user: SessionUser | null, signal?: AbortSignal): Promise<boolean | null> => {
+    async (
+      user: SessionUser | null,
+      signal?: AbortSignal,
+      early?: Promise<OwnProfile | null | undefined>,
+    ): Promise<boolean | null> => {
       if (user && !isMember(user)) {
         authService.logOut().catch(() => undefined);
         enterSession(null, null);
@@ -316,7 +325,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       const profile =
         user && fullyVerified(user) && user.profileComplete
-          ? await profileService.getOwnProfile()
+          ? ((await early) ?? (await profileService.getOwnProfile()))
           : null;
       if (signal?.aborted) return null;
       enterSession(user, profile);
@@ -329,9 +338,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     removeRetiredStorage();
     const controller = new AbortController();
+    // A returning student's profile is asked for while the server says who they are,
+    // instead of after it. Anyone else's read fails here (signed out is a 401, not
+    // yet onboarded a 404) and is dropped: nothing reads its failure.
+    const early = profileService.getOwnProfile().catch(() => undefined);
     authService
       .currentSession(controller.signal)
-      .then((user) => admit(user, controller.signal))
+      .then((user) => admit(user, controller.signal, early))
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
           setSession({ status: "unavailable", message: describeError(error) });
@@ -640,25 +653,38 @@ export function AppProvider({ children }: { children: ReactNode }) {
    */
   const refreshMatches = useCallback(async () => {
     const asked = Date.now();
-    const matches = await likesService.matches();
     const current = new Set<DuoId>();
     const gone = new Set<DuoId>();
+    // Each page is on screen as it arrives, so a long list doesn't make the first
+    // Duos wait for the last page.
+    const take = (page: readonly ServerMatch[]) => {
+      let state = socialRef.current;
+      const deleted = new Set<DuoId>();
+      for (const match of page) {
+        if (match.card) profileCache.remember(match.card.profile);
+        // Their account is deleted and held 30 days: the Duo stays, shown as a
+        // deleted account, and comes back as it was if they return.
+        if (match.partnerDeleted) {
+          gone.add(match.matchId);
+          deleted.add(match.matchId);
+        }
+        current.add(match.matchId);
+        state = withServerDuo(state, {
+          duoId: match.matchId,
+          profileId: match.partnerProfileId as ProfileId,
+          createdAt: match.createdAt,
+          me: match.me,
+          activity: match.activity,
+        });
+        state = withConversation(state, match.matchId, match.conversation);
+      }
+      if (deleted.size > 0) setDeletedPartnerDuos((before) => new Set([...before, ...deleted]));
+      commit(wordWaiting(state));
+    };
+    await likesService.matches(take);
+    // Only now, with every page read, is a Duo missing from the list: one on a later
+    // page isn't, and the server's list is the last word on who is still matched.
     let state = socialRef.current;
-    for (const match of matches) {
-      if (match.card) profileCache.remember(match.card.profile);
-      // Their account is deleted and held 30 days: the Duo stays, shown as a
-      // deleted account, and comes back as it was if they return.
-      if (match.partnerDeleted) gone.add(match.matchId);
-      current.add(match.matchId);
-      state = withServerDuo(state, {
-        duoId: match.matchId,
-        profileId: match.partnerProfileId as ProfileId,
-        createdAt: match.createdAt,
-        me: match.me,
-        activity: match.activity,
-      });
-      state = withConversation(state, match.matchId, match.conversation);
-    }
     const now = Date.now();
     for (const duo of state.duos) {
       // A Duo made while the list was on its way (a like that just matched) isn't in it yet.
@@ -667,7 +693,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     }
     setDeletedPartnerDuos(gone);
-    commit(wordWaiting(state));
+    commit(state);
   }, [commit, wordWaiting]);
   useEffect(() => {
     if (profileLoaded) refreshMatches().catch(() => undefined);
@@ -1153,6 +1179,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   /** The Duo's runs from the server (it opened, or the app reconnected). */
   const loadActivities = useCallback(
     async (duoId: DuoId) => {
+      // The shared history is asked for with the runs, not after them: it's one wait
+      // instead of two. It is only put in after the runs, though (below), and a
+      // failure here is not fatal to the Duo.
+      const history = duoService.moments(duoId, { limit: 100 }).catch(() => null);
       const runs = await activityService.list(duoId, { limit: 100 });
       // What a finished run says (its moment, its opener) comes from its game's
       // question deck, so the decks these runs use arrive before they're merged.
@@ -1169,17 +1199,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // changes the games summary too. (Opening the Duo reads it with the Duo.)
       if (reload && finishedSince(before, findDuo(socialRef.current, duoId))) refreshGames(duoId);
 
-      // The shared history comes next, and only after the runs: an activity's
-      // moment is worded from its run, so loading it first would skip every
-      // moment that came from one. The timeline is what makes a song loved
-      // weeks ago reachable at all, so a failure here is not fatal to the
-      // Duo — the wall simply shows what this session has seen.
-      try {
-        const page = await duoService.moments(duoId, { limit: 100 });
-        commit(withSharedMoments(socialRef.current, duoId, page.items, partnerName));
-      } catch {
-        // Opening the Duo still succeeded; the wall retries on the next visit.
-      }
+      // The shared history goes in only after the runs: an activity's moment is
+      // worded from its run, so putting it in first would skip every moment that
+      // came from one. The timeline is what makes a song loved weeks ago reachable
+      // at all, so a failure to read it leaves the Duo open — the wall simply shows
+      // what this session has seen, and retries on the next visit.
+      const page = await history;
+      if (page) commit(withSharedMoments(socialRef.current, duoId, page.items, partnerName));
     },
     [commit, partnerNameOf, refreshGames],
   );
