@@ -749,7 +749,7 @@
           {
             "label": "In class",
             "phrase": "asking in class",
-            "starter": "Somebody has to ask what all sixty of us are thinking. Hardest class to do it in?"
+            "starter": "Somebody has to ask what all sixty of us think. Hardest class to do it in?"
           },
           {
             "label": "After class",
@@ -1226,7 +1226,7 @@
             "label": "Rearrange it",
             "phrase": "rearranging the room",
             "rare": true,
-            "starter": "Moving the bed two feet to the left solves most problems. What did you move last?"
+            "starter": "Moving the bed two feet left solves most problems. What did you move last?"
           },
           {
             "label": "Leave it",
@@ -2120,7 +2120,7 @@
           {
             "label": "YouTube",
             "phrase": "YouTube",
-            "starter": "The comments under old music videos are a world of their own. Best one you've read?"
+            "starter": "Comments under old music videos are a world of their own. Best one you've read?"
           }
         ]
       },
@@ -2907,7 +2907,7 @@
           {
             "label": "Fridge water",
             "phrase": "fridge water",
-            "starter": "Someone keeps putting the empty bottle back in the fridge. Decide their punishment."
+            "starter": "Someone keeps putting empty bottles back in the fridge. Decide their punishment."
           }
         ]
       },
@@ -4345,7 +4345,7 @@
           {
             "label": "Run it, see none of it",
             "phrase": "running the fest",
-            "starter": "You're behind the stage with a walkie-talkie and no dinner. Why are you still smiling?"
+            "starter": "Behind the stage with a walkie-talkie and no dinner. Why are you still smiling?"
           },
           {
             "label": "Enjoy it, make none of it",
@@ -4571,7 +4571,7 @@
           {
             "label": "No sweets for a year",
             "phrase": "a year without sweets",
-            "starter": "Somebody's birthday, cake on the table, and you can't. How do you survive the evening?"
+            "starter": "Somebody's birthday, cake on the table, and you can't. How do you survive it?"
           }
         ]
       },
@@ -5739,7 +5739,7 @@
           {
             "label": "Full, formal sentences",
             "phrase": "full, formal texts",
-            "starter": "Dear friend, I trust this message finds you well. Kindly reply in the same style."
+            "starter": "Dear friend, I trust this finds you well. Kindly reply in the same style."
           },
           {
             "label": "Short forms only",
@@ -6045,7 +6045,7 @@
           {
             "label": "Never forget a birthday",
             "phrase": "never forgetting a birthday",
-            "starter": "Every wish on time, every assignment late. Do your friends know how lucky they are?"
+            "starter": "Every wish on time, every assignment late. Do your friends know they're lucky?"
           },
           {
             "label": "Never miss a deadline",
@@ -6538,7 +6538,7 @@
           {
             "label": "Spot every lie",
             "phrase": "spotting every lie",
-            "starter": "'I've already left,' they say. You can hear the shower running. Do you mention it?"
+            "starter": "'I've already left,' they say. You can hear the shower. Do you mention it?"
           },
           {
             "label": "Always believed",
@@ -6645,7 +6645,7 @@
           {
             "label": "The city, one hour",
             "phrase": "the city for an hour",
-            "starter": "No traffic, nobody about, sixty minutes. Which road do you walk down the middle of?"
+            "starter": "No traffic, nobody about, sixty minutes. Which road do you walk the middle of?"
           }
         ]
       },

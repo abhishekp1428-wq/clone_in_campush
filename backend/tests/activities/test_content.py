@@ -417,13 +417,13 @@ BAD_CARDS: dict[str, tuple[str, Callable[[dict[str, Any]], None]]] = {
         r"text must be text of at most 80 characters",
         _set("neverHaveIEver", "text", "a" * 81),
     ),
-    "an option's starter over 90": (
-        r"starter must be text of at most 90 characters",
-        _set_option("starter", "A" * 90 + "?"),
+    "an option's starter over 80": (
+        r"starter must be text of at most 80 characters",
+        _set_option("starter", "A" * 80 + "?"),
     ),
-    "a card's starter over 90": (
-        r"neverHaveIEver\.statements\[0\]: .*starter must be text of at most 90",
-        _set("neverHaveIEver", "starter", "A" * 90 + "?"),
+    "a card's starter over 80": (
+        r"neverHaveIEver\.statements\[0\]: .*starter must be text of at most 80",
+        _set("neverHaveIEver", "starter", "A" * 80 + "?"),
     ),
     "an empty prompt": (r"prompt must be text", _set("whoMoreLikely", "prompt", "")),
     "a prompt with a trailing space": (

@@ -151,9 +151,10 @@ def _choice_cards(items: list[dict[str, Any]]) -> tuple[ChoiceCard, ...]:
 
 # How the four question decks are written, so a card fits its place on a phone. An
 # id is also an answer's round key, a 40-character column, and later waves add
-# suffixes to it; a starter is the opener a reveal offers.
+# suffixes to it; a starter is the opener a reveal offers, and "Talk about it" puts it
+# in the draft whole, so it fits a Free message (80 characters, the plan's limit).
 _ID_MAX: Final = 32
-_STARTER_MAX: Final = 90
+_STARTER_MAX: Final = 80
 _KEBAB: Final = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 _OPTION_FIELDS: Final = frozenset({"label", "phrase", "rare", "starter"})
 
