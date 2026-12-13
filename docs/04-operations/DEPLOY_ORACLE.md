@@ -1016,6 +1016,25 @@ docker compose -f docker-compose.prod.yml exec postgres psql -U campus_crush -d 
 docker compose -f docker-compose.prod.yml up -d postgres
 ```
 
+**Rolling the API back past migration 0047, and forward again.** Migration 0047
+adds `profiles.has_ready_photo`, which Discover reads and which the API keeps
+in step whenever a profile's photos change. An older API image doesn't know the
+column: if it runs for a while against the new database (the usual rollback,
+which leaves the database alone), profiles onboarded in that time keep the
+column's default of false and stay out of Discover until they next change their
+photos, and a profile whose photos were all removed keeps a true it no longer
+has. After rolling forward again, put the column right once. It changes only the
+rows that are wrong, and can be run as often as you like:
+
+```bash
+docker compose -f docker-compose.prod.yml exec postgres psql -U campus_crush -d campus_crush -c \
+  "UPDATE profiles SET has_ready_photo = NOT has_ready_photo WHERE has_ready_photo IS DISTINCT FROM EXISTS (SELECT 1 FROM profile_photos JOIN media_assets ON media_assets.id = profile_photos.media_asset_id WHERE profile_photos.user_id = profiles.user_id AND media_assets.status = 'ready')"
+```
+
+The other way round, a rollback that also takes the database back
+(`alembic downgrade 9c4e1a7b3d52`, which drops 0047 and 0046's indexes) needs
+nothing afterwards: going forward runs 0046 and 0047 again, backfill included.
+
 ---
 
 ## Appendix: what production refuses, and why
