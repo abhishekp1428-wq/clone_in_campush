@@ -245,7 +245,7 @@ Written = Literal["message", "answer", "name"]
 _WHERE: dict[Written | Literal["profile"], str] = {
     "message": "a free message",
     "answer": "a free answer",
-    "name": "a Duo name on Free",
+    "name": "a Duo name",
     "profile": "your profile",
 }
 _INSTEAD: dict[Written, str] = {
