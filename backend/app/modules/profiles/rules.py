@@ -79,11 +79,22 @@ def invalid(fields: dict[str, str]) -> AppError:
     return unprocessable("profile_invalid", "Some answers need another look.", fields=fields)
 
 
+#: A username can't hold an @, a slash or a space, and its dot joins a name, not a site
+#: (``ajay.in`` is a student): only a number is a contact detail in one.
+_NOT_IN_A_USERNAME = frozenset({"handle", "platform", "link"})
+
+
 def _check_contact(
-    words: Iterable[str], name: str, problems: Problems, saved: Collection[str]
+    words: Iterable[str],
+    name: str,
+    problems: Problems,
+    saved: Collection[str],
+    allowed: Collection[str] = (),
 ) -> None:
     """No contact details in the new words of one field, read together."""
-    refusal = contact_refusal("\n".join(w for w in words if w not in saved), "profile")
+    refusal = contact_refusal(
+        "\n".join(w for w in words if w not in saved), "profile", allowed=allowed
+    )
     if refusal:
         problems.add(name, refusal)
 
@@ -121,7 +132,7 @@ def check_username(value: str, problems: Problems, saved: Collection[str] = ()) 
     problem = username_problem(username)
     if problem:
         problems.add("username", problem)
-    _check_contact([username], "username", problems, saved)
+    _check_contact([username], "username", problems, saved, allowed=_NOT_IN_A_USERNAME)
     return username
 
 
@@ -388,6 +399,12 @@ def typed_words(words: PublicWords) -> frozenset[str]:
     return frozenset(word for field_words in words.values() for word in field_words)
 
 
+def _as_read(key: str, word: str) -> str:
+    """A field's word as it joins the profile's one text: a username only by its digits
+    (``_NOT_IN_A_USERNAME``), so half a number in it still meets the other half."""
+    return re.sub(r"\D+", " ", word) if key == "username" else word
+
+
 def check_read_together(before: PublicWords, after: PublicWords, problems: Problems) -> None:
     """The profile's words, with the change made, read as one text.
 
@@ -403,16 +420,18 @@ def check_read_together(before: PublicWords, after: PublicWords, problems: Probl
     for backwards in (False, True):
         order = slice(None, None, -1 if backwards else 1)
         held = contact_kinds_in(
-            "\n".join(w for _, words in list(before.items())[order] for w in words),
+            "\n".join(
+                _as_read(key, w) for key, words in list(before.items())[order] for w in words
+            ),
             across_fields=True,
         )
         read: list[str] = []
         fresh: list[str] = []
         changed: str | None = None
         for key, words in list(after.items())[order]:
-            read.extend(words)
+            read.extend(_as_read(key, word) for word in words)
             if new := [word for word in words if word not in saved]:
-                fresh.extend(new)
+                fresh.extend(_as_read(key, word) for word in new)
                 changed = key
             refusal = contact_refusal(
                 "\n".join(fresh), "profile", across_fields=True
