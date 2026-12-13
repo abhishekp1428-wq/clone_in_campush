@@ -328,12 +328,13 @@ BUSY_RETRY_AFTER_SECONDS = 2
 # text column can't hold. A guard refuses these before they get here; this is
 # the net under it, so the answer is a 422 and never a 500.
 _UNSTORABLE_TEXT = "22021"
+# PostgreSQL stopped waiting (``db.database``): a statement past its time limit,
+# or a lock not granted in time. A transaction left idle too long loses its
+# connection instead, which SQLAlchemy reports as invalidated.
+_GAVE_UP = frozenset({"57014", "55P03"})
 
 
-async def _handle_pool_timeout(_request: Request, _exc: Exception) -> JSONResponse:
-    """Every pooled connection stayed busy for the whole wait (A4): a quick,
-    honest "try again in a moment" rather than a slow failure."""
-    log.warning("database_pool_exhausted")
+def _busy() -> JSONResponse:
     return problem_response(
         503,
         "server_busy",
@@ -343,14 +344,25 @@ async def _handle_pool_timeout(_request: Request, _exc: Exception) -> JSONRespon
     )
 
 
+async def _handle_pool_timeout(_request: Request, _exc: Exception) -> JSONResponse:
+    """Every pooled connection stayed busy for the whole wait (A4): a quick,
+    honest "try again in a moment" rather than a slow failure."""
+    log.warning("database_pool_exhausted")
+    return _busy()
+
+
 async def _handle_database_error(_request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, DBAPIError)
-    if getattr(exc.orig, "sqlstate", None) == _UNSTORABLE_TEXT:
+    sqlstate = getattr(exc.orig, "sqlstate", None)
+    if sqlstate == _UNSTORABLE_TEXT:
         return problem_response(422, "text_invalid", "That text has characters it can't.")
+    if sqlstate in _GAVE_UP or exc.connection_invalidated:
+        log.warning("database_gave_up", sqlstate=sqlstate)
+        return _busy()
     # Anything else is a real fault, answered as a 500 and logged by its
     # SQLSTATE and frames: the message quotes the statement, its parameters and
     # PostgreSQL's DETAIL line ("Key (email)=(...)"), so it is never logged.
-    log.error("database_error", sqlstate=getattr(exc.orig, "sqlstate", None), exc_info=exc)
+    log.error("database_error", sqlstate=sqlstate, exc_info=exc)
     return internal_error_response()
 
 

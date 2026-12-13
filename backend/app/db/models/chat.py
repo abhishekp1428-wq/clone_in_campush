@@ -36,6 +36,7 @@ class DuoMessage(Base):
         UniqueConstraint("match_id", "seq"),
         UniqueConstraint("match_id", "sender_id", "client_message_id"),
         CheckConstraint("seq >= 1", name="seq_positive"),
+        Index("ix_duo_messages_sender_id", "sender_id"),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()
@@ -65,7 +66,10 @@ class MessageReaction(Base):
     """At most one reaction per person per message."""
 
     __tablename__ = "message_reactions"
-    __table_args__ = (PrimaryKeyConstraint("message_id", "user_id"),)
+    __table_args__ = (
+        PrimaryKeyConstraint("message_id", "user_id"),
+        Index("ix_message_reactions_user_id", "user_id"),
+    )
 
     message_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("duo_messages.id", ondelete="CASCADE"), nullable=False
@@ -127,6 +131,7 @@ class ChatRequest(Base):
             postgresql_where=text("status IN ('pending', 'declined')"),
         ),
         Index("ix_chat_requests_to_user_id_status", "to_user_id", "status"),
+        Index("ix_chat_requests_from_user_id", "from_user_id"),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()

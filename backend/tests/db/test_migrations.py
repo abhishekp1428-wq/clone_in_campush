@@ -2,11 +2,18 @@
 
 from __future__ import annotations
 
+import asyncio
+import os
+import subprocess
+import sys
+import time
+
 import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from tests.dbutil import run_alembic
+from tests.conftest import TEST_AUTH_SECRET, TEST_DATABASE_URL, TEST_FIELD_KEYS, TEST_REDIS_URL
+from tests.dbutil import BACKEND_ROOT, run_alembic
 
 pytestmark = pytest.mark.integration
 
@@ -108,3 +115,108 @@ async def test_plan_reference_data(db_engine: AsyncEngine) -> None:
         "crush_plus_weekly": (2900, "INR", "week", 25, None, None, False, None),
         "crush_plus_monthly": (9900, "INR", "month", 15, None, None, True, 7),
     }
+
+
+# The revision before the indexes for a full campus, which are built CONCURRENTLY.
+BEFORE_CONCURRENT_INDEXES = "9c4e1a7b3d52"
+
+
+async def _invalid_indexes(engine: AsyncEngine) -> int:
+    async with engine.connect() as connection:
+        found = await connection.scalar(text("SELECT count(*) FROM pg_index WHERE NOT indisvalid"))
+    return int(found or 0)
+
+
+async def test_an_interrupted_index_build_is_redone_on_the_next_start(
+    migrated_database: str, db_engine: AsyncEngine
+) -> None:
+    await run_alembic(migrated_database, "downgrade", BEFORE_CONCURRENT_INDEXES)
+    async with db_engine.begin() as connection:
+        # Where a stopped run left off: one index built, and the next as an
+        # interrupted CREATE INDEX CONCURRENTLY leaves it, there but invalid.
+        await connection.execute(
+            text(
+                "CREATE INDEX ix_duo_moments_run_id ON duo_moments (run_id) "
+                "WHERE run_id IS NOT NULL"
+            )
+        )
+        await connection.execute(
+            text("CREATE INDEX ix_activity_runs_completed_at ON activity_runs (completed_at)")
+        )
+        await connection.execute(
+            text(
+                "UPDATE pg_index SET indisvalid = false "
+                "WHERE indexrelid = 'ix_activity_runs_completed_at'::regclass"
+            )
+        )
+    await run_alembic(migrated_database, "upgrade", "head")
+    assert await _invalid_indexes(db_engine) == 0
+    async with db_engine.connect() as connection:
+        rebuilt = await connection.scalar(
+            text("SELECT pg_get_indexdef('ix_activity_runs_completed_at'::regclass)")
+        )
+    assert "WHERE" in str(rebuilt)  # the migration's index, not the broken one
+    await run_alembic(migrated_database, "check")
+
+
+def _container_starting() -> subprocess.Popen[str]:
+    """``alembic upgrade head`` in a process of its own, as each API container runs it."""
+    env = {
+        **{k: v for k, v in os.environ.items() if not k.upper().startswith(("APP_", "MEDIA_"))},
+        "APP_ENV": "test",
+        "DATABASE_URL": TEST_DATABASE_URL,
+        "REDIS_URL": TEST_REDIS_URL,
+        "AUTH_SECRET": TEST_AUTH_SECRET,
+        "FIELD_ENCRYPTION_KEYS": TEST_FIELD_KEYS,
+        "MEDIA_BUCKET": "campus-crush-media-test",
+    }
+    return subprocess.Popen(
+        [sys.executable, "-m", "alembic", "upgrade", "head"],
+        cwd=BACKEND_ROOT,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+
+
+async def _until(engine: AsyncEngine, condition: str, within: float = 60.0) -> None:
+    deadline = time.monotonic() + within
+    while time.monotonic() < deadline:
+        async with engine.connect() as connection:
+            if await connection.scalar(text(condition)):
+                return
+        await asyncio.sleep(0.2)
+    raise AssertionError(f"not within {within}s: {condition}")
+
+
+async def test_two_containers_starting_at_once_migrate_once(
+    migrated_database: str, db_engine: AsyncEngine
+) -> None:
+    """A CONCURRENTLY build commits part way through its migration. The second
+    container must still wait for the first to finish, and the first's build must
+    not end up waiting for the second."""
+    await run_alembic(migrated_database, "downgrade", BEFORE_CONCURRENT_INDEXES)
+    containers: list[subprocess.Popen[str]] = []
+    try:
+        async with db_engine.connect() as writer:
+            # A write in progress holds the first container's build part way through.
+            await writer.execute(text("LOCK TABLE duo_messages IN ROW EXCLUSIVE MODE"))
+            containers.append(_container_starting())
+            await _until(db_engine, "SELECT to_regclass('ix_duo_messages_sender_id') IS NOT NULL")
+            containers.append(_container_starting())
+            # The second is waiting its turn.
+            await _until(
+                db_engine,
+                "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() "
+                "AND query LIKE 'SELECT pg_try_advisory_lock%' AND pid <> pg_backend_pid())",
+            )
+        for container in containers:
+            output, _ = await asyncio.to_thread(container.communicate, timeout=120)
+            assert container.returncode == 0, output
+    finally:
+        for container in containers:
+            if container.poll() is None:
+                container.kill()
+    assert await _invalid_indexes(db_engine) == 0
+    await run_alembic(migrated_database, "check")

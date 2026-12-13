@@ -49,6 +49,13 @@ class ActivityRun(Base):
             postgresql_where=text("status <> 'completed'"),
         ),
         Index("ix_activity_runs_match_id_updated_at", "match_id", "updated_at"),
+        # The weekly board reads a campus's finished runs by week.
+        Index(
+            "ix_activity_runs_completed_at",
+            "completed_at",
+            postgresql_where=text("status = 'completed'"),
+        ),
+        Index("ix_activity_runs_started_by_id", "started_by_id"),
         CheckConstraint("version >= 1", name="version_positive"),
     )
 
@@ -90,6 +97,7 @@ class ActivityAnswer(Base):
     __table_args__ = (
         PrimaryKeyConstraint("run_id", "user_id", "round_key"),
         UniqueConstraint("run_id", "user_id", "client_command_id"),
+        Index("ix_activity_answers_user_id", "user_id"),
     )
 
     run_id: Mapped[uuid.UUID] = mapped_column(
@@ -112,6 +120,8 @@ class DuoMoment(Base):
     __table_args__ = (
         UniqueConstraint("match_id", "source_key"),
         Index("ix_duo_moments_match_id_created_at", "match_id", "created_at"),
+        # A run's moments, read with its run and cleared when a run is deleted.
+        Index("ix_duo_moments_run_id", "run_id", postgresql_where=text("run_id IS NOT NULL")),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()
