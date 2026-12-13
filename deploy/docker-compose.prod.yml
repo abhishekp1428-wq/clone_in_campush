@@ -46,11 +46,62 @@ services:
     restart: unless-stopped
     security_opt: *no-new-privileges
     # One service running away with the host's memory takes the others down
-    # with it. The host has 12 GB; these leave room for the system and Docker.
+    # with it. The host has 12 GB; these leave room for the system and Docker
+    # (4 + 1.5 + 2 + 0.5 GB of limits in all).
     deploy:
       resources:
         limits:
-          memory: 3g
+          memory: 4g
+    # Docker gives a container 64 MB of /dev/shm. PostgreSQL's cache lives
+    # elsewhere, but the memory its parallel index builds and vacuums share is
+    # here, and running out of it fails them ("could not resize shared memory").
+    shm_size: 256m
+    # PostgreSQL's defaults are for a machine with 128 MB to spare. These are for
+    # 4 GB on two cores shared with the API, on a network SSD, measured on a
+    # 20,000-student test campus. Applying, checking and taking them back:
+    # docs/04-operations/DEPLOY_ORACLE.md, step 17.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=1GB # a quarter of the container's memory
+      - -c
+      - effective_cache_size=3GB # the rest of it, as the kernel's file cache
+      - -c
+      - work_mem=16MB # per sort or hash; about 30 connections, well inside 4 GB
+      - -c
+      - maintenance_work_mem=256MB # index builds and vacuum
+      - -c
+      - autovacuum_work_mem=128MB # three autovacuum workers at most
+      - -c
+      - random_page_cost=1.1 # a network SSD, not a spinning disk
+      - -c
+      - effective_io_concurrency=100
+      - -c
+      - jit=off # short queries never earn the compile back (Discover: 574 to 284 ms)
+      - -c
+      - max_parallel_workers_per_gather=0 # two cores, shared with the API
+      - -c
+      - max_connections=60 # 2 API processes x 15, plus psql, backups, migrations
+      - -c
+      - max_wal_size=4GB
+      - -c
+      - min_wal_size=512MB
+      - -c
+      - checkpoint_timeout=15min # fewer checkpoints, so fewer full-page writes
+      - -c
+      - wal_compression=zstd
+      - -c
+      - autovacuum_vacuum_cost_limit=1000 # keeps up with the outbox and notifications
+      - -c
+      - shared_preload_libraries=pg_stat_statements # where the time goes, by query shape
+      - -c
+      - track_io_timing=on
+      - -c
+      - log_min_duration_statement=500ms # slow statements, by their text
+      - -c
+      - log_parameter_max_length=0 # never their values: no student data in the log
+      - -c
+      - log_lock_waits=on
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in deploy/.env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
