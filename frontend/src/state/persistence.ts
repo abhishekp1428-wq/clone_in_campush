@@ -15,7 +15,6 @@ import {
 import { parseDuo, SEALED_DUO } from "@/lib/parseDuo";
 import {
   readStoredJson,
-  removeStored,
   STORAGE_KEYS,
   userScopedKey,
   writeStoredJson,
@@ -89,17 +88,6 @@ function parseSocial(stored: Record<string, unknown>): SocialState {
 }
 
 const stateKey = (userId: string) => userScopedKey(STORAGE_KEYS.appState, userId);
-
-/** Whether the last session here was a student with a finished profile (a hint, see `STORAGE_KEYS`). */
-export function finishedStudentHere(): boolean {
-  return readStoredJson(STORAGE_KEYS.finishedStudentHere) === true;
-}
-
-/** Notes whether the session just begun (or ended) is a student with a finished profile. */
-export function rememberFinishedStudent(finished: boolean): void {
-  if (finished) writeStoredJson(STORAGE_KEYS.finishedStudentHere, true);
-  else removeStored(STORAGE_KEYS.finishedStudentHere);
-}
 
 /** Reads a student's saved state, repairing or defaulting anything malformed. */
 export function loadAppState(userId: string): PersistedAppState {

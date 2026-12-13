@@ -55,7 +55,12 @@ import {
 } from "@/services/auth/AuthService";
 import { forgetNotifications } from "@/hooks/useNotifications";
 import { forgetGoogleSelection } from "@/services/google/googleIdentity";
-import { removeAllStudentData, removeRetiredStorage } from "@/services/storage";
+import {
+  finishedStudentHere,
+  rememberFinishedStudent,
+  removeAllStudentData,
+  removeRetiredStorage,
+} from "@/services/storage";
 import type {
   ActivityAnswer,
   ActivityKind,
@@ -81,10 +86,8 @@ import { AppContext, type AppContextValue, type SessionState } from "./app-conte
 import { finishedSince } from "./duo/activities";
 import * as rooms from "./duo/rooms";
 import {
-  finishedStudentHere,
   initialAppState,
   loadAppState,
-  rememberFinishedStudent,
   saveAppState,
   type PersistedAppState,
 } from "./persistence";

@@ -6,6 +6,7 @@ import { ScrollToTop } from "@/components/layout/ScrollToTop";
 import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
 import { crashDetail } from "@/lib/crashDetail";
 import { whenIdle } from "@/lib/idle";
+import { finishedStudentHere } from "@/services/storage";
 import { Toaster } from "@/components/ui/toaster";
 import Chats from "@/pages/Chats";
 import Discover from "@/pages/Discover";
@@ -77,9 +78,23 @@ async function preloadDuoScreens() {
 // The screen this address opens starts arriving with the app's own code, while the
 // server says who is signed in, instead of after it: the app opens on Campus, and a
 // link or a notification can open a Duo (its screens come all at once, being asked for now).
+// Only on a phone whose last session was a finished student's: a first visit goes to
+// sign-up, where these would only compete with the face check for the connection.
 const { pathname } = window.location;
-if (pathname === ROUTES.root || pathname === ROUTES.campus) void loadCampus().catch(() => undefined);
-if (pathname.startsWith("/duo/")) for (const load of DUO_SCREENS) void load().catch(() => undefined);
+if (finishedStudentHere()) {
+  if (pathname === ROUTES.root || pathname === ROUTES.campus) void loadCampus().catch(() => undefined);
+  if (pathname.startsWith("/duo/")) for (const load of DUO_SCREENS) void load().catch(() => undefined);
+}
+
+/** Fetches the Duo's screens when a signed-in student's app is idle. */
+function PreloadDuoScreens() {
+  const signedIn = useApp().session.status === "signedIn";
+  useEffect(
+    () => (signedIn ? whenIdle(() => void preloadDuoScreens(), DUO_PRELOAD_WITHIN_MS) : undefined),
+    [signedIn],
+  );
+  return null;
+}
 
 /** Signed-in screens: a Campus game invitation can arrive on any of them. */
 function WithInvites() {
@@ -228,10 +243,10 @@ function ScreenErrorFallback({
  */
 export default function AppScreens() {
   const location = useLocation();
-  useEffect(() => whenIdle(() => void preloadDuoScreens(), DUO_PRELOAD_WITHIN_MS), []);
   return (
     <>
       <ScrollToTop />
+      <PreloadDuoScreens />
       <ErrorBoundary
         resetKey={location.pathname}
         fallback={(reset, error) => (

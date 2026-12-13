@@ -60,8 +60,11 @@ launch (`InstalledApp`, `AppScreens`) with theirs. Keep it that way:
   (`app/lazyScreen.tsx`: a `lazy` that fetches again after a failure, so the error
   screen's Try again can work once the signal is back). The screen the address opens
   (Campus, at `/`) starts arriving with the app's code rather than after the session
-  is known; the Duo's six screens are fetched one by one when the app is idle (all at
-  once on a `/duo/…` address), so the first tap into a Duo isn't slower.
+  is known, and so do the Duo's six on a `/duo/…` address, but only on a phone whose
+  last session was a finished student's (`finishedStudentHere`): a first visit goes
+  to sign-up, where they would compete with the face check for the connection. A
+  signed-in student's app fetches the Duo's six one by one when it is idle, so the
+  first tap into a Duo isn't slower; a signed-out visitor's fetches none of them.
 - Libraries and data only some screens need load on demand: hls.js with the first
   stream (`services/audio/HlsAudio.ts`), and each question deck with the game that
   deals from it (see "Duos", `data/decks.ts`).

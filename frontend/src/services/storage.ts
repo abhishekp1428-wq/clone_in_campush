@@ -124,6 +124,17 @@ export function finishSeenKey(runId: string): FinishSeenKey {
   return `${STORAGE_KEYS.finishSeen}:${runId}`;
 }
 
+/** Whether the last session here was a student with a finished profile (a hint, see `STORAGE_KEYS`). */
+export function finishedStudentHere(): boolean {
+  return readStoredJson(STORAGE_KEYS.finishedStudentHere) === true;
+}
+
+/** Notes whether the session just begun (or ended) is a student with a finished profile. */
+export function rememberFinishedStudent(finished: boolean): void {
+  if (finished) writeStoredJson(STORAGE_KEYS.finishedStudentHere, true);
+  else removeStored(STORAGE_KEYS.finishedStudentHere);
+}
+
 /** Every run whose finish this device has recorded as shown. */
 export function finishSeenKeys(): FinishSeenKey[] {
   return keysUnder<FinishSeenKey>(STORAGE_KEYS.finishSeen);

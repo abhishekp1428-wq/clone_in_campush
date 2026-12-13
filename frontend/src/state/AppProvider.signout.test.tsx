@@ -5,7 +5,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Services from "@/services";
 import { AppProvider } from "@/state/AppProvider";
-import { finishedStudentHere } from "@/state/persistence";
+import { finishedStudentHere } from "@/services/storage";
 import { useApp } from "@/state/useApp";
 import { MITS, ownProfile } from "@/test/fixtures";
 import { jsonResponse, stubApi } from "@/test/http";
