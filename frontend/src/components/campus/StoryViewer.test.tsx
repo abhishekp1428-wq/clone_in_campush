@@ -32,6 +32,7 @@ interface Clock {
 }
 
 let clocks: Clock[] = [];
+let htmlAnimateDescriptor: PropertyDescriptor | undefined;
 
 /** The clock of the story on screen; finishing it is what a full bar does. */
 const clock = () => clocks[clocks.length - 1] as Clock;
@@ -71,7 +72,8 @@ function setup(posts: CampusPost[], startWith: string, seen: string[] = []) {
 
 beforeEach(() => {
   clocks = [];
-  Element.prototype.animate = vi.fn((frames, options) => {
+  htmlAnimateDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "animate");
+  HTMLElement.prototype.animate = vi.fn((frames, options) => {
     const created: Clock = {
       pause: vi.fn(),
       play: vi.fn(),
@@ -101,6 +103,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  if (htmlAnimateDescriptor) Object.defineProperty(HTMLElement.prototype, "animate", htmlAnimateDescriptor);
+  else Reflect.deleteProperty(HTMLElement.prototype, "animate");
 });
 
 describe("StoryViewer", () => {

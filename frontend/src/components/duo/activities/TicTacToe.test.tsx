@@ -94,20 +94,20 @@ const cell = (index: number) => screen.getByRole("button", { name: new RegExp(`R
 const liveRegion = (container: HTMLElement) => container.querySelector('p.sr-only[aria-live="polite"]');
 
 let animateFrames: Keyframe[][] = [];
-const originalAnimate = Element.prototype.animate;
+const animatedPrototypes = [HTMLElement.prototype, SVGElement.prototype] as const;
+const originalAnimate = animatedPrototypes.map((prototype) => Object.getOwnPropertyDescriptor(prototype, "animate"));
 
 function watchInk() {
   animateFrames = [];
-  Object.defineProperty(Element.prototype, "animate", {
-    configurable: true,
-    writable: true,
-    value: function animate(this: Element, frames: Keyframe[] | PropertyIndexedKeyframes) {
-      if (Array.isArray(frames)) animateFrames.push(frames);
-      const animation = Object.create(null) as Animation;
-      Object.assign(animation, { cancel() {}, finished: Promise.resolve(animation) });
-      return animation;
-    },
-  });
+  const animate = function animate(this: Element, frames: Keyframe[] | PropertyIndexedKeyframes) {
+    if (Array.isArray(frames)) animateFrames.push(frames);
+    const animation = Object.create(null) as Animation;
+    Object.assign(animation, { cancel() {}, finished: Promise.resolve(animation) });
+    return animation;
+  };
+  for (const prototype of animatedPrototypes) {
+    Object.defineProperty(prototype, "animate", { configurable: true, writable: true, value: animate });
+  }
 }
 
 function inkCalls() {
@@ -130,11 +130,11 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-  if (originalAnimate) {
-    Object.defineProperty(Element.prototype, "animate", { configurable: true, writable: true, value: originalAnimate });
-  } else {
-    Reflect.deleteProperty(Element.prototype, "animate");
-  }
+  animatedPrototypes.forEach((prototype, index) => {
+    const descriptor = originalAnimate[index];
+    if (descriptor) Object.defineProperty(prototype, "animate", descriptor);
+    else Reflect.deleteProperty(prototype, "animate");
+  });
 });
 
 describe("Tic-tac-toe screen", () => {

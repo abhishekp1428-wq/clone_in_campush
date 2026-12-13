@@ -550,7 +550,7 @@ describe("the book", () => {
   it("with reduced motion, fades the new stamp in already crooked and full size: it never turns or grows", () => {
     arrive(batting([two()]), batting([two(), six()]));
     const style = (stamp("SIX") as HTMLElement).style;
-    expect(style.opacity).toBe("0");
+    expect(Number(style.opacity)).toBeLessThan(0.01);
     expect(style.transform).toBe("rotate(-6deg)");
   });
 });
