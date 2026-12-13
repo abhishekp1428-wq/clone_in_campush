@@ -1,15 +1,17 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { MapPin, X } from "lucide-react";
 import { Rise } from "@/components/motion/Rise";
+import { FieldProblem } from "@/components/ui/FieldProblem";
 import { CAMPUS_CITY, NEARBY_CITIES } from "@/config/campus";
 import { CAMPUS_LOCATIONS, CUSTOM_ANSWER_COPY } from "@/config/onboarding";
-import { sanitizeCity } from "@/lib/onboarding";
+import { type FieldProblems, sanitizeCity } from "@/lib/onboarding";
 import { placeLine } from "@/lib/place";
 import type { OnboardingData } from "@/types";
 import { ChipRow, FieldLabel, MultiChip } from "./controls";
 
 interface BasedStepProps {
   data: OnboardingData;
+  problems: FieldProblems;
   onPatch: (patch: Partial<OnboardingData>) => void;
 }
 
@@ -18,7 +20,7 @@ interface BasedStepProps {
  * students live there), and optionally where they stay around campus. The line
  * at the bottom shows exactly what their card will say.
  */
-export function BasedStep({ data, onPatch }: BasedStepProps) {
+export function BasedStep({ data, problems, onPatch }: BasedStepProps) {
   const city = data.city.trim();
   const preview = placeLine(data.college, data.city, data.campusLocation);
 
@@ -54,6 +56,7 @@ export function BasedStep({ data, onPatch }: BasedStepProps) {
             </button>
           )}
         </label>
+        <FieldProblem problem={problems.city} />
         <div className="mt-2.5 flex flex-wrap gap-2" aria-label="Nearby cities">
           {NEARBY_CITIES.map((option) => (
             <MultiChip
@@ -78,6 +81,7 @@ export function BasedStep({ data, onPatch }: BasedStepProps) {
             size="sm"
           />
         </div>
+        <FieldProblem problem={problems.campusLocation} />
       </Rise>
 
       <AnimatePresence initial={false}>

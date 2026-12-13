@@ -227,8 +227,9 @@ Most of it is a view of the server:
   the Duo home read each Duo's `conversation` summary (last message, unread).
   Messages are never saved on the device. An edit isn't optimistic: the edit
   stays open with its words until the server takes them, since on Free it can
-  refuse them (contact details, or `message_already_read`: a Free message can be
-  changed only until it's read).
+  refuse them (contact details, or `message_edit_closed`: a Free message can be
+  changed only until it's seen: read where both members have read receipts on,
+  delivered (the second tick) where not, so a read the receipts hide never shows).
 - **Activities are the server's** (`activityService`, Phase 14): the Duo loads
   its runs when it opens (`loadActivities`), each screen starts or resumes its
   run (`useRun`: the server picks the questions) and seals answers with a
@@ -671,6 +672,15 @@ words for toasts, and a 401 notifies `onUnauthorized`. Types come from
   prompts get the built-in prompts' trailing "…" (`lib/customAnswers.ts`,
   `hooks/useCustomOptions.ts`). Custom answers show on the profile but only
   count as shared context when someone else wrote exactly the same thing.
+- **No contact details on a profile**, on any plan: the whole campus reads it.
+  The server checks every field another student sees (name, username, city,
+  campus location, the intention in their own words, the four lists, prompts and
+  bio), new words only, and answers `profile_invalid` with the reason per field.
+  The fields are read one by one and then as one text, so half a number in the
+  bio and half in a prompt is refused, on the changed field that completes it
+  (small numbers like `5'11` or `Hostel 4` never add up across fields).
+  Onboarding goes back to the question, and both it and Edit profile say the
+  reason under that field (`FieldProblem`) until the answer changes.
 - **Photos** (`PhotoGrid`): each is decoded upright, scaled to at most 2048 px
   and re-encoded as JPEG (`lib/image.ts`), then uploaded straight to object
   storage with a presigned form (`mediaService`). The server checks, strips,

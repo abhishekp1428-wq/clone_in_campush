@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RequireHumanVerified } from "@/app/RequireHumanVerified";
 import { RequireSession } from "@/app/RequireSession";
+import { stepIndexOf } from "@/config/onboarding";
 import { AppProvider } from "@/state/AppProvider";
 import { MITS } from "@/test/fixtures";
 import { jsonResponse, problemResponse, stubApi } from "@/test/http";
@@ -157,6 +158,48 @@ describe("Onboarding progress loading", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByDisplayValue("Aarushi")).toBeInTheDocument();
     expect(attempts).toBe(2);
+  });
+
+  it("goes back to the answer the server refused, with its reason on the field until it's changed", async () => {
+    const photos = [1, 2].map((n) => ({
+      id: `photo-${n}`,
+      url: `https://media.test/${n}.jpg`,
+      thumbnailUrl: `https://media.test/${n}s.jpg`,
+      width: 480,
+      height: 640,
+      videoUrl: null,
+      durationMs: null,
+    }));
+    stubApi({
+      "GET /v1/auth/session": () => jsonResponse(200, { authenticated: true, user: VERIFIED_STUDENT }),
+      "GET /v1/profile/onboarding": () =>
+        jsonResponse(200, {
+          phase: "question",
+          stepIndex: stepIndexOf("preview"),
+          completed: false,
+          updatedAt: "2026-11-08T10:00:00Z",
+          data: { name: "Aarushi", username: "aarushi", city: "Gwalior", bio: "Chai? 9876543210" },
+        }),
+      "GET /v1/profile/me/photos": () => jsonResponse(200, { photos }),
+      "PUT /v1/profile/me/photos": () => jsonResponse(200, { photos }),
+      "PUT /v1/profile/onboarding": () => new Response(null, { status: 204 }),
+    });
+    vi.spyOn(profileService, "completeOnboarding").mockRejectedValue(
+      new ApiError({
+        kind: "http",
+        status: 422,
+        code: "profile_invalid",
+        title: "Some answers need another look.",
+        fields: { bio: "Phone numbers can't go in your profile." },
+      }),
+    );
+
+    renderOnboarding();
+    fireEvent.click(await screen.findByRole("button", { name: /Looks good/ }));
+    const bio = await screen.findByRole("textbox", { name: "Bio" });
+    expect(screen.getByRole("alert")).toHaveTextContent("Phone numbers can't go in your profile.");
+    fireEvent.change(bio, { target: { value: "Chai? Always." } });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("shows a connection error message for network failures and retries", async () => {
