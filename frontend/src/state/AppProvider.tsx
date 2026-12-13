@@ -52,6 +52,7 @@ import {
   type SessionUser,
   type SignInResult,
 } from "@/services/auth/AuthService";
+import { forgetNotifications } from "@/hooks/useNotifications";
 import { forgetGoogleSelection } from "@/services/google/googleIdentity";
 import { removeAllStudentData, removeRetiredStorage } from "@/services/storage";
 import type {
@@ -281,7 +282,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const state = user ? loadAppState(user.id) : initialAppState();
       setOwnProfile(profile);
       setPreferences(DEFAULT_PREFERENCES);
-      if (!user) profileCache.clear();
+      if (!user) {
+        profileCache.clear();
+        forgetNotifications();
+      }
       setSettings(state.settings);
       setLikeQuota(null);
       for (const timer of seenTimers.current.values()) window.clearTimeout(timer);
