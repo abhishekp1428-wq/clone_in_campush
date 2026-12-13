@@ -49,6 +49,32 @@ because Chrome's one install event fires before the landing chunk arrives.
 Libraries only the app uses (Radix toasts, canvas-confetti) are split into an
 `app-vendor` chunk in `vite.config.ts`, so they stay off the landing page too.
 
+**The installed app's first download is small, and held to a budget.** The Android
+app loads the live site, so every byte of JavaScript at start-up comes down a
+phone's mobile data before anything shows. What it fetches at first open is the
+entry chunk, what that imports statically, and the two chunks `App.tsx` starts at
+launch (`InstalledApp`, `AppScreens`) with theirs. Keep it that way:
+
+- Only Discover, Matches, Chats, Splash and NotFound are imported statically by
+  `AppScreens.tsx`; every other screen is `lazyScreen(() => import(…))`
+  (`app/lazyScreen.tsx`: a `lazy` that fetches again after a failure, so the error
+  screen's Try again can work once the signal is back). The screen the address opens
+  (Campus, at `/`) starts arriving with the app's code rather than after the session
+  is known; the Duo's six screens are fetched one by one when the app is idle (all at
+  once on a `/duo/…` address), so the first tap into a Duo isn't slower.
+- Libraries and data only some screens need load on demand: hls.js with the first
+  stream (`services/audio/HlsAudio.ts`), and each question deck with the game that
+  deals from it (see "Duos", `data/decks.ts`).
+- A phone still running the build from before a deploy asks for files the deploy
+  removed. Vite says so with `vite:preloadError`; `main.tsx` hands it to
+  `lib/reloadForNewBuild.ts`, which reloads the app once (never in a loop, and not
+  offline, where the screen's own Try again is the way on).
+- `npm run check:bundle` (CI runs it after the build) fails when the first open
+  passes its budget (`FIRST_OPEN_BUDGET_KB` in `scripts/check-bundle.mjs`, gzip,
+  measured from the build's own import graph) and names the biggest chunk in it.
+  It then loads every lazy chunk in a browser. A change that raises the first open
+  has to raise the number on purpose.
+
 ## Mobile-only shell
 
 The product is designed for 360–430 px phones only. `MobileFrame` (styles in
