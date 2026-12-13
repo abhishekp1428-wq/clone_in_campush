@@ -16,6 +16,22 @@ from sqlalchemy.ext.asyncio import (
 
 from app.core.config import LOG_RELAXED_ENVIRONMENTS, Settings
 
+# Server-side limits on every connection the app opens (the migrations' engine has
+# none): a runaway statement or a transaction left open can't keep one of the
+# pool's few connections, and a request never waits long for a lock. Each ends as
+# a 503 the app can retry (``core.errors``).
+STATEMENT_TIMEOUT = "15s"
+IDLE_IN_TRANSACTION_TIMEOUT = "30s"
+LOCK_TIMEOUT = "5s"
+# Housekeeping that may run longer sets this for its own transaction.
+HOUSEKEEPING_STATEMENT_TIMEOUT = "5min"
+
+
+async def allow_long_statements(db: AsyncSession) -> None:
+    """Lifts the statement limit for the rest of this transaction: for housekeeping
+    (erasing an account, pruning, announcing an arrival), never for a request."""
+    await db.execute(text(f"SET LOCAL statement_timeout = '{HOUSEKEEPING_STATEMENT_TIMEOUT}'"))
+
 
 class Database:
     """Owns the connection pool. The engine connects lazily, so the API can start
@@ -37,7 +53,12 @@ class Database:
             hide_parameters=settings.app_env not in LOG_RELAXED_ENVIRONMENTS,
             connect_args={
                 "timeout": settings.database_connect_timeout_seconds,
-                "server_settings": {"application_name": settings.app_name},
+                "server_settings": {
+                    "application_name": settings.app_name,
+                    "statement_timeout": STATEMENT_TIMEOUT,
+                    "idle_in_transaction_session_timeout": IDLE_IN_TRANSACTION_TIMEOUT,
+                    "lock_timeout": LOCK_TIMEOUT,
+                },
             },
         )
         self.sessionmaker: async_sessionmaker[AsyncSession] = async_sessionmaker(

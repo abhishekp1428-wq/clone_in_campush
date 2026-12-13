@@ -29,12 +29,12 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.crypto import FieldCipher
-from app.core.errors import AppError, forbidden, gone, not_found, unprocessable
+from app.core.errors import AppError, conflict, forbidden, gone, not_found, unprocessable
 from app.core.rate_limit import Limit
 from app.core.text import strip_invisible
-from app.db.models import DuoMember, DuoMessage, Match, MessageHide, MessageReaction
+from app.db.models import DuoMember, DuoMessage, Match, MessageHide, MessageReaction, Plan
 from app.infra.outbox import emit
-from app.modules.chat.contact import REFUSALS, contact_details_in
+from app.modules.chat.contact import refuse_contact_details
 from app.modules.chat.schemas import (
     EMOJI,
     KIND,
@@ -46,6 +46,7 @@ from app.modules.chat.schemas import (
     ReactionOut,
 )
 from app.modules.chat.summary import decrypt_text, encrypt_text, receipts_on, visible_to
+from app.modules.duos.lifecycle import partner_of
 from app.modules.duos.service import member_duo
 from app.modules.likes import allowances
 from app.modules.likes.service import effective_plan
@@ -135,14 +136,18 @@ def message_out(
 
 
 async def _within_plan(db: AsyncSession, viewer_id: uuid.UUID, text: str) -> None:
-    """Refuses what the sender's plan does not allow them to write.
+    """Refuses what the sender's plan does not allow them to write."""
+    _held_to(await effective_plan(db, viewer_id, datetime.now(UTC)), text)
+
+
+def _held_to(plan: Plan, text: str) -> None:
+    """Refuses what ``plan`` does not allow its student to write.
 
     Only plans that set ``message_char_limit`` are held to any of this, which
     today means Free. Somebody who has paid for the conversation is not read:
     they bought it, and deciding whether they may write "insta" to their own
     match is both hostile and beside the point.
     """
-    plan = await effective_plan(db, viewer_id, datetime.now(UTC))
     if plan.message_char_limit is None:
         return
     if len(text) > plan.message_char_limit:
@@ -152,14 +157,7 @@ async def _within_plan(db: AsyncSession, viewer_id: uuid.UUID, text: str) -> Non
             fields={"text": "too_long"},
             detail="Crush gives you the whole conversation.",
         )
-    found = contact_details_in(text)
-    if found is not None:
-        raise unprocessable(
-            "contact_details_refused",
-            REFUSALS[found],
-            fields={"text": "contact_details"},
-            detail="Say hello here — you can swap details once you're talking.",
-        )
+    refuse_contact_details(text, "message")
 
 
 async def send(
@@ -332,11 +330,32 @@ async def edit(
     text: str,
 ) -> MessageOut:
     """New words for a message the student sent. Editing costs no allowance:
-    the message was already paid for when it was sent."""
+    the message was already paid for when it was sent. The plan holds the new
+    words as it held the first ones, or "hi" could be edited into a phone number;
+    on Free it can be changed only until the other member has seen it."""
     cleaned = clean_text(text)
     if not cleaned:
         raise unprocessable("message_empty", "Say something, or delete it instead.")
     match, message = await _own_message(db, viewer_id, duo_id, message_id)
+    plan = await effective_plan(db, viewer_id, datetime.now(UTC))
+    if plan.message_char_limit is not None:
+        # On Free, only until it's seen: each version is checked, but edited again and
+        # again one message would carry a number a piece at a time. "Seen" is what the
+        # sender can already tell: the read where both have receipts on, otherwise the
+        # delivery (the second tick). A read the receipts hide must not show here.
+        partner = partner_of(match, viewer_id)
+        receipts = await receipts_on(db, viewer_id, partner)
+        reached = await db.scalar(
+            select(DuoMember.last_read_seq if receipts else DuoMember.delivered_up_to_seq).where(
+                DuoMember.match_id == match.id, DuoMember.user_id == partner
+            )
+        )
+        if (reached or 0) >= message.seq:
+            raise conflict(
+                "message_edit_closed",
+                f"It's been {'seen' if receipts else 'delivered'}, so it can't be changed now.",
+            )
+    _held_to(plan, cleaned)
     message.body = encrypt_text(cipher, match.id, cleaned)
     message.edited_at = datetime.now(UTC)
     emit(db, MESSAGE_CHANGED, {"duoId": str(match.id), "messageId": str(message.id)})

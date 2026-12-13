@@ -49,18 +49,22 @@ describe("HttpActivityService", () => {
       ...base,
       kind: "this_or_that",
       questionIds: ["tt-a", "tt-b", "tt-c"],
-      rounds: [{ questionId: "tt-a", mine: 1, theirs: 0 }],
-      sealed: [{ questionId: "tt-b", mine: 1 }],
+      hand: false,
+      rounds: [{ questionId: "tt-a", mine: 1, theirs: 0, mineFlag: false, theirsFlag: true }],
+      sealed: [{ questionId: "tt-b", mine: 1, flag: true }],
       partnerAnswered: ["tt-c"],
+      partnerProgress: 2,
     });
     expect(run).toMatchObject({
       kind: "this_or_that",
       startedBy: "them",
       startedAt: Date.parse(AT),
       version: 3,
-      rounds: [{ questionId: "tt-a", mine: 1, theirs: 0 }],
-      sealed: [{ questionId: "tt-b", mine: 1 }],
+      hand: false,
+      rounds: [{ questionId: "tt-a", mine: 1, theirs: 0, mineFlag: false, theirsFlag: true }],
+      sealed: [{ questionId: "tt-b", mine: 1, flag: true }],
       partnerAnswered: ["tt-c"],
+      partnerProgress: 2,
     });
   });
 

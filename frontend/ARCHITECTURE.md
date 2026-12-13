@@ -49,6 +49,40 @@ because Chrome's one install event fires before the landing chunk arrives.
 Libraries only the app uses (Radix toasts, canvas-confetti) are split into an
 `app-vendor` chunk in `vite.config.ts`, so they stay off the landing page too.
 
+**The installed app's first download is small, and held to a budget.** The Android
+app loads the live site, so every byte of JavaScript at start-up comes down a
+phone's mobile data before anything shows. What it fetches at first open is the
+entry chunk, what that imports statically, and the two chunks `App.tsx` starts at
+launch (`InstalledApp`, `AppScreens`) with theirs. Keep it that way:
+
+- Only Discover, Matches, Chats, Splash and NotFound are imported statically by
+  `AppScreens.tsx`; every other screen is `lazyScreen(() => import(…))`
+  (`app/lazyScreen.tsx`: a `lazy` that fetches again after a failure, so the error
+  screen's Try again can work once the signal is back). The screen the address opens
+  (Campus, at `/`) starts arriving with the app's code rather than after the session
+  is known, and so do the Duo's six on a `/duo/…` address, but only on a phone whose
+  last session was a finished student's (`finishedStudentHere`): a first visit goes
+  to sign-up, where they would compete with the face check for the connection. A
+  signed-in student's app fetches the Duo's six one by one when it is idle, so the
+  first tap into a Duo isn't slower; a signed-out visitor's fetches none of them.
+- Libraries and data only some screens need load on demand: hls.js with the first
+  stream (`services/audio/HlsAudio.ts`), and each question deck with the game that
+  deals from it (see "Duos", `data/decks.ts`).
+- A phone still running the build from before a deploy asks for files the deploy
+  removed. Vite says so with `vite:preloadError`, but it says the same for any
+  file that fails to arrive, including the ones the app fetches in the background
+  (the Duo's screens, a deck, hls.js) on a bad connection, and a reload then would
+  wipe what the student is doing. `main.tsx` hands the event to
+  `lib/reloadForNewBuild.ts`, which fetches the front page (never from the
+  browser's memory) and reloads the app only when its entry script isn't the one
+  running: once, never in a loop, and not offline. Otherwise the failed screen's
+  own Try again (or the deck's) is the way on.
+- `npm run check:bundle` (CI runs it after the build) fails when the first open
+  passes its budget (`FIRST_OPEN_BUDGET_KB` in `scripts/check-bundle.mjs`, gzip,
+  measured from the build's own import graph) and names the biggest chunk in it.
+  It then loads every lazy chunk in a browser. A change that raises the first open
+  has to raise the number on purpose.
+
 ## Mobile-only shell
 
 The product is designed for 360–430 px phones only. `MobileFrame` (styles in
@@ -205,29 +239,51 @@ Most of it is a view of the server:
 
 - **The session.** On startup the provider asks `authService.currentSession()`
   (the server's HttpOnly cookie). A 401 from any request signs the app out
-  (`onUnauthorized` in `services/api`).
+  (`onUnauthorized` in `services/api`). When the last session on
+  this phone was a finished student's (`finishedStudentHere`, a hint kept in storage
+  and removed at sign-out) the profile is asked for in the same breath, since one
+  cookie covers both, and is used when the session turns out to be a student with a
+  finished profile (otherwise it is read again as before, or simply dropped): the app
+  opens one wait sooner, and there is no bootstrap endpoint. A first visit, a sign-up
+  under way or a student who logged out would only be told 401, 403 or 404 (each
+  printed to the browser's console), so those wait for the session.
 - **The student's own data:** the profile (`profileService`, refreshed every 20
   minutes so its signed photo URLs stay fresh), Discover's "Show me" and filters
   (`discoveryService`), the like quota and plan (`likesService.quota()`, asked
   again when the period ends and every 15 s after a failure) and the matches
-  (`likesService.matches()`, every page), which are the student's Duos.
+  (`likesService.matches(onPage)`, every page, each handed over as it arrives so the
+  first is on screen while the rest are read), which are the student's Duos.
 - **Which Duos exist, and each one's seen and mute state, are the server's.** A
   Duo's id is its match's id. `refreshMatches` keeps the device's Duos in step
   (`withServerDuo`: adds missing ones, renames any saved under the old
   `duo-<profileId>` id, takes mute from the server, only moves seen times
-  forward) and ends those the server no longer has open. Opening a Duo asks the
+  forward) and ends those the server no longer has open, but only after the last
+  page (a Duo on a later page isn't missing). Opening a Duo asks the
   server about it (`syncDuo`: `duoService.get`); a 410 ends it here. "Seen" is
   sent a few seconds after the first look (`duoService.markSeen`); mute is saved
   on the server and the switch moves back if that fails.
+- **Notifications are the server's** (`notificationService`, `useNotifications`): the
+  screen starts from the last list the student saw this session and swaps the fresh
+  one in behind it, so only a first visit shows a loader and a failed refresh leaves
+  the list as it was. That list is kept in memory only, per student, and dropped on
+  sign-out.
 - **The conversation is the server's** (`chatService`, Phase 13): `DuoChat`
   loads it (`openConversation`) and marks it read (`readConversation`); sends
   are optimistic ("sending" → "sent"/"failed", "tap to retry" resends the same
   client id); `message:new`, `message:reaction`, `message:read`,
   `message:removed` and `typing` arrive over the live connection. Matches and
   the Duo home read each Duo's `conversation` summary (last message, unread).
-  Messages are never saved on the device.
+  Messages are never saved on the device. An edit isn't optimistic: the edit
+  stays open with its words until the server takes them, since on Free it can
+  refuse them (contact details, or `message_edit_closed`: a Free message can be
+  changed only until it's seen: read where both members have read receipts on,
+  delivered (the second tick) where not, so a read the receipts hide never shows).
+  The message actions sheet leaves Edit out once that rule has closed it
+  (`lib/messageReceipt.ts`, `editOpen`), so nobody types new words for nothing.
 - **Activities are the server's** (`activityService`, Phase 14): the Duo loads
-  its runs when it opens (`loadActivities`), each screen starts or resumes its
+  its runs when it opens (`loadActivities`; the shared moments are asked for in
+  the same breath and put in after the runs, since a moment is worded from its
+  run), each screen starts or resumes its
   run (`useRun`: the server picks the questions) and seals answers with a
   command id (a retry never answers twice). Every run is as the viewer may see
   it: the other person's answers only once revealed. `activity:*` events keep
@@ -425,24 +481,63 @@ once, room visits and subtitles).
 
 Activities follow one framework:
 
-- Metadata in `config/activities.ts`; content in `data/duoActivities.json`, the
-  one package the server reads too (its copy, `backend/app/modules/activities/content.json`,
-  must stay byte-identical: a backend test checks); `data/duoActivities.ts`
-  gives it types. `lib/activities.ts` words results, moments and starters.
+- Metadata in `config/activities.ts`; content in `data/duoActivities.json` (sizes,
+  limits and the small decks the whole app uses; `data/duoActivities.ts` gives
+  it types: a card's theme, tone, act and flags are typed as the file has them and
+  not checked at start, as no screen reads them yet) and the four big question
+  decks, one file each in `data/decks/` (This or That, Would You Rather, Who's
+  More Likely, Never Have I Ever). Joined, they are the one package the server reads too: its copy,
+  `backend/app/modules/activities/content.json`, must say the same (a backend
+  test checks). The server checks the question cards as it loads the package
+  (`content.py`: each game's fields, a This or That or Would You Rather `theme`,
+  a Who's More Likely `tone`, a Never Have I Ever `act`, the `tiebreak`, `rare`
+  and `plannable` flags, length limits, ids unique in the whole file) and won't
+  start on a bad one. `lib/activities.ts` words results, moments and starters.
+- **The question decks are not in the app's first download.** `data/decks.ts`
+  fetches a deck (`loadDeck(kind)`, a dynamic import that remembers its result and
+  forgets a failure, so Try again fetches again) the first time something needs its
+  words; `loadedDeck(kind)` is the synchronous lookup for code that has waited.
+  State keeps question ids and never a deck. A game's screen waits for its deck
+  where it's opened (`DuoActivity`, `CampusGame`, through `useDeck`, which starts
+  the fetch while the cover is read): the game's own layout says "Opening the
+  game…", and offline it says so in plain text with Try again. What a finished
+  game says (its Kept moment, its starter) is worded in state from the deck.
+  `loadActivities` merges the Duo's runs at once, without waiting for decks that
+  may be slow, and merges them again when the decks they need arrive, which words
+  their moments; `momentText` and `starterFor` say nothing rather than word from a
+  missing card. A live finish waits for its deck in `applyRun`, and if the deck can't
+  be fetched the finish isn't taken at all, so the next time the Duo is read
+  (opening it, a reconnect) it is seen finishing, with its moment and its opener.
+  A new deck-backed game adds its file and its kind in `data/decks.ts`, and its
+  screen gets its deck the same way.
 - Content that would give answers away (the Petals and Rough Sketch words) and
   After dark's cards live only on the server, in
   `backend/app/modules/activities/private_content.json`; the app sees one only
   inside a run's view, when the rules allow.
 - The server deals the questions, words, letters, pages and seeds (with
   `secrets`, stored once in the run), checks every answer and move, and decides
-  turns, reveals, results and moments. The rules are a package,
+  turns, reveals, results and moments. The question games (This or That, Would
+  You Rather, Who's More Likely, Never Have I Ever, both After dark packs, Guess
+  Me, Quiz Battle, Our Questions and Campus Memories) deal least recently played
+  first: questions the Duo hasn't had, in a random order, then the ones it had
+  longest ago, ties in a random order (`fresh_order` in `rules/common.py`, from
+  the Duo's earlier runs; an ended one wasn't played, except a Quiz Battle's).
+  Guess Me draws each run's wrong options and where the answer sits, and a Movie
+  Pick each round's films. What a Free student types in a game (Our Questions,
+  Campus Memories, Truth or Dare, a Rough Sketch guess, a Name Place Animal
+  Thing sheet) is refused with chat's `contact_details_refused` if the other
+  person would read contact details in it, read together with what they already
+  wrote in that run (an app's name is a fair Thing). A
+  sheet refused after its time is up can still be changed and handed in again
+  (`refused` from `useRun`), until the server's grace runs out. The rules are
+  a package,
   `backend/app/modules/activities/rules/`, behind the entry points `service.py`
   calls (`clean_answer`, `view`, `complete`, `round_keys`, `keeps_moment`):
   `common.py` (shared names and refusals), `classic.py` (the first activities'
   content and answer checks), `sealed.py` (when a run is ready, done or waiting,
   and whether it keeps a moment), `turns.py` (the turn engine the board games
   share), one module per game (`npat.py`, `cricket.py`, `ttt.py`, `dots.py`,
-  `petals.py`, `sketch.py`, `truth.py`, `swim.py`,
+  `petals.py`, `sketch.py`, `truth.py`, `swim.py`, `this_or_that.py`,
   `after_dark_packs.py`), `views.py` (the only place a run becomes a DTO) and
   `outcome.py` (what a finished run settled on). One run type per activity in
   `types/duo.ts`, as the viewer may see it, with statuses
@@ -460,11 +555,20 @@ Activities follow one framework:
   resume their run with `useRun`; the turn games make moves with `useTurnMove`;
   new games play on `GameShell` (×, name, presence, ⋯ End game) with boards
   from `components/duo/games/boards/`, and share `TurnLine`, `GameFinish` and
-  `Problem` from `activities/gameParts.tsx`. The first games (This or That,
-  Would You Rather, Guess Me) still play in
-  `ActivityShell` (the first two revealing with `RevealCountdown`). Each game's
+  `Problem` from `activities/gameParts.tsx`. Would You Rather and Guess Me, two of
+  the first games, still play in `ActivityShell`. Each game's
   pure rules are in `src/lib/games/`, tested, so the screens can draw and
   predict; the server's are the authority.
+- **This or That is played as one hand.** Its runs carry `"v": 2` (`hand` in the
+  DTO): ten cards answered in one go (from that fresh order, the first card of each
+  of nine themes, then a `tiebreak` card last: `deal` in `this_or_that.py`), and nothing revealed to either member until
+  both have answered every card, then all of it at once, with no `activity:revealed`
+  a question on the way. Until then each sees only how many the other has answered
+  (`partnerProgress`; `activity:answered` names no card). One pick a hand may carry a
+  flag ("I'll defend this"), sealed with it. The app sends picks one at a time behind
+  the cards. A run from before this (no `v`) still reveals a question at a time on the
+  server. Campus This or That has its own five rounds (`campusRounds` in the content)
+  and never draws a tiebreak card.
 - A finished run's `SharedMoment` is the server's (one per run); it may also
   leave a `ConversationStarter` that the chat offers (never sends).
 
@@ -515,10 +619,19 @@ presence from the server into `duo:joined` / `duo:left`.
 `/v1/realtime` per signed-in, verified student; protocol in
 `docs/03-engineering/build-phases/phase-12/EVENTS.md`): it reconnects with backoff, pings every
 25 s, reports visibility, and re-joins the open Duo and room after every
-reconnect. `AppProvider` keeps each Duo's presence from `presence:update`
+reconnect. A deploy closes every phone's connection in the same moment (1001, 1012,
+or 1006 as the proxy goes), so after one of those on a phone that is online the
+first retry waits a random 1 to 20 s (`SERVER_CLOSE_RETRY_MS`) rather than all of
+them coming back in the same second; a phone that was offline, a connection the
+app itself gave up on, and a phone that has just switched networks (Wi-Fi to mobile
+data: `navigator.connection` changed kind within 10 s, which also checks or
+reconnects the socket at once) keep the usual second, and bringing the app to the
+front connects at once. `AppProvider` keeps each Duo's presence from `presence:update`
 (`presenceOf`; "Reconnecting…" while the socket is down), re-reads the matches
 on `match:new` and after a reconnect, ends a Duo on `duo:ended`, and signs out on
-`session:revoked`. `DuoLayout` joins the Duo's live room while it's open.
+`session:revoked`. After a reconnect it reads again only the Duo on screen (its
+chat, runs and rooms: `realtime.isJoined`); every other Duo is read when it is
+opened, which always reads it. `DuoLayout` joins the Duo's live room while it's open.
 
 **Shared moments** are only recorded for things that actually happened together
 (a reveal, a game played to the end, both loving the same song, a film chosen,
@@ -641,6 +754,15 @@ words for toasts, and a 401 notifies `onUnauthorized`. Types come from
   prompts get the built-in prompts' trailing "…" (`lib/customAnswers.ts`,
   `hooks/useCustomOptions.ts`). Custom answers show on the profile but only
   count as shared context when someone else wrote exactly the same thing.
+- **No contact details on a profile**, on any plan: the whole campus reads it.
+  The server checks every field another student sees (name, username, city,
+  campus location, the intention in their own words, the four lists, prompts and
+  bio), new words only, and answers `profile_invalid` with the reason per field.
+  The fields are read one by one and then as one text, so half a number in the
+  bio and half in a prompt is refused, on the changed field that completes it
+  (small numbers like `5'11` or `Hostel 4` never add up across fields).
+  Onboarding goes back to the question, and both it and Edit profile say the
+  reason under that field (`FieldProblem`) until the answer changes.
 - **Photos** (`PhotoGrid`): each is decoded upright, scaled to at most 2048 px
   and re-encoded as JPEG (`lib/image.ts`), then uploaded straight to object
   storage with a presigned form (`mediaService`). The server checks, strips,
@@ -664,6 +786,16 @@ at runtime, in configuration or in the lockfile depends on Base44.
 - Photos render through `Photo` (shimmer, fade-in) or `SafeImage`, both of
   which fall back to a neutral placeholder (never someone else's photo) if an
   image fails. Both go through `useImageFallback`.
+- **A photo drawn under about 160 px is drawn from its thumbnail** (320 px on the
+  longest side, a fraction of the bytes), and `loading="lazy"` where it sits in a
+  list. `DiscoveryProfile` and `UserProfile` keep both addresses, `photos` and
+  `thumbnails`, in the same order: the Chats and Matches rows, Likes You tiles, the
+  Settings avatar, the Match Moment and everyone in a Duo (`DuoParticipant.photo` is
+  the thumbnail, as a Duo never draws a person larger) use `thumbnails`; a swipe
+  card, the gallery, the Profile hero and the "new match" card on Matches use
+  `photos`. The Match Moment and the Duo it opens into draw the same image, so the
+  photos that fly into the Duo's header are already there. Campus people and the
+  blocked list arrive from the server as thumbnails already.
 - Sheets use `BottomSheet` (backdrop, spring, Escape, focus handling, scroll lock).
 - **Contrast (WCAG AA).** Brand coral (`--primary`) reads 3.2:1 on cream: fine
   for fills, icons and large display type, not for small text. Small coral text

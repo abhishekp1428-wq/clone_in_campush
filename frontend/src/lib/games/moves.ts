@@ -5,6 +5,8 @@ export function partnerMoved(run: DuoActivityRun): boolean {
   switch (run.kind) {
     case "this_or_that":
     case "would_you_rather":
+      // A hand says only how many they've answered.
+      return run.hand ? run.partnerProgress > 0 : run.partnerAnswered.length > 0;
     case "guess_me":
     case "who_more_likely":
     case "never_have_i_ever":

@@ -87,7 +87,7 @@ class StreamPlayer {
         this.element();
         this.url = url;
         this.controller?.load(url, this.offsetMs);
-        if (this.wanted) void this.audio?.play().catch(() => undefined);
+        if (this.wanted) void this.controller?.play().catch(() => undefined);
       },
       () => undefined,
     );
@@ -105,8 +105,8 @@ class StreamPlayer {
   async play(): Promise<void> {
     if (!this.track) return;
     this.wanted = true;
-    const audio = this.element();
-    if (this.url) await audio.play();
+    this.element();
+    if (this.url) await this.controller?.play();
   }
 
   pause(): void {

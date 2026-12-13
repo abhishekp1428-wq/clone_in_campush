@@ -81,6 +81,13 @@ class Profile(Base):
     # When the campus heard someone new joined. The notice goes out from the
     # outbox, which may deliver an event twice; this is what makes it once.
     arrival_announced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # At least one profile photo, processed and shown (Discover's test, kept here so
+    # Discover needn't join every photo on campus). Written where the photos change,
+    # ``media.service.set_profile_photos`` (which attaches only processed ones), and
+    # when the profile is first written, after its photos (``profiles.service``).
+    has_ready_photo: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     created_at: Mapped[datetime] = created_at_column()
     updated_at: Mapped[datetime] = updated_at_column()

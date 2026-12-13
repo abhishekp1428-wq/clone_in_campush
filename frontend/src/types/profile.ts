@@ -48,6 +48,12 @@ export interface DiscoveryProfile {
   prompts: Prompt[];
   /** The first photo is the main photo. */
   photos: string[];
+  /**
+   * The same photos in the same order, as the small copy (320 px on the longest
+   * side). Where a photo is drawn under about 160 px, draw this one: it is a
+   * fraction of the bytes, which is most of what a list of people costs on mobile data.
+   */
+  thumbnails: string[];
   interests: string[];
   vibes: string[];
   campusRhythm: string[];

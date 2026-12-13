@@ -20,6 +20,7 @@ export type Participant = "me" | "them";
 export interface DuoParticipant {
   role: Participant;
   name: string;
+  /** Their main photo's small copy: a Duo draws a person at 100 px or less, never larger. */
   photo: string | undefined;
 }
 
@@ -160,21 +161,32 @@ export interface ChoiceRound {
   questionId: string;
   mine: Choice;
   theirs: Choice;
+  /** "I'll defend this" on your pick, and on theirs (This or That's hand only). */
+  mineFlag: boolean;
+  theirsFlag: boolean;
 }
 
-/** The viewer's pick on a question the other person hasn't answered yet. */
+/** The viewer's pick on a question not revealed yet. */
 export interface SealedChoice {
   questionId: string;
   mine: Choice;
+  flag: boolean;
 }
 
 interface ChoiceRunFields {
   questionIds: string[];
-  /** Revealed rounds: both picked. */
+  /**
+   * Played as one hand (This or That since its redesign): nothing is revealed until
+   * both have answered every card, and all of it is revealed then.
+   */
+  hand: boolean;
+  /** Revealed rounds: both picked (in a hand, all of them at once). */
   rounds: ChoiceRound[];
   sealed: SealedChoice[];
-  /** Questions the other person has picked on that the viewer hasn't (no pick shown). */
+  /** Questions the other person has picked on that the viewer hasn't (no pick shown). Empty in a hand. */
   partnerAnswered: string[];
+  /** How many questions the other person has answered: never which, never what. */
+  partnerProgress: number;
 }
 
 export interface ThisOrThatRun extends RunBase, ChoiceRunFields {
@@ -653,7 +665,7 @@ export type DuoActivityRun =
 
 /** An answer, as the app sends it: what it is depends on the activity. */
 export type ActivityAnswer =
-  | { type: "choice"; choice: Choice }
+  | { type: "choice"; choice: Choice; flag: boolean }
   | { type: "guess"; guess: number }
   | { type: "text"; text: string }
   | ({ type: "hangout" } & HangoutPicks)

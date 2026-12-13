@@ -21,7 +21,10 @@ const CAMPUS = "e2e-activities.ac.in";
 const ALICE_ANSWER = "The rooftop at sunset, every single time.";
 const BOB_ANSWER = "Chai from the gate stall after a long lab.";
 
-const choices = (page: Page) => page.getByRole("radiogroup");
+/** The card on top of This or That's pad (the one before may still be sliding off). */
+const card = (page: Page) => page.getByRole("group").last();
+const progress = (page: Page) => page.getByRole("progressbar", { name: "Your cards" });
+const strip = (page: Page) => page.getByRole("list", { name: "How each card went" });
 
 /**
  * A game opens on its cover, unless it's already under way (then straight back
@@ -30,15 +33,29 @@ const choices = (page: Page) => page.getByRole("radiogroup");
 async function openGame(page: Page, path: string) {
   await page.goto(path);
   const start = page.getByRole("button", { name: /^(Start|Play with .+)$/ });
-  await expect(start.or(choices(page))).toBeVisible();
+  await expect(start.or(card(page))).toBeVisible();
   if (await start.isVisible()) await start.click();
+  await expect(card(page)).toBeVisible();
+}
+
+/** Answers the whole hand, ten cards: `side` for each, the first flagged with "I'll defend this" if asked. */
+async function playHand(page: Page, side: (card: number) => "first" | "last", { flagFirst = false } = {}) {
+  for (let i = 0; i < 10; i += 1) {
+    await expect(progress(page)).toHaveAttribute("aria-valuenow", String(i));
+    const label = (await card(page).getAttribute("aria-label")) ?? "";
+    expect(label.endsWith("Last one.")).toBe(i === 9);
+    if (i === 0 && flagFirst) await page.getByRole("button", { name: "I'll defend this", exact: true }).click();
+    await card(page).getByRole("button")[side(i)]().click();
+    await expect(progress(page)).toHaveAttribute("aria-valuenow", String(i + 1));
+    if (i < 9) await expect(card(page)).not.toHaveAttribute("aria-label", label);
+  }
 }
 
 test("two students play This or That and Our Questions, sealed until both are in", async ({
   page,
   browser,
 }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
   const bob = await apiStudent(browser, CAMPUS, { name: "Bob Kapoor", identity: "man" });
   await signUpByApi(page, campusEmail(CAMPUS));
   await createProfile(page, uniqueHandle(), { name: "Alice Rao" });
@@ -52,23 +69,47 @@ test("two students play This or That and Our Questions, sealed until both are in
   await likeByApi(bob, aliceId);
   const duoId = (await likeByApi(page, bobId)).matchId ?? "";
 
-  // --- This or That: one question, both pick, both see both.
+  // --- This or That, live: the same ten cards for both, answered in one go each.
   // Alice starts it from its cover; Bob, opening it after, goes straight into her game.
-  await openGame(page, `/duo/${duoId}/play/this_or_that`);
-  await expect(choices(page)).toBeVisible();
-  await openGame(bob, `/duo/${duoId}/play/this_or_that`);
-  const question = await choices(page).getAttribute("aria-label");
-  await expect(choices(bob)).toHaveAttribute("aria-label", question ?? "");
+  const game = `/duo/${duoId}/play/this_or_that`;
+  await openGame(page, game);
+  await openGame(bob, game);
+  await expect(card(bob)).toHaveAttribute("aria-label", (await card(page).getAttribute("aria-label")) ?? "");
 
-  await choices(page).getByRole("radio").first().click();
-  await page.getByRole("button", { name: "Lock in", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Locked in", exact: true })).toBeVisible();
-  // Bob learns only that she picked.
-  await expect(bob.getByText("Alice Rao has picked", { exact: true })).toBeVisible();
-  await choices(bob).getByRole("radio").last().click();
-  await bob.getByRole("button", { name: "Lock in", exact: true }).click();
-  await expect(page.getByText("You went different ways.", { exact: true })).toBeVisible();
-  await expect(bob.getByText("You went different ways.", { exact: true })).toBeVisible();
+  await playHand(page, () => "first", { flagFirst: true });
+  await expect(page.getByText("Done. Waiting for Bob Kapoor", { exact: true })).toBeVisible();
+  // Bob learns how many she has answered, and nothing of her picks or her flag.
+  await expect(progress(bob)).toHaveAttribute("aria-valuetext", "0 of 10. Alice Rao has answered 10.");
+  await expect(strip(bob)).toHaveCount(0);
+  await expect(bob.getByText(/will die on the hill/)).toHaveCount(0);
+
+  // He disagrees with her on the first card only, so her stand is the headline.
+  await playHand(bob, (i) => (i === 0 ? "last" : "first"));
+  for (const [screen, line] of [
+    [page, /^You'll die on the hill of .+\.$/],
+    [bob, /^Alice Rao will die on the hill of .+\.$/],
+  ] as const) {
+    await expect(strip(screen).getByRole("listitem")).toHaveCount(10);
+    await expect(screen.getByRole("heading", { name: line })).toBeVisible();
+    await expect(screen.getByText("Kept in your Duo.", { exact: true })).toBeVisible();
+  }
+
+  // --- This or That, in turns: Alice plays a fresh hand while Bob is away.
+  await bob.goto(`/duo/${duoId}`);
+  await page.getByRole("button", { name: "Rematch", exact: true }).click();
+  await expect(progress(page)).toHaveAttribute("aria-valuenow", "0");
+  await playHand(page, () => "first");
+  await expect(page.getByText("Bob Kapoor plays theirs later", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Back to games", exact: true }).click();
+
+  // Bob plays his later, and gets the reveal at once; Alice, coming back, gets hers.
+  await openGame(bob, game);
+  await playHand(bob, () => "first");
+  for (const screen of [bob, page]) {
+    if (screen === page) await page.goto(game);
+    await expect(strip(screen).getByRole("listitem")).toHaveCount(10);
+    await expect(screen.getByRole("heading", { name: /^You both picked .+\.$/ })).toBeVisible();
+  }
 
   // --- Our Questions: the same question for both, answers sealed until the reveal.
   await page.goto(`/duo/${duoId}/play/our_questions`);

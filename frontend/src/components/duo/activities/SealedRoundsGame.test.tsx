@@ -130,7 +130,7 @@ describe("the sealed rounds loop", () => {
     render(<LikelyGame {...props()} />);
     const lock = screen.getByRole("button", { name: "Lock in" });
     expect(lock).toBeDisabled();
-    expect(screen.getByRole("heading", { name: "Who's more likely to mark a proxy for the other?" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Who's more likely to mark proxy for the whole bench?" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("radio", { name: /Kavya/ }));
     expect(lock).toBeEnabled();
@@ -241,7 +241,7 @@ describe("the sealed rounds loop", () => {
     });
     rerender(<LikelyGame {...props()} />);
     fireEvent.click(await screen.findByRole("button", { name: "See how it went" }));
-    expect(screen.getByText("Who's more likely to mark a proxy for the other?")).toBeInTheDocument();
+    expect(screen.getByText("Who's more likely to mark proxy for the whole bench?")).toBeInTheDocument();
     expect(screen.getByText("You both said you.")).toBeInTheDocument();
     expect(screen.getByText("Who's more likely to finish a whole Maggi at 2 AM?")).toBeInTheDocument();
     expect(screen.getByText("You each pointed at yourselves.")).toBeInTheDocument();

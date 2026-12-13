@@ -189,6 +189,21 @@ describe("the palette is calibrated to WCAG AA", () => {
     expect(contrast(paper.primary ?? "", paper.muted ?? "")).toBeLessThan(3);
   });
 
+  // A game's own paper: This or That's chart-paper stocks. Aubergine words sit on
+  // every stock, and rani is drawn on them over an aubergine edge (rani alone falls
+  // under 3:1 there), so the edge is what reads as the mark. Words at 4.5:1 means
+  // that edge clears the 3:1 a graphic needs as well.
+  const STOCKS = ["stock-parrot", "stock-lemon", "stock-sky", "stock-coral"] as const;
+
+  it.each(STOCKS)("aubergine words, and the edge under rani's ring, on %s", (stock) => {
+    expect(board[stock]).toBeDefined();
+    expect(contrast(board.ink ?? "", board[stock] ?? "")).toBeGreaterThanOrEqual(AA);
+  });
+
+  it("needs that edge: rani alone is under 3:1 on some stock", () => {
+    expect(Math.min(...STOCKS.map((stock) => contrast(board.primary ?? "", board[stock] ?? "")))).toBeLessThan(3);
+  });
+
   // The games' sheets are `bg-paper`, whose block in index.css re-scopes the words on
   // its own; every pair above reads `on-paper`. So each token `bg-paper` sets must
   // have `on-paper`'s value, or these checks measure a sheet nobody sees.

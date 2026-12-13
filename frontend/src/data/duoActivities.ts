@@ -1,7 +1,9 @@
-// Content for the Duo activities. The words live in duoActivities.json, the one
-// source both the app and the server read: the server picks questions and
-// checks answers against its copy (backend/app/modules/activities/content.json),
-// which a test keeps identical to this one. This module gives the JSON its types.
+// Content for the Duo activities that the whole app uses: sizes, limits, the
+// hangout steps and the small decks. The words live in duoActivities.json, and
+// the four big question decks in decks/ (see decks.ts); together they are the one
+// package the server reads too: the server picks questions and checks answers
+// against its copy (backend/app/modules/activities/content.json), which a test
+// keeps equal to these files joined. This module gives the JSON its types.
 import {
   CAMPUS_RHYTHMS,
   HANGOUTS,
@@ -11,36 +13,6 @@ import {
 } from "@/config/onboarding";
 import type { HangoutCategory } from "@/types";
 import content from "./duoActivities.json";
-
-export interface ThisOrThatOption {
-  label: string;
-  /** Mid-sentence form when lower-casing the label reads badly ("planning everything"). */
-  phrase?: string;
-  /** Opener suggested when both people pick this option. */
-  starter: string;
-}
-
-/** A two-option question: This or That and Would You Rather share the shape. */
-export interface ChoiceQuestion {
-  id: string;
-  prompt: string;
-  options: readonly [ThisOrThatOption, ThisOrThatOption];
-}
-
-export type ThisOrThatQuestion = ChoiceQuestion;
-
-function choiceQuestions(
-  questions: readonly { id: string; prompt: string; options: readonly ThisOrThatOption[] }[],
-): ChoiceQuestion[] {
-  return questions.map(({ id, prompt, options: [first, second, ...rest] }) => {
-    if (!first || !second || rest.length > 0) throw new Error(`${id} needs exactly two options`);
-    return { id, prompt, options: [first, second] };
-  });
-}
-
-export const THIS_OR_THAT_QUESTIONS: readonly ThisOrThatQuestion[] = choiceQuestions(
-  content.thisOrThat.questions,
-);
 
 export interface OurQuestion {
   id: string;
@@ -82,11 +54,6 @@ export const HANGOUT_STEPS: readonly HangoutStep[] = content.firstHangout.steps.
 
 // ------------------------------------------------------------- Games room
 
-/** Would You Rather: campus-sized dilemmas, both answered, revealed together. */
-export const WOULD_YOU_RATHER_QUESTIONS: readonly ChoiceQuestion[] = choiceQuestions(
-  content.wouldYouRather.questions,
-);
-
 /** The profile answers Guess Me asks about. */
 export type GuessMeField = "firstHangout" | "campusRhythm" | "vibes" | "interests" | "intention";
 
@@ -115,30 +82,6 @@ export const GUESS_ME_QUESTIONS: readonly GuessMeQuestion[] = content.guessMe.qu
     return { id, field, prompt, pool: GUESS_ME_POOLS[field] };
   },
 );
-
-/** Who's More Likely: each of you points at yourself or the other. */
-export interface LikelyQuestion {
-  id: string;
-  /** The rest of "Who's more likely to …": lower case, no full stop. */
-  prompt: string;
-  /** Opener suggested after the reveal. */
-  starter: string;
-}
-
-export const WHO_MORE_LIKELY_QUESTIONS: readonly LikelyQuestion[] =
-  content.whoMoreLikely.questions;
-
-/** Never Have I Ever: each of you says whether you have. */
-export interface NeverStatement {
-  id: string;
-  /** The rest of "Never have I ever …": lower case, no full stop. */
-  text: string;
-  /** Opener suggested after the reveal. */
-  starter: string;
-}
-
-export const NEVER_HAVE_I_EVER_STATEMENTS: readonly NeverStatement[] =
-  content.neverHaveIEver.statements;
 
 /**
  * Name Place Animal Thing: rounds, the longest answer per field (characters) and

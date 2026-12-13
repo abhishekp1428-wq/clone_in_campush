@@ -2,9 +2,16 @@
 
 from __future__ import annotations
 
-import pytest
-from httpx_ws import WebSocketDisconnect
+import asyncio
+from datetime import UTC, datetime, timedelta
 
+import pytest
+from fastapi import FastAPI
+from httpx_ws import WebSocketDisconnect
+from sqlalchemy import update
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from app.db.models import UserSession
 from app.modules.realtime import gateway
 from app.modules.realtime.hub import Connection
 from app.modules.realtime.protocol import (
@@ -19,8 +26,8 @@ from app.modules.realtime.protocol import (
     CLOSE_UNSUPPORTED,
     OUTBOUND_QUEUE,
 )
-from tests.auth.conftest import AuthHarness
-from tests.discovery.conftest import make_student
+from tests.auth.conftest import AuthHarness, open_harness
+from tests.discovery.conftest import Student, make_student
 from tests.profiles.conftest import new_email
 from tests.realtime.conftest import connect, ready
 
@@ -68,6 +75,29 @@ async def test_a_student_connects_and_is_answered(auth: AuthHarness) -> None:
         await socket.send(type="ping")
         pong = await socket.next("pong")
         assert set(pong) == {"type", "at"}
+
+
+async def _connect_once(app: FastAPI, student: Student) -> None:
+    async with ready(app, student.cookies):
+        pass
+
+
+async def test_a_burst_of_first_connections_of_the_day_does_not_lock_up_the_pool(
+    db_engine: AsyncEngine, media_bucket: str
+) -> None:
+    """The same as a burst of requests (tests/auth/test_sessions.py): no socket
+    holds one connection while it waits for another."""
+    async for auth in open_harness(
+        db_engine,
+        database_pool_size=2,
+        database_max_overflow=0,
+        database_pool_timeout_seconds=3,
+    ):
+        students = [await make_student(auth) for _ in range(4)]
+        two_days_ago = datetime.now(UTC) - timedelta(days=2)
+        await auth.db.execute(update(UserSession).values(last_seen_at=two_days_ago))
+        await auth.db.commit()
+        await asyncio.gather(*(_connect_once(auth.app, student) for student in students))
 
 
 @pytest.mark.parametrize(

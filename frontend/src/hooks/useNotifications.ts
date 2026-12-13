@@ -2,17 +2,34 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { describeError } from "@/services/api";
 import type { AppNotification } from "@/services/notifications/NotificationService";
 import { notificationService } from "@/services";
+import { useSignedInUser } from "@/state/useApp";
+
+/**
+ * The last list this student was shown, kept in memory while the screen is closed:
+ * the next visit starts from it and refreshes behind it, rather than flashing a
+ * loader at someone who looked a minute ago. Never stored on the device, and gone
+ * when the student signs out.
+ */
+let remembered: { owner: string; items: AppNotification[]; unread: number } | null = null;
+
+export function forgetNotifications(): void {
+  remembered = null;
+}
 
 /**
  * The student's notifications, and their unread count.
  *
  * The server generates them from what happened and keeps the read state, so
  * opening the screen on a second device shows the same thing. Marking read is
- * optimistic but puts the badge back if the server refuses.
+ * optimistic but puts the badge back if the server refuses. A visit after the
+ * first starts from the last list while a fresh one is read; only a first visit
+ * shows a loader, and a failed refresh leaves the list as it was.
  */
 export function useNotifications() {
-  const [items, setItems] = useState<AppNotification[] | null>(null);
-  const [unread, setUnread] = useState(0);
+  const owner = useSignedInUser().id;
+  const last = remembered?.owner === owner ? remembered : null;
+  const [items, setItems] = useState<AppNotification[] | null>(last?.items ?? null);
+  const [unread, setUnread] = useState(last?.unread ?? 0);
   const [problem, setProblem] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const latest = useRef<{ items: AppNotification[] | null; unread: number }>({
@@ -20,10 +37,12 @@ export function useNotifications() {
     unread: 0,
   });
   latest.current = { items, unread };
+  useEffect(() => {
+    if (items) remembered = { owner, items, unread };
+  }, [owner, items, unread]);
 
   useEffect(() => {
     const controller = new AbortController();
-    setItems(null);
     setProblem(null);
     notificationService
       .list(controller.signal)
@@ -66,7 +85,8 @@ export function useNotifications() {
     items,
     unread,
     loading: items === null && problem === null,
-    problem,
+    // A list on screen stays, however the refresh behind it went.
+    problem: items === null ? problem : null,
     retry,
     markRead,
     markAllRead,

@@ -1,0 +1,1195 @@
+[
+  {
+    "id": "nhie-bunked-lab-film",
+    "text": "bunked a lab to watch a film",
+    "act": 2,
+    "starter": "Which film is worth bunking a lab for?"
+  },
+  {
+    "id": "nhie-library-nap",
+    "text": "slept in the library",
+    "act": 1,
+    "starter": "Which library corner is the best for a nap?"
+  },
+  {
+    "id": "nhie-maggi-three-nights",
+    "text": "had Maggi for dinner three nights running",
+    "act": 1,
+    "starter": "Which mess dinner would you skip for a Maggi?"
+  },
+  {
+    "id": "nhie-wrong-classroom",
+    "text": "sat through a whole lecture in the wrong classroom",
+    "act": 1,
+    "starter": "How long before you'd notice you were in the wrong lecture?"
+  },
+  {
+    "id": "nhie-long-way-round",
+    "text": "taken the long way to class just to walk past someone",
+    "act": 2,
+    "starter": "Which bit of campus is worth taking the long way for?"
+  },
+  {
+    "id": "nhie-midnight-order",
+    "text": "ordered food to the hostel gate after midnight",
+    "act": 1,
+    "starter": "What's worth ordering after midnight around here?"
+  },
+  {
+    "id": "nhie-fest-stage",
+    "text": "gone up on stage at the fest",
+    "act": 1,
+    "plannable": true,
+    "starter": "Who's the best act you've seen on the fest stage?"
+  },
+  {
+    "id": "nhie-one-minute-to-spare",
+    "text": "submitted an assignment with one minute to spare",
+    "act": 1,
+    "starter": "Which deadline this semester is going to be a close one?"
+  },
+  {
+    "id": "nhie-unseen-slide",
+    "text": "presented a group-project slide without having seen it before",
+    "act": 2,
+    "starter": "Who in your project group actually makes the slides?"
+  },
+  {
+    "id": "nhie-five-chais",
+    "text": "had five cups of chai in one day",
+    "act": 1,
+    "plannable": true,
+    "starter": "How do you take your chai: adrak, elaichi or plain?"
+  },
+  {
+    "id": "nhie-saved-seat",
+    "text": "saved a seat for someone who never turned up",
+    "act": 2,
+    "starter": "Who would you save a seat for?"
+  },
+  {
+    "id": "nhie-mess-rating",
+    "text": "rated the mess food out of ten in the group chat",
+    "act": 1,
+    "starter": "What would you give today's mess food?"
+  },
+  {
+    "id": "nhie-library-book-on-time",
+    "text": "returned a library book on time",
+    "act": 1,
+    "starter": "What's the best book you've found in the college library?"
+  },
+  {
+    "id": "nhie-wrong-group-chat",
+    "text": "sent a message to the wrong group chat",
+    "act": 2,
+    "starter": "Which group chat would be the worst one to get wrong?"
+  },
+  {
+    "id": "nhie-fake-call",
+    "text": "pretended to be on a call to get out of small talk",
+    "act": 2,
+    "starter": "Which small talk would you do anything to skip?"
+  },
+  {
+    "id": "nhie-wrong-auto",
+    "text": "got into the wrong auto and ended up across town",
+    "act": 1,
+    "starter": "Which part of town do you still get lost in?"
+  },
+  {
+    "id": "nhie-professor-selfie",
+    "text": "taken a selfie with a professor",
+    "act": 1,
+    "starter": "Which professor would you want a selfie with?"
+  },
+  {
+    "id": "nhie-song-on-loop",
+    "text": "played one song on loop for a whole day",
+    "act": 2,
+    "starter": "What would you put on loop right now?"
+  },
+  {
+    "id": "nhie-one-club-meeting",
+    "text": "joined a club and gone to just one meeting",
+    "act": 2,
+    "starter": "Which club on campus would you actually stick with?"
+  },
+  {
+    "id": "nhie-kettle-chef",
+    "text": "made something other than tea in a hostel kettle",
+    "act": 1,
+    "starter": "If a kettle was all you had, what would you cook?"
+  },
+  {
+    "id": "nhie-lent-notes",
+    "text": "lent notes to someone and never seen them again",
+    "act": 1,
+    "starter": "Whose notes would you trust before an exam?"
+  },
+  {
+    "id": "nhie-waved-back",
+    "text": "waved back at someone who was waving at the person behind",
+    "act": 2,
+    "starter": "How would you style that one out?"
+  },
+  {
+    "id": "nhie-forgot-name",
+    "text": "forgotten someone's name seconds after hearing it",
+    "act": 2,
+    "starter": "How do you get a name back without asking again?"
+  },
+  {
+    "id": "nhie-dog-snack",
+    "text": "shared a canteen snack with a campus dog",
+    "act": 1,
+    "plannable": true,
+    "starter": "Which canteen snack is worth the queue?"
+  },
+  {
+    "id": "nhie-first-day-first-show",
+    "text": "watched a film first day, first show",
+    "act": 1,
+    "plannable": true,
+    "starter": "Single screen or multiplex for a big release?"
+  },
+  {
+    "id": "nhie-library-laugh",
+    "text": "been shushed for laughing too loud in the library",
+    "act": 1,
+    "starter": "Who can make you laugh when you're meant to be quiet?"
+  },
+  {
+    "id": "nhie-talked-till-sunrise",
+    "text": "stayed up talking till sunrise",
+    "act": 2,
+    "starter": "What's worth staying up till sunrise to talk about?"
+  },
+  {
+    "id": "nhie-corridor-cricket",
+    "text": "played cricket in the hostel corridor",
+    "act": 1,
+    "starter": "What should count as a six in a corridor?"
+  },
+  {
+    "id": "nhie-book-cricket-in-class",
+    "text": "played book cricket in the middle of a lecture",
+    "act": 1,
+    "plannable": true,
+    "starter": "Book Cricket next? I'll bat first."
+  },
+  {
+    "id": "nhie-stone-paper-scissors",
+    "text": "settled an argument with stone paper scissors",
+    "act": 1,
+    "starter": "Stone, paper or scissors: what do you open with?"
+  },
+  {
+    "id": "nhie-overnight-hackathon",
+    "text": "stayed up through a whole overnight hackathon",
+    "act": 1,
+    "plannable": true,
+    "starter": "Dream team of four for an all-nighter: who's in, and who's on snacks?"
+  },
+  {
+    "id": "nhie-fest-banners",
+    "text": "stayed up painting banners the night before a fest",
+    "act": 1,
+    "plannable": true,
+    "starter": "Someone always ends up wearing more paint than the banner. Who would it be here?"
+  },
+  {
+    "id": "nhie-college-quiz-team",
+    "text": "entered a college quiz as a team",
+    "act": 1,
+    "plannable": true,
+    "starter": "Our team name, if we entered one tomorrow. Suggestions?"
+  },
+  {
+    "id": "nhie-downpour-at-tapri",
+    "text": "waited out a whole downpour at the chai tapri",
+    "act": 1,
+    "plannable": true,
+    "starter": "One proper downpour equals roughly how many cups of chai?"
+  },
+  {
+    "id": "nhie-fort-on-foot",
+    "text": "climbed up to Gwalior Fort on foot",
+    "act": 1,
+    "plannable": true,
+    "starter": "Halfway up the fort road there's always a complaining stage. Who'd start first?"
+  },
+  {
+    "id": "nhie-fort-light-show",
+    "text": "watched the light and sound show at Gwalior Fort",
+    "act": 1,
+    "plannable": true,
+    "starter": "Fort by day or fort lit up at night? Pick a side."
+  },
+  {
+    "id": "nhie-trade-fair-ride",
+    "text": "been on a ride at the Gwalior trade fair",
+    "act": 1,
+    "plannable": true,
+    "starter": "Giant wheel: screaming the whole way or pretending to be calm?"
+  },
+  {
+    "id": "nhie-food-street-every-stall",
+    "text": "tried a dish from every stall on one food street",
+    "act": 1,
+    "plannable": true,
+    "starter": "Plan the route: which stall goes first, and which one gets saved for last?"
+  },
+  {
+    "id": "nhie-tighra-picnic",
+    "text": "had a picnic by the water at Tighra",
+    "act": 1,
+    "plannable": true,
+    "starter": "A picnic by the water needs three things. I say snacks, a speaker and..."
+  },
+  {
+    "id": "nhie-big-screen-match",
+    "text": "watched a match on a big screen with a crowd of strangers",
+    "act": 1,
+    "plannable": true,
+    "starter": "Strangers cheering like old friends after a last-ball six. Is anything better?"
+  },
+  {
+    "id": "nhie-hour-long-ludo",
+    "text": "played a single game of Ludo for over an hour",
+    "act": 1,
+    "plannable": true,
+    "starter": "Ludo shows everyone's real personality. Friendly player or ruthless one?"
+  },
+  {
+    "id": "nhie-surprise-birthday-room",
+    "text": "decorated a room for a friend's surprise birthday",
+    "act": 1,
+    "plannable": true,
+    "starter": "Out of ten, how hard is it to keep a surprise secret for a whole day?"
+  },
+  {
+    "id": "nhie-sunrise-on-purpose",
+    "text": "woken up early just to watch the sunrise",
+    "act": 1,
+    "plannable": true,
+    "starter": "Name the one thing that deserves a 5 AM alarm."
+  },
+  {
+    "id": "nhie-meteor-shower",
+    "text": "stayed up to watch a meteor shower",
+    "act": 1,
+    "plannable": true,
+    "starter": "Say a meteor turns up right on cue. What's the wish?"
+  },
+  {
+    "id": "nhie-kite-from-terrace",
+    "text": "flown a kite from a terrace",
+    "act": 1,
+    "plannable": true,
+    "starter": "Flying the kite or holding the charkhi: which is the real skill?"
+  },
+  {
+    "id": "nhie-other-branch-lecture",
+    "text": "sat in on another branch's lecture just for fun",
+    "act": 1,
+    "plannable": true,
+    "starter": "If branches swapped for a day, whose lectures would be the most fun?"
+  },
+  {
+    "id": "nhie-whole-canteen-menu",
+    "text": "tried every single item on the canteen menu",
+    "act": 1,
+    "plannable": true,
+    "starter": "Rank the canteen's top three. I'm ready to disagree."
+  },
+  {
+    "id": "nhie-pani-puri-lost-count",
+    "text": "eaten pani puri until the vendor lost count",
+    "act": 1,
+    "plannable": true,
+    "starter": "The free dry puri at the end: best bite of all, or just tradition?"
+  },
+  {
+    "id": "nhie-shared-auto-last-stop",
+    "text": "ridden a shared auto to the last stop just to see where it goes",
+    "act": 1,
+    "plannable": true,
+    "starter": "Guess where the autos outside the gate finally end up."
+  },
+  {
+    "id": "nhie-zoo-as-grown-up",
+    "text": "been to a zoo as a grown-up",
+    "act": 1,
+    "plannable": true,
+    "starter": "There's always one animal worth an hour of staring. Which one?"
+  },
+  {
+    "id": "nhie-museum-by-choice",
+    "text": "spent a whole afternoon in a museum by choice",
+    "act": 1,
+    "plannable": true,
+    "starter": "Museums are more fun with someone who invents the facts. Prove me wrong."
+  },
+  {
+    "id": "nhie-live-concert",
+    "text": "sung along at a live concert",
+    "act": 1,
+    "plannable": true,
+    "starter": "The one artist worth losing your voice for?"
+  },
+  {
+    "id": "nhie-karaoke-strangers",
+    "text": "sung karaoke in front of strangers",
+    "act": 1,
+    "plannable": true,
+    "starter": "Safe karaoke pick: an old hit everybody knows. Brave pick?"
+  },
+  {
+    "id": "nhie-phone-short-film",
+    "text": "shot a short film on a phone with friends",
+    "act": 1,
+    "plannable": true,
+    "starter": "Pitch it in one line: a short film shot entirely in the mess."
+  },
+  {
+    "id": "nhie-thousand-piece-jigsaw",
+    "text": "finished a thousand-piece jigsaw",
+    "act": 1,
+    "plannable": true,
+    "starter": "Edges first or total chaos? There's a right answer here."
+  },
+  {
+    "id": "nhie-hide-and-seek-college",
+    "text": "played a proper game of hide and seek at college",
+    "act": 1,
+    "plannable": true,
+    "starter": "Best hiding spot on campus? Careful, this will be used against you."
+  },
+  {
+    "id": "nhie-charades-past-midnight",
+    "text": "played dumb charades till well past midnight",
+    "act": 1,
+    "plannable": true,
+    "starter": "Hardest film to act out, no spelling allowed. I'll try to guess."
+  },
+  {
+    "id": "nhie-magic-trick",
+    "text": "learnt a magic trick to show off",
+    "act": 1,
+    "plannable": true,
+    "starter": "Fair trade: one chai for the secret behind one magic trick?"
+  },
+  {
+    "id": "nhie-secret-handshake",
+    "text": "made up a secret handshake with a friend",
+    "act": 1,
+    "plannable": true,
+    "starter": "Let's design one: five steps, at least one of them ridiculous."
+  },
+  {
+    "id": "nhie-grew-from-seed",
+    "text": "grown something from a seed",
+    "act": 1,
+    "plannable": true,
+    "starter": "Easiest thing to keep alive on a hostel windowsill?"
+  },
+  {
+    "id": "nhie-film-no-subtitles",
+    "text": "watched a film with no subtitles and no idea of the language",
+    "act": 1,
+    "plannable": true,
+    "starter": "No subtitles, just faces and guesswork. Which language would be hardest?"
+  },
+  {
+    "id": "nhie-won-fest-prize",
+    "text": "won a prize at a college fest",
+    "act": 1,
+    "plannable": true,
+    "starter": "Trophy, certificate or free T-shirt: which prize is actually worth having?"
+  },
+  {
+    "id": "nhie-flash-mob",
+    "text": "danced in a flash mob",
+    "act": 1,
+    "plannable": true,
+    "starter": "One song that could get the whole campus to join in. Which?"
+  },
+  {
+    "id": "nhie-paper-boat-race",
+    "text": "raced paper boats in monsoon puddles",
+    "act": 1,
+    "plannable": true,
+    "starter": "Notebook page or newspaper: which makes the faster boat?"
+  },
+  {
+    "id": "nhie-rubiks-cube",
+    "text": "solved a Rubik's cube without looking up the steps",
+    "act": 1,
+    "plannable": true,
+    "starter": "Solve it properly or peel the stickers off. Which camp?"
+  },
+  {
+    "id": "nhie-winter-ice-cream",
+    "text": "gone out for ice cream on a freezing December night",
+    "act": 1,
+    "plannable": true,
+    "starter": "Ice cream tastes better in December. I won't be taking questions."
+  },
+  {
+    "id": "nhie-knew-it-last-night",
+    "text": "told an examiner 'I knew this last night'",
+    "act": 1,
+    "starter": "Why do answers only come back once the viva room door closes?"
+  },
+  {
+    "id": "nhie-no-admit-card",
+    "text": "turned up to an exam without the admit card",
+    "act": 1,
+    "starter": "Twenty minutes to go and the admit card's back in the room. What's the plan?"
+  },
+  {
+    "id": "nhie-wrong-unit",
+    "text": "revised the wrong unit the night before an exam",
+    "act": 1,
+    "starter": "Wrong unit, two hours left: start over or trust your luck?"
+  },
+  {
+    "id": "nhie-blanket-to-exam",
+    "text": "taken a blanket to a morning exam in December",
+    "act": 1,
+    "starter": "Blanket in the exam hall: genius, or one step too far?"
+  },
+  {
+    "id": "nhie-geometry-box-drop",
+    "text": "dropped a geometry box in a silent exam hall",
+    "act": 1,
+    "starter": "A falling geometry box is the loudest sound on earth. Name a louder one."
+  },
+  {
+    "id": "nhie-day-early-exam",
+    "text": "turned up a day early for an exam",
+    "act": 1,
+    "starter": "A whole free day, already awake and already revised. Best use of it?"
+  },
+  {
+    "id": "nhie-extra-answer-sheet",
+    "text": "asked for an extra answer sheet just to look serious",
+    "act": 1,
+    "starter": "The first person to ask for an extra sheet scares the whole hall. True or not?"
+  },
+  {
+    "id": "nhie-wrote-friends-record",
+    "text": "written a whole lab record for a friend",
+    "act": 1,
+    "starter": "Fair payment for a whole lab record: samosas, or a favour for life?"
+  },
+  {
+    "id": "nhie-broke-test-tube",
+    "text": "broken a test tube in the chemistry lab",
+    "act": 1,
+    "starter": "Own up at once or sweep quietly? The chemistry lab wants to know."
+  },
+  {
+    "id": "nhie-semicolon-hunt",
+    "text": "spent an hour hunting a bug that was one missing semicolon",
+    "act": 1,
+    "starter": "Missing semicolon, missing bracket, wrong variable: rank the pain."
+  },
+  {
+    "id": "nhie-workshop-filing",
+    "text": "spent a whole workshop lab filing one block of metal",
+    "act": 1,
+    "starter": "Filing, welding, carpentry: which workshop job is secretly fun?"
+  },
+  {
+    "id": "nhie-drawing-sheet-wind",
+    "text": "chased a drawing sheet across campus in the wind",
+    "act": 1,
+    "starter": "Is there any safe way to carry a drawing sheet across this campus?"
+  },
+  {
+    "id": "nhie-demo-worked-a-minute-ago",
+    "text": "said 'it was working a minute ago' in a project demo",
+    "act": 1,
+    "starter": "Demos can smell fear. What else only breaks when someone's watching?"
+  },
+  {
+    "id": "nhie-fix-tv-engineer",
+    "text": "been asked to fix a TV because 'you're an engineer'",
+    "act": 1,
+    "starter": "Today the TV, tomorrow the fridge. What else are engineers meant to fix?"
+  },
+  {
+    "id": "nhie-caught-proxy",
+    "text": "been caught giving a proxy in roll call",
+    "act": 1,
+    "starter": "Whoever has: what came out when the professor looked up?"
+  },
+  {
+    "id": "nhie-woken-by-question",
+    "text": "been woken up in class by a professor's question",
+    "act": 1,
+    "starter": "Best all-purpose answer when the question went straight past you?"
+  },
+  {
+    "id": "nhie-chai-over-lecture",
+    "text": "walked all the way to a lecture, then turned back for chai",
+    "act": 1,
+    "starter": "How boring does a lecture have to get before chai wins?"
+  },
+  {
+    "id": "nhie-hand-up-forgot",
+    "text": "put a hand up in class and forgotten the question",
+    "act": 1,
+    "starter": "Hand's up, mind's blank, the whole class is looking. What do you say?"
+  },
+  {
+    "id": "nhie-only-one-in-class",
+    "text": "been the only student who turned up to a class",
+    "act": 1,
+    "starter": "One student, one professor, one hour. Dream class or nightmare?"
+  },
+  {
+    "id": "nhie-bunk-maths",
+    "text": "worked out exactly how many more lectures could be bunked",
+    "act": 1,
+    "starter": "Attendance maths is the only maths everyone gets right. Discuss."
+  },
+  {
+    "id": "nhie-phone-rang-in-lecture",
+    "text": "had a phone ring out loud in the middle of a lecture",
+    "act": 1,
+    "starter": "Most embarrassing ringtone to go off in a silent class?"
+  },
+  {
+    "id": "nhie-gesture-chat-in-lecture",
+    "text": "held a whole conversation in gestures across a lecture hall",
+    "act": 1,
+    "starter": "We need a hand signal for 'let's get out of here'. Ideas?"
+  },
+  {
+    "id": "nhie-professor-at-market",
+    "text": "run into a professor at the vegetable market",
+    "act": 1,
+    "starter": "Professor on one side, onions on the other. Say hello or hide?"
+  },
+  {
+    "id": "nhie-pocket-dialled-professor",
+    "text": "called a professor by accident while scrolling contacts",
+    "act": 1,
+    "starter": "It's ringing and it's the professor. Hang up, or commit to it?"
+  },
+  {
+    "id": "nhie-mess-special-ran-out",
+    "text": "reached the front of the mess queue just as the special ran out",
+    "act": 1,
+    "starter": "Special's over and the queue's gone quiet. What's the backup dinner?"
+  },
+  {
+    "id": "nhie-mess-rotis-midnight",
+    "text": "carried mess rotis back to the room for a midnight snack",
+    "act": 1,
+    "starter": "Cold roti at midnight needs a partner: pickle, jam or ketchup?"
+  },
+  {
+    "id": "nhie-maggi-whole-corridor",
+    "text": "made Maggi for the whole corridor in one go",
+    "act": 1,
+    "starter": "Twelve people, one pan. Who gets served first?"
+  },
+  {
+    "id": "nhie-off-menu-order",
+    "text": "talked the canteen into making something not on the menu",
+    "act": 1,
+    "starter": "If the canteen took one request a week, this week's should be..."
+  },
+  {
+    "id": "nhie-terrace-mattress",
+    "text": "dragged a mattress to the terrace on a hot summer night",
+    "act": 1,
+    "starter": "Stars above, mosquitoes everywhere. Is the terrace still worth it?"
+  },
+  {
+    "id": "nhie-clothes-under-fan",
+    "text": "dried clothes under the fan because the monsoon wouldn't stop",
+    "act": 1,
+    "starter": "Monsoon laundry has no winners. Wait for the fan, or wear it damp?"
+  },
+  {
+    "id": "nhie-ironed-front-only",
+    "text": "ironed only the front of a shirt",
+    "act": 1,
+    "starter": "Only the front shows, so only the front counts. Defend or attack."
+  },
+  {
+    "id": "nhie-bucket-vanished",
+    "text": "had a bucket vanish from the hostel bathroom",
+    "act": 1,
+    "starter": "Hostel buckets don't get lost, they get adopted. Any suspects?"
+  },
+  {
+    "id": "nhie-cake-with-id-card",
+    "text": "cut a birthday cake with an ID card",
+    "act": 1,
+    "starter": "Things that can cut a hostel cake: ID card, steel ruler... keep going."
+  },
+  {
+    "id": "nhie-fest-event-free-food",
+    "text": "entered a fest event just for the free food",
+    "act": 1,
+    "starter": "Free samosas or a certificate: what really fills the seats?"
+  },
+  {
+    "id": "nhie-seniors-old-notes",
+    "text": "learnt a whole subject from a senior's old notes",
+    "act": 1,
+    "starter": "Good notes get passed down for years. What would you scribble in the margin?"
+  },
+  {
+    "id": "nhie-mistaken-for-senior",
+    "text": "been mistaken for a senior by a group of first-years",
+    "act": 1,
+    "starter": "Lost first-years ask for directions. Help them, or invent a campus rule?"
+  },
+  {
+    "id": "nhie-formals-placement-talk",
+    "text": "worn formals to a placement talk and been the only one",
+    "act": 1,
+    "starter": "Everyone else came in slippers. Keep the tie on or quietly lose it?"
+  },
+  {
+    "id": "nhie-id-card-around-town",
+    "text": "worn the college ID card around town without noticing",
+    "act": 1,
+    "starter": "How far can an ID card travel before somebody says something?"
+  },
+  {
+    "id": "nhie-industrial-visit-bus",
+    "text": "been on an industrial visit and remembered only the bus ride",
+    "act": 1,
+    "starter": "An industrial visit is a bus trip with a factory in the middle. Disagree?"
+  },
+  {
+    "id": "nhie-monkey-snack",
+    "text": "lost a snack to a monkey",
+    "act": 1,
+    "starter": "Monkey versus packet of chips. Stand your ground or let it go?"
+  },
+  {
+    "id": "nhie-slept-past-station",
+    "text": "slept past the station on a train",
+    "act": 1,
+    "starter": "Wrong station, four percent battery, next train at dawn. First move?"
+  },
+  {
+    "id": "nhie-compartment-antakshari",
+    "text": "played antakshari until the whole train compartment joined in",
+    "act": 1,
+    "starter": "Every antakshari gets stuck on one letter. What's the song that saves it?"
+  },
+  {
+    "id": "nhie-fake-college-closed",
+    "text": "believed a fake 'college closed tomorrow' forward",
+    "act": 1,
+    "starter": "Whoever forwards these owes the whole batch breakfast. Agreed?"
+  },
+  {
+    "id": "nhie-step-dance-move",
+    "text": "missed a step and turned it into a dance move",
+    "act": 1,
+    "starter": "Stairs, corridor or stage: worst place to invent a new step?"
+  },
+  {
+    "id": "nhie-clapped-alone",
+    "text": "started clapping at a function when nobody else did",
+    "act": 1,
+    "starter": "Keep clapping, louder, or slowly turn it into a stretch?"
+  },
+  {
+    "id": "nhie-dream-team-project",
+    "text": "been in a group project where everyone did their bit on time",
+    "act": 1,
+    "starter": "The perfect project team has a planner, a coder, a slide-maker and..."
+  },
+  {
+    "id": "nhie-drawing-board-in-auto",
+    "text": "squeezed a drawing board into a shared auto",
+    "act": 1,
+    "starter": "Drawing boards should pay their own fare in an auto. Fair or not?"
+  },
+  {
+    "id": "nhie-tape-and-safety-pin",
+    "text": "fixed something with just tape and a safety pin",
+    "act": 1,
+    "starter": "Tape, a safety pin and some confidence. What's beyond repair?"
+  },
+  {
+    "id": "nhie-cricket-score-in-lecture",
+    "text": "followed a cricket score secretly in the middle of a lecture",
+    "act": 1,
+    "starter": "Last over, phone under the desk. Poker face or instant giveaway?"
+  },
+  {
+    "id": "nhie-new-language-for-fun",
+    "text": "started learning a new language just for fun",
+    "act": 2,
+    "plannable": true,
+    "starter": "First word to learn in any language: hello, sorry or food?"
+  },
+  {
+    "id": "nhie-stranger-recommended-dish",
+    "text": "ordered a dish just because a stranger recommended it",
+    "act": 2,
+    "plannable": true,
+    "starter": "Trust a stranger's order, or the photo on the menu?"
+  },
+  {
+    "id": "nhie-cartoon-from-episode-one",
+    "text": "rewatched a childhood cartoon from the very first episode",
+    "act": 2,
+    "plannable": true,
+    "starter": "Which old cartoon still holds up? I'll accept theme tunes as evidence."
+  },
+  {
+    "id": "nhie-home-dish-in-hostel",
+    "text": "tried to recreate a dish from home in the hostel",
+    "act": 2,
+    "plannable": true,
+    "starter": "One kettle, half a recipe, plenty of hope. What's cooking?"
+  },
+  {
+    "id": "nhie-strangers-life-stories",
+    "text": "made up life stories for strangers at a railway station",
+    "act": 2,
+    "plannable": true,
+    "starter": "Platform 2, a man with three suitcases and a cricket bat. What's his story?"
+  },
+  {
+    "id": "nhie-letter-to-future-self",
+    "text": "written a letter to a future self",
+    "act": 2,
+    "plannable": true,
+    "starter": "Finish the line: dear me in five years, I hope you finally..."
+  },
+  {
+    "id": "nhie-posted-handwritten-letter",
+    "text": "written a letter by hand and posted it",
+    "act": 2,
+    "plannable": true,
+    "starter": "Who deserves a real letter, stamp and all?"
+  },
+  {
+    "id": "nhie-year-scrapbook",
+    "text": "made a scrapbook of a whole year",
+    "act": 2,
+    "plannable": true,
+    "starter": "If this year got one scrapbook page, what goes in the middle?"
+  },
+  {
+    "id": "nhie-day-without-phone",
+    "text": "gone a whole day without touching a phone",
+    "act": 2,
+    "plannable": true,
+    "starter": "Hour one is easy. At which hour does it get hard?"
+  },
+  {
+    "id": "nhie-written-a-song",
+    "text": "written a song, even a bad one",
+    "act": 2,
+    "plannable": true,
+    "starter": "Bad songs are welcome here. Title first, chorus after."
+  },
+  {
+    "id": "nhie-dessert-for-dinner",
+    "text": "had dessert for dinner and nothing else",
+    "act": 2,
+    "plannable": true,
+    "starter": "Four gulab jamuns count as a full dinner. True or false?"
+  },
+  {
+    "id": "nhie-bucket-list",
+    "text": "made a bucket list",
+    "act": 2,
+    "plannable": true,
+    "starter": "Trade: one thing I'd put on the list for one you would."
+  },
+  {
+    "id": "nhie-caught-talking-alone",
+    "text": "been caught having a full conversation alone",
+    "act": 2,
+    "starter": "Talking to yourself is just thinking with the volume on. Agree?"
+  },
+  {
+    "id": "nhie-bathroom-concert",
+    "text": "sung in the bathroom loud enough for the whole floor",
+    "act": 2,
+    "starter": "Everyone sounds better in a bathroom. Which singer should record in one?"
+  },
+  {
+    "id": "nhie-shower-argument",
+    "text": "won an argument in the shower hours after it ended",
+    "act": 2,
+    "starter": "The perfect comeback always turns up three hours late. Example, please."
+  },
+  {
+    "id": "nhie-old-post-cringe",
+    "text": "scrolled through old posts and cringed at every caption",
+    "act": 2,
+    "starter": "Delete the old posts, or leave them up as history?"
+  },
+  {
+    "id": "nhie-old-email-id",
+    "text": "had an email ID too embarrassing to say out loud",
+    "act": 2,
+    "starter": "Cool, rockstar, 007: what else belongs in a truly terrible email ID?"
+  },
+  {
+    "id": "nhie-book-bluff",
+    "text": "pretended to have read a book that was never opened",
+    "act": 2,
+    "starter": "Back cover, three reviews, full confidence. Good enough for a book chat?"
+  },
+  {
+    "id": "nhie-pardon-then-laughed",
+    "text": "said 'pardon' three times and then just laughed along",
+    "act": 2,
+    "starter": "After the third 'pardon?', nodding is the only option. Or is there another?"
+  },
+  {
+    "id": "nhie-autograph-practice",
+    "text": "practised an autograph, just in case of fame",
+    "act": 2,
+    "starter": "Autograph's ready. Now, famous for what?"
+  },
+  {
+    "id": "nhie-film-alone-theatre",
+    "text": "watched a film alone in a theatre",
+    "act": 2,
+    "starter": "A full tub of popcorn and nobody to share it with: bliss or a bit much?"
+  },
+  {
+    "id": "nhie-playlist-name",
+    "text": "spent longer naming a playlist than filling it",
+    "act": 2,
+    "starter": "Best playlist name wins the next pick. Entries are open."
+  },
+  {
+    "id": "nhie-locked-door-dance",
+    "text": "danced alone in a room with the door locked",
+    "act": 2,
+    "starter": "What tune gets even the shyest person moving when nobody's looking?"
+  },
+  {
+    "id": "nhie-wrong-lyrics-years",
+    "text": "sung the wrong lyrics to a song for years",
+    "act": 2,
+    "starter": "Worst misheard lyric of all time? I only want the wrong version."
+  },
+  {
+    "id": "nhie-weird-food-combo",
+    "text": "eaten a food combo that made everyone else wince",
+    "act": 2,
+    "starter": "Defend one strange food combo like it's a court case."
+  },
+  {
+    "id": "nhie-relieved-plans-cancelled",
+    "text": "been secretly relieved when plans got cancelled",
+    "act": 2,
+    "starter": "'Sorry, can't make it tonight' can be the best text of the week. Thoughts?"
+  },
+  {
+    "id": "nhie-almost-done-not-started",
+    "text": "said 'almost done' about work not even started",
+    "act": 2,
+    "starter": "If 'almost done' means ten percent, what does 'just starting' mean?"
+  },
+  {
+    "id": "nhie-fake-asleep-light",
+    "text": "pretended to be asleep so someone else would switch off the light",
+    "act": 2,
+    "starter": "Light's on, everybody's 'asleep'. Who cracks first?"
+  },
+  {
+    "id": "nhie-regifted",
+    "text": "regifted a present",
+    "act": 2,
+    "starter": "Regifting is recycling with better wrapping paper. Change my mind."
+  },
+  {
+    "id": "nhie-birthday-at-1159",
+    "text": "remembered a friend's birthday at 11:59 PM",
+    "act": 2,
+    "starter": "11:59 PM still counts as the same day. Case closed?"
+  },
+  {
+    "id": "nhie-sorry-to-chair",
+    "text": "said sorry to a chair after bumping into it",
+    "act": 2,
+    "starter": "Chairs, doors, lamp posts: who's owed the most apologies?"
+  },
+  {
+    "id": "nhie-read-ending-first",
+    "text": "read the last page of a book first",
+    "act": 2,
+    "starter": "Last page first should be against the law. Speak for the defence."
+  },
+  {
+    "id": "nhie-childhood-toy-hostel",
+    "text": "brought a childhood toy to the hostel",
+    "act": 2,
+    "starter": "Every hostel shelf needs one soft toy. What should it be called?"
+  },
+  {
+    "id": "nhie-imaginary-friend",
+    "text": "had an imaginary friend",
+    "act": 2,
+    "starter": "Invent one right now: name, job and one very specific fear."
+  },
+  {
+    "id": "nhie-childhood-myth",
+    "text": "believed a childhood myth for embarrassingly long",
+    "act": 2,
+    "starter": "Swallowed seeds grow into trees, and other things we all believed. Add one."
+  },
+  {
+    "id": "nhie-light-on-after-horror",
+    "text": "slept with the light on after a horror film",
+    "act": 2,
+    "starter": "The scariest part of a horror film is the walk to the bathroom after. Or is it?"
+  },
+  {
+    "id": "nhie-fake-praise-cooking",
+    "text": "told someone their cooking was great when it really wasn't",
+    "act": 2,
+    "starter": "Kind lie or honest review: what does a bad cook really need?"
+  },
+  {
+    "id": "nhie-missed-stop-eavesdropping",
+    "text": "missed a stop because a stranger's conversation was too good",
+    "act": 2,
+    "starter": "Some conversations deserve an extra stop. What topic would keep you on the bus?"
+  },
+  {
+    "id": "nhie-defended-bad-film",
+    "text": "defended a terrible film as a masterpiece",
+    "act": 2,
+    "starter": "Name a terrible film and give me one good reason to watch it."
+  },
+  {
+    "id": "nhie-blog-or-channel",
+    "text": "started a blog or a YouTube channel",
+    "act": 2,
+    "starter": "Day one of a brand new channel. What's the first video about?"
+  },
+  {
+    "id": "nhie-made-up-word",
+    "text": "made up a word and got friends using it",
+    "act": 2,
+    "starter": "There's no word for chai that went cold while you talked. Let's fix that."
+  },
+  {
+    "id": "nhie-secret-nickname",
+    "text": "had a childhood nickname that nobody in college knows",
+    "act": 2,
+    "starter": "Childhood nicknames: sweet, embarrassing or both? Evidence welcome."
+  },
+  {
+    "id": "nhie-fake-name-coffee",
+    "text": "given a fake name for a coffee order",
+    "act": 2,
+    "starter": "'Order for Batman?' Which name would be the most fun to hear called out?"
+  },
+  {
+    "id": "nhie-career-dream-changes",
+    "text": "changed a dream career more than three times",
+    "act": 2,
+    "starter": "Astronaut, cricketer, chef... how does the list go from age six to now?"
+  },
+  {
+    "id": "nhie-branch-unknown",
+    "text": "chosen a branch without really knowing what it was",
+    "act": 2,
+    "starter": "Explain your branch to a total stranger. One line, no jargon."
+  },
+  {
+    "id": "nhie-sulked-seat-taken",
+    "text": "sulked when someone took the usual seat in class",
+    "act": 2,
+    "starter": "No seat has a name on it, yet everyone knows whose it is. True in your class?"
+  },
+  {
+    "id": "nhie-one-tournament-fan",
+    "text": "become a huge fan of a sport for just one tournament",
+    "act": 2,
+    "starter": "Four weeks as an expert, then silence. Which sport does that to people?"
+  },
+  {
+    "id": "nhie-call-ring-out",
+    "text": "let a call ring out and then texted 'what's up?'",
+    "act": 2,
+    "starter": "Calling without a warning text: charming or alarming?"
+  },
+  {
+    "id": "nhie-app-delete-reinstall",
+    "text": "deleted an app for good and reinstalled it the same day",
+    "act": 2,
+    "starter": "Realistically, how many hours does a deleted app stay deleted?"
+  },
+  {
+    "id": "nhie-lost-to-ten-year-old",
+    "text": "lost a game to a ten-year-old and taken it personally",
+    "act": 2,
+    "starter": "Ten-year-olds make up the rules and win anyway. Any known strategy?"
+  },
+  {
+    "id": "nhie-let-someone-win",
+    "text": "let someone win at a game on purpose",
+    "act": 2,
+    "starter": "Letting someone win is kind, right up until they boast. Then what?"
+  },
+  {
+    "id": "nhie-coin-toss-ignored",
+    "text": "tossed a coin for a decision and then ignored it",
+    "act": 2,
+    "starter": "A coin toss just shows which side you're hoping for. Agree?"
+  },
+  {
+    "id": "nhie-lucky-pen",
+    "text": "had a lucky pen for exams",
+    "act": 2,
+    "starter": "Where does the luck live: the pen, the seat or the shirt?"
+  },
+  {
+    "id": "nhie-slept-on-textbook",
+    "text": "slept with a textbook under the pillow hoping it would sink in",
+    "act": 2,
+    "starter": "If knowledge did travel through pillows, which book goes under first?"
+  },
+  {
+    "id": "nhie-resolution-past-january",
+    "text": "kept a New Year resolution past January",
+    "act": 2,
+    "starter": "Wake early, read more, spend less time scrolling. Which one dies first?"
+  },
+  {
+    "id": "nhie-wish-at-1111",
+    "text": "made a wish at 11:11",
+    "act": 2,
+    "starter": "Does telling someone cancel an 11:11 wish? Asking for a reason."
+  },
+  {
+    "id": "nhie-main-character-walk",
+    "text": "felt like the lead in a film while walking with earphones in",
+    "act": 2,
+    "starter": "Set the scene: empty campus road, earphones in, evening light. What's playing?"
+  },
+  {
+    "id": "nhie-celebrity-tongue-tied",
+    "text": "met someone famous and forgotten how to talk",
+    "act": 2,
+    "starter": "Ten seconds with a favourite star. What's the first sentence?"
+  },
+  {
+    "id": "nhie-wild-excuse-worked",
+    "text": "given a teacher an excuse so wild it worked",
+    "act": 2,
+    "starter": "A great excuse has one detail too strange to be fake. Give me one."
+  },
+  {
+    "id": "nhie-took-credit-for-joke",
+    "text": "taken credit for someone else's joke",
+    "act": 2,
+    "starter": "Jokes belong to whoever tells them best. Fair, or theft?"
+  },
+  {
+    "id": "nhie-sleep-talk-recorded",
+    "text": "been recorded talking in sleep",
+    "act": 2,
+    "starter": "Funniest thing a sleeping roommate could possibly say?"
+  },
+  {
+    "id": "nhie-snack-swapped-back",
+    "text": "eaten a roommate's snack and replaced it before they noticed",
+    "act": 2,
+    "starter": "Replace the snack before they notice, or confess and share?"
+  },
+  {
+    "id": "nhie-asleep-9pm-saturday",
+    "text": "gone to sleep at 9 PM on a Saturday by choice",
+    "act": 2,
+    "starter": "Nine PM, lights off, no regrets. Best Saturday or a wasted one?"
+  },
+  {
+    "id": "nhie-secret-campus-spot",
+    "text": "found a secret spot on campus that nobody else knows about",
+    "act": 2,
+    "starter": "No names, just a clue: where does campus go quiet?"
+  },
+  {
+    "id": "nhie-big-word-misused",
+    "text": "used a big word without knowing what it meant",
+    "act": 2,
+    "starter": "Use 'plethora' in a sentence without looking it up. I'll be the judge."
+  },
+  {
+    "id": "nhie-diary-for-a-year",
+    "text": "kept a diary going for a whole year",
+    "act": 2,
+    "starter": "Today's diary entry, in one line, would say..."
+  },
+  {
+    "id": "nhie-skipped-song-in-a-hurry",
+    "text": "skipped a song in a hurry because someone could see the screen",
+    "act": 2,
+    "starter": "Guilty-pleasure songs, no judgement. You name one, then I will."
+  },
+  {
+    "id": "nhie-named-a-phone",
+    "text": "given a name to a phone, a laptop or a cycle",
+    "act": 2,
+    "starter": "Any phone that's survived this many falls deserves a name. Ideas?"
+  },
+  {
+    "id": "nhie-said-no-to-food",
+    "text": "said no to food to be polite and regretted it all evening",
+    "act": 2,
+    "starter": "By the third offer, saying yes is only polite. Is that a rule?"
+  },
+  {
+    "id": "nhie-cooked-beyond-saving",
+    "text": "cooked something so badly it couldn't be saved",
+    "act": 2,
+    "starter": "Burnt, raw or somehow both: which kitchen disaster is worst?"
+  },
+  {
+    "id": "nhie-messaged-a-celebrity",
+    "text": "sent a celebrity a message and waited for a reply",
+    "act": 2,
+    "starter": "One message, guaranteed reply. Who gets it?"
+  },
+  {
+    "id": "nhie-dream-felt-real",
+    "text": "woken up sure a dream had really happened",
+    "act": 2,
+    "starter": "Strangest dream you can still remember, in five words?"
+  },
+  {
+    "id": "nhie-acted-surprised-anyway",
+    "text": "known about a surprise party and acted surprised anyway",
+    "act": 2,
+    "starter": "Describe the perfect fake-surprised face, in words."
+  },
+  {
+    "id": "nhie-nobody-uses-the-mug",
+    "text": "had a mug that nobody else is allowed to use",
+    "act": 2,
+    "starter": "Every room has one thing nobody else may touch. What is it in yours?"
+  },
+  {
+    "id": "nhie-loved-a-mess-dish",
+    "text": "secretly loved a mess dish everyone else complains about",
+    "act": 2,
+    "starter": "Someone has to speak up for the mess. Which dish deserves a defender?"
+  }
+]

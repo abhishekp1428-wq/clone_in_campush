@@ -37,8 +37,10 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import time
 import uuid
 from collections.abc import Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
@@ -81,7 +83,6 @@ from app.db.enums import (
     GenderPreference,
     MatchEndReason,
     MatchStatus,
-    MediaStatus,
     SelectionCategory,
 )
 from app.db.models import (
@@ -91,10 +92,8 @@ from app.db.models import (
     DiscoveryPreference,
     Like,
     Match,
-    MediaAsset,
     Pass,
     Profile,
-    ProfilePhoto,
     ProfileSelection,
     Report,
     User,
@@ -141,6 +140,10 @@ ASKED_FOR_BOOST = 100
 # enough to survive a few days of not looking, short enough that a deck is not
 # still honouring a tap from last month.
 ASKED_FOR_SECONDS = 7 * 86_400
+# The filter sheet asks for a count on every change. Each set of filters is
+# counted at most this often per student; whatever the student does that changes
+# who they'd see (``forget_counts``) has it counted afresh.
+COUNT_SECONDS = 60
 
 log = get_logger(__name__)
 
@@ -235,11 +238,7 @@ def _reachable(viewer_id: uuid.UUID, college_id: uuid.UUID) -> list[ColumnElemen
         User.human_verified_at.is_not(None),
         User.id_verified_at.is_not(None),
         CollegeMembership.college_id == college_id,
-        exists().where(
-            ProfilePhoto.user_id == Profile.user_id,
-            ProfilePhoto.media_asset_id == MediaAsset.id,
-            MediaAsset.status == MediaStatus.READY,
-        ),
+        Profile.has_ready_photo.is_(True),
         ~exists().where(Block.blocker_id == Profile.user_id, Block.blocked_id == viewer_id),
         # Incognito (decision D3): candidate is hidden unless they already liked the viewer
         ~exists().where(
@@ -263,25 +262,29 @@ def _visible(viewer_id: uuid.UUID, college_id: uuid.UUID) -> list[ColumnElement[
     ]
 
 
-def _matched(viewer_id: uuid.UUID) -> ColumnElement[bool]:
-    """A match that keeps the pair out of the deck: one that is open, or one that
+def _unmatched(viewer_id: uuid.UUID) -> list[ColumnElement[bool]]:
+    """No match that keeps the pair out of the deck: one that is open, or one that
     ended by unmatching or a ban. One a block ended doesn't: unblocking brings
     someone back as someone new (BR-31), and while the block stands
-    ``not_blocked_between`` keeps them apart anyway."""
-    return exists().where(
-        or_(
-            and_(Match.user_low_id == viewer_id, Match.user_high_id == Profile.user_id),
-            and_(Match.user_low_id == Profile.user_id, Match.user_high_id == viewer_id),
+    ``not_blocked_between`` keeps them apart anyway. One test per side of the
+    pair, so each walks its own index rather than every match against every
+    candidate."""
+    keeps_apart = or_(Match.end_reason.is_(None), Match.end_reason != MatchEndReason.BLOCKED)
+    return [
+        ~exists().where(
+            Match.user_low_id == viewer_id, Match.user_high_id == Profile.user_id, keeps_apart
         ),
-        or_(Match.end_reason.is_(None), Match.end_reason != MatchEndReason.BLOCKED),
-    )
+        ~exists().where(
+            Match.user_low_id == Profile.user_id, Match.user_high_id == viewer_id, keeps_apart
+        ),
+    ]
 
 
 def _undecided(viewer_id: uuid.UUID) -> list[ColumnElement[bool]]:
     return [
         ~exists().where(Pass.from_user_id == viewer_id, Pass.to_user_id == Profile.user_id),
         ~exists().where(Like.from_user_id == viewer_id, Like.to_user_id == Profile.user_id),
-        ~_matched(viewer_id),
+        *_unmatched(viewer_id),
     ]
 
 
@@ -708,16 +711,49 @@ async def _why_empty(
     return "exhausted"
 
 
-async def count(db: AsyncSession, viewer: Viewer, preferences: DiscoveryPreferences) -> int:
+def _counts_key(viewer_id: uuid.UUID) -> str:
+    return f"discovery:counts:{viewer_id}"
+
+
+async def count(
+    db: AsyncSession, redis: Redis, viewer: Viewer, preferences: DiscoveryPreferences
+) -> int:
     """How many people a set of preferences would show right now (the filter sheet)."""
     filters = check_filters(preferences.filters)
+    asked = _fingerprint(DiscoveryPreferences(gender_pref=preferences.gender_pref, filters=filters))
+    key = _counts_key(viewer.user_id)
+    try:
+        held = await redis.hget(key, asked)
+    except RedisError:
+        held = None
+    if held is not None:
+        counted, _, at = _text(held).partition(":")
+        with suppress(ValueError):
+            if time.time() - float(at) < COUNT_SECONDS:
+                return int(counted)
     conditions = (
         _visible(viewer.user_id, viewer.college.id)
         + _undecided(viewer.user_id)
         + _show_me(preferences.gender_pref)
         + _filters(filters)
     )
-    return await _count(db, conditions)
+    found = await _count(db, conditions)
+    try:
+        async with redis.pipeline(transaction=True) as pipe:
+            pipe.hset(key, asked, f"{found}:{time.time():.0f}")
+            pipe.expire(key, COUNT_SECONDS)
+            await pipe.execute()
+    except RedisError:
+        log.warning("discovery_count_cache_write_failed")
+    return found
+
+
+async def forget_counts(redis: Redis, viewer_id: uuid.UUID) -> None:
+    """The student changed who they'd see (a pass, a like, a block, their filters)."""
+    try:
+        await redis.delete(_counts_key(viewer_id))
+    except RedisError:
+        log.warning("discovery_count_cache_forget_failed")
 
 
 # --- one profile -------------------------------------------------------------------------------
@@ -869,6 +905,7 @@ async def pass_profile(
     # Passing again answers the question the student asked by bringing them
     # back, so the deck stops holding a place for them.
     await forget_asked_for(redis, viewer.user_id, other_id)
+    await forget_counts(redis, viewer.user_id)
 
 
 async def forget_asked_for_profile(
@@ -938,6 +975,7 @@ async def ask_to_see_again(
         # The pass is already gone, which is the half that matters: they are
         # back in the deck, just not at the front of it.
         log.warning("discovery_asked_for_unavailable")
+    await forget_counts(redis, viewer.user_id)
 
 
 async def undo_last_pass(
@@ -973,6 +1011,7 @@ async def undo_last_pass(
     if removed is None:
         raise nothing
     await db.commit()
+    await forget_counts(redis, viewer.user_id)
     card, _actionable = await profile_view(db, urls, viewer, public_id)
     return card
 

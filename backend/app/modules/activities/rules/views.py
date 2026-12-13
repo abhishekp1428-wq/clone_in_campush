@@ -18,6 +18,7 @@ from app.modules.activities.rules import (
     quiz,
     sketch,
     swim,
+    this_or_that,
     truth,
     ttt,
     word,
@@ -35,7 +36,7 @@ from app.modules.activities.rules.common import (
     round_revealed,
     side_of,
 )
-from app.modules.activities.rules.sealed import status_of
+from app.modules.activities.rules.sealed import complete, status_of
 from app.modules.activities.schemas import (
     BallOut,
     ChoiceRoundOut,
@@ -102,23 +103,39 @@ def view(
 
     if run.kind in CHOICE_KINDS:
         keys = round_keys(run, viewer)
+        hand = this_or_that.is_hand(run)
+        if hand:
+            # A hand reveals whole, once both have answered every card (a run ended
+            # before that never does); until then their count is all of theirs shown.
+            shown = keys if complete(run, members, answers) else []
+        else:
+            shown = [key for key in keys if round_revealed(answers, members, key)]
         return ChoiceRunOut(
             **base,
             kind=CHOICE_KIND[run.kind],
             question_ids=keys,
+            hand=hand,
             rounds=[
                 ChoiceRoundOut(
-                    question_id=key, mine=mine[key]["choice"], theirs=theirs[key]["choice"]
+                    question_id=key,
+                    mine=mine[key]["choice"],
+                    theirs=theirs[key]["choice"],
+                    mine_flag=bool(mine[key].get("flag")),
+                    theirs_flag=bool(theirs[key].get("flag")),
                 )
-                for key in keys
-                if round_revealed(answers, members, key)
+                for key in shown
             ],
             sealed=[
-                SealedChoiceOut(question_id=key, mine=mine[key]["choice"])
+                SealedChoiceOut(
+                    question_id=key, mine=mine[key]["choice"], flag=bool(mine[key].get("flag"))
+                )
                 for key in keys
-                if key in mine and key not in theirs
+                if key in mine and key not in shown
             ],
-            partner_answered=[key for key in keys if key in theirs and key not in mine],
+            partner_answered=(
+                [] if hand else [key for key in keys if key in theirs and key not in mine]
+            ),
+            partner_progress=sum(1 for key in keys if key in theirs),
         )
 
     if run.kind in (ActivityKind.WHO_MORE_LIKELY, ActivityKind.WHO_MORE_LIKELY_AFTER_DARK):

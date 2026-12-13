@@ -49,6 +49,7 @@ class Pass(Base):
     __table_args__ = (
         CheckConstraint("from_user_id <> to_user_id", name="not_self"),
         Index("ix_passes_from_user_id_created_at", "from_user_id", "created_at"),
+        Index("ix_passes_to_user_id", "to_user_id"),
     )
 
     from_user_id: Mapped[uuid.UUID] = mapped_column(

@@ -19,6 +19,18 @@ export const STORAGE_KEYS = {
    * per run, `<this>:<run id>`, holding when it was shown.
    */
   finishSeen: "campus_crush_finish_seen_v1",
+  /**
+   * When this phone last reloaded itself because a deploy had removed a file its
+   * old build asked for (lib/reloadForNewBuild.ts): a second failure soon after
+   * is not a stale build, so it doesn't reload again.
+   */
+  reloadedForNewBuildAt: "campus_crush_reloaded_for_new_build_at_v1",
+  /**
+   * Whether the last session this phone held was a student with a finished profile:
+   * set when one is let in, removed when the session ends. Only a hint, for asking
+   * for that profile together with the session; nothing is decided by it.
+   */
+  finishedStudentHere: "campus_crush_finished_student_here_v1",
 } as const;
 
 /**
@@ -112,6 +124,17 @@ export function finishSeenKey(runId: string): FinishSeenKey {
   return `${STORAGE_KEYS.finishSeen}:${runId}`;
 }
 
+/** Whether the last session here was a student with a finished profile (a hint, see `STORAGE_KEYS`). */
+export function finishedStudentHere(): boolean {
+  return readStoredJson(STORAGE_KEYS.finishedStudentHere) === true;
+}
+
+/** Notes whether the session just begun (or ended) is a student with a finished profile. */
+export function rememberFinishedStudent(finished: boolean): void {
+  if (finished) writeStoredJson(STORAGE_KEYS.finishedStudentHere, true);
+  else removeStored(STORAGE_KEYS.finishedStudentHere);
+}
+
 /** Every run whose finish this device has recorded as shown. */
 export function finishSeenKeys(): FinishSeenKey[] {
   return keysUnder<FinishSeenKey>(STORAGE_KEYS.finishSeen);
@@ -137,4 +160,5 @@ export function removeAllStudentData(): void {
     for (const key of userScopedKeys(base)) removeStored(key);
   }
   for (const key of finishSeenKeys()) removeStored(key);
+  removeStored(STORAGE_KEYS.finishedStudentHere);
 }

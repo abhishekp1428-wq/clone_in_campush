@@ -245,7 +245,7 @@ export default function Settings() {
       <div className="mx-auto max-w-md px-4 py-4">
         <div className="flex items-center gap-3 rounded-2xl bg-card p-4 ring-1 ring-border">
           <SafeImage
-            src={currentUser?.photos[0]}
+            src={currentUser?.thumbnails[0]}
             alt=""
             className="h-12 w-12 rounded-full bg-muted object-cover"
           />

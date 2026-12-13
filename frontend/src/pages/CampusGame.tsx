@@ -6,6 +6,7 @@ import { ROUTES } from "@/app/routes";
 import { Avatar } from "@/components/campus/Avatar";
 import { ActivityShell } from "@/components/duo/activities/ActivityShell";
 import { BottomSheet } from "@/components/ui/BottomSheet";
+import { useDeck } from "@/hooks/useDeck";
 import { thisOrThatQuestion } from "@/lib/activities";
 import { agreements, firstName, verdict } from "@/lib/campus";
 import { SPRING } from "@/lib/motion";
@@ -42,6 +43,7 @@ export default function CampusGamePage() {
   const navigate = useNavigate();
   const reduce = useReducedMotion();
   const [loaded, setLoaded] = useState<Loaded>({ state: "loading" });
+  const deck = useDeck("this_or_that");
   const [revealing, setRevealing] = useState<GameRound | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const seen = useRef<number | null>(null);
@@ -162,18 +164,29 @@ export default function CampusGamePage() {
     }
   };
 
-  if (loaded.state !== "ready") {
+  if (loaded.state !== "ready" || !deck.ready) {
     return (
       <ActivityShell title="This or That" room="games" onClose={exit} exitLabel="Back to Campus">
         <div className="m-auto text-center" role="status">
-          {loaded.state === "loading" ? (
-            <p className="text-sm text-white/70">Setting up the game…</p>
-          ) : (
+          {loaded.state === "gone" ? (
             <>
               <p className="font-display text-2xl">{loaded.message}</p>
               <p className="mt-2 text-sm text-white/65">Games aren't saved, so there's nothing to go back to.</p>
               <BackButton onClick={exit} />
             </>
+          ) : deck.failed ? (
+            <>
+              <p className="text-sm text-white/70">Couldn't load the questions.</p>
+              <button
+                type="button"
+                onClick={deck.retry}
+                className="mt-6 min-h-12 rounded-full bg-paper px-6 text-sm font-semibold text-ink tap"
+              >
+                Try again
+              </button>
+            </>
+          ) : (
+            <p className="text-sm text-white/70">Setting up the game…</p>
           )}
         </div>
       </ActivityShell>

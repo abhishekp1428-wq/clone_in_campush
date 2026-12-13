@@ -59,6 +59,34 @@ export const UNFOLD_MS = 420;
  */
 export const LIFT = { type: "spring", stiffness: 350, damping: 37 } as const satisfies Transition;
 
+/**
+ * Deal: This or That's answered card slides off up and to the left as the next
+ * rises from the pad, after the ring's Ink. In CSS's terms, in ms: transitions
+ * run it, so a quick tap turns it from wherever it is, and it keeps time while
+ * the phone is busy with the answer's reply. The old question's words go at
+ * once; the new card's ink in when the sheet sliding off is clear of them.
+ */
+export const DEAL = {
+  ms: 240,
+  /** INK_EASE, as CSS. */
+  ease: "cubic-bezier(0.3, 0.7, 0.2, 1)",
+  wordsOutMs: 80,
+  wordsDelayMs: 120,
+  wordsInMs: 120,
+} as const;
+
+/** Reduced motion's stand-in for Deal: the answered card fades where it is, gone before the next one's words come. */
+export const CROSSFADE_MS = DEAL.wordsDelayMs;
+
+/** Punch: the marigold hole through a match on This or That's strip, scaling in (a CSS transition). */
+export const PUNCH = { ms: 90, from: 0.6, ease: "cubic-bezier(0.22, 1, 0.36, 1)" } as const;
+
+/** This or That's strip prints a row this often, at an even pace. */
+export const PRINT_ROW_MS = 40;
+
+/** A Stamp has landed and settled this long after it starts. */
+export const STAMP_SETTLE_MS = 320;
+
 /*
  * The games' other timings, named so every screen plays to the same clock.
  */

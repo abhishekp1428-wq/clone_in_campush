@@ -57,7 +57,7 @@ check (`CurrentStudentDep`).
 | Method | Path | Notes |
 |---|---|---|
 | `GET` | `/v1/campus/feed` | `cursor`, `limit` (1–50). Newest first |
-| `POST` | `/v1/campus/posts` | `mediaAssetId`, `caption` (≤220). 6 a day |
+| `POST` | `/v1/campus/posts` | `mediaAssetId`, `caption` (≤220; no phone number, username, link or other app on any plan: 422 `contact_details_refused`, since the whole campus reads it). 6 a day |
 | `DELETE` | `/v1/campus/posts/{id}` | The author's own; deletes the photo too |
 | `PUT`/`DELETE` | `/v1/campus/posts/{id}/like` | Idempotent either way |
 | `POST` | `/v1/campus/games/invites` | `postId`. 20 an hour |
@@ -93,8 +93,9 @@ media worker after 24 hours; the sweep excludes assets attached to a live post
 
 ## The game (This or That)
 
-Five questions drawn at random from the Duo activity content, so the app
-already has the words for them (`lib/activities.ts`).
+Five questions (`thisOrThat.campusRounds`) drawn at random from the Duo activity
+content, so the app already has the words for them (`lib/activities.ts`). The
+`tiebreak` cards, which close a Duo's hand, are left out.
 
 Redis keys, all self-expiring:
 

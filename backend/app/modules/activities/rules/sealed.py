@@ -18,6 +18,7 @@ from app.modules.activities.rules import (
     quiz,
     sketch,
     swim,
+    this_or_that,
     truth,
     ttt,
     word,
@@ -120,8 +121,9 @@ def status_of(
     if run.kind is ActivityKind.ROUGH_SKETCH:
         return "inProgress" if sketch.mover(run, answers) == viewer else "waitingForPartner"
 
-    if run.kind in SEALED_ROUND_KINDS:
-        # Rounds go one at a time: a pick the other hasn't matched yet is a wait.
+    if run.kind in SEALED_ROUND_KINDS and not this_or_that.is_hand(run):
+        # Rounds go one at a time: a pick the other hasn't matched yet is a wait. (A hand
+        # waits only once all of it is answered, below.)
         sealed = any(
             answered(answers, viewer, key) and not answered(answers, partner, key)
             for key in round_keys(run, viewer)

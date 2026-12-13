@@ -37,7 +37,12 @@ async def get_optional_user(
         return None
     if resolved.due_refresh:
         # In a transaction of its own: a dependency committing the request's
-        # session would commit whatever else had been written to it.
+        # session would commit whatever else had been written to it. The
+        # request's connection goes back to the pool first: requests that each
+        # hold one while they wait for another lock the pool up when as many
+        # arrive at once as it has connections. ``db`` takes one again at its
+        # next query.
+        await db.close()
         await refresh_session(request.app.state.db, resolved, settings)
         set_session_cookie(response, token, settings)
     return CurrentUser(

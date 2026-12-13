@@ -26,7 +26,7 @@ import { Photo } from "@/components/ui/Photo";
 import { CAN_GO_BACK, useBackNavigation } from "@/hooks/useBackNavigation";
 import { useMusicPlayer } from "@/hooks/useMediaPlayers";
 import { formatMessageTime } from "@/lib/date";
-import { seenLabel, ticksFor } from "@/lib/messageReceipt";
+import { editOpen, seenLabel, ticksFor } from "@/lib/messageReceipt";
 import { presenceLine } from "@/lib/duo";
 import { SPRING } from "@/lib/motion";
 import type { SharedSignal } from "@/lib/sharedContext";
@@ -96,6 +96,8 @@ export default function DuoChat() {
   const [picker, setPicker] = useState<string | null>(null);
   const [acting, setActing] = useState<Message | null>(null);
   const [editing, setEditing] = useState<Message | null>(null);
+  // An edit on its way: nothing more is sent until the server has answered.
+  const [saving, setSaving] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -172,17 +174,25 @@ export default function DuoChat() {
 
   const send = () => {
     const text = draft.trim();
-    if (!text) return;
+    if (!text || saving) return;
     window.clearTimeout(typingIdle.current);
     stopTyping(duo.id);
-    if (editing) {
-      attempt(editMessage(duo.id, editing.id, text), "Couldn't change it");
-      setEditing(null);
-    } else {
-      sendMessage(duo.id, text);
-    }
-    setDraft("");
     setShowEmoji(false);
+    if (editing) {
+      // The edit stays open with its words until the server takes them: a refusal
+      // (on Free, a phone number, or a message already read) mustn't cost the words.
+      setSaving(true);
+      editMessage(duo.id, editing.id, text).then(
+        () => {
+          setEditing(null);
+          setDraft("");
+        },
+        (error: unknown) => toast({ title: "Couldn't change it", description: describeError(error) }),
+      ).finally(() => setSaving(false));
+      return;
+    }
+    sendMessage(duo.id, text);
+    setDraft("");
   };
 
   const cancelEdit = () => {
@@ -458,7 +468,7 @@ export default function DuoChat() {
         <button
           type="button"
           onClick={send}
-          disabled={!draft.trim()}
+          disabled={!draft.trim() || saving}
           aria-label="Send message"
           className={cn(
             "flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition tap",
@@ -473,6 +483,9 @@ export default function DuoChat() {
 
       <MessageActionsSheet
         message={acting}
+        editable={
+          acting === null || editOpen(acting, duo.conversation, likeQuota?.messageCharLimit != null)
+        }
         onClose={() => setActing(null)}
         onEdit={(message) => {
           setEditing(message);

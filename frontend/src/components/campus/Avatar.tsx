@@ -12,7 +12,7 @@ export function Avatar({ person, className }: { person: CampusPerson; className?
       )}
     >
       {person.photoUrl ? (
-        <SafeImage src={person.photoUrl} alt="" className="h-full w-full object-cover" />
+        <SafeImage src={person.photoUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
       ) : (
         <span aria-hidden>{person.name.slice(0, 1).toUpperCase()}</span>
       )}

@@ -170,10 +170,14 @@ async def put_board(
     body: DuoBoardIn,
     student: CurrentStudentDep,
     db: SessionDep,
+    redis: RedisDep,
     limiter: RateLimiterDep,
 ) -> DuoNameOut:
     await limiter.hit(names.BOARD_LIMIT, str(student.user.id))
-    return await names.set_board(db, student.user.id, duo_id, body)
+    switches = await names.set_board(db, student.user.id, duo_id, body)
+    if body.hidden is not None:
+        await board.forget(redis, student.college_id)
+    return switches
 
 
 @router.get(

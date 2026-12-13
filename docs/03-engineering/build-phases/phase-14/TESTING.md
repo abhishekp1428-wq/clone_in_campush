@@ -54,8 +54,11 @@ The migration test counts three more tables.
 `e2e/activities.spec.ts` (Phase 14 milestone, campus `e2e-activities.ac.in`).
 Two browsers, Alice and Bob:
 
-1. **This or That.** Both see the same question. Alice locks in; Bob is told
-   only that she picked. Bob picks, and both see the reveal.
+1. **This or That.** Both get the same cards. Live: Alice answers all ten and
+   flags one; Bob is told only how many she has answered. He answers his, and
+   both see the reveal, her stand as the headline. In turns: Alice plays while
+   Bob is away, Bob plays later and gets the reveal, and Alice gets hers when
+   she comes back.
 2. **Our Questions.** Both see the same question. Alice locks in and waits.
    - Bob is told she answered, and her words are nowhere in his page.
    - Alice reloads: her run resumes, still waiting.

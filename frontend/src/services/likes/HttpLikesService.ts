@@ -46,15 +46,16 @@ export class HttpLikesService implements LikesService {
     return toQuota(await api.get<QuotaDto>("/v1/me/like-quota"));
   }
 
-  async matches(): Promise<ServerMatch[]> {
-    // Every page: a match missing from the list would end its Duo on this device.
-    const all: ServerMatch[] = [];
+  async matches(onPage: (page: ServerMatch[]) => void): Promise<void> {
+    // Every page, each handed over as it arrives: the first one can be on screen
+    // while the rest are read. It's the caller's to know when the last has come
+    // (this resolves then): a match missing from the list would end its Duo.
     let cursor: string | null = null;
     do {
       const query: string = cursor ? `?${new URLSearchParams({ cursor }).toString()}` : "";
       const page: Schemas["MatchesOut"] = await api.get<Schemas["MatchesOut"]>(`/v1/matches${query}`);
-      for (const item of page.items) {
-        all.push({
+      onPage(
+        page.items.map((item) => ({
           matchId: item.matchId,
           createdAt: Date.parse(item.createdAt),
           version: item.version,
@@ -64,12 +65,11 @@ export class HttpLikesService implements LikesService {
           card: item.card ? toCard(item.card) : null,
           partnerDeleted: item.partnerDeleted ?? false,
           partnerProfileId: item.card ? item.card.profile.id : (item.partnerProfileId ?? ""),
-        });
-      }
+        })),
+      );
       cursor = page.nextCursor;
     }
     while (cursor !== null);
-    return all;
   }
 
   async unmatch(matchId: string): Promise<void> {

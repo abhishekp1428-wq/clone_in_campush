@@ -8,7 +8,9 @@ and it adds the other member's answer only where the run says so.
 Kinds and their rounds (``round_key``):
 
 - ``this_or_that``, ``would_you_rather``: a round per question id; a round
-  reveals as soon as both have picked; the run completes after the last.
+  reveals as soon as both have picked; the run completes after the last. A This
+  or That run made since Wave 1 is one hand (``this_or_that``): nothing reveals
+  until both have answered every card.
 - ``guess_me``: a round per question id; each member guesses the other's real
   profile answer and sees it right after guessing; completes when both finish.
 - ``our_questions``, ``campus_memory`` (``answer``), ``first_hangout``
@@ -24,7 +26,8 @@ shared board-game move bookkeeping.
 
 The package: ``common`` (shared names), ``classic`` (content and answer checks),
 ``sealed`` (ready/done/status), ``views`` (the DTO), ``outcome`` (what a run settled on),
-``turns`` (shared board-game move bookkeeping).
+``turns`` (shared board-game move bookkeeping), ``this_or_that`` (the hand: its deal
+and its flag).
 """
 
 from app.modules.activities.rules.classic import (
@@ -33,6 +36,7 @@ from app.modules.activities.rules.classic import (
     guess_me_content,
     movie_options,
     picked_movies,
+    words_in,
 )
 from app.modules.activities.rules.common import (
     CHOICE_KINDS,
@@ -44,13 +48,12 @@ from app.modules.activities.rules.common import (
     Rand,
     answer_invalid,
     clean_text,
+    fresh_order,
     movie_rounds,
     not_ready,
     not_your_part,
-    rotation,
     round_keys,
     round_revealed,
-    unplayed_first,
 )
 from app.modules.activities.rules.outcome import outcome_of
 from app.modules.activities.rules.sealed import all_in, complete, keeps_moment
@@ -70,6 +73,7 @@ __all__ = [
     "clean_answer",
     "clean_text",
     "complete",
+    "fresh_order",
     "guess_me_content",
     "keeps_moment",
     "movie_options",
@@ -78,9 +82,8 @@ __all__ = [
     "not_your_part",
     "outcome_of",
     "picked_movies",
-    "rotation",
     "round_keys",
     "round_revealed",
-    "unplayed_first",
     "view",
+    "words_in",
 ]

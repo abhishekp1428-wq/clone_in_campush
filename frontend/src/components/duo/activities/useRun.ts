@@ -21,6 +21,8 @@ export interface RunHandle<K extends ActivityKind> {
   run: RunOf<K> | undefined;
   /** What went wrong with the last call, in plain words. */
   error: string | null;
+  /** The last call failed for the words in it (contact details, on Free): changed, they can go in. */
+  refused: boolean;
   /** The plan's allowance ran out: not an error to retry, but an offer to upgrade. */
   limit: PlanLimit | null;
   /** A call is on its way. */
@@ -70,6 +72,7 @@ export function useRun<K extends ActivityKind>(
   const onAgain = unseen?.onAgain;
   const [runId, setRunId] = useState<string | null>(showing);
   const [error, setError] = useState<string | null>(null);
+  const [refused, setRefused] = useState(false);
   const [limit, setLimit] = useState<PlanLimit | null>(null);
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -126,6 +129,7 @@ export function useRun<K extends ActivityKind>(
     refreshFailure.current = null;
     setBusy(true);
     setError(null);
+    setRefused(false);
     setLost(null);
     try {
       const next = await call();
@@ -134,6 +138,7 @@ export function useRun<K extends ActivityKind>(
     } catch (failure) {
       offNow(failure);
       setError(describeError(failure));
+      setRefused(isApiError(failure) && failure.code === "contact_details_refused");
       setLimit(planLimitOf(failure));
       return null;
     } finally {
@@ -231,5 +236,5 @@ export function useRun<K extends ActivityKind>(
     setAttempt((count) => count + 1);
   }, [onAgain]);
 
-  return { run, error, limit, busy, answer, act, end, refresh, restart, begin };
+  return { run, error, refused, limit, busy, answer, act, end, refresh, restart, begin };
 }

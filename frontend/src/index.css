@@ -84,6 +84,10 @@
   --color-paper: hsl(var(--paper));
   --color-marigold: hsl(var(--gold));
   --color-success: hsl(var(--success));
+  --color-stock-parrot: hsl(var(--stock-parrot));
+  --color-stock-lemon: hsl(var(--stock-lemon));
+  --color-stock-sky: hsl(var(--stock-sky));
+  --color-stock-coral: hsl(var(--stock-coral));
 
   --text-xs: 0.8125rem;
   --text-xs--line-height: 1.15rem;
@@ -637,6 +641,15 @@
        anything gets read or written on. */
     --ink: 311 63% 8%;
     --paper: 13 100% 96%;
+    /* A game's own paper: This or That's chart paper, a card cut in two halves
+       of two stocks (parrot and lemon, then sky and coral). Only ever that
+       paper, never a button, a word or a state; aubergine words on it, and
+       rani drawn on it over an aubergine edge (rani alone is under 3:1 here).
+       Never redefined on paper surfaces. */
+    --stock-parrot: 92 69% 62%;
+    --stock-lemon: 50 100% 68%;
+    --stock-sky: 206 100% 81%;
+    --stock-coral: 17 100% 74%;
     --radius: 0.9rem;
     --font-heading: 'Anek Latin', ui-sans-serif, system-ui, sans-serif;
     --font-body: 'Anek Latin', ui-sans-serif, system-ui, sans-serif;

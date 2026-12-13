@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import uuid
+from datetime import UTC, datetime
+from typing import Any
 
-from sqlalchemy import select
+import httpx
+from sqlalchemy import select, update
 
 from app.db.enums import ModerationActionKind, ReportSubject
 from app.db.models import DuoMessage, ModerationCase, OutboxEvent
@@ -13,7 +16,7 @@ from app.infra.storage import ObjectStorage
 from app.modules.moderation.actions import Operator, act_on_case
 from tests.auth.conftest import AuthHarness
 from tests.chat.conftest import client_of, page, send, sent, texts
-from tests.duos.conftest import matched_pair, new_member
+from tests.duos.conftest import as_member, like, matched_pair, new_member
 
 OPERATOR = Operator(label="test operator")
 
@@ -209,6 +212,55 @@ async def test_a_moderator_can_remove_a_message_for_both(auth: AuthHarness) -> N
         select(OutboxEvent.payload).where(OutboxEvent.topic == "message.removed")
     )
     assert removed == {"duoId": pair.duo_id, "messageId": rude["id"]}
+
+
+async def test_the_matches_list_shows_each_duos_last_message_that_person_can_see(
+    auth: AuthHarness,
+) -> None:
+    pair, quiet = await matched_pair(auth), await new_member(auth)
+    as_member(auth, quiet)
+    await like(auth, pair.b.student)
+    as_member(auth, pair.b)
+    assert (await like(auth, quiet.student))["outcome"] == "matched"
+
+    async with client_of(auth, pair.a) as alice, client_of(auth, pair.b) as bob:
+        url = f"/v1/duos/{pair.duo_id}/messages"
+        first = await sent(alice, pair.duo_id, "first")
+        second = await sent(bob, pair.duo_id, "second")
+        third = await sent(alice, pair.duo_id, "third")
+
+        async def last(client: httpx.AsyncClient) -> dict[str, Any]:
+            items = (await client.get("/v1/matches")).json()["items"]
+            return {item["matchId"]: item["conversation"]["last"] for item in items}
+
+        seen = await last(bob)
+        assert len(seen) == 2
+        assert {duo_id: said and said["text"] for duo_id, said in seen.items()} == {
+            pair.duo_id: "third",
+            next(duo_id for duo_id in seen if duo_id != pair.duo_id): None,
+        }
+
+        # Reported by Bob: gone for him only.
+        body = {"subjectType": "message", "subjectId": third["id"], "reason": "harassment"}
+        assert (await bob.post("/v1/reports", json=body)).status_code == 204
+        assert (await last(bob))[pair.duo_id]["text"] == "second"
+        assert (await last(alice))[pair.duo_id]["text"] == "third"
+
+        # Deleted for Bob: gone for him only.
+        assert (await bob.delete(f"{url}/{second['id']}/for-me")).status_code == 204
+        assert (await last(bob))[pair.duo_id]["text"] == "first"
+        assert (await last(alice))[pair.duo_id]["text"] == "third"
+
+        # Removed by a moderator: gone for both.
+        taken_down = [uuid.UUID(first["id"]), uuid.UUID(third["id"])]
+        await auth.db.execute(
+            update(DuoMessage)
+            .where(DuoMessage.id.in_(taken_down))
+            .values(removed_at=datetime.now(UTC))
+        )
+        await auth.db.commit()
+        assert (await last(bob))[pair.duo_id] is None
+        assert (await last(alice))[pair.duo_id]["text"] == "second"
 
 
 async def test_nothing_about_messages_goes_into_the_outbox(auth: AuthHarness) -> None:

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { publicProfile } from "@/test/fixtures";
 import { jsonResponse, problemResponse, sentBody, stubApi } from "@/test/http";
 import { HttpLikesService } from "./HttpLikesService";
+import type { ServerMatch } from "./LikesService";
 
 const ID = "5f0d6f5e-4c3a-4b8e-9a1d-2e3f4a5b6c7d";
 const MATCH = "0b7c2d1e-9f8a-4c6b-8d5e-3a2b1c0d9e8f";
@@ -100,7 +101,7 @@ describe("HttpLikesService", () => {
     await expect(new HttpLikesService().like(ID)).rejects.toMatchObject({ code: "already_passed" });
   });
 
-  it("reads the quota, and every page of matches", async () => {
+  it("reads the quota, and every page of matches, each as it arrives", async () => {
     const OLDER = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
     let served = 0;
     const fetchMock = stubApi({
@@ -134,8 +135,10 @@ describe("HttpLikesService", () => {
     });
     const service = new HttpLikesService();
     expect(await service.quota()).toMatchObject({ planId: "crush_plus_monthly", remaining: 3 });
-    const matches = await service.matches();
-    expect(matches.map((match) => match.matchId)).toEqual([MATCH, OLDER]);
+    const pages: ServerMatch[][] = [];
+    await service.matches((page) => pages.push(page));
+    expect(pages.map((page) => page.map((match) => match.matchId))).toEqual([[MATCH], [OLDER]]);
+    const matches = pages.flat();
     const second = new URL(String(fetchMock.mock.calls[2]?.[0]), "http://localhost");
     expect(second.searchParams.get("cursor")).toBe("page-2");
     expect(matches[0]?.createdAt).toBe(Date.parse("2026-09-24T08:30:00Z"));
@@ -172,7 +175,7 @@ describe("HttpLikesService", () => {
     });
     const service = new HttpLikesService();
     await expect(service.quota()).rejects.toMatchObject({ code: "service_unavailable" });
-    await expect(service.matches()).rejects.toMatchObject({ code: "service_unavailable" });
+    await expect(service.matches(() => undefined)).rejects.toMatchObject({ code: "service_unavailable" });
   });
 
   it("unmatches by match id", async () => {

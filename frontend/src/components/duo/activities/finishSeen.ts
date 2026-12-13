@@ -26,6 +26,7 @@ const shownHere = new Set<string>();
 
 /** The games whose screens finish on a finished run: the final board or sheet, and the way on. */
 const FINISHING: ReadonlySet<ActivityKind> = new Set<ActivityKind>([
+  "this_or_that",
   "who_more_likely",
   "never_have_i_ever",
   "name_place_animal_thing",
@@ -44,8 +45,13 @@ const FINISHING: ReadonlySet<ActivityKind> = new Set<ActivityKind>([
   "swim_team",
 ]);
 
-/** The run finished with a finish to show: played to its end, not ended early. */
+/**
+ * The run finished with a finish to show: played to its end, not ended early. (A
+ * This or That from before it was one hand was revealed as it went: there's
+ * nothing left to show.)
+ */
 export function hasFinish(run: DuoActivityRun): boolean {
+  if (run.kind === "this_or_that" && !run.hand) return false;
   return run.status === "completed" && FINISHING.has(run.kind) && !isEndedRun(run);
 }
 

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { finishSeenKey, finishSeenKeys, removeAllStudentData } from "@/services/storage";
 import { newDuo } from "@/state/duo/model";
-import type { Duo, ProfileId, ThisOrThatRun, TicTacToeRun, WhoMoreLikelyRun } from "@/types";
+import type { Duo, ProfileId, ThisOrThatRun, TicTacToeRun, WhoMoreLikelyRun, WouldYouRatherRun } from "@/types";
 import { FINISHES_KEPT, finishSeen, hasFinish, markFinishSeen, unseenFinish } from "./finishSeen";
 
 // What this device has shown is remembered for the session too, so every test
@@ -75,9 +75,9 @@ describe("hasFinish", () => {
   });
 
   it("is never a game whose screen has no finish to show", () => {
-    const tot: ThisOrThatRun = {
-      id: fresh("tot"),
-      kind: "this_or_that",
+    const wyr: WouldYouRatherRun = {
+      id: fresh("wyr"),
+      kind: "would_you_rather",
       status: "completed",
       startedBy: "me",
       startedAt: 1,
@@ -87,11 +87,17 @@ describe("hasFinish", () => {
       moment: null,
       ended: false,
       questionIds: [],
+      hand: false,
       rounds: [],
       sealed: [],
       partnerAnswered: [],
+      partnerProgress: 0,
     };
+    expect(hasFinish(wyr)).toBe(false);
+    // This or That has one as a hand; an older run was revealed as it went.
+    const tot: ThisOrThatRun = { ...wyr, kind: "this_or_that" };
     expect(hasFinish(tot)).toBe(false);
+    expect(hasFinish({ ...tot, hand: true })).toBe(true);
   });
 });
 

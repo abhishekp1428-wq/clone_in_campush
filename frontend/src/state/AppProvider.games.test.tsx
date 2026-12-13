@@ -15,6 +15,8 @@ const live = vi.hoisted(() => {
   const listeners = new Set<(event: unknown) => void>();
   return {
     listeners,
+    /** The Duos this phone has open (it joins a Duo's live room while it's on screen). */
+    joined: new Set<string>(),
     send(event: unknown) {
       for (const listener of [...listeners]) listener(event);
     },
@@ -34,6 +36,7 @@ vi.mock("@/services", async (importOriginal) => {
     wake: () => undefined,
     setVisible: () => undefined,
     joinDuo: () => undefined,
+    isJoined: (duoId: string) => live.joined.has(duoId),
     leaveDuo: () => undefined,
     enterRoom: () => undefined,
     leaveRoom: () => undefined,
@@ -206,6 +209,7 @@ beforeEach(() => {
   window.localStorage.clear();
   played = 0;
   answered = won();
+  live.joined.clear();
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -326,6 +330,7 @@ describe("After dark across a reconnect", () => {
       </AppProvider>,
     );
     fireEvent.click(await screen.findByRole("button", { name: "Open the Duo" }));
+    live.joined.add(DUO); // on screen, as DuoLayout has it
     expect(await screen.findByText("After dark is on")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Load the games" }));
     await act(async () => {

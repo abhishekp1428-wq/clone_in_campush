@@ -154,7 +154,7 @@ function Moment({
 
       <div className="relative flex h-full flex-col items-center justify-center px-7 text-center text-ink">
         <div className="relative flex items-center gap-11">
-          {photo(0, profile.photos[0], profile.name)}
+          {photo(0, profile.thumbnails[0], profile.name)}
           {photo(1, viewerPhoto, viewerName || "You")}
 
           {/* The connection between them. */}

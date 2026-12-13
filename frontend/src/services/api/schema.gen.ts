@@ -2907,11 +2907,17 @@ export interface components {
         };
         /**
          * ChoiceAnswer
-         * @description This or That, Would You Rather: the option picked (0 or 1).
+         * @description This or That, Would You Rather: the option picked (0 or 1). ``flag``: "I'll
+         *     defend this", once per This or That hand (refused anywhere else).
          */
         ChoiceAnswer: {
             /** Choice */
             choice: number;
+            /**
+             * Flag
+             * @default false
+             */
+            flag: boolean;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -2922,20 +2928,27 @@ export interface components {
         ChoiceRoundOut: {
             /** Mine */
             mine: number;
+            /** Mineflag */
+            mineFlag: boolean;
             /** Questionid */
             questionId: string;
             /** Theirs */
             theirs: number;
+            /** Theirsflag */
+            theirsFlag: boolean;
         };
         /**
          * ChoiceRunOut
-         * @description Rounds reveal one at a time, as soon as both have picked.
+         * @description Rounds reveal one at a time, as soon as both have picked; a ``hand`` (This or
+         *     That since Wave 1) reveals every round at once, when both have answered all.
          */
         ChoiceRunOut: {
             /** Completedat */
             completedAt: string | null;
             /** Ended */
             ended: boolean;
+            /** Hand */
+            hand: boolean;
             /**
              * Id
              * Format: uuid
@@ -2949,6 +2962,8 @@ export interface components {
             moment: components["schemas"]["MomentOut"] | null;
             /** Partneranswered */
             partnerAnswered: string[];
+            /** Partnerprogress */
+            partnerProgress: number;
             /** Questionids */
             questionIds: string[];
             /** Rounds */
@@ -5930,6 +5945,8 @@ export interface components {
         };
         /** SealedChoiceOut */
         SealedChoiceOut: {
+            /** Flag */
+            flag: boolean;
             /** Mine */
             mine: number;
             /** Questionid */

@@ -4,6 +4,7 @@ batches."""
 
 from __future__ import annotations
 
+import random
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -193,11 +194,16 @@ async def test_a_run_says_whether_it_was_ended(auth: AuthHarness) -> None:
 # --- M1: an ended run wasn't played ----------------------------------------------------------
 
 
-async def test_an_ended_game_leaves_its_questions_unplayed(auth: AuthHarness) -> None:
+async def test_an_ended_game_leaves_its_questions_unplayed(
+    auth: AuthHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The same draw deals the same questions again: the ended run's are still unplayed."""
     pair = await matched_pair(auth)
     async with client_of(auth, pair.a) as alice:
+        monkeypatch.setattr(service, "_RNG", random.Random(7))
         first = await start(alice, pair.duo_id, "this_or_that")
         await alice.post(runs_url(pair.duo_id, first["id"], "end"))
+        monkeypatch.setattr(service, "_RNG", random.Random(7))
         again = await start(alice, pair.duo_id, "this_or_that")
     assert again["id"] != first["id"]
     assert again["questionIds"] == first["questionIds"]

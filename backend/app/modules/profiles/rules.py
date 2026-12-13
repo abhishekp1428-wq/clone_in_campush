@@ -3,19 +3,30 @@
 Every value is cleaned the way the app cleans it (control characters dropped,
 spaces collapsed) and then checked. Problems are collected per field and
 reported together as one 422 ``profile_invalid`` with ``fields``.
+
+Whatever another student can read (name, username, city, campus location, the
+intention in their own words, the four lists, prompts and bio) also carries no
+contact details, on every plan: the whole campus reads a profile. ``saved`` is
+what's on the profile already (``service``): those words stay as they are, so only
+new ones are checked. Each field is read on its own, and then the whole profile as one
+text (``check_read_together``), so half a number in the bio and half in a prompt is
+still a number.
 """
 
 from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta, timezone
 
 from app.core.errors import AppError, unprocessable
 from app.core.text import mixes_lookalike_scripts, strip_invisible
 from app.db.enums import Identity, SelectionCategory
+from app.modules.chat.contact import contact_kinds_in, contact_refusal
 from app.modules.profiles.catalog import (
+    CAMPUS_LOCATION_OPTIONS,
     INTENT_IDS,
     PROMPT_BANK,
     RED_FLAG_IDS,
@@ -68,10 +79,30 @@ def invalid(fields: dict[str, str]) -> AppError:
     return unprocessable("profile_invalid", "Some answers need another look.", fields=fields)
 
 
+#: A username can't hold an @, a slash or a space, and its dot joins a name, not a site
+#: (``ajay.in`` is a student): only a number is a contact detail in one.
+_NOT_IN_A_USERNAME = frozenset({"handle", "platform", "link"})
+
+
+def _check_contact(
+    words: Iterable[str],
+    name: str,
+    problems: Problems,
+    saved: Collection[str],
+    allowed: Collection[str] = (),
+) -> None:
+    """No contact details in the new words of one field, read together."""
+    refusal = contact_refusal(
+        "\n".join(w for w in words if w not in saved), "profile", allowed=allowed
+    )
+    if refusal:
+        problems.add(name, refusal)
+
+
 # --- single values ----------------------------------------------------------------------
 
 
-def check_name(value: str, problems: Problems) -> str:
+def check_name(value: str, problems: Problems, saved: Collection[str] = ()) -> str:
     name = clean_text(value)
     allowed = all(
         ch.isalpha() or ch.isdigit() or ch in " .'-" for ch in name
@@ -82,6 +113,7 @@ def check_name(value: str, problems: Problems) -> str:
         # Latin letters with Cyrillic or Greek ones that look the same is how a
         # name is made to pass for someone else's (SEC-023).
         problems.add("name", "Write your name in one alphabet.")
+    _check_contact([name], "name", problems, saved)
     return name
 
 
@@ -95,11 +127,12 @@ def username_problem(value: str) -> str | None:
     return None
 
 
-def check_username(value: str, problems: Problems) -> str:
+def check_username(value: str, problems: Problems, saved: Collection[str] = ()) -> str:
     username = value.strip().lower()
     problem = username_problem(username)
     if problem:
         problems.add("username", problem)
+    _check_contact([username], "username", problems, saved, allowed=_NOT_IN_A_USERNAME)
     return username
 
 
@@ -146,6 +179,14 @@ def check_option_or_own(
     return answer
 
 
+def check_campus_location(value: str, problems: Problems, saved: Collection[str] = ()) -> str:
+    location = check_option_or_own(
+        value, CAMPUS_LOCATION_OPTIONS, "campusLocation", problems, required=False
+    )
+    _check_contact([location], "campusLocation", problems, saved)
+    return location
+
+
 def check_semester(value: str, problems: Problems) -> str:
     semester = clean_text(value)
     if not SEMESTER_PATTERN.match(semester):
@@ -161,16 +202,19 @@ def check_graduation_year(value: str, problems: Problems) -> str:
     return year
 
 
-def check_city(value: str, problems: Problems) -> str:
+def check_city(value: str, problems: Problems, saved: Collection[str] = ()) -> str:
     city = clean_text(value)
     if not Limits.CITY_MIN <= len(city) <= Limits.CITY_MAX or not all(
         ch.isalpha() or ch in " .'-" for ch in city
     ):
         problems.add("city", "Enter your city.")
+    _check_contact([city], "city", problems, saved)
     return city
 
 
-def check_intent(intention: str, custom: str, problems: Problems) -> tuple[str | None, str | None]:
+def check_intent(
+    intention: str, custom: str, problems: Problems, saved: Collection[str] = ()
+) -> tuple[str | None, str | None]:
     """→ (intent id, own words). Exactly one is set."""
     if intention in INTENT_IDS:
         return intention, None
@@ -180,15 +224,17 @@ def check_intent(intention: str, custom: str, problems: Problems) -> tuple[str |
             problems.add("customIntention", "Tell us a little more.")
         elif len(words) > Limits.CUSTOM_INTENT:
             problems.add("customIntention", f"Keep it under {Limits.CUSTOM_INTENT} characters.")
+        _check_contact([words], "customIntention", problems, saved)
         return None, words
     problems.add("intention", "Choose what brings you here.")
     return None, None
 
 
-def check_bio(value: str, problems: Problems) -> str:
+def check_bio(value: str, problems: Problems, saved: Collection[str] = ()) -> str:
     bio = clean_text(value)
     if not Limits.BIO_MIN <= len(bio) <= Limits.BIO_MAX:
         problems.add("bio", f"Write {Limits.BIO_MIN} to {Limits.BIO_MAX} characters.")
+    _check_contact([bio], "bio", problems, saved)
     return bio
 
 
@@ -210,7 +256,10 @@ FIELD_OF: dict[SelectionCategory, str] = {
 
 
 def check_selections(
-    category: SelectionCategory, values: list[str], problems: Problems
+    category: SelectionCategory,
+    values: list[str],
+    problems: Problems,
+    saved: Collection[str] = (),
 ) -> list[Selection]:
     options, minimum, maximum = SELECTIONS[category]
     name = FIELD_OF[category]
@@ -226,6 +275,7 @@ def check_selections(
         problems.add(
             name, f"Pick {minimum} to {maximum}." if minimum > 1 else f"Pick up to {maximum}."
         )
+    _check_contact((item.value for item in chosen if item.is_custom), name, problems, saved)
     return chosen
 
 
@@ -242,7 +292,11 @@ def to_prompt_question(value: str) -> str:
 
 
 def check_prompts(
-    prompts: list[tuple[str, str]], problems: Problems, *, minimum: int
+    prompts: list[tuple[str, str]],
+    problems: Problems,
+    saved: Collection[str] = (),
+    *,
+    minimum: int,
 ) -> list[PromptAnswer]:
     checked: list[PromptAnswer] = []
     questions: set[str] = set()
@@ -265,6 +319,7 @@ def check_prompts(
         if question.lower() in questions:
             problems.add(name, "Pick a different prompt.")
         questions.add(question.lower())
+        _check_contact([question, answer] if is_custom else [answer], name, problems, saved)
         checked.append(PromptAnswer(question=question, answer=answer, is_custom=is_custom))
     if not minimum <= len(checked) <= Limits.PROMPTS_MAX:
         problems.add("prompts", f"Answer {minimum} to {Limits.PROMPTS_MAX} prompts.")
@@ -291,3 +346,96 @@ def check_red_flags(ids: list[str], custom: str, problems: Problems) -> RedFlags
     if not Limits.RED_FLAGS_MIN <= count <= Limits.RED_FLAGS_MAX:
         problems.add("redFlags", f"Pick {Limits.RED_FLAGS_MIN} to {Limits.RED_FLAGS_MAX}.")
     return RedFlags(ids=unique, custom=words)
+
+
+# --- the whole profile, read as one text ---------------------------------------------------
+
+#: What was typed in every field another student reads, under the key a refusal is shown
+#: on, in the order the profile page reads them.
+PublicWords = dict[str, list[str]]
+
+#: How the lists follow the intention on the profile page.
+_LISTS_IN_ORDER = (
+    SelectionCategory.HANGOUT,
+    SelectionCategory.INTEREST,
+    SelectionCategory.VIBE,
+    SelectionCategory.RHYTHM,
+)
+
+
+def public_words(
+    *,
+    name: str,
+    username: str,
+    city: str,
+    campus_location: str | None,
+    intent_custom: str | None,
+    bio: str,
+    selections: Mapping[SelectionCategory, Sequence[Selection]],
+    prompts: Sequence[PromptAnswer],
+) -> PublicWords:
+    """The typed words of a profile, field by field. A built-in option or question is
+    the app's, not theirs, so only their own are here."""
+    words: PublicWords = {
+        "name": [name],
+        "username": [username],
+        "city": [city],
+        "campusLocation": [campus_location or ""],
+        "bio": [bio],
+    }
+    for index, prompt in enumerate(prompts):
+        words[f"prompts.{index}"] = (
+            [prompt.question, prompt.answer] if prompt.is_custom else [prompt.answer]
+        )
+    words["customIntention"] = [intent_custom or ""]
+    for category in _LISTS_IN_ORDER:
+        words[FIELD_OF[category]] = [
+            item.value for item in selections.get(category, ()) if item.is_custom
+        ]
+    return words
+
+
+def typed_words(words: PublicWords) -> frozenset[str]:
+    return frozenset(word for field_words in words.values() for word in field_words)
+
+
+def _as_read(key: str, word: str) -> str:
+    """A field's word as it joins the profile's one text: a username only by its digits
+    (``_NOT_IN_A_USERNAME``), so half a number in it still meets the other half."""
+    return re.sub(r"\D+", " ", word) if key == "username" else word
+
+
+def check_read_together(before: PublicWords, after: PublicWords, problems: Problems) -> None:
+    """The profile's words, with the change made, read as one text.
+
+    Each field passing alone isn't enough: "98765" in the bio and "43210" in a prompt
+    is a phone number to whoever reads down the page. It is read in the order the page
+    shows it, and the other way round (a number starts with its first half), and
+    refused when it holds a kind of contact detail that the saved profile didn't, or
+    when the new words alone do. A profile that already holds a number can still change
+    its city. The message lands on the changed field that completes the detail, never
+    on one that wasn't touched.
+    """
+    saved = typed_words(before)
+    for backwards in (False, True):
+        order = slice(None, None, -1 if backwards else 1)
+        held = contact_kinds_in(
+            "\n".join(
+                _as_read(key, w) for key, words in list(before.items())[order] for w in words
+            ),
+            across_fields=True,
+        )
+        read: list[str] = []
+        fresh: list[str] = []
+        changed: str | None = None
+        for key, words in list(after.items())[order]:
+            read.extend(_as_read(key, word) for word in words)
+            if new := [word for word in words if word not in saved]:
+                fresh.extend(_as_read(key, word) for word in new)
+                changed = key
+            refusal = contact_refusal(
+                "\n".join(fresh), "profile", across_fields=True
+            ) or contact_refusal("\n".join(read), "profile", allowed=held, across_fields=True)
+            if refusal and changed:
+                problems.add(changed, refusal)
+                return

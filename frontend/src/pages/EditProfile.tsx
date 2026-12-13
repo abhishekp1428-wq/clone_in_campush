@@ -1,10 +1,11 @@
 import { ArrowLeft, BadgeCheck, Loader2, Plus } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { PhotoGrid } from "@/components/onboarding/PhotoGrid";
 import { AddOwn } from "@/components/ui/AddOwn";
 import { Pill } from "@/components/ui/Bits";
+import { FieldProblem } from "@/components/ui/FieldProblem";
 import { useToast } from "@/components/ui/use-toast";
 import { NEARBY_CITIES } from "@/config/campus";
 import {
@@ -29,7 +30,7 @@ import {
 } from "@/config/onboarding";
 import { useCustomOptions } from "@/hooks/useCustomOptions";
 import { cleanCustomAnswer, toPromptQuestion } from "@/lib/customAnswers";
-import { sanitizeCity, sanitizeDisplayName } from "@/lib/onboarding";
+import { type FieldProblems, problemsLeft, sanitizeCity, sanitizeDisplayName } from "@/lib/onboarding";
 import { describeError, isApiError } from "@/services/api";
 import { useApp } from "@/state/useApp";
 import type { ProfilePhoto, Prompt, UserProfile } from "@/types";
@@ -138,12 +139,18 @@ export default function EditProfile() {
   const [photos, setPhotos] = useState<ProfilePhoto[]>(() => [...profilePhotos]);
   const [photosBusy, setPhotosBusy] = useState(false);
   const [saving, setSaving] = useState(false);
+  // What the server refused in the last save, until that answer is changed.
+  const [problems, setProblems] = useState<FieldProblems>({});
+  const problemId = useId();
   if (!form) return null;
 
-  const set = (changes: Partial<UserProfile>) =>
+  const set = (changes: Partial<UserProfile>) => {
     setForm((f) => (f ? { ...f, ...changes } : f));
+    setProblems((was) => problemsLeft(was, Object.keys(changes)));
+  };
 
-  const toggle = (key: ListField, value: string, max: number) =>
+  const toggle = (key: ListField, value: string, max: number) => {
+    setProblems((was) => problemsLeft(was, [key]));
     setForm((f) => {
       if (!f) return f;
       const list = f[key];
@@ -153,6 +160,17 @@ export default function EditProfile() {
       if (list.length >= max) return f;
       return { ...f, [key]: [...list, value] };
     });
+  };
+
+  /** A text field's link to what's wrong with it. */
+  const described = (field: string) =>
+    problems[field] ? { "aria-invalid": true, "aria-describedby": `${problemId}-${field}` } : {};
+  const problemOn = (field: string) => (
+    <FieldProblem id={`${problemId}-${field}`} problem={problems[field]} />
+  );
+  /** The server numbers the prompts it was sent, which leave out any without a question. */
+  const promptField = (index: number) =>
+    `prompts.${tidyPrompts(form.prompts.slice(0, index)).length}`;
 
   const updatePrompt = (index: number, changes: Partial<Prompt>) =>
     set({
@@ -200,6 +218,7 @@ export default function EditProfile() {
       if (isApiError(error) && PHOTO_PROBLEMS.includes(error.code)) {
         toast({ title: "Your photos need another look", description: error.message });
       } else if (isApiError(error) && error.code === "profile_invalid") {
+        setProblems(error.fields);
         toast({
           title: "Some changes need another look",
           description: Object.values(error.fields)[0] ?? describeError(error),
@@ -272,8 +291,10 @@ export default function EditProfile() {
           onChange={(e) => set({ bio: e.target.value.slice(0, BIO_LIMIT) })}
           rows={4}
           aria-label="Bio"
+          {...described("bio")}
           className="mt-2 w-full resize-none field-paper rounded-[0.9rem] border border-transparent px-4 py-3 text-base outline-hidden focus:border-foreground"
         />
+        {problemOn("bio")}
         <div className="mt-1 text-right text-xs text-muted-foreground">
           {form.bio.length}/{BIO_LIMIT}
         </div>
@@ -287,8 +308,10 @@ export default function EditProfile() {
               value={form.name}
               onChange={(e) => set({ name: sanitizeDisplayName(e.target.value) })}
               aria-label="Your name"
+              {...described("name")}
               className="mt-2 w-full field-paper rounded-[0.9rem] border border-transparent px-4 py-3 text-base outline-hidden focus:border-foreground"
             />
+            {problemOn("name")}
           </div>
           <div>
             <span className="text-sm font-medium">Username</span>
@@ -371,8 +394,10 @@ export default function EditProfile() {
               onChange={(e) => set({ city: sanitizeCity(e.target.value) })}
               aria-label="City"
               autoComplete="address-level2"
+              {...described("city")}
               className="mt-2 w-full field-paper rounded-[0.9rem] border border-transparent px-4 py-3 text-base outline-hidden focus:border-foreground"
             />
+            {problemOn("city")}
             <div className="mt-2 flex flex-wrap gap-2">
               {NEARBY_CITIES.map((city) => (
                 <Pill
@@ -400,6 +425,7 @@ export default function EditProfile() {
               }
               copy={CUSTOM_ANSWER_COPY.campusLocation}
             />
+            {problemOn("campusLocation")}
           </div>
         </div>
 
@@ -437,6 +463,7 @@ export default function EditProfile() {
             }}
           />
         </div>
+        {form.intention === "custom" && problemOn("customIntention")}
 
         {LIST_SECTIONS.map((section) => (
           <div key={section.field}>
@@ -452,6 +479,7 @@ export default function EditProfile() {
               onPick={(value) => toggle(section.field, value, section.max)}
               copy={section.copy}
             />
+            {problemOn(section.field)}
           </div>
         ))}
 
@@ -486,6 +514,7 @@ export default function EditProfile() {
                     }
                     placeholder={CUSTOM_ANSWER_COPY.prompt.placeholder}
                     aria-label={CUSTOM_ANSWER_COPY.prompt.fieldLabel}
+                    {...(prompt.q && described(promptField(i)))}
                     className="min-w-0 flex-1 bg-transparent text-base font-medium outline-hidden placeholder:text-muted-foreground/70"
                   />
                   <button
@@ -502,8 +531,10 @@ export default function EditProfile() {
                 onChange={(e) => updatePrompt(i, { a: e.target.value })}
                 rows={2}
                 aria-label="Prompt answer"
+                {...(prompt.q && described(promptField(i)))}
                 className="mt-2 w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-base outline-hidden focus:border-foreground"
               />
+              {prompt.q && problemOn(promptField(i))}
               <button
                 type="button"
                 onClick={() =>

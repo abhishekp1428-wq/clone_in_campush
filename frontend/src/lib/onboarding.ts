@@ -79,6 +79,17 @@ export function writtenAnswerProblem(value: string, max: number): string | null 
   return null;
 }
 
+/** What the server said about each answer (`fields` of `profile_invalid`), by field. */
+export type FieldProblems = Readonly<Record<string, string>>;
+
+/** The problems still standing once the answers to `changed` have been edited. */
+export function problemsLeft(problems: FieldProblems, changed: readonly string[]): FieldProblems {
+  return Object.fromEntries(
+    // A prompt's problem is on "prompts.0", and so on.
+    Object.entries(problems).filter(([field]) => !changed.includes(field.split(".")[0] ?? field)),
+  );
+}
+
 export function isRedFlagId(value: unknown): value is RedFlagId {
   return typeof value === "string" && (RED_FLAG_ORDER as readonly string[]).includes(value);
 }
@@ -179,6 +190,7 @@ export function userProfileFrom(own: OwnProfile): UserProfile {
     firstHangout: own.firstHangout,
     prompts: own.prompts.map((prompt) => ({ q: prompt.question, a: prompt.answer })),
     photos: own.photos.map((photo) => photo.url),
+    thumbnails: own.photos.map((photo) => photo.thumbnailUrl),
     bio: own.bio,
     preferences: ["everyone"],
     completeness: own.completeness,

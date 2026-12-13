@@ -36,7 +36,8 @@ async def test_one_open_run_per_kind_and_starting_again_resumes_it(auth: AuthHar
         assert run["kind"] == "this_or_that"
         assert run["startedBy"] == "me"
         assert run["status"] == "inProgress"
-        assert len(run["questionIds"]) == 5
+        assert run["hand"] is True
+        assert len(run["questionIds"]) == 10
         again = await bob.post(runs_url(pair.duo_id), json={"kind": "this_or_that"})
         assert again.status_code == 200
         assert again.json()["id"] == run["id"]
@@ -77,28 +78,29 @@ async def test_the_next_run_asks_questions_not_played_yet(auth: AuthHarness) -> 
 async def test_choice_rounds_reveal_only_when_both_have_picked(auth: AuthHarness) -> None:
     pair = await matched_pair(auth)
     async with client_of(auth, pair.a) as alice, client_of(auth, pair.b) as bob:
-        run = await start(alice, pair.duo_id, "this_or_that")
+        run = await start(alice, pair.duo_id, "would_you_rather")
+        assert run["hand"] is False
         first, *rest = run["questionIds"]
         mine = await answered(alice, pair.duo_id, run["id"], first, choice(1))
-        assert mine["sealed"] == [{"questionId": first, "mine": 1}]
+        assert mine["sealed"] == [{"questionId": first, "mine": 1, "flag": False}]
         assert mine["rounds"] == []
         seen_by_bob = await run_of(bob, pair.duo_id, run["id"])
         assert seen_by_bob["partnerAnswered"] == [first]
+        assert seen_by_bob["partnerProgress"] == 1
         assert seen_by_bob["sealed"] == []
         assert seen_by_bob["rounds"] == []
+        both = {"questionId": first, "mine": 1, "theirs": 1, "mineFlag": False, "theirsFlag": False}
         theirs = await answered(bob, pair.duo_id, run["id"], first, choice(1))
-        assert theirs["rounds"] == [{"questionId": first, "mine": 1, "theirs": 1}]
-        assert (await run_of(alice, pair.duo_id, run["id"]))["rounds"] == [
-            {"questionId": first, "mine": 1, "theirs": 1}
-        ]
+        assert theirs["rounds"] == [both]
+        assert (await run_of(alice, pair.duo_id, run["id"]))["rounds"] == [both]
         for question in rest:
             await answered(alice, pair.duo_id, run["id"], question, choice(0))
             assert (await run_of(alice, pair.duo_id, run["id"]))["status"] == "waitingForPartner"
             await answered(bob, pair.duo_id, run["id"], question, choice(1))
         done = await run_of(alice, pair.duo_id, run["id"])
         assert done["status"] == "completed"
-        assert len(done["rounds"]) == 5
-        assert done["moment"]["kind"] == "this_or_that"
+        assert len(done["rounds"]) == len(run["questionIds"])
+        assert done["moment"]["kind"] == "would_you_rather"
 
 
 async def test_a_choice_game_with_nothing_in_common_keeps_a_moment_only_the_first_time(

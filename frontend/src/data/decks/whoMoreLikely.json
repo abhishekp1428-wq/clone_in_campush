@@ -1,0 +1,1202 @@
+[
+  {
+    "id": "wml-proxy-attendance",
+    "prompt": "mark proxy for the whole bench",
+    "tone": "chaotic",
+    "starter": "Whose roll number do you know by heart?"
+  },
+  {
+    "id": "wml-2am-maggi",
+    "prompt": "finish a whole Maggi at 2 AM",
+    "tone": "chaotic",
+    "starter": "Plain masala or the full upgrade: how do you make yours?"
+  },
+  {
+    "id": "wml-canteen-uncle",
+    "prompt": "know the canteen uncle by name",
+    "tone": "sweet",
+    "starter": "What's your usual at the canteen?"
+  },
+  {
+    "id": "wml-8am-alarm",
+    "prompt": "sleep through the alarm for an 8 AM",
+    "tone": "teasing",
+    "starter": "How many snoozes before you're actually up?"
+  },
+  {
+    "id": "wml-night-before",
+    "prompt": "start the assignment the night before it's due",
+    "tone": "teasing",
+    "starter": "Latest you've ever hit submit? Exact time, please."
+  },
+  {
+    "id": "wml-viva-charm",
+    "prompt": "charm their way through a viva",
+    "tone": "chaotic",
+    "starter": "Best answer you've ever made up on the spot?"
+  },
+  {
+    "id": "wml-library-new-friend",
+    "prompt": "go to the library to study and come back with a new friend",
+    "tone": "sweet",
+    "starter": "Who's the best person you've met by accident on campus?"
+  },
+  {
+    "id": "wml-fest-dance-floor",
+    "prompt": "be first on the dance floor at the fest",
+    "tone": "chaotic",
+    "starter": "Which song gets you dancing, no matter what?"
+  },
+  {
+    "id": "wml-curfew-sprint",
+    "prompt": "sprint back to make the hostel curfew",
+    "tone": "chaotic",
+    "starter": "Closest you've ever cut it to curfew? In minutes."
+  },
+  {
+    "id": "wml-group-chat-name",
+    "prompt": "name the project group chat something dramatic",
+    "tone": "chaotic",
+    "starter": "Best group chat name you've ever been added to?"
+  },
+  {
+    "id": "wml-auto-bhaiya",
+    "prompt": "end up chatting with the auto bhaiya the whole ride",
+    "tone": "sweet",
+    "starter": "Has an auto bhaiya ever told you his whole life story?"
+  },
+  {
+    "id": "wml-cancelled-class",
+    "prompt": "know a class is cancelled before anyone else",
+    "tone": "chaotic",
+    "starter": "Who in your batch always hears things first?"
+  },
+  {
+    "id": "wml-two-hour-chai",
+    "prompt": "turn one quick chai into a two-hour chat",
+    "tone": "sweet",
+    "starter": "Which chai spot is worth two hours?"
+  },
+  {
+    "id": "wml-question-at-the-bell",
+    "prompt": "ask a question just as class is about to end",
+    "tone": "teasing",
+    "starter": "Which class do you actually ask questions in?"
+  },
+  {
+    "id": "wml-lost-id-card",
+    "prompt": "lose their ID card in the first week",
+    "tone": "teasing",
+    "starter": "Still on your first ID card?"
+  },
+  {
+    "id": "wml-trip-that-never-happens",
+    "prompt": "plan a group trip that never actually happens",
+    "tone": "chaotic",
+    "starter": "Where's the trip your group keeps planning?"
+  },
+  {
+    "id": "wml-movie-tears",
+    "prompt": "tear up at a movie and blame the dust",
+    "tone": "teasing",
+    "starter": "Which movie got you? No judgement."
+  },
+  {
+    "id": "wml-birthdays",
+    "prompt": "remember everyone's birthday",
+    "tone": "sweet",
+    "starter": "When's yours? I'm writing it down."
+  },
+  {
+    "id": "wml-first-rain",
+    "prompt": "run out into the first rain of the year",
+    "tone": "chaotic",
+    "starter": "What do you do first when it starts to rain?"
+  },
+  {
+    "id": "wml-mass-bunk",
+    "prompt": "get the whole class to bunk the last lecture",
+    "tone": "chaotic",
+    "starter": "Where did your best mass bunk end up?"
+  },
+  {
+    "id": "wml-campus-dog-name",
+    "prompt": "name a campus dog and get the whole batch to use it",
+    "tone": "chaotic",
+    "starter": "Which campus dog is your favourite, and what do you call it?"
+  },
+  {
+    "id": "wml-five-minutes",
+    "prompt": "say five minutes and turn up in thirty",
+    "tone": "teasing",
+    "starter": "When you say five minutes, what's the real number?"
+  },
+  {
+    "id": "wml-steal-a-bite",
+    "prompt": "steal a bite from everyone's plate",
+    "tone": "teasing",
+    "starter": "What's the one thing on your plate that's off-limits?"
+  },
+  {
+    "id": "wml-lend-every-pen",
+    "prompt": "bring three pens to an exam and lend them all away",
+    "tone": "sweet",
+    "starter": "How many pens have you lent and never got back?"
+  },
+  {
+    "id": "wml-sorry-just-saw-this",
+    "prompt": "start every reply with 'sorry, just saw this'",
+    "tone": "teasing",
+    "starter": "Oldest unanswered message on your phone right now: how many days?"
+  },
+  {
+    "id": "wml-borrowed-charger",
+    "prompt": "borrow a charger and forget whose it was",
+    "tone": "teasing",
+    "starter": "Confess: whose charger are you using at this very moment?"
+  },
+  {
+    "id": "wml-timetable-for-one-day",
+    "prompt": "make a perfect study timetable and follow it for one day",
+    "tone": "teasing",
+    "starter": "Describe your most beautiful timetable. Then tell me how long it lasted."
+  },
+  {
+    "id": "wml-blame-the-wifi",
+    "prompt": "blame the Wi-Fi for a late submission",
+    "tone": "teasing",
+    "starter": "Best excuse you've ever heard for a late submission?"
+  },
+  {
+    "id": "wml-ten-messages-in-a-row",
+    "prompt": "send ten short messages instead of one long one",
+    "tone": "teasing",
+    "starter": "Ten short messages or one long essay: which is worse to wake up to?"
+  },
+  {
+    "id": "wml-five-minute-voice-note",
+    "prompt": "send a five-minute voice note that could have been a text",
+    "tone": "teasing",
+    "starter": "Voice notes over three minutes should come with chapters. Agree?"
+  },
+  {
+    "id": "wml-lost-in-second-year",
+    "prompt": "get lost on campus well into their second year",
+    "tone": "teasing",
+    "starter": "Which building on campus still confuses you?"
+  },
+  {
+    "id": "wml-new-stationery-first",
+    "prompt": "buy new stationery instead of starting to study",
+    "tone": "teasing",
+    "starter": "A new pen makes any subject easier. I stand by this."
+  },
+  {
+    "id": "wml-one-more-episode",
+    "prompt": "say 'one more episode' at 1 AM and finish the season",
+    "tone": "teasing",
+    "starter": "Which series stole a whole night from you?"
+  },
+  {
+    "id": "wml-laugh-before-punchline",
+    "prompt": "laugh at their own joke before the punchline",
+    "tone": "teasing",
+    "starter": "There's a joke you can't finish without laughing. Try anyway."
+  },
+  {
+    "id": "wml-explain-whole-plot",
+    "prompt": "explain the whole plot of a film nobody asked about",
+    "tone": "teasing",
+    "starter": "Give me your favourite film in three sentences. Spoilers allowed."
+  },
+  {
+    "id": "wml-sauce-sachet-drawer",
+    "prompt": "keep a drawer full of sauce sachets they'll never use",
+    "tone": "teasing",
+    "starter": "Open your drawer. Strangest thing in there?"
+  },
+  {
+    "id": "wml-asleep-in-their-own-pick",
+    "prompt": "fall asleep ten minutes into a film they picked",
+    "tone": "teasing",
+    "starter": "Some films are really just lullabies. Name one."
+  },
+  {
+    "id": "wml-umbrella-wrong-day",
+    "prompt": "carry an umbrella all week and forget it the day it rains",
+    "tone": "teasing",
+    "starter": "Soaked on the way to class: sit there dripping or turn back?"
+  },
+  {
+    "id": "wml-group-photo-retakes",
+    "prompt": "make everyone retake the group photo five times",
+    "tone": "teasing",
+    "starter": "Group photo rules: after which retake is everyone allowed to walk off?"
+  },
+  {
+    "id": "wml-chips-in-quiet-lecture",
+    "prompt": "open a crinkly packet of chips in the quietest lecture",
+    "tone": "teasing",
+    "starter": "Quietest snack to eat in a lecture? I need this for research."
+  },
+  {
+    "id": "wml-one-earphone-forever",
+    "prompt": "lose one earphone and keep using the other for months",
+    "tone": "teasing",
+    "starter": "Left ear or right ear: which earphone always dies first?"
+  },
+  {
+    "id": "wml-clean-only-for-guests",
+    "prompt": "clean their whole room only when someone's coming over",
+    "tone": "teasing",
+    "starter": "Someone's at the gate, five minutes away. What gets hidden first?"
+  },
+  {
+    "id": "wml-wrong-quiz-answer-loud",
+    "prompt": "shout a quiz answer with full confidence and get it wrong",
+    "tone": "teasing",
+    "starter": "Wrong but confident beats right but quiet. Yes or no?"
+  },
+  {
+    "id": "wml-backseat-cook",
+    "prompt": "tell whoever's cooking exactly what they're doing wrong",
+    "tone": "teasing",
+    "starter": "There's one dish everyone makes wrong except you. Which?"
+  },
+  {
+    "id": "wml-just-resting-my-eyes",
+    "prompt": "say 'I'm not sleeping, just resting my eyes'",
+    "tone": "teasing",
+    "starter": "Best bench, desk or staircase on campus for resting your eyes?"
+  },
+  {
+    "id": "wml-final-final-v3",
+    "prompt": "save a file as final_final_v3_real",
+    "tone": "teasing",
+    "starter": "Read me the worst file name you've ever saved, exactly as you spelt it."
+  },
+  {
+    "id": "wml-opinion-on-chai",
+    "prompt": "have a strong opinion on exactly how chai should be made",
+    "tone": "teasing",
+    "starter": "How exactly should chai be made, step by step?"
+  },
+  {
+    "id": "wml-snacks-hidden-everywhere",
+    "prompt": "hide snacks in the strangest places in their room",
+    "tone": "teasing",
+    "starter": "Say there's a snack raid tonight. Where's yours hidden?"
+  },
+  {
+    "id": "wml-yes-to-three-plans",
+    "prompt": "say yes to three plans on the same evening",
+    "tone": "teasing",
+    "starter": "Three plans, one evening. How do you choose?"
+  },
+  {
+    "id": "wml-highlight-whole-page",
+    "prompt": "highlight the entire page and call it studying",
+    "tone": "teasing",
+    "starter": "When everything's highlighted, is anything important?"
+  },
+  {
+    "id": "wml-check-time-lose-hour",
+    "prompt": "unlock their phone to check the time and lose an hour",
+    "tone": "teasing",
+    "starter": "Which app eats most of your time, honestly?"
+  },
+  {
+    "id": "wml-new-hobby-monthly",
+    "prompt": "pick up a new hobby every month and drop it by the next",
+    "tone": "teasing",
+    "starter": "Next hobby on your list? I'll give it a month."
+  },
+  {
+    "id": "wml-menu-then-the-usual",
+    "prompt": "read the menu for ten minutes and order the usual",
+    "tone": "teasing",
+    "starter": "Sixty things on the menu and you order the same one. Which?"
+  },
+  {
+    "id": "wml-expert-after-one-video",
+    "prompt": "become an expert on anything after watching one video",
+    "tone": "teasing",
+    "starter": "Last thing you learnt from a video and now give advice on?"
+  },
+  {
+    "id": "wml-race-to-the-canteen",
+    "prompt": "turn a walk to the canteen into a race",
+    "tone": "teasing",
+    "starter": "Silliest thing you've ever been competitive about?"
+  },
+  {
+    "id": "wml-phone-in-hand-search",
+    "prompt": "search everywhere for the phone in their hand",
+    "tone": "teasing",
+    "starter": "After your phone, what do you lose most?"
+  },
+  {
+    "id": "wml-film-line-for-everything",
+    "prompt": "answer everything with a line from a film",
+    "tone": "teasing",
+    "starter": "Reply to this with a film line. Any film."
+  },
+  {
+    "id": "wml-reels-at-full-volume",
+    "prompt": "play reels at full volume in a quiet room",
+    "tone": "teasing",
+    "starter": "Last video you made someone else watch?"
+  },
+  {
+    "id": "wml-shout-at-the-tv",
+    "prompt": "shout advice at players on TV as if they can hear",
+    "tone": "teasing",
+    "starter": "Which match had you shouting at the screen?"
+  },
+  {
+    "id": "wml-list-to-tick-a-list",
+    "prompt": "write 'make a to-do list' on their to-do list, then tick it",
+    "tone": "teasing",
+    "starter": "One thing on today's to-do list that definitely won't get done?"
+  },
+  {
+    "id": "wml-food-photo-first",
+    "prompt": "make everyone wait while they photograph the food",
+    "tone": "teasing",
+    "starter": "Photo first or first bite first? The food is getting cold."
+  },
+  {
+    "id": "wml-nickname-within-a-week",
+    "prompt": "give everyone a nickname within a week of meeting them",
+    "tone": "teasing",
+    "starter": "Best nickname you've ever given someone, and the story behind it?"
+  },
+  {
+    "id": "wml-lead-everyone-in-circles",
+    "prompt": "insist they know the way and lead everyone in circles",
+    "tone": "teasing",
+    "starter": "Direct me from the main gate to the library without naming a single building."
+  },
+  {
+    "id": "wml-small-mishap-big-film",
+    "prompt": "tell a tiny mishap like it's a full action film",
+    "tone": "teasing",
+    "starter": "Your last small disaster needs a film title. Go."
+  },
+  {
+    "id": "wml-claim-the-best-seat",
+    "prompt": "call 'window seat' before anyone else has even seen the bus",
+    "tone": "teasing",
+    "starter": "Window seat rules: first to shout it, or first to sit in it?"
+  },
+  {
+    "id": "wml-autocorrect-defender",
+    "prompt": "blame autocorrect for a typo that was all theirs",
+    "tone": "teasing",
+    "starter": "Autocorrect has a lot to answer for. Worst thing it's sent for you?"
+  },
+  {
+    "id": "wml-wrong-queue-twenty-min",
+    "prompt": "stand in the wrong queue for twenty minutes",
+    "tone": "teasing",
+    "starter": "Longest queue you've ever stood in, and what for?"
+  },
+  {
+    "id": "wml-loudest-laugh-in-room",
+    "prompt": "have the loudest laugh in any room they walk into",
+    "tone": "teasing",
+    "starter": "Last thing that made you properly laugh out loud?"
+  },
+  {
+    "id": "wml-ten-reminders-ignored",
+    "prompt": "set ten reminders and ignore every single one",
+    "tone": "teasing",
+    "starter": "There's a reminder you've been snoozing for weeks. What does it say?"
+  },
+  {
+    "id": "wml-doodle-every-margin",
+    "prompt": "fill every margin with doodles during a lecture",
+    "tone": "teasing",
+    "starter": "Every doodler has one thing they always draw. Yours?"
+  },
+  {
+    "id": "wml-contacts-saved-by-job",
+    "prompt": "save contacts as 'Canteen Bhaiya' and 'Auto Bhaiya 3'",
+    "tone": "teasing",
+    "starter": "Funniest name saved in your phone right now?"
+  },
+  {
+    "id": "wml-photocopy-shop-hours",
+    "prompt": "know the photocopy shop's hours better than their timetable",
+    "tone": "teasing",
+    "starter": "Which shop near campus could you find with your eyes closed?"
+  },
+  {
+    "id": "wml-choosing-a-film-takes-longer",
+    "prompt": "spend longer choosing a film than watching it",
+    "tone": "teasing",
+    "starter": "Nobody can decide and it's 11 PM. Which film goes on?"
+  },
+  {
+    "id": "wml-mess-menu-theory",
+    "prompt": "have a full theory about how the mess picks its menu",
+    "tone": "teasing",
+    "starter": "Share your best campus conspiracy theory. Mine's about the mess."
+  },
+  {
+    "id": "wml-fun-fact-every-sentence",
+    "prompt": "start every other sentence with 'fun fact'",
+    "tone": "teasing",
+    "starter": "Give me one fun fact that sounds completely made up."
+  },
+  {
+    "id": "wml-look-it-up-mid-argument",
+    "prompt": "settle every argument by looking it up mid-sentence",
+    "tone": "teasing",
+    "starter": "Name an argument you won only because the internet agreed with you."
+  },
+  {
+    "id": "wml-long-answer-to-whats-up",
+    "prompt": "answer 'what's up?' with a ten-minute story",
+    "tone": "teasing",
+    "starter": "So, what's up? Full version, please."
+  },
+  {
+    "id": "wml-holiday-countdown-day-one",
+    "prompt": "count down to the holidays from the first day of the semester",
+    "tone": "teasing",
+    "starter": "First day of the holidays: what happens before noon?"
+  },
+  {
+    "id": "wml-are-we-there-yet",
+    "prompt": "ask 'are we there yet?' on a ten-minute auto ride",
+    "tone": "teasing",
+    "starter": "Which ride always feels longer than it really is?"
+  },
+  {
+    "id": "wml-best-samosa-nearby",
+    "prompt": "know where the best samosa is within five kilometres",
+    "tone": "teasing",
+    "starter": "Take me through your samosa ranking. Top two is enough."
+  },
+  {
+    "id": "wml-will-this-come-in-exam",
+    "prompt": "ask 'will this come in the exam?' after every topic",
+    "tone": "teasing",
+    "starter": "If you set the paper, what's question one?"
+  },
+  {
+    "id": "wml-three-goodbyes",
+    "prompt": "say goodbye three times before actually leaving",
+    "tone": "teasing",
+    "starter": "Longest goodbye you've ever stood through, bag already on your shoulder?"
+  },
+  {
+    "id": "wml-describe-the-lost-word",
+    "prompt": "forget a word and describe it till someone guesses",
+    "tone": "teasing",
+    "starter": "Describe an everyday thing without naming it. I'll guess."
+  },
+  {
+    "id": "wml-spoil-the-ending",
+    "prompt": "give away a film's ending without meaning to",
+    "tone": "teasing",
+    "starter": "Which ending would you never forgive someone for spoiling?"
+  },
+  {
+    "id": "wml-just-watching-then-leading",
+    "prompt": "say they'll just watch and end up leading the game",
+    "tone": "teasing",
+    "starter": "Which game can you never just sit and watch?"
+  },
+  {
+    "id": "wml-heavy-bag-one-pen",
+    "prompt": "carry a heavy bag to every class and use only a pen",
+    "tone": "teasing",
+    "starter": "Bag check: what's in there that hasn't moved in a month?"
+  },
+  {
+    "id": "wml-answered-two-messages-up",
+    "prompt": "ask a question in the group chat that was answered two messages up",
+    "tone": "teasing",
+    "starter": "Every batch group has one question that gets asked weekly. What's yours?"
+  },
+  {
+    "id": "wml-platform-before-announced",
+    "prompt": "know the platform number before the railways announce it",
+    "tone": "teasing",
+    "starter": "Share one train trick only regular travellers know."
+  },
+  {
+    "id": "wml-just-around-the-corner",
+    "prompt": "call every long walk 'just around the corner'",
+    "tone": "teasing",
+    "starter": "'Just around the corner' needs a maximum distance. Set the limit."
+  },
+  {
+    "id": "wml-stop-for-every-dog",
+    "prompt": "stop mid-sentence to say hello to a dog",
+    "tone": "teasing",
+    "starter": "Dogs before humans in any conversation. Objections?"
+  },
+  {
+    "id": "wml-saved-for-later-forever",
+    "prompt": "save every reel for later and never open the folder",
+    "tone": "teasing",
+    "starter": "Pick something from your saved folder and finally watch it. Report back."
+  },
+  {
+    "id": "wml-deep-talk-on-short-walk",
+    "prompt": "start a deep talk about life on a two-minute walk to the mess",
+    "tone": "teasing",
+    "starter": "Big question, small walk: what would you ask someone in two minutes?"
+  },
+  {
+    "id": "wml-have-you-tried-restarting",
+    "prompt": "answer every problem with 'have you tried restarting it?'",
+    "tone": "teasing",
+    "starter": "What have you fixed just by switching it off and on?"
+  },
+  {
+    "id": "wml-backup-for-the-backup",
+    "prompt": "have a backup plan for the backup plan",
+    "tone": "teasing",
+    "starter": "Plan A just got cancelled. What's plan B, and plan C?"
+  },
+  {
+    "id": "wml-dance-off-in-the-mess",
+    "prompt": "start a dance-off in the middle of the mess",
+    "tone": "chaotic",
+    "starter": "Trays down, the whole mess is watching. Which track are you starting with?"
+  },
+  {
+    "id": "wml-locked-out-of-own-room",
+    "prompt": "lock themselves out of their own room",
+    "tone": "chaotic",
+    "starter": "Locked out at midnight with a toothbrush and no phone. Now what?"
+  },
+  {
+    "id": "wml-break-the-printer",
+    "prompt": "break the department printer on submission day",
+    "tone": "chaotic",
+    "starter": "Printers know when it's submission day. Share your evidence."
+  },
+  {
+    "id": "wml-accidental-fest-legend",
+    "prompt": "become a fest legend for something they never planned",
+    "tone": "chaotic",
+    "starter": "If the whole fest remembered you for one thing, what should it be?"
+  },
+  {
+    "id": "wml-class-in-pyjamas",
+    "prompt": "turn up to class still in pyjamas",
+    "tone": "chaotic",
+    "starter": "Bed to classroom, personal best: how many minutes?"
+  },
+  {
+    "id": "wml-volunteer-blind",
+    "prompt": "volunteer for something without knowing what it is",
+    "tone": "chaotic",
+    "starter": "Hands up, no details given. What's the worst thing it could be for?"
+  },
+  {
+    "id": "wml-midnight-group-debate",
+    "prompt": "start a debate in the batch group at midnight",
+    "tone": "chaotic",
+    "starter": "I'll start: a samosa is a sandwich. Your move."
+  },
+  {
+    "id": "wml-gulab-jamun-sprint",
+    "prompt": "sprint to the mess on gulab jamun day",
+    "tone": "chaotic",
+    "starter": "Which mess dish is worth running for?"
+  },
+  {
+    "id": "wml-mic-squeal",
+    "prompt": "make the mic squeal at a college event",
+    "tone": "chaotic",
+    "starter": "The mic squeals and everyone winces. Best line to recover with?"
+  },
+  {
+    "id": "wml-power-cut-sing-along",
+    "prompt": "start a sing-along in the hostel during a power cut",
+    "tone": "chaotic",
+    "starter": "Lights out and someone has to start. What are you singing?"
+  },
+  {
+    "id": "wml-midnight-surprise-floor",
+    "prompt": "plan a midnight birthday surprise that wakes the whole floor",
+    "tone": "chaotic",
+    "starter": "Worst place to hide a cake on a hostel floor?"
+  },
+  {
+    "id": "wml-take-over-fest-speaker",
+    "prompt": "take over the speaker at the fest and refuse to give it back",
+    "tone": "chaotic",
+    "starter": "The fest speaker is yours for an hour. What plays first?"
+  },
+  {
+    "id": "wml-reply-all-department",
+    "prompt": "reply-all to a department-wide email",
+    "tone": "chaotic",
+    "starter": "One accidental reply-all to the whole department. Worst thing to send?"
+  },
+  {
+    "id": "wml-chai-stop-in-auto",
+    "prompt": "talk the auto bhaiya into a chai stop on the way",
+    "tone": "chaotic",
+    "starter": "Where's the best chai stop between campus and town?"
+  },
+  {
+    "id": "wml-right-train-wrong-coach",
+    "prompt": "board the right train but the wrong coach, luggage and all",
+    "tone": "chaotic",
+    "starter": "Wrong coach, three bags, train already moving. Talk me through it."
+  },
+  {
+    "id": "wml-ghost-story-whole-wing",
+    "prompt": "tell a ghost story that scares the whole wing",
+    "tone": "chaotic",
+    "starter": "Every campus has a ghost story. Let's hear ours."
+  },
+  {
+    "id": "wml-joke-rep-wins",
+    "prompt": "run for class rep as a joke and win",
+    "tone": "chaotic",
+    "starter": "One promise for your class rep manifesto. Make it ridiculous."
+  },
+  {
+    "id": "wml-invent-corridor-sport",
+    "prompt": "invent a new sport in the hostel corridor",
+    "tone": "chaotic",
+    "starter": "New sport, corridor only, one slipper and one ball. Explain the rules."
+  },
+  {
+    "id": "wml-test-news-at-the-desk",
+    "prompt": "find out about a test when the papers are handed out",
+    "tone": "chaotic",
+    "starter": "Surprise test on the desk: write something or accept your fate?"
+  },
+  {
+    "id": "wml-caught-snacking-library",
+    "prompt": "get caught eating in the library, mid-bite",
+    "tone": "chaotic",
+    "starter": "Some snacks are worth the librarian's glare. Which one is yours?"
+  },
+  {
+    "id": "wml-photobomb-official",
+    "prompt": "photobomb the official fest photo",
+    "tone": "chaotic",
+    "starter": "Official photo: serious face or ruin it on purpose?"
+  },
+  {
+    "id": "wml-start-hostel-tradition",
+    "prompt": "start a hostel tradition that outlives them",
+    "tone": "chaotic",
+    "starter": "What tradition would you leave behind on campus?"
+  },
+  {
+    "id": "wml-food-to-wrong-gate",
+    "prompt": "order food to the wrong gate and chase the delivery",
+    "tone": "chaotic",
+    "starter": "Dinner's at the wrong gate and getting cold. Run or call?"
+  },
+  {
+    "id": "wml-win-argument-with-prof",
+    "prompt": "argue with a professor and actually win",
+    "tone": "chaotic",
+    "starter": "Ever won an argument with a teacher? I need every detail."
+  },
+  {
+    "id": "wml-hotspot-name",
+    "prompt": "give their hotspot a name the whole floor talks about",
+    "tone": "chaotic",
+    "starter": "Rename your hotspot right now. What's it called?"
+  },
+  {
+    "id": "wml-start-the-chant",
+    "prompt": "start the chant at an inter-college match",
+    "tone": "chaotic",
+    "starter": "Make up a chant for MITS. Two lines, must rhyme."
+  },
+  {
+    "id": "wml-sing-with-earphones-in",
+    "prompt": "sing out loud with earphones in, sure nobody can hear",
+    "tone": "chaotic",
+    "starter": "That one song you can't stay quiet through, even in public?"
+  },
+  {
+    "id": "wml-lost-in-gwalior-fort",
+    "prompt": "get lost inside Gwalior Fort and make a friend on the way",
+    "tone": "chaotic",
+    "starter": "Best corner of Gwalior you've found by getting lost?"
+  },
+  {
+    "id": "wml-2am-batch-call",
+    "prompt": "start a 2 AM call that the whole batch somehow joins",
+    "tone": "chaotic",
+    "starter": "It's 2 AM and the whole batch is on one call. What's the topic?"
+  },
+  {
+    "id": "wml-presentation-standup",
+    "prompt": "turn a serious presentation into a comedy set",
+    "tone": "chaotic",
+    "starter": "Open a very serious presentation with a joke. Which one?"
+  },
+  {
+    "id": "wml-mess-complaint-essay",
+    "prompt": "write a three-page complaint about the mess",
+    "tone": "chaotic",
+    "starter": "One change to the mess menu, starting tomorrow. Choose well."
+  },
+  {
+    "id": "wml-useless-hostel-record",
+    "prompt": "set a hostel record for something completely useless",
+    "tone": "chaotic",
+    "starter": "What useless record could you set right now?"
+  },
+  {
+    "id": "wml-3am-cardboard-costume",
+    "prompt": "make a fest costume out of cardboard at 3 AM",
+    "tone": "chaotic",
+    "starter": "You've got cardboard, tape and four hours. Who are you dressing up as?"
+  },
+  {
+    "id": "wml-impossible-quiz-host",
+    "prompt": "host a quiz with questions nobody could possibly answer",
+    "tone": "chaotic",
+    "starter": "Quiz me. One question nobody could possibly answer."
+  },
+  {
+    "id": "wml-campus-treasure-hunt",
+    "prompt": "organise a treasure hunt across campus with no warning",
+    "tone": "chaotic",
+    "starter": "Where on campus would you hide the treasure?"
+  },
+  {
+    "id": "wml-wrong-name-all-semester",
+    "prompt": "call someone by the wrong name for a whole semester",
+    "tone": "chaotic",
+    "starter": "Three months of the wrong name: correct them, or just become Rohit?"
+  },
+  {
+    "id": "wml-first-day-tour-guide",
+    "prompt": "give a confident campus tour on their own first day",
+    "tone": "chaotic",
+    "starter": "Make up a completely false fact about a campus building."
+  },
+  {
+    "id": "wml-bag-left-at-canteen",
+    "prompt": "leave their bag at the canteen with their phone inside it",
+    "tone": "chaotic",
+    "starter": "You've left something important somewhere silly. What and where?"
+  },
+  {
+    "id": "wml-cricket-commentary",
+    "prompt": "commentate on everyday life like a cricket match",
+    "tone": "chaotic",
+    "starter": "Commentate on your walk to class. Two lines, full drama."
+  },
+  {
+    "id": "wml-hostel-talent-show",
+    "prompt": "turn a boring hostel evening into a talent show",
+    "tone": "chaotic",
+    "starter": "Your act at the talent show: singing, dancing or something alarming?"
+  },
+  {
+    "id": "wml-class-sings-for-prof",
+    "prompt": "get the whole class singing happy birthday to a professor",
+    "tone": "chaotic",
+    "starter": "Which professor deserves a surprise birthday song?"
+  },
+  {
+    "id": "wml-fest-poster-typo",
+    "prompt": "print the fest posters with the wrong day on them",
+    "tone": "chaotic",
+    "starter": "Funniest typo you've ever seen in print?"
+  },
+  {
+    "id": "wml-water-balloons-last-exam",
+    "prompt": "start a water-balloon fight after the last exam",
+    "tone": "chaotic",
+    "starter": "Last paper's done. What happens in the next ten minutes?"
+  },
+  {
+    "id": "wml-newspaper-photo-by-accident",
+    "prompt": "end up in a newspaper photo by accident",
+    "tone": "chaotic",
+    "starter": "Local paper, front page, your name in the headline. What does it say?"
+  },
+  {
+    "id": "wml-birthday-party-for-a-plant",
+    "prompt": "adopt a plant and throw it a birthday party",
+    "tone": "chaotic",
+    "starter": "The plant needs a name before its birthday. You're in charge."
+  },
+  {
+    "id": "wml-judge-a-contest-by-mistake",
+    "prompt": "walk into the wrong room at the fest and end up judging a contest",
+    "tone": "chaotic",
+    "starter": "What contest could you judge perfectly with zero training?"
+  },
+  {
+    "id": "wml-one-issue-hostel-paper",
+    "prompt": "start a hostel newspaper that lasts exactly one issue",
+    "tone": "chaotic",
+    "starter": "One issue only, so make it count. Which column are you writing?"
+  },
+  {
+    "id": "wml-hostel-award-night",
+    "prompt": "host a hostel award night with categories nobody asked for",
+    "tone": "chaotic",
+    "starter": "Invent an award you'd actually win this semester."
+  },
+  {
+    "id": "wml-lost-pen-search-party",
+    "prompt": "turn a lost pen into a campus-wide search party",
+    "tone": "chaotic",
+    "starter": "Smallest thing you've ever turned a room upside down for?"
+  },
+  {
+    "id": "wml-three-guests-become-thirty",
+    "prompt": "invite three friends over and end up hosting thirty",
+    "tone": "chaotic",
+    "starter": "Your three guests just became thirty. What do you feed them?"
+  },
+  {
+    "id": "wml-biscuit-press-conference",
+    "prompt": "hold a press conference about who finished the biscuits",
+    "tone": "chaotic",
+    "starter": "The biscuits are gone and you're at the microphone. Statement, please."
+  },
+  {
+    "id": "wml-carrom-tournament",
+    "prompt": "turn one game of carrom into a full tournament",
+    "tone": "chaotic",
+    "starter": "Carrom, cards or table tennis: which one are you unbeatable at?"
+  },
+  {
+    "id": "wml-class-on-the-lawn",
+    "prompt": "talk a professor into holding class out on the lawn",
+    "tone": "chaotic",
+    "starter": "Convince a professor to teach outside. You get one sentence."
+  },
+  {
+    "id": "wml-cycle-out-auto-back",
+    "prompt": "set off to cycle across town and come back in an auto",
+    "tone": "chaotic",
+    "starter": "How far would you cycle before calling an auto? No lying."
+  },
+  {
+    "id": "wml-debug-in-the-wifi-corridor",
+    "prompt": "debug code at 3 AM in the one corridor spot with Wi-Fi",
+    "tone": "chaotic",
+    "starter": "Where does the campus Wi-Fi actually work? Asking for everyone."
+  },
+  {
+    "id": "wml-terrace-bedsheet-cinema",
+    "prompt": "turn the hostel terrace into a cinema with a bedsheet",
+    "tone": "chaotic",
+    "starter": "What film would you screen for the whole hostel?"
+  },
+  {
+    "id": "wml-floor-wide-pillow-fight",
+    "prompt": "start a pillow fight that spreads to the whole floor",
+    "tone": "chaotic",
+    "starter": "Pillow fight strategy: charge first or guard the door?"
+  },
+  {
+    "id": "wml-chase-the-college-bus",
+    "prompt": "chase the college bus like the last scene of a film",
+    "tone": "chaotic",
+    "starter": "The bus is moving and the driver's seen you. Run, wave or accept it?"
+  },
+  {
+    "id": "wml-mess-plate-band",
+    "prompt": "start a band with mess plates and spoons for drums",
+    "tone": "chaotic",
+    "starter": "Name the band. Bonus points for the first album."
+  },
+  {
+    "id": "wml-professor-bats-for-hostel",
+    "prompt": "get a professor to bat in a hostel cricket match",
+    "tone": "chaotic",
+    "starter": "Pick a professor to open the batting. Now pick a wicketkeeper."
+  },
+  {
+    "id": "wml-slideshow-for-a-plan",
+    "prompt": "make a full slideshow to pitch a weekend plan to friends",
+    "tone": "chaotic",
+    "starter": "Slide one of your pitch for this weekend says..."
+  },
+  {
+    "id": "wml-class-cheers-the-projector",
+    "prompt": "get the whole class cheering when the projector finally works",
+    "tone": "chaotic",
+    "starter": "Smallest thing a whole class has ever cheered for?"
+  },
+  {
+    "id": "wml-last-bite-away",
+    "prompt": "give away the last bite without being asked",
+    "tone": "sweet",
+    "starter": "Who gets your last bite without even asking?"
+  },
+  {
+    "id": "wml-notes-for-absent-friend",
+    "prompt": "make an extra copy of their notes for a friend who missed class",
+    "tone": "sweet",
+    "starter": "Who's always had your back in class?"
+  },
+  {
+    "id": "wml-remember-the-tiny-thing",
+    "prompt": "remember a tiny thing someone mentioned once, months ago",
+    "tone": "sweet",
+    "starter": "Has anyone ever remembered a tiny thing about you that surprised you?"
+  },
+  {
+    "id": "wml-calm-the-viva-queue",
+    "prompt": "calm everyone down outside the viva room",
+    "tone": "sweet",
+    "starter": "Someone's panicking outside the viva room. What do you tell them?"
+  },
+  {
+    "id": "wml-walk-friend-back",
+    "prompt": "walk a friend all the way back after a late night",
+    "tone": "sweet",
+    "starter": "Best late-night walk you've had on campus?"
+  },
+  {
+    "id": "wml-lost-first-year-welcome",
+    "prompt": "make a lost first-year feel at home",
+    "tone": "sweet",
+    "starter": "Who made you feel at home in your first week here?"
+  },
+  {
+    "id": "wml-hype-before-presenting",
+    "prompt": "hype up a friend right before their presentation",
+    "tone": "sweet",
+    "starter": "Pep talk, please. I'm on stage in ten seconds."
+  },
+  {
+    "id": "wml-keep-the-group-together",
+    "prompt": "keep the whole group in touch long after college",
+    "tone": "sweet",
+    "starter": "Who from college will you still be calling at forty?"
+  },
+  {
+    "id": "wml-night-before-teacher",
+    "prompt": "explain the whole syllabus to friends the night before the exam",
+    "tone": "sweet",
+    "starter": "Teach me one topic from your branch in two lines."
+  },
+  {
+    "id": "wml-power-bank-for-the-row",
+    "prompt": "share their power bank with the whole row",
+    "tone": "sweet",
+    "starter": "Most useful thing in your bag, and who borrows it most?"
+  },
+  {
+    "id": "wml-laugh-at-every-joke",
+    "prompt": "laugh at every bad joke so nobody feels awkward",
+    "tone": "sweet",
+    "starter": "Worst joke you know, please. I promise to laugh."
+  },
+  {
+    "id": "wml-stay-back-after-lab",
+    "prompt": "stay back after the lab to help someone finish",
+    "tone": "sweet",
+    "starter": "Who's saved you at the very last minute?"
+  },
+  {
+    "id": "wml-good-luck-every-exam",
+    "prompt": "send a good-luck message before every exam",
+    "tone": "sweet",
+    "starter": "Best good-luck message you've ever got?"
+  },
+  {
+    "id": "wml-nobody-left-out",
+    "prompt": "make sure nobody's left out of the group photo",
+    "tone": "sweet",
+    "starter": "Which group photo would you frame, and who's in it?"
+  },
+  {
+    "id": "wml-advice-everyone-takes",
+    "prompt": "give the advice everyone ends up taking",
+    "tone": "sweet",
+    "starter": "What advice do you give everyone and never follow yourself?"
+  },
+  {
+    "id": "wml-first-call-in-trouble",
+    "prompt": "be the first call when something goes wrong",
+    "tone": "sweet",
+    "starter": "Something's gone wrong and you get one call. Who picks up?"
+  },
+  {
+    "id": "wml-bad-day-playlist",
+    "prompt": "make a playlist for a friend's bad day",
+    "tone": "sweet",
+    "starter": "Bad-day playlist, track one. What is it?"
+  },
+  {
+    "id": "wml-thank-the-mess-staff",
+    "prompt": "thank the mess staff after every single meal",
+    "tone": "sweet",
+    "starter": "Who on campus deserves a thank-you and never gets one?"
+  },
+  {
+    "id": "wml-actually-turn-up",
+    "prompt": "turn up exactly when they said they would",
+    "tone": "sweet",
+    "starter": "Most reliable person you know, and what makes them that way?"
+  },
+  {
+    "id": "wml-senior-juniors-trust",
+    "prompt": "become the senior every junior trusts",
+    "tone": "sweet",
+    "starter": "Which senior do you look up to, and why?"
+  },
+  {
+    "id": "wml-celebrate-small-wins",
+    "prompt": "celebrate a friend's small win like it's their own",
+    "tone": "sweet",
+    "starter": "Small win from this week? I'm ready to overreact."
+  },
+  {
+    "id": "wml-compliment-a-stranger",
+    "prompt": "compliment a stranger and make their whole day",
+    "tone": "sweet",
+    "starter": "When did a stranger last make your day?"
+  },
+  {
+    "id": "wml-snacks-for-whole-trip",
+    "prompt": "carry snacks for everyone on a long journey",
+    "tone": "sweet",
+    "starter": "Pack the snack bag for a ten-hour train. Three things only."
+  },
+  {
+    "id": "wml-nobody-walks-alone",
+    "prompt": "slow down so the last person in the group never walks alone",
+    "tone": "sweet",
+    "starter": "Who do you always wait for, even when you're late?"
+  },
+  {
+    "id": "wml-defend-absent-friend",
+    "prompt": "stand up for a friend who isn't in the room",
+    "tone": "sweet",
+    "starter": "Who would you defend, no questions asked?"
+  },
+  {
+    "id": "wml-organise-the-farewell",
+    "prompt": "organise the batch farewell and make it perfect",
+    "tone": "sweet",
+    "starter": "You're planning the farewell. First thing on the list?"
+  },
+  {
+    "id": "wml-listen-to-whole-rant",
+    "prompt": "listen to a whole rant without once checking their phone",
+    "tone": "sweet",
+    "starter": "Two minutes to rant about anything you like. I'm listening."
+  },
+  {
+    "id": "wml-keep-a-secret-forever",
+    "prompt": "keep a friend's secret for years",
+    "tone": "sweet",
+    "starter": "What makes someone easy to trust, for you?"
+  },
+  {
+    "id": "wml-exactly-right-gift",
+    "prompt": "give a gift that's exactly right without ever asking",
+    "tone": "sweet",
+    "starter": "Most thoughtful gift you've ever been given?"
+  },
+  {
+    "id": "wml-best-chai-on-floor",
+    "prompt": "make the best chai on the whole floor",
+    "tone": "sweet",
+    "starter": "Whose chai do you trust most on campus?"
+  },
+  {
+    "id": "wml-carry-a-strangers-bag",
+    "prompt": "help a stranger carry their bag up the station stairs",
+    "tone": "sweet",
+    "starter": "Seen any small kindness lately? I collect them."
+  },
+  {
+    "id": "wml-ask-how-it-went",
+    "prompt": "remember to ask how the interview went, the day after",
+    "tone": "sweet",
+    "starter": "Got anything big coming up? I'll ask how it went."
+  },
+  {
+    "id": "wml-introduce-best-friends",
+    "prompt": "introduce two people who become best friends",
+    "tone": "sweet",
+    "starter": "Which two friends of yours should meet each other?"
+  },
+  {
+    "id": "wml-fix-anyones-laptop",
+    "prompt": "fix anyone's laptop, phone or cycle, no questions asked",
+    "tone": "sweet",
+    "starter": "Proudest repair of your life? Phones, fans and friendships all count."
+  },
+  {
+    "id": "wml-group-project-peacemaker",
+    "prompt": "keep the group project calm when it starts falling apart",
+    "tone": "sweet",
+    "starter": "Two teammates arguing, ten minutes to submission. What do you say?"
+  },
+  {
+    "id": "wml-quiet-one-gets-heard",
+    "prompt": "make sure the quietest person in the room gets heard",
+    "tone": "sweet",
+    "starter": "The quiet ones have the best stories. Who proves it?"
+  },
+  {
+    "id": "wml-kindest-slam-book-note",
+    "prompt": "write the kindest message in everyone's slam book",
+    "tone": "sweet",
+    "starter": "Write my slam book page. One line, be kind."
+  },
+  {
+    "id": "wml-sweets-for-the-floor",
+    "prompt": "come back from the holidays with sweets for the whole floor",
+    "tone": "sweet",
+    "starter": "Best thing anyone's ever brought back for you?"
+  },
+  {
+    "id": "wml-time-for-everyone",
+    "prompt": "make time for everyone, even in exam week",
+    "tone": "sweet",
+    "starter": "Who makes time for you, however busy they are?"
+  },
+  {
+    "id": "wml-see-a-friend-off",
+    "prompt": "come to the station just to see a friend off",
+    "tone": "sweet",
+    "starter": "Station goodbyes: quick wave, or stand there till the train's gone?"
+  },
+  {
+    "id": "wml-explain-the-inside-joke",
+    "prompt": "explain the inside joke to whoever just joined",
+    "tone": "sweet",
+    "starter": "Try explaining an inside joke to me. It won't be funny, do it anyway."
+  },
+  {
+    "id": "wml-sunday-8am-support",
+    "prompt": "turn up for a friend's event, even at 8 AM on a Sunday",
+    "tone": "sweet",
+    "starter": "Whose event would you get up at 7 on a Sunday for?"
+  },
+  {
+    "id": "wml-three-hour-lab-flies",
+    "prompt": "make a three-hour lab feel like ten minutes",
+    "tone": "sweet",
+    "starter": "What makes a good lab partner: skill, snacks or jokes?"
+  },
+  {
+    "id": "wml-umbrella-given-away",
+    "prompt": "give away their umbrella and walk back in the rain",
+    "tone": "sweet",
+    "starter": "Kindest thing anyone's done for you on a rainy day?"
+  }
+]

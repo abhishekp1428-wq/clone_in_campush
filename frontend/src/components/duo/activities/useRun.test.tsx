@@ -140,14 +140,16 @@ const tot = (over: Partial<ThisOrThatRun> = {}): ThisOrThatRun => ({
   moment: null,
   ended: false,
   questionIds: ["q1", "q2"],
+  hand: true,
   rounds: [],
   sealed: [],
   partnerAnswered: [],
+  partnerProgress: 0,
   ...over,
 });
 /** The viewer's pick on q1, kept by the server and sealed until the other person picks. */
-const picked = (choice: 0 | 1 = 0) => [{ questionId: "q1", mine: choice }];
-const pick = (choice: 0 | 1 = 0) => ({ type: "choice" as const, choice });
+const picked = (choice: 0 | 1 = 0) => [{ questionId: "q1", mine: choice, flag: false }];
+const pick = (choice: 0 | 1 = 0) => ({ type: "choice" as const, choice, flag: false });
 
 const npat = (over: Partial<NameGameRun> = {}): NameGameRun => ({
   id: "npat-1",
@@ -437,6 +439,19 @@ describe("useRun sending an answer again", () => {
     expect(result.current.error).toBe("This game is over.");
     expect(app.startActivity).toHaveBeenCalledOnce();
   });
+
+  it("says when it was the words that were refused, until the next try", async () => {
+    const { result } = await hook();
+    expect(result.current.refused).toBe(false);
+    app.answerActivity.mockRejectedValueOnce(
+      new ApiError({ kind: "http", status: 422, code: "contact_details_refused", title: "Links can't go in a free answer." }),
+    );
+    await act(async () => void (await result.current.answer("q1", pick())));
+    expect(result.current.refused).toBe(true);
+    app.answerActivity.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => void (await result.current.answer("q1", pick())));
+    expect(result.current.refused).toBe(false);
+  });
 });
 
 describe("useRun starting", () => {
@@ -486,7 +501,7 @@ describe("useRun starting", () => {
 });
 
 describe("answered", () => {
-  const revealed = { questionId: "q1", mine: 0, theirs: 1 } as const;
+  const revealed = { questionId: "q1", mine: 0, theirs: 1, mineFlag: false, theirsFlag: false } as const;
 
   it("has a pick in once it's sealed or revealed, and every question once the run is done", () => {
     expect(answered(tot(), "q1")).toBe(false);

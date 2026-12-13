@@ -5,6 +5,7 @@ receives until then is searched for her answers, and so is the whole log."""
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 import httpx
@@ -93,7 +94,7 @@ async def _play(auth: AuthHarness) -> None:
         await answered(alice, duo, hangout["id"], "picks", picks)
         game = await start(alice, duo, "this_or_that")
         question = game["questionIds"][0]
-        await answered(alice, duo, game["id"], question, choice(1))
+        await answered(alice, duo, game["id"], question, {**choice(1), "flag": True})
         movie = await start(alice, duo, "movie_pick")
         await answered(
             alice,
@@ -122,9 +123,13 @@ async def _play(auth: AuthHarness) -> None:
         await seen.events(bob_live)
 
         assert seen.leaked() == []
+        # Alice's flag (on her This or That pick) is sealed with the pick.
+        assert not [body for body in seen.bodies if re.search(r'"\w*[fF]lag":\s*true', body)]
         assert views["this_or_that"]["rounds"] == []
         assert views["this_or_that"]["sealed"] == []
-        assert views["this_or_that"]["partnerAnswered"] == [question]
+        # A hand: how many they've answered, never which.
+        assert views["this_or_that"]["partnerAnswered"] == []
+        assert views["this_or_that"]["partnerProgress"] == 1
         assert views["movie_pick"]["rounds"][0]["theirs"] is None
         for kind in (
             "our_questions",

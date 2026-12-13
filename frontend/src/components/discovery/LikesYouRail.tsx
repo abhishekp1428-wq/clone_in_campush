@@ -61,7 +61,7 @@ export function LikesYouRail({ profiles, hidden, onOpen, onSeeAll }: LikesYouRai
               aria-label={`${profile.name}, ${profile.age}, likes you. View profile`}
               className="group relative block h-29 w-22 overflow-hidden rounded-[1.1rem] card-shadow ring-1 ring-black/5 tap"
             >
-              <Photo src={profile.photos[0]} alt="" frameClassName="h-full w-full" />
+              <Photo src={profile.thumbnails[0]} alt="" loading="lazy" frameClassName="h-full w-full" />
               <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-black/75 via-black/30 to-transparent px-2 pb-1.5 pt-6 text-left text-white">
                 <span className="block truncate text-[0.85rem] font-semibold leading-tight">
                   {profile.name}, {profile.age}

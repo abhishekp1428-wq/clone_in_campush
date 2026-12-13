@@ -5,7 +5,6 @@ the service sees with one whose ``randbelow`` plays a script of last digits."""
 
 from __future__ import annotations
 
-import secrets
 from types import SimpleNamespace
 from typing import Any
 
@@ -39,9 +38,7 @@ def digits(monkeypatch: pytest.MonkeyPatch) -> list[int]:
         assert n == 199
         return _draw(script.pop(0))
 
-    monkeypatch.setattr(
-        service, "secrets", SimpleNamespace(randbelow=randbelow, SystemRandom=secrets.SystemRandom)
-    )
+    monkeypatch.setattr(service, "secrets", SimpleNamespace(randbelow=randbelow))
     return script
 
 
@@ -67,9 +64,7 @@ async def test_cricket_rolls_once_and_retry_keeps_page(
 ) -> None:
     # Page 146 (rand 72) the first time, and never a different page for the same command.
     rolls = iter([72, 10, 10])
-    monkeypatch.setattr(
-        service, "secrets", SimpleNamespace(randbelow=lambda n: next(rolls), SystemRandom=None)
-    )
+    monkeypatch.setattr(service, "secrets", SimpleNamespace(randbelow=lambda n: next(rolls)))
     pair = await matched_pair(auth)
     async with client_of(auth, pair.a) as alice:
         run = await start(alice, pair.duo_id, "book_cricket")

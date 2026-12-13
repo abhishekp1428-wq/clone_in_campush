@@ -19,7 +19,7 @@ from sqlalchemy.dialects.postgresql import Insert, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import not_found
-from app.db.database import Database
+from app.db.database import Database, allow_long_statements
 from app.db.enums import GenderPreference, NotificationKind, UserStatus
 from app.db.models import CollegeMembership, DiscoveryPreference, Profile, User
 from app.db.models.notifications import Notification
@@ -173,6 +173,8 @@ async def announce_arrival(db: AsyncSession, newcomer_id: uuid.UUID) -> int:
     (A2). The claim on ``arrival_announced_at`` is what makes a redelivered
     event a no-op, and it commits with the notices or not at all.
     """
+    # A notice for everyone on the campus: longer than a request may take.
+    await allow_long_statements(db)
     claimed = (
         await db.execute(
             update(Profile)
@@ -363,6 +365,7 @@ PRUNE_CHUNK = 5000
 
 async def prune(db: AsyncSession) -> int:
     """Deletes notifications past their keeping time, a chunk at a time."""
+    await allow_long_statements(db)
     now = datetime.now(UTC)
     old = (
         select(Notification.id)

@@ -68,6 +68,7 @@ export function ChatRequests({ onAccepted }: { onAccepted: () => void }) {
               <Photo
                 src={request.from.photoUrl ?? undefined}
                 alt=""
+                loading="lazy"
                 frameClassName="h-11 w-11 shrink-0 rounded-full"
               />
               <span className="min-w-0 flex-1">

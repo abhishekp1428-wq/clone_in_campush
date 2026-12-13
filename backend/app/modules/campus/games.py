@@ -68,8 +68,12 @@ INVITE_SECONDS = 60
 DECLINE_COOLDOWN_SECONDS = 600
 GAME_SECONDS = 600
 AFTER_END_SECONDS = 120
-ROUNDS = CONTENT.choice_rounds[ActivityKind.THIS_OR_THAT]
-QUESTIONS = CONTENT.choice_questions[ActivityKind.THIS_OR_THAT]
+# Its own round count, not the Duo's hand (content.json's ``campusRounds``).
+ROUNDS = CONTENT.campus_rounds
+# Every card but the tiebreakers, which close a Duo's hand.
+QUESTIONS = tuple(
+    card.id for card in CONTENT.choice_cards[ActivityKind.THIS_OR_THAT] if not card.tiebreak
+)
 INVITES_PER_HOUR = Limit("campus_invite", 20, 3_600)
 
 # Deletes a key only while it still holds the given value (releasing a busy

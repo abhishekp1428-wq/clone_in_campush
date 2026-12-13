@@ -18,7 +18,7 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, LargeBinary, String
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, LargeBinary, String, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -32,6 +32,12 @@ class IdCardCheck(Base):
         # The operator queue: oldest pending first.
         Index("ix_id_card_checks_status_created_at", "status", "created_at"),
         Index("ix_id_card_checks_user_id_created_at", "user_id", "created_at"),
+        # Only a check waiting for a decision holds its image.
+        Index(
+            "ix_id_card_checks_media_asset_id",
+            "media_asset_id",
+            postgresql_where=text("media_asset_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()

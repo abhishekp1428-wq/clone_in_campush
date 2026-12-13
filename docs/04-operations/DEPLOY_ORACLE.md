@@ -952,9 +952,88 @@ A restart mounts the new file. The site is down for about a second.
 That one `up -d --build` rebuilds both halves: the API image and the web app,
 which the `web` service republishes into the volume Caddy serves. Migrations
 run automatically on every start, so a deploy that adds one needs nothing
-extra. Because migrations run in the entrypoint, do not scale the API
-to more than one replica without changing that — two containers running
-`alembic upgrade head` at once will race.
+extra. Two containers starting at once take turns: the second waits for the
+first (a lock `backend/migrations/env.py` holds on its connection, so it lasts
+through an index built `CONCURRENTLY`), then finds nothing left to do.
+
+---
+
+## 17. PostgreSQL settings and query statistics **(shell)**
+
+`docker-compose.prod.yml` gives PostgreSQL 4 GB and settings for this server
+(the comments beside each say why). The first deploy that carries them restarts
+PostgreSQL once: expect 10 to 30 seconds of "try again" in the app. Do it at a
+quiet hour.
+
+```bash
+cd /opt/campus-crush/deploy
+./backup.sh
+df -h /                      # at least 10 GB free (up to 4 GB of it is write-ahead log)
+git -C /opt/campus-crush pull
+docker compose -f docker-compose.prod.yml up -d postgres
+docker compose -f docker-compose.prod.yml logs --tail 30 postgres
+docker compose -f docker-compose.prod.yml ps       # postgres: healthy
+# The settings took:
+docker compose -f docker-compose.prod.yml exec postgres psql -U campus_crush -d campus_crush \
+  -c "SHOW shared_buffers" -c "SHOW jit" -c "SHOW max_connections"   # 1GB, off, 60
+# Then the API, which brings the new indexes (below):
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+If PostgreSQL does not become healthy, take the settings back (next block) and
+run `up -d postgres` again. The data is untouched either way.
+
+Then, once, turn on the query statistics the settings load:
+
+```bash
+docker compose -f docker-compose.prod.yml exec postgres psql -U campus_crush -d campus_crush \
+  -c "CREATE EXTENSION IF NOT EXISTS pg_stat_statements"
+# A few days later, where the time goes (statements only, values already replaced by $1, $2...):
+docker compose -f docker-compose.prod.yml exec postgres psql -U campus_crush -d campus_crush -c \
+  "SELECT calls, round(total_exec_time) AS total_ms, round(mean_exec_time::numeric, 1) AS mean_ms, left(query, 120) FROM pg_stat_statements ORDER BY total_exec_time DESC LIMIT 25"
+```
+
+Slow statements (over half a second) and lock waits go to the PostgreSQL log
+with their text only, never their values.
+
+**Indexes need nothing by hand.** They arrive as a migration the API runs as it
+starts, built `CONCURRENTLY` so nothing waits while they build. If the API is
+stopped part way, the next start drops any index left half built and builds it
+again. To check none is left broken (prints nothing when all is well):
+
+```bash
+docker compose -f docker-compose.prod.yml exec postgres psql -U campus_crush -d campus_crush \
+  -c "SELECT indexrelid::regclass FROM pg_index WHERE NOT indisvalid"
+```
+
+**To take the settings back:** in `docker-compose.prod.yml`, delete the
+postgres service's `shm_size:` line and its whole `command:` block, set its
+memory limit back to `3g` (or `git revert` the commit that added them), then:
+
+```bash
+docker compose -f docker-compose.prod.yml exec postgres psql -U campus_crush -d campus_crush \
+  -c "DROP EXTENSION IF EXISTS pg_stat_statements"
+docker compose -f docker-compose.prod.yml up -d postgres
+```
+
+**Rolling the API back past migration 0047, and forward again.** Migration 0047
+adds `profiles.has_ready_photo`, which Discover reads and which the API keeps
+in step whenever a profile's photos change. An older API image doesn't know the
+column: if it runs for a while against the new database (the usual rollback,
+which leaves the database alone), profiles onboarded in that time keep the
+column's default of false and stay out of Discover until they next change their
+photos, and a profile whose photos were all removed keeps a true it no longer
+has. After rolling forward again, put the column right once. It changes only the
+rows that are wrong, and can be run as often as you like:
+
+```bash
+docker compose -f docker-compose.prod.yml exec postgres psql -U campus_crush -d campus_crush -c \
+  "UPDATE profiles SET has_ready_photo = NOT has_ready_photo WHERE has_ready_photo IS DISTINCT FROM EXISTS (SELECT 1 FROM profile_photos JOIN media_assets ON media_assets.id = profile_photos.media_asset_id WHERE profile_photos.user_id = profiles.user_id AND media_assets.status = 'ready')"
+```
+
+The other way round, a rollback that also takes the database back
+(`alembic downgrade 9c4e1a7b3d52`, which drops 0047 and 0046's indexes) needs
+nothing afterwards: going forward runs 0046 and 0047 again, backfill included.
 
 ---
 

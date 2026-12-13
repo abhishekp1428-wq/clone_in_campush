@@ -1,0 +1,2552 @@
+[
+  {
+    "id": "wyr-9am",
+    "prompt": "Would you rather skip a 9 AM class to sleep in, or make it there after staying up till 3?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Skip the 9 AM",
+        "phrase": "skipping the 9 AM",
+        "starter": "Best reason to skip a 9 AM?"
+      },
+      {
+        "label": "Stay up till 3",
+        "phrase": "staying up till 3",
+        "starter": "What keeps you up till 3, honestly?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-food-week",
+    "prompt": "Would you rather have free food for a whole week, or one whole day with no classes?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Free food for a week",
+        "phrase": "a week of free food",
+        "starter": "First thing you'd order in the free-food week?"
+      },
+      {
+        "label": "No classes for a day",
+        "phrase": "a day off classes",
+        "starter": "A free day. What's the plan?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-date",
+    "prompt": "Would you rather catch up over a noisy canteen lunch, or a quiet coffee that's an auto ride away?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Noisy canteen lunch",
+        "phrase": "the noisy canteen lunch",
+        "starter": "Which canteen order are we sharing?"
+      },
+      {
+        "label": "Quiet coffee, far off",
+        "phrase": "the quiet coffee an auto ride away",
+        "starter": "Coffee order. Go."
+      }
+    ]
+  },
+  {
+    "id": "wyr-fest",
+    "prompt": "Would you rather be in the thick of the fest crowd, or skip it for a quiet evening with one friend?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "College fest",
+        "phrase": "the college fest",
+        "starter": "Which fest event are you never missing?"
+      },
+      {
+        "label": "Quiet evening",
+        "phrase": "a quiet evening",
+        "starter": "What does a perfect quiet evening look like for you?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-trip",
+    "prompt": "Would you rather take short study breaks all week, or one full-day trip and catch up after?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Short study breaks",
+        "phrase": "short study breaks",
+        "starter": "Best study-break snack?"
+      },
+      {
+        "label": "Full-day trip",
+        "phrase": "a full-day trip",
+        "starter": "Where are we going on the day trip?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-group",
+    "prompt": "Would you rather lead the group project from day one, or quietly save it at 2 AM the night before?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Lead it",
+        "phrase": "leading the project",
+        "starter": "What kind of group leader are you?"
+      },
+      {
+        "label": "Save it at 2 AM",
+        "phrase": "the 2 AM save",
+        "starter": "Tell me about the greatest 2 AM save of your life."
+      }
+    ]
+  },
+  {
+    "id": "wyr-room",
+    "prompt": "Would you rather have a hostel room with a view and a long walk to food, or one next to the noisy canteen?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Room with a view",
+        "phrase": "the room with a view",
+        "starter": "Which view would you wake up to?"
+      },
+      {
+        "label": "Next to the canteen",
+        "phrase": "the room next to the canteen",
+        "starter": "Midnight canteen run: what's the order?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-silent-genius-partner",
+    "prompt": "Would you rather have a lab partner who knows it all but never speaks, or one who's fun but clueless?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "The silent genius",
+        "phrase": "the silent genius",
+        "starter": "Three hours of silence and perfect readings. How do you break the ice?"
+      },
+      {
+        "label": "Fun but clueless",
+        "phrase": "the fun, clueless partner",
+        "starter": "The readings are nonsense but you're both laughing. What goes in the file?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-solo-or-four-leaders",
+    "prompt": "Would you rather do the group project all alone, or with four people who all want to lead?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "All alone",
+        "phrase": "doing it all alone",
+        "starter": "No meetings, no arguments, no sleep. Which project have you carried like that?"
+      },
+      {
+        "label": "Four would-be leaders",
+        "phrase": "the four would-be leaders",
+        "starter": "Meeting one, and all four have already made a plan. How do you pick?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-exams-three-days",
+    "prompt": "Would you rather have all your exams in three days, or spread across three weeks?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "All in three days",
+        "phrase": "three days of exams",
+        "starter": "Three days of madness, then freedom. What does day four look like?"
+      },
+      {
+        "label": "Spread over three weeks",
+        "phrase": "three weeks of exams",
+        "starter": "A five-day gap always turns into one day of study. Which day is it?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-near-class-or-quiet",
+    "prompt": "Would you rather live two minutes from class in a noisy block, or twenty minutes away in a quiet one?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Two minutes, noisy",
+        "phrase": "the noisy room near class",
+        "starter": "Out of bed at 8:55, in class by 9. How much noise is that worth?"
+      },
+      {
+        "label": "Twenty minutes, quiet",
+        "phrase": "the quiet room far away",
+        "starter": "Twenty minutes each way is a whole podcast. Or is it thinking time?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-messy-or-loud-roommate",
+    "prompt": "Would you rather share a room with someone very messy, or someone always on loud calls?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "The messy one",
+        "phrase": "the messy roommate",
+        "starter": "Draw a line down the middle of the room. How many days does it hold?"
+      },
+      {
+        "label": "The loud-call one",
+        "phrase": "the roommate on loud calls",
+        "starter": "By March you'd know all their cousins by name. Join in, or leave the room?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-no-wifi-or-no-power",
+    "prompt": "Would you rather have no hostel Wi-Fi for a week, or no power after 10 PM for a week?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "No Wi-Fi for a week",
+        "phrase": "a week with no Wi-Fi",
+        "starter": "Day one is torture, day four is oddly nice. What are you doing by then?"
+      },
+      {
+        "label": "No power after 10",
+        "phrase": "no power after 10 PM",
+        "starter": "Torches, ghost stories, everyone out in the corridor. Or straight to bed?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-run-fest-or-enjoy",
+    "prompt": "Would you rather run the fest and see none of it, or enjoy all of it and have no hand in making it?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Run it, see none of it",
+        "phrase": "running the fest",
+        "starter": "Behind the stage with a walkie-talkie and no dinner. Why are you still smiling?"
+      },
+      {
+        "label": "Enjoy it, make none of it",
+        "phrase": "enjoying the fest",
+        "starter": "Somebody else's headache, your best night. Which event do you run to first?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-eight-to-one",
+    "prompt": "Would you rather have every class from 8 AM to 1 PM, or from 11 AM to 6 PM?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "8 AM to 1 PM",
+        "phrase": "the 8 AM to 1 PM days",
+        "starter": "Free by lunch, every single day. What would you finally start?"
+      },
+      {
+        "label": "11 AM to 6 PM",
+        "phrase": "the 11 AM to 6 PM days",
+        "starter": "No alarm, but it's dark when you walk out. What do you miss most?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-attendance-or-final",
+    "prompt": "Would you rather have no attendance rule and a very tough final, or strict attendance and an easy one?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "No attendance, tough final",
+        "phrase": "no attendance and a tough final",
+        "starter": "With no attendance rule, who's still in the room by week three?"
+      },
+      {
+        "label": "Attendance, easy final",
+        "phrase": "strict attendance and an easy final",
+        "starter": "You're in every class, but your mind isn't. Where does it usually go?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-hostel-or-pg",
+    "prompt": "Would you rather live in the hostel with a curfew, or in a PG with no curfew and a long ride in?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Hostel, with a curfew",
+        "phrase": "the hostel with a curfew",
+        "starter": "Best thing about hostel life that nobody tells you before you move in?"
+      },
+      {
+        "label": "PG, long ride in",
+        "phrase": "the PG with the long ride",
+        "starter": "First class at nine, forty minutes of traffic. What do you do on the way?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-only-labs",
+    "prompt": "Would you rather spend a whole semester only in labs, or only in lectures?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Only labs",
+        "phrase": "a semester of only labs",
+        "starter": "A lab coat every day for five months. What have you built by the end?"
+      },
+      {
+        "label": "Only lectures",
+        "phrase": "a semester of only lectures",
+        "starter": "Nothing to break, nothing to fix. Where do you sit for five months?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-present-or-report",
+    "prompt": "Would you rather present for ten minutes to the whole class, or write a forty-page report nobody reads?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Present for ten minutes",
+        "phrase": "the ten-minute presentation",
+        "starter": "Slide one, everybody's looking. How do you open?"
+      },
+      {
+        "label": "Write forty pages",
+        "phrase": "the forty-page report",
+        "starter": "Nobody's going to read it, so what do you hide on page 31?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-open-book-harder",
+    "prompt": "Would you rather have an open-book exam that's twice as hard, or a closed-book exam at the usual level?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Open book, twice as hard",
+        "phrase": "the hard open-book exam",
+        "starter": "You've got every book and no idea which page. Any system?"
+      },
+      {
+        "label": "Closed book, usual level",
+        "phrase": "the usual closed-book exam",
+        "starter": "Ten minutes before they let you in, what are you reading one last time?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-senior-guide-or-alone",
+    "prompt": "Would you rather have a senior guide you through everything, or work it all out yourself, mistakes and all?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "A senior to guide me",
+        "phrase": "a senior to guide you",
+        "starter": "Name a senior you'd actually listen to. What makes them worth it?"
+      },
+      {
+        "label": "Work it out myself",
+        "phrase": "working it out yourself",
+        "starter": "Mistakes are good teachers and very rude about it. What did one teach you?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-alone-at-mass-bunk",
+    "prompt": "Would you rather be the only one at a mass-bunked class, or the only one bunking a full class?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "The only one who turns up",
+        "phrase": "turning up alone",
+        "starter": "The whole class wants to know why you went in. Got your answer ready?"
+      },
+      {
+        "label": "The only one who bunks",
+        "phrase": "bunking alone",
+        "starter": "Full class, one empty chair, and it's yours. Where are you instead?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-safe-or-wild-project",
+    "prompt": "Would you rather do a final-year project that's safe and sure to work, or a wild one that might not?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Safe, and sure to work",
+        "phrase": "the safe project",
+        "starter": "It works, it's dull, and you sleep every night. What does it do?"
+      },
+      {
+        "label": "Wild, might not work",
+        "phrase": "the wild project",
+        "starter": "Pitch me the wild one. One sentence, completely unrealistic."
+      }
+    ]
+  },
+  {
+    "id": "wyr-brilliant-or-clear-prof",
+    "prompt": "Would you rather have a brilliant professor you can barely follow, or a clear one who never goes deep?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Brilliant, hard to follow",
+        "phrase": "the brilliant professor",
+        "starter": "Half of it flies past you, then one line changes everything. In which subject?"
+      },
+      {
+        "label": "Clear, never deep",
+        "phrase": "the clear professor",
+        "starter": "A good teacher can explain anything with a samosa. Try it with your subject."
+      }
+    ]
+  },
+  {
+    "id": "wyr-library-or-ground-all-night",
+    "prompt": "Would you rather have the library open all night, or the sports ground lit up all night?",
+    "theme": "campus",
+    "options": [
+      {
+        "label": "Library open all night",
+        "phrase": "the all-night library",
+        "starter": "3 AM in the library. Who else is there, and why?"
+      },
+      {
+        "label": "Ground lit all night",
+        "phrase": "the floodlit ground",
+        "starter": "Midnight, floodlights on, teams half full. What are we playing?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-mess-or-kettle",
+    "prompt": "Would you rather eat mess food all semester, or cook every meal yourself in a hostel kettle?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Mess food all semester",
+        "phrase": "a semester of mess food",
+        "starter": "Five months, one menu on repeat. Which dish carries you through?"
+      },
+      {
+        "label": "Kettle meals, every one",
+        "phrase": "cooking every meal in a kettle",
+        "starter": "Week six, kettle chef. What have you invented by now?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-no-chai-or-no-sweets",
+    "prompt": "Would you rather give up chai for a year, or give up sweets for a year?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "No chai for a year",
+        "phrase": "a year without chai",
+        "starter": "First cold morning without it. What are you holding instead?"
+      },
+      {
+        "label": "No sweets for a year",
+        "phrase": "a year without sweets",
+        "starter": "Somebody's birthday, cake on the table, and you can't. How do you survive it?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-same-order-or-new",
+    "prompt": "Would you rather order the same thing every time, or something new every time, regrets included?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "The same, every time",
+        "phrase": "the same order every time",
+        "starter": "They start writing before you speak. What's on the pad?"
+      },
+      {
+        "label": "Something new, every time",
+        "phrase": "something new every time",
+        "starter": "Regret, regret, regret, then the best meal of the year. What was it?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-cook-or-wash-up",
+    "prompt": "Would you rather cook dinner for eight friends, or wash up after them?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Cook for eight",
+        "phrase": "cooking for eight",
+        "starter": "Eight hungry people, one stove. What's on the menu?"
+      },
+      {
+        "label": "Wash up after eight",
+        "phrase": "washing up after eight",
+        "starter": "Sleeves up, sink full. What would make it almost fun?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-best-food-long-wait",
+    "prompt": "Would you rather wait an hour for the best food in Gwalior, or get average food in five minutes?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Best food, an hour's wait",
+        "phrase": "waiting an hour for the best",
+        "starter": "Which place in Gwalior has earned an hour of standing around?"
+      },
+      {
+        "label": "Average food, five minutes",
+        "phrase": "average food in five minutes",
+        "starter": "Hungry now beats delicious later. Your five-minute dinner is..."
+      }
+    ]
+  },
+  {
+    "id": "wyr-great-cook-hates-it",
+    "prompt": "Would you rather be a great cook who hates cooking, or a terrible cook who loves it?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Great cook, hates it",
+        "phrase": "the great cook who hates it",
+        "starter": "Everyone keeps asking you to cook and you can't stand it. Best excuse?"
+      },
+      {
+        "label": "Bad cook, loves it",
+        "phrase": "the terrible cook who loves it",
+        "starter": "Made with love, eaten with courage. Describe your signature dish."
+      }
+    ]
+  },
+  {
+    "id": "wyr-first-small-or-last-big",
+    "prompt": "Would you rather always be served first with the smallest plate, or last with the biggest?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "First, smallest plate",
+        "phrase": "being served first",
+        "starter": "Front of the queue, two spoons of rice. Do you dare ask for more?"
+      },
+      {
+        "label": "Last, biggest plate",
+        "phrase": "being served last",
+        "starter": "Everyone's finished and you're just starting. Do your friends wait?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-snack-stash",
+    "prompt": "Would you rather have an endless snack stash everyone knows about, or a small one that's your secret?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Endless, everyone knows",
+        "phrase": "the endless, famous stash",
+        "starter": "Once word gets out, who's knocking on your door first?"
+      },
+      {
+        "label": "Small and secret",
+        "phrase": "the small secret stash",
+        "starter": "Small, secret and guarded. What's in there that's worth all this?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-choose-where-we-eat",
+    "prompt": "Would you rather always choose where the group eats and take the blame, or never choose and eat anywhere?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "I choose, I get blamed",
+        "phrase": "choosing where to eat",
+        "starter": "You picked the place and it's closed. How do you save the evening?"
+      },
+      {
+        "label": "Never choose, eat anywhere",
+        "phrase": "never choosing",
+        "starter": "'Anywhere's fine.' Is it, though? Name one place you'd refuse."
+      }
+    ]
+  },
+  {
+    "id": "wyr-breakfast-or-sleep",
+    "prompt": "Would you rather eat breakfast every day but wake an hour earlier, or sleep in and never eat breakfast?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Breakfast, up an hour early",
+        "phrase": "breakfast every day",
+        "starter": "What has to be on the plate to get you up an hour early?"
+      },
+      {
+        "label": "Sleep in, no breakfast",
+        "phrase": "the extra hour of sleep",
+        "starter": "Stomach growling in a silent lecture. Which snack is in your bag?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-pani-puri-burst",
+    "prompt": "Would you rather have every pani puri burst in your hand, or every plate come with too little pani?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Every puri bursts",
+        "phrase": "the bursting puris",
+        "starter": "Pani down your sleeve every time, and you still go back. Why are we like this?"
+      },
+      {
+        "label": "Never enough pani",
+        "phrase": "never enough pani",
+        "starter": "How do you ask for more pani without losing your place in the circle?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-last-piece",
+    "prompt": "Would you rather always get the last piece but have everyone watch you take it, or never get it at all?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Take it, everyone watches",
+        "phrase": "taking the last piece",
+        "starter": "Ten eyes on you, one piece left. What do you say as you reach for it?"
+      },
+      {
+        "label": "Never get it",
+        "phrase": "never getting the last piece",
+        "starter": "Who in your group always ends up with the last piece? Name them."
+      }
+    ]
+  },
+  {
+    "id": "wyr-one-dish-perfect",
+    "prompt": "Would you rather cook one dish perfectly, or ten dishes fairly well?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "One dish, perfect",
+        "phrase": "one perfect dish",
+        "starter": "You open a place that serves one thing only. What's it called?"
+      },
+      {
+        "label": "Ten dishes, fairly well",
+        "phrase": "ten decent dishes",
+        "starter": "Ten decent dishes and nobody's ever bored. Which three do I get tonight?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-maggi-alone-or-shared",
+    "prompt": "Would you rather have 2 AM Maggi all to yourself, or share it with friends who eat half?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "All mine, at 2 AM",
+        "phrase": "the Maggi all to yourself",
+        "starter": "'Just one bite' is never one bite. How do you defend the pan?"
+      },
+      {
+        "label": "Shared, half gone",
+        "phrase": "sharing it with friends",
+        "starter": "Half the Maggi, twice the gossip. Who turns up with a fork?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-only-hot-or-only-cold-food",
+    "prompt": "Would you rather eat only hot food for a year, or only cold food?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Only hot food",
+        "phrase": "only hot food",
+        "starter": "Steaming hot soup in May. Convince me it's a good idea."
+      },
+      {
+        "label": "Only cold food",
+        "phrase": "only cold food",
+        "starter": "December fog, cold sandwich for dinner. Still happy with this?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-find-or-recreate-food",
+    "prompt": "Would you rather know the best food stall in every city, or cook any dish after one taste?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Best stall, every city",
+        "phrase": "knowing every best stall",
+        "starter": "Be my guide for one evening. Which city, and where do we eat first?"
+      },
+      {
+        "label": "Cook it after one taste",
+        "phrase": "cooking it after one taste",
+        "starter": "One taste and you can make it for ever. Whose recipe are you after?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-bad-favourite-or-none",
+    "prompt": "Would you rather have the mess make your favourite dish every week, badly, or never at all?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "Every week, badly",
+        "phrase": "your favourite, made badly",
+        "starter": "They've ruined it again this week. Which dish, and what went wrong?"
+      },
+      {
+        "label": "Never at all",
+        "phrase": "never seeing it in the mess",
+        "starter": "Some dishes are too precious for the mess. Which one must they never touch?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-all-night-or-great-canteen",
+    "prompt": "Would you rather have an all-night canteen that only makes Maggi, or a great one that shuts at 9?",
+    "theme": "food",
+    "options": [
+      {
+        "label": "All night, only Maggi",
+        "phrase": "the all-night Maggi canteen",
+        "starter": "A hot plate and whoever else couldn't sleep. What do you all talk about?"
+      },
+      {
+        "label": "Great food, shuts at 9",
+        "phrase": "the great one that shuts at 9",
+        "starter": "It's 8:52 and you're running. What do you order before the shutter drops?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-known-by-all-or-three",
+    "prompt": "Would you rather be known by everyone on campus, or known really well by just three people?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Known by everyone",
+        "phrase": "being known by everyone",
+        "starter": "Getting to class takes forty minutes now, with all the hellos. Tired yet?"
+      },
+      {
+        "label": "Known well by three",
+        "phrase": "being known well by three",
+        "starter": "Three people know the full story of you. What would they warn me about?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-youngest-or-oldest",
+    "prompt": "Would you rather be the youngest in a group of seniors, or the oldest in a group of juniors?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Youngest among seniors",
+        "phrase": "being the youngest",
+        "starter": "Everyone looks after you and nobody lets you decide. Fair trade?"
+      },
+      {
+        "label": "Oldest among juniors",
+        "phrase": "being the oldest",
+        "starter": "You're the wise one now. Let's hear your first piece of advice."
+      }
+    ]
+  },
+  {
+    "id": "wyr-canceller-or-cancelled",
+    "prompt": "Would you rather be the friend who always cancels, or the one who always gets cancelled on?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "The one who cancels",
+        "phrase": "being the one who cancels",
+        "starter": "'Something came up.' Give me a better one, I'm collecting them."
+      },
+      {
+        "label": "The one cancelled on",
+        "phrase": "being the one cancelled on",
+        "starter": "Ready to leave, and then the text comes. Where does the evening go instead?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-honest-or-kind-friend",
+    "prompt": "Would you rather have a friend who's honest even when it stings, or kind even when it isn't true?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Honest, even if it stings",
+        "phrase": "the honest friend",
+        "starter": "Everyone needs a friend who says 'don't send that'. Who's yours?"
+      },
+      {
+        "label": "Kind, even if not true",
+        "phrase": "the kind friend",
+        "starter": "'It was great, honestly.' When is a small lie the right thing to say?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-yes-to-everything",
+    "prompt": "Would you rather say yes to every plan for a month, or no to every plan for a month?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Yes to everything",
+        "phrase": "a month of yes",
+        "starter": "Day nine of saying yes and you're on a bus at dawn. How did this happen?"
+      },
+      {
+        "label": "No to everything",
+        "phrase": "a month of no",
+        "starter": "Thirty days of no. What are you saving all that time for?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-speech-or-small-talk",
+    "prompt": "Would you rather give a speech to 2,000 people at the fest, or make small talk with one stranger for an hour?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "A speech to 2,000",
+        "phrase": "the speech to 2,000",
+        "starter": "Two thousand faces, one mic. What's your first line?"
+      },
+      {
+        "label": "An hour of small talk",
+        "phrase": "the hour of small talk",
+        "starter": "A whole hour with a stranger needs one great question. Try yours on me."
+      }
+    ]
+  },
+  {
+    "id": "wyr-know-what-all-think",
+    "prompt": "Would you rather know exactly what everyone thinks of you, or never know what anyone thinks of you?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Know what everyone thinks",
+        "phrase": "knowing what everyone thinks",
+        "starter": "Would you read the whole report, or stop after the nice bits?"
+      },
+      {
+        "label": "Never know",
+        "phrase": "never knowing",
+        "starter": "Not knowing is very restful. Whose opinion would you still ask for?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-win-every-argument",
+    "prompt": "Would you rather win every argument but annoy everyone a little, or lose every argument and be liked by all?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Win every argument",
+        "phrase": "winning every argument",
+        "starter": "Pick a small, silly topic and win the argument against me right now."
+      },
+      {
+        "label": "Lose, but be liked",
+        "phrase": "being liked by all",
+        "starter": "'You're right, you're right.' How often do you say it without meaning it?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-new-friend-every-week",
+    "prompt": "Would you rather make a new friend every week, or keep your old friends exactly as close forever?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "A new friend every week",
+        "phrase": "a new friend every week",
+        "starter": "Fifty-two new people a year. Where do you even find them?"
+      },
+      {
+        "label": "Old friends, always close",
+        "phrase": "old friends, always close",
+        "starter": "Same people, same jokes, thirty years later. Which joke is still running?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-agree-or-argue-friends",
+    "prompt": "Would you rather have friends who agree on everything, or ones who argue all day and stay close?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Agree on everything",
+        "phrase": "friends who always agree",
+        "starter": "When nobody ever disagrees, how do you find out you're wrong?"
+      },
+      {
+        "label": "Argue, but stay close",
+        "phrase": "friends who argue",
+        "starter": "Shouting about films at 1 AM, breakfast together at nine. What started it?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-listener-or-listened-to",
+    "prompt": "Would you rather be everyone's go-to listener, or the friend who always gets listened to?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Everyone's listener",
+        "phrase": "being everyone's listener",
+        "starter": "Everybody's problems, all in one head. And who do you talk to?"
+      },
+      {
+        "label": "Always listened to",
+        "phrase": "always being listened to",
+        "starter": "The floor's yours and nobody's going to interrupt. What's the topic?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-silly-nickname-or-none",
+    "prompt": "Would you rather have a silly nickname the whole batch uses forever, or no nickname at all?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "A silly nickname, forever",
+        "phrase": "a silly nickname forever",
+        "starter": "It's getting printed on your farewell T-shirt. What does it say?"
+      },
+      {
+        "label": "No nickname at all",
+        "phrase": "no nickname at all",
+        "starter": "Full name, every time, like a roll call. Would you miss having one?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-know-every-secret",
+    "prompt": "Would you rather know every secret on campus and tell no one, or never know any of them?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Know every secret",
+        "phrase": "knowing every secret",
+        "starter": "All that news and you can't tell a soul. How many days do you last?"
+      },
+      {
+        "label": "Know nothing",
+        "phrase": "knowing nothing",
+        "starter": "Last to hear anything, and sleeping beautifully. Is gossip overrated?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-one-keeper-or-five",
+    "prompt": "Would you rather one friend knew all your secrets, or five friends knew one each?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "One friend, all of them",
+        "phrase": "one friend who knows it all",
+        "starter": "That's a big job for one person. How did they earn it?"
+      },
+      {
+        "label": "Five friends, one each",
+        "phrase": "five friends with one each",
+        "starter": "One dinner together and they could piece it all together. Nervous?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-one-big-compliment",
+    "prompt": "Would you rather get one huge compliment a year, or one small one every day?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "One huge, once a year",
+        "phrase": "one huge compliment a year",
+        "starter": "It has to last you twelve months. Who do you want it from?"
+      },
+      {
+        "label": "A small one daily",
+        "phrase": "a small compliment daily",
+        "starter": "Today's small compliment: good choice. Tomorrow's is on you."
+      }
+    ]
+  },
+  {
+    "id": "wyr-room-with-best-friend",
+    "prompt": "Would you rather share a room with your best friend, or with a stranger and keep the friendship safe?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "My best friend",
+        "phrase": "rooming with your best friend",
+        "starter": "Best friends all day, then whose turn is it to sweep? First fight's about..."
+      },
+      {
+        "label": "A stranger, friendship safe",
+        "phrase": "rooming with a stranger",
+        "starter": "Your new roommate walks in with two bags. What's the first thing you ask?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-sorry-first",
+    "prompt": "Would you rather always be the first to say sorry, or always wait for the other person to say it?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "Always say sorry first",
+        "phrase": "saying sorry first",
+        "starter": "Saying it first isn't losing, but it feels like it. How do you manage?"
+      },
+      {
+        "label": "Wait for their sorry",
+        "phrase": "waiting for their sorry",
+        "starter": "Two stubborn people, zero sorries. How does this ever end?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-right-words-or-silence",
+    "prompt": "Would you rather always know the right thing to say, or always know when to say nothing?",
+    "theme": "social",
+    "options": [
+      {
+        "label": "The right words",
+        "phrase": "knowing the right words",
+        "starter": "A friend's had an awful day and looks at you. How do you start?"
+      },
+      {
+        "label": "When to say nothing",
+        "phrase": "knowing when to stay quiet",
+        "starter": "Staying quiet at the right moment is a real skill. Who do you know that has it?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-twenty-hour-train",
+    "prompt": "Would you rather take a 20-hour train ride with a window seat, or a 2-hour flight in the middle seat?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "20 hours, window seat",
+        "phrase": "the long ride by the window",
+        "starter": "Hour eleven. The book's done and the snacks are gone. Now what?"
+      },
+      {
+        "label": "2 hours, middle seat",
+        "phrase": "the short flight in the middle",
+        "starter": "Three people, two armrests in the middle. Who deserves them?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-famous-crowded-or-empty",
+    "prompt": "Would you rather see a famous place packed with crowds, or an unknown place with nobody around?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Famous and crowded",
+        "phrase": "the famous, crowded place",
+        "starter": "Which famous place is still worth all those selfie sticks?"
+      },
+      {
+        "label": "Unknown and empty",
+        "phrase": "the unknown, empty place",
+        "starter": "No signboard, no reviews, nobody there. How did you hear about it?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-thousand-photos-or-none",
+    "prompt": "Would you rather come back from a trip with a thousand photos, or none at all, just the memories?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "A thousand photos",
+        "phrase": "a thousand photos",
+        "starter": "A thousand photos and only one goes on the wall. What's it of?"
+      },
+      {
+        "label": "No photos, just memories",
+        "phrase": "just the memories",
+        "starter": "'You had to be there.' Describe a moment like that."
+      }
+    ]
+  },
+  {
+    "id": "wyr-one-long-trip",
+    "prompt": "Would you rather take one long trip a year, or a short weekend trip every month?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "One long trip",
+        "phrase": "one long trip a year",
+        "starter": "Eleven months of waiting for this one trip. It had better be to..."
+      },
+      {
+        "label": "A weekend every month",
+        "phrase": "a weekend trip every month",
+        "starter": "Twelve weekends, twelve places. Start with one near Gwalior."
+      }
+    ]
+  },
+  {
+    "id": "wyr-walk-in-heat-or-haggle",
+    "prompt": "Would you rather walk 3 km in the May sun, or haggle with five autos for one ride?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Walk in the heat",
+        "phrase": "walking in the heat",
+        "starter": "One bottle of water and pure stubbornness. What's playing in your ears?"
+      },
+      {
+        "label": "Haggle with five autos",
+        "phrase": "haggling with autos",
+        "starter": "Auto number four just laughed at you. Deliver your closing line."
+      }
+    ]
+  },
+  {
+    "id": "wyr-same-place-every-year",
+    "prompt": "Would you rather go back to one place you love every year, or never visit the same place twice?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Same place every year",
+        "phrase": "the same place every year",
+        "starter": "By year five the tea stall knows your order. Where is this?"
+      },
+      {
+        "label": "Never the same place",
+        "phrase": "a new place every time",
+        "starter": "The whole map and no repeats. Close your eyes and point. Where did you land?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-late-train-good-company",
+    "prompt": "Would you rather your train run eight hours late with great company, or on time next to a loud snorer?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "8 hours late, good company",
+        "phrase": "the late train with good company",
+        "starter": "Eight hours late and nobody minds. Who's sitting next to you?"
+      },
+      {
+        "label": "On time, loud snorer",
+        "phrase": "the on-time train with the snorer",
+        "starter": "By midnight that snore has a rhythm. Earplugs, or a gentle nudge?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-trip-without-phone",
+    "prompt": "Would you rather go on a week-long trip with no phone, or stay put with your phone and no plans?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "A trip, no phone",
+        "phrase": "the trip with no phone",
+        "starter": "No camera, no maps, no way to call. What do you pack instead?"
+      },
+      {
+        "label": "Stay put, with my phone",
+        "phrase": "staying put with your phone",
+        "starter": "Seven days with nowhere to be. What does day five look like?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-4am-or-late-train",
+    "prompt": "Would you rather catch a 4 AM train, or an 11 PM train that's always two hours late?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "The 4 AM train",
+        "phrase": "the 4 AM train",
+        "starter": "Sleep for three hours, or don't bother sleeping at all?"
+      },
+      {
+        "label": "The late 11 PM train",
+        "phrase": "the late 11 PM train",
+        "starter": "Midnight on the platform, still 'arriving shortly'. How do we pass the time?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-within-100-km",
+    "prompt": "Would you rather spend a year where nobody speaks your language, or never go more than 100 km from here?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "A year, no shared language",
+        "phrase": "a year with no shared language",
+        "starter": "Week one and you need to buy soap. How do you act that out?"
+      },
+      {
+        "label": "Within 100 km forever",
+        "phrase": "staying within 100 km",
+        "starter": "Draw a circle a hundred kilometres out from here. Best thing inside it?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-fort-sunrise-or-show",
+    "prompt": "Would you rather see Gwalior Fort at sunrise with nobody around, or at the evening light show with a crowd?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Sunrise, nobody there",
+        "phrase": "the fort at sunrise",
+        "starter": "Alarm at 4:30, city still asleep. Who could you talk into coming?"
+      },
+      {
+        "label": "Light show, big crowd",
+        "phrase": "the evening light show",
+        "starter": "Old stone, big lights, a booming voice. Which story should they tell next?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-plan-or-told-at-station",
+    "prompt": "Would you rather plan a trip for months, or only learn where you're going at the station?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Plan it for months",
+        "phrase": "months of planning",
+        "starter": "Admit it, there's a spreadsheet. How many tabs?"
+      },
+      {
+        "label": "Told at the station",
+        "phrase": "the surprise destination",
+        "starter": "You're packing for a place you don't know yet. What goes in the bag?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-every-state-or-one-country",
+    "prompt": "Would you rather visit every state in India for a day each, or one country abroad for a month?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Every state, a day each",
+        "phrase": "every state for a day",
+        "starter": "A day each and you can't go back. Which state gets the first morning?"
+      },
+      {
+        "label": "One country, a month",
+        "phrase": "a month in one country",
+        "starter": "Stay a month and you'll have a favourite bakery. In which country?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-chaos-trip-or-calm-trip",
+    "prompt": "Would you rather have a trip where everything goes wrong but makes a great story, or a smooth, dull one?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Chaos, great story",
+        "phrase": "the chaotic trip",
+        "starter": "Missed bus, wrong hotel, best night ever. What's your version?"
+      },
+      {
+        "label": "Smooth, a bit dull",
+        "phrase": "the smooth trip",
+        "starter": "Everything on time and nothing to report. Secretly the dream, isn't it?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-no-bag-or-no-charger",
+    "prompt": "Would you rather arrive on a trip without your bag, or without your charger?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "No bag",
+        "phrase": "arriving without your bag",
+        "starter": "Same T-shirt, day three. What do you miss most from that bag?"
+      },
+      {
+        "label": "No charger",
+        "phrase": "arriving without your charger",
+        "starter": "Four percent left and the trip's just starting. What do you save it for?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-dream-place-or-people",
+    "prompt": "Would you rather go to your dream place alone, or somewhere ordinary with your favourite people?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Dream place, alone",
+        "phrase": "the dream place, alone",
+        "starter": "There's nobody to say 'look at that' to. Do you say it anyway?"
+      },
+      {
+        "label": "Ordinary place, my people",
+        "phrase": "the ordinary place, your people",
+        "starter": "Boring town, best people. What do you all end up doing?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-tent-or-no-window-room",
+    "prompt": "Would you rather sleep in a tent under the stars, or in a comfy room with no windows?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Tent under the stars",
+        "phrase": "the tent under the stars",
+        "starter": "Something's rustling outside the tent. Who's going to check?"
+      },
+      {
+        "label": "Comfy room, no windows",
+        "phrase": "the comfy room, no windows",
+        "starter": "Soft bed, no idea if it's day or night. When do you finally come out?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-food-or-views-trip",
+    "prompt": "Would you rather take a trip with amazing food and dull views, or amazing views and dull food?",
+    "theme": "travel",
+    "options": [
+      {
+        "label": "Amazing food, dull views",
+        "phrase": "the trip with amazing food",
+        "starter": "Grey sky, ugly road, best meal of your life. What's on the plate?"
+      },
+      {
+        "label": "Amazing views, dull food",
+        "phrase": "the trip with amazing views",
+        "starter": "Cold sandwich, unbelievable view. Where are you sitting?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-lose-phone-or-laptop",
+    "prompt": "Would you rather lose your phone for a week, or your laptop for a week in project season?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "No phone for a week",
+        "phrase": "a week with no phone",
+        "starter": "Who'd be the first to think you're ignoring them?"
+      },
+      {
+        "label": "No laptop for a week",
+        "phrase": "a week with no laptop",
+        "starter": "Project due, laptop gone. Whose do you borrow, and what do you promise them?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-know-endings-or-no-rewatch",
+    "prompt": "Would you rather know the ending of every film before you watch it, or never be able to rewatch anything?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Know every ending",
+        "phrase": "knowing every ending",
+        "starter": "You know how it ends and your friends don't. Can you keep a straight face?"
+      },
+      {
+        "label": "Never rewatch",
+        "phrase": "never rewatching",
+        "starter": "Every film is a one-time thing now. Which one hurts most to give up?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-out-of-every-group",
+    "prompt": "Would you rather be removed from every group chat, or be the admin of all of them?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Out of every group",
+        "phrase": "leaving every group",
+        "starter": "Total silence. Which group do you beg to be let back into?"
+      },
+      {
+        "label": "Admin of every group",
+        "phrase": "being admin of every group",
+        "starter": "All that power. Who's gone before lunch?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-blue-ticks-for-all",
+    "prompt": "Would you rather have read receipts on for everyone, or off for everyone, including you?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Blue ticks for all",
+        "phrase": "read receipts for everyone",
+        "starter": "Seen at 9:14, and it's now 4 PM. What are they thinking?"
+      },
+      {
+        "label": "No ticks for anyone",
+        "phrase": "no read receipts at all",
+        "starter": "If nobody can tell you've read it, do you reply faster or slower?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-one-hour-or-public",
+    "prompt": "Would you rather have a one-hour daily screen limit, or have your screen time shown to everyone you know?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "One hour a day",
+        "phrase": "one hour of screen a day",
+        "starter": "You've got sixty minutes. Split them up for me, app by app."
+      },
+      {
+        "label": "Screen time made public",
+        "phrase": "public screen time",
+        "starter": "It's up on the notice board. Which app do you have to explain?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-no-music-or-no-videos",
+    "prompt": "Would you rather give up music for a month, or videos for a month?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "No music for a month",
+        "phrase": "a month without music",
+        "starter": "A month of nothing but your own humming. On which day do you crack?"
+      },
+      {
+        "label": "No videos for a month",
+        "phrase": "a month without videos",
+        "starter": "No clips, no shows, no tutorials. What do you watch while you eat?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-black-white-or-silent",
+    "prompt": "Would you rather watch every film in black and white, or every film with no sound?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Black and white",
+        "phrase": "black-and-white films",
+        "starter": "Some films would look better that way. Nominate one."
+      },
+      {
+        "label": "No sound",
+        "phrase": "films with no sound",
+        "starter": "You'll have to do the voices yourself. Which scene do you dub first?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-ten-percent-or-cracked",
+    "prompt": "Would you rather your phone always sit at 10% battery, or always have a cracked screen?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Always on 10%",
+        "phrase": "the phone on 10%",
+        "starter": "You live next to a socket now, like a plant by a window. Where's your corner?"
+      },
+      {
+        "label": "Always cracked",
+        "phrase": "the cracked screen",
+        "starter": "Every cracked screen has a backstory. Make yours sound heroic."
+      }
+    ]
+  },
+  {
+    "id": "wyr-slow-forever-or-fast-hour",
+    "prompt": "Would you rather have unlimited internet that's always slow, or very fast internet for one hour a day?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Unlimited, always slow",
+        "phrase": "unlimited slow internet",
+        "starter": "The circle spins, and you stare at it. What do you think about?"
+      },
+      {
+        "label": "Fast, one hour a day",
+        "phrase": "one fast hour a day",
+        "starter": "Your hour starts now. What's first in the download queue?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-post-everything",
+    "prompt": "Would you rather post everything you do, or never post anything again?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Post everything",
+        "phrase": "posting everything",
+        "starter": "Today's post, from exactly where you're sitting. What's the caption?"
+      },
+      {
+        "label": "Never post again",
+        "phrase": "never posting again",
+        "starter": "It happened and the internet never knew. Tell me one thing like that."
+      }
+    ]
+  },
+  {
+    "id": "wyr-chats-at-farewell",
+    "prompt": "Would you rather lose every chat you've ever had, or have one random chat read out at your farewell?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Lose every chat",
+        "phrase": "losing every chat",
+        "starter": "Years of messages gone in a second. Sad, or a tiny bit freeing?"
+      },
+      {
+        "label": "Read out at farewell",
+        "phrase": "a chat read out at farewell",
+        "starter": "A full auditorium, your spelling mistakes. Which group do you hope it is?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-notifications-off",
+    "prompt": "Would you rather turn off every notification for a month, or get one for every message in every group?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "All notifications off",
+        "phrase": "all notifications off",
+        "starter": "A month later you look up from your book. What have you missed?"
+      },
+      {
+        "label": "Every single ping",
+        "phrase": "every single ping",
+        "starter": "Ping in class, ping at dinner, ping at 3 AM. Which group broke you?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-playlist-out-loud",
+    "prompt": "Would you rather your playlist play out loud wherever you go, or never play music out loud again?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "My playlist, out loud",
+        "phrase": "your playlist out loud",
+        "starter": "You walk into a silent library and it starts. What's playing?"
+      },
+      {
+        "label": "Never out loud again",
+        "phrase": "music only in earphones",
+        "starter": "Nobody can judge your playlist any more. What goes straight on it?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-perfect-picks-or-stumble",
+    "prompt": "Would you rather be handed the perfect film for every mood, or only find films by stumbling on them?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Perfect picks, always",
+        "phrase": "the perfect picks",
+        "starter": "Tell me your mood and I'll pretend to be the machine."
+      },
+      {
+        "label": "Stumble on them myself",
+        "phrase": "stumbling on films yourself",
+        "starter": "Found by accident, loved ever since. Which film is it?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-lose-photos-or-contacts",
+    "prompt": "Would you rather lose every photo on your phone, or every contact on it?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Lose every photo",
+        "phrase": "losing every photo",
+        "starter": "You can save one before they all go. Which?"
+      },
+      {
+        "label": "Lose every contact",
+        "phrase": "losing every contact",
+        "starter": "How many phone numbers do you know by heart? Count, don't guess."
+      }
+    ]
+  },
+  {
+    "id": "wyr-cancelled-or-dragged-show",
+    "prompt": "Would you rather your favourite show end after one season, or run so long that it turns bad?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Ends after one season",
+        "phrase": "the show that ends too soon",
+        "starter": "One perfect season and then nothing. Which show still hurts?"
+      },
+      {
+        "label": "Runs till it's bad",
+        "phrase": "the show that runs too long",
+        "starter": "Season nine and nobody remembers the plot. Which show are we talking about?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-formal-or-shorthand-texts",
+    "prompt": "Would you rather text only in full, formal sentences, or only in short forms nobody else gets?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Full, formal sentences",
+        "phrase": "full, formal texts",
+        "starter": "Dear friend, I trust this finds you well. Kindly reply in the same style."
+      },
+      {
+        "label": "Short forms only",
+        "phrase": "texting in short forms",
+        "starter": "Teach me one of yours. I'll pretend I already knew it."
+      }
+    ]
+  },
+  {
+    "id": "wyr-watch-every-reel-or-none",
+    "prompt": "Would you rather have to watch every reel anyone sends you, or never be sent a reel again?",
+    "theme": "screen",
+    "options": [
+      {
+        "label": "Watch every reel",
+        "phrase": "watching every reel",
+        "starter": "Forty-one unwatched reels, all from the same friend. Who is it?"
+      },
+      {
+        "label": "Never sent one again",
+        "phrase": "never being sent one",
+        "starter": "With no reels to send, you'd need to start a real chat. Opening line?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-twenty-early-or-ten-late",
+    "prompt": "Would you rather always arrive twenty minutes early, or always ten minutes late?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Twenty minutes early",
+        "phrase": "always twenty minutes early",
+        "starter": "First one there, guarding five chairs. What do you do till the rest show up?"
+      },
+      {
+        "label": "Ten minutes late",
+        "phrase": "always ten minutes late",
+        "starter": "Walk in, sit down, act like it was planned. Or do you have a speech?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-one-thing-or-five",
+    "prompt": "Would you rather do one thing at a time, slowly, or five things at once, each a little badly?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "One thing, slowly",
+        "phrase": "one thing at a time",
+        "starter": "Door shut, phone in another room. What gets that treatment from you?"
+      },
+      {
+        "label": "Five things at once",
+        "phrase": "five things at once",
+        "starter": "Cooking, calling, texting, half an assignment. Which one burns?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-cold-bath-or-no-fan",
+    "prompt": "Would you rather take a cold bath every morning in a Gwalior December, or sleep with no fan in May?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Cold bath in December",
+        "phrase": "the December cold bath",
+        "starter": "First mug of cold water, 7 AM, December. Describe the noise you make."
+      },
+      {
+        "label": "No fan in May",
+        "phrase": "no fan in May",
+        "starter": "Window open, wet towel, no fan. Any other tricks?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-finish-list-or-sleep",
+    "prompt": "Would you rather finish your to-do list and stay up till 2, or sleep at 11 with half of it left?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Finish it, up till 2",
+        "phrase": "finishing the list",
+        "starter": "It's 1:40 AM and one item's left. What is it?"
+      },
+      {
+        "label": "Sleep at 11, half done",
+        "phrase": "sleeping at 11",
+        "starter": "Half the list moves to tomorrow. Which job has been moving all month?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-lend-or-never",
+    "prompt": "Would you rather lend things freely and never get them back, or never lend anything at all?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Lend, never get it back",
+        "phrase": "lending freely",
+        "starter": "Somewhere out there is something of yours. Who's got it, and what is it?"
+      },
+      {
+        "label": "Never lend at all",
+        "phrase": "never lending",
+        "starter": "'Can I borrow your...' No. What's the item you'd never hand over?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-hot-water-early-or-late",
+    "prompt": "Would you rather have hot water only before 7 AM, or only after 10 PM?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Only before 7 AM",
+        "phrase": "hot water before 7 AM",
+        "starter": "6:45, bucket in hand, eyes half shut. How long is the queue?"
+      },
+      {
+        "label": "Only after 10 PM",
+        "phrase": "hot water after 10 PM",
+        "starter": "A hot bath at 11 and straight into bed. Why isn't everyone doing this?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-phone-outside-room",
+    "prompt": "Would you rather leave your phone outside your room every night, or sleep an hour less every night?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Phone outside the room",
+        "phrase": "the phone outside",
+        "starter": "The phone's in the corridor. What do you do with your hands?"
+      },
+      {
+        "label": "An hour less sleep",
+        "phrase": "an hour less sleep",
+        "starter": "'Last video,' for the sixth time. What was it about?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-keep-everything",
+    "prompt": "Would you rather keep every ticket, note and wrapper forever, or clear out everything each month?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Keep everything",
+        "phrase": "keeping everything",
+        "starter": "There's a box, isn't there? Tell me one thing that's in it."
+      },
+      {
+        "label": "Clear out monthly",
+        "phrase": "clearing out monthly",
+        "starter": "What have you thrown away and wanted back a week later?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-breaks-or-straight",
+    "prompt": "Would you rather take a break every 25 minutes, or work three hours straight and be done?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Break every 25 minutes",
+        "phrase": "a break every 25 minutes",
+        "starter": "The five-minute break just turned forty. What happened?"
+      },
+      {
+        "label": "Three hours straight",
+        "phrase": "three hours straight",
+        "starter": "Three hours, no breaks, nobody talk to me. What's on the desk to survive it?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-laundry-daily-or-pile",
+    "prompt": "Would you rather wash a few clothes by hand every day, or one huge pile once a month?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "A little every day",
+        "phrase": "washing a little every day",
+        "starter": "A bucket a day takes real discipline. Where did you learn it?"
+      },
+      {
+        "label": "One huge pile a month",
+        "phrase": "the monthly pile",
+        "starter": "You're down to the last clean T-shirt. Describe it."
+      }
+    ]
+  },
+  {
+    "id": "wyr-five-seconds-or-a-day",
+    "prompt": "Would you rather make every decision in five seconds, or take a whole day over every one?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Five seconds flat",
+        "phrase": "deciding in five seconds",
+        "starter": "Quick: tea or coffee, left or right, stay or go?"
+      },
+      {
+        "label": "A whole day each",
+        "phrase": "taking a whole day",
+        "starter": "A whole day to choose dinner. Who's waiting with you, and how angry are they?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-fix-it-yourself",
+    "prompt": "Would you rather fix everything yourself, a bit badly, or always call someone who knows how?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Fix it myself, badly",
+        "phrase": "fixing it yourself",
+        "starter": "It works, as long as you hold it at a certain angle. What is it?"
+      },
+      {
+        "label": "Call someone who knows",
+        "phrase": "calling someone who knows",
+        "starter": "Who's your person for broken things, and what do you owe them by now?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-hardest-first-or-last",
+    "prompt": "Would you rather always do the hardest task of the day first, or always save it for last?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Hardest first",
+        "phrase": "the hardest task first",
+        "starter": "Worst job of the day, done by ten. How do you reward yourself?"
+      },
+      {
+        "label": "Save it for last",
+        "phrase": "saving the hardest for last",
+        "starter": "You've cleaned, eaten and replied to everyone. What are you avoiding?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-pen-or-pencil-always",
+    "prompt": "Would you rather write everything in pen and never erase, or in pencil and never stop changing it?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Pen, never erase",
+        "phrase": "writing in pen",
+        "starter": "No edits, no second draft. What would you write first?"
+      },
+      {
+        "label": "Pencil, always changing",
+        "phrase": "writing in pencil",
+        "starter": "Version nine and you're still not happy. What do you keep redoing?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-carry-all-or-borrow-all",
+    "prompt": "Would you rather be the friend who carries everything, or the one who borrows everything?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Carry everything",
+        "phrase": "carrying everything",
+        "starter": "Tape, tissues, safety pins, a spare pen. What's the oddest thing in your bag?"
+      },
+      {
+        "label": "Borrow everything",
+        "phrase": "borrowing everything",
+        "starter": "You've asked the whole row for a charger. Who finally gives in?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-finish-every-book-or-drop",
+    "prompt": "Would you rather finish every book and show you start, or drop anything after one dull chapter?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Finish everything",
+        "phrase": "finishing everything",
+        "starter": "Page 300, hating every line, still going. Which book was it?"
+      },
+      {
+        "label": "Drop it, no regrets",
+        "phrase": "dropping it early",
+        "starter": "Chapter two and you're out. What did it do wrong?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-birthdays-or-deadlines",
+    "prompt": "Would you rather never forget a birthday but miss deadlines, or never miss a deadline but forget birthdays?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "Never forget a birthday",
+        "phrase": "never forgetting a birthday",
+        "starter": "Every wish on time, every assignment late. Do your friends know they're lucky?"
+      },
+      {
+        "label": "Never miss a deadline",
+        "phrase": "never missing a deadline",
+        "starter": "You submitted early and forgot your best friend's birthday. How do you fix this?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-on-time-or-perfect",
+    "prompt": "Would you rather hand in work on time but rough, or perfect but a day late?",
+    "theme": "habits",
+    "options": [
+      {
+        "label": "On time, rough",
+        "phrase": "on time and rough",
+        "starter": "Press submit, then spot the mistake one second later. What was it?"
+      },
+      {
+        "label": "Perfect, a day late",
+        "phrase": "perfect and a day late",
+        "starter": "A day late, but beautiful. How do you explain that to the professor?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-close-or-dream-job",
+    "prompt": "Would you rather have a good job close to the people you love, or your dream job 2,000 km away?",
+    "theme": "future",
+    "options": [
+      {
+        "label": "Good job, close by",
+        "phrase": "the good job close by",
+        "starter": "Dinner with your favourite people on a random Tuesday. Who's at the table?"
+      },
+      {
+        "label": "Dream job, 2,000 km away",
+        "phrase": "the dream job far away",
+        "starter": "Two thousand kilometres is a long way to go for work. Tell me about this job."
+      }
+    ]
+  },
+  {
+    "id": "wyr-startup-or-big-company",
+    "prompt": "Would you rather start your own company that might fail, or join a big one that almost surely won't?",
+    "theme": "future",
+    "options": [
+      {
+        "label": "My own risky start-up",
+        "phrase": "your own start-up",
+        "starter": "Three people, one small room, too much tea. What are you building?"
+      },
+      {
+        "label": "A safe big company",
+        "phrase": "the safe big company",
+        "starter": "Free coffee, weekends off, an ID card that opens doors. Which company?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-offer-or-wait-for-dream",
+    "prompt": "Would you rather take a decent offer on day one of placements, or wait for your dream company, no promises?",
+    "theme": "future",
+    "options": [
+      {
+        "label": "Take the decent offer",
+        "phrase": "the day-one offer",
+        "starter": "Offer signed on day one. How do you spend the rest of the season?"
+      },
+      {
+        "label": "Wait for the dream",
+        "phrase": "waiting for the dream",
+        "starter": "You said no to a sure thing. Which company is worth that?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-know-ten-years",
+    "prompt": "Would you rather know exactly where you'll be in ten years, or have no idea at all?",
+    "theme": "future",
+    "options": [
+      {
+        "label": "Know it exactly",
+        "phrase": "knowing exactly",
+        "starter": "It's all in a sealed envelope. What are you hoping it says?"
+      },
+      {
+        "label": "No idea at all",
+        "phrase": "not knowing at all",
+        "starter": "Ten years of surprises. What do you hope stays the same?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-famous-or-brilliant",
+    "prompt": "Would you rather be famous for something you're average at, or unknown for something you're brilliant at?",
+    "theme": "future",
+    "options": [
+      {
+        "label": "Famous, but average",
+        "phrase": "being famous and average",
+        "starter": "Your name's up on a billboard. What on earth is it for?"
+      },
+      {
+        "label": "Brilliant, unknown",
+        "phrase": "being brilliant and unknown",
+        "starter": "Go on, what are you secretly brilliant at? I'll keep it quiet."
+      }
+    ]
+  },
+  {
+    "id": "wyr-masters-or-work",
+    "prompt": "Would you rather study two more years for a master's, or start working straight after college?",
+    "theme": "future",
+    "options": [
+      {
+        "label": "Two more years of study",
+        "phrase": "two more years of study",
+        "starter": "Two more years, any subject, marks don't matter. What do you study?"
+      },
+      {
+        "label": "Straight into work",
+        "phrase": "going straight to work",
+        "starter": "First day, new shoes, no idea where the lift is. What's the job?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-boss-or-junior",
+    "prompt": "Would you rather be the boss of a small team, or the most junior person on a team of legends?",
+    "theme": "future",
+    "options": [
+      {
+        "label": "Boss of a small team",
+        "phrase": "being boss of a small team",
+        "starter": "Your first rule as boss, please. Make it one people would thank you for."
+      },
+      {
+        "label": "Junior among legends",
+        "phrase": "being junior among legends",
+        "starter": "You're the worst player on the best team ever. Who else is on it?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-home-or-office-friends",
+    "prompt": "Would you rather work from home forever, or always go to an office full of friends?",
+    "theme": "future",
+    "options": [
+      {
+        "label": "Home, forever",
+        "phrase": "working from home forever",
+        "starter": "Smart shirt, pyjamas, camera on. Would you ever leave the house again?"
+      },
+      {
+        "label": "Office full of friends",
+        "phrase": "the office full of friends",
+        "starter": "Lunch at one, gossip at four. Who from college gets the next desk?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-one-career-or-many",
+    "prompt": "Would you rather do one job your whole life and master it, or switch careers every five years?",
+    "theme": "future",
+    "options": [
+      {
+        "label": "One job, mastered",
+        "phrase": "mastering one job",
+        "starter": "Forty years of the same thing. What could keep you interested that long?"
+      },
+      {
+        "label": "New career every five years",
+        "phrase": "a new career every five years",
+        "starter": "You're thirty-seven and starting career number four. What is it?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-batch-meets-yearly",
+    "prompt": "Would you rather meet your batch every year after college, or just once, twenty years later?",
+    "theme": "future",
+    "options": [
+      {
+        "label": "Every single year",
+        "phrase": "meeting every year",
+        "starter": "Same joke, same group photo, every December. Who makes sure it happens?"
+      },
+      {
+        "label": "Once, twenty years on",
+        "phrase": "one reunion after twenty years",
+        "starter": "Twenty years later, name tags on. Who do you run to first?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-big-city-or-small-town",
+    "prompt": "Would you rather live in a huge city that has everything, or a small town where you know everyone?",
+    "theme": "future",
+    "options": [
+      {
+        "label": "A huge city",
+        "phrase": "the huge city",
+        "starter": "Open till 2 AM and nobody knows your name. Where are you at midnight?"
+      },
+      {
+        "label": "A small town",
+        "phrase": "the small town",
+        "starter": "You can't buy milk without a twenty-minute chat. Sweet or exhausting?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-hard-till-forty",
+    "prompt": "Would you rather work very hard till 40 and then stop, or work gently till 65?",
+    "theme": "future",
+    "options": [
+      {
+        "label": "Hard till 40, then stop",
+        "phrase": "working hard till 40",
+        "starter": "You're forty, it's Monday, there's no alarm. How does the day go?"
+      },
+      {
+        "label": "Gently till 65",
+        "phrase": "working gently till 65",
+        "starter": "Home by five, every day, for decades. What do you do with all those evenings?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-tough-famous-mentor",
+    "prompt": "Would you rather have a famous mentor who's hard on you, or an unknown one who believes in you?",
+    "theme": "future",
+    "options": [
+      {
+        "label": "Famous and tough",
+        "phrase": "the famous, tough mentor",
+        "starter": "They've just sent back your sixth draft. Who'd be worth that?"
+      },
+      {
+        "label": "Unknown, believes in me",
+        "phrase": "the mentor who believes in you",
+        "starter": "Somebody once backed you before you'd proved anything. Who?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-hobby-into-job",
+    "prompt": "Would you rather turn your favourite hobby into your job, or keep it just a hobby forever?",
+    "theme": "future",
+    "options": [
+      {
+        "label": "Hobby becomes my job",
+        "phrase": "turning the hobby into a job",
+        "starter": "Now there's a deadline on the thing you love. Does it survive?"
+      },
+      {
+        "label": "Hobby stays a hobby",
+        "phrase": "keeping the hobby a hobby",
+        "starter": "Some things should stay useless and fun. What's yours?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-millions-no-credit",
+    "prompt": "Would you rather build something millions use, uncredited, or something ten people love and credit to you?",
+    "theme": "future",
+    "options": [
+      {
+        "label": "Millions, no credit",
+        "phrase": "millions of users and no credit",
+        "starter": "Strangers use it on the bus every day and you say nothing. What is it?"
+      },
+      {
+        "label": "Ten people, full credit",
+        "phrase": "ten people and full credit",
+        "starter": "Ten people who truly love it. What did you make for them?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-kindest-or-furthest",
+    "prompt": "Would you rather your batch remember you as the kindest, or as the one who went furthest?",
+    "theme": "future",
+    "options": [
+      {
+        "label": "The kindest",
+        "phrase": "being remembered as the kindest",
+        "starter": "Somebody in your batch already deserves this title. Who?"
+      },
+      {
+        "label": "The one who went furthest",
+        "phrase": "going furthest",
+        "starter": "Finish the headline: 'MITS graduate becomes first to...'"
+      }
+    ]
+  },
+  {
+    "id": "wyr-relive-first-year",
+    "prompt": "Would you rather relive your first year at MITS, or skip ahead to the day you graduate?",
+    "theme": "future",
+    "options": [
+      {
+        "label": "Relive first year",
+        "phrase": "reliving first year",
+        "starter": "Back to day one, knowing what you know now. Who do you sit next to?"
+      },
+      {
+        "label": "Skip to graduation",
+        "phrase": "skipping to graduation",
+        "starter": "Caps in the air, photos everywhere. Who are you standing with?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-teach-or-build",
+    "prompt": "Would you rather spend your career teaching others, or building things yourself?",
+    "theme": "future",
+    "options": [
+      {
+        "label": "Teaching others",
+        "phrase": "teaching others",
+        "starter": "Thirty faces, one blank board. What's lesson one?"
+      },
+      {
+        "label": "Building things",
+        "phrase": "building things",
+        "starter": "There's a small plaque with your name on it. What's it stuck to?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-pause-or-rewind",
+    "prompt": "Would you rather pause time for ten minutes a day, or rewind thirty seconds whenever you like?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Pause ten minutes a day",
+        "phrase": "pausing time",
+        "starter": "Ten frozen minutes a day. At what time do you always press it?"
+      },
+      {
+        "label": "Rewind thirty seconds",
+        "phrase": "rewinding thirty seconds",
+        "starter": "Thirty seconds back, right now. Which sentence do you swallow?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-teleport-campus-only",
+    "prompt": "Would you rather teleport anywhere on campus but only on campus, or fly anywhere but at walking speed?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Teleport, campus only",
+        "phrase": "teleporting on campus",
+        "starter": "Bed to back bench in a blink. Where else do you keep popping up?"
+      },
+      {
+        "label": "Fly, at walking speed",
+        "phrase": "flying at walking speed",
+        "starter": "Agra by air, at five kilometres an hour. What do you pack?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-never-sleep-or-instant",
+    "prompt": "Would you rather never need sleep again, or fall asleep the second you want to?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Never need sleep",
+        "phrase": "never needing sleep",
+        "starter": "Eight extra hours every night. What do you become weirdly good at?"
+      },
+      {
+        "label": "Asleep in one second",
+        "phrase": "falling asleep in one second",
+        "starter": "Asleep in one second, anywhere you like. Where's the most tempting place?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-say-every-thought",
+    "prompt": "Would you rather say every thought out loud for a day, or not speak at all for a week?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Every thought, out loud",
+        "phrase": "saying every thought aloud",
+        "starter": "Your viva's today and every thought comes out. How does it go?"
+      },
+      {
+        "label": "Silent for a week",
+        "phrase": "a silent week",
+        "starter": "Day two of silence. How do you tell the auto where to go?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-instrument-or-sport",
+    "prompt": "Would you rather instantly master any musical instrument, or any sport?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Any instrument",
+        "phrase": "mastering any instrument",
+        "starter": "There's a piano in the middle of a crowded station. What do you play?"
+      },
+      {
+        "label": "Any sport",
+        "phrase": "mastering any sport",
+        "starter": "You wake up as a world champion. In what, and who do you challenge?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-luck-once-or-daily",
+    "prompt": "Would you rather have perfect luck one day a year, or a little good luck every day?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Perfect luck, one day",
+        "phrase": "one day of perfect luck",
+        "starter": "One lucky day a year. What do you save up for it?"
+      },
+      {
+        "label": "A little luck, daily",
+        "phrase": "a little luck every day",
+        "starter": "Hot rotis, an empty seat, a class cancelled. What else counts as small luck?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-remember-or-forget",
+    "prompt": "Would you rather remember everything you've ever read, or be able to forget anything you choose?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Remember all I read",
+        "phrase": "remembering everything you read",
+        "starter": "Every line of every book, for good. What do you load in first?"
+      },
+      {
+        "label": "Forget what I choose",
+        "phrase": "forgetting what you choose",
+        "starter": "Delete one useless thing from your brain. Old ad jingles count."
+      }
+    ]
+  },
+  {
+    "id": "wyr-control-the-weather",
+    "prompt": "Would you rather control Gwalior's weather, or never feel hot or cold again?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Control the weather",
+        "phrase": "controlling the weather",
+        "starter": "You're in charge of Gwalior's weather from tomorrow. Make the announcement."
+      },
+      {
+        "label": "Never hot or cold",
+        "phrase": "never feeling hot or cold",
+        "starter": "No more shivering, no more May. Would you miss the first cold morning?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-clone-class-or-fun",
+    "prompt": "Would you rather have a clone who attends class for you, or one who has all the fun while you study?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Clone goes to class",
+        "phrase": "the clone in class",
+        "starter": "Your clone has better attendance than you ever did. What are you doing all day?"
+      },
+      {
+        "label": "Clone has the fun",
+        "phrase": "the clone having fun",
+        "starter": "Your clone keeps sending you photos from the party. How jealous are you?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-spot-lies-or-believed",
+    "prompt": "Would you rather always know when someone is lying, or always be believed?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Spot every lie",
+        "phrase": "spotting every lie",
+        "starter": "'I've already left,' they say. You can hear the shower. Do you mention it?"
+      },
+      {
+        "label": "Always believed",
+        "phrase": "always being believed",
+        "starter": "Everybody believes you now. What's the first ridiculous story you tell?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-1995-or-2050",
+    "prompt": "Would you rather go to college in 1995 with no phones, or in 2050 with no privacy?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "1995, no phones",
+        "phrase": "college in 1995",
+        "starter": "You said five o'clock at the gate and they're not there. No phones. Now what?"
+      },
+      {
+        "label": "2050, no privacy",
+        "phrase": "college in 2050",
+        "starter": "Class of 2050. What's the campus rule everyone's trying to break?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-loop-day-before-exam",
+    "prompt": "Would you rather relive the day before an exam until you're ready, or skip straight to the results?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Loop until ready",
+        "phrase": "looping the day before",
+        "starter": "Loop number twelve. Are you studying, or just having the same lunch again?"
+      },
+      {
+        "label": "Skip to results",
+        "phrase": "skipping to results",
+        "starter": "No studying, no memory of the paper, just a result. Brave or mad?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-never-bored-or-rushed",
+    "prompt": "Would you rather never feel bored again, or never feel rushed again?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Never bored",
+        "phrase": "never being bored",
+        "starter": "Not even in a three-hour lab? I want to know how your brain does it."
+      },
+      {
+        "label": "Never rushed",
+        "phrase": "never being rushed",
+        "starter": "Nothing's ever urgent again. What do you finally do slowly?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-ten-or-sixty-for-a-day",
+    "prompt": "Would you rather be ten years old again for a day, or sixty for a day?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Ten again",
+        "phrase": "being ten again",
+        "starter": "No homework, sun still up, cricket bat in hand. Where are you running to?"
+      },
+      {
+        "label": "Sixty for a day",
+        "phrase": "being sixty for a day",
+        "starter": "You're sixty and it's a Sunday. What are you telling the youngsters off for?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-fix-machines-or-grow-plants",
+    "prompt": "Would you rather fix any machine with one touch, or make any plant grow overnight?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Fix any machine",
+        "phrase": "fixing any machine",
+        "starter": "One touch and it works. What on campus gets touched first?"
+      },
+      {
+        "label": "Grow any plant",
+        "phrase": "growing any plant",
+        "starter": "By morning there's a mango tree outside your window. What have you started?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-empty-campus-or-city",
+    "prompt": "Would you rather have the whole campus to yourself for a night, or the whole city for an hour?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "Campus, a whole night",
+        "phrase": "the campus for a night",
+        "starter": "Whole campus, all night, nobody else. Which door do you try first?"
+      },
+      {
+        "label": "The city, one hour",
+        "phrase": "the city for an hour",
+        "starter": "No traffic, nobody about, sixty minutes. Which road do you walk the middle of?"
+      }
+    ]
+  },
+  {
+    "id": "wyr-tiny-planet-or-island",
+    "prompt": "Would you rather have a tiny planet of your own, or a small island here on Earth?",
+    "theme": "whatif",
+    "options": [
+      {
+        "label": "A tiny planet",
+        "phrase": "a tiny planet",
+        "starter": "A full lap of your planet takes six minutes. What's it called?"
+      },
+      {
+        "label": "A small island",
+        "phrase": "a small island",
+        "starter": "Three people are allowed on the island. I'm hoping for a mention."
+      }
+    ]
+  }
+]

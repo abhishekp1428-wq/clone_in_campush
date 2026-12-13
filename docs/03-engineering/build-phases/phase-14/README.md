@@ -59,7 +59,8 @@ lock theirs in, and nothing in production simulates the partner.
 
 | Activity | Rounds | Revealed when |
 |---|---|---|
-| This or That, Would You Rather | one per question | each question, as soon as both have picked; done after the last |
+| This or That | one per card, ten cards | all of them at once, when both have answered every card (a run from before that: as Would You Rather) |
+| Would You Rather | one per question | each question, as soon as both have picked; done after the last |
 | Guess Me | one per question, about the other's real profile answers | each guess, to the guesser (the right answer is the other's own profile answer); done when both finish |
 | Two Truths | the **real author** writes three statements and marks the lie; the other guesses | the guess; the lie stays sealed until then |
 | Our Questions, Campus Memories, First Hangout, Campus Bingo, Song Swap | one answer each | "Ready?" once both are in; "Reveal" (AC3) shows both |

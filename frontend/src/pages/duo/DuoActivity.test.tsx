@@ -69,13 +69,21 @@ vi.mock("@/components/duo/games/marks", async (importOriginal) => {
 // `arriving.hold` keeps This or That's code from ever arriving, as on a slow network.
 const arriving = { hold: false };
 const NeverArrives = lazy(() => new Promise<never>(() => undefined));
-vi.mock("@/components/duo/activities/ChoiceGame", () => ({
+vi.mock("@/components/duo/activities/ThisOrThat", () => ({
   ThisOrThat: () => (arriving.hold ? <NeverArrives /> : <p>The This or That screen</p>),
+}));
+vi.mock("@/components/duo/activities/WouldYouRather", () => ({
   WouldYouRather: () => <p>The Would You Rather screen</p>,
 }));
 vi.mock("@/components/duo/activities/WrittenAnswer", () => ({
   OurQuestions: () => <p>The Questions screen</p>,
   CampusMemory: () => <p>The Campus Memories screen</p>,
+}));
+
+// The question deck of This or That, held back or failed as a test says; a game with no deck is never held.
+const questions = { ready: true, failed: false, retry: vi.fn() };
+vi.mock("@/hooks/useDeck", () => ({
+  useDeck: (kind: string | null) => (kind === null ? { ready: true, failed: false, retry: vi.fn() } : questions),
 }));
 
 const kavya = { id: "5f0d6f5e-4c3a-4b8e-9a1d-2e3f4a5b6c7d" as ProfileId, name: "Kavya" } as DiscoveryProfile;
@@ -150,15 +158,50 @@ const underWay: ThisOrThatRun = {
   version: 2,
   moment: null,
   questionIds: ["a", "b", "c", "d", "e"],
+  hand: false,
   rounds: [],
   sealed: [],
   partnerAnswered: ["a"],
+  partnerProgress: 1,
 };
 
 beforeEach(() => {
   vi.clearAllMocks();
   app.sendInvitation.mockImplementation(async () => undefined);
   arriving.hold = false;
+  questions.ready = true;
+  questions.failed = false;
+});
+
+describe("while a game's questions are still arriving", () => {
+  it("opens on the cover as usual, since the cover needs no questions", () => {
+    questions.ready = false;
+    open("this_or_that");
+    expect(screen.getByRole("button", { name: "Start" })).toBeInTheDocument();
+  });
+
+  it("holds the game on its own page saying it's opening, rather than draw it without its words", async () => {
+    questions.ready = false;
+    open("this_or_that", fresh({ runs: [underWay] }));
+    expect(await screen.findByText("Opening the game…")).toBeInTheDocument();
+    expect(screen.getByText("This or That")).toBeInTheDocument();
+    expect(screen.queryByText("The This or That screen")).not.toBeInTheDocument();
+  });
+
+  it("says plainly when they can't be fetched, and tries again on request", async () => {
+    questions.ready = false;
+    questions.failed = true;
+    open("this_or_that", fresh({ runs: [underWay] }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load the questions.");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(questions.retry).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't hold a game that has no questions to fetch", async () => {
+    questions.ready = false;
+    open("our_questions");
+    expect(await screen.findByText("The Questions screen")).toBeInTheDocument();
+  });
 });
 
 describe("while a game's code is still arriving", () => {

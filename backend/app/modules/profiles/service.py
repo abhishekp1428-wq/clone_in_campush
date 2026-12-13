@@ -34,11 +34,7 @@ from app.modules.colleges.service import membership_of
 from app.modules.media.service import PHOTO_LIMITS, profile_photo_assets, profile_photos_for
 from app.modules.notifications import service as notifications
 from app.modules.profiles import onboarding_service, private_service
-from app.modules.profiles.catalog import (
-    CAMPUS_LOCATION_OPTIONS,
-    PROGRAM_OPTIONS,
-    YEAR_OPTIONS,
-)
+from app.modules.profiles.catalog import PROGRAM_OPTIONS, YEAR_OPTIONS
 from app.modules.profiles.rules import (
     Problems,
     PromptAnswer,
@@ -46,6 +42,7 @@ from app.modules.profiles.rules import (
     age_on,
     check_bio,
     check_birth_date,
+    check_campus_location,
     check_city,
     check_graduation_year,
     check_identity,
@@ -53,11 +50,14 @@ from app.modules.profiles.rules import (
     check_name,
     check_option_or_own,
     check_prompts,
+    check_read_together,
     check_red_flags,
     check_selections,
     check_semester,
     check_username,
+    public_words,
     today_on_campus,
+    typed_words,
     username_problem,
 )
 from app.modules.profiles.schemas import ProfileAnswers, ProfileEdit, PromptIn
@@ -281,9 +281,7 @@ async def complete_onboarding(
     semester = check_semester(body.semester, problems)
     graduation_year = check_graduation_year(body.graduation_year, problems)
     city = check_city(body.city, problems)
-    campus_location = check_option_or_own(
-        body.campus_location, CAMPUS_LOCATION_OPTIONS, "campusLocation", problems, required=False
-    )
+    campus_location = check_campus_location(body.campus_location, problems)
     intent_id, intent_custom = check_intent(body.intention, body.custom_intention, problems)
     selections = {
         SelectionCategory.INTEREST: check_selections(
@@ -300,12 +298,27 @@ async def complete_onboarding(
     red_flags = check_red_flags(body.red_flags, body.custom_red_flag, problems)
     prompts = check_prompts(_prompt_pairs(body.prompts), problems, minimum=1)
     bio = check_bio(body.bio, problems)
+    check_read_together(
+        {},
+        public_words(
+            name=name,
+            username=username,
+            city=city,
+            campus_location=campus_location,
+            intent_custom=intent_custom,
+            bio=bio,
+            selections=selections,
+            prompts=prompts,
+        ),
+        problems,
+    )
     if "username" not in problems.fields and not await username_free(
         db, username, user_id, college_id
     ):
         problems.add("username", "That username is taken.")
     # Photos are uploaded and ordered beforehand (PUT /v1/profile/me/photos).
-    if len(await profile_photo_assets(db, user_id)) < PHOTO_LIMITS[0]:
+    photos = await profile_photo_assets(db, user_id)
+    if len(photos) < PHOTO_LIMITS[0]:
         problems.add("photos", f"Add at least {PHOTO_LIMITS[0]} photos.")
     problems.raise_if_any()
 
@@ -317,6 +330,8 @@ async def complete_onboarding(
         await db.execute(delete(ProfileSelection).where(ProfileSelection.user_id == user_id))
         await db.execute(delete(ProfilePrompt).where(ProfilePrompt.user_id == user_id))
     existing.college_id = college_id
+    # Attached before the profile existed, so set_profile_photos couldn't record it.
+    existing.has_ready_photo = bool(photos)
     existing.username = username
     existing.name = name
     existing.birth_date = birth_date
@@ -371,6 +386,27 @@ async def complete_onboarding(
 # --- editing -------------------------------------------------------------------------------
 
 
+async def _saved_lists(
+    db: AsyncSession, user_id: uuid.UUID
+) -> tuple[dict[SelectionCategory, list[Selection]], list[PromptAnswer]]:
+    """The lists and prompts a profile has now, as the checks see them."""
+    selections: dict[SelectionCategory, list[Selection]] = {}
+    chosen = await db.scalars(
+        select(ProfileSelection)
+        .where(ProfileSelection.user_id == user_id)
+        .order_by(ProfileSelection.position)
+    )
+    for row in chosen:
+        selections.setdefault(row.category, []).append(Selection(row.value, row.is_custom))
+    answered = await db.scalars(
+        select(ProfilePrompt)
+        .where(ProfilePrompt.user_id == user_id)
+        .order_by(ProfilePrompt.position)
+    )
+    prompts = [PromptAnswer(row.question, row.answer, row.is_custom) for row in answered]
+    return selections, prompts
+
+
 async def edit_profile(
     db: AsyncSession, user_id: uuid.UUID, body: ProfileEdit, ip_hash: str | None
 ) -> ProfileBundle:
@@ -384,12 +420,24 @@ async def edit_profile(
         )
 
     problems = Problems()
+    saved_lists, saved_prompts = await _saved_lists(db, user_id)
+    before = public_words(
+        name=profile.name,
+        username=profile.username,
+        city=profile.city,
+        campus_location=profile.campus_location,
+        intent_custom=profile.intent_custom,
+        bio=profile.bio,
+        selections=saved_lists,
+        prompts=saved_prompts,
+    )
+    saved = typed_words(before)
     changed: list[str] = []
     if body.name is not None:
-        profile.name = check_name(body.name, problems)
+        profile.name = check_name(body.name, problems, saved)
         changed.append("name")
     if body.username is not None:
-        username = check_username(body.username, problems)
+        username = check_username(body.username, problems, saved)
         if "username" not in problems.fields and not await username_free(
             db, username, user_id, profile.college_id
         ):
@@ -409,36 +457,45 @@ async def edit_profile(
         profile.graduation_year = check_graduation_year(body.graduation_year, problems)
         changed.append("graduationYear")
     if body.city is not None:
-        profile.city = check_city(body.city, problems)
+        profile.city = check_city(body.city, problems, saved)
         changed.append("city")
     if body.campus_location is not None:
-        location = check_option_or_own(
-            body.campus_location,
-            CAMPUS_LOCATION_OPTIONS,
-            "campusLocation",
-            problems,
-            required=False,
+        profile.campus_location = (
+            check_campus_location(body.campus_location, problems, saved) or None
         )
-        profile.campus_location = location or None
         changed.append("campusLocation")
     if body.intention is not None:
         profile.intent_id, profile.intent_custom = check_intent(
-            body.intention, body.custom_intention or "", problems
+            body.intention, body.custom_intention or "", problems, saved
         )
         changed.append("intention")
     if body.bio is not None:
-        profile.bio = check_bio(body.bio, problems)
+        profile.bio = check_bio(body.bio, problems, saved)
         changed.append("bio")
     replaced: dict[SelectionCategory, list[Selection]] = {}
     for category, attribute in _FIELDS.items():
         values = getattr(body, attribute)
         if values is not None:
-            replaced[category] = check_selections(category, values, problems)
+            replaced[category] = check_selections(category, values, problems, saved)
             changed.append(attribute)
     prompts = (
-        check_prompts(_prompt_pairs(body.prompts), problems, minimum=0)
+        check_prompts(_prompt_pairs(body.prompts), problems, saved, minimum=0)
         if body.prompts is not None
         else None
+    )
+    check_read_together(
+        before,
+        public_words(
+            name=profile.name,
+            username=profile.username,
+            city=profile.city,
+            campus_location=profile.campus_location,
+            intent_custom=profile.intent_custom,
+            bio=profile.bio,
+            selections={**saved_lists, **replaced},
+            prompts=saved_prompts if prompts is None else prompts,
+        ),
+        problems,
     )
     problems.raise_if_any()
 

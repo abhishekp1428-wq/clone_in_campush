@@ -57,6 +57,13 @@ async function openGame(page: Page, title: string, inPlay: ReturnType<Page["getB
 test("a Duo names itself together and finds itself on the campus board", async ({ page, browser }) => {
   test.setTimeout(150_000);
   const { bob, duoId } = await matchedPair(page, browser);
+  // The first Duo's welcome opens by itself 750 ms after each home loads, and on a slow
+  // machine it lands over what the test presses next: close it whenever it shows.
+  for (const student of [page, bob]) {
+    await student.addLocatorHandler(student.getByRole("heading", { name: "Welcome to your Duo." }), async () => {
+      await student.getByRole("button", { name: "Let's start" }).click();
+    });
+  }
   const name = `Owls ${uniqueHandle().slice(-6)}`;
 
   await page.goto(`/duo/${duoId}`);

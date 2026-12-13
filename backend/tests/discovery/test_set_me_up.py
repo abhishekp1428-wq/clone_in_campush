@@ -22,18 +22,16 @@ import pytest
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
-from app.db.enums import EntitlementSource, MediaStatus, UserStatus
+from app.db.enums import EntitlementSource, UserStatus
 from app.db.models import (
     Block,
     College,
     CollegeMembership,
     Entitlement,
     Like,
-    MediaAsset,
     Notification,
     Plan,
     Profile,
-    ProfilePhoto,
     ProfilePrompt,
     QuotaPeriod,
     SetMeUpPick,
@@ -53,6 +51,7 @@ from tests.discovery.conftest import (
     like_directly,
     make_student,
     set_preferences,
+    take_photos_down,
 )
 from tests.likes.conftest import Target, like, likeable, liked, quota
 
@@ -411,15 +410,7 @@ async def test_void_when_the_other_person_drops_out_of_the_deck(
     elsewhere = college.id
 
     async def no_photo(other: uuid.UUID) -> None:
-        await auth.db.execute(
-            update(MediaAsset)
-            .where(
-                MediaAsset.id.in_(
-                    select(ProfilePhoto.media_asset_id).where(ProfilePhoto.user_id == other)
-                )
-            )
-            .values(status=MediaStatus.REJECTED)
-        )
+        await take_photos_down(auth, other)
 
     async def unverified(other: uuid.UUID) -> None:
         await auth.db.execute(update(User).where(User.id == other).values(human_verified_at=None))

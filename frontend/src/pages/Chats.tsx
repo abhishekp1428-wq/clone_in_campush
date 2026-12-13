@@ -117,8 +117,9 @@ export default function Chats() {
                   className="flex min-h-16 w-full items-center gap-3 rounded-2xl px-2 py-2.5 text-left transition hover:bg-card"
                 >
                   <Photo
-                    src={profile.photos[0]}
+                    src={profile.thumbnails[0]}
                     alt=""
+                    loading="lazy"
                     frameClassName="h-13 w-13 shrink-0 rounded-full"
                   />
                   <span className="min-w-0 flex-1">

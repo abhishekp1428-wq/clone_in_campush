@@ -5,16 +5,21 @@ so the email exists exactly when the plan does: a rolled-back grant sends
 nothing. The outbox then delivers it here, retrying with backoff if the email
 service is down, and never holding up or undoing the payment itself.
 
-Delivery is at least once, so the order row records ``receipt_sent_at`` and is
-locked while sending: a second delivery, or a second dispatcher, finds it sent.
+Delivery is at least once, so the order row records ``receipt_sent_at`` and a
+second delivery finds it sent. No transaction is open while the email service
+answers (the database ends one left idle for 30 s, which would leave a receipt
+sent and unrecorded, to go out again), so a send is given up on after
+``SEND_WITHIN_SECONDS``, sooner than the outbox lets another dispatcher take the
+event over, and is retried.
 """
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, true, update
 
 from app.core.logging import get_logger
 from app.db.database import Database
@@ -22,13 +27,17 @@ from app.db.enums import PaymentStatus
 from app.db.models import Plan, Profile, SwapPack, User
 from app.db.models.payments import PaymentOrder
 from app.infra.email import EmailSender
-from app.infra.outbox import OutboxDispatcher, OutboxMessage
+from app.infra.outbox import STALE_AFTER, OutboxDispatcher, OutboxMessage
 from app.modules.payments.emails import Receipt, receipt_email
 
 log = get_logger(__name__)
 
 TOPIC = "payment.confirmed"
 AGAIN_TOPIC = "payment.receipt_requested"
+
+#: How long the email service gets to answer: under the outbox's lease, after which
+#: another dispatcher takes the event over and would send it a second time.
+SEND_WITHIN_SECONDS = STALE_AFTER.total_seconds() * 2 / 3
 
 
 async def send_receipt(
@@ -37,7 +46,7 @@ async def send_receipt(
     """Sends the order's confirmation unless it was sent already (``again``: the
     student asked for it once more). True if sent now."""
     async with db_database.session() as db:
-        order = await db.get(PaymentOrder, order_id, with_for_update=True)
+        order = await db.get(PaymentOrder, order_id)
         if order is None or order.status is not PaymentStatus.ACTIVE:
             return False
         if order.receipt_sent_at is not None and not again:
@@ -77,12 +86,22 @@ async def send_receipt(
                 order_id=order.razorpay_order_id or "",
             )
         )
-        # A failure raises: the outbox retries, and nothing is marked sent.
+    # The session is closed: nothing is held while the email service answers.
+    # A failure or a timeout raises: the outbox retries, and nothing is marked sent.
+    async with asyncio.timeout(SEND_WITHIN_SECONDS):
         await sender.send(email)
-        order.receipt_sent_at = datetime.now(UTC)
+    async with db_database.session() as db:
+        await db.execute(
+            update(PaymentOrder)
+            .where(
+                PaymentOrder.id == order_id,
+                true() if again else PaymentOrder.receipt_sent_at.is_(None),
+            )
+            .values(receipt_sent_at=datetime.now(UTC))
+        )
         await db.commit()
-        log.info("receipt_sent", order_id=str(order.id))
-        return True
+    log.info("receipt_sent", order_id=str(order_id))
+    return True
 
 
 def register(dispatcher: OutboxDispatcher, database: Database, sender: EmailSender) -> None:

@@ -8,8 +8,11 @@ their likes and Campus posts disappear with them, and their Duos show
 "Deleted account" to the other person. Signing in again within the 30 days
 (``restore_if_held``) brings the account back exactly as it was.
 
-**After 30 days** the housekeeping job (``erase_held``) erases it, in one
-transaction once the photos are out of storage:
+**After 30 days** the housekeeping job (``erase_held``) erases it once the
+photos are out of storage: each of their Duos in a transaction of its own (with
+everything in it), then the account with the rest. A Duo is there, shown as a
+deleted account, or gone; never half gone, and its other member never waits on
+the whole job. If the job stops part way, the next run carries on from there.
 
 - the account, its sign-in methods and every session;
 - the profile, photos, likes, passes, matches and their Duos, messages,
@@ -41,7 +44,7 @@ import uuid
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta, timezone
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -50,8 +53,9 @@ from app.core.audit import record_audit
 from app.core.errors import AppError, service_unavailable
 from app.core.logging import get_logger
 from app.core.security import keyed_hash
+from app.db.database import allow_long_statements
 from app.db.enums import MediaStatus, UserStatus
-from app.db.models import DeletedAccount, MediaAsset, User, UserSession
+from app.db.models import DeletedAccount, Match, MediaAsset, Profile, User, UserSession
 from app.infra.outbox import emit
 from app.infra.storage import ObjectStorage, ObjectStorageError
 from app.modules.media.service import stored_keys
@@ -168,6 +172,13 @@ async def erase_held(
     return erased
 
 
+async def erase_duo(db: AsyncSession, duo_id: uuid.UUID) -> None:
+    """One Duo and everything in it (it all cascades from the match), committed."""
+    await allow_long_statements(db)
+    await db.execute(delete(Match).where(Match.id == duo_id))
+    await db.commit()
+
+
 async def erase_account(
     db: AsyncSession,
     storage: ObjectStorage,
@@ -176,14 +187,23 @@ async def erase_account(
     now: datetime | None = None,
 ) -> None:
     now = now or datetime.now(UTC)
-    user = await db.get(User, user_id, with_for_update=True)
-    if user is None:
+    if await db.get(User, user_id) is None:
         return
 
     assets = list(
         (await db.scalars(select(MediaAsset).where(MediaAsset.owner_id == user_id))).all()
     )
     keys = [key for asset in assets for key in stored_keys(asset) if key]
+    duos = list(
+        (
+            await db.scalars(
+                select(Match.id).where(
+                    or_(Match.user_low_id == user_id, Match.user_high_id == user_id)
+                )
+            )
+        ).all()
+    )
+    await db.rollback()  # nothing held open while storage answers
     if keys:
         try:
             await storage.delete(keys)
@@ -194,17 +214,30 @@ async def erase_account(
                 "Try again in a minute.",
             ) from exc
 
-    await db.execute(
-        insert(DeletedAccount)
-        .values(email_hash=email_hash(secret, user.email), deleted_at=now)
-        .on_conflict_do_update(index_elements=[DeletedAccount.email_hash], set_={"deleted_at": now})
-    )
-    # Scrambles older than the waiting period have done their job.
-    await db.execute(delete(DeletedAccount).where(DeletedAccount.deleted_at < now - BONUS_HELD_FOR))
-    # Only the account's id, which leads nowhere once it's gone, and when.
-    record_audit(db, "account.erased", target_type="user", target_id=user_id)
-    await db.delete(user)
     try:
+        for duo_id in duos:
+            await erase_duo(db, duo_id)
+
+        # The account last, while nothing else waits on it: until now it stayed
+        # whole, so each Duo not yet erased still showed a deleted account.
+        await allow_long_statements(db)
+        user = await db.get(User, user_id, with_for_update=True, populate_existing=True)
+        if user is None:
+            return  # erased meanwhile (both API processes run this job)
+        await db.execute(
+            insert(DeletedAccount)
+            .values(email_hash=email_hash(secret, user.email), deleted_at=now)
+            .on_conflict_do_update(
+                index_elements=[DeletedAccount.email_hash], set_={"deleted_at": now}
+            )
+        )
+        # Scrambles older than the waiting period have done their job.
+        await db.execute(
+            delete(DeletedAccount).where(DeletedAccount.deleted_at < now - BONUS_HELD_FOR)
+        )
+        # Only the account's id, which leads nowhere once it's gone, and when.
+        record_audit(db, "account.erased", target_type="user", target_id=user_id)
+        await db.delete(user)
         await db.commit()
     except (SQLAlchemyError, OSError) as exc:
         # The photos are already out of storage. Left as they were, the account
@@ -217,6 +250,9 @@ async def erase_account(
                     update(MediaAsset)
                     .where(MediaAsset.owner_id == user_id, MediaAsset.status != MediaStatus.DELETED)
                     .values(status=MediaStatus.DELETED, deleted_at=now, purged_at=now)
+                )
+                await db.execute(
+                    update(Profile).where(Profile.user_id == user_id).values(has_ready_photo=False)
                 )
                 await db.commit()
         raise service_unavailable(

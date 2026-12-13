@@ -4,12 +4,15 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { duoChatPath, duoPath, duoRoomPath } from "@/app/routes";
 import { AfterDarkOff } from "@/components/duo/activities/AfterDarkOff";
 import { unseenFinish } from "@/components/duo/activities/finishSeen";
+import { RunOpening } from "@/components/duo/activities/gameParts";
 import type { ActivityScreenProps } from "@/components/duo/activities/types";
 import { useDuoContext } from "@/components/duo/duoContext";
 import { GameCover } from "@/components/duo/games/GameCover";
 import { GameLoading, GameShell } from "@/components/duo/games/GameShell";
 import { ACTIVITIES, isActivityKind } from "@/config/activities";
+import { deckOf } from "@/data/decks";
 import { CAN_GO_BACK, useBackNavigation } from "@/hooks/useBackNavigation";
+import { useDeck } from "@/hooks/useDeck";
 import { useRoomPresence } from "@/hooks/useRoomPresence";
 import { useSendInvitation } from "@/hooks/useSendInvitation";
 import { afterDarkOn, isAfterDark } from "@/lib/duo";
@@ -32,9 +35,9 @@ const PILL = "inline-flex min-h-11 max-w-full items-center justify-center rounde
  * cover; Play on it says it can't open.
  */
 const LOADERS: Readonly<Partial<Record<ActivityKind, () => Promise<{ default: Screen }>>>> = {
-  this_or_that: () => import("@/components/duo/activities/ChoiceGame").then((m) => ({ default: m.ThisOrThat })),
+  this_or_that: () => import("@/components/duo/activities/ThisOrThat").then((m) => ({ default: m.ThisOrThat })),
   would_you_rather: () =>
-    import("@/components/duo/activities/ChoiceGame").then((m) => ({ default: m.WouldYouRather })),
+    import("@/components/duo/activities/WouldYouRather").then((m) => ({ default: m.WouldYouRather })),
   guess_me: () => import("@/components/duo/activities/GuessMe").then((m) => ({ default: m.GuessMe })),
   our_questions: () =>
     import("@/components/duo/activities/WrittenAnswer").then((m) => ({ default: m.OurQuestions })),
@@ -109,6 +112,8 @@ function ActivityPage({ activity }: { activity: string | undefined }) {
   const back = useBackNavigation(duoPath(duo.id));
   const kind = isActivityKind(activity) ? activity : null;
   const game = kind !== null && isGame(kind);
+  // Where a game deals from a question deck, the deck starts coming with the cover.
+  const deck = useDeck(kind === null ? null : deckOf(kind));
   // An After dark game while either of you has it off: neither plays nor names it.
   const off = kind !== null && isAfterDark(kind) && !afterDarkOn(duo);
   // In a game, the other person sees which one ("Kavya's in Book Cricket"), cover included.
@@ -219,6 +224,15 @@ function ActivityPage({ activity }: { activity: string | undefined }) {
 
   const Screen = SCREENS[kind];
   if (!Screen) return unknown;
+  // Past the cover the questions' words are needed: the layout is the game's own
+  // while they arrive, and an offline phone is told so, plainly, with a way to retry.
+  if (!deck.ready) {
+    return (
+      <GameShell title={info.title} kind={kind} partner={partner} presence={presence} onClose={back}>
+        <RunOpening error={deck.failed ? "Couldn't load the questions." : null} limit={null} onRetry={deck.retry} />
+      </GameShell>
+    );
+  }
   const screen = (
     <Suspense fallback={arriving}>
       <Screen

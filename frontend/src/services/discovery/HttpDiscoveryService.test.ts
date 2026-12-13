@@ -34,6 +34,8 @@ describe("HttpDiscoveryService", () => {
       id: ID,
       college: "MITS Gwalior",
       photos: [photo("a").url, photo("b").url],
+      // The small copies, in the same order, for wherever a photo is drawn small.
+      thumbnails: [photo("a").thumbnailUrl, photo("b").thumbnailUrl],
       prompts: [{ q: "My ideal Sunday is…", a: "Chai." }],
       intention: "slow_burn",
     });

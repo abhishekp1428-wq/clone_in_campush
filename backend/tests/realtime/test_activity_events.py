@@ -79,7 +79,9 @@ async def test_choice_rounds_reveal_live_and_the_game_completes(auth: AuthHarnes
         await answered(bob, pair.duo_id, run["id"], first, choice(1))
         await deliver(auth)
         shown = await alice_live.next("activity:revealed")
-        assert shown["run"]["rounds"] == [{"questionId": first, "mine": 0, "theirs": 1}]
+        assert shown["run"]["rounds"] == [
+            {"questionId": first, "mine": 0, "theirs": 1, "mineFlag": False, "theirsFlag": False}
+        ]
         for question in rest:
             await answered(alice, pair.duo_id, run["id"], question, choice(0))
             await answered(bob, pair.duo_id, run["id"], question, choice(0))

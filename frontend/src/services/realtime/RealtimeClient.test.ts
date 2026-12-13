@@ -3,6 +3,7 @@ import {
   CONNECT_TIMEOUT_MS,
   PING_MS,
   RealtimeClient,
+  SERVER_CLOSE_RETRY_MS,
   TYPING_EVERY_MS,
   WAKE_ANSWER_MS,
   type RealtimeStatus,
@@ -49,6 +50,9 @@ describe("RealtimeClient", () => {
   let sockets: FakeSocket[];
   let client: RealtimeClient;
   let statuses: RealtimeStatus[];
+  // What the retry's dice show: the middle, which adds no jitter to the backoff.
+  let roll = 0.5;
+  let online: boolean;
 
   const latest = () => {
     const socket = sockets.at(-1);
@@ -66,14 +70,18 @@ describe("RealtimeClient", () => {
         sockets.push(socket);
         return socket as unknown as WebSocket;
       },
-      random: () => 0.5, // no jitter
+      random: () => roll,
     });
+    roll = 0.5; // no jitter
+    online = true;
+    vi.spyOn(navigator, "onLine", "get").mockImplementation(() => online);
     statuses = [];
     client.onStatus((status) => statuses.push(status));
   });
 
   afterEach(() => {
     client.stop();
+    vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
@@ -93,6 +101,7 @@ describe("RealtimeClient", () => {
   });
 
   it("reconnects with backoff, and says again what the app had asked for", () => {
+    online = false; // the phone's own signal went: it retries after the usual second
     client.start();
     latest().ready();
     client.joinDuo(DUO);
@@ -118,6 +127,177 @@ describe("RealtimeClient", () => {
     expect(statuses).toEqual(["connecting", "open", "reconnecting", "open"]);
   });
 
+  describe("when the server closes the connection", () => {
+    // A deploy closes every phone's connection in the same moment; if each came back
+    // after the same second, the server would be asked by all of them at once.
+    it.each([1001, 1006, 1012])("waits somewhere from 1 to 20 s before the first retry, after a %i", (code) => {
+      client.start();
+      latest().ready();
+      roll = 0;
+      latest().drop(code);
+      vi.advanceTimersByTime(SERVER_CLOSE_RETRY_MS.min - 1);
+      expect(sockets).toHaveLength(1);
+      vi.advanceTimersByTime(1);
+      expect(sockets).toHaveLength(2);
+
+      latest().ready();
+      roll = 0.5;
+      latest().drop(code);
+      vi.advanceTimersByTime(10_499);
+      expect(sockets).toHaveLength(2);
+      vi.advanceTimersByTime(1);
+      expect(sockets).toHaveLength(3);
+
+      latest().ready();
+      roll = 0.999999;
+      latest().drop(code);
+      vi.advanceTimersByTime(SERVER_CLOSE_RETRY_MS.max - 1);
+      expect(sockets).toHaveLength(3);
+      vi.advanceTimersByTime(1);
+      expect(sockets).toHaveLength(4);
+    });
+
+    it("goes back to the usual backoff for the retries after it", () => {
+      client.start();
+      latest().ready();
+      latest().drop(1012);
+      vi.advanceTimersByTime(10_500);
+      expect(sockets).toHaveLength(2);
+      latest().drop(1012); // still down: not a first retry any more
+      vi.advanceTimersByTime(1_999);
+      expect(sockets).toHaveLength(2);
+      vi.advanceTimersByTime(1);
+      expect(sockets).toHaveLength(3);
+    });
+
+    describe("on a phone that switches networks", () => {
+      // Walking from the hostel's Wi-Fi onto mobile data kills the socket with a 1006 while
+      // `navigator.onLine` stays true. That is the phone's own doing, not a deploy.
+      class Connection extends EventTarget {
+        type: string | undefined = "wifi";
+        switchTo(type: string | undefined) {
+          this.type = type;
+          this.dispatchEvent(new Event("change"));
+        }
+      }
+      let connection: Connection;
+
+      beforeEach(() => {
+        connection = new Connection();
+        Object.defineProperty(navigator, "connection", { configurable: true, value: connection });
+      });
+      afterEach(() => {
+        client.stop();
+        Reflect.deleteProperty(navigator, "connection");
+      });
+
+      it("retries after the usual second when the socket died just after the switch", () => {
+        client.start();
+        latest().ready();
+        connection.switchTo("cellular");
+        latest().drop(1006);
+        vi.advanceTimersByTime(999);
+        expect(sockets).toHaveLength(1);
+        vi.advanceTimersByTime(1);
+        expect(sockets).toHaveLength(2);
+      });
+
+      it("connects at once when the switch is announced after the socket died", () => {
+        client.start();
+        latest().ready();
+        latest().drop(1006); // a server-side close, as far as it can tell: the spread begins
+        expect(sockets).toHaveLength(1);
+        connection.switchTo("cellular");
+        expect(sockets).toHaveLength(2);
+      });
+
+      it("checks a connection that is still open when the network changes under it", () => {
+        client.start();
+        latest().ready();
+        connection.switchTo("cellular");
+        expect(latest().sent.at(-1)).toEqual({ type: "ping" });
+      });
+
+      it("keeps the spread when the network only changed in speed, not in kind", () => {
+        client.start();
+        latest().ready();
+        connection.switchTo("wifi");
+        latest().drop(1006);
+        vi.advanceTimersByTime(1_000);
+        expect(sockets).toHaveLength(1);
+        vi.advanceTimersByTime(9_500);
+        expect(sockets).toHaveLength(2);
+      });
+
+      it("keeps the spread for a server-side close some time after the last switch", () => {
+        client.start();
+        latest().ready();
+        connection.switchTo("cellular");
+        latest().emit({ type: "pong", at: "2026-09-26T10:00:00Z" }); // the connection survived it
+        vi.advanceTimersByTime(11_000);
+        latest().drop(1012);
+        vi.advanceTimersByTime(1_000);
+        expect(sockets).toHaveLength(1);
+        vi.advanceTimersByTime(9_500);
+        expect(sockets).toHaveLength(2);
+      });
+
+      it("stops listening when the connection is stopped", () => {
+        const remove = vi.spyOn(connection, "removeEventListener");
+        client.start();
+        client.stop();
+        expect(remove).toHaveBeenCalledWith("change", expect.any(Function));
+      });
+    });
+
+    it("leaves a phone that was offline to retry after the usual second", () => {
+      client.start();
+      latest().ready();
+      online = false;
+      latest().drop(1006);
+      vi.advanceTimersByTime(999);
+      expect(sockets).toHaveLength(1);
+      vi.advanceTimersByTime(1);
+      expect(sockets).toHaveLength(2);
+    });
+
+    it("leaves a connection the app gave up on itself to the usual second", () => {
+      client.start();
+      latest().ready();
+      vi.advanceTimersByTime(PING_MS * 2); // silent: the app drops it
+      expect(client.status).toBe("reconnecting");
+      vi.advanceTimersByTime(1_000);
+      expect(sockets).toHaveLength(2);
+    });
+
+    it("keeps the usual second after a close that isn't the server going away", () => {
+      client.start();
+      latest().ready();
+      latest().drop(1011);
+      vi.advanceTimersByTime(1_000);
+      expect(sockets).toHaveLength(2);
+    });
+
+    it("comes back at once when the app is brought to the front, without waiting out the spread", () => {
+      client.start();
+      latest().ready();
+      latest().drop(1012);
+      expect(sockets).toHaveLength(1);
+      client.wake();
+      expect(sockets).toHaveLength(2);
+    });
+
+    it("says which Duo is joined, until it's left", () => {
+      client.start();
+      latest().ready();
+      client.joinDuo(DUO);
+      expect(client.isJoined(DUO)).toBe(true);
+      expect(client.isJoined("other-duo")).toBe(false);
+      client.leaveDuo(DUO);
+      expect(client.isJoined(DUO)).toBe(false);
+    });
+  });
+
   it("says which game it's in, and says it again after a reconnect", () => {
     client.start();
     latest().ready();
@@ -125,7 +305,7 @@ describe("RealtimeClient", () => {
     client.enterRoom(DUO, "games", "book_cricket");
     expect(latest().sent.at(-1)).toEqual({ type: "room:enter", duoId: DUO, room: "games", activity: "book_cricket" });
     latest().drop(1006);
-    vi.advanceTimersByTime(1_000);
+    vi.advanceTimersByTime(SERVER_CLOSE_RETRY_MS.max);
     latest().ready();
     expect(latest().sent).toEqual([
       { type: "duo:join", duoId: DUO },
@@ -183,7 +363,7 @@ describe("RealtimeClient", () => {
       at: "2026-09-26T10:00:01Z",
     });
     latest().drop(1006);
-    vi.advanceTimersByTime(1_000);
+    vi.advanceTimersByTime(SERVER_CLOSE_RETRY_MS.max);
     latest().ready();
     expect(latest().sent).toEqual([]); // not joined again
     expect(events.map((event) => event.type)).toEqual(["ready", "error", "ready"]);

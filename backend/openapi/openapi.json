@@ -1807,13 +1807,18 @@
       },
       "ChoiceAnswer": {
         "additionalProperties": false,
-        "description": "This or That, Would You Rather: the option picked (0 or 1).",
+        "description": "This or That, Would You Rather: the option picked (0 or 1). ``flag``: \"I'll\ndefend this\", once per This or That hand (refused anywhere else).",
         "properties": {
           "choice": {
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Choice",
             "type": "integer"
+          },
+          "flag": {
+            "default": false,
+            "title": "Flag",
+            "type": "boolean"
           },
           "type": {
             "const": "choice",
@@ -1835,6 +1840,10 @@
             "title": "Mine",
             "type": "integer"
           },
+          "mineFlag": {
+            "title": "Mineflag",
+            "type": "boolean"
+          },
           "questionId": {
             "title": "Questionid",
             "type": "string"
@@ -1842,19 +1851,25 @@
           "theirs": {
             "title": "Theirs",
             "type": "integer"
+          },
+          "theirsFlag": {
+            "title": "Theirsflag",
+            "type": "boolean"
           }
         },
         "required": [
           "questionId",
           "mine",
-          "theirs"
+          "theirs",
+          "mineFlag",
+          "theirsFlag"
         ],
         "title": "ChoiceRoundOut",
         "type": "object"
       },
       "ChoiceRunOut": {
         "additionalProperties": false,
-        "description": "Rounds reveal one at a time, as soon as both have picked.",
+        "description": "Rounds reveal one at a time, as soon as both have picked; a ``hand`` (This or\nThat since Wave 1) reveals every round at once, when both have answered all.",
         "properties": {
           "completedAt": {
             "anyOf": [
@@ -1870,6 +1885,10 @@
           },
           "ended": {
             "title": "Ended",
+            "type": "boolean"
+          },
+          "hand": {
+            "title": "Hand",
             "type": "boolean"
           },
           "id": {
@@ -1901,6 +1920,10 @@
             },
             "title": "Partneranswered",
             "type": "array"
+          },
+          "partnerProgress": {
+            "title": "Partnerprogress",
+            "type": "integer"
           },
           "questionIds": {
             "items": {
@@ -1968,9 +1991,11 @@
           "moment",
           "kind",
           "questionIds",
+          "hand",
           "rounds",
           "sealed",
-          "partnerAnswered"
+          "partnerAnswered",
+          "partnerProgress"
         ],
         "title": "ChoiceRunOut",
         "type": "object"
@@ -9635,6 +9660,10 @@
       "SealedChoiceOut": {
         "additionalProperties": false,
         "properties": {
+          "flag": {
+            "title": "Flag",
+            "type": "boolean"
+          },
           "mine": {
             "title": "Mine",
             "type": "integer"
@@ -9646,7 +9675,8 @@
         },
         "required": [
           "questionId",
-          "mine"
+          "mine",
+          "flag"
         ],
         "title": "SealedChoiceOut",
         "type": "object"

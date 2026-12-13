@@ -13,15 +13,18 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from typing import Any
 
 import pytest
 from sqlalchemy import func, select
+from sqlalchemy.exc import DBAPIError
 
 from app.core.config import AppEnv, Settings
 from app.db.models import OutboxEvent
 from app.db.models.payments import PaymentOrder
+from app.infra.outbox import STALE_AFTER
 from app.modules.payments import receipts
 from app.modules.payments.service import failure_code
 from tests.auth.conftest import AuthHarness, CapturingSender
@@ -331,3 +334,63 @@ async def test_an_unpaid_order_sends_nothing(auth: AuthHarness) -> None:
     made = await checkout(auth)
     sender = CapturingSender()
     assert not await receipts.send_receipt(auth.app.state.db, sender, uuid.UUID(made["orderId"]))
+
+
+# --- the email service is never asked while the order is held ------------------------------------
+
+
+class _WatchingSender(CapturingSender):
+    """Notes whether the order could be locked by someone else while it was sending."""
+
+    def __init__(self, auth: AuthHarness, order_id: uuid.UUID, pause: float = 0.0) -> None:
+        super().__init__()
+        self.auth = auth
+        self.order_id = order_id
+        self.pause = pause
+        self.free_to_lock: bool | None = None
+
+    async def send(self, message: Any) -> None:
+        async with self.auth.app.state.db.session() as other:
+            try:
+                await other.execute(
+                    select(PaymentOrder.id)
+                    .where(PaymentOrder.id == self.order_id)
+                    .with_for_update(nowait=True)
+                )
+                self.free_to_lock = True
+            except DBAPIError:
+                self.free_to_lock = False
+        if self.pause:
+            await asyncio.sleep(self.pause)
+        await super().send(message)
+
+
+async def test_the_order_is_not_locked_while_the_email_service_answers(auth: AuthHarness) -> None:
+    # The database ends a transaction left open for 30 s. An email service that takes
+    # that long to answer must not leave a receipt sent and unrecorded (it would go
+    # out again), so no transaction is open while it does.
+    await verified_student(auth)
+    paid = await pay(auth, "crush_weekly", "pay_RzpNoLock01")
+    order_id = uuid.UUID(paid["orderId"])
+    sender = _WatchingSender(auth, order_id)
+    assert await receipts.send_receipt(auth.app.state.db, sender, order_id)
+    assert sender.free_to_lock is True
+    assert (await _order(auth, paid["orderId"])).receipt_sent_at is not None
+
+
+async def test_a_send_that_outlasts_the_outbox_lease_is_not_marked_sent(
+    auth: AuthHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Another dispatcher takes an event over after STALE_AFTER, so a send is given up
+    # on sooner than that; the event is then retried, and nothing is recorded as sent.
+    await verified_student(auth)
+    paid = await pay(auth, "crush_weekly", "pay_RzpSlowSend1")
+    order_id = uuid.UUID(paid["orderId"])
+    assert STALE_AFTER.total_seconds() > receipts.SEND_WITHIN_SECONDS
+    monkeypatch.setattr(receipts, "SEND_WITHIN_SECONDS", 0.05)
+    with pytest.raises(TimeoutError):
+        await receipts.send_receipt(
+            auth.app.state.db, _WatchingSender(auth, order_id, pause=1.0), order_id
+        )
+    assert (await _order(auth, paid["orderId"])).receipt_sent_at is None
+    assert await receipts.send_receipt(auth.app.state.db, CapturingSender(), order_id)

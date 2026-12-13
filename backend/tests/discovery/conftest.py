@@ -8,9 +8,11 @@ from dataclasses import dataclass
 from typing import Any
 
 import httpx
-from sqlalchemy import update
+from sqlalchemy import select, update
 
-from app.db.models import Like, Match, User
+from app.db.models import Like, Match, ProfilePhoto, User
+from app.infra.storage import ObjectStorage
+from app.modules.moderation.actions import Operator, remove_content
 from tests.auth.conftest import (
     AuthHarness,
     auth,  # noqa: F401 (re-exported pytest fixture)
@@ -104,3 +106,22 @@ async def suspend(harness: AuthHarness, student: Student) -> None:
         update(User).where(User.id == student.user_id).values(status="suspended")
     )
     await harness.db.commit()
+
+
+async def take_photos_down(harness: AuthHarness, user_id: uuid.UUID) -> None:
+    """A moderator removes every photo of theirs (moderators may go below the minimum)."""
+    photos = (
+        await harness.db.scalars(
+            select(ProfilePhoto.media_asset_id).where(ProfilePhoto.user_id == user_id)
+        )
+    ).all()
+    assert photos
+    for photo in photos:
+        await remove_content(
+            harness.db,
+            ObjectStorage(harness.app.state.settings),
+            kind="photo",
+            content_id=photo,
+            reason="Checked the report against the guidelines.",
+            operator=Operator(label="test operator"),
+        )

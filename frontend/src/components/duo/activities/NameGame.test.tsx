@@ -18,9 +18,10 @@ vi.mock("framer-motion", async (importOriginal) => ({
 const answer = vi.fn();
 const end = vi.fn();
 const restart = vi.fn();
-const handle: { run: NameGameRun | undefined; error: string | null; limit: null; busy: boolean } = {
+const handle: { run: NameGameRun | undefined; error: string | null; refused: boolean; limit: null; busy: boolean } = {
   run: undefined,
   error: null,
+  refused: false,
   limit: null,
   busy: false,
 };
@@ -171,6 +172,7 @@ beforeEach(() => {
   end.mockResolvedValue({});
   handle.run = undefined;
   handle.error = null;
+  handle.refused = false;
   handle.busy = false;
 });
 
@@ -463,6 +465,34 @@ describe("the clock", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Time's up, but your sheet didn't go in. Couldn't reach Campus Crush.",
     );
+  });
+
+  it("lets you change a sheet the server refused at zero, and hand it in again", async () => {
+    answer.mockImplementation(async () => {
+      handle.error = "Phone numbers can't go in a free answer. Take that out and try again.";
+      handle.refused = true;
+      return null;
+    });
+    handle.run = writing(1, "M", NOW);
+    const { rerender } = render(game());
+    type("Name", "9876543210");
+    type("Thing", "Maggi");
+    await wait(60_000);
+    rerender(game());
+    expect(answer).toHaveBeenCalledOnce();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Time's up, but your sheet didn't go in. Phone numbers can't go in a free answer. Take that out and try again.",
+    );
+    for (const label of ["Name", "Place", "Animal", "Thing"]) expect(field(label)).not.toHaveAttribute("readonly");
+    type("Name", "Meera");
+    // Nothing goes in by itself a second time: you say when it's ready.
+    await wait(5000);
+    expect(answer).toHaveBeenCalledOnce();
+
+    fireEvent.click(screen.getByRole("button", { name: "Hand it in" }));
+    await settle();
+    expect(answer).toHaveBeenCalledTimes(2);
+    expect(answer).toHaveBeenLastCalledWith("r1", { ...blank, name: "Meera", thing: "Maggi" });
   });
 
   it("hands in once when the clock runs out with your own hand-in on its way", async () => {

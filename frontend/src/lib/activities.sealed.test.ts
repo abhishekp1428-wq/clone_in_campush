@@ -38,7 +38,7 @@ describe("Who's More Likely words", () => {
   it("leads a moment with a round you agreed on, and counts them", () => {
     const moment = likelyMoment(agreed, "Kavya");
     expect(moment.title).toBe("You both said Kavya.");
-    expect(moment.detail).toBe("Who's more likely to mark a proxy for the other · 1 of 2 the same");
+    expect(moment.detail).toBe("Who's more likely to mark proxy for the whole bench · 1 of 2 the same");
   });
   it("words a moment with no agreement by the first round", () => {
     const moment = likelyMoment(likely([{ questionId: "wml-2am-maggi", mine: "me", theirs: "them" }]), "Kavya");

@@ -230,7 +230,9 @@ jobs:
       # loaded what the bundler emits. A chunking rule once left two chunks
       # importing each other and broke sign-up for everyone while CI stayed
       # green.
-      - name: Lazy chunks load in a browser
+      # The same script holds the app's first download to its size budget: the
+      # installed app fetches every byte of it over mobile data before it shows anything.
+      - name: First-open size budget, and lazy chunks load in a browser
         run: |
           npx playwright install chromium --with-deps
           npm run check:bundle

@@ -22,7 +22,9 @@ import { EASE_OUT_QUINT, STEP_SLIDE_VARIANTS } from "@/lib/motion";
 import {
   buildProfilePreview,
   createEmptyOnboardingData,
+  type FieldProblems,
   isStepComplete,
+  problemsLeft,
 } from "@/lib/onboarding";
 import { mediaService, profileService } from "@/services";
 import { describeError, isApiError } from "@/services/api";
@@ -139,6 +141,8 @@ export default function Onboarding() {
   /** Set by a step that's still settling an answer (checking a username). */
   const [stepBlocked, setStepBlocked] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  /** What the server refused at the end, until that answer is changed. */
+  const [problems, setProblems] = useState<FieldProblems>({});
 
   // Someone who already finished everything goes straight to Discover.
   const redirected = useRef(false);
@@ -226,11 +230,13 @@ export default function Onboarding() {
 
   const patch = (changes: Partial<OnboardingData>) => {
     hasUserChanges.current = true;
+    setProblems((was) => problemsLeft(was, Object.keys(changes)));
     setData((d) => ({ ...d, ...changes }));
   };
 
   const setPrompt = (field: OnboardingPromptField, prompt: Prompt) => {
     hasUserChanges.current = true;
+    setProblems((was) => problemsLeft(was, ["prompts"]));
     setData((d) => {
       const next = { ...d };
       next[field] = prompt;
@@ -243,6 +249,7 @@ export default function Onboarding() {
     value: string,
     max: number,
   ) => {
+    setProblems((was) => problemsLeft(was, [field]));
     if (data[field].includes(value)) {
       hasUserChanges.current = true;
       setData((d) => {
@@ -361,6 +368,7 @@ export default function Onboarding() {
         setEditingFromPreview(true);
         goStep(stepIndexOf("photos"));
       } else if (isApiError(error) && error.code === "profile_invalid") {
+        setProblems(error.fields);
         const problem = Object.values(error.fields)[0];
         toast({ title: "Some answers need another look", description: problem });
         const first = firstStepWithProblem(error.fields);
@@ -506,6 +514,7 @@ export default function Onboarding() {
                 data={data}
                 age={age}
                 limitHint={limitHint}
+                problems={problems}
                 preview={preview}
                 onBlockedChange={setStepBlocked}
                 onPatch={patch}

@@ -11,12 +11,15 @@ from typing import Any
 import httpx
 import pytest
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import OperationalError
 
 from app.core.errors import AppError
 from app.db.enums import PaymentProvider, PaymentStatus, UserStatus
 from app.db.models import (
     DeletedAccount,
+    DuoMessage,
     Like,
+    Match,
     MediaAsset,
     Profile,
     StudentRecord,
@@ -27,9 +30,12 @@ from app.db.models.payments import PaymentOrder
 from app.modules.auth.users import find_or_create_user
 from app.modules.media.service import stored_keys
 from app.modules.moderation.policy import can_interact
+from app.modules.users import deletion
 from app.modules.users.deletion import HELD_FOR, erase_held
 from tests.auth.conftest import AuthHarness
+from tests.chat.conftest import client_of, sent
 from tests.discovery.conftest import Student, act_as, like_directly, make_student, match_directly
+from tests.duos.conftest import as_member, like, matched_pair, new_member
 
 
 async def _delete(auth: AuthHarness, confirm: str = "DELETE") -> httpx.Response:
@@ -179,6 +185,61 @@ async def test_after_thirty_days_everything_of_theirs_is_erased(auth: AuthHarnes
     assert kept is not None
     assert kept.user_id is None
     assert kept.amount_paise == 4900
+
+
+async def test_each_duo_goes_whole_and_a_stopped_erase_carries_on(
+    auth: AuthHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The account's Duos go one transaction at a time, then the account. A run
+    that stops part way leaves every Duo whole (or gone), the rest still showing a
+    deleted account, and the next run finishes the job."""
+    pair, third = await matched_pair(auth), await new_member(auth)
+    as_member(auth, third)
+    await like(auth, pair.a.student)
+    as_member(auth, pair.a)
+    second_duo = (await like(auth, third.student))["matchId"]
+    duos = {pair.duo_id: pair.b, second_duo: third}
+    for duo_id, partner in duos.items():
+        async with client_of(auth, pair.a) as leaving, client_of(auth, partner) as staying:
+            await sent(leaving, duo_id, "hello")
+            await sent(staying, duo_id, "hi")
+    as_member(auth, pair.a)
+    pictured = select(Profile.has_ready_photo).where(Profile.user_id == pair.a.student.user_id)
+    assert await auth.db.scalar(pictured) is True
+    assert (await _delete(auth)).status_code == 204
+
+    real_erase_duo = deletion.erase_duo
+    erased: list[uuid.UUID] = []
+
+    async def stops_after_one(db: Any, duo_id: uuid.UUID) -> None:
+        if erased:
+            raise OperationalError("DELETE FROM matches", {}, Exception("connection lost"))
+        await real_erase_duo(db, duo_id)
+        erased.append(duo_id)
+
+    monkeypatch.setattr(deletion, "erase_duo", stops_after_one)
+    assert await _thirty_days_pass(auth, pair.a.student.user_id) == 0  # postponed
+    [gone] = erased
+    kept = next(duo_id for duo_id in duos if uuid.UUID(duo_id) != gone)
+    assert await _count(auth, Match, Match.id == gone) == 0
+    assert await _count(auth, DuoMessage, DuoMessage.match_id == gone) == 0
+    assert await _count(auth, DuoMessage, DuoMessage.match_id == uuid.UUID(kept)) == 2
+    assert await _count(auth, User, User.id == pair.a.student.user_id) == 1
+    # Its photos left storage before the stop: Discover no longer counts them.
+    assert await auth.db.scalar(pictured.execution_options(populate_existing=True)) is False
+    act_as(auth, duos[str(gone)].student)
+    assert (await auth.client.get("/v1/matches")).json()["items"] == []
+    act_as(auth, duos[kept].student)
+    [still] = (await auth.client.get("/v1/matches")).json()["items"]
+    assert (still["matchId"], still["partnerDeleted"], still["card"]) == (kept, True, None)
+
+    monkeypatch.setattr(deletion, "erase_duo", real_erase_duo)
+    assert await erase_held(auth.db, auth.app.state.media_storage, "x" * 40) == 1
+    assert await _count(auth, User, User.id == pair.a.student.user_id) == 0
+    assert await _count(auth, Match, Match.id.in_([uuid.UUID(d) for d in duos])) == 0
+    assert await _count(auth, DuoMessage, DuoMessage.match_id == uuid.UUID(kept)) == 0
+    assert (await auth.client.get("/v1/matches")).json()["items"] == []
+    assert await _count(auth, User, User.id == pair.b.student.user_id) == 1
 
 
 async def test_once_erased_the_address_joins_afresh(auth: AuthHarness) -> None:
