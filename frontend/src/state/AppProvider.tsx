@@ -81,9 +81,10 @@ import { AppContext, type AppContextValue, type SessionState } from "./app-conte
 import { finishedSince } from "./duo/activities";
 import * as rooms from "./duo/rooms";
 import {
-  deviceHasHadAStudent,
+  finishedStudentHere,
   initialAppState,
   loadAppState,
+  rememberFinishedStudent,
   saveAppState,
   type PersistedAppState,
 } from "./persistence";
@@ -282,6 +283,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (user: MemberUser | null, profile: OwnProfile | null): PersistedAppState => {
       flushSave();
       const state = user ? loadAppState(user.id) : initialAppState();
+      rememberFinishedStudent(profile !== null);
       setOwnProfile(profile);
       setPreferences(DEFAULT_PREFERENCES);
       if (!user) {
@@ -341,10 +343,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     removeRetiredStorage();
     const controller = new AbortController();
     // A returning student's profile is asked for while the server says who they are,
-    // instead of after it. Only on a device someone has been signed in on: for a first
-    // visit, or a sign-up still under way, the answer would be a 401, 403 or 404, and
-    // the browser prints each of those to the console. A read that fails here is dropped.
-    const early = deviceHasHadAStudent()
+    // instead of after it. Only when the last session on this phone was a finished
+    // student's: for a first visit, a sign-up still under way or someone who logged out,
+    // the answer would be a 401, 403 or 404, and the browser prints each of those to the
+    // console. A read that fails here is dropped.
+    const early = finishedStudentHere()
       ? profileService.getOwnProfile().catch(() => undefined)
       : undefined;
     authService

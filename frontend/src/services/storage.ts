@@ -25,6 +25,12 @@ export const STORAGE_KEYS = {
    * is not a stale build, so it doesn't reload again.
    */
   reloadedForNewBuildAt: "campus_crush_reloaded_for_new_build_at_v1",
+  /**
+   * Whether the last session this phone held was a student with a finished profile:
+   * set when one is let in, removed when the session ends. Only a hint, for asking
+   * for that profile together with the session; nothing is decided by it.
+   */
+  finishedStudentHere: "campus_crush_finished_student_here_v1",
 } as const;
 
 /**
@@ -143,4 +149,5 @@ export function removeAllStudentData(): void {
     for (const key of userScopedKeys(base)) removeStored(key);
   }
   for (const key of finishSeenKeys()) removeStored(key);
+  removeStored(STORAGE_KEYS.finishedStudentHere);
 }

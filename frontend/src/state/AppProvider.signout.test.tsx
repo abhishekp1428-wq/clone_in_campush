@@ -1,9 +1,11 @@
-// What the app remembered in memory for the student is gone once they sign out: the
-// notifications they last looked at are not left behind for the next person.
+// What the app remembered for the student is gone once they sign out: the notifications
+// they last looked at, and that this phone held a finished student, are not left behind
+// for the next person.
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Services from "@/services";
 import { AppProvider } from "@/state/AppProvider";
+import { finishedStudentHere } from "@/state/persistence";
 import { useApp } from "@/state/useApp";
 import { MITS, ownProfile } from "@/test/fixtures";
 import { jsonResponse, stubApi } from "@/test/http";
@@ -56,6 +58,7 @@ function SignOut() {
 
 describe("signing out", () => {
   beforeEach(() => {
+    window.localStorage.clear();
     forgotten.mockClear();
     stubApi({
       "GET /v1/auth/session": () => jsonResponse(200, { authenticated: true, user: ALICE }),
@@ -63,6 +66,18 @@ describe("signing out", () => {
       "GET /v1/matches": () => jsonResponse(200, { items: [], nextCursor: null }),
       "POST /v1/auth/logout": () => new Response(null, { status: 204 }),
     });
+  });
+
+  it("notes a finished student's phone for the next start, and forgets it again", async () => {
+    render(
+      <AppProvider>
+        <SignOut />
+      </AppProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    expect(finishedStudentHere()).toBe(true);
+    expect(await screen.findByText("Signed out")).toBeInTheDocument();
+    expect(finishedStudentHere()).toBe(false);
   });
 
   it("leaves the last notifications list behind", async () => {

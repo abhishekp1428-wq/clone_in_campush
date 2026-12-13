@@ -6,7 +6,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Services from "@/services";
 import { AppProvider } from "@/state/AppProvider";
-import { initialAppState, saveAppState } from "@/state/persistence";
+import { rememberFinishedStudent } from "@/state/persistence";
 import { useApp } from "@/state/useApp";
 import { MITS, ownProfile, publicProfile } from "@/test/fixtures";
 import { jsonResponse, problemResponse, stubApi } from "@/test/http";
@@ -93,8 +93,8 @@ describe("opening the app", () => {
         <Who />
       </AppProvider>,
     );
-  /** A device someone has been signed in on: it holds that student's saved state. */
-  const returning = () => saveAppState(ALICE.id, initialAppState());
+  /** A phone whose last session was a finished student's. */
+  const returning = () => rememberFinishedStudent(true);
 
   it("asks for a returning student's profile while the server is still saying who they are", async () => {
     returning();
@@ -114,7 +114,7 @@ describe("opening the app", () => {
     expect(requested(fetchMock, "GET /v1/profile/me")).toBe(1);
   });
 
-  it("waits for the session on a device nobody has been signed in on: there's no profile to ask for yet", async () => {
+  it("waits for the session on a phone with no finished student on it: there's no profile to ask for yet", async () => {
     const session = gate();
     const fetchMock = stubApi({
       "GET /v1/auth/session": () => session.response,
