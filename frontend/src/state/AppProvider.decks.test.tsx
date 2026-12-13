@@ -207,20 +207,32 @@ async function openDuo() {
 }
 
 describe("opening a Duo whose games finished", () => {
-  it("merges its games, and words their moments, once their decks are in", async () => {
+  it("shows its games at once, and words their moments when their decks arrive", async () => {
     await openDuo();
     fireEvent.click(screen.getByRole("button", { name: "Load the games" }));
-    await act(async () => {
-      await Promise.resolve();
-    });
-    // The runs are fetched, and wait for the questions' words.
-    expect(screen.getByText("0 games here")).toBeInTheDocument();
+    // The games are here without waiting for the questions' words, which a slow
+    // connection (or a request that stalls) would hold up.
+    expect(await screen.findByText("1 games here")).toBeInTheDocument();
+    expect(screen.queryByText(WORDS)).not.toBeInTheDocument();
     expect(screen.queryByText(/tt-/)).not.toBeInTheDocument();
 
     await arrive();
     expect(await screen.findByText(WORDS)).toBeInTheDocument();
     expect(screen.getByText("1 games here")).toBeInTheDocument();
     expect(screen.queryByText(/tt-/)).not.toBeInTheDocument();
+  });
+
+  it("keeps its games, unworded, when a deck can't be fetched, and words them the next time it opens", async () => {
+    await openDuo();
+    fireEvent.click(screen.getByRole("button", { name: "Load the games" }));
+    expect(await screen.findByText("1 games here")).toBeInTheDocument();
+    await fail();
+    expect(screen.getByText("1 games here")).toBeInTheDocument();
+    expect(screen.queryByText(WORDS)).not.toBeInTheDocument();
+
+    decks.arrived = true; // back online
+    fireEvent.click(screen.getByRole("button", { name: "Load the games" }));
+    expect(await screen.findByText(WORDS)).toBeInTheDocument();
   });
 
   it("doesn't wait for a deck when no finished game needs one", async () => {

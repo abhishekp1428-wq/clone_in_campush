@@ -1196,12 +1196,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // failure here is not fatal to the Duo.
       const history = duoService.moments(duoId, { limit: 100 }).catch(() => null);
       const runs = await activityService.list(duoId, { limit: 100 });
-      // What a finished run says (its moment, its opener) comes from its game's
-      // question deck, so the decks these runs use arrive before they're merged.
-      // A deck that can't be fetched leaves those runs unworded until next time.
-      await loadDecks(runs.filter((run) => run.status === "completed").map((run) => run.kind))?.catch(
-        () => undefined,
-      );
       const reload = loadedActivities.current.has(duoId);
       loadedActivities.current.add(duoId);
       const partnerName = partnerNameOf(duoId);
@@ -1218,6 +1212,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
       // what this session has seen, and retries on the next visit.
       const page = await history;
       if (page) commit(withSharedMoments(socialRef.current, duoId, page.items, partnerName));
+
+      // What a finished run says (its moment, its opener) comes from its game's
+      // question deck. The games are shown without waiting for it, which on a slow
+      // connection can take a while, and worded when it arrives. A deck that can't be
+      // fetched leaves them unworded until the Duo is opened again.
+      void loadDecks(runs.filter((run) => run.status === "completed").map((run) => run.kind))?.then(
+        () => {
+          const name = partnerNameOf(duoId);
+          commit(withActivityRuns(socialRef.current, duoId, runs, name));
+          if (page) commit(withSharedMoments(socialRef.current, duoId, page.items, name));
+        },
+        () => undefined,
+      );
     },
     [commit, partnerNameOf, refreshGames],
   );

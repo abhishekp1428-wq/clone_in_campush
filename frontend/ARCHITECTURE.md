@@ -501,13 +501,15 @@ Activities follow one framework:
   where it's opened (`DuoActivity`, `CampusGame`, through `useDeck`, which starts
   the fetch while the cover is read): the game's own layout says "Opening the
   game…", and offline it says so in plain text with Try again. What a finished
-  game says (its Kept moment, its starter) is worded in state from the deck, so
-  `loadActivities` loads the decks the Duo's finished runs use before it merges
-  them, and a live finish waits for its deck in `applyRun`; if that deck can't be
-  fetched the finish isn't taken at all, so the next time the Duo is read (opening
-  it, a reconnect) it is seen finishing, with its moment and its opener, and
-  `momentText` and `starterFor` say nothing rather than word from a missing card. A new deck-backed game adds its file and its
-  kind in `data/decks.ts`, and its screen gets its deck the same way.
+  game says (its Kept moment, its starter) is worded in state from the deck.
+  `loadActivities` merges the Duo's runs at once, without waiting for decks that
+  may be slow, and merges them again when the decks they need arrive, which words
+  their moments; `momentText` and `starterFor` say nothing rather than word from a
+  missing card. A live finish waits for its deck in `applyRun`, and if the deck can't
+  be fetched the finish isn't taken at all, so the next time the Duo is read
+  (opening it, a reconnect) it is seen finishing, with its moment and its opener.
+  A new deck-backed game adds its file and its kind in `data/decks.ts`, and its
+  screen gets its deck the same way.
 - Content that would give answers away (the Petals and Rough Sketch words) and
   After dark's cards live only on the server, in
   `backend/app/modules/activities/private_content.json`; the app sees one only
