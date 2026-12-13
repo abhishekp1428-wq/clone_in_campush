@@ -48,6 +48,7 @@ from app.modules.activities.rules import (
     ludo,
     petals,
     quiz,
+    quiz_bank,
     sketch,
     swim,
     this_or_that,
@@ -291,21 +292,61 @@ async def _profile_answers(
     }
 
 
+def _seen_window(kind: ActivityKind) -> int:
+    """How many of a Duo's latest runs of ``kind`` ``_last_seen`` reads: as many as it takes
+    to deal the game's whole pool once (the deck over a run's questions). A run deals the
+    questions the Duo had longest ago first, so a question last dealt before this window
+    is older than every question in it: it counts as never seen, and comes up first in a
+    random order instead of the oldest first.
+
+    Never the Duo's whole history, which one member can grow by starting and ending."""
+    if kind is ActivityKind.THIS_OR_THAT:
+        # A hand takes nine plain cards and one tiebreak card, so the 25 tiebreak
+        # cards take the longest to come round.
+        cards = CONTENT.choice_cards[kind]
+        tiebreaks = sum(card.tiebreak for card in cards)
+        return max(tiebreaks, math.ceil((len(cards) - tiebreaks) / this_or_that.THEMED))
+    if kind is ActivityKind.QUIZ_BATTLE:
+        pool, per_run = len(quiz_bank.BANK), quiz.ROUNDS
+    elif kind in rules.CHOICE_KINDS:
+        pool, per_run = len(CONTENT.choice_questions[kind]), CONTENT.choice_rounds[kind]
+    elif kind is ActivityKind.WHO_MORE_LIKELY:
+        pool, per_run = len(CONTENT.likely_ids), CONTENT.likely_rounds
+    elif kind is ActivityKind.NEVER_HAVE_I_EVER:
+        pool, per_run = len(CONTENT.never_ids), CONTENT.never_rounds
+    elif kind in after_dark_packs.PACKS:
+        deck, per_run = after_dark_packs.PACKS[kind]
+        pool = len(deck)
+    elif kind is ActivityKind.GUESS_ME:
+        pool, per_run = len(CONTENT.guess_me_questions), CONTENT.guess_me_rounds
+    else:  # a written game: one question a run
+        pool, per_run = len(CONTENT.written_questions[kind]), 1
+    return math.ceil(pool / per_run)
+
+
 async def _last_seen(db: AsyncSession, match: Match, kind: ActivityKind) -> dict[str, datetime]:
     """When this Duo last had each question of ``kind``: question id → ``created_at`` of
     the latest earlier run that dealt it (``content["questions"]``; a written kind's one
-    ``content["question"]``). An ended run wasn't played, so it doesn't count; a Quiz
-    Battle's does, because a question once opened is used and ending can't bring it back.
+    ``content["question"]``), among its latest ``_seen_window`` runs. An ended run wasn't
+    played, so it doesn't count; a Quiz Battle's does, because a question once opened is
+    used and ending can't bring it back.
 
     Aggregated in SQL: one row a question, however long the Duo has played."""
-    if kind in rules.WRITTEN_KINDS:
-        dealt: ColumnElement[str] = ActivityRun.content["question"].astext
-    else:
-        dealt = func.jsonb_array_elements_text(ActivityRun.content["questions"])
     counted = [ActivityRun.match_id == match.id, ActivityRun.kind == kind]
     if kind is not ActivityKind.QUIZ_BATTLE:
         counted.append(NOT_ENDED)
-    runs = select(dealt.label("question"), ActivityRun.created_at).where(*counted).subquery()
+    latest = (
+        select(ActivityRun.content, ActivityRun.created_at)
+        .where(*counted)
+        .order_by(ActivityRun.created_at.desc(), ActivityRun.id.desc())
+        .limit(_seen_window(kind))
+        .subquery()
+    )
+    if kind in rules.WRITTEN_KINDS:
+        dealt: ColumnElement[str] = latest.c.content["question"].astext
+    else:
+        dealt = func.jsonb_array_elements_text(latest.c.content["questions"])
+    runs = select(dealt.label("question"), latest.c.created_at).subquery()
     rows = await db.execute(
         select(runs.c.question, func.max(runs.c.created_at))
         .where(runs.c.question.is_not(None))
