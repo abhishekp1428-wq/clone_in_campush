@@ -110,7 +110,7 @@ describe("a finished This or That hand", () => {
         "moment": [
           {
             "detail": "Different sides on every card",
-            "title": "Different sides on all ten. Plenty to talk about.",
+            "title": "Different sides on all ten.",
           },
         ],
         "starter": {
@@ -164,7 +164,7 @@ describe("a finished This or That hand", () => {
         "moment": [
           {
             "detail": "Late-night\u00a0chai · Sunrise",
-            "title": "You both picked sunrise over sunset. Not everyone does.",
+            "title": "You both picked sunrise over sunset.",
           },
         ],
         "starter": {
