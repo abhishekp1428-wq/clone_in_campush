@@ -94,6 +94,7 @@ export function discoveryCard(id: string, name = "Student"): DiscoveryCard {
       bio: "Tea and trees.",
       prompts: [],
       photos: [photo(`${id}-main`).url],
+      thumbnails: [photo(`${id}-main`).thumbnailUrl],
       interests: ["Music"],
       vibes: ["Calm"],
       campusRhythm: [],

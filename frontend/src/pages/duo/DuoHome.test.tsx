@@ -77,6 +77,7 @@ const kavya: DiscoveryProfile = {
   bio: "",
   prompts: [],
   photos: ["https://media.test/kavya.jpg"],
+  thumbnails: ["https://media.test/kavya-small.jpg"],
   interests: [],
   vibes: [],
   campusRhythm: [],

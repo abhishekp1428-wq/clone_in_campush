@@ -83,6 +83,7 @@ export function WhoWatched({ postId, onClose }: { postId: string | null; onClose
                   <Photo
                     src={person.photoUrl ?? undefined}
                     alt=""
+                    loading="lazy"
                     frameClassName="h-10 w-10 shrink-0 rounded-full"
                   />
                   <span className="min-w-0 flex-1 truncate text-sm font-medium">{person.name}</span>

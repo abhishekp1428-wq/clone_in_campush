@@ -202,7 +202,7 @@ export default function Matches() {
                   <li key={item.duo.id}>
                     <ActiveDuoCard
                       item={item}
-                      viewerPhoto={currentUser?.photos[0]}
+                      viewerPhoto={currentUser?.thumbnails[0]}
                       now={clock}
                       onOpen={open}
                     />
@@ -271,8 +271,9 @@ export default function Matches() {
                           className="flex min-h-14 w-full items-center gap-3 rounded-2xl px-1 py-2 text-left transition hover:bg-card"
                         >
                           <Photo
-                            src={item.profile.photos[0]}
+                            src={item.profile.thumbnails[0]}
                             alt=""
+                            loading="lazy"
                             frameClassName="h-10 w-10 shrink-0 rounded-full opacity-70 grayscale"
                           />
                           <span className="min-w-0 flex-1">
@@ -443,7 +444,7 @@ function ActiveDuoCard({
       className="duo-card-surface flex w-full items-center gap-3.5 rounded-[1.4rem] p-4 text-left ring-1 ring-primary/10 transition hover:ring-primary/25 tap"
     >
       <DuoAvatars
-        partnerPhoto={profile.photos[0]}
+        partnerPhoto={profile.thumbnails[0]}
         partnerName={profile.name}
         viewerPhoto={viewerPhoto}
         size={46}
@@ -493,7 +494,12 @@ function ConversationRow({
       onClick={() => onOpen(duo)}
       className="flex min-h-16 w-full items-center gap-3 rounded-2xl px-2 py-2.5 text-left transition hover:bg-card"
     >
-      <Photo src={profile.photos[0]} alt="" frameClassName="h-13 w-13 shrink-0 rounded-full" />
+      <Photo
+        src={profile.thumbnails[0]}
+        alt=""
+        loading="lazy"
+        frameClassName="h-13 w-13 shrink-0 rounded-full"
+      />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
           <span className={cn("truncate", unread ? "font-semibold" : "font-medium")}>

@@ -37,6 +37,8 @@ export interface UserProfile {
   prompts: Prompt[];
   /** The first photo is the main photo. */
   photos: string[];
+  /** The same photos in the same order, as the small copy (see `DiscoveryProfile.thumbnails`). */
+  thumbnails: string[];
   bio: string;
   preferences: string[];
   /** 0–100. */

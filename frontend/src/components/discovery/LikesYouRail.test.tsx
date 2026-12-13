@@ -14,6 +14,7 @@ const asha: DiscoveryProfile = {
   bio: "",
   prompts: [],
   photos: ["https://example.test/asha.jpg"],
+  thumbnails: ["https://example.test/asha-small.jpg"],
   interests: [],
   vibes: [],
   campusRhythm: [],
@@ -44,6 +45,15 @@ describe("the Likes You rail", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /5 more people like you/ }));
     expect(seeAll).toHaveBeenCalledTimes(1);
+  });
+
+  it("draws each face from the small copy of the photo, fetched only as the rail scrolls near it", () => {
+    const { container } = render(
+      <LikesYouRail profiles={[asha]} hidden={0} onOpen={vi.fn()} onSeeAll={vi.fn()} />,
+    );
+    const face = container.querySelector("img");
+    expect(face?.getAttribute("src")).toBe("https://example.test/asha-small.jpg");
+    expect(face?.getAttribute("loading")).toBe("lazy");
   });
 
   it("still shows the count when the one visible person was answered", () => {

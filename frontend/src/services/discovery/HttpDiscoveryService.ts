@@ -41,6 +41,7 @@ function toProfile(dto: ProfileDto): DiscoveryProfile {
     bio: dto.bio,
     prompts: dto.prompts.map((prompt) => ({ q: prompt.question, a: prompt.answer })),
     photos: dto.photos.map((photo) => photo.url),
+    thumbnails: dto.photos.map((photo) => photo.thumbnailUrl),
     interests: dto.interests,
     vibes: dto.vibes,
     campusRhythm: dto.campusRhythm,

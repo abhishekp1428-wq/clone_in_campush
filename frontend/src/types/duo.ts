@@ -20,6 +20,7 @@ export type Participant = "me" | "them";
 export interface DuoParticipant {
   role: Participant;
   name: string;
+  /** Their main photo's small copy: a Duo draws a person at 100 px or less, never larger. */
   photo: string | undefined;
 }
 

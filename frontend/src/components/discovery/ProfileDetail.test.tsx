@@ -37,6 +37,7 @@ const kavya: DiscoveryProfile = {
   bio: "",
   prompts: [],
   photos: [],
+  thumbnails: [],
   interests: [],
   vibes: [],
   campusRhythm: [],

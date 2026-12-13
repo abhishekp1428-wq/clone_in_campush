@@ -190,6 +190,7 @@ export function userProfileFrom(own: OwnProfile): UserProfile {
     firstHangout: own.firstHangout,
     prompts: own.prompts.map((prompt) => ({ q: prompt.question, a: prompt.answer })),
     photos: own.photos.map((photo) => photo.url),
+    thumbnails: own.photos.map((photo) => photo.thumbnailUrl),
     bio: own.bio,
     preferences: ["everyone"],
     completeness: own.completeness,

@@ -751,6 +751,15 @@ at runtime, in configuration or in the lockfile depends on Base44.
 - Photos render through `Photo` (shimmer, fade-in) or `SafeImage`, both of
   which fall back to a neutral placeholder (never someone else's photo) if an
   image fails. Both go through `useImageFallback`.
+- **A photo drawn under about 160 px is drawn from its thumbnail** (320 px on the
+  longest side, a fraction of the bytes), and `loading="lazy"` where it sits in a
+  list. `DiscoveryProfile` and `UserProfile` keep both addresses, `photos` and
+  `thumbnails`, in the same order: the Chats and Matches rows, Likes You tiles, the
+  Settings avatar and everyone in a Duo (`DuoParticipant.photo` is the thumbnail,
+  as a Duo never draws a person larger) use `thumbnails`; a swipe card, the gallery,
+  the Match Moment (which the full photo has just been seen in), the Profile hero and
+  the "new match" card on Matches use `photos`. Campus people and the blocked list
+  arrive from the server as thumbnails already.
 - Sheets use `BottomSheet` (backdrop, spring, Escape, focus handling, scroll lock).
 - **Contrast (WCAG AA).** Brand coral (`--primary`) reads 3.2:1 on cream: fine
   for fills, icons and large display type, not for small text. Small coral text
