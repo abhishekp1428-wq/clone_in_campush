@@ -50,14 +50,14 @@ from app.db.models import (
     User,
 )
 from app.infra.storage import ObjectStorage
-from app.modules.campus import music, song_catalog
+from app.modules.campus import music
 from app.modules.campus.schemas import (
     CampusFeedOut,
     CampusLikeOut,
     CampusPersonOut,
     CampusPostOut,
+    CampusSongMetadata,
     CampusSongOut,
-    CampusSongSelection,
     MusicOut,
 )
 from app.modules.chat.contact import refuse_contact_details
@@ -328,8 +328,8 @@ def _song_out(post: CampusPost) -> CampusSongOut | None:
         title=post.music_title,
         artist=post.music_artist,
         artwork_url=post.music_artwork_url,
-        preview_url=post.music_preview_url,
         link=post.music_link,
+        start_sec=post.music_start_sec or 0,
     )
 
 
@@ -421,7 +421,8 @@ async def create_post(
     ip_hash: str | None,
     music_track_id: uuid.UUID | None = None,
     music_start_ms: int = 0,
-    song: CampusSongSelection | None = None,
+    song: CampusSongMetadata | None = None,
+    song_start_sec: int = 0,
 ) -> CampusPostOut:
     await require_profile(db, viewer.user_id)
     caption = clean_caption(caption)
@@ -446,7 +447,13 @@ async def create_post(
     if used:
         raise conflict("photo_already_posted", "That photo is already posted.")
     track_id, start_ms = await music.chosen(db, music_track_id, music_start_ms)
-    cached_song = song_catalog.cached_song(song) if song is not None else None
+    if song is None:
+        cached_song = None
+        start_sec = None
+    else:
+        cached_song = song
+        upper = 3600 if song.source == "youtube" else max(0, (song.duration_sec or 30) - 30)
+        start_sec = min(max(song_start_sec, 0), upper)
     await limiter.hit(POSTS_PER_DAY, str(viewer.user_id))
 
     now = datetime.now(UTC)
@@ -463,8 +470,8 @@ async def create_post(
         music_title=cached_song.title if cached_song else None,
         music_artist=cached_song.artist if cached_song else None,
         music_artwork_url=cached_song.artwork_url if cached_song else None,
-        music_preview_url=cached_song.preview_url if cached_song else None,
         music_link=cached_song.link if cached_song else None,
+        music_start_sec=start_sec,
         created_at=now,
         expires_at=now + POST_LIFETIME,
     )

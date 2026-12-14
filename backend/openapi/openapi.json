@@ -1056,6 +1056,42 @@
             "title": "Link",
             "type": "string"
           },
+          "source": {
+            "enum": [
+              "itunes",
+              "youtube"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "startSec": {
+            "default": 0,
+            "title": "Startsec",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "id",
+          "title",
+          "artist",
+          "artworkUrl",
+          "link"
+        ],
+        "title": "CampusSongOut",
+        "type": "object"
+      },
+      "CampusSongPlaybackOut": {
+        "additionalProperties": false,
+        "properties": {
+          "endSec": {
+            "title": "Endsec",
+            "type": "integer"
+          },
           "previewUrl": {
             "anyOf": [
               {
@@ -1075,21 +1111,53 @@
             "title": "Source",
             "type": "string"
           },
-          "title": {
-            "title": "Title",
+          "startSec": {
+            "title": "Startsec",
+            "type": "integer"
+          },
+          "youtubeId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Youtubeid"
+          }
+        },
+        "required": [
+          "source",
+          "startSec",
+          "endSec"
+        ],
+        "title": "CampusSongPlaybackOut",
+        "type": "object"
+      },
+      "CampusSongResolveIn": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "itunes",
+              "youtube"
+            ],
+            "title": "Source",
             "type": "string"
           }
         },
         "required": [
           "source",
-          "id",
-          "title",
-          "artist",
-          "artworkUrl",
-          "previewUrl",
-          "link"
+          "id"
         ],
-        "title": "CampusSongOut",
+        "title": "CampusSongResolveIn",
         "type": "object"
       },
       "CampusSongSearchOut": {
@@ -1126,6 +1194,12 @@
             ],
             "title": "Source",
             "type": "string"
+          },
+          "startSec": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Startsec",
+            "type": "integer"
           }
         },
         "required": [
@@ -16768,6 +16842,125 @@
         ]
       }
     },
+    "/v1/campus/music/resolve": {
+      "post": {
+        "operationId": "resolve_post_song_v1_campus_music_resolve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampusSongResolveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampusSongOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Resolve Post Song",
+        "tags": [
+          "campus"
+        ]
+      }
+    },
     "/v1/campus/music/search": {
       "get": {
         "operationId": "search_post_songs_v1_campus_music_search_get",
@@ -16885,6 +17078,127 @@
           }
         },
         "summary": "Search the temporary five-song Campus post picker",
+        "tags": [
+          "campus"
+        ]
+      }
+    },
+    "/v1/campus/music/{post_id}/playback": {
+      "get": {
+        "operationId": "get_post_music_playback_v1_campus_music__post_id__playback_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "post_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Post Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampusSongPlaybackOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "The request is not valid."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Sign in to continue."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "You can't do that."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Some fields are not valid."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too many requests."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service temporarily unavailable."
+          }
+        },
+        "summary": "Get Post Music Playback",
         "tags": [
           "campus"
         ]

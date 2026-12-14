@@ -117,6 +117,9 @@ def make_settings(**overrides: Any) -> Settings:
         "media_worker": "external",
         "outbox_worker": "external",
         "razorpay_simulate_local": False,
+        # Tests use the deterministic Campus song catalogue unless a test
+        # explicitly configures a mock Music Engine URL.
+        "music_engine_url": None,
         # Tests read cards with the local stand-in (or a scripted reader), never
         # Amazon. Only where the settings allow it, so a test that asks for
         # another environment gets that environment's real rules.

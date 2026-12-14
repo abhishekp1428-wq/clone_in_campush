@@ -8,19 +8,25 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, status
 
-from app.core.deps import RedisDep, SessionDep
+from app.core.deps import RedisDep, SessionDep, SettingsDep
 from app.core.errors import PROBLEM_RESPONSES
 from app.core.origin import require_trusted_origin
+from app.core.rate_limit import Limit
 from app.modules.auth.deps import IpHashDep, RateLimiterDep
-from app.modules.campus import games, music, service, song_catalog
+from app.modules.campus import games, music, service
+from app.modules.campus.music_client import MusicEngineClient
 from app.modules.campus.schemas import (
     CampusFeedOut,
     CampusLikeOut,
     CampusPostCreate,
     CampusPostOut,
+    CampusSongOut,
+    CampusSongPlaybackOut,
+    CampusSongResolveIn,
     CampusSongSearchOut,
     CurrentGameOut,
     GameInviteCreate,
@@ -35,6 +41,16 @@ from app.modules.likes.service import effective_plan
 from app.modules.media import service as media
 from app.modules.media.deps import MediaUrlsDep, StorageDep
 from app.modules.verification.deps import CurrentStudentDep
+
+MUSIC_SEARCH_LIMIT = Limit("campus_music_search", 30, 60)
+MUSIC_PLAYBACK_LIMIT = Limit("campus_music_playback", 60, 60)
+
+
+def get_music_engine_client(settings: SettingsDep) -> MusicEngineClient:
+    return MusicEngineClient(settings)
+
+
+MusicEngineDep = Annotated[MusicEngineClient, Depends(get_music_engine_client)]
 
 router = APIRouter(
     prefix="/campus",
@@ -122,10 +138,44 @@ async def music_catalogue(
 )
 async def search_post_songs(
     student: CurrentStudentDep,
+    limiter: RateLimiterDep,
+    engine: MusicEngineDep,
     q: str = Query(default="", max_length=100),
 ) -> CampusSongSearchOut:
-    del student
-    return CampusSongSearchOut(songs=song_catalog.search_songs(q))
+    await limiter.hit(MUSIC_SEARCH_LIMIT, str(student.user.id))
+    songs = await engine.search(q, user_id=str(student.user.id))
+    return CampusSongSearchOut(
+        songs=[
+            CampusSongOut(
+                source=song.source,
+                id=song.id,
+                title=song.title,
+                artist=song.artist,
+                artwork_url=song.artwork_url,
+                link=song.link,
+            )
+            for song in songs
+        ]
+    )
+
+
+@router.post("/music/resolve", response_model=CampusSongOut)
+async def resolve_post_song(
+    body: CampusSongResolveIn,
+    student: CurrentStudentDep,
+    limiter: RateLimiterDep,
+    engine: MusicEngineDep,
+) -> CampusSongOut:
+    await limiter.hit(MUSIC_SEARCH_LIMIT, str(student.user.id))
+    song = await engine.resolve(body.source, body.id, user_id=str(student.user.id))
+    return CampusSongOut(
+        source=song.source,
+        id=song.id,
+        title=song.title,
+        artist=song.artist,
+        artwork_url=song.artwork_url,
+        link=song.link,
+    )
 
 
 @router.post(
@@ -142,7 +192,14 @@ async def create_post(
     limiter: RateLimiterDep,
     ip_hash: IpHashDep,
     storage: StorageDep,
+    engine: MusicEngineDep,
 ) -> CampusPostOut:
+    song = None
+    start_sec = 0
+    if body.song is not None:
+        await limiter.hit(MUSIC_SEARCH_LIMIT, str(student.user.id))
+        song = await engine.resolve(body.song.source, body.song.id, user_id=str(student.user.id))
+        start_sec = body.song.start_sec
     return await service.create_post(
         db,
         urls,
@@ -154,7 +211,42 @@ async def create_post(
         ip_hash,
         body.music_track_id,
         body.music_start_ms,
-        body.song,
+        song,
+        start_sec,
+    )
+
+
+@router.get("/music/{post_id}/playback", response_model=CampusSongPlaybackOut)
+async def get_post_music_playback(
+    post_id: uuid.UUID,
+    student: CurrentStudentDep,
+    db: SessionDep,
+    limiter: RateLimiterDep,
+    engine: MusicEngineDep,
+) -> CampusSongPlaybackOut:
+    post = await service.visible_post(db, student.user.id, student.college.id, post_id)
+    if post.music_source not in ("itunes", "youtube") or post.music_id is None:
+        raise service.post_not_found()
+    start_sec = post.music_start_sec or 0
+    end_sec = start_sec + 30
+    if post.music_source == "youtube":
+        return CampusSongPlaybackOut(
+            source="youtube", youtube_id=post.music_id, start_sec=start_sec, end_sec=end_sec
+        )
+
+    await limiter.hit(MUSIC_PLAYBACK_LIMIT, str(student.user.id))
+    song = await engine.resolve("itunes", post.music_id, user_id=str(student.user.id))
+    if song.preview_url is None:
+        from app.core.errors import service_unavailable
+
+        raise service_unavailable(
+            "music_preview_unavailable", "This Apple Music preview is temporarily unavailable."
+        )
+    return CampusSongPlaybackOut(
+        source="itunes",
+        preview_url=song.preview_url,
+        start_sec=start_sec,
+        end_sec=end_sec,
     )
 
 

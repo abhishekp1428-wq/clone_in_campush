@@ -261,6 +261,11 @@ class Settings(BaseSettings):
     # Server-only API key; never exposed to browser responses, logs, or frontend bundles.
     epidemic_sound_api_key: SecretStr | None = None
 
+    # --- Campus post music engine ---------------------------------------------------------
+    # This key is sent only by the API to the separate Music Engine service.
+    music_engine_url: str | None = "http://127.0.0.1:8001"
+    music_engine_key: SecretStr | None = None
+
     @field_validator("payment_testers", mode="before")
     @classmethod
     def _parse_testers(cls, value: object) -> object:
@@ -317,11 +322,22 @@ class Settings(BaseSettings):
         "media_access_key_id",
         "media_secret_access_key",
         "media_moderation_region",
+        "music_engine_url",
+        "music_engine_key",
         mode="before",
     )
     @classmethod
     def _empty_as_none(cls, value: object) -> object:
         return None if isinstance(value, str) and not value.strip() else value
+
+    @field_validator("music_engine_url")
+    @classmethod
+    def _validate_music_engine_url(cls, value: str | None) -> str | None:
+        if value is not None and (
+            not value.startswith(("http://", "https://")) or value.endswith("/")
+        ):
+            raise ValueError("MUSIC_ENGINE_URL must be scheme://host[:port]")
+        return value
 
     @model_validator(mode="after")
     def _validate_liveness(self) -> Self:

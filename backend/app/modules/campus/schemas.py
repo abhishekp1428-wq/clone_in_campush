@@ -54,6 +54,7 @@ class CampusSongSelection(ApiModel):
 
     source: Literal["itunes", "youtube"]
     id: str = Field(min_length=1, max_length=64)
+    start_sec: int = Field(default=0, ge=0)
 
     @field_validator("id")
     @classmethod
@@ -71,12 +72,40 @@ class CampusSongOut(ApiModel):
     title: str
     artist: str
     artwork_url: str | None
-    preview_url: str | None
     link: str
+    start_sec: int = 0
+
+
+class CampusSongMetadata(ApiModel):
+    """Normalized Music Engine result used server-side and in test mocks."""
+
+    source: Literal["itunes", "youtube"]
+    id: str
+    title: str
+    artist: str
+    artwork_url: str | None
+    preview_url: str | None = None
+    link: str
+    duration_sec: int | None = None
 
 
 class CampusSongSearchOut(ApiModel):
     songs: list[CampusSongOut]
+
+
+class CampusSongResolveIn(ApiModel):
+    source: Literal["itunes", "youtube"]
+    # A YouTube resolve may carry a pasted URL; create requests use the strict
+    # 11-character video ID in CampusSongSelection.
+    id: str = Field(min_length=1, max_length=2048)
+
+
+class CampusSongPlaybackOut(ApiModel):
+    source: Literal["itunes", "youtube"]
+    preview_url: str | None = None
+    youtube_id: str | None = None
+    start_sec: int
+    end_sec: int
 
 
 class CampusPostOut(ApiModel):

@@ -63,8 +63,8 @@ class CampusPost(Base):
     music_title: Mapped[str | None] = mapped_column(String(160))
     music_artist: Mapped[str | None] = mapped_column(String(160))
     music_artwork_url: Mapped[str | None] = mapped_column(String(2048))
-    music_preview_url: Mapped[str | None] = mapped_column(String(2048))
     music_link: Mapped[str | None] = mapped_column(String(2048))
+    music_start_sec: Mapped[int | None] = mapped_column(Integer)
     # One photo per post; the asset is the author's and is purged with the post.
     media_asset_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
