@@ -95,6 +95,7 @@ export type {
   CampusPerson,
   CampusPost,
   CampusSong,
+  CampusSongPlayback,
   CampusSongSelection,
   CampusReportReason,
   GameInvite,

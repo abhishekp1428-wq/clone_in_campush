@@ -163,7 +163,7 @@ export const PostCard = memo(function PostCard({
         </AnimatePresence>
       </div>
 
-      {post.song && <CampusSongStrip song={post.song} />}
+      {post.song && <CampusSongStrip postId={post.id} song={post.song} />}
 
       <div className="flex items-center gap-1 px-2 pt-1.5">
         {mine ? (

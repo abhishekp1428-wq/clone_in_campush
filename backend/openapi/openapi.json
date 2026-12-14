@@ -1160,12 +1160,79 @@
         "title": "CampusSongResolveIn",
         "type": "object"
       },
+      "CampusSongSearchItemOut": {
+        "additionalProperties": false,
+        "description": "Search-only metadata; preview URLs are ephemeral and Apple-hosted.",
+        "properties": {
+          "artist": {
+            "title": "Artist",
+            "type": "string"
+          },
+          "artworkUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Artworkurl"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "link": {
+            "title": "Link",
+            "type": "string"
+          },
+          "previewUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previewurl"
+          },
+          "source": {
+            "enum": [
+              "itunes",
+              "youtube"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "startSec": {
+            "default": 0,
+            "title": "Startsec",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "id",
+          "title",
+          "artist",
+          "artworkUrl",
+          "link"
+        ],
+        "title": "CampusSongSearchItemOut",
+        "type": "object"
+      },
       "CampusSongSearchOut": {
         "additionalProperties": false,
         "properties": {
           "songs": {
             "items": {
-              "$ref": "#/components/schemas/CampusSongOut"
+              "$ref": "#/components/schemas/CampusSongSearchItemOut"
             },
             "title": "Songs",
             "type": "array"

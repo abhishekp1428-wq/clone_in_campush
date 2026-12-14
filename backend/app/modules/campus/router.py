@@ -27,6 +27,7 @@ from app.modules.campus.schemas import (
     CampusSongOut,
     CampusSongPlaybackOut,
     CampusSongResolveIn,
+    CampusSongSearchItemOut,
     CampusSongSearchOut,
     CurrentGameOut,
     GameInviteCreate,
@@ -146,13 +147,14 @@ async def search_post_songs(
     songs = await engine.search(q, user_id=str(student.user.id))
     return CampusSongSearchOut(
         songs=[
-            CampusSongOut(
+            CampusSongSearchItemOut(
                 source=song.source,
                 id=song.id,
                 title=song.title,
                 artist=song.artist,
                 artwork_url=song.artwork_url,
                 link=song.link,
+                preview_url=song.preview_url,
             )
             for song in songs
         ]

@@ -1,0 +1,179 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CampusSong } from "@/services";
+import { CampusSongPicker } from "./CampusSongPicker";
+
+const mocks = vi.hoisted(() => ({
+  searchSongs: vi.fn<(...args: unknown[]) => Promise<CampusSong[]>>(),
+  resolveSong: vi.fn<(...args: unknown[]) => Promise<CampusSong>>(),
+}));
+
+vi.mock("@/services", () => ({ campusService: mocks }));
+vi.mock("@/services/api", () => ({ isApiError: () => false }));
+
+const itunesSong: CampusSong = {
+  source: "itunes",
+  id: "123",
+  title: "First Song",
+  artist: "First Artist",
+  artworkUrl: null,
+  link: "https://music.apple.com/song/123",
+  startSec: 0,
+  previewUrl: "https://audio-ssl.itunes.apple.com/preview.m4a",
+};
+const secondSong: CampusSong = {
+  ...itunesSong,
+  id: "456",
+  title: "Second Song",
+  previewUrl: "https://audio-ssl.itunes.apple.com/second.m4a",
+};
+const youtubeSong: CampusSong = {
+  source: "youtube",
+  id: "Z9q7k2LmP4x",
+  title: "Video Song",
+  artist: "Video Artist",
+  artworkUrl: null,
+  link: "https://youtube.com/watch?v=Z9q7k2LmP4x",
+  startSec: 0,
+};
+
+function openPicker(onChoose = vi.fn()) {
+  render(<CampusSongPicker chosen={null} onChoose={onChoose} />);
+  fireEvent.click(screen.getByRole("button", { name: "Music" }));
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search songs or artists" }), {
+    target: { value: "song" },
+  });
+  return onChoose;
+}
+
+describe("Campus post song previews", () => {
+  let pauseAudio: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    mocks.searchSongs.mockReset().mockResolvedValue([itunesSong, secondSong]);
+    mocks.resolveSong.mockReset().mockResolvedValue(youtubeSong);
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+    pauseAudio = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+    vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete window.YT;
+  });
+
+  it("plays only one iTunes preview at a time", async () => {
+    openPicker();
+    fireEvent.click(await screen.findByRole("button", { name: "Play First Song preview" }));
+    await waitFor(() => expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("button", { name: "Play Second Song preview" }));
+    await waitFor(() => expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(2));
+    expect(pauseAudio).toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Pause Second Song preview" })).toBeInTheDocument();
+  });
+
+  it("stops playback when the picker closes or a result is selected", async () => {
+    const onChoose = openPicker();
+    fireEvent.click(await screen.findByRole("button", { name: "Play First Song preview" }));
+    await waitFor(() => expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(pauseAudio).toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Music" }));
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search songs or artists" }), {
+      target: { value: "song" },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Play First Song preview" }));
+    await waitFor(() => expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(2));
+    const pausesBeforeSelect = pauseAudio.mock.calls.length;
+    fireEvent.click(await screen.findByRole("button", { name: "Select First Song" }));
+    expect(onChoose).toHaveBeenCalledWith(expect.objectContaining({ id: "123" }));
+    expect(pauseAudio.mock.calls.length).toBeGreaterThan(pausesBeforeSelect);
+  });
+
+  it("shows an unavailable message when an iTunes result has no preview URL", async () => {
+    mocks.searchSongs.mockResolvedValue([{ ...itunesSong, previewUrl: null }]);
+    openPicker();
+    fireEvent.click(await screen.findByRole("button", { name: "Play First Song preview" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Preview not available for First Song" })).toBeInTheDocument());
+    expect(await screen.findByText("Preview not available")).toBeInTheDocument();
+    expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
+  });
+
+  it("keeps a play button on the selected song chip", async () => {
+    function Composer() {
+      const [chosen, setChosen] = useState<CampusSong | null>(null);
+      return <CampusSongPicker chosen={chosen} onChoose={setChosen} />;
+    }
+    render(<Composer />);
+    fireEvent.click(screen.getByRole("button", { name: "Music" }));
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search songs or artists" }), {
+      target: { value: "song" },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Select First Song" }));
+    fireEvent.click(screen.getByRole("button", { name: "Play selected song: First Song" }));
+    await waitFor(() => expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1));
+  });
+
+  it("restarts a YouTube preview at the updated start time", async () => {
+    const players: Array<{ options: PlayerOptions; target: FakePlayer }> = [];
+    const destroyPlayer = vi.fn();
+    class FakePlayer {
+      state = 0;
+      readonly options: PlayerOptions;
+      constructor(_host: HTMLElement, options: PlayerOptions) {
+        this.options = options;
+        players.push({ options, target: this });
+        queueMicrotask(() => options.events.onReady({ target: this }));
+      }
+      playVideo() {
+        this.state = 1;
+        this.options.events.onStateChange({ data: 1 });
+      }
+      pauseVideo() {}
+      stopVideo() {}
+      destroy() { destroyPlayer(); }
+      getPlayerState() { return this.state; }
+    }
+    window.YT = {
+      Player: FakePlayer as unknown as NonNullable<Window["YT"]>["Player"],
+      PlayerState: { PLAYING: 1, ENDED: 0 },
+    };
+
+    render(<CampusSongPicker chosen={null} onChoose={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Music" }));
+    fireEvent.change(screen.getByLabelText("Paste YouTube link"), {
+      target: { value: youtubeSong.link },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Preview link" }));
+    await waitFor(() => expect(players).toHaveLength(1));
+    expect(players.at(0)!.options.playerVars).toMatchObject({ start: 0, end: 30 });
+
+    fireEvent.change(screen.getByRole("textbox", { name: "YouTube start time (mm:ss)" }), {
+      target: { value: "1:20" },
+    });
+    await waitFor(() => expect(players).toHaveLength(2));
+    expect(players.at(1)!.options.playerVars).toMatchObject({ start: 80, end: 110 });
+    expect(destroyPlayer).toHaveBeenCalledTimes(1);
+  });
+});
+
+interface FakePlayer {
+  state: number;
+  options: PlayerOptions;
+  playVideo(): void;
+  pauseVideo(): void;
+  stopVideo(): void;
+  destroy(): void;
+  getPlayerState(): number;
+}
+interface PlayerOptions {
+  videoId: string;
+  playerVars: Record<string, number>;
+  events: {
+    onReady: (event: { target: FakePlayer }) => void;
+    onStateChange: (event: { data: number }) => void;
+    onError: () => void;
+  };
+}

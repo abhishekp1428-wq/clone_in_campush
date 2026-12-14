@@ -125,6 +125,68 @@ async def test_post_song_metadata_comes_from_server_cache(auth: AuthHarness) -> 
     assert forged.status_code == 422
 
 
+async def test_song_search_exposes_only_safe_temporary_apple_previews(auth: AuthHarness) -> None:
+    await make_student(auth)
+    tracks = [
+        {
+            "source": "itunes",
+            "id": "1789012345",
+            "title": "Window Seat",
+            "artist": "Mira Vale",
+            "artwork_url": None,
+            "preview_url": "https://audio-ssl.itunes.apple.com/preview.m4a",
+            "link": "https://music.apple.com/us/song/window-seat/1789012345",
+            "duration_sec": 30,
+        },
+        {
+            "source": "youtube",
+            "id": "Z9q7k2LmP4x",
+            "title": "Window Seat Video",
+            "artist": "Mira Vale",
+            "artwork_url": None,
+            "preview_url": "https://attacker.example/preview.mp3",
+            "link": "https://www.youtube.com/watch?v=Z9q7k2LmP4x",
+        },
+        {
+            "source": "itunes",
+            "id": "1789012346",
+            "title": "Forged Preview Host",
+            "artist": "Mira Vale",
+            "artwork_url": None,
+            "preview_url": "https://attacker.example/preview.mp3",
+            "link": "https://music.apple.com/us/song/forged/1789012346",
+            "duration_sec": 30,
+        },
+    ]
+    auth.app.dependency_overrides[campus_router.get_music_engine_client] = lambda: (
+        MusicEngineClient(
+            auth.app.state.settings.model_copy(
+                update={"music_engine_url": "http://music-engine.test"}
+            ),
+            transport=httpx.MockTransport(
+                lambda _request: httpx.Response(200, json={"results": tracks})
+            ),
+        )
+    )
+
+    response = await auth.client.get("/v1/campus/music/search", params={"q": "window seat"})
+    assert response.status_code == 200, response.text
+    songs = response.json()["songs"]
+    assert songs[0]["previewUrl"] == tracks[0]["preview_url"]
+    assert songs[1]["previewUrl"] is None
+    assert songs[2]["previewUrl"] is None
+
+    created = await auth.client.post(
+        "/v1/campus/posts",
+        json={
+            "mediaAssetId": await campus_photo(auth),
+            "song": {"source": "itunes", "id": "1789012345"},
+        },
+    )
+    assert created.status_code == 201, created.text
+    assert "previewUrl" not in created.json()["song"]
+
+
 async def test_post_without_song_keeps_song_fields_empty(auth: AuthHarness) -> None:
     await make_student(auth)
     post = await post_photo(auth)

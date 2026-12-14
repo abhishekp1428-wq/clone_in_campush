@@ -210,7 +210,7 @@ export function PostComposer({ open, onClose, onPosted }: PostComposerProps) {
         photo.assetId,
         cleanCaption(caption),
         undefined,
-        song ? { source: song.source, id: song.id } : undefined,
+        song ? { source: song.source, id: song.id, startSec: song.startSec } : undefined,
       );
       // Posted: the photo belongs to the post now, so nothing to discard.
       picked.current = null;

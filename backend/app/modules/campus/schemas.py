@@ -13,6 +13,7 @@ import re
 import uuid
 from datetime import datetime
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field, ValidationInfo, field_validator, model_validator
 
@@ -89,8 +90,39 @@ class CampusSongMetadata(ApiModel):
     duration_sec: int | None = None
 
 
+class CampusSongSearchItemOut(CampusSongOut):
+    """Search-only metadata; preview URLs are ephemeral and Apple-hosted."""
+
+    preview_url: str | None = None
+
+    @field_validator("preview_url")
+    @classmethod
+    def apple_preview_only(cls, value: str | None, info: ValidationInfo) -> str | None:
+        if value is None or info.data.get("source") != "itunes":
+            return None
+        try:
+            parsed = urlsplit(value)
+            host = (parsed.hostname or "").lower()
+            allowed_host = (
+                host == "itunes.apple.com"
+                or host.endswith(".itunes.apple.com")
+                or (host == "mzstatic.com" or host.endswith(".mzstatic.com"))
+            )
+            if (
+                parsed.scheme == "https"
+                and allowed_host
+                and parsed.username is None
+                and parsed.password is None
+                and parsed.port in (None, 443)
+            ):
+                return value
+        except (ValueError, UnicodeError):
+            pass
+        return None
+
+
 class CampusSongSearchOut(ApiModel):
-    songs: list[CampusSongOut]
+    songs: list[CampusSongSearchItemOut]
 
 
 class CampusSongResolveIn(ApiModel):

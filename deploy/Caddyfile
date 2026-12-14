@@ -186,7 +186,7 @@ Policy: https://campuscrush.cc/terms
 		# the Reporting API's report-to. A week of real use with none, or only
 		# ones understood, is the evidence to enforce (DEPLOY_ORACLE.md).
 		header Reporting-Endpoints "csp=\"https://{$SITE_DOMAIN}/v1/csp-reports\""
-		header Content-Security-Policy-Report-Only "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.amazonaws.com; media-src 'self' blob: https://*.amazonaws.com; font-src 'self'; worker-src 'self' blob:; connect-src 'self' https://*.amazonaws.com; frame-src https://accounts.google.com; report-uri /v1/csp-reports; report-to csp"
+		header Content-Security-Policy-Report-Only "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com https://www.youtube.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.amazonaws.com https://*.ytimg.com; media-src 'self' blob: https://*.amazonaws.com https://*.googlevideo.com; font-src 'self'; worker-src 'self' blob:; connect-src 'self' https://*.amazonaws.com https://www.youtube.com https://*.googlevideo.com; frame-src https://accounts.google.com https://www.youtube.com https://www.youtube-nocookie.com; report-uri /v1/csp-reports; report-to csp"
 
 		# Vite fingerprints these filenames, so they are safe to keep forever.
 		@immutable path /assets/*
