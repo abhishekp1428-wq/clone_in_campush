@@ -15,12 +15,13 @@ from app.core.deps import RedisDep, SessionDep
 from app.core.errors import PROBLEM_RESPONSES
 from app.core.origin import require_trusted_origin
 from app.modules.auth.deps import IpHashDep, RateLimiterDep
-from app.modules.campus import games, music, service
+from app.modules.campus import games, music, service, song_catalog
 from app.modules.campus.schemas import (
     CampusFeedOut,
     CampusLikeOut,
     CampusPostCreate,
     CampusPostOut,
+    CampusSongSearchOut,
     CurrentGameOut,
     GameInviteCreate,
     GameInviteOut,
@@ -114,6 +115,19 @@ async def music_catalogue(
     )
 
 
+@router.get(
+    "/music/search",
+    response_model=CampusSongSearchOut,
+    summary="Search the temporary five-song Campus post picker",
+)
+async def search_post_songs(
+    student: CurrentStudentDep,
+    q: str = Query(default="", max_length=100),
+) -> CampusSongSearchOut:
+    del student
+    return CampusSongSearchOut(songs=song_catalog.search_songs(q))
+
+
 @router.post(
     "/posts",
     response_model=CampusPostOut,
@@ -140,6 +154,7 @@ async def create_post(
         ip_hash,
         body.music_track_id,
         body.music_start_ms,
+        body.song,
     )
 
 

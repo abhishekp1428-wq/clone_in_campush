@@ -2,6 +2,8 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Clock, Gamepad2, Heart, Maximize2, MoreHorizontal, Music, Sparkles } from "lucide-react";
 import { memo, useEffect, useRef, useState, type PointerEvent } from "react";
 import { PostMedia } from "./PostMedia";
+import { CampusSongStrip } from "./CampusSongStrip";
+import { pauseCampusSongs } from "./campusSongPlayback";
 import { firstName, timeLeft } from "@/lib/campus";
 import { POST_RATIO } from "@/lib/crop";
 import { formatTimeAgo } from "@/lib/date";
@@ -51,6 +53,11 @@ export const PostCard = memo(function PostCard({
   const opening = useRef<number | undefined>(undefined);
   const { author, photo, caption, mine, likedByMe, likeCount } = post;
 
+  const view = () => {
+    pauseCampusSongs();
+    onView(post);
+  };
+
   useEffect(() => () => window.clearTimeout(opening.current), []);
 
   const pressPhoto = (event: PointerEvent<HTMLDivElement>) => {
@@ -79,7 +86,7 @@ export const PostCard = memo(function PostCard({
       return;
     }
     lastTap.current = at;
-    opening.current = window.setTimeout(() => onView(post), DOUBLE_TAP_MS);
+    opening.current = window.setTimeout(view, DOUBLE_TAP_MS);
   };
 
   return (
@@ -127,7 +134,7 @@ export const PostCard = memo(function PostCard({
         />
         <button
           type="button"
-          onClick={() => onView(post)}
+        onClick={view}
           onPointerDown={(event) => event.stopPropagation()}
           onPointerUp={(event) => event.stopPropagation()}
           aria-label="View the full photo"
@@ -155,6 +162,8 @@ export const PostCard = memo(function PostCard({
           ))}
         </AnimatePresence>
       </div>
+
+      {post.song && <CampusSongStrip song={post.song} />}
 
       <div className="flex items-center gap-1 px-2 pt-1.5">
         {mine ? (

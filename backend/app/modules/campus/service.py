@@ -22,7 +22,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
@@ -50,12 +50,14 @@ from app.db.models import (
     User,
 )
 from app.infra.storage import ObjectStorage
-from app.modules.campus import music
+from app.modules.campus import music, song_catalog
 from app.modules.campus.schemas import (
     CampusFeedOut,
     CampusLikeOut,
     CampusPersonOut,
     CampusPostOut,
+    CampusSongOut,
+    CampusSongSelection,
     MusicOut,
 )
 from app.modules.chat.contact import refuse_contact_details
@@ -302,9 +304,33 @@ async def _out(
                 music=_music_out(tracks.get(post.music_track_id), post.music_start_ms, storage)
                 if post.music_track_id is not None
                 else None,
+                song=_song_out(post),
             )
         )
     return out
+
+
+def _song_out(post: CampusPost) -> CampusSongOut | None:
+    if post.music_source == "itunes":
+        source: Literal["itunes", "youtube"] = "itunes"
+    elif post.music_source == "youtube":
+        source = "youtube"
+    else:
+        return None
+    if post.music_id is None:
+        return None
+    # Rows created before this cache was added cannot have partial metadata.
+    if post.music_title is None or post.music_artist is None or post.music_link is None:
+        return None
+    return CampusSongOut(
+        source=source,
+        id=post.music_id,
+        title=post.music_title,
+        artist=post.music_artist,
+        artwork_url=post.music_artwork_url,
+        preview_url=post.music_preview_url,
+        link=post.music_link,
+    )
 
 
 def _music_out(track: MusicTrack | None, start_ms: int, storage: ObjectStorage) -> MusicOut | None:
@@ -395,6 +421,7 @@ async def create_post(
     ip_hash: str | None,
     music_track_id: uuid.UUID | None = None,
     music_start_ms: int = 0,
+    song: CampusSongSelection | None = None,
 ) -> CampusPostOut:
     await require_profile(db, viewer.user_id)
     caption = clean_caption(caption)
@@ -419,6 +446,7 @@ async def create_post(
     if used:
         raise conflict("photo_already_posted", "That photo is already posted.")
     track_id, start_ms = await music.chosen(db, music_track_id, music_start_ms)
+    cached_song = song_catalog.cached_song(song) if song is not None else None
     await limiter.hit(POSTS_PER_DAY, str(viewer.user_id))
 
     now = datetime.now(UTC)
@@ -430,6 +458,13 @@ async def create_post(
         caption=caption,
         music_track_id=track_id,
         music_start_ms=start_ms,
+        music_source=cached_song.source if cached_song else None,
+        music_id=cached_song.id if cached_song else None,
+        music_title=cached_song.title if cached_song else None,
+        music_artist=cached_song.artist if cached_song else None,
+        music_artwork_url=cached_song.artwork_url if cached_song else None,
+        music_preview_url=cached_song.preview_url if cached_song else None,
+        music_link=cached_song.link if cached_song else None,
         created_at=now,
         expires_at=now + POST_LIFETIME,
     )

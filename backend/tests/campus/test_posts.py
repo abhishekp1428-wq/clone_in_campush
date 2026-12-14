@@ -88,6 +88,67 @@ async def test_a_photo_is_posted_once(auth: AuthHarness) -> None:
     assert again.status_code == 409
 
 
+async def test_post_song_metadata_comes_from_server_cache(auth: AuthHarness) -> None:
+    await make_student(auth)
+    asset_id = await campus_photo(auth)
+    response = await auth.client.post(
+        "/v1/campus/posts",
+        json={
+            "mediaAssetId": asset_id,
+            "caption": "",
+            "song": {"source": "itunes", "id": "1789012345"},
+        },
+    )
+    assert response.status_code == 201, response.text
+    post = response.json()
+    assert post["song"] == {
+        "source": "itunes",
+        "id": "1789012345",
+        "title": "Window Seat",
+        "artist": "Mira Vale",
+        "artworkUrl": None,
+        "previewUrl": None,
+        "link": "https://music.apple.com/us/song/window-seat/1789012345",
+    }
+    # Client-supplied title/artist are rejected, never saved as public text.
+    forged = await auth.client.post(
+        "/v1/campus/posts",
+        json={
+            "mediaAssetId": await campus_photo(auth),
+            "song": {"source": "itunes", "id": "1789012345", "title": "Forged", "artist": "Name"},
+        },
+    )
+    assert forged.status_code == 422
+
+
+async def test_post_without_song_keeps_song_fields_empty(auth: AuthHarness) -> None:
+    await make_student(auth)
+    post = await post_photo(auth)
+    assert post["song"] is None
+    row = await auth.db.get(CampusPost, uuid.UUID(post["id"]))
+    assert row is not None
+    assert row.music_source is None
+    assert row.music_id is None
+    assert row.music_title is None
+    assert row.music_artist is None
+
+
+@pytest.mark.parametrize(
+    ("source", "song_id"),
+    [("spotify", "1789012345"), ("itunes", "not-a-number"), ("youtube", "short")],
+)
+async def test_invalid_post_song_source_or_id_is_refused(
+    auth: AuthHarness, source: str, song_id: str
+) -> None:
+    await make_student(auth)
+    asset_id = await campus_photo(auth)
+    response = await auth.client.post(
+        "/v1/campus/posts",
+        json={"mediaAssetId": asset_id, "song": {"source": source, "id": song_id}},
+    )
+    assert response.status_code == 422, response.text
+
+
 async def test_captions_are_limited(auth: AuthHarness) -> None:
     await make_student(auth)
     asset_id = await campus_photo(auth)

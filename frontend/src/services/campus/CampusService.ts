@@ -36,6 +36,18 @@ export interface PostMusic {
   startMs: number;
 }
 
+export interface CampusSong {
+  source: "itunes" | "youtube";
+  id: string;
+  title: string;
+  artist: string;
+  artworkUrl: string | null;
+  previewUrl: string | null;
+  link: string;
+}
+
+export type CampusSongSelection = Pick<CampusSong, "source" | "id">;
+
 export interface CampusPost {
   id: string;
   author: CampusPerson;
@@ -47,6 +59,8 @@ export interface CampusPost {
   mine: boolean;
   /** What it is set to, or null. */
   music: PostMusic | null;
+  /** Provider song selected for this post; metadata is cached by the server. */
+  song: CampusSong | null;
   likedByMe: boolean;
   /** Only on the viewer's own posts; null on everyone else's. */
   likeCount: number | null;
@@ -118,11 +132,13 @@ export interface CampusService {
   viewers(postId: string): Promise<PostViewers>;
   /** The music an operator has licensed into the app, for the composer's picker. */
   music(signal?: AbortSignal): Promise<MusicTrack[]>;
+  searchSongs(query: string, signal?: AbortSignal): Promise<CampusSong[]>;
   /** Posts a photo that was uploaded with the `campus_post` purpose and processed. */
   post(
     mediaAssetId: string,
     caption: string,
     music?: { trackId: string; startMs: number },
+    song?: CampusSongSelection,
   ): Promise<CampusPost>;
   remove(postId: string): Promise<void>;
   setLike(postId: string, liked: boolean): Promise<void>;

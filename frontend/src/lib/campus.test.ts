@@ -25,6 +25,7 @@ function post(id: string, author: string, createdAt = 0, mine = false): CampusPo
     expiresAt: HOUR,
     mine,
     music: null,
+    song: null,
   likedByMe: false,
     likeCount: null,
   };

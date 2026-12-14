@@ -9,11 +9,12 @@ How many people liked a post is in the response only for its author.
 
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, ValidationInfo, field_validator, model_validator
 
 from app.core.schemas import ApiModel
 from app.modules.media.schemas import PhotoOut
@@ -48,6 +49,36 @@ class MusicCatalogueOut(ApiModel):
     tracks: list[MusicOut]
 
 
+class CampusSongSelection(ApiModel):
+    """A provider reference. Display metadata always comes from the server cache."""
+
+    source: Literal["itunes", "youtube"]
+    id: str = Field(min_length=1, max_length=64)
+
+    @field_validator("id")
+    @classmethod
+    def valid_provider_id(cls, value: str, info: ValidationInfo) -> str:
+        source = info.data.get("source")
+        pattern = r"[0-9]{1,20}" if source == "itunes" else r"[A-Za-z0-9_-]{11}"
+        if re.fullmatch(pattern, value) is None:
+            raise ValueError("Invalid music id for provider")
+        return value
+
+
+class CampusSongOut(ApiModel):
+    source: Literal["itunes", "youtube"]
+    id: str
+    title: str
+    artist: str
+    artwork_url: str | None
+    preview_url: str | None
+    link: str
+
+
+class CampusSongSearchOut(ApiModel):
+    songs: list[CampusSongOut]
+
+
 class CampusPostOut(ApiModel):
     id: uuid.UUID
     author: CampusPersonOut
@@ -61,6 +92,7 @@ class CampusPostOut(ApiModel):
     like_count: int | None
     # What it is set to, if anything.
     music: MusicOut | None = None
+    song: CampusSongOut | None = None
 
 
 class CampusFeedOut(ApiModel):
@@ -76,6 +108,13 @@ class CampusPostCreate(ApiModel):
     caption: str = Field(default="", max_length=CAPTION_MAX_LENGTH)
     music_track_id: uuid.UUID | None = None
     music_start_ms: int = Field(default=0, ge=0)
+    song: CampusSongSelection | None = None
+
+    @model_validator(mode="after")
+    def only_one_music_attachment(self) -> CampusPostCreate:
+        if self.music_track_id is not None and self.song is not None:
+            raise ValueError("A Campus post can have only one song")
+        return self
 
 
 class PostViewersOut(ApiModel):

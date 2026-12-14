@@ -15,6 +15,7 @@ function story(id: string, author: string, overrides: Partial<CampusPost> = {}):
     createdAt: Number(id) * 1000,
     expiresAt: 24 * HOUR,
     music: null,
+    song: null,
     mine: false,
     likedByMe: false,
     likeCount: null,

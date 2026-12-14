@@ -56,6 +56,15 @@ class CampusPost(Base):
     music_start_ms: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
+    # Provider metadata is cached on the post so an expired provider preview
+    # or later catalogue change cannot make the feed lose its song label.
+    music_source: Mapped[str | None] = mapped_column(String(12))
+    music_id: Mapped[str | None] = mapped_column(String(64))
+    music_title: Mapped[str | None] = mapped_column(String(160))
+    music_artist: Mapped[str | None] = mapped_column(String(160))
+    music_artwork_url: Mapped[str | None] = mapped_column(String(2048))
+    music_preview_url: Mapped[str | None] = mapped_column(String(2048))
+    music_link: Mapped[str | None] = mapped_column(String(2048))
     # One photo per post; the asset is the author's and is purged with the post.
     media_asset_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),

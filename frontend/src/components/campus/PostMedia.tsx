@@ -4,6 +4,7 @@ import { SafeImage } from "@/components/ui/SafeImage";
 import { cn } from "@/lib/utils";
 import type { PostMusic } from "@/services";
 import type { ProfilePhoto } from "@/types";
+import { registerCampusSongPlayer } from "./campusSongPlayback";
 
 /**
  * Only one post in the feed makes sound at a time: two tracks over each other
@@ -84,9 +85,18 @@ export function PostMedia({
     player.currentTime = trackStart / 1000;
     player.loop = true;
     player.play().catch(() => undefined);
+    let unregister = () => {};
+    const stop = () => {
+      player.pause();
+      player.src = "";
+      setSound(false);
+      unregister();
+    };
+    unregister = registerCampusSongPlayer(stop);
     return () => {
       player.pause();
       player.src = "";
+      unregister();
     };
   }, [trackUrl, trackStart, sound]);
 

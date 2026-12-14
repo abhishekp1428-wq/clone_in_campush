@@ -12,6 +12,8 @@ import type {
   CampusGame,
   CampusPerson,
   CampusPost,
+  CampusSong,
+  CampusSongSelection,
   CampusReportReason,
   CampusService,
   GameInvite,
@@ -46,6 +48,17 @@ function toPost(dto: Schemas["CampusPostOut"]): CampusPost {
           url: dto.music.url,
           durationMs: dto.music.durationMs,
           startMs: dto.music.startMs ?? 0,
+        }
+      : null,
+    song: dto.song
+      ? {
+          source: dto.song.source,
+          id: dto.song.id,
+          title: dto.song.title,
+          artist: dto.song.artist,
+          artworkUrl: dto.song.artworkUrl ?? null,
+          previewUrl: dto.song.previewUrl ?? null,
+          link: dto.song.link,
         }
       : null,
     likedByMe: dto.likedByMe,
@@ -84,16 +97,37 @@ export class HttpCampusService implements CampusService {
     mediaAssetId: string,
     caption: string,
     music?: { trackId: string; startMs: number },
+    song?: CampusSongSelection,
   ): Promise<CampusPost> {
     const body: Schemas["CampusPostCreate"] = {
       mediaAssetId,
       caption,
       musicTrackId: music?.trackId ?? null,
       musicStartMs: music?.startMs ?? 0,
+      song: song ?? null,
     };
     // Not retried: the server refuses a photo posted twice, so a repeat after
     // a dropped response would read as a failure.
     return toPost(await api.post<Schemas["CampusPostOut"]>("/v1/campus/posts", body));
+  }
+
+  async searchSongs(query: string, signal?: AbortSignal): Promise<CampusSong[]> {
+    const params = new URLSearchParams();
+    if (query.trim()) params.set("q", query.trim());
+    const suffix = params.size ? `?${params.toString()}` : "";
+    const dto = await api.get<Schemas["CampusSongSearchOut"]>(
+      `/v1/campus/music/search${suffix}`,
+      { signal },
+    );
+    return dto.songs.map((song) => ({
+      source: song.source,
+      id: song.id,
+      title: song.title,
+      artist: song.artist,
+      artworkUrl: song.artworkUrl ?? null,
+      previewUrl: song.previewUrl ?? null,
+      link: song.link,
+    }));
   }
 
   async markWatched(postId: string): Promise<void> {

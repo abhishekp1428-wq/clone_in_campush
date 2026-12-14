@@ -10,10 +10,10 @@ import type { TextOverlay } from "@/lib/overlay";
 import { cropPhoto, PhotoPrepError, preparePhoto } from "@/lib/image";
 import { SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { campusService, mediaService, type CampusPost, type MusicTrack } from "@/services";
+import { campusService, mediaService, type CampusPost, type CampusSong } from "@/services";
 import { describeError, isApiError } from "@/services/api";
 import { PhotoUploadError } from "@/services/media/MediaService";
-import { MusicPicker } from "./MusicPicker";
+import { CampusSongPicker } from "./CampusSongPicker";
 import { PhotoCropper } from "./PhotoCropper";
 
 /** Where the photo is: being sent and checked, ready to post, or refused. */
@@ -92,7 +92,7 @@ interface PostComposerProps {
 export function PostComposer({ open, onClose, onPosted }: PostComposerProps) {
   const [photo, setPhoto] = useState<Photo>({ state: "none" });
   const [caption, setCaption] = useState("");
-  const [music, setMusic] = useState<MusicTrack | null>(null);
+  const [song, setSong] = useState<CampusSong | null>(null);
   const [isVideo, setIsVideo] = useState(false);
   // The server decides whether it will take a video at all, so the picker
   // never offers something that would be refused on arrival.
@@ -127,6 +127,7 @@ export function PostComposer({ open, onClose, onPosted }: PostComposerProps) {
     picked.current = null;
     setPhoto({ state: "none" });
     setCaption("");
+    setSong(null);
     setProblem(null);
   };
 
@@ -208,13 +209,14 @@ export function PostComposer({ open, onClose, onPosted }: PostComposerProps) {
       const post = await campusService.post(
         photo.assetId,
         cleanCaption(caption),
-        music ? { trackId: music.id, startMs: 0 } : undefined,
+        undefined,
+        song ? { source: song.source, id: song.id } : undefined,
       );
       // Posted: the photo belongs to the post now, so nothing to discard.
       picked.current = null;
       setPhoto({ state: "none" });
       setCaption("");
-      setMusic(null);
+      setSong(null);
       onPosted(post);
       onClose();
     } catch (error) {
@@ -261,6 +263,19 @@ export function PostComposer({ open, onClose, onPosted }: PostComposerProps) {
         data-testid="campus-photo-input"
         onChange={(event) => void pick(event)}
       />
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={chooser}
+          disabled={posting}
+          className="flex min-h-11 items-center gap-2 rounded-full bg-muted px-4 text-sm font-semibold tap"
+        >
+          <ImagePlus className="h-4 w-4" aria-hidden />
+          {photo.state === "ready" ? "Change photo" : "Photo"}
+        </button>
+        <CampusSongPicker chosen={song} onChoose={setSong} />
+      </div>
 
       <AnimatePresence mode="wait" initial={false}>
         {preview ? (
@@ -373,10 +388,6 @@ export function PostComposer({ open, onClose, onPosted }: PostComposerProps) {
         placeholder="What's happening on campus?"
         className="mt-1.5 w-full resize-none rounded-2xl border border-border bg-card px-4 py-3 text-[0.95rem] leading-snug outline-hidden transition-colors placeholder:text-muted-foreground/70 focus:border-foreground"
       />
-      {/* Renders nothing until an operator has licensed something into the
-          catalogue: a music button with no music behind it is worse than no
-          button at all. */}
-      <MusicPicker chosen={music} onChoose={setMusic} />
       <div className="mt-1.5 flex items-start justify-between gap-3">
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <Clock className="h-3.5 w-3.5 shrink-0 text-primary-ink" aria-hidden />

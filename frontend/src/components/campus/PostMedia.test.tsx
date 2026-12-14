@@ -14,6 +14,7 @@ const post: CampusPost = {
   expiresAt: 3_600_000,
   mine: false,
   music: null,
+  song: null,
   likedByMe: false,
   likeCount: null,
 };
@@ -75,6 +76,28 @@ describe("a post's photo", () => {
     const { onView } = card();
     fireEvent.click(screen.getByRole("button", { name: "View the full photo" }));
     expect(onView).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the cached song strip only when the post has one", () => {
+    card({
+      song: {
+        source: "itunes",
+        id: "1789012345",
+        title: "Window Seat",
+        artist: "Mira Vale",
+        artworkUrl: null,
+        previewUrl: null,
+        link: "https://music.apple.com/us/song/window-seat/1789012345",
+      },
+    });
+    expect(screen.getByText("Window Seat")).toBeInTheDocument();
+    expect(screen.getByText("Mira Vale")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Play Window Seat" })).toBeDisabled();
+  });
+
+  it("keeps the card unchanged when no song is attached", () => {
+    card({ song: null });
+    expect(screen.queryByRole("button", { name: "Play Window Seat" })).not.toBeInTheDocument();
   });
 });
 

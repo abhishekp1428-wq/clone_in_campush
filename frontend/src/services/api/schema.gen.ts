@@ -600,6 +600,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/campus/music/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search the temporary five-song Campus post picker */
+        get: operations["search_post_songs_v1_campus_music_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/campus/posts": {
         parameters: {
             query?: never;
@@ -2560,6 +2577,7 @@ export interface components {
             musicStartMs: number;
             /** Musictrackid */
             musicTrackId?: string | null;
+            song?: components["schemas"]["CampusSongSelection"] | null;
         };
         /** CampusPostOut */
         CampusPostOut: {
@@ -2589,6 +2607,45 @@ export interface components {
             mine: boolean;
             music?: components["schemas"]["MusicOut"] | null;
             photo: components["schemas"]["PhotoOut"];
+            song?: components["schemas"]["CampusSongOut"] | null;
+        };
+        /** CampusSongOut */
+        CampusSongOut: {
+            /** Artist */
+            artist: string;
+            /** Artworkurl */
+            artworkUrl: string | null;
+            /** Id */
+            id: string;
+            /** Link */
+            link: string;
+            /** Previewurl */
+            previewUrl: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "itunes" | "youtube";
+            /** Title */
+            title: string;
+        };
+        /** CampusSongSearchOut */
+        CampusSongSearchOut: {
+            /** Songs */
+            songs: components["schemas"]["CampusSongOut"][];
+        };
+        /**
+         * CampusSongSelection
+         * @description A provider reference. Display metadata always comes from the server cache.
+         */
+        CampusSongSelection: {
+            /** Id */
+            id: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "itunes" | "youtube";
         };
         /** CaseActionIn */
         CaseActionIn: {
@@ -10443,6 +10500,108 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MusicCatalogueOut"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description You can't do that. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Some fields are not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    search_post_songs_v1_campus_music_search_get: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampusSongSearchOut"];
                 };
             };
             /** @description The request is not valid. */
