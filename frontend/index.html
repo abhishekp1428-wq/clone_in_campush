@@ -46,6 +46,21 @@
     <link rel="preload" href="/fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin fetchpriority="low" />
     <link rel="preload" href="/fonts/shrikhand-latin.woff2" as="font" type="font/woff2" crossorigin fetchpriority="low" />
     <title>Campus Crush: the social and dating app for your campus</title>
+    <script>
+      (() => {
+        let preference = "plum";
+        try {
+          const saved = localStorage.getItem("campus_crush_theme_v1");
+          if (saved === "plum" || saved === "dark" || saved === "light" || saved === "system") preference = saved;
+        } catch {}
+        const theme = preference === "system"
+          ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+          : preference;
+        document.documentElement.dataset.theme = theme;
+        document.querySelector('meta[name="theme-color"]').content =
+          theme === "dark" ? "#101012" : theme === "light" ? "#FFF8F1" : "#21071C";
+      })();
+    </script>
     <script src="/legacy-check.js"></script>
   </head>
   <body>

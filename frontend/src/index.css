@@ -595,31 +595,43 @@
      down low, phone on mobile data. Aubergine is the noticeboard, never black;
      rani pink is the logo's own colour; marigold is the second voice. */
   :root {
-    /* Calibrated in OKLCH at hue 335, so each surface is an even step of perceived
-       lightness (0.185, 0.232, 0.279), then written here as HSL for Tailwind.
-       src/lib/palette.test.ts fails the build if a pairing drops below AA. */
+    /* Plum is the existing palette: keeping these channel values unchanged
+       preserves its current appearance while giving other themes one source. */
+    --theme-bg: 311 63% 8%;
+    --theme-surface: 311 48% 12%;
+    --theme-surface-2: 312 38% 17%;
+    --theme-text: 6 100% 97%;
+    --theme-text-muted: 316 20% 79%;
+    --theme-border: 313 27% 22%;
+    --theme-accent: 334 100% 55%;
+    --theme-accent-contrast: 311 63% 8%;
+    --theme-overlay: 0 0% 0% / 0.72;
     --background: 311 63% 8%;
     --foreground: 6 100% 97%;
     --card: 311 48% 12%;
     --card-foreground: 6 100% 97%;
     --popover: 312 38% 17%;
     --popover-foreground: 6 100% 97%;
+    --muted-foreground: 316 20% 79%;
+    --border: 313 27% 22%;
+    --primary: 334 100% 55%;
+    --primary-foreground: 311 63% 8%;
+    --canvas: 311 70% 5%;
+    /* Calibrated in OKLCH at hue 335, so each surface is an even step of perceived
+       lightness (0.185, 0.232, 0.279), then written here as HSL for Tailwind.
+       src/lib/palette.test.ts fails the build if a pairing drops below AA. */
     /* Colour means something here.
        Rani, the logo's pink: you, and what you do. It carries aubergine words,
        never white ones (5.1:1 against 3.5:1). */
-    --primary: 334 100% 55%;
-    --primary-foreground: 311 63% 8%;
     --primary-ink: 341 100% 77%;
     --primary-strong: 334 100% 55%;
     --secondary: 312 38% 17%;
     --secondary-foreground: 6 100% 97%;
     --muted: 312 38% 17%;
-    --muted-foreground: 316 20% 79%;
     --accent: 312 38% 17%;
     --accent-foreground: 6 100% 97%;
     --destructive: 10 100% 76%;
     --destructive-foreground: 311 63% 8%;
-    --border: 313 27% 22%;
     --input: 314 18% 29%;
     --ring: 341 100% 77%;
     /* Marigold: what the two of you share, and what gets kept. */
@@ -659,9 +671,9 @@
        screens. Size screens with the `*-app` utilities, never dvh/vh. */
     --app-h: 100dvh;
     /* The board around the phone card on wider screens. */
-    --canvas: 311 70% 5%;
     color-scheme: dark;
   }
+
 }
 
 @layer base {
@@ -693,6 +705,85 @@
   /* Anything set on blush paper takes paper's words, at any depth, so a muted line
      inside a paper box can't come out light-on-light. Tokens only: the element
      keeps its own text colour. */
+}
+
+@layer base {
+  :root[data-theme="plum"] {
+    --background: var(--theme-bg);
+    --foreground: var(--theme-text);
+    --card: var(--theme-surface);
+    --card-foreground: var(--theme-text);
+    --popover: var(--theme-surface-2);
+    --popover-foreground: var(--theme-text);
+    --muted-foreground: var(--theme-text-muted);
+    --border: var(--theme-border);
+    --primary: var(--theme-accent);
+    --primary-foreground: var(--theme-accent-contrast);
+  }
+
+  :root[data-theme="dark"] {
+    --theme-bg: 240 5% 6%;
+    --theme-surface: 240 4% 10%;
+    --theme-surface-2: 240 4% 15%;
+    --theme-text: 0 0% 96%;
+    --theme-text-muted: 0 0% 70%;
+    --theme-border: 0 0% 23%;
+    --theme-accent: 334 100% 55%;
+    --theme-accent-contrast: 311 63% 8%;
+    --theme-overlay: 0 0% 0% / 0.72;
+    --background: var(--theme-bg);
+    --foreground: var(--theme-text);
+    --card: var(--theme-surface);
+    --card-foreground: var(--theme-text);
+    --popover: var(--theme-surface-2);
+    --popover-foreground: var(--theme-text);
+    --secondary: var(--theme-surface-2);
+    --secondary-foreground: var(--theme-text);
+    --muted: var(--theme-surface-2);
+    --muted-foreground: var(--theme-text-muted);
+    --accent: var(--theme-surface-2);
+    --accent-foreground: var(--theme-text);
+    --border: var(--theme-border);
+    --input: 0 0% 28%;
+    --primary: var(--theme-accent);
+    --primary-foreground: var(--theme-accent-contrast);
+    --primary-ink: 341 100% 77%;
+    --canvas: 240 5% 3%;
+    color-scheme: dark;
+  }
+
+  :root[data-theme="light"] {
+    --theme-bg: 36 100% 96%;
+    --theme-surface: 36 100% 99%;
+    --theme-surface-2: 31 55% 92%;
+    --theme-text: 311 63% 8%;
+    --theme-text-muted: 313 20% 32%;
+    --theme-border: 27 34% 79%;
+    --theme-accent: 334 100% 55%;
+    --theme-accent-contrast: 311 63% 8%;
+    --theme-overlay: 311 63% 8% / 0.68;
+    --background: var(--theme-bg);
+    --foreground: var(--theme-text);
+    --card: var(--theme-surface);
+    --card-foreground: var(--theme-text);
+    --popover: 34 100% 99%;
+    --popover-foreground: var(--theme-text);
+    --secondary: var(--theme-surface-2);
+    --secondary-foreground: var(--theme-text);
+    --muted: var(--theme-surface-2);
+    --muted-foreground: var(--theme-text-muted);
+    --accent: var(--theme-surface-2);
+    --accent-foreground: var(--theme-text);
+    --border: var(--theme-border);
+    --input: 28 32% 74%;
+    --primary: var(--theme-accent);
+    --primary-foreground: var(--theme-accent-contrast);
+    --primary-ink: 334 85% 35%;
+    --gold-ink: 36 86% 27%;
+    --success: 180 100% 20%;
+    --canvas: 35 40% 88%;
+    color-scheme: light;
+  }
 }
 
 /* The website's install sheet: rises from the bottom edge on a phone, sits in

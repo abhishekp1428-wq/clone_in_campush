@@ -5,6 +5,7 @@
 /** Changing a key orphans data already saved in users' browsers. */
 export const STORAGE_KEYS = {
   appState: "campus_crush_state_v1",
+  theme: "campus_crush_theme_v1",
   onboardingDraft: "campus_crush_onboarding_draft_v1",
   /** Campus stories this student has watched here: post id → when it expires. */
   seenStories: "campus_crush_seen_stories_v1",
@@ -61,6 +62,25 @@ export type UserScopedKey = `${UserScopedBase}:${string}`;
 export type FinishSeenKey = `${typeof STORAGE_KEYS.finishSeen}:${string}`;
 
 type AnyKey = StorageKey | UserScopedKey | FinishSeenKey;
+
+/** Reads a plain string preference, or undefined when storage is unavailable. */
+export function readStoredString(key: StorageKey): string | undefined {
+  try {
+    return window.localStorage.getItem(key) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Saves a plain string preference; false when storage is unavailable. */
+export function writeStoredString(key: StorageKey, value: string): boolean {
+  try {
+    window.localStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** The key holding `base` for the student with server id `userId`. */
 export function userScopedKey(base: UserScopedBase, userId: string): UserScopedKey {

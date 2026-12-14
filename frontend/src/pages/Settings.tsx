@@ -12,7 +12,6 @@ import {
   Loader2,
   LogOut,
   Mail,
-  Palette,
   Shield,
   ShieldOff,
   ShieldCheck,
@@ -27,6 +26,7 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { SafeImage } from "@/components/ui/SafeImage";
 import { useToast } from "@/components/ui/use-toast";
 import { cn } from "@/lib/utils";
+import { applyThemePreference, readThemePreference, saveThemePreference, type ThemePreference } from "@/lib/theme";
 import { discoveryService, type BlockedProfile } from "@/services";
 import { describeError } from "@/services/api";
 import { useApp } from "@/state/useApp";
@@ -210,6 +210,14 @@ export default function Settings() {
   const [blockedOpen, setBlockedOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [theme, setTheme] = useState<ThemePreference>(readThemePreference);
+
+  useEffect(() => applyThemePreference(theme), [theme]);
+
+  const chooseTheme = (next: ThemePreference) => {
+    saveThemePreference(next);
+    setTheme(next);
+  };
 
   /** Logging out (or erasing) ends the session on the server first; offline, nothing changes. */
   const leave = async (action: () => Promise<void>) => {
@@ -356,18 +364,28 @@ export default function Settings() {
         </Card>
 
         <Card title="Appearance">
-          <Row
-            icon={Palette}
-            label="Theme"
-            sub={settings.appearance === "light" ? "Light" : "Dark"}
-            right={
-              <Toggle
-                label="Dark theme"
-                on={settings.appearance === "dark"}
-                onChange={(on) => updateSettings({ appearance: on ? "dark" : "light" })}
-              />
-            }
-          />
+          <div className="grid grid-cols-2 gap-2 py-3" aria-label="Theme">
+            {([
+              ["plum", "Plum"],
+              ["dark", "Dark"],
+              ["light", "Light"],
+              ["system", "Match device"],
+            ] as const).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={theme === value}
+                onClick={() => chooseTheme(value)}
+                className={cn(
+                  "min-h-11 rounded-xl px-3 text-sm font-semibold ring-1 ring-border tap",
+                  theme === value ? "bg-primary text-ink" : "bg-card text-foreground",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="pb-3 text-xs text-muted-foreground">Match device follows your phone’s appearance setting.</p>
         </Card>
 
         <Card title="Help & about">
