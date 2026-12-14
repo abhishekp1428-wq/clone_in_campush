@@ -125,6 +125,16 @@ class CampusSongSearchOut(ApiModel):
     songs: list[CampusSongSearchItemOut]
 
 
+class CampusMusicBrowseSectionOut(ApiModel):
+    id: str
+    title: str
+    tracks: list[CampusSongSearchItemOut]
+
+
+class CampusMusicBrowseOut(ApiModel):
+    sections: list[CampusMusicBrowseSectionOut]
+
+
 class CampusSongResolveIn(ApiModel):
     source: Literal["itunes", "youtube"]
     # A YouTube resolve may carry a pasted URL; create requests use the strict

@@ -3,7 +3,27 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { InlineError } from "@/components/ui/Feedback";
 import { campusService, type CampusSong } from "@/services";
-import { isApiError } from "@/services/api";
+import { api, isApiError } from "@/services/api";
+import type { components } from "@/services/api/schema.gen";
+
+type BrowseResponse = components["schemas"]["CampusMusicBrowseOut"];
+
+function browseSections(response: BrowseResponse) {
+  return response.sections.map((section) => ({
+    id: section.id,
+    title: section.title,
+    tracks: section.tracks.map((song) => ({
+      source: song.source,
+      id: song.id,
+      title: song.title,
+      artist: song.artist,
+      artworkUrl: song.artworkUrl,
+      link: song.link,
+      startSec: song.startSec,
+      previewUrl: song.previewUrl ?? null,
+    } satisfies CampusSong)),
+  }));
+}
 
 interface PreviewYoutubePlayer {
   destroy(): void;
@@ -80,6 +100,10 @@ export function CampusSongPicker({
   const [youtubeCandidate, setYoutubeCandidate] = useState<CampusSong | null>(null);
   const [startTime, setStartTime] = useState("0:00");
   const [songs, setSongs] = useState<CampusSong[] | null>(null);
+  const [browse, setBrowse] = useState<ReturnType<typeof browseSections>>([]);
+  const [browseLoading, setBrowseLoading] = useState(false);
+  const [browseError, setBrowseError] = useState(false);
+  const [browseRetry, setBrowseRetry] = useState(0);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<"none" | "failed" | "rate-limited">("none");
   const [resolvingLink, setResolvingLink] = useState(false);
@@ -88,6 +112,7 @@ export function CampusSongPicker({
   const [unavailable, setUnavailable] = useState<Set<string>>(() => new Set());
   const audioRef = useRef<HTMLAudioElement>(null);
   const youtubeHost = useRef<HTMLDivElement>(null);
+  const activePreviewTarget = useRef<HTMLElement | null>(null);
   const youtubePlayer = useRef<PreviewYoutubePlayer | null>(null);
   const timer = useRef<number | null>(null);
   const progressTimer = useRef<number | null>(null);
@@ -209,12 +234,30 @@ export function CampusSongPicker({
   }, [markUnavailable, stopPreview]);
 
   useEffect(() => {
-    if (!open || !query.trim()) {
+    if (!open) return;
+    const controller = new AbortController();
+    if (!query.trim()) {
       setSongs(null);
       setSearching(false);
-      return;
+      setError("none");
+      setBrowseLoading(true);
+      setBrowseError(false);
+      api
+        .get<BrowseResponse>("/v1/campus/music/browse", { signal: controller.signal })
+        .then((response) => {
+          if (!controller.signal.aborted) setBrowse(browseSections(response));
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setBrowseError(true);
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setBrowseLoading(false);
+        });
+      return () => controller.abort();
     }
-    const controller = new AbortController();
+    setBrowseLoading(false);
+    setSongs(null);
+    setError("none");
     const timeout = window.setTimeout(() => {
       setSearching(true);
       setError("none");
@@ -233,7 +276,7 @@ export function CampusSongPicker({
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [open, query]);
+  }, [browseRetry, open, query]);
 
   useEffect(() => {
     if (!open || chosen?.source !== "youtube") return;
@@ -241,6 +284,19 @@ export function CampusSongPicker({
   }, [open, chosen?.id, chosen?.source, chosen?.startSec]);
 
   useEffect(() => () => stopPreview(), [stopPreview]);
+
+  useEffect(() => {
+    const target = activePreviewTarget.current;
+    if (!open || !activeKey || !target || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry && !entry.isIntersecting) stopPreview();
+      },
+      { threshold: 0.15 },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [activeKey, open, stopPreview]);
 
   const closePicker = () => {
     stopPreview();
@@ -289,6 +345,9 @@ export function CampusSongPicker({
       <li key={key} className="flex min-h-14 items-center gap-2 rounded-2xl px-2.5 py-2 hover:bg-muted">
         <button
           type="button"
+          ref={(node) => {
+            if (isActive) activePreviewTarget.current = node;
+          }}
           onClick={() => togglePreview(song)}
           aria-label={unavailableForSong ? `Preview not available for ${song.title}` : isActive ? `Pause ${song.title} preview` : `Play ${song.title} preview`}
           className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-foreground text-background tap"
@@ -335,6 +394,9 @@ export function CampusSongPicker({
           <span className="flex min-h-10 min-w-0 items-center gap-2 rounded-full bg-card px-3 text-xs ring-1 ring-border">
             <button
               type="button"
+              ref={(node) => {
+                if (activeKey === songKey(chosen)) activePreviewTarget.current = node;
+              }}
               onClick={() => {
                 if (activeKey === songKey(chosen)) {
                   stopPreview();
@@ -431,6 +493,56 @@ export function CampusSongPicker({
         {errorState}
         {activeSong.current?.source === "youtube" && activeKey === songKey(activeSong.current) && (
           <div ref={youtubeHost} className="mt-3 aspect-video w-full overflow-hidden rounded-xl bg-black" aria-label="YouTube song preview" />
+        )}
+        {!query.trim() && browseLoading && (
+          <div className="mt-4 space-y-5" aria-label="Loading music sections" role="status">
+            {Array.from({ length: 3 }, (_, index) => (
+              <div key={index}>
+                <div className="mb-3 h-5 w-40 animate-pulse rounded bg-muted" />
+                <div className="space-y-2">
+                  {Array.from({ length: 2 }, (_, row) => (
+                    <div key={row} className="flex items-center gap-3 rounded-2xl bg-muted/70 p-2">
+                      <div className="h-10 w-10 animate-pulse rounded-xl bg-muted" />
+                      <div className="flex-1 space-y-2">
+                        <div className="h-3 w-2/3 animate-pulse rounded bg-muted" />
+                        <div className="h-2.5 w-1/3 animate-pulse rounded bg-muted" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+            <span className="sr-only">Loading music browse sections</span>
+          </div>
+        )}
+        {!query.trim() && !browseLoading && browseError && (
+          <div className="py-8 text-center">
+            <p className="text-sm text-muted-foreground">Music browse is unavailable.</p>
+            <button
+              type="button"
+              onClick={() => setBrowseRetry((attempt) => attempt + 1)}
+              className="mt-3 min-h-10 rounded-full bg-primary px-4 text-sm font-semibold text-ink tap"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+        {!query.trim() && !browseLoading && !browseError && browse.length === 0 && (
+          <p className="py-8 text-center text-sm text-muted-foreground">No music sections are available.</p>
+        )}
+        {!query.trim() && !browseLoading && !browseError && browse.length > 0 && (
+          <div className="mt-4 space-y-6">
+            {browse.map((section) => (
+              <section key={section.id} aria-labelledby={`music-section-${section.id}`}>
+                <h3 id={`music-section-${section.id}`} className="mb-2 font-title text-lg">{section.title}</h3>
+                {section.tracks.length > 0 ? (
+                  <ul className="space-y-1.5">{section.tracks.map(renderSong)}</ul>
+                ) : (
+                  <p className="text-sm text-muted-foreground">No songs in this section yet.</p>
+                )}
+              </section>
+            ))}
+          </div>
         )}
         {youtubeCandidate && (
           <ul className="mt-3 space-y-1.5">{renderSong(youtubeCandidate)}</ul>

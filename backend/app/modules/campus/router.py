@@ -6,6 +6,8 @@ check. Reporting a post goes through ``POST /v1/reports`` (subject ``post``).
 
 from __future__ import annotations
 
+import asyncio
+import time
 import uuid
 from datetime import UTC, datetime
 from typing import Annotated
@@ -14,14 +16,18 @@ from fastapi import APIRouter, Depends, Query, status
 
 from app.core.deps import RedisDep, SessionDep, SettingsDep
 from app.core.errors import PROBLEM_RESPONSES
+from app.core.logging import get_logger
 from app.core.origin import require_trusted_origin
 from app.core.rate_limit import Limit
 from app.modules.auth.deps import IpHashDep, RateLimiterDep
 from app.modules.campus import games, music, service
 from app.modules.campus.music_client import MusicEngineClient
+from app.modules.campus.music_sections import MUSIC_BROWSE_SECTIONS, MUSIC_BROWSE_TRACK_LIMIT
 from app.modules.campus.schemas import (
     CampusFeedOut,
     CampusLikeOut,
+    CampusMusicBrowseOut,
+    CampusMusicBrowseSectionOut,
     CampusPostCreate,
     CampusPostOut,
     CampusSongOut,
@@ -43,8 +49,16 @@ from app.modules.media import service as media
 from app.modules.media.deps import MediaUrlsDep, StorageDep
 from app.modules.verification.deps import CurrentStudentDep
 
+log = get_logger(__name__)
+
 MUSIC_SEARCH_LIMIT = Limit("campus_music_search", 30, 60)
 MUSIC_PLAYBACK_LIMIT = Limit("campus_music_playback", 60, 60)
+MUSIC_BROWSE_LIMIT = Limit("campus_music_browse", 10, 60)
+MUSIC_BROWSE_CACHE_SECONDS = 60 * 60
+MUSIC_BROWSE_SECTION_DELAY_SECONDS = 1.0
+_music_browse_cache: CampusMusicBrowseOut | None = None
+_music_browse_cache_expires_at = 0.0
+_music_browse_lock = asyncio.Lock()
 
 
 def get_music_engine_client(settings: SettingsDep) -> MusicEngineClient:
@@ -130,6 +144,66 @@ async def music_catalogue(
             for track in tracks
         ]
     )
+
+
+@router.get(
+    "/music/browse",
+    response_model=CampusMusicBrowseOut,
+    summary="Browse curated music sections for a Campus post",
+)
+async def browse_post_songs(
+    student: CurrentStudentDep,
+    limiter: RateLimiterDep,
+    engine: MusicEngineDep,
+) -> CampusMusicBrowseOut:
+    global _music_browse_cache, _music_browse_cache_expires_at
+
+    await limiter.hit(MUSIC_BROWSE_LIMIT, str(student.user.id))
+    now = time.monotonic()
+    if _music_browse_cache is not None and now < _music_browse_cache_expires_at:
+        return _music_browse_cache.model_copy(deep=True)
+
+    async with _music_browse_lock:
+        now = time.monotonic()
+        if _music_browse_cache is not None and now < _music_browse_cache_expires_at:
+            return _music_browse_cache.model_copy(deep=True)
+
+        sections: list[CampusMusicBrowseSectionOut] = []
+        for index, section in enumerate(MUSIC_BROWSE_SECTIONS):
+            if index:
+                await asyncio.sleep(MUSIC_BROWSE_SECTION_DELAY_SECONDS)
+            try:
+                songs = await engine.search(section.query, user_id=str(student.user.id))
+            except Exception as exc:
+                # One provider/query failure should not hide the other sections.
+                log.warning(
+                    "campus_music_browse_section_failed",
+                    section_id=section.id,
+                    error_type=type(exc).__name__,
+                )
+                continue
+            sections.append(
+                CampusMusicBrowseSectionOut(
+                    id=section.id,
+                    title=section.title,
+                    tracks=[
+                        CampusSongSearchItemOut(
+                            source=song.source,
+                            id=song.id,
+                            title=song.title,
+                            artist=song.artist,
+                            artwork_url=song.artwork_url,
+                            link=song.link,
+                            preview_url=song.preview_url,
+                        )
+                        for song in songs[:MUSIC_BROWSE_TRACK_LIMIT]
+                    ],
+                )
+            )
+
+        _music_browse_cache = CampusMusicBrowseOut(sections=sections)
+        _music_browse_cache_expires_at = time.monotonic() + MUSIC_BROWSE_CACHE_SECONDS
+        return _music_browse_cache.model_copy(deep=True)
 
 
 @router.get(

@@ -5,12 +5,13 @@ import type { CampusSong } from "@/services";
 import { CampusSongPicker } from "./CampusSongPicker";
 
 const mocks = vi.hoisted(() => ({
+  browse: vi.fn(),
   searchSongs: vi.fn<(...args: unknown[]) => Promise<CampusSong[]>>(),
   resolveSong: vi.fn<(...args: unknown[]) => Promise<CampusSong>>(),
 }));
 
 vi.mock("@/services", () => ({ campusService: mocks }));
-vi.mock("@/services/api", () => ({ isApiError: () => false }));
+vi.mock("@/services/api", () => ({ api: { get: (...args: unknown[]) => mocks.browse(...args) }, isApiError: () => false }));
 
 const itunesSong: CampusSong = {
   source: "itunes",
@@ -51,6 +52,13 @@ describe("Campus post song previews", () => {
   let pauseAudio: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
+    mocks.browse.mockReset().mockResolvedValue({
+      sections: [{
+        id: "trending-india",
+        title: "Trending in India",
+        tracks: [{ ...itunesSong, title: "Browse Song", artist: "Browse Artist" }],
+      }],
+    });
     mocks.searchSongs.mockReset().mockResolvedValue([itunesSong, secondSong]);
     mocks.resolveSong.mockReset().mockResolvedValue(youtubeSong);
     vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
@@ -71,6 +79,25 @@ describe("Campus post song previews", () => {
     await waitFor(() => expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(2));
     expect(pauseAudio).toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Pause Second Song preview" })).toBeInTheDocument();
+  });
+
+  it("shows browse sections when opened, then replaces them with search results", async () => {
+    render(<CampusSongPicker chosen={null} onChoose={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Music" }));
+    expect(await screen.findByRole("heading", { name: "Trending in India" })).toBeInTheDocument();
+    expect(screen.getByText("Browse Song")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search songs or artists" }), {
+      target: { value: "song" },
+    });
+    expect(await screen.findByText("First Song")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Trending in India" })).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search songs or artists" }), {
+      target: { value: "" },
+    });
+    expect(await screen.findByRole("heading", { name: "Trending in India" })).toBeInTheDocument();
+    expect(screen.getByText("Browse Song")).toBeInTheDocument();
   });
 
   it("stops playback when the picker closes or a result is selected", async () => {
