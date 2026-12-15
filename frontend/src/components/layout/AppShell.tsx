@@ -3,7 +3,6 @@ import { Compass, Heart, Images, MessageCircle, User, type LucideIcon } from "lu
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { ROUTES } from "@/app/routes";
 import { useNarrowerThanText } from "@/hooks/useNarrowerThanText";
-import { matchesBadgeCount } from "@/lib/duo";
 import { EASE_OUT_QUINT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useApp } from "@/state/useApp";
@@ -81,7 +80,7 @@ function NavItem({ item, active, badge, iconsOnly }: NavItemProps) {
             initial={{ scale: 0.4 }}
             animate={{ scale: 1 }}
             transition={{ type: "spring", stiffness: 520, damping: 24 }}
-            className="absolute -right-0.5 -top-1 flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full bg-marigold px-1 text-[0.75rem] font-bold text-ink ring-2 ring-popover"
+            className="absolute -right-0.5 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[0.65rem] font-bold text-destructive-foreground ring-2 ring-popover"
           >
             {badge}
           </motion.span>
@@ -119,7 +118,7 @@ function TravellingPill({ index }: { index: number }) {
     >
       <motion.span
         key={index}
-        className="block h-9 w-12 rounded-full bg-primary"
+        className="block h-9 w-9 rounded-full bg-primary"
         initial={reduce ? false : { scaleX: 1.5, scaleY: 0.82 }}
         animate={{ scaleX: 1, scaleY: 1 }}
         transition={{ type: "spring", stiffness: 420, damping: 18 }}
@@ -131,8 +130,8 @@ function TravellingPill({ index }: { index: number }) {
 /** Layout for the signed-in tabs: animated page content plus the floating bottom nav. */
 export function AppShell() {
   const location = useLocation();
-  const { duos, clock } = useApp();
-  const matchesBadge = matchesBadgeCount(duos, clock);
+  const { duos } = useApp();
+  const unreadChats = duos.reduce((total, duo) => total + duo.conversation.unread, 0);
   // Five words need about 17rem of bar at the text size they're drawn at. With
   // less (Android's text size at 150% or more), they'd only show as "Disco…",
   // so the tabs are their icons alone, each still named by its aria-label.
@@ -173,7 +172,7 @@ export function AppShell() {
               key={item.to}
               item={item}
               active={isActive(item)}
-              badge={item.to === ROUTES.matches ? matchesBadge : 0}
+              badge={item.to === ROUTES.chats ? unreadChats : 0}
               iconsOnly={bar.narrow}
             />
           ))}

@@ -179,6 +179,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [ownProfile, setOwnProfile] = useState<OwnProfile | null>(null);
   const profilePhotos: readonly ProfilePhoto[] = ownProfile?.photos ?? NO_PHOTOS;
   const [settings, setSettings] = useState(initial.settings);
+  useEffect(() => {
+    document.documentElement.dataset.appearance = settings.appearance;
+  }, [settings.appearance]);
   // Discover's "Show me" and filters are the server's (the deck applies them there).
   const [preferences, setPreferences] = useState<DiscoveryPreferences>(DEFAULT_PREFERENCES);
   // Likes this period and the plan are the server's (GET /v1/me/like-quota).

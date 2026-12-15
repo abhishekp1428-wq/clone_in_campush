@@ -611,6 +611,14 @@
     --primary-foreground: 311 63% 8%;
     --primary-ink: 341 100% 77%;
     --primary-strong: 334 100% 55%;
+    /* Plum's dark board: decorative effects stay tied to the active palette. */
+    --glow: 0 0 1rem hsl(var(--primary) / 0.38), 0 0 2.5rem hsl(var(--primary) / 0.16);
+    --gradient-accent: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--primary-ink)));
+    --story-ring: conic-gradient(from 0deg, hsl(var(--primary)), hsl(var(--primary-ink)), hsl(var(--primary)));
+    --board-texture:
+      radial-gradient(circle at 1px 1px, hsl(var(--primary) / 0.08) 1px, transparent 1.25px),
+      radial-gradient(ellipse at 16% 18%, hsl(var(--primary) / 0.12), transparent 38%),
+      radial-gradient(ellipse at 86% 78%, hsl(var(--gold) / 0.08), transparent 40%);
     --secondary: 312 38% 17%;
     --secondary-foreground: 6 100% 97%;
     --muted: 312 38% 17%;
@@ -661,6 +669,17 @@
     /* The board around the phone card on wider screens. */
     --canvas: 311 70% 5%;
     color-scheme: dark;
+  }
+
+  /* The appearance switch keeps these decorative tokens subtle on light paper. */
+  :root[data-appearance="light"] {
+    --glow: 0 0 0.4rem hsl(var(--primary) / 0.1);
+    --gradient-accent: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--primary-ink)));
+    --story-ring: conic-gradient(from 0deg, hsl(var(--primary)), hsl(var(--primary-ink)), hsl(var(--primary)));
+    --board-texture:
+      radial-gradient(circle at 1px 1px, hsl(var(--primary) / 0.035) 1px, transparent 1.25px),
+      radial-gradient(ellipse at 16% 18%, hsl(var(--primary) / 0.045), transparent 38%),
+      radial-gradient(ellipse at 86% 78%, hsl(var(--gold) / 0.035), transparent 40%);
   }
 }
 

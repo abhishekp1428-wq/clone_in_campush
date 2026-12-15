@@ -119,7 +119,7 @@ export const PostCard = memo(function PostCard({
           </span>
         </span>
         <span
-          className="flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-1 text-[0.75rem] font-medium tabular-nums text-muted-foreground"
+          className="flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2 py-1 text-[0.75rem] font-medium tabular-nums text-primary-ink ring-1 ring-inset ring-primary/40"
           title="Posts disappear a day after they're shared"
         >
           <Clock className="h-3 w-3" aria-hidden />
