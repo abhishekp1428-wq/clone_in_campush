@@ -329,7 +329,6 @@ def _song_out(post: CampusPost) -> CampusSongOut | None:
         artist=post.music_artist,
         artwork_url=post.music_artwork_url,
         link=post.music_link,
-        start_sec=post.music_start_sec or 0,
     )
 
 
@@ -422,7 +421,6 @@ async def create_post(
     music_track_id: uuid.UUID | None = None,
     music_start_ms: int = 0,
     song: CampusSongMetadata | None = None,
-    song_start_sec: int = 0,
 ) -> CampusPostOut:
     await require_profile(db, viewer.user_id)
     caption = clean_caption(caption)
@@ -452,8 +450,7 @@ async def create_post(
         start_sec = None
     else:
         cached_song = song
-        upper = 3600 if song.source == "youtube" else max(0, (song.duration_sec or 30) - 30)
-        start_sec = min(max(song_start_sec, 0), upper)
+        start_sec = 0
     await limiter.hit(POSTS_PER_DAY, str(viewer.user_id))
 
     now = datetime.now(UTC)

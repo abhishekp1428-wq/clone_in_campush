@@ -36,26 +36,25 @@ export interface PostMusic {
   startMs: number;
 }
 
-export interface CampusSong {
-  source: "itunes" | "youtube";
+interface CampusSongDetails {
   id: string;
   title: string;
   artist: string;
   artworkUrl: string | null;
   link: string;
-  startSec: number;
-  /** Temporary iTunes preview URL returned only by the search endpoint. */
+  /** Temporary iTunes preview URL returned only by search endpoints. */
   previewUrl?: string | null;
 }
 
-export type CampusSongSelection = Pick<CampusSong, "source" | "id"> & { startSec?: number };
+export type CampusSong =
+  | (CampusSongDetails & { source: "itunes" })
+  | (CampusSongDetails & { source: "youtube" });
+
+export type CampusSongSelection = Pick<Extract<CampusSong, { source: "itunes" }>, "source" | "id">;
 
 export interface CampusSongPlayback {
-  source: "itunes" | "youtube";
-  previewUrl: string | null;
-  youtubeId: string | null;
-  startSec: number;
-  endSec: number;
+  source: "itunes";
+  previewUrl: string;
 }
 
 export interface CampusPost {
@@ -143,7 +142,6 @@ export interface CampusService {
   /** The music an operator has licensed into the app, for the composer's picker. */
   music(signal?: AbortSignal): Promise<MusicTrack[]>;
   searchSongs(query: string, signal?: AbortSignal): Promise<CampusSong[]>;
-  resolveSong(input: { source: "youtube"; id: string }): Promise<CampusSong>;
   playback(postId: string): Promise<CampusSongPlayback>;
   /** Posts a photo that was uploaded with the `campus_post` purpose and processed. */
   post(

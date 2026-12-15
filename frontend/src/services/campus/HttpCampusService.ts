@@ -59,7 +59,6 @@ function toPost(dto: Schemas["CampusPostOut"]): CampusPost {
           artist: dto.song.artist,
           artworkUrl: dto.song.artworkUrl ?? null,
           link: dto.song.link,
-          startSec: dto.song.startSec,
         }
       : null,
     likedByMe: dto.likedByMe,
@@ -105,7 +104,7 @@ export class HttpCampusService implements CampusService {
       caption,
       musicTrackId: music?.trackId ?? null,
       musicStartMs: music?.startMs ?? 0,
-      song: song ? { source: song.source, id: song.id, startSec: song.startSec ?? 0 } : null,
+      song: song ? { source: song.source, id: song.id } : null,
     };
     // Not retried: the server refuses a photo posted twice, so a repeat after
     // a dropped response would read as a failure.
@@ -127,35 +126,18 @@ export class HttpCampusService implements CampusService {
       artist: song.artist,
       artworkUrl: song.artworkUrl ?? null,
       link: song.link,
-      startSec: song.startSec,
       previewUrl: song.previewUrl ?? null,
     }));
   }
 
-  async resolveSong(input: { source: "youtube"; id: string }): Promise<CampusSong> {
-    const dto = await api.post<Schemas["CampusSongOut"]>("/v1/campus/music/resolve", input);
-    return {
-      source: dto.source,
-      id: dto.id,
-      title: dto.title,
-      artist: dto.artist,
-      artworkUrl: dto.artworkUrl ?? null,
-      link: dto.link,
-      startSec: dto.startSec,
-    };
-  }
-
   async playback(postId: string): Promise<CampusSongPlayback> {
     const dto = await api.get<Schemas["CampusSongPlaybackOut"]>(
-      `${postPath(postId)}/playback`,
+      `/v1/campus/music/${encodeURIComponent(postId)}/playback`,
       { retries: 0 },
     );
     return {
       source: dto.source,
-      previewUrl: dto.previewUrl ?? null,
-      youtubeId: dto.youtubeId ?? null,
-      startSec: dto.startSec,
-      endSec: dto.endSec,
+      previewUrl: dto.previewUrl,
     };
   }
 

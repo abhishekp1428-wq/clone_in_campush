@@ -617,23 +617,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/campus/music/resolve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Resolve Post Song */
-        post: operations["resolve_post_song_v1_campus_music_resolve_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/campus/music/search": {
         parameters: {
             query?: never;
@@ -2689,39 +2672,19 @@ export interface components {
              * @enum {string}
              */
             source: "itunes" | "youtube";
-            /**
-             * Startsec
-             * @default 0
-             */
-            startSec: number;
             /** Title */
             title: string;
         };
         /** CampusSongPlaybackOut */
         CampusSongPlaybackOut: {
-            /** Endsec */
-            endSec: number;
             /** Previewurl */
-            previewUrl?: string | null;
+            previewUrl: string;
             /**
              * Source
-             * @enum {string}
+             * @default itunes
+             * @constant
              */
-            source: "itunes" | "youtube";
-            /** Startsec */
-            startSec: number;
-            /** Youtubeid */
-            youtubeId?: string | null;
-        };
-        /** CampusSongResolveIn */
-        CampusSongResolveIn: {
-            /** Id */
-            id: string;
-            /**
-             * Source
-             * @enum {string}
-             */
-            source: "itunes" | "youtube";
+            source: "itunes";
         };
         /**
          * CampusSongSearchItemOut
@@ -2740,14 +2703,9 @@ export interface components {
             previewUrl?: string | null;
             /**
              * Source
-             * @enum {string}
+             * @constant
              */
-            source: "itunes" | "youtube";
-            /**
-             * Startsec
-             * @default 0
-             */
-            startSec: number;
+            source: "itunes";
             /** Title */
             title: string;
         };
@@ -2765,14 +2723,9 @@ export interface components {
             id: string;
             /**
              * Source
-             * @enum {string}
+             * @constant
              */
-            source: "itunes" | "youtube";
-            /**
-             * Startsec
-             * @default 0
-             */
-            startSec: number;
+            source: "itunes";
         };
         /** CaseActionIn */
         CaseActionIn: {
@@ -10727,110 +10680,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CampusMusicBrowseOut"];
-                };
-            };
-            /** @description The request is not valid. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Sign in to continue. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description You can't do that. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Conflict. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Some fields are not valid. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Too many requests. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-            /** @description Service temporarily unavailable. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": unknown;
-                };
-            };
-        };
-    };
-    resolve_post_song_v1_campus_music_resolve_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CampusSongResolveIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CampusSongOut"];
                 };
             };
             /** @description The request is not valid. */

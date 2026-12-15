@@ -50,22 +50,69 @@ async def test_search_uses_engine_auth_and_maps_engine_results() -> None:
     assert request.headers["authorization"] == "Bearer server-only-test-key"
 
 
-async def test_youtube_resolve_uses_music_engine_oembed_route() -> None:
+async def test_search_drops_non_itunes_results() -> None:
+    client = MusicEngineClient(
+        make_settings(music_engine_url="http://music-engine.test"),
+        transport=httpx.MockTransport(
+            lambda _request: httpx.Response(
+                200,
+                json={"results": [engine_track(), engine_track("youtube", "Z9q7k2LmP4x")]},
+            )
+        ),
+    )
+
+    songs = await client.search("window", user_id="student-123")
+
+    assert [song.source for song in songs] == ["itunes"]
+
+
+async def test_itunes_resolve_uses_engine_track_lookup_not_search() -> None:
     requests: list[httpx.Request] = []
 
     def respond(request: httpx.Request) -> httpx.Response:
         requests.append(request)
-        return httpx.Response(200, json=engine_track("youtube", "Z9q7k2LmP4x"))
+        return httpx.Response(200, json=engine_track("itunes", "1717140552"))
 
     client = MusicEngineClient(
         make_settings(music_engine_url="http://music-engine.test"),
         transport=httpx.MockTransport(respond),
     )
-    song = await client.resolve("youtube", "https://youtu.be/Z9q7k2LmP4x", user_id="student-123")
+    song = await client.resolve("itunes", "1717140552", user_id="student-123")
 
-    assert song.id == "Z9q7k2LmP4x"
-    assert requests[0].url.path == "/music/youtube"
-    assert requests[0].url.params["url"] == "https://www.youtube.com/watch?v=Z9q7k2LmP4x"
+    assert song.id == "1717140552"
+    assert len(requests) == 1
+    assert requests[0].url.path == "/music/track"
+    assert dict(requests[0].url.params) == {"source": "itunes", "id": "1717140552"}
+    assert all(request.url.path != "/music/search" for request in requests)
+
+
+async def test_itunes_resolve_maps_engine_404_to_music_track_not_found() -> None:
+    client = MusicEngineClient(
+        make_settings(music_engine_url="http://music-engine.test"),
+        transport=httpx.MockTransport(lambda _request: httpx.Response(404)),
+    )
+
+    with pytest.raises(AppError) as caught:
+        await client.resolve("itunes", "1717140552", user_id="student-123")
+
+    assert caught.value.status == 422
+    assert caught.value.code == "music_track_not_found"
+
+
+async def test_itunes_resolve_keeps_engine_down_as_503() -> None:
+    def offline(_request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("Music Engine is offline")
+
+    client = MusicEngineClient(
+        make_settings(music_engine_url="http://music-engine.test"),
+        transport=httpx.MockTransport(offline),
+    )
+
+    with pytest.raises(AppError) as caught:
+        await client.resolve("itunes", "1717140552", user_id="student-123")
+
+    assert caught.value.status == 503
+    assert caught.value.code == "music_engine_unavailable"
 
 
 async def test_engine_failure_is_a_clear_503() -> None:

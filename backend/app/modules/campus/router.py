@@ -30,9 +30,7 @@ from app.modules.campus.schemas import (
     CampusMusicBrowseSectionOut,
     CampusPostCreate,
     CampusPostOut,
-    CampusSongOut,
     CampusSongPlaybackOut,
-    CampusSongResolveIn,
     CampusSongSearchItemOut,
     CampusSongSearchOut,
     CurrentGameOut,
@@ -188,7 +186,7 @@ async def browse_post_songs(
                     title=section.title,
                     tracks=[
                         CampusSongSearchItemOut(
-                            source=song.source,
+                            source="itunes",
                             id=song.id,
                             title=song.title,
                             artist=song.artist,
@@ -222,7 +220,7 @@ async def search_post_songs(
     return CampusSongSearchOut(
         songs=[
             CampusSongSearchItemOut(
-                source=song.source,
+                source="itunes",
                 id=song.id,
                 title=song.title,
                 artist=song.artist,
@@ -232,25 +230,6 @@ async def search_post_songs(
             )
             for song in songs
         ]
-    )
-
-
-@router.post("/music/resolve", response_model=CampusSongOut)
-async def resolve_post_song(
-    body: CampusSongResolveIn,
-    student: CurrentStudentDep,
-    limiter: RateLimiterDep,
-    engine: MusicEngineDep,
-) -> CampusSongOut:
-    await limiter.hit(MUSIC_SEARCH_LIMIT, str(student.user.id))
-    song = await engine.resolve(body.source, body.id, user_id=str(student.user.id))
-    return CampusSongOut(
-        source=song.source,
-        id=song.id,
-        title=song.title,
-        artist=song.artist,
-        artwork_url=song.artwork_url,
-        link=song.link,
     )
 
 
@@ -271,11 +250,9 @@ async def create_post(
     engine: MusicEngineDep,
 ) -> CampusPostOut:
     song = None
-    start_sec = 0
     if body.song is not None:
         await limiter.hit(MUSIC_SEARCH_LIMIT, str(student.user.id))
-        song = await engine.resolve(body.song.source, body.song.id, user_id=str(student.user.id))
-        start_sec = body.song.start_sec
+        song = await engine.resolve("itunes", body.song.id, user_id=str(student.user.id))
     return await service.create_post(
         db,
         urls,
@@ -288,7 +265,6 @@ async def create_post(
         body.music_track_id,
         body.music_start_ms,
         song,
-        start_sec,
     )
 
 
@@ -301,14 +277,8 @@ async def get_post_music_playback(
     engine: MusicEngineDep,
 ) -> CampusSongPlaybackOut:
     post = await service.visible_post(db, student.user.id, student.college.id, post_id)
-    if post.music_source not in ("itunes", "youtube") or post.music_id is None:
+    if post.music_source != "itunes" or post.music_id is None:
         raise service.post_not_found()
-    start_sec = post.music_start_sec or 0
-    end_sec = start_sec + 30
-    if post.music_source == "youtube":
-        return CampusSongPlaybackOut(
-            source="youtube", youtube_id=post.music_id, start_sec=start_sec, end_sec=end_sec
-        )
 
     await limiter.hit(MUSIC_PLAYBACK_LIMIT, str(student.user.id))
     song = await engine.resolve("itunes", post.music_id, user_id=str(student.user.id))
@@ -321,8 +291,6 @@ async def get_post_music_playback(
     return CampusSongPlaybackOut(
         source="itunes",
         preview_url=song.preview_url,
-        start_sec=start_sec,
-        end_sec=end_sec,
     )
 
 

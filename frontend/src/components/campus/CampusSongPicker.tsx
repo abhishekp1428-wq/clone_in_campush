@@ -7,84 +7,33 @@ import { api, isApiError } from "@/services/api";
 import type { components } from "@/services/api/schema.gen";
 
 type BrowseResponse = components["schemas"]["CampusMusicBrowseOut"];
+type PickerSong = Extract<CampusSong, { source: "itunes" }>;
+
+function toPickerSong(song: CampusSong): PickerSong | null {
+  return song.source === "itunes" ? song : null;
+}
 
 function browseSections(response: BrowseResponse) {
   return response.sections.map((section) => ({
     id: section.id,
     title: section.title,
-    tracks: section.tracks.map((song) => ({
-      source: song.source,
-      id: song.id,
-      title: song.title,
-      artist: song.artist,
-      artworkUrl: song.artworkUrl,
-      link: song.link,
-      startSec: song.startSec,
-      previewUrl: song.previewUrl ?? null,
-    } satisfies CampusSong)),
+    tracks: section.tracks.flatMap((song) => {
+      const pickerSong = toPickerSong({
+        source: song.source,
+        id: song.id,
+        title: song.title,
+        artist: song.artist,
+        artworkUrl: song.artworkUrl,
+        link: song.link,
+        previewUrl: song.previewUrl ?? null,
+      });
+      return pickerSong ? [pickerSong] : [];
+    }),
   }));
 }
 
-interface PreviewYoutubePlayer {
-  destroy(): void;
-  playVideo(): void;
-  pauseVideo(): void;
-  getPlayerState(): number;
-}
-
-interface PreviewYoutubeApi {
-  Player: new (
-    target: HTMLElement,
-    options: {
-      videoId: string;
-      playerVars: Record<string, number>;
-      events: {
-        onReady: (event: { target: PreviewYoutubePlayer }) => void;
-        onStateChange: (event: { data: number }) => void;
-        onError: () => void;
-      };
-    },
-  ) => PreviewYoutubePlayer;
-  PlayerState: { PLAYING: number };
-}
-
-let youtubeApi: Promise<PreviewYoutubeApi> | null = null;
-
-function loadYoutubeApi(): Promise<PreviewYoutubeApi> {
-  const current = window.YT as unknown as PreviewYoutubeApi | undefined;
-  if (current?.Player) return Promise.resolve(current);
-  if (youtubeApi) return youtubeApi;
-  youtubeApi = new Promise((resolve, reject) => {
-    const previous = window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady = () => {
-      previous?.();
-      const loaded = window.YT as unknown as PreviewYoutubeApi | undefined;
-      if (loaded) resolve(loaded);
-      else reject(new Error("YouTube player did not load."));
-    };
-    const script = document.createElement("script");
-    script.src = "https://www.youtube.com/iframe_api";
-    script.async = true;
-    script.onerror = () => {
-      youtubeApi = null;
-      reject(new Error("YouTube player did not load."));
-    };
-    document.head.appendChild(script);
-  });
-  return youtubeApi;
-}
-
-function songKey(song: CampusSong) {
+function songKey(song: PickerSong) {
   return `${song.source}:${song.id}`;
-}
-
-function seconds(value: string): number {
-  const match = /^(\d{1,3}):([0-5]\d)$/.exec(value.trim());
-  return match ? Math.min(3600, Number(match[1]) * 60 + Number(match[2])) : 0;
-}
-
-function timeLabel(value: number): string {
-  return `${Math.floor(value / 60)}:${String(value % 60).padStart(2, "0")}`;
 }
 
 export function CampusSongPicker({
@@ -96,38 +45,29 @@ export function CampusSongPicker({
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [youtubeLink, setYoutubeLink] = useState("");
-  const [youtubeCandidate, setYoutubeCandidate] = useState<CampusSong | null>(null);
-  const [startTime, setStartTime] = useState("0:00");
-  const [songs, setSongs] = useState<CampusSong[] | null>(null);
+  const [songs, setSongs] = useState<PickerSong[] | null>(null);
   const [browse, setBrowse] = useState<ReturnType<typeof browseSections>>([]);
   const [browseLoading, setBrowseLoading] = useState(false);
   const [browseError, setBrowseError] = useState(false);
   const [browseRetry, setBrowseRetry] = useState(0);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<"none" | "failed" | "rate-limited">("none");
-  const [resolvingLink, setResolvingLink] = useState(false);
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
   const [previewSeconds, setPreviewSeconds] = useState(0);
   const [unavailable, setUnavailable] = useState<Set<string>>(() => new Set());
   const [tapToPlayKey, setTapToPlayKey] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
-  const youtubeHost = useRef<HTMLDivElement>(null);
   const activePreviewTarget = useRef<HTMLElement | null>(null);
-  const youtubePlayer = useRef<PreviewYoutubePlayer | null>(null);
   const timer = useRef<number | null>(null);
   const progressTimer = useRef<number | null>(null);
   const generation = useRef(0);
-  const activeSong = useRef<CampusSong | null>(null);
-  const previousChosenKey = useRef(chosen ? songKey(chosen) : null);
-  const activeStart = useRef(0);
-  // React state is queued; keep user intent synchronous with audio commands
-  // so a quick follow-up tap cannot reuse a stale pause state.
-  const pausedRef = useRef(false);
+  const activeSong = useRef<PickerSong | null>(null);
+  const previousChosenKey = useRef(chosen?.source === "itunes" ? songKey(chosen) : null);
   const playbackAction = useRef(0);
   const playedSeconds = useRef(0);
   const segmentStartedAt = useRef<number | null>(null);
+  const pausedRef = useRef(false);
 
   const clearTimers = useCallback(() => {
     if (timer.current !== null) window.clearTimeout(timer.current);
@@ -151,9 +91,6 @@ export function CampusSongPicker({
       audioRef.current.removeAttribute("src");
       audioRef.current.load();
     }
-    youtubePlayer.current?.pauseVideo();
-    youtubePlayer.current?.destroy();
-    youtubePlayer.current = null;
     activeSong.current = null;
     setActiveKey(null);
     setPaused(false);
@@ -185,23 +122,10 @@ export function CampusSongPicker({
     clearTimers();
   }, [clearTimers]);
 
-  const markUnavailable = useCallback((key: string) => {
-    setUnavailable((current) => new Set(current).add(key));
-    stopPreview();
-  }, [stopPreview]);
-
-  const startPreview = useCallback(async (song: CampusSong, startAt = song.startSec) => {
+  const startPreview = useCallback(async (song: PickerSong) => {
     const key = songKey(song);
-    const currentSong = activeSong.current;
-    if (
-      currentSong &&
-      songKey(currentSong) === key &&
-      activeStart.current === startAt &&
-      !pausedRef.current
-    ) {
-      return;
-    }
-    if (currentSong) stopPreview(false);
+    if (activeSong.current && songKey(activeSong.current) === key && !pausedRef.current) return;
+    if (activeSong.current) stopPreview(false);
     else clearTimers();
     const currentGeneration = generation.current;
     const action = ++playbackAction.current;
@@ -212,7 +136,6 @@ export function CampusSongPicker({
     });
     setTapToPlayKey(null);
     activeSong.current = song;
-    activeStart.current = startAt;
     playedSeconds.current = 0;
     segmentStartedAt.current = null;
     setActiveKey(key);
@@ -220,82 +143,35 @@ export function CampusSongPicker({
     pausedRef.current = false;
     setPreviewSeconds(0);
 
-    if (song.source === "itunes") {
-      const audio = audioRef.current;
-      if (!song.previewUrl || !audio) {
-        markUnavailable(key);
-        return;
-      }
-      audio.src = song.previewUrl;
-      audio.onended = () => stopPreview();
-      audio.onerror = () => markUnavailable(key);
-      try {
-        await audio.play();
-        if (currentGeneration !== generation.current || action !== playbackAction.current) return;
-        beginPlaybackClock();
-      } catch {
-        if (currentGeneration === generation.current && action === playbackAction.current) {
-          setPaused(true);
-          pausedRef.current = true;
-          setTapToPlayKey(key);
-        }
-      }
+    const audio = audioRef.current;
+    if (!song.previewUrl || !audio) {
+      setUnavailable((current) => new Set(current).add(key));
+      stopPreview();
       return;
     }
-
+    audio.src = song.previewUrl;
+    audio.onended = () => stopPreview();
+    audio.onerror = () => {
+      setUnavailable((current) => new Set(current).add(key));
+      stopPreview();
+    };
     try {
-      const api = await loadYoutubeApi();
-      if (!youtubeHost.current) await new Promise((resolve) => window.setTimeout(resolve, 0));
-      if (currentGeneration !== generation.current || !youtubeHost.current) return;
-      const player = new api.Player(youtubeHost.current, {
-        videoId: song.id,
-        playerVars: {
-          autoplay: 1,
-          controls: 1,
-          rel: 0,
-          playsinline: 1,
-          start: Math.floor(startAt),
-          end: Math.floor(startAt) + 30,
-        },
-        events: {
-          onReady: ({ target }) => {
-            if (currentGeneration !== generation.current) {
-              target.destroy();
-              return;
-            }
-            youtubePlayer.current = target;
-            timer.current = window.setTimeout(() => {
-              if (target.getPlayerState() !== api.PlayerState.PLAYING) {
-                target.pauseVideo();
-                setPaused(true);
-                pausedRef.current = true;
-                setTapToPlayKey(key);
-              }
-            }, 1500);
-            target.playVideo();
-          },
-          onStateChange: ({ data }) => {
-            if (data !== api.PlayerState.PLAYING || currentGeneration !== generation.current) return;
-            if (timer.current !== null) window.clearTimeout(timer.current);
-            setPaused(false);
-            pausedRef.current = false;
-            setTapToPlayKey(null);
-            beginPlaybackClock();
-          },
-          onError: () => markUnavailable(key),
-        },
-      });
-      youtubePlayer.current = player;
+      await audio.play();
+      if (currentGeneration !== generation.current || action !== playbackAction.current) return;
+      beginPlaybackClock();
     } catch {
-      if (currentGeneration === generation.current) markUnavailable(key);
+      if (currentGeneration === generation.current && action === playbackAction.current) {
+        setPaused(true);
+        pausedRef.current = true;
+        setTapToPlayKey(key);
+      }
     }
-  }, [beginPlaybackClock, clearTimers, markUnavailable, stopPreview]);
+  }, [beginPlaybackClock, clearTimers, stopPreview]);
 
   const pausePreview = useCallback(() => {
     playbackAction.current += 1;
     pausePlaybackClock();
     audioRef.current?.pause();
-    youtubePlayer.current?.pauseVideo();
     setPaused(true);
     pausedRef.current = true;
   }, [pausePlaybackClock]);
@@ -307,29 +183,18 @@ export function CampusSongPicker({
     const currentGeneration = generation.current;
     const action = ++playbackAction.current;
     setTapToPlayKey(null);
-    if (song.source === "itunes") {
-      try {
-        await audioRef.current?.play();
-        if (currentGeneration !== generation.current || action !== playbackAction.current) return;
-        setPaused(false);
-        pausedRef.current = false;
-        beginPlaybackClock();
-      } catch {
-        if (currentGeneration !== generation.current || action !== playbackAction.current) return;
-        setTapToPlayKey(key);
-        setPaused(true);
-        pausedRef.current = true;
-      }
-      return;
+    try {
+      await audioRef.current?.play();
+      if (currentGeneration !== generation.current || action !== playbackAction.current) return;
+      setPaused(false);
+      pausedRef.current = false;
+      beginPlaybackClock();
+    } catch {
+      if (currentGeneration !== generation.current || action !== playbackAction.current) return;
+      setTapToPlayKey(key);
+      setPaused(true);
+      pausedRef.current = true;
     }
-    timer.current = window.setTimeout(() => {
-      if (currentGeneration === generation.current && action === playbackAction.current && youtubePlayer.current?.getPlayerState() !== 1) {
-        setTapToPlayKey(key);
-        setPaused(true);
-        pausedRef.current = true;
-      }
-    }, 1500);
-    youtubePlayer.current?.playVideo();
   }, [beginPlaybackClock]);
 
   useEffect(() => {
@@ -362,7 +227,10 @@ export function CampusSongPicker({
       setError("none");
       campusService
         .searchSongs(query, controller.signal)
-        .then(setSongs)
+        .then((results) => setSongs(results.flatMap((song) => {
+          const pickerSong = toPickerSong(song);
+          return pickerSong ? [pickerSong] : [];
+        })))
         .catch((caught: unknown) => {
           if (controller.signal.aborted) return;
           setError(isApiError(caught) && caught.status === 429 ? "rate-limited" : "failed");
@@ -377,24 +245,10 @@ export function CampusSongPicker({
     };
   }, [browseRetry, open, query]);
 
-  useEffect(() => {
-    if (!open || chosen?.source !== "youtube") return;
-    setStartTime(timeLabel(chosen.startSec));
-  }, [open, chosen?.id, chosen?.source, chosen?.startSec]);
-
-  useEffect(() => {
-    if (!open) return;
-    const hasYoutube =
-      browse.some((section) => section.tracks.some((song) => song.source === "youtube")) ||
-      songs?.some((song) => song.source === "youtube") ||
-      youtubeCandidate !== null;
-    if (hasYoutube) void loadYoutubeApi().catch(() => {});
-  }, [browse, open, songs, youtubeCandidate]);
-
   useEffect(() => () => stopPreview(), [stopPreview]);
 
   useEffect(() => {
-    const nextChosenKey = chosen ? songKey(chosen) : null;
+    const nextChosenKey = chosen?.source === "itunes" ? songKey(chosen) : null;
     if (previousChosenKey.current && !nextChosenKey) stopPreview();
     previousChosenKey.current = nextChosenKey;
   }, [chosen, stopPreview]);
@@ -417,44 +271,20 @@ export function CampusSongPicker({
     setOpen(false);
   };
 
-  const resolveYoutube = async () => {
-    setResolvingLink(true);
-    setError("none");
-    try {
-      const song = await campusService.resolveSong({ source: "youtube", id: youtubeLink.trim() });
-      const withStart = { ...song, startSec: seconds(startTime) };
-      setYoutubeCandidate(withStart);
-      setYoutubeLink("");
-      void startPreview(withStart, withStart.startSec);
-    } catch (caught) {
-      setError(isApiError(caught) && caught.status === 429 ? "rate-limited" : "failed");
-    } finally {
-      setResolvingLink(false);
+  const select = (song: PickerSong) => {
+    if (!(activeKey === songKey(song) && !paused)) {
+      if (activeKey === songKey(song) && tapToPlayKey === songKey(song)) void resumePreview();
+      else void startPreview(song);
     }
-  };
-
-  const select = (song: CampusSong) => {
-    const selected = { ...song, startSec: song.source === "youtube" ? seconds(startTime) : 0 };
-    const key = songKey(selected);
-    const alreadyPlayingSelection =
-      activeKey === key && !paused && activeStart.current === selected.startSec;
-    if (!alreadyPlayingSelection) {
-      if (activeKey === key && tapToPlayKey === key && activeStart.current === selected.startSec) {
-        void resumePreview();
-      } else {
-        void startPreview(selected, selected.startSec);
-      }
-    }
-    onChoose(selected);
+    onChoose(song);
     setOpen(false);
   };
 
-  const togglePreview = (song: CampusSong) => {
+  const togglePreview = (song: PickerSong) => {
     if (activeKey === songKey(song)) {
       if (paused) void resumePreview();
       else pausePreview();
-    }
-    else void startPreview(song, song.source === "youtube" ? seconds(startTime) : 0);
+    } else void startPreview(song);
   };
 
   const errorState =
@@ -464,7 +294,7 @@ export function CampusSongPicker({
       <InlineError title="Music search is unavailable." detail="Try again in a moment." className="mt-3" />
     ) : null;
 
-  const renderSong = (song: CampusSong) => {
+  const renderSong = (song: PickerSong) => {
     const key = songKey(song);
     const isActive = activeKey === key;
     const isPlaying = isActive && !paused;
@@ -510,6 +340,9 @@ export function CampusSongPicker({
     );
   };
 
+  const chosenIsItunes = chosen?.source === "itunes";
+  const chosenKey = chosenIsItunes ? songKey(chosen) : null;
+
   return (
     <>
       <div className="flex min-h-11 min-w-0 flex-wrap items-center gap-2">
@@ -523,29 +356,25 @@ export function CampusSongPicker({
         </button>
         {chosen && (
           <span className="flex min-h-10 min-w-0 items-center gap-2 rounded-full bg-card px-3 text-xs ring-1 ring-border">
-            <button
-              type="button"
-              ref={(node) => {
-                if (activeKey === songKey(chosen)) activePreviewTarget.current = node;
-              }}
-              onClick={() => {
-                if (activeKey === songKey(chosen)) {
-                  if (paused) void resumePreview();
-                  else pausePreview();
-                } else if (chosen.source === "youtube") {
-                  setOpen(true);
-                  void startPreview(chosen, chosen.startSec);
-                } else void startPreview(chosen, 0);
-              }}
-              aria-label={tapToPlayKey === songKey(chosen) ? `Tap to play selected song: ${chosen.title}` : activeKey === songKey(chosen) && !paused ? `Pause selected song: ${chosen.title}` : `Play selected song: ${chosen.title}`}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-foreground text-background tap"
-            >
-              {activeKey === songKey(chosen) && !paused ? <Pause className="h-3.5 w-3.5" aria-hidden /> : <Play className="h-3.5 w-3.5" aria-hidden />}
-            </button>
+            {chosenIsItunes && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (activeKey === chosenKey) {
+                    if (paused) void resumePreview();
+                    else pausePreview();
+                  } else void startPreview(chosen);
+                }}
+                aria-label={tapToPlayKey === chosenKey ? `Tap to play selected song: ${chosen.title}` : activeKey === chosenKey && !paused ? `Pause selected song: ${chosen.title}` : `Play selected song: ${chosen.title}`}
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-foreground text-background tap"
+              >
+                {activeKey === chosenKey && !paused ? <Pause className="h-3.5 w-3.5" aria-hidden /> : <Play className="h-3.5 w-3.5" aria-hidden />}
+              </button>
+            )}
             <button type="button" onClick={() => setOpen(true)} className="min-w-0 text-left tap" aria-label="Change selected song">
               <span className="block max-w-36 truncate font-semibold">{chosen.title}</span>
               <span className="block max-w-24 truncate text-muted-foreground">{chosen.artist}</span>
-              {tapToPlayKey === songKey(chosen) && <span className="block text-[0.65rem] text-muted-foreground">Tap to play</span>}
+              {tapToPlayKey === chosenKey && <span className="block text-[0.65rem] text-muted-foreground">Tap to play</span>}
             </button>
             <button
               type="button"
@@ -564,16 +393,6 @@ export function CampusSongPicker({
 
       <audio ref={audioRef} className="sr-only" preload="none" aria-hidden="true" />
 
-      {activeSong.current?.source === "youtube" && activeKey === songKey(activeSong.current) && (
-        <div
-          ref={youtubeHost}
-          className={open
-            ? "fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 z-[60] aspect-video w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 overflow-hidden rounded-xl bg-black shadow-xl"
-            : "mt-2 aspect-video w-full overflow-hidden rounded-xl bg-black"}
-          aria-label="YouTube song preview"
-        />
-      )}
-
       <BottomSheet open={open} onClose={closePicker} title="Add music">
         <label className="flex min-h-12 items-center gap-2 rounded-2xl bg-muted px-3.5">
           <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -586,52 +405,6 @@ export function CampusSongPicker({
             className="min-w-0 flex-1 bg-transparent text-base outline-hidden placeholder:text-muted-foreground"
           />
         </label>
-
-        <div className="mt-3 rounded-2xl bg-muted p-3">
-          <label className="block text-xs font-semibold text-muted-foreground" htmlFor="youtube-song-link">
-            Paste YouTube link
-          </label>
-          <div className="mt-1.5 flex gap-2">
-            <input
-              id="youtube-song-link"
-              type="url"
-              value={youtubeLink}
-              onChange={(event) => setYoutubeLink(event.target.value)}
-              placeholder="https://youtube.com/watch?v=…"
-              className="min-w-0 flex-1 rounded-xl bg-card px-3 py-2 text-base outline-hidden"
-            />
-            <button
-              type="button"
-              onClick={() => void resolveYoutube()}
-              disabled={!youtubeLink.trim() || resolvingLink}
-              className="min-h-11 rounded-full bg-primary px-4 text-xs font-semibold text-ink disabled:opacity-45 tap"
-            >
-              {resolvingLink ? "Checking…" : "Preview link"}
-            </button>
-          </div>
-          <label className="mt-2 flex min-h-10 items-center justify-between gap-3 text-xs">
-            <span>YouTube start time (mm:ss)</span>
-            <input
-              type="text"
-              inputMode="numeric"
-              aria-label="YouTube start time (mm:ss)"
-              value={startTime}
-              onChange={(event) => {
-                const value = event.target.value;
-                const startAt = seconds(value);
-                setStartTime(value);
-                if (chosen?.source === "youtube") onChoose({ ...chosen, startSec: startAt });
-                if (youtubeCandidate) setYoutubeCandidate({ ...youtubeCandidate, startSec: startAt });
-                if (activeSong.current?.source === "youtube") {
-                  const song = activeSong.current;
-                  window.setTimeout(() => void startPreview(song, startAt), 0);
-                }
-              }}
-              placeholder="0:00"
-              className="w-20 rounded-lg bg-card px-2 py-1 text-right text-base tabular-nums outline-hidden"
-            />
-          </label>
-        </div>
 
         {errorState}
         {!query.trim() && browseLoading && (
@@ -684,13 +457,10 @@ export function CampusSongPicker({
             ))}
           </div>
         )}
-        {youtubeCandidate && (
-          <ul className="mt-3 space-y-1.5">{renderSong(youtubeCandidate)}</ul>
-        )}
         {searching && <p className="py-5 text-center text-sm text-muted-foreground">Searching…</p>}
         {!searching && error === "none" && songs?.length === 0 && <p className="py-5 text-center text-sm text-muted-foreground">No songs found.</p>}
-        {!searching && error === "none" && !query.trim() && !youtubeCandidate && (
-          <p className="py-5 text-center text-sm text-muted-foreground">Search for a song or paste a YouTube link.</p>
+        {!searching && error === "none" && !query.trim() && (
+          <p className="py-5 text-center text-sm text-muted-foreground">Search for a song or artist.</p>
         )}
         {!searching && error === "none" && songs && songs.length > 0 && (
           <ul className="mt-3 space-y-1.5">{songs.map(renderSong)}</ul>

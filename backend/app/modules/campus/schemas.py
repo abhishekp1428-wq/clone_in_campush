@@ -53,28 +53,26 @@ class MusicCatalogueOut(ApiModel):
 class CampusSongSelection(ApiModel):
     """A provider reference. Display metadata always comes from the server cache."""
 
-    source: Literal["itunes", "youtube"]
+    source: Literal["itunes"]
     id: str = Field(min_length=1, max_length=64)
-    start_sec: int = Field(default=0, ge=0)
 
     @field_validator("id")
     @classmethod
-    def valid_provider_id(cls, value: str, info: ValidationInfo) -> str:
-        source = info.data.get("source")
-        pattern = r"[0-9]{1,20}" if source == "itunes" else r"[A-Za-z0-9_-]{11}"
-        if re.fullmatch(pattern, value) is None:
+    def valid_provider_id(cls, value: str) -> str:
+        if re.fullmatch(r"[0-9]{1,20}", value) is None:
             raise ValueError("Invalid music id for provider")
         return value
 
 
 class CampusSongOut(ApiModel):
+    # YouTube remains in this response only for cached posts created before
+    # Campus stopped accepting that provider.
     source: Literal["itunes", "youtube"]
     id: str
     title: str
     artist: str
     artwork_url: str | None
     link: str
-    start_sec: int = 0
 
 
 class CampusSongMetadata(ApiModel):
@@ -93,6 +91,7 @@ class CampusSongMetadata(ApiModel):
 class CampusSongSearchItemOut(CampusSongOut):
     """Search-only metadata; preview URLs are ephemeral and Apple-hosted."""
 
+    source: Literal["itunes"]
     preview_url: str | None = None
 
     @field_validator("preview_url")
@@ -135,19 +134,9 @@ class CampusMusicBrowseOut(ApiModel):
     sections: list[CampusMusicBrowseSectionOut]
 
 
-class CampusSongResolveIn(ApiModel):
-    source: Literal["itunes", "youtube"]
-    # A YouTube resolve may carry a pasted URL; create requests use the strict
-    # 11-character video ID in CampusSongSelection.
-    id: str = Field(min_length=1, max_length=2048)
-
-
 class CampusSongPlaybackOut(ApiModel):
-    source: Literal["itunes", "youtube"]
-    preview_url: str | None = None
-    youtube_id: str | None = None
-    start_sec: int
-    end_sec: int
+    source: Literal["itunes"] = "itunes"
+    preview_url: str
 
 
 class CampusPostOut(ApiModel):

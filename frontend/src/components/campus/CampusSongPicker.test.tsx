@@ -7,7 +7,6 @@ import { CampusSongPicker } from "./CampusSongPicker";
 const mocks = vi.hoisted(() => ({
   browse: vi.fn(),
   searchSongs: vi.fn<(...args: unknown[]) => Promise<CampusSong[]>>(),
-  resolveSong: vi.fn<(...args: unknown[]) => Promise<CampusSong>>(),
 }));
 
 vi.mock("@/services", () => ({ campusService: mocks }));
@@ -20,7 +19,6 @@ const itunesSong: CampusSong = {
   artist: "First Artist",
   artworkUrl: null,
   link: "https://music.apple.com/song/123",
-  startSec: 0,
   previewUrl: "https://audio-ssl.itunes.apple.com/preview.m4a",
 };
 const secondSong: CampusSong = {
@@ -29,16 +27,6 @@ const secondSong: CampusSong = {
   title: "Second Song",
   previewUrl: "https://audio-ssl.itunes.apple.com/second.m4a",
 };
-const youtubeSong: CampusSong = {
-  source: "youtube",
-  id: "Z9q7k2LmP4x",
-  title: "Video Song",
-  artist: "Video Artist",
-  artworkUrl: null,
-  link: "https://youtube.com/watch?v=Z9q7k2LmP4x",
-  startSec: 0,
-};
-
 function openPicker(onChoose = vi.fn()) {
   render(<CampusSongPicker chosen={null} onChoose={onChoose} />);
   fireEvent.click(screen.getByRole("button", { name: "Music" }));
@@ -60,7 +48,6 @@ describe("Campus post song previews", () => {
       }],
     });
     mocks.searchSongs.mockReset().mockResolvedValue([itunesSong, secondSong]);
-    mocks.resolveSong.mockReset().mockResolvedValue(youtubeSong);
     vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
     pauseAudio = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
     vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
@@ -68,7 +55,6 @@ describe("Campus post song previews", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-    delete window.YT;
   });
 
   it("plays only one iTunes preview at a time", async () => {
@@ -187,70 +173,11 @@ describe("Campus post song previews", () => {
     expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
   });
 
-  it("restarts a YouTube preview at the updated start time", async () => {
-    const players: Array<{ options: PlayerOptions; target: FakePlayer }> = [];
-    const destroyPlayer = vi.fn();
-    class FakePlayer {
-      state = 0;
-      readonly options: PlayerOptions;
-      constructor(_host: HTMLElement, options: PlayerOptions) {
-        this.options = options;
-        players.push({ options, target: this });
-        queueMicrotask(() => options.events.onReady({ target: this }));
-      }
-      playVideo() {
-        this.state = 1;
-        this.options.events.onStateChange({ data: 1 });
-      }
-      pauseVideo() {}
-      stopVideo() {}
-      destroy() { destroyPlayer(); }
-      getPlayerState() { return this.state; }
-    }
-    window.YT = {
-      Player: FakePlayer as unknown as NonNullable<Window["YT"]>["Player"],
-      PlayerState: { PLAYING: 1, ENDED: 0 },
-    };
-
-    const onChoose = vi.fn();
-    render(<CampusSongPicker chosen={null} onChoose={onChoose} />);
+  it("offers iTunes search without YouTube paste or start-time controls", async () => {
+    render(<CampusSongPicker chosen={null} onChoose={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Music" }));
-    fireEvent.change(screen.getByLabelText("Paste YouTube link"), {
-      target: { value: youtubeSong.link },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Preview link" }));
-    await waitFor(() => expect(players).toHaveLength(1));
-    expect(players.at(0)!.options.playerVars).toMatchObject({ start: 0, end: 30 });
-
-    fireEvent.change(screen.getByRole("textbox", { name: "YouTube start time (mm:ss)" }), {
-      target: { value: "1:20" },
-    });
-    await waitFor(() => expect(players).toHaveLength(2));
-    expect(players.at(1)!.options.playerVars).toMatchObject({ start: 80, end: 110 });
-    expect(destroyPlayer).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(screen.getByRole("button", { name: "Select Video Song" }));
-    expect(onChoose).toHaveBeenCalledWith(expect.objectContaining({ id: youtubeSong.id, startSec: 80 }));
-    expect(players).toHaveLength(2);
-    expect(destroyPlayer).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole("heading", { name: "Trending in India" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Paste YouTube link")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("YouTube start time (mm:ss)")).not.toBeInTheDocument();
   });
 });
-
-interface FakePlayer {
-  state: number;
-  options: PlayerOptions;
-  playVideo(): void;
-  pauseVideo(): void;
-  stopVideo(): void;
-  destroy(): void;
-  getPlayerState(): number;
-}
-interface PlayerOptions {
-  videoId: string;
-  playerVars: Record<string, number>;
-  events: {
-    onReady: (event: { target: FakePlayer }) => void;
-    onStateChange: (event: { data: number }) => void;
-    onError: () => void;
-  };
-}

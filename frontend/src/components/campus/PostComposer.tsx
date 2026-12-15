@@ -92,7 +92,7 @@ interface PostComposerProps {
 export function PostComposer({ open, onClose, onPosted }: PostComposerProps) {
   const [photo, setPhoto] = useState<Photo>({ state: "none" });
   const [caption, setCaption] = useState("");
-  const [song, setSong] = useState<CampusSong | null>(null);
+  const [song, setSong] = useState<Extract<CampusSong, { source: "itunes" }> | null>(null);
   const [isVideo, setIsVideo] = useState(false);
   // The server decides whether it will take a video at all, so the picker
   // never offers something that would be refused on arrival.
@@ -210,7 +210,7 @@ export function PostComposer({ open, onClose, onPosted }: PostComposerProps) {
         photo.assetId,
         cleanCaption(caption),
         undefined,
-        song ? { source: song.source, id: song.id, startSec: song.startSec } : undefined,
+        song ? { source: song.source, id: song.id } : undefined,
       );
       // Posted: the photo belongs to the post now, so nothing to discard.
       picked.current = null;
@@ -274,7 +274,10 @@ export function PostComposer({ open, onClose, onPosted }: PostComposerProps) {
           <ImagePlus className="h-4 w-4" aria-hidden />
           {photo.state === "ready" ? "Change photo" : "Photo"}
         </button>
-        <CampusSongPicker chosen={song} onChoose={setSong} />
+        <CampusSongPicker
+          chosen={song}
+          onChoose={(selected) => setSong(selected?.source === "itunes" ? selected : null)}
+        />
       </div>
 
       <AnimatePresence mode="wait" initial={false}>

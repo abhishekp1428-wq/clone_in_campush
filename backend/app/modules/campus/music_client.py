@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 from typing import Any, Literal
-from urllib.parse import urlsplit
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
@@ -14,16 +13,7 @@ from app.core.errors import service_unavailable, unprocessable
 from app.modules.campus import song_catalog
 from app.modules.campus.schemas import CampusSongMetadata
 
-YOUTUBE_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
-ITUNES_ID = re.compile(r"^[0-9]{1,20}$")
-ALLOWED_YOUTUBE_HOSTS = {
-    "music.youtube.com",
-    "m.youtube.com",
-    "www.youtube.com",
-    "youtube.com",
-    "youtu.be",
-    "www.youtu.be",
-}
+ITUNES_ID = re.compile(r"^[0-9]{1,15}$")
 
 
 class EngineTrack(BaseModel):
@@ -49,42 +39,6 @@ class EngineTrack(BaseModel):
             link=str(self.link),
             duration_sec=self.duration_sec,
         )
-
-
-def youtube_id(value: str) -> str:
-    candidate = value.strip()
-    if YOUTUBE_ID.fullmatch(candidate):
-        return candidate
-    try:
-        parsed = urlsplit(candidate)
-        host = (parsed.hostname or "").lower()
-        if (
-            parsed.scheme != "https"
-            or host not in ALLOWED_YOUTUBE_HOSTS
-            or parsed.username is not None
-            or parsed.password is not None
-            or parsed.port not in (None, 443)
-        ):
-            raise ValueError
-        if host in {"youtu.be", "www.youtu.be"}:
-            video_id = parsed.path.strip("/").split("/", maxsplit=1)[0]
-        elif parsed.path == "/watch":
-            video_id = next(
-                (part[2:] for part in parsed.query.split("&") if part.startswith("v=")),
-                "",
-            )
-        else:
-            parts = parsed.path.strip("/").split("/")
-            video_id = (
-                parts[1] if len(parts) == 2 and parts[0] in {"embed", "shorts", "live"} else ""
-            )
-        if not YOUTUBE_ID.fullmatch(video_id):
-            raise ValueError
-        return video_id
-    except (ValueError, UnicodeError):
-        raise unprocessable(
-            "invalid_youtube_url", "Provide a valid HTTPS YouTube video link."
-        ) from None
 
 
 class MusicEngineClient:
@@ -116,7 +70,8 @@ class MusicEngineClient:
         *,
         params: dict[str, str],
         user_id: str,
-    ) -> Any:
+        not_found_is_none: bool = False,
+    ) -> Any | None:
         base_url = self.settings.music_engine_url
         if base_url is None:
             raise RuntimeError("Music Engine HTTP requested while disabled")
@@ -127,6 +82,8 @@ class MusicEngineClient:
                 transport=self.transport,
             ) as client:
                 response = await client.get(path, params=params, headers=self._headers(user_id))
+                if not_found_is_none and response.status_code == 404:
+                    return None
                 response.raise_for_status()
                 return response.json()
         except (httpx.HTTPError, ValueError) as exc:
@@ -147,51 +104,47 @@ class MusicEngineClient:
             raise service_unavailable(
                 "music_engine_unavailable", "The Music Engine returned an invalid search response."
             )
-        return [self._parse_track(item).campus() for item in raw_results if isinstance(item, dict)]
+        return [
+            self._parse_track(item).campus()
+            for item in raw_results
+            if isinstance(item, dict) and item.get("source") == "itunes"
+        ]
 
     async def resolve(
         self,
-        source: Literal["itunes", "youtube"],
+        source: Literal["itunes"],
         song_id: str,
         *,
         user_id: str,
     ) -> CampusSongMetadata:
         if source == "itunes" and not ITUNES_ID.fullmatch(song_id):
             raise unprocessable("invalid_music_id", "The Apple Music ID must contain digits only.")
-        video_id = youtube_id(song_id) if source == "youtube" else None
         if not self.enabled:
-            song = song_catalog.resolve_song(source, video_id or song_id)
+            song = song_catalog.resolve_song(source, song_id)
             if song is None:
                 raise unprocessable("music_track_not_found", "That song is no longer available.")
             return song
 
-        if source == "youtube":
-            assert video_id is not None
-            payload = await self._get_json(
-                "/music/youtube",
-                params={"url": f"https://www.youtube.com/watch?v={video_id}"},
-                user_id=user_id,
-            )
-            if not isinstance(payload, dict):
-                raise service_unavailable(
-                    "music_engine_unavailable", "The Music Engine returned invalid song details."
-                )
-            track = self._parse_track(payload)
-            if track.source != "youtube" or track.id != video_id:
-                raise unprocessable(
-                    "music_track_not_found", "That YouTube video could not be found."
-                )
-            return track.campus()
-
-        found = await self.search(song_id, user_id=user_id)
-        track = next(
-            (item for item in found if item.source == "itunes" and item.id == song_id), None
+        payload = await self._get_json(
+            "/music/track",
+            params={"source": "itunes", "id": song_id},
+            user_id=user_id,
+            not_found_is_none=True,
         )
-        if track is None:
+        if payload is None:
             raise unprocessable(
                 "music_track_not_found", "That Apple Music song could not be found."
             )
-        return track
+        if not isinstance(payload, dict):
+            raise service_unavailable(
+                "music_engine_unavailable", "The Music Engine returned invalid song details."
+            )
+        track = self._parse_track(payload)
+        if track.source != "itunes" or track.id != song_id:
+            raise service_unavailable(
+                "music_engine_unavailable", "The Music Engine returned invalid song details."
+            )
+        return track.campus()
 
     @staticmethod
     def _parse_track(payload: dict[str, Any]) -> EngineTrack:

@@ -48,10 +48,26 @@ export const PostCard = memo(function PostCard({
 }: PostCardProps) {
   const reduce = useReducedMotion();
   const [bursts, setBursts] = useState<number[]>([]);
+  const [songVisibility, setSongVisibility] = useState(0);
+  const card = useRef<HTMLElement>(null);
   const lastTap = useRef(0);
   const down = useRef<{ x: number; y: number } | null>(null);
   const opening = useRef<number | undefined>(undefined);
   const { author, photo, caption, mine, likedByMe, likeCount } = post;
+
+  useEffect(() => {
+    if (post.song?.source !== "itunes") return;
+    const element = card.current;
+    if (!element || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry) setSongVisibility(entry.intersectionRatio);
+      },
+      { threshold: Array.from({ length: 101 }, (_, step) => step / 100) },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [post.id, post.song?.source]);
 
   const view = () => {
     pauseCampusSongs();
@@ -90,7 +106,7 @@ export const PostCard = memo(function PostCard({
   };
 
   return (
-    <article className="on-paper overflow-hidden rounded-[0.9rem] bg-background card-shadow">
+    <article ref={card} className="on-paper overflow-hidden rounded-[0.9rem] bg-background card-shadow">
       <header className="flex items-center gap-3 px-3.5 py-3">
         <Avatar person={author} className="h-10 w-10 text-base ring-2 ring-primary/25 ring-offset-2 ring-offset-card" />
         <span className="min-w-0 flex-1">
@@ -163,7 +179,7 @@ export const PostCard = memo(function PostCard({
         </AnimatePresence>
       </div>
 
-      {post.song && <CampusSongStrip postId={post.id} song={post.song} />}
+      {post.song && <CampusSongStrip postId={post.id} song={post.song} visibilityRatio={songVisibility} />}
 
       <div className="flex items-center gap-1 px-2 pt-1.5">
         {mine ? (

@@ -87,12 +87,11 @@ describe("a post's photo", () => {
         artist: "Mira Vale",
         artworkUrl: null,
         link: "https://music.apple.com/us/song/window-seat/1789012345",
-        startSec: 0,
       },
     });
     expect(screen.getByText("Window Seat")).toBeInTheDocument();
     expect(screen.getByText("Mira Vale")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Play Window Seat" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mute music" })).toBeInTheDocument();
   });
 
   it("keeps the card unchanged when no song is attached", () => {

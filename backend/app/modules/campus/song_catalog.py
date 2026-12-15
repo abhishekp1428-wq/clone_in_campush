@@ -35,26 +35,6 @@ _SONGS: tuple[CampusSongMetadata, ...] = (
         link="https://music.apple.com/us/song/small-hours/1789012347",
         duration_sec=180,
     ),
-    CampusSongMetadata(
-        source="youtube",
-        id="Z9q7k2LmP4x",
-        title="Blue Skies",
-        artist="Paper Planes",
-        artwork_url=None,
-        preview_url=None,
-        link="https://www.youtube.com/watch?v=Z9q7k2LmP4x",
-        duration_sec=None,
-    ),
-    CampusSongMetadata(
-        source="youtube",
-        id="bA3nM8cT2Qv",
-        title="Campus Lights",
-        artist="The Common Room",
-        artwork_url=None,
-        preview_url=None,
-        link="https://www.youtube.com/watch?v=bA3nM8cT2Qv",
-        duration_sec=None,
-    ),
 )
 
 
