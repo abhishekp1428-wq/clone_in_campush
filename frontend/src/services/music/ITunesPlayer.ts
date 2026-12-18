@@ -11,11 +11,12 @@ export class ITunesPlayer implements MusicPlayer {
   private offset = 0;
   private readonly listeners = new Set<() => void>();
   private readonly ended = new Set<(id: string) => void>();
+  private readonly errors = new Set<(id: string) => void>();
   private element() {
     if (!this.audio) {
       this.audio = new Audio(); this.audio.preload = "auto";
       this.audio.addEventListener("play", () => this.emit()); this.audio.addEventListener("pause", () => this.emit());
-      this.audio.addEventListener("error", () => { this.audio!.removeAttribute("src"); this.emit(); });
+      this.audio.addEventListener("error", () => { const id = this.track?.id; this.audio!.removeAttribute("src"); this.emit(); if (id) this.errors.forEach((fn) => fn(id)); });
       this.audio.addEventListener("ended", () => { this.emit(); if (this.track) this.ended.forEach((fn) => fn(this.track!.id)); });
     }
     this.audio.volume = this.volume; this.audio.muted = this.muted; return this.audio;
@@ -24,6 +25,7 @@ export class ITunesPlayer implements MusicPlayer {
   getSnapshot = (): PlayerSnapshot => ({ trackId: this.track?.id ?? null, playing: Boolean(this.audio && !this.audio.paused), volume: this.volume, muted: this.muted });
   subscribe = (fn: () => void) => { this.listeners.add(fn); return () => this.listeners.delete(fn); };
   onEnded(fn: (id: string) => void) { this.ended.add(fn); return () => this.ended.delete(fn); }
+  onAudioError(fn: (id: string) => void) { this.errors.add(fn); return () => this.errors.delete(fn); }
   position() { return this.audio ? this.audio.currentTime * 1000 : this.offset; }
   load(_track: Exclude<MusicTrack, ITunesTrack>, _positionMs?: number) { /* iTunes needs a resolved URL. */ }
   setPreview(track: ITunesTrack, url: string, positionMs = 0) {

@@ -24,7 +24,7 @@ export function trackArt(track: MusicTrack): TrackArt | null | undefined {
 /** The song a queue item plays: a catalogue track, or an Epidemic Sound song from its details. */
 export function trackOf(item: QueueItem | null | undefined): MusicTrack | undefined {
   if (!item) return undefined;
-  if (item.itunes) return { kind: "itunes", ...item.itunes };
+  if (item.itunes) return { kind: "itunes", ...item.itunes, id: item.trackId };
   if (!item.stream) return trackById(item.trackId);
   const base = MUSIC_TRACKS.find((track) => track.kind === "demo");
   if (!base) return undefined;

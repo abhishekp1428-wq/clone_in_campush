@@ -23,6 +23,7 @@ export interface MusicPlayer {
   load(track: PlayableTrack, positionMs?: number): void;
   setPreview?(track: Extract<MusicTrack, { kind: "itunes" }>, url: string, positionMs?: number): void;
   clearPreview?(): void;
+  onAudioError?(listener: (trackId: string) => void): () => void;
   /** Gets ready to play, so the first tap doesn't wait. Call it when idle. */
   prepare(): void;
   /** Frees whatever `prepare` opened, if nothing is playing. */

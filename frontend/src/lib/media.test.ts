@@ -8,7 +8,7 @@ const base = { id: "queue-1", addedBy: null, addedAt: 0 };
 describe("trackOf", () => {
   it("maps iTunes metadata without adding audio URL fields", () => {
     const item: QueueItem = { ...base, trackId: "itunes:123", itunes: { id: "123", title: "Song", artist: "Artist", durationMs: 30_000, artworkUrl: "https://img.example/cover", link: "https://music.example/song" } };
-    expect(trackOf(item)).toEqual({ kind: "itunes", ...item.itunes });
+    expect(trackOf(item)).toEqual({ kind: "itunes", ...item.itunes, id: item.trackId });
   });
 
   it("maps demo queue items through the catalogue", () => {

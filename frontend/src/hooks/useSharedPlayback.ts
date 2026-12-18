@@ -3,6 +3,7 @@ import { movieById, trackOf } from "@/lib/media";
 import { positionNow } from "@/lib/playback";
 import { movieService, musicService } from "@/services";
 import { isPlayable } from "@/services/music/MusicService";
+import { resolvePreview, retryPreview } from "@/services/music/ITunesPreviewResolver";
 import { useApp } from "@/state/useApp";
 import type { Duo, DuoPresence, SharedPlayback } from "@/types";
 
@@ -98,6 +99,38 @@ export function useSharedPlayback(duo: Duo | undefined, presence: DuoPresence): 
       player.pause();
     }
   }, [musicKey]);
+
+  // Resolve the ephemeral iTunes URL only for the current item while shared playback runs.
+  const currentItemId = music?.currentItemId ?? null;
+  const sharedPlaying = music?.playback.playing === true;
+  useEffect(() => {
+    if (!duoId || !currentItemId || !sharedPlaying || !track || track.kind !== "itunes") return;
+    const item = music?.queue.find((candidate) => candidate.id === currentItemId);
+    if (!item?.itunes) return;
+    let live = true;
+    void resolvePreview(duoId, currentItemId).then((url) => {
+      const state = latest.current.duo?.music;
+      if (!live || !url || state?.currentItemId !== currentItemId || !state.playback.playing) return;
+      musicService.player.setPreview?.(track, url, positionNow(state.playback, track.durationMs));
+    }).catch(() => undefined);
+    return () => { live = false; };
+  // Playback version is deliberately excluded: resolver caches and in-flight requests are item keyed.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [duoId, currentItemId, sharedPlaying, track?.kind]);
+
+  useEffect(() => musicService.player.onAudioError?.((trackId) => {
+    const current = latest.current.duo;
+    const itemId = current?.music.currentItemId;
+    const item = current?.music.queue.find((candidate) => candidate.id === itemId);
+    if (!current || !itemId || !item?.itunes || item.trackId !== trackId) return;
+    void retryPreview(current.id, itemId).then((url) => {
+      const state = latest.current.duo?.music;
+      const trackNow = trackOf(state?.queue.find((candidate) => candidate.id === itemId));
+      if (url && trackNow?.kind === "itunes" && state?.currentItemId === itemId && state.playback.playing) {
+        musicService.player.setPreview?.(trackNow, url, positionNow(state.playback, trackNow.durationMs));
+      }
+    }).catch(() => undefined);
+  }), []);
 
   // The film follows the shared state the same way.
   const movie = duo?.movie;

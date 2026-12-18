@@ -203,6 +203,7 @@ export class MixedPlayer implements MusicPlayer {
   }
 
   clearPreview(): void { this.itunes.clearPreview(); }
+  onAudioError(listener: (trackId: string) => void): () => void { return this.itunes.onAudioError(listener); }
 
   prepare(): void {
     this.synth.prepare();
