@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { movieById, trackOf } from "@/lib/media";
 import { positionNow } from "@/lib/playback";
 import { movieService, musicService } from "@/services";
+import { isPlayable } from "@/services/music/MusicService";
 import { useApp } from "@/state/useApp";
 import type { Duo, DuoPresence, SharedPlayback } from "@/types";
 
@@ -89,9 +90,13 @@ export function useSharedPlayback(duo: Duo | undefined, presence: DuoPresence): 
       if (player.getSnapshot().playing) player.pause();
       return;
     }
-    follow(player, playing.id, playing.durationMs, shared.playback, along.music, () =>
-      player.load(playing, positionNow(shared.playback, playing.durationMs)),
-    );
+    if (isPlayable(playing)) {
+      follow(player, playing.id, playing.durationMs, shared.playback, along.music, () =>
+        player.load(playing, positionNow(shared.playback, playing.durationMs)),
+      );
+    } else {
+      player.pause();
+    }
   }, [musicKey]);
 
   // The film follows the shared state the same way.

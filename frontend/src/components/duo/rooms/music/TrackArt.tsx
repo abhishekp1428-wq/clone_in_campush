@@ -1,5 +1,7 @@
 import { cn } from "@/lib/utils";
 import type { TrackArt as Art } from "@/types";
+import { trackArt } from "@/lib/media";
+import type { MusicTrack } from "@/types";
 
 /** Cover art, drawn from the track's two colours and a motif. No image files. */
 export function TrackArt({
@@ -95,4 +97,11 @@ export function TrackArt({
       </g>
     </svg>
   );
+}
+
+export function TrackCover({ track, className, rounded, title }: { track: MusicTrack; className?: string; rounded?: string; title?: string }) {
+  const art = trackArt(track);
+  if (art) return <TrackArt art={art} className={className} rounded={rounded} title={title} />;
+  if (track.kind === "itunes" && track.artworkUrl) return <img src={track.artworkUrl} className={cn("block h-full w-full object-cover", rounded, className)} alt={title ? `Cover art for ${title}` : ""} />;
+  return <span className={cn("block h-full w-full bg-muted", rounded, className)} aria-hidden />;
 }

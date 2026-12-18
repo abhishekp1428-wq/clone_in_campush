@@ -3,16 +3,36 @@ import { MUSIC_TRACKS } from "@/data/music";
 import { SynthPlayer } from "@/services/audio/SynthPlayer";
 import type { MusicTrack } from "@/types";
 import { MixedPlayer } from "./MixedPlayer";
+import { isPlayable } from "./MusicService";
 
 const streamUrl = vi.hoisted(() => vi.fn(async () => "https://example.test/song.mp3"));
 vi.mock("./SongSearch", () => ({ streamUrl }));
 
-const catalogue = MUSIC_TRACKS[0] as MusicTrack;
-const streamed: MusicTrack = { ...catalogue, id: "es:abc", title: "Found Song", stream: true };
+const catalogue = MUSIC_TRACKS[0] as Extract<MusicTrack, { kind: "demo" }>;
+const streamed: MusicTrack = { ...catalogue, kind: "stream", id: "es:abc", title: "Found Song", stream: true };
+const itunes: MusicTrack = { kind: "itunes", id: "itunes:123", title: "Apple song", artist: "Artist", durationMs: 30_000, artworkUrl: "https://img.example/art.jpg", link: "https://music.example/song" };
+
+function playableKind(track: MusicTrack): "demo" | "stream" | "itunes" {
+  switch (track.kind) {
+    case "demo":
+    case "stream":
+    case "itunes":
+      return track.kind;
+  }
+}
 
 beforeEach(() => streamUrl.mockClear());
 
 describe("the Music Room's player", () => {
+  it("identifies playable demo and stream tracks, but not iTunes tracks", () => {
+    expect(isPlayable(catalogue)).toBe(true);
+    expect(isPlayable(streamed)).toBe(true);
+    expect(isPlayable(itunes)).toBe(false);
+  });
+  it("recognizes each track kind without treating iTunes as an audio URL", () => {
+    expect([catalogue, streamed, itunes].map(playableKind)).toEqual(["demo", "stream", "itunes"]);
+    expect(itunes.kind === "itunes" ? itunes.artworkUrl : null).toContain("https://");
+  });
   it("plays catalogue songs with the synthesiser and found songs from their stream", async () => {
     const synth = new SynthPlayer(1);
     const load = vi.spyOn(synth, "load");

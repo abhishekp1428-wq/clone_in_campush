@@ -69,7 +69,9 @@ export function toQueueItem(dto: Schemas["QueueItemOut"]): QueueItem {
     trackId: dto.trackId,
     addedBy: dto.addedBy ?? null,
     addedAt: Date.parse(dto.addedAt),
-    ...(dto.trackId.startsWith("es:")
+    ...(dto.source === "itunes"
+      ? { itunes: { id: dto.sourceTrackId, title: dto.track.title, artist: dto.track.artist, durationMs: dto.track.durationMs, artworkUrl: dto.track.artworkUrl ?? "", link: dto.track.link ?? "" } }
+      : dto.trackId.startsWith("es:")
       ? {
           stream: {
             title: dto.track.title,

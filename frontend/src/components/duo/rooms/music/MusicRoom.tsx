@@ -31,7 +31,8 @@ import type { MusicReactionEmoji, Participant } from "@/types";
 import { ActivityShell, Portrait } from "../../activities/ActivityShell";
 import type { ActivityScreenProps } from "../../activities/types";
 import { QueueSheet } from "./QueueSheet";
-import { TrackArt } from "./TrackArt";
+import { TrackCover } from "./TrackArt";
+import { isPlayable } from "@/services/music/MusicService";
 
 const REACTIONS: readonly MusicReactionEmoji[] = ["♥", "✨", "😂", "🔥"];
 /** How long a floating reaction stays on screen (ms). */
@@ -120,7 +121,7 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
   const choose = (itemId: string) => {
     const next = trackOf(duo.music.queue.find((entry) => entry.id === itemId));
     app.mediaCommand(duo.id, "music", { action: "select", itemId });
-    if (next && listening) {
+    if (next && listening && isPlayable(next)) {
       player.load(next, 0);
       if (shared.playing) void player.play();
     }
@@ -139,7 +140,7 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
   });
 
   const toggle = async () => {
-    if (!track) return;
+    if (!track || !isPlayable(track)) return;
     if (playing) {
       const at = player.position();
       player.pause();
@@ -226,7 +227,7 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
             animate={{ scale: playing ? 1 : 0.94 }}
             transition={SPRING.soft}
           >
-            <TrackArt art={track.art} title={track.title} />
+            <TrackCover track={track} title={track.title} />
           </motion.div>
           {/* Reactions float away over the cover. */}
           <div className="pointer-events-none absolute inset-x-0 bottom-6 flex justify-center" aria-hidden>
@@ -245,7 +246,7 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
         <h1 className="mt-6 text-center font-display text-[1.6rem] leading-tight">{track.title}</h1>
         <p className="text-sm text-white/70">{track.artist}</p>
         <p className="mt-1 text-[0.75rem] uppercase tracking-[0.16em] text-white/40" title={musicService.sourceLabel}>
-          {track.mood} · Original track
+          {track.kind !== "itunes" && track.mood ? `${track.mood} · Original track` : null}
         </p>
       </div>
 

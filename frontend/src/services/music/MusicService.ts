@@ -2,6 +2,11 @@ import type { PlayerSnapshot } from "@/services/audio/SynthPlayer";
 import type { MusicTrack } from "@/types";
 
 export type { PlayerSnapshot };
+export type PlayableTrack = Exclude<MusicTrack, { kind: "itunes" }>;
+
+export function isPlayable(track: MusicTrack | null | undefined): track is PlayableTrack {
+  return track?.kind === "demo" || track?.kind === "stream";
+}
 
 /**
  * What the Music Room plays with on this device. The UI only knows tracks and
@@ -15,7 +20,7 @@ export interface MusicPlayer {
   /** Position in the current track, in ms. Read it per frame; it isn't in the snapshot. */
   position(): number;
   /** Cues a track, paused. */
-  load(track: MusicTrack, positionMs?: number): void;
+  load(track: PlayableTrack, positionMs?: number): void;
   /** Gets ready to play, so the first tap doesn't wait. Call it when idle. */
   prepare(): void;
   /** Frees whatever `prepare` opened, if nothing is playing. */

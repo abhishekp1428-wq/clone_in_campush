@@ -3,7 +3,7 @@ import { ArrowRight, Check, Play } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { duoRoomPath } from "@/app/routes";
-import { TrackArt } from "@/components/duo/rooms/music/TrackArt";
+import { TrackCover } from "@/components/duo/rooms/music/TrackArt";
 import { CAN_GO_BACK } from "@/hooks/useBackNavigation";
 import { trackById } from "@/lib/media";
 import { EASE_OUT_QUINT, SPRING } from "@/lib/motion";
@@ -82,7 +82,7 @@ export function SongSwap({ duo, partner, me, presence, live, onClose }: Activity
                 className="flex items-center gap-3 rounded-[1.4rem] bg-paper p-3 text-ink shadow-xl"
               >
                 <span className="h-16 w-16 shrink-0 overflow-hidden rounded-xl">
-                  <TrackArt art={track.art} rounded="rounded-xl" />
+                  <TrackCover track={track} rounded="rounded-xl" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5 text-[0.75rem] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -174,7 +174,7 @@ export function SongSwap({ duo, partner, me, presence, live, onClose }: Activity
               )}
             >
               <span className="block aspect-square w-full overflow-hidden rounded-xl">
-                <TrackArt art={track.art} rounded="rounded-xl" />
+                <TrackCover track={track} rounded="rounded-xl" />
               </span>
               <span className="mt-1.5 block truncate text-[0.82rem] font-semibold">{track.title}</span>
               <span className="block truncate text-[0.77rem] opacity-70">{track.artist}</span>

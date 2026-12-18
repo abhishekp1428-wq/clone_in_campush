@@ -741,6 +741,8 @@ export interface QueueItem {
   addedAt: number;
   /** An Epidemic Sound song's details (its id starts "es:"); catalogue songs have none. */
   stream?: { title: string; artist: string; durationMs: number };
+  /** An iTunes queue entry's server supplied metadata. */
+  itunes?: { id: string; title: string; artist: string; durationMs: number; artworkUrl: string; link: string };
 }
 
 export interface TrackReaction {

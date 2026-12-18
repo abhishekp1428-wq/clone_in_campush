@@ -37,6 +37,7 @@ const synth = (raw: RawSynth): TrackSynth => ({
 });
 
 export const MUSIC_TRACKS: readonly MusicTrack[] = catalogue.tracks.map((track) => ({
+  kind: "demo",
   ...track,
   art: art(track.art),
   synth: synth(track.synth),

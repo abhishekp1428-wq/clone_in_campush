@@ -7,7 +7,7 @@ import { musicService } from "@/services";
 import type { DuoId, DuoParticipant, QueueItem } from "@/types";
 import { Portrait } from "../../activities/ActivityShell";
 import { SongSearch } from "./SongSearch";
-import { TrackArt } from "./TrackArt";
+import { TrackCover } from "./TrackArt";
 
 /** The Duo's queue, and the catalogue (and, where it's allowed, song search) to add from. Who added what stays visible. */
 export function QueueSheet({
@@ -67,12 +67,12 @@ export function QueueSheet({
                 className="flex min-h-16 w-full items-center gap-3 rounded-2xl px-2 text-left transition hover:bg-muted/60 disabled:opacity-45"
               >
                 <span className="h-11 w-11 shrink-0 overflow-hidden rounded-xl">
-                  <TrackArt art={track.art} rounded="rounded-xl" />
+                  <TrackCover track={track} rounded="rounded-xl" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{track.title}</span>
                   <span className="block truncate text-xs text-muted-foreground">
-                    {track.artist} · {track.mood}
+                    {track.artist}{track.kind !== "itunes" && track.mood ? ` · ${track.mood}` : ""}
                   </span>
                 </span>
                 {queued.has(track.id) ? (
@@ -107,7 +107,7 @@ export function QueueSheet({
                       {playing ? <ListMusic className="h-3.5 w-3.5 text-primary-ink" aria-label="Playing" /> : i + 1}
                     </span>
                     <span className="h-11 w-11 shrink-0 overflow-hidden rounded-xl">
-                      <TrackArt art={track.art} rounded="rounded-xl" />
+                      <TrackCover track={track} rounded="rounded-xl" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className={cn("block truncate text-sm", playing ? "font-semibold text-primary-ink" : "font-medium")}>

@@ -143,6 +143,7 @@ export class MixedPlayer implements MusicPlayer {
   private readonly synth: SynthPlayer;
   private readonly stream = new StreamPlayer();
   private streaming = false;
+  private unsupported = false;
 
   constructor(synth: SynthPlayer) {
     this.synth = synth;
@@ -152,7 +153,9 @@ export class MixedPlayer implements MusicPlayer {
     return this.streaming ? this.stream : this.synth;
   }
 
-  getSnapshot = (): PlayerSnapshot => this.active.getSnapshot();
+  getSnapshot = (): PlayerSnapshot => this.unsupported
+    ? { trackId: null, playing: false, volume: 0.8, muted: false }
+    : this.active.getSnapshot();
 
   subscribe = (listener: () => void): (() => void) => {
     const offSynth = this.synth.subscribe(listener);
@@ -177,7 +180,13 @@ export class MixedPlayer implements MusicPlayer {
   }
 
   load(track: MusicTrack, positionMs?: number): void {
-    const streaming = track.stream === true;
+    if (track.kind === "itunes") {
+      this.active.pause();
+      this.unsupported = true;
+      return;
+    }
+    this.unsupported = false;
+    const streaming = track.kind === "stream";
     if (streaming !== this.streaming) this.active.pause();
     this.streaming = streaming;
     this.active.load(track, positionMs);

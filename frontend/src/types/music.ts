@@ -27,16 +27,16 @@ export interface TrackArt {
   motif: "sun" | "waves" | "grid" | "moon" | "rings" | "petals" | "stripes";
 }
 
-export interface MusicTrack {
+interface MusicTrackBase {
   id: string;
-  /** Fictional track and artist names: demo content only. */
   title: string;
   artist: string;
   durationMs: number;
-  /** One word for the feel, e.g. "Dreamy". */
-  mood: string;
-  art: TrackArt;
-  synth: TrackSynth;
-  /** An Epidemic Sound song (a local prototype's search): played from its stream, not synthesised. */
-  stream?: boolean;
+  mood?: string;
+  art?: TrackArt;
 }
+
+export type MusicTrack =
+  | (MusicTrackBase & { kind: "demo"; mood: string; art: TrackArt; synth: TrackSynth })
+  | (MusicTrackBase & { kind: "stream"; mood: string; art: TrackArt; synth: TrackSynth; stream: true })
+  | { kind: "itunes"; id: string; title: string; artist: string; durationMs: number; artworkUrl: string; link: string };
