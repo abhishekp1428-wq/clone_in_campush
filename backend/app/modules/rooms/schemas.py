@@ -12,7 +12,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, model_validator
 
 from app.core.schemas import ApiModel
 from app.db.enums import (
@@ -75,7 +75,20 @@ class InvitationOut(ApiModel):
 
 
 class QueueAdd(ApiModel):
-    track_id: str = Field(max_length=80)
+    """An old/sample id, or an iTunes id. Client metadata is forbidden."""
+
+    track_id: str | None = Field(default=None, max_length=80)
+    source: Literal["itunes"] | None = None
+    id: str | None = Field(default=None, min_length=1, max_length=15)
+
+    @model_validator(mode="after")
+    def one_track_reference(self) -> QueueAdd:
+        if self.source == "itunes":
+            if self.track_id is not None or self.id is None or not self.id.isdigit():
+                raise ValueError("provide source='itunes' and a numeric id")
+        elif self.source is not None or self.id is not None or self.track_id is None:
+            raise ValueError("provide an existing sample trackId or an iTunes source and id")
+        return self
 
 
 class TrackInfo(ApiModel):
@@ -85,11 +98,15 @@ class TrackInfo(ApiModel):
     title: str
     artist: str
     duration_ms: int
+    artwork_url: str | None = None
+    link: str | None = None
 
 
 class QueueItemOut(ApiModel):
     id: uuid.UUID
     track_id: str
+    source: Literal["sample", "itunes"] = "sample"
+    source_track_id: str
     added_by: Side | None
     added_at: datetime
     track: TrackInfo
@@ -101,6 +118,8 @@ class TrackReactionSet(ApiModel):
 
 class TrackReactionOut(ApiModel):
     track_id: str
+    source: Literal["sample", "itunes"] = "sample"
+    source_track_id: str
     sender: Side = Field(
         validation_alias=AliasChoices("sender", "from"),
         serialization_alias="from",
@@ -113,8 +132,40 @@ class TrackReactionsOut(ApiModel):
     """Both members' reactions to one track, and its moment once both reacted."""
 
     track_id: str
+    source: Literal["sample", "itunes"] = "sample"
+    source_track_id: str
     reactions: list[TrackReactionOut]
     moment: MomentOut | None
+
+
+class MusicSearchTrackOut(ApiModel):
+    source: Literal["itunes"] = "itunes"
+    id: str
+    title: str
+    artist: str
+    artwork_url: str
+    link: str
+    duration_ms: int
+
+
+class MusicSearchOut(ApiModel):
+    results: list[MusicSearchTrackOut]
+
+
+class MusicBrowseSectionOut(ApiModel):
+    id: str
+    title: str
+    tracks: list[MusicSearchTrackOut]
+
+
+class MusicBrowseOut(ApiModel):
+    sections: list[MusicBrowseSectionOut]
+
+
+class MusicPlaybackOut(ApiModel):
+    item_id: uuid.UUID
+    preview_url: str
+    duration_ms: int = 30_000
 
 
 # --- the movie ---------------------------------------------------------------------------------

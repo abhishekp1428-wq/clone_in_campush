@@ -156,7 +156,7 @@ async def test_a_crafted_track_id_never_reaches_the_provider(
         assert patched_epidemic == []
 
 
-async def test_a_found_song_joins_the_music_room_queue_with_its_details(
+async def test_epidemic_search_result_is_not_added_to_the_itunes_only_duo_queue(
     db_engine: AsyncEngine, patched_epidemic: list[dict[str, Any]]
 ) -> None:
     async for harness in open_harness(db_engine, epidemic_sound_api_key=FAKE_EPIDEMIC_KEY):
@@ -168,13 +168,5 @@ async def test_a_found_song_joins_the_music_room_queue_with_its_details(
             assert unseen.status_code == 422
             await alice.get("/v1/listen/tracks/search", params={"q": "lofi"})
             added = await alice.post(queue, json={"trackId": f"es:{TRACK_ID}"})
-            assert added.status_code == 201, added.text
-            assert added.json()["track"] == {
-                "title": "Into the Unknown",
-                "artist": "Jon Björk",
-                "durationMs": 104000,
-            }
-            reacted = await alice.put(
-                f"/v1/duos/{pair.duo_id}/music/reactions/es:{TRACK_ID}", json={"emoji": "🔥"}
-            )
-            assert reacted.status_code == 200, reacted.text
+            assert added.status_code == 422, added.text
+            assert added.json()["code"] == "track_not_found"

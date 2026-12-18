@@ -16,8 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import DuoQueueItem, Match
 from app.infra.outbox import emit
-from app.modules.rooms import tracks
 from app.modules.rooms.catalogue import CATALOGUE
+from app.modules.rooms.engine_client import EngineTrack
 
 QUEUE_ADDED = "queue.added"
 
@@ -34,7 +34,14 @@ async def ensure_queue(db: AsyncSession, match_id: uuid.UUID) -> None:
     for position, track_id in enumerate(CATALOGUE.starter_queue, start=1):
         await db.execute(
             insert(DuoQueueItem)
-            .values(id=uuid.uuid4(), match_id=match_id, track_id=track_id, position=position)
+            .values(
+                id=uuid.uuid4(),
+                match_id=match_id,
+                track_id=track_id,
+                source="sample",
+                source_track_id=track_id,
+                position=position,
+            )
             .on_conflict_do_nothing()
         )
 
@@ -55,14 +62,12 @@ async def add_tracks(
     db: AsyncSession,
     match_id: uuid.UUID,
     additions: Sequence[tuple[str, uuid.UUID | None]],
-    found: tracks.Found | None = None,
 ) -> list[DuoQueueItem]:
     """Adds (track, added by) pairs not queued yet, in order; returns the new items.
-    ``found``: the details of a single Epidemic Sound song (``tracks.find``). Takes the
-    Duo's lock; the caller commits."""
+    Takes the Duo's lock; the caller commits."""
     await lock_duo(db, match_id)
     await ensure_queue(db, match_id)
-    queued = {item.track_id: item for item in await queue(db, match_id)}
+    queued = {(item.source, item.source_track_id): item for item in await queue(db, match_id)}
     last = await db.scalar(
         select(func.coalesce(func.max(DuoQueueItem.position), 0)).where(
             DuoQueueItem.match_id == match_id
@@ -71,22 +76,21 @@ async def add_tracks(
     position = int(last or 0)
     added: list[DuoQueueItem] = []
     for track_id, added_by in additions:
-        known = track_id in CATALOGUE.tracks or (found is not None and tracks.is_provider(track_id))
-        if track_id in queued or not known:
+        identity = ("sample", track_id)
+        if identity in queued or track_id not in CATALOGUE.tracks:
             continue
         position += 1
         item = DuoQueueItem(
             id=uuid.uuid4(),
             match_id=match_id,
             track_id=track_id,
+            source="sample",
+            source_track_id=track_id,
             added_by_id=added_by,
             position=position,
         )
-        if found is not None and tracks.is_provider(track_id):
-            item.title, item.artist = found.title, found.artist
-            item.duration_ms = found.duration_ms
         db.add(item)
-        queued[track_id] = item
+        queued[identity] = item
         added.append(item)
     if added:
         await db.flush()
@@ -96,3 +100,46 @@ async def add_tracks(
             {"duoId": str(match_id), "itemIds": [str(item.id) for item in added]},
         )
     return added
+
+
+async def add_engine_track(
+    db: AsyncSession,
+    match_id: uuid.UUID,
+    added_by: uuid.UUID,
+    track: EngineTrack,
+) -> tuple[DuoQueueItem, bool]:
+    """Add one server-resolved iTunes track; metadata never comes from the client."""
+    await lock_duo(db, match_id)
+    await ensure_queue(db, match_id)
+    existing = await db.scalar(
+        select(DuoQueueItem).where(
+            DuoQueueItem.match_id == match_id,
+            DuoQueueItem.source == "itunes",
+            DuoQueueItem.source_track_id == track.id,
+        )
+    )
+    if existing is not None:
+        return existing, False
+    last = await db.scalar(
+        select(func.coalesce(func.max(DuoQueueItem.position), 0)).where(
+            DuoQueueItem.match_id == match_id
+        )
+    )
+    item = DuoQueueItem(
+        id=uuid.uuid4(),
+        match_id=match_id,
+        track_id=f"itunes:{track.id}",
+        source="itunes",
+        source_track_id=track.id,
+        added_by_id=added_by,
+        position=int(last or 0) + 1,
+        title=track.title,
+        artist=track.artist,
+        duration_ms=min(track.duration_ms, 30_000),
+        artwork_url=track.artwork_url,
+        link=track.link,
+    )
+    db.add(item)
+    await db.flush()
+    emit(db, QUEUE_ADDED, {"duoId": str(match_id), "itemIds": [str(item.id)]})
+    return item, True

@@ -12,10 +12,54 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from tests.auth.conftest import AuthHarness
 from tests.conftest import TEST_AUTH_SECRET, TEST_DATABASE_URL, TEST_FIELD_KEYS, TEST_REDIS_URL
 from tests.dbutil import BACKEND_ROOT, run_alembic
+from tests.duos.conftest import matched_pair
 
 pytestmark = pytest.mark.integration
+
+
+async def test_duo_music_source_migration_backfills_sample_identity(
+    auth: AuthHarness, migrated_database: str, db_engine: AsyncEngine
+) -> None:
+    pair = await matched_pair(auth)
+    created = await auth.client.post(
+        f"/v1/duos/{pair.duo_id}/music/queue", json={"trackId": "trk-chai-2am"}
+    )
+    assert created.status_code == 201, created.text
+    reaction = await auth.client.put(
+        f"/v1/duos/{pair.duo_id}/music/reactions/trk-chai-2am", json={"emoji": "♥"}
+    )
+    assert reaction.status_code == 200, reaction.text
+
+    await auth.db.close()
+    await run_alembic(migrated_database, "downgrade", "b6e2f9a14c73")
+    try:
+        await run_alembic(migrated_database, "upgrade", "head")
+        async with db_engine.connect() as connection:
+            queue_identity = (
+                await connection.execute(
+                    text(
+                        "SELECT source, source_track_id FROM duo_queue_items "
+                        "WHERE match_id = :match AND track_id = 'trk-chai-2am'"
+                    ),
+                    {"match": pair.duo_id},
+                )
+            ).one()
+            reaction_identity = (
+                await connection.execute(
+                    text(
+                        "SELECT source, source_track_id FROM duo_track_reactions "
+                        "WHERE match_id = :match AND track_id = 'trk-chai-2am'"
+                    ),
+                    {"match": pair.duo_id},
+                )
+            ).one()
+        assert tuple(queue_identity) == ("sample", "trk-chai-2am")
+        assert tuple(reaction_identity) == ("sample", "trk-chai-2am")
+    finally:
+        await run_alembic(migrated_database, "upgrade", "head")
 
 
 async def test_migrations_match_models(migrated_database: str) -> None:

@@ -89,9 +89,15 @@ class DuoInvitation(Base):
 class DuoQueueItem(Base):
     __tablename__ = "duo_queue_items"
     __table_args__ = (
-        UniqueConstraint("match_id", "track_id"),
+        UniqueConstraint(
+            "match_id",
+            "source",
+            "source_track_id",
+            name="uq_duo_queue_items_match_id_source_source_track_id",
+        ),
         UniqueConstraint("match_id", "position"),
         CheckConstraint("position >= 1", name="position_positive"),
+        CheckConstraint("source IN ('sample', 'itunes')", name="source_valid"),
         Index(
             "ix_duo_queue_items_added_by_id",
             "added_by_id",
@@ -104,6 +110,8 @@ class DuoQueueItem(Base):
         UUID(as_uuid=True), ForeignKey("matches.id", ondelete="CASCADE"), nullable=False
     )
     track_id: Mapped[str] = mapped_column(String(80), nullable=False)
+    source: Mapped[str] = mapped_column(String(16), nullable=False, default="sample")
+    source_track_id: Mapped[str] = mapped_column(String(80), nullable=False)
     # Null: one of the songs every queue starts with.
     added_by_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
@@ -114,13 +122,16 @@ class DuoQueueItem(Base):
     title: Mapped[str | None] = mapped_column(String(200))
     artist: Mapped[str | None] = mapped_column(String(200))
     duration_ms: Mapped[int | None] = mapped_column(Integer)
+    artwork_url: Mapped[str | None] = mapped_column(String(2048))
+    link: Mapped[str | None] = mapped_column(String(2048))
     created_at: Mapped[datetime] = created_at_column()
 
 
 class DuoTrackReaction(Base):
     __tablename__ = "duo_track_reactions"
     __table_args__ = (
-        PrimaryKeyConstraint("match_id", "track_id", "user_id"),
+        PrimaryKeyConstraint("match_id", "source", "source_track_id", "user_id"),
+        CheckConstraint("source IN ('sample', 'itunes')", name="source_valid"),
         Index("ix_duo_track_reactions_user_id", "user_id"),
     )
 
@@ -128,6 +139,8 @@ class DuoTrackReaction(Base):
         UUID(as_uuid=True), ForeignKey("matches.id", ondelete="CASCADE"), nullable=False
     )
     track_id: Mapped[str] = mapped_column(String(80), nullable=False)
+    source: Mapped[str] = mapped_column(String(16), nullable=False, default="sample")
+    source_track_id: Mapped[str] = mapped_column(String(80), nullable=False)
     user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )

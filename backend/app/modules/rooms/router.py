@@ -9,21 +9,26 @@ over the socket (``media:command``); these endpoints do the same.
 from __future__ import annotations
 
 import uuid
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 
-from app.core.deps import RedisDep, SessionDep, SettingsDep
+from app.core.deps import SessionDep, SettingsDep
 from app.core.errors import PROBLEM_RESPONSES, problem_doc
 from app.core.origin import require_trusted_origin
 from app.db.enums import MediaKind
 from app.modules.auth.deps import RateLimiterDep
 from app.modules.rooms import invitations, service
+from app.modules.rooms.engine_client import MusicEngineClient
 from app.modules.rooms.schemas import (
     InvitationCreate,
     InvitationOut,
     InvitationResponse,
     MediaCommand,
     MediaStatesOut,
+    MusicBrowseOut,
+    MusicPlaybackOut,
+    MusicSearchOut,
     QueueAdd,
     QueueItemOut,
     RoomsOut,
@@ -33,6 +38,13 @@ from app.modules.rooms.schemas import (
     TrackReactionsOut,
 )
 from app.modules.verification.deps import CurrentStudentDep
+
+
+def get_music_engine_client(settings: SettingsDep) -> MusicEngineClient:
+    return MusicEngineClient(settings)
+
+
+MusicEngineDep = Annotated[MusicEngineClient, Depends(get_music_engine_client)]
 
 router = APIRouter(
     prefix="/duos/{duo_id}",
@@ -112,6 +124,35 @@ async def post_invitation_seen(
 # --- music -------------------------------------------------------------------------------------
 
 
+@router.get(
+    "/music/search", response_model=MusicSearchOut, summary="Search iTunes tracks for the Duo"
+)
+async def search_music(
+    duo_id: uuid.UUID,
+    student: CurrentStudentDep,
+    db: SessionDep,
+    engine: MusicEngineDep,
+    limiter: RateLimiterDep,
+    q: str = Query(min_length=1, max_length=120),
+) -> MusicSearchOut:
+    await limiter.hit(service.MUSIC_SEARCH_LIMIT, str(student.user.id))
+    return await service.search_music(db, engine, student.user.id, duo_id, q)
+
+
+@router.get(
+    "/music/browse", response_model=MusicBrowseOut, summary="Browse curated iTunes sections"
+)
+async def browse_music(
+    duo_id: uuid.UUID,
+    student: CurrentStudentDep,
+    db: SessionDep,
+    engine: MusicEngineDep,
+    limiter: RateLimiterDep,
+) -> MusicBrowseOut:
+    await limiter.hit(service.MUSIC_BROWSE_LIMIT, str(student.user.id))
+    return await service.browse_music(db, engine, student.user.id, duo_id)
+
+
 @router.post(
     "/music/queue",
     response_model=QueueItemOut,
@@ -125,17 +166,38 @@ async def post_queue(
     response: Response,
     student: CurrentStudentDep,
     db: SessionDep,
-    redis: RedisDep,
-    settings: SettingsDep,
+    engine: MusicEngineDep,
     limiter: RateLimiterDep,
 ) -> QueueItemOut:
     await limiter.hit(service.QUEUE_LIMIT, str(student.user.id))
     item, added = await service.add_to_queue(
-        db, redis, settings, student.user.id, duo_id, body.track_id
+        db,
+        engine,
+        student.user.id,
+        duo_id,
+        track_id=body.track_id,
+        source=body.source,
+        source_track_id=body.id,
     )
     if not added:
         response.status_code = status.HTTP_200_OK
     return item
+
+
+@router.get(
+    "/music/playback",
+    response_model=MusicPlaybackOut,
+    summary="Resolve the current iTunes preview for playback",
+)
+async def get_music_playback(
+    duo_id: uuid.UUID,
+    student: CurrentStudentDep,
+    db: SessionDep,
+    engine: MusicEngineDep,
+    limiter: RateLimiterDep,
+) -> MusicPlaybackOut:
+    await limiter.hit(service.MEDIA_LIMIT, str(student.user.id))
+    return await service.music_playback(db, engine, student.user.id, duo_id)
 
 
 @router.put(
