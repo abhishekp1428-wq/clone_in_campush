@@ -9,6 +9,7 @@ export class ITunesPlayer implements MusicPlayer {
   private volume = 0.8;
   private muted = false;
   private offset = 0;
+  private playBlocked = false;
   private readonly listeners = new Set<() => void>();
   private readonly ended = new Set<(id: string) => void>();
   private readonly errors = new Set<(id: string) => void>();
@@ -22,7 +23,7 @@ export class ITunesPlayer implements MusicPlayer {
     this.audio.volume = this.volume; this.audio.muted = this.muted; return this.audio;
   }
   private emit() { this.listeners.forEach((fn) => fn()); }
-  getSnapshot = (): PlayerSnapshot => ({ trackId: this.track?.id ?? null, playing: Boolean(this.audio && !this.audio.paused), volume: this.volume, muted: this.muted });
+  getSnapshot = (): PlayerSnapshot => ({ trackId: this.track?.id ?? null, playing: Boolean(this.audio && !this.audio.paused), volume: this.volume, muted: this.muted, playBlocked: this.playBlocked });
   subscribe = (fn: () => void) => { this.listeners.add(fn); return () => this.listeners.delete(fn); };
   onEnded(fn: (id: string) => void) { this.ended.add(fn); return () => this.ended.delete(fn); }
   onAudioError(fn: (id: string) => void) { this.errors.add(fn); return () => this.errors.delete(fn); }
@@ -37,7 +38,11 @@ export class ITunesPlayer implements MusicPlayer {
   stop() { this.clearPreview(); this.offset = 0; }
   prepare() { this.element(); }
   release() { if (this.audio?.paused) this.clearPreview(); }
-  async play() { if (this.track && this.audio?.src) await this.audio.play(); }
+  async play() {
+    if (!this.track || !this.audio?.src) return;
+    try { await this.audio.play(); this.playBlocked = false; this.emit(); }
+    catch (error) { if (error instanceof DOMException && error.name === "NotAllowedError") { this.playBlocked = true; this.emit(); return; } throw error; }
+  }
   pause() { if (this.audio) { this.offset = this.position(); this.audio.pause(); } }
   seek(ms: number) { this.offset = Math.max(0, ms); if (this.audio) this.audio.currentTime = this.offset / 1000; }
   setVolume(v: number) { this.volume = Math.max(0, Math.min(1, v)); if (this.audio) this.audio.volume = this.volume; }

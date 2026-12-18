@@ -9,6 +9,7 @@ import type { Duo, DuoPresence, SharedPlayback } from "@/types";
 
 /** How far this device may drift from the shared position before it's corrected (ms). */
 const DRIFT_MS = 1500;
+const ITUNES_DRIFT_MS = 300;
 
 export type Medium = "music" | "movie";
 
@@ -25,19 +26,20 @@ interface Player {
  * Brings one player in line with the shared playback: the right item, cued at
  * the right place, playing only when the viewer plays along and it's playing.
  */
-function follow(
+export function follow(
   player: Player,
   itemId: string,
   lengthMs: number,
   shared: SharedPlayback,
   along: boolean,
   load: () => void,
+  driftMs = DRIFT_MS,
 ): void {
   const snapshot = player.getSnapshot();
   const cued = snapshot.trackId === itemId || snapshot.movieId === itemId;
   const target = positionNow(shared, lengthMs);
   if (!cued) load();
-  else if (Math.abs(player.position() - target) > DRIFT_MS) player.seek(target);
+  else if (Math.abs(player.position() - target) > driftMs) player.seek(target);
   const shouldPlay = along && shared.playing;
   if (shouldPlay && !player.getSnapshot().playing) void player.play();
   if (!shouldPlay && player.getSnapshot().playing) player.pause();
@@ -96,7 +98,9 @@ export function useSharedPlayback(duo: Duo | undefined, presence: DuoPresence): 
         player.load(playing, positionNow(shared.playback, playing.durationMs)),
       );
     } else {
-      player.pause();
+      follow(player, playing.id, playing.durationMs, shared.playback, along.music, () => {
+        // The resolver installs the preview URL; position is applied when it arrives.
+      }, ITUNES_DRIFT_MS);
     }
   }, [musicKey]);
 

@@ -31,6 +31,7 @@ export interface PlayerSnapshot {
   playing: boolean;
   volume: number;
   muted: boolean;
+  playBlocked?: boolean;
 }
 
 let sharedContext: AudioContext | null = null;

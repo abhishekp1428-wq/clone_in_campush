@@ -140,7 +140,7 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
   });
 
   const toggle = async () => {
-    if (!track || !isPlayable(track)) return;
+    if (!track) return;
     if (playing) {
       const at = player.position();
       player.pause();
@@ -150,7 +150,7 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
     // A tap: sound may start now. Playing along, from where the Duo is.
     const at = positionNow(shared, track.durationMs);
     playback.listen("music");
-    if (player.getSnapshot().trackId !== track.id || Math.abs(player.position() - at) > 1500) {
+    if (isPlayable(track) && (player.getSnapshot().trackId !== track.id || Math.abs(player.position() - at) > 1500)) {
       player.load(track, at);
     }
     await player.play();
@@ -315,6 +315,12 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
           <SkipForward className="h-5 w-5" />
         </button>
       </div>
+
+      {snapshot.playBlocked && (
+        <button type="button" onClick={() => { void player.play().catch(failed("play that preview")); }} className="mx-auto mt-3 block rounded-full bg-paper px-4 py-2 text-sm font-semibold text-ink">
+          Tap to listen
+        </button>
+      )}
 
       <div className="mt-4 flex items-center gap-3">
         <button
