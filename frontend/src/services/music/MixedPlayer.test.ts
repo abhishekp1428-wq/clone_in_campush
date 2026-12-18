@@ -56,6 +56,19 @@ describe("the Music Room's player", () => {
     player.load(streamed, 0);
     expect(listener).toHaveBeenCalled();
   });
+
+  it("selects the iTunes player and remains silent until given a preview URL", async () => {
+    const synth = new SynthPlayer(1);
+    const synthLoad = vi.spyOn(synth, "load");
+    const player = new MixedPlayer(synth);
+    player.load(itunes, 0);
+    expect(synthLoad).not.toHaveBeenCalled();
+    expect(player.getSnapshot().trackId).toBeNull();
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+    player.setPreview?.(itunes, "https://audio.example/preview.m4a", 0);
+    await player.play();
+    expect(play).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("a found song's stream", () => {

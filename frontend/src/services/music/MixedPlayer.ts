@@ -3,6 +3,7 @@ import type { SynthPlayer } from "@/services/audio/SynthPlayer";
 import type { MusicTrack } from "@/types";
 import type { MusicPlayer, PlayerSnapshot } from "./MusicService";
 import { streamUrl } from "./SongSearch";
+import { ITunesPlayer } from "./ITunesPlayer";
 
 /**
  * Plays an Epidemic Sound song from its preview stream, with the same contract as
@@ -142,36 +143,39 @@ class StreamPlayer {
 export class MixedPlayer implements MusicPlayer {
   private readonly synth: SynthPlayer;
   private readonly stream = new StreamPlayer();
+  private readonly itunes = new ITunesPlayer();
   private streaming = false;
-  private unsupported = false;
+  private itunesActive = false;
 
   constructor(synth: SynthPlayer) {
     this.synth = synth;
   }
 
   private get active(): MusicPlayer {
-    return this.streaming ? this.stream : this.synth;
+    return this.itunesActive ? this.itunes : this.streaming ? this.stream : this.synth as unknown as MusicPlayer;
   }
 
-  getSnapshot = (): PlayerSnapshot => this.unsupported
-    ? { trackId: null, playing: false, volume: 0.8, muted: false }
-    : this.active.getSnapshot();
+  getSnapshot = (): PlayerSnapshot => this.active.getSnapshot();
 
   subscribe = (listener: () => void): (() => void) => {
     const offSynth = this.synth.subscribe(listener);
     const offStream = this.stream.subscribe(listener);
+    const offITunes = this.itunes.subscribe(listener);
     return () => {
       offSynth();
       offStream();
+      offITunes();
     };
   };
 
   onEnded(listener: (trackId: string) => void): () => void {
     const offSynth = this.synth.onEnded(listener);
     const offStream = this.stream.onEnded(listener);
+    const offITunes = this.itunes.onEnded(listener);
     return () => {
       offSynth();
       offStream();
+      offITunes();
     };
   }
 
@@ -182,23 +186,33 @@ export class MixedPlayer implements MusicPlayer {
   load(track: MusicTrack, positionMs?: number): void {
     if (track.kind === "itunes") {
       this.active.pause();
-      this.unsupported = true;
+      this.streaming = false;
+      this.itunesActive = true;
       return;
     }
-    this.unsupported = false;
+    this.itunesActive = false;
     const streaming = track.kind === "stream";
     if (streaming !== this.streaming) this.active.pause();
     this.streaming = streaming;
     this.active.load(track, positionMs);
   }
 
+  setPreview(track: Extract<MusicTrack, { kind: "itunes" }>, url: string, positionMs?: number): void {
+    this.itunesActive = true;
+    this.itunes.setPreview(track, url, positionMs);
+  }
+
+  clearPreview(): void { this.itunes.clearPreview(); }
+
   prepare(): void {
     this.synth.prepare();
     this.stream.prepare();
+    this.itunes.prepare();
   }
 
   release(): void {
     this.synth.release();
+    this.itunes.release();
   }
 
   play(): Promise<void> {
@@ -216,10 +230,12 @@ export class MixedPlayer implements MusicPlayer {
   setVolume(volume: number): void {
     this.synth.setVolume(volume);
     this.stream.setVolume(volume);
+    this.itunes.setVolume(volume);
   }
 
   setMuted(muted: boolean): void {
     this.synth.setMuted(muted);
     this.stream.setMuted(muted);
+    this.itunes.setMuted(muted);
   }
 }
