@@ -1,9 +1,8 @@
-import { Check, ListMusic, Plus } from "lucide-react";
-import { useState } from "react";
+import { ListMusic, Plus } from "lucide-react";
+import { useEffect, useState } from "react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { formatDuration, trackOf } from "@/lib/media";
 import { cn } from "@/lib/utils";
-import { musicService } from "@/services";
 import type { DuoId, DuoParticipant, QueueItem } from "@/types";
 import { Portrait } from "../../activities/ActivityShell";
 import { SongSearch } from "./SongSearch";
@@ -32,8 +31,8 @@ export function QueueSheet({
   onAdd: (trackId: string) => void;
 }) {
   const [adding, setAdding] = useState(false);
+  useEffect(() => { if (open && queue.length === 0) setAdding(true); }, [open, queue.length]);
   const queued = new Set(queue.map((item) => item.trackId));
-  const catalog = musicService.catalog();
 
   return (
     <BottomSheet
@@ -54,39 +53,10 @@ export function QueueSheet({
               setAdding(false);
             }}
           />
-          <ul className="space-y-1.5">
-          {catalog.map((track) => (
-            <li key={track.id}>
-              <button
-                type="button"
-                disabled={queued.has(track.id)}
-                onClick={() => {
-                  onAdd(track.id);
-                  setAdding(false);
-                }}
-                className="flex min-h-16 w-full items-center gap-3 rounded-2xl px-2 text-left transition hover:bg-muted/60 disabled:opacity-45"
-              >
-                <span className="h-11 w-11 shrink-0 overflow-hidden rounded-xl">
-                  <TrackCover track={track} rounded="rounded-xl" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{track.title}</span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {track.artist}{track.kind !== "itunes" && track.mood ? ` · ${track.mood}` : ""}
-                  </span>
-                </span>
-                {queued.has(track.id) ? (
-                  <Check className="h-4 w-4 shrink-0 text-muted-foreground" aria-label="Already in the queue" />
-                ) : (
-                  <Plus className="h-4 w-4 shrink-0 text-primary-ink" aria-hidden />
-                )}
-              </button>
-            </li>
-          ))}
-          </ul>
         </>
       ) : (
         <>
+          {queue.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">Your queue is empty. Browse songs to add one.</p> : null}
           <ol className="space-y-1.5">
             {queue.map((item, i) => {
               const track = trackOf(item);

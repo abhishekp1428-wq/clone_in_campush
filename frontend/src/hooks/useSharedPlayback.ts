@@ -92,6 +92,7 @@ export function useSharedPlayback(duo: Duo | undefined, presence: DuoPresence): 
     const playing = trackOf(shared.queue.find((item) => item.id === shared.currentItemId));
     if (!playing) {
       if (player.getSnapshot().playing) player.pause();
+      player.clearPreview?.();
       return;
     }
     if (isPlayable(playing)) {

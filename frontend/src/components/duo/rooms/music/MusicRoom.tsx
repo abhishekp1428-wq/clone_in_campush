@@ -202,7 +202,11 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
   if (!track) {
     return (
       <ActivityShell title="Music Room" room="music" exit="back" onClose={onClose}>
-        <p className="m-auto text-center text-white/75">The queue is empty right now.</p>
+        <div className="m-auto flex flex-col items-center gap-4 text-center text-white/75">
+          <p>The queue is empty right now.</p>
+          <button type="button" onClick={() => setQueueOpen(true)} className="rounded-full bg-paper px-5 py-3 font-semibold text-ink">Browse songs</button>
+        </div>
+        <QueueSheet open={queueOpen} duoId={duo.id} queue={duo.music.queue} currentItemId={duo.music.currentItemId} partner={partner} me={me} onClose={() => setQueueOpen(false)} onPlay={() => setQueueOpen(false)} onAdd={(trackId) => { app.addToQueue(duo.id, trackId).catch(failed("add that song")); }} />
       </ActivityShell>
     );
   }

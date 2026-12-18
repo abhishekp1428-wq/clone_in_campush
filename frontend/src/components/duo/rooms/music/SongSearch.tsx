@@ -2,7 +2,9 @@ import { Check, Plus, Search } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { formatDuration } from "@/lib/media";
 import { describeError } from "@/services/api";
+import { ApiError } from "@/services/api";
 import { browseSongs, type FoundSong, searchSongs } from "@/services/music/SongSearch";
+import { musicService } from "@/services";
 import type { DuoId } from "@/types";
 
 /**
@@ -14,14 +16,23 @@ export function SongSearch({ duoId, queued, onAdd }: { duoId: DuoId; queued: Rea
   const [sections, setSections] = useState<Awaited<ReturnType<typeof browseSongs>>>([]);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [sampleFallback, setSampleFallback] = useState(false);
+  const [retryBrowse, setRetryBrowse] = useState(0);
 
   useEffect(() => {
     let alive = true;
-    void browseSongs(duoId).then((data) => { if (alive) setSections(data); }).catch((error) => { if (alive) setProblem(describeError(error)); });
+    setProblem(null);
+    void browseSongs(duoId).then((data) => { if (alive) { setSections(data); setSampleFallback(false); } }).catch((error) => {
+      if (!alive) return;
+      if (error instanceof ApiError && error.status === 503) setSampleFallback(true);
+      else setProblem(describeError(error));
+    });
     return () => {
       alive = false;
     };
-  }, [duoId]);
+  }, [duoId, retryBrowse]);
+
+  const retry = () => { setProblem(null); setRetryBrowse((n) => n + 1); };
 
   const search = async (event: FormEvent) => {
     event.preventDefault();
@@ -32,7 +43,8 @@ export function SongSearch({ duoId, queued, onAdd }: { duoId: DuoId; queued: Rea
     try {
       setSongs(await searchSongs(duoId, words));
     } catch (error) {
-      setProblem(describeError(error));
+      if (error instanceof ApiError && error.status === 503) { setSampleFallback(true); setProblem(null); }
+      else setProblem(describeError(error));
     } finally {
       setBusy(false);
     }
@@ -56,11 +68,8 @@ export function SongSearch({ duoId, queued, onAdd }: { duoId: DuoId; queued: Rea
           <Search className="h-4 w-4" aria-hidden />
         </button>
       </form>
-      {problem && (
-        <p role="alert" className="mt-2 text-center text-sm">
-          {problem}
-        </p>
-      )}
+      {sampleFallback && <p className="mt-3 text-center text-sm" role="status">Music is unavailable right now. You can still pick a sample track.</p>}
+      {problem && <div role="alert" className="mt-2 text-center text-sm"><p>{problem}</p><button type="button" onClick={retry} className="mt-2 rounded-full bg-primary px-4 py-2 font-semibold text-ink">Retry</button></div>}
       {songs && songs.length === 0 && <p className="mt-3 text-center text-sm text-muted-foreground">No songs found.</p>}
       {songs && songs.length > 0 && (
         <ul className="mt-2 space-y-1">
@@ -103,6 +112,9 @@ export function SongSearch({ duoId, queued, onAdd }: { duoId: DuoId; queued: Rea
           </ul>
         </section>
       ))}
+      {sampleFallback && <ul className="mt-3 space-y-1">{musicService.catalog().map((track) => (
+        <li key={track.id}><button type="button" disabled={queued.has(track.id)} onClick={() => onAdd(track.id)} className="flex min-h-14 w-full items-center gap-3 rounded-2xl px-2 text-left hover:bg-muted/60 disabled:opacity-45"><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{track.title}</span><span className="block truncate text-xs text-muted-foreground">{track.artist}{track.kind !== "itunes" && track.mood ? ` · ${track.mood}` : ""}</span></span><span className="text-xs tabular-nums text-muted-foreground">{formatDuration(track.durationMs)}</span><Plus className="h-4 w-4" aria-hidden /></button></li>
+      ))}</ul>}
       <p className="mt-3 text-[0.75rem] text-muted-foreground">Choose a song to add it to your queue.</p>
     </section>
   );
