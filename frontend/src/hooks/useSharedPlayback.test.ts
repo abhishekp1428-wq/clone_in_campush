@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { follow } from "./useSharedPlayback";
 import type { SharedPlayback } from "@/types";
+import { sendITunesNextOnce } from "@/lib/playback";
 
 const shared: SharedPlayback = { playing: true, positionMs: 5000, at: Date.now() - 1000, version: 1, by: "them" };
 
@@ -21,5 +22,14 @@ describe("shared playback sync", () => {
     follow(player, "item", 30_000, shared, true, vi.fn(), 300);
     expect(seek).toHaveBeenCalledTimes(1);
     expect(seek.mock.calls[0]?.[0]).toBeGreaterThan(5900);
+  });
+
+  it("sends iTunes next once per item with fromItemId", () => {
+    const command = vi.fn();
+    const itemId = "itunes-next-item-once";
+    expect(sendITunesNextOnce(itemId, () => command({ action: "next", fromItemId: itemId }))).toBe(true);
+    expect(sendITunesNextOnce(itemId, () => command({ action: "next", fromItemId: itemId }))).toBe(false);
+    expect(command).toHaveBeenCalledTimes(1);
+    expect(command).toHaveBeenCalledWith({ action: "next", fromItemId: itemId });
   });
 });

@@ -20,8 +20,8 @@ import { CAN_GO_BACK } from "@/hooks/useBackNavigation";
 import { useDuoEvents } from "@/hooks/useDuoEvents";
 import { useMusicPlayer } from "@/hooks/useMediaPlayers";
 import { whenSettled } from "@/lib/idle";
-import { formatDuration, trackOf } from "@/lib/media";
-import { positionNow } from "@/lib/playback";
+import { formatDuration, formatProgress, trackOf } from "@/lib/media";
+import { positionNow, sendITunesNextOnce } from "@/lib/playback";
 import { SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { musicService } from "@/services";
@@ -72,6 +72,7 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
   const currentItem =
     duo.music.queue.find((item) => item.id === duo.music.currentItemId) ?? duo.music.queue[0];
   const track = trackOf(currentItem);
+  const effectiveDuration = track?.kind === "itunes" ? Math.min(player.previewDuration?.() ?? track.durationMs, 30_000) : track?.durationMs ?? 0;
   const playing = listening && snapshot.playing && snapshot.trackId === track?.id;
   const index = duo.music.queue.findIndex((item) => item.id === currentItem?.id);
   const myReaction = duo.music.reactions.find((r) => r.trackId === track?.id && r.from === "me");
@@ -99,20 +100,26 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
   // shared position. The bar rides a motion value; the clock ticks twice a second.
   useEffect(() => {
     if (!track) return;
-    const where = () => (listening ? player.position() : positionNow(shared, track.durationMs));
+    const where = () => Math.min(effectiveDuration, listening ? player.position() : positionNow(shared, effectiveDuration));
     let frame = 0;
     const tick = () => {
-      progress.set(Math.min(1, where() / track.durationMs));
+      progress.set(effectiveDuration > 0 ? Math.min(1, where() / effectiveDuration) : 0);
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     setElapsed(where());
-    const clock = window.setInterval(() => setElapsed(where()), 500);
+    const clock = window.setInterval(() => {
+      const position = where();
+      setElapsed(position);
+      if (track.kind === "itunes" && listening && shared.playing && currentItem && position >= effectiveDuration) {
+        sendITunesNextOnce(currentItem.id, () => app.mediaCommand(duo.id, "music", { action: "next", fromItemId: currentItem.id }));
+      }
+    }, 500);
     return () => {
       cancelAnimationFrame(frame);
       window.clearInterval(clock);
     };
-  }, [track, player, progress, listening, shared]);
+  }, [track, player, progress, listening, shared, effectiveDuration, currentItem, app, duo.id]);
 
   const failed = (what: string) => (error: unknown) =>
     toast({ title: `Couldn't ${what}`, description: describeError(error) });
@@ -168,7 +175,7 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
     const box = scrubRef.current?.getBoundingClientRect();
     if (!box || !track) return;
     const ratio = Math.max(0, Math.min(1, (clientX - box.left) / box.width));
-    const to = Math.round(ratio * track.durationMs);
+    const to = Math.max(0, Math.min(effectiveDuration, Math.round(ratio * effectiveDuration)));
     if (listening) player.seek(to);
     progress.set(ratio);
     setElapsed(to);
@@ -177,7 +184,7 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
 
   const seekBy = (deltaMs: number) => {
     if (!track) return;
-    const to = Math.max(0, Math.min(track.durationMs, (listening ? player.position() : elapsed) + deltaMs));
+    const to = Math.max(0, Math.min(effectiveDuration, (listening ? player.position() : elapsed) + deltaMs));
     if (listening) player.seek(to);
     app.mediaCommand(duo.id, "music", { action: "seek", positionMs: to });
   };
@@ -281,8 +288,8 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
           </span>
         </div>
         <div className="flex justify-between text-[0.75rem] tabular-nums text-white/55">
-          <span>{formatDuration(elapsed)}</span>
-          <span>{formatDuration(track.durationMs)}</span>
+          <span>{track.kind === "itunes" ? formatProgress(elapsed, effectiveDuration) : formatDuration(elapsed)}</span>
+          {track.kind !== "itunes" && <span>{formatDuration(effectiveDuration)}</span>}
         </div>
       </div>
 

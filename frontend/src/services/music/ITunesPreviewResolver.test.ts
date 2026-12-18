@@ -8,7 +8,9 @@ beforeEach(() => { clearPreviewResolverCache(); getPlayback.mockReset(); });
 describe("iTunes preview resolver", () => {
   it("deduplicates and caches one resolution per queue item", async () => {
     getPlayback.mockResolvedValue({ itemId: "item-1", previewUrl: "https://a.test/p.m4a", durationMs: 30_000 });
-    await expect(Promise.all([resolvePreview("duo", "item-1"), resolvePreview("duo", "item-1")])).resolves.toEqual(["https://a.test/p.m4a", "https://a.test/p.m4a"]);
+    await expect(Promise.all([resolvePreview("duo", "item-1"), resolvePreview("duo", "item-1")])).resolves.toEqual([
+      { previewUrl: "https://a.test/p.m4a", durationMs: 30_000 }, { previewUrl: "https://a.test/p.m4a", durationMs: 30_000 },
+    ]);
     await resolvePreview("duo", "item-1");
     expect(getPlayback).toHaveBeenCalledTimes(1);
   });

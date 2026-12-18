@@ -14,7 +14,7 @@ describe("ITunesPlayer", () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
     const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
     const player = new ITunesPlayer();
-    player.setPreview(track, "https://audio.example/preview.m4a");
+    player.setPreview(track, "https://audio.example/preview.m4a", 30_000);
     await player.play();
     expect(play).toHaveBeenCalledTimes(1);
     expect(document.querySelector("audio")).toBeNull();
@@ -22,5 +22,14 @@ describe("ITunesPlayer", () => {
     expect(pause).toHaveBeenCalled();
     player.stop();
     expect(player.getSnapshot().trackId).toBeNull();
+  });
+
+  it("clamps seeks to the preview start and end", () => {
+    const player = new ITunesPlayer();
+    player.setPreview(track, "https://audio.example/preview.m4a", 24_000);
+    player.seek(-200);
+    expect(player.position()).toBe(0);
+    player.seek(50_000);
+    expect(player.position()).toBe(24_000);
   });
 });

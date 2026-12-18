@@ -53,3 +53,7 @@ export function formatDuration(ms: number): string {
   const seconds = total % 60;
   return `${minutes}:${seconds.toString().padStart(2, "0")}`;
 }
+
+export function formatProgress(elapsedMs: number, durationMs: number): string {
+  return `${formatDuration(elapsedMs)} / ${formatDuration(durationMs)}`;
+}

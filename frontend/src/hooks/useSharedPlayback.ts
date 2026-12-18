@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { movieById, trackOf } from "@/lib/media";
 import { positionNow } from "@/lib/playback";
+import { sendITunesNextOnce } from "@/lib/playback";
 import { movieService, musicService } from "@/services";
 import { isPlayable } from "@/services/music/MusicService";
 import { resolvePreview, retryPreview } from "@/services/music/ITunesPreviewResolver";
@@ -115,7 +116,8 @@ export function useSharedPlayback(duo: Duo | undefined, presence: DuoPresence): 
     void resolvePreview(duoId, currentItemId).then((url) => {
       const state = latest.current.duo?.music;
       if (!live || !url || state?.currentItemId !== currentItemId || !state.playback.playing) return;
-      musicService.player.setPreview?.(track, url, positionNow(state.playback, track.durationMs));
+      const duration = Math.min(url.durationMs, 30_000);
+      musicService.player.setPreview?.(track, url.previewUrl, duration, positionNow(state.playback, duration));
     }).catch(() => undefined);
     return () => { live = false; };
   // Playback version is deliberately excluded: resolver caches and in-flight requests are item keyed.
@@ -131,7 +133,8 @@ export function useSharedPlayback(duo: Duo | undefined, presence: DuoPresence): 
       const state = latest.current.duo?.music;
       const trackNow = trackOf(state?.queue.find((candidate) => candidate.id === itemId));
       if (url && trackNow?.kind === "itunes" && state?.currentItemId === itemId && state.playback.playing) {
-        musicService.player.setPreview?.(trackNow, url, positionNow(state.playback, trackNow.durationMs));
+        const duration = Math.min(url.durationMs, 30_000);
+        musicService.player.setPreview?.(trackNow, url.previewUrl, duration, positionNow(state.playback, duration));
       }
     }).catch(() => undefined);
   }), []);
@@ -161,7 +164,10 @@ export function useSharedPlayback(duo: Duo | undefined, presence: DuoPresence): 
         const { duo: current, listening: along } = latest.current;
         const item = current?.music.currentItemId;
         if (current && item && along.music && current.music.playback.playing) {
-          mediaCommand(current.id, "music", { action: "next", fromItemId: item });
+          const queueItem = current.music.queue.find((entry) => entry.id === item);
+          const send = () => mediaCommand(current.id, "music", { action: "next", fromItemId: item });
+          if (queueItem?.itunes) sendITunesNextOnce(item, send);
+          else send();
         }
       }),
     [mediaCommand],

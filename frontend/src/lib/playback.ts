@@ -6,3 +6,13 @@ export function positionNow(playback: SharedPlayback, lengthMs: number, now = Da
   const moved = playback.playing ? now - playback.at : 0;
   return Math.max(0, Math.min(lengthMs, playback.positionMs + moved));
 }
+const endedITunesItems = new Set<string>();
+
+/** Local idempotency guard shared by the ended event and the duration boundary. */
+export function sendITunesNextOnce(itemId: string, send: () => void): boolean {
+  if (endedITunesItems.has(itemId)) return false;
+  endedITunesItems.add(itemId);
+  send();
+  return true;
+}
+

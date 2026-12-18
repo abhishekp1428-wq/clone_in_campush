@@ -21,7 +21,8 @@ export interface MusicPlayer {
   position(): number;
   /** Cues a track, paused. */
   load(track: PlayableTrack, positionMs?: number): void;
-  setPreview?(track: Extract<MusicTrack, { kind: "itunes" }>, url: string, positionMs?: number): void;
+  setPreview?(track: Extract<MusicTrack, { kind: "itunes" }>, url: string, durationMs: number, positionMs?: number): void;
+  previewDuration?(): number | null;
   clearPreview?(): void;
   onAudioError?(listener: (trackId: string) => void): () => void;
   /** Gets ready to play, so the first tap doesn't wait. Call it when idle. */

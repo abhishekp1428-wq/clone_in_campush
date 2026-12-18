@@ -197,10 +197,12 @@ export class MixedPlayer implements MusicPlayer {
     this.active.load(track, positionMs);
   }
 
-  setPreview(track: Extract<MusicTrack, { kind: "itunes" }>, url: string, positionMs?: number): void {
+  setPreview(track: Extract<MusicTrack, { kind: "itunes" }>, url: string, durationMs: number, positionMs?: number): void {
     this.itunesActive = true;
-    this.itunes.setPreview(track, url, positionMs);
+    this.itunes.setPreview(track, url, durationMs, positionMs);
   }
+
+  previewDuration(): number | null { return this.itunes.previewDuration(); }
 
   clearPreview(): void { this.itunes.clearPreview(); }
   onAudioError(listener: (trackId: string) => void): () => void { return this.itunes.onAudioError(listener); }
