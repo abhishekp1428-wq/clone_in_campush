@@ -15,7 +15,6 @@ import {
   Heart,
   Loader2,
   MoreHorizontal,
-  Music,
   Sparkles,
   Volume2,
   VolumeX,
@@ -329,48 +328,27 @@ function StoryPage({
   const dragX = useMotionValue(0);
   const video = useRef<HTMLVideoElement>(null);
   const [loadedId, setLoadedId] = useState<string | null>(null);
-  // Whether this story is wanted with sound. A track the author chose is,
-  // because they chose it and opening a story is the tap that asked for it.
-  // A video's own sound is not: what a phone recorded is unpredictable, and
-  // a browser would refuse to autoplay it unmuted anyway.
-  const [sound, setSound] = useState(() => post.music !== null);
-
-  // The post's music plays while its story is the one on screen, from where
-  // its author started it, and stops the moment the story does, or the moment
-  // the viewer asks for quiet. Never started without a tap: opening a story
-  // is the tap.
-  const music = post.music;
-  useEffect(() => {
-    if (!music || paused || !sound) return;
-    const player = new Audio(music.url);
-    player.currentTime = music.startMs / 1000;
-    player.loop = true;
-    player.play().catch(() => undefined); // a browser that refuses is fine
-    return () => {
-      player.pause();
-      player.src = "";
-    };
-  }, [music, paused, sound]);
+  const [sound, setSound] = useState(false);
 
   // A video follows the story it belongs to: it stops while the story is
   // held or the tab is away, and it carries its own sound only when the
-  // viewer has asked for it and there is no track playing over it.
+  // viewer has asked for it.
   useEffect(() => {
     const player = video.current;
     if (!player) return;
-    player.muted = !sound || Boolean(music);
+    player.muted = !sound;
     // A browser that refuses to play leaves the poster up, which is a fine
     // thing to be looking at.
     if (paused) player.pause();
     else player.play().catch(() => undefined);
-  }, [music, paused, sound, post.id]);
+  }, [paused, sound, post.id]);
 
   // Each story answers the question for itself. Advancing does not carry a
   // choice over: nobody wants the next one to shout because the last one was
   // worth hearing, and nobody wants it silent because the last one was not.
   useEffect(() => {
-    setSound(post.music !== null);
-  }, [post.id, post.music]);
+    setSound(false);
+  }, [post.id]);
   const [holding, setHolding] = useState(false);
   const [bare, setBare] = useState(false);
   const [hidden, setHidden] = useState(() => document.hidden);
@@ -606,11 +584,7 @@ function StoryPage({
                 {formatTimeAgo(post.createdAt, now)}
               </span>
             </span>
-            {/* Whatever this story makes noise with — the author's track, or a
-                video's own sound — this is the one control for it. A story
-                that starts playing music nobody can stop is worse than one
-                that never played any. */}
-            {(post.photo.videoUrl || music) && (
+            {post.photo.videoUrl && (
               <button
                 type="button"
                 onClick={() => setSound((on) => !on)}
@@ -645,14 +619,6 @@ function StoryPage({
         </header>
 
         <footer className="bg-linear-to-t from-black/70 to-transparent px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-12">
-          {post.music && (
-            <p className="mb-2 flex items-center gap-1.5 text-[0.78rem] text-white/85">
-              <Music className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              <span className="truncate">
-                {post.music.title} · {post.music.artist}
-              </span>
-            </p>
-          )}
           {caption && (
             <p className="wrap-break-word text-[0.92rem] leading-snug drop-shadow-sm">{caption}</p>
           )}

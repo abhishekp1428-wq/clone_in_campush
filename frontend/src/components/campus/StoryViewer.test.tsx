@@ -14,8 +14,6 @@ function story(id: string, author: string, overrides: Partial<CampusPost> = {}):
     caption: `caption ${id}`,
     createdAt: Number(id) * 1000,
     expiresAt: 24 * HOUR,
-    music: null,
-    song: null,
     mine: false,
     likedByMe: false,
     likeCount: null,
@@ -314,54 +312,6 @@ describe("a story that is a video", () => {
     expect(video().muted).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Turn sound on" }));
     expect(video().muted).toBe(false);
-  });
-
-  const withTrack = () =>
-    story("1", "Ana", {
-      photo: {
-        id: "photo-1",
-        url: "/1.jpg",
-        thumbnailUrl: "/1-t.jpg",
-        width: 4,
-        height: 5,
-        videoUrl: "/1.mp4",
-        durationMs: 8_000,
-      },
-      music: {
-        id: "t1",
-        title: "Kesariya",
-        artist: "Arijit Singh",
-        url: "/t.mp3",
-        durationMs: 200_000,
-        startMs: 0,
-      },
-    });
-
-  it("starts a track playing, because its author chose it", () => {
-    setup([withTrack()], "Ana");
-    ready();
-    expect(screen.getByRole("button", { name: "Turn sound off" })).toBeInTheDocument();
-  });
-
-  it("lets a track be silenced, and actually stops it", () => {
-    // A story that starts playing music nobody can stop is worse than one
-    // that never played any. `pause` is the music's, not the video's: the
-    // video is only paused when the story itself is held.
-    const stopped = vi.spyOn(HTMLMediaElement.prototype, "pause");
-    setup([withTrack()], "Ana");
-    ready();
-    stopped.mockClear();
-    fireEvent.click(screen.getByRole("button", { name: "Turn sound off" }));
-    expect(screen.getByRole("button", { name: "Turn sound on" })).toBeInTheDocument();
-    expect(stopped).toHaveBeenCalled();
-  });
-
-  it("keeps the video silent under a track, whichever way the control is set", () => {
-    setup([withTrack()], "Ana");
-    ready();
-    expect(video().muted).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Turn sound off" }));
-    expect(video().muted).toBe(true);
   });
 
   it("has nothing to unmute on a photo", () => {

@@ -3,7 +3,6 @@ import { X } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
 import { SafeImage } from "@/components/ui/SafeImage";
 import { useScrollLock } from "@/hooks/useScrollLock";
-import { pauseCampusSongs } from "./campusSongPlayback";
 import { firstName } from "@/lib/campus";
 import { EASE_OUT_QUINT } from "@/lib/motion";
 import type { CampusPost } from "@/services";
@@ -16,12 +15,10 @@ export function PhotoViewer({ post, onClose }: { post: CampusPost; onClose: () =
   useScrollLock(true);
 
   const close = useCallback(() => {
-    pauseCampusSongs();
     onClose();
   }, [onClose]);
 
   useEffect(() => {
-    pauseCampusSongs();
     closeRef.current?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") close();

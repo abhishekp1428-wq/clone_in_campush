@@ -13,8 +13,6 @@ const post: CampusPost = {
   createdAt: 0,
   expiresAt: 3_600_000,
   mine: false,
-  music: null,
-  song: null,
   likedByMe: false,
   likeCount: null,
 };
@@ -78,26 +76,6 @@ describe("a post's photo", () => {
     expect(onView).toHaveBeenCalledTimes(1);
   });
 
-  it("shows the cached song strip only when the post has one", () => {
-    card({
-      song: {
-        source: "itunes",
-        id: "1789012345",
-        title: "Window Seat",
-        artist: "Mira Vale",
-        artworkUrl: null,
-        link: "https://music.apple.com/us/song/window-seat/1789012345",
-      },
-    });
-    expect(screen.getByText("Window Seat")).toBeInTheDocument();
-    expect(screen.getByText("Mira Vale")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Mute music" })).toBeInTheDocument();
-  });
-
-  it("keeps the card unchanged when no song is attached", () => {
-    card({ song: null });
-    expect(screen.queryByRole("button", { name: "Play Window Seat" })).not.toBeInTheDocument();
-  });
 });
 
 describe("the full photo", () => {
@@ -192,14 +170,6 @@ describe("a post that is a video", () => {
     ...post,
     photo: { ...post.photo, videoUrl: "/clip.mp4", durationMs: 8_000 },
   };
-  const track = {
-    id: "t1",
-    title: "Kesariya",
-    artist: "Arijit Singh",
-    url: "/t.mp3",
-    durationMs: 200_000,
-    startMs: 15_000,
-  };
   const player = () => screen.getByLabelText("Ana: golden hour") as HTMLVideoElement;
 
   it("plays the video, with the poster frame under it until it does", () => {
@@ -220,27 +190,9 @@ describe("a post that is a video", () => {
     expect(player().muted).toBe(true);
   });
 
-  it("has nothing to turn on for a photo with no track", () => {
+  it("has no sound control for a photo", () => {
     card();
     expect(screen.queryByRole("button", { name: "Turn sound on" })).not.toBeInTheDocument();
-  });
-
-  it("names the track a post is set to", () => {
-    // Otherwise a post with music looks silent in a feed scrolled muted, and
-    // nobody ever finds out there was any.
-    card({ ...clip, music: track });
-    expect(screen.getByText("Kesariya · Arijit Singh")).toBeInTheDocument();
-  });
-
-  it("keeps the video silent under a track, because the track is the sound", () => {
-    card({ ...clip, music: track });
-    fireEvent.click(screen.getByRole("button", { name: "Turn sound on" }));
-    expect(player().muted).toBe(true);
-  });
-
-  it("offers a photo post's track too, so it can be heard at all", () => {
-    card({ ...post, music: track });
-    expect(screen.getByRole("button", { name: "Turn sound on" })).toBeInTheDocument();
   });
 });
 

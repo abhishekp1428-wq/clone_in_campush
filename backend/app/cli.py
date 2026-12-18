@@ -7,10 +7,6 @@
     python -m app.cli colleges domain-activate|domain-deactivate --domain iiitm.ac.in
     python -m app.cli colleges domain-google --domain iiitm.ac.in --allow|--deny
     python -m app.cli media setup-local-bucket
-    python -m app.cli music list
-    python -m app.cli music add --title "…" --artist "…" --key music/x.m4a
-        --duration-ms 30000 --licence "CC0"
-    python -m app.cli music retire --id <track id>
     python -m app.cli plans grant --email a@college.edu --plan crush_weekly --days 7 [--note …]
     python -m app.cli plans revoke --email a@college.edu
     python -m app.cli plans show --email a@college.edu
@@ -50,7 +46,7 @@ from app.core.errors import AppError
 from app.core.logging import configure_logging
 from app.db.database import Database
 from app.db.enums import CaseStatus, ModerationActionKind, UserStatus
-from app.db.models import MusicTrack, User
+from app.db.models import User
 from app.infra import outbox
 from app.infra.email import EmailDeliveryError
 from app.infra.storage import ObjectStorage, ObjectStorageError
@@ -106,27 +102,6 @@ def _parser() -> argparse.ArgumentParser:
     for name in ("revoke", "show"):
         command = plan_commands.add_parser(name, help=f"{name} a student's plan")
         command.add_argument("--email", required=True)
-
-    tracks = groups.add_parser("music", help="the catalogue a Campus post can be set to")
-    track_commands = tracks.add_subparsers(dest="command", required=True)
-    track_commands.add_parser("list", help="every track, active first")
-    add_track = track_commands.add_parser("add", help="add a track students can use")
-    add_track.add_argument("--title", required=True)
-    add_track.add_argument("--artist", required=True)
-    add_track.add_argument(
-        "--key", required=True, help="its object key in the media bucket (upload it first)"
-    )
-    add_track.add_argument("--duration-ms", required=True, type=int)
-    add_track.add_argument(
-        "--licence",
-        required=True,
-        help='what permits it to be here, in your words: "CC0", "Licensed from X until Y"',
-    )
-    add_track.add_argument("--sort-order", type=int, default=0)
-    retire_track = track_commands.add_parser(
-        "retire", help="take a track out of the catalogue (posts made with it keep playing)"
-    )
-    retire_track.add_argument("--id", required=True)
 
     cases = groups.add_parser("moderation", help="reports, cases and account restrictions")
     case_commands = cases.add_subparsers(dest="command", required=True)
@@ -272,59 +247,6 @@ async def _run(args: argparse.Namespace, db: AsyncSession) -> str:
         ),
     }
     return await handlers[args.command]()
-
-
-async def _music(args: argparse.Namespace, db: AsyncSession, settings: Settings) -> str:
-    """The catalogue a Campus post can be set to.
-
-    Operator-filled on purpose. The audio is uploaded to the media bucket
-    first (any S3 client will do); this records what it is and what permits it
-    to be there. An empty catalogue means the app offers no music at all,
-    which is the right thing for it to do until something is licensed.
-    """
-    if args.command == "add":
-        if args.duration_ms <= 0:
-            return "duration-ms must be positive"
-        key = args.key.strip()
-        # A key with nothing behind it would put a track in the catalogue that
-        # plays silence, which is worse than offering no music at all.
-        if await ObjectStorage(settings).head(key) is None:
-            return f"nothing is stored at {key} — upload the audio to the media bucket first"
-        track = MusicTrack(
-            title=args.title.strip(),
-            artist=args.artist.strip(),
-            object_key=key,
-            duration_ms=args.duration_ms,
-            licence=args.licence.strip(),
-            sort_order=args.sort_order,
-        )
-        db.add(track)
-        await db.commit()
-        return f"added {track.title} — {track.artist} ({track.id})"
-    if args.command == "retire":
-        try:
-            track_id = uuid.UUID(args.id)
-        except ValueError:
-            return f"not a track id: {args.id}"
-        found = await db.get(MusicTrack, track_id)
-        if found is None:
-            return f"no track with id {args.id}"
-        found.is_active = False
-        await db.commit()
-        # Posts made with it keep playing it until they expire, a day away at most.
-        return f"retired {found.title}; posts already using it are unchanged"
-    rows = (
-        await db.scalars(
-            select(MusicTrack).order_by(MusicTrack.is_active.desc(), MusicTrack.sort_order)
-        )
-    ).all()
-    if not rows:
-        return "the catalogue is empty, so the app offers no music"
-    return "\n".join(
-        f"{track.id}  {'active ' if track.is_active else 'retired'}  "
-        f"{track.title} — {track.artist}  [{track.licence}]"
-        for track in rows
-    )
 
 
 async def _plans(args: argparse.Namespace, db: AsyncSession) -> str:
@@ -574,8 +496,6 @@ async def main(argv: Sequence[str] | None = None) -> int:
                 print(await _reviewer(args, db, settings))
             elif args.group == "plans":
                 print(await _plans(args, db))
-            elif args.group == "music":
-                print(await _music(args, db, settings))
             elif args.group == "moderation":
                 print(await _moderation(args, db, settings))
             elif args.group == "outbox":

@@ -2,9 +2,7 @@ import { Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { SafeImage } from "@/components/ui/SafeImage";
 import { cn } from "@/lib/utils";
-import type { PostMusic } from "@/services";
 import type { ProfilePhoto } from "@/types";
-import { registerCampusSongPlayer } from "./campusSongPlayback";
 
 /**
  * Only one post in the feed makes sound at a time: two tracks over each other
@@ -22,27 +20,21 @@ const silence = new Set<() => void>();
  * A video plays while its card is on screen and stops when it is not, because
  * an off-screen video still spends a student's data. It starts silent, since a
  * feed that makes noise on its own is a feed people scroll with the phone face
- * down. Sound is the viewer's to turn on, and one control turns it on: the
- * track the author chose if there is one, the video's own sound if there is not.
+ * down. Sound is the viewer's to turn on.
  */
 export function PostMedia({
   photo,
   alt,
-  music = null,
   className,
   loading = "lazy",
 }: {
   photo: ProfilePhoto;
   alt: string;
-  /** The track this post is set to, which is its sound when it has one. */
-  music?: PostMusic | null;
   className?: string;
   loading?: "lazy" | "eager";
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const [sound, setSound] = useState(false);
-  const trackUrl = music?.url ?? null;
-  const trackStart = music?.startMs ?? 0;
 
   // On screen it plays, off screen it stops. Threshold at half, so the card
   // being scrolled past is the one playing, not the two either side of it.
@@ -77,35 +69,10 @@ export function PostMedia({
     };
   }, [sound]);
 
-  // The author's track, cued where they started it. Never without a tap: a
-  // browser would refuse it anyway, and it would deserve to.
-  useEffect(() => {
-    if (!trackUrl || !sound) return;
-    const player = new Audio(trackUrl);
-    player.currentTime = trackStart / 1000;
-    player.loop = true;
-    player.play().catch(() => undefined);
-    let unregister = () => {};
-    const stop = () => {
-      player.pause();
-      player.src = "";
-      setSound(false);
-      unregister();
-    };
-    unregister = registerCampusSongPlayer(stop);
-    return () => {
-      player.pause();
-      player.src = "";
-      unregister();
-    };
-  }, [trackUrl, trackStart, sound]);
-
-  // A post set to a track keeps the video silent under it, the way the author
-  // heard it while they were posting.
   useEffect(() => {
     const player = video.current;
-    if (player) player.muted = !sound || Boolean(trackUrl);
-  }, [sound, trackUrl]);
+    if (player) player.muted = !sound;
+  }, [sound]);
 
   return (
     <>
@@ -131,7 +98,7 @@ export function PostMedia({
           className={cn("h-full w-full object-cover", className)}
         />
       )}
-      {(photo.videoUrl || trackUrl) && (
+      {photo.videoUrl && (
         <button
           type="button"
           onClick={(event) => {
