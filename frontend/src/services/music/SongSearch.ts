@@ -3,41 +3,36 @@ import type { components } from "@/services/api/schema.gen";
 
 type Schemas = components["schemas"];
 
-/** A song found with Epidemic Sound search (a local prototype only: never on the live site). */
+import type { DuoId } from "@/types";
+
+/** A track returned by the Duo music engine. */
 export interface FoundSong {
-  /** The id the Music Room queues it under. */
-  trackId: string;
+  id: string;
+  source: "itunes";
   title: string;
   artist: string;
   durationMs: number;
+  artworkUrl: string;
 }
 
-/** Whether song search works here; asked once, without calling the provider. */
-let available: Promise<boolean> | null = null;
-
-export function songSearchAvailable(): Promise<boolean> {
-  available ??= api
-    .get<Schemas["ListenStatus"]>("/v1/listen/status")
-    .then((status) => status.available)
-    .catch(() => {
-      available = null;
-      return false;
-    });
-  return available;
+export async function browseSongs(duoId: DuoId, signal?: AbortSignal) {
+  const result = await api.get<Schemas["MusicBrowseOut"]>(`${base(duoId)}/music/browse`, { signal });
+  return result.sections;
 }
 
-export async function searchSongs(query: string, signal?: AbortSignal): Promise<FoundSong[]> {
-  const params = new URLSearchParams({ q: query, limit: "12" });
-  const found = await api.get<Schemas["ListenSearchResponse"]>(`/v1/listen/tracks/search?${params}`, { signal });
-  return found.tracks.map((track) => ({
-    trackId: `es:${track.id}`,
-    title: track.title,
-    artist: track.artist,
-    durationMs: track.durationMs,
-  }));
+const base = (duoId: DuoId) => `/v1/duos/${encodeURIComponent(duoId)}`;
+
+export async function searchSongs(duoId: DuoId, query: string, signal?: AbortSignal): Promise<FoundSong[]> {
+  const params = new URLSearchParams({ q: query });
+  const result = await api.get<Schemas["MusicSearchOut"]>(`${base(duoId)}/music/search?${params}`, { signal });
+  return result.results;
 }
 
-/** Where a queued Epidemic Sound song plays from right now (the link expires). */
+export async function getPlayback(duoId: DuoId): Promise<Schemas["MusicPlaybackOut"]> {
+  return api.get<Schemas["MusicPlaybackOut"]>(`${base(duoId)}/music/playback`);
+}
+
+/** Existing Epidemic stream resolver, retained while MixedPlayer uses it. */
 export async function streamUrl(trackId: string): Promise<string> {
   const id = trackId.replace(/^es:/, "");
   const stream = await api.get<Schemas["TrackStreamOut"]>(`/v1/listen/tracks/${encodeURIComponent(id)}/stream`);

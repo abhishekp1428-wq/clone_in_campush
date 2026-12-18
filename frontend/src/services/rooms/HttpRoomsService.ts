@@ -167,7 +167,9 @@ export class HttpRoomsService implements RoomsService {
   }
 
   async addToQueue(duoId: DuoId, trackId: string): Promise<QueueItem> {
-    const body: Schemas["QueueAdd"] = { trackId };
+    const body: Schemas["QueueAdd"] = trackId.startsWith("itunes:")
+      ? { source: "itunes", id: trackId.slice("itunes:".length) }
+      : { trackId };
     const dto = await api.post<Schemas["QueueItemOut"]>(`${base(duoId)}/music/queue`, body, {
       idempotencyKey: crypto.randomUUID(),
       retries: 1,

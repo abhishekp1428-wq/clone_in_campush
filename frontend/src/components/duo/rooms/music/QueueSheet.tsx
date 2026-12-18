@@ -4,7 +4,7 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { formatDuration, trackOf } from "@/lib/media";
 import { cn } from "@/lib/utils";
 import { musicService } from "@/services";
-import type { DuoParticipant, QueueItem } from "@/types";
+import type { DuoId, DuoParticipant, QueueItem } from "@/types";
 import { Portrait } from "../../activities/ActivityShell";
 import { SongSearch } from "./SongSearch";
 import { TrackArt } from "./TrackArt";
@@ -12,6 +12,7 @@ import { TrackArt } from "./TrackArt";
 /** The Duo's queue, and the catalogue (and, where it's allowed, song search) to add from. Who added what stays visible. */
 export function QueueSheet({
   open,
+  duoId,
   queue,
   currentItemId,
   partner,
@@ -21,6 +22,7 @@ export function QueueSheet({
   onAdd,
 }: {
   open: boolean;
+  duoId: DuoId;
   queue: readonly QueueItem[];
   currentItemId: string | null;
   partner: DuoParticipant;
@@ -45,6 +47,7 @@ export function QueueSheet({
       {adding ? (
         <>
           <SongSearch
+            duoId={duoId}
             queued={queued}
             onAdd={(trackId) => {
               onAdd(trackId);

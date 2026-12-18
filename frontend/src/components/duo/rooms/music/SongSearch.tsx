@@ -2,31 +2,26 @@ import { Check, Plus, Search } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { formatDuration } from "@/lib/media";
 import { describeError } from "@/services/api";
-import { type FoundSong, searchSongs, songSearchAvailable } from "@/services/music/SongSearch";
+import { browseSongs, type FoundSong, searchSongs } from "@/services/music/SongSearch";
+import type { DuoId } from "@/types";
 
 /**
- * Epidemic Sound search, above the catalogue, wherever the server allows it (a
- * local prototype; never the live site until there's a licence). Elsewhere it
- * isn't there at all.
+ * Browse and search the Duo's iTunes music catalogue.
  */
-export function SongSearch({ queued, onAdd }: { queued: ReadonlySet<string>; onAdd: (trackId: string) => void }) {
-  const [available, setAvailable] = useState(false);
+export function SongSearch({ duoId, queued, onAdd }: { duoId: DuoId; queued: ReadonlySet<string>; onAdd: (trackId: string) => void }) {
   const [query, setQuery] = useState("");
   const [songs, setSongs] = useState<FoundSong[] | null>(null);
+  const [sections, setSections] = useState<Awaited<ReturnType<typeof browseSongs>>>([]);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    void songSearchAvailable().then((yes) => {
-      if (alive) setAvailable(yes);
-    });
+    void browseSongs(duoId).then((data) => { if (alive) setSections(data); }).catch((error) => { if (alive) setProblem(describeError(error)); });
     return () => {
       alive = false;
     };
-  }, []);
-
-  if (!available) return null;
+  }, [duoId]);
 
   const search = async (event: FormEvent) => {
     event.preventDefault();
@@ -35,7 +30,7 @@ export function SongSearch({ queued, onAdd }: { queued: ReadonlySet<string>; onA
     setBusy(true);
     setProblem(null);
     try {
-      setSongs(await searchSongs(words));
+      setSongs(await searchSongs(duoId, words));
     } catch (error) {
       setProblem(describeError(error));
     } finally {
@@ -54,7 +49,7 @@ export function SongSearch({ queued, onAdd }: { queued: ReadonlySet<string>; onA
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           maxLength={120}
-          placeholder="Search Epidemic Sound"
+          placeholder="Search songs"
           className="min-h-12 min-w-0 flex-1 rounded-full bg-card px-4 text-sm ring-1 ring-inset ring-border"
         />
         <button type="submit" disabled={busy || !query.trim()} aria-label="Search" className="grid h-12 w-12 place-items-center rounded-full bg-primary text-ink tap disabled:opacity-45">
@@ -70,11 +65,11 @@ export function SongSearch({ queued, onAdd }: { queued: ReadonlySet<string>; onA
       {songs && songs.length > 0 && (
         <ul className="mt-2 space-y-1">
           {songs.map((song) => (
-            <li key={song.trackId}>
+            <li key={song.id}>
               <button
                 type="button"
-                disabled={queued.has(song.trackId)}
-                onClick={() => onAdd(song.trackId)}
+                disabled={queued.has(`itunes:${song.id}`)}
+                onClick={() => onAdd(`itunes:${song.id}`)}
                 className="flex min-h-14 w-full items-center gap-3 rounded-2xl px-2 text-left transition hover:bg-muted/60 disabled:opacity-45"
               >
                 <span className="min-w-0 flex-1">
@@ -82,7 +77,7 @@ export function SongSearch({ queued, onAdd }: { queued: ReadonlySet<string>; onA
                   <span className="block truncate text-xs text-muted-foreground">{song.artist}</span>
                 </span>
                 <span className="shrink-0 text-[0.77rem] tabular-nums text-muted-foreground">{formatDuration(song.durationMs)}</span>
-                {queued.has(song.trackId) ? (
+                {queued.has(`itunes:${song.id}`) ? (
                   <Check className="h-4 w-4 shrink-0 text-muted-foreground" aria-label="Already in the queue" />
                 ) : (
                   <Plus className="h-4 w-4 shrink-0 text-primary-ink" aria-hidden />
@@ -92,7 +87,23 @@ export function SongSearch({ queued, onAdd }: { queued: ReadonlySet<string>; onA
           ))}
         </ul>
       )}
-      <p className="mt-3 text-[0.75rem] text-muted-foreground">Previews from Epidemic Sound. Or pick one of ours:</p>
+      {!songs && sections.map((section) => (
+        <section key={section.id} className="mt-4" aria-label={section.title}>
+          <h3 className="mb-2 px-2 text-sm font-semibold">{section.title}</h3>
+          <ul className="space-y-1">
+            {section.tracks.map((song) => (
+              <li key={song.id}>
+                <button type="button" disabled={queued.has(`itunes:${song.id}`)} onClick={() => onAdd(`itunes:${song.id}`)} className="flex min-h-14 w-full items-center gap-3 rounded-2xl px-2 text-left transition hover:bg-muted/60 disabled:opacity-45">
+                  <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{song.title}</span><span className="block truncate text-xs text-muted-foreground">{song.artist}</span></span>
+                  <span className="shrink-0 text-[0.77rem] tabular-nums text-muted-foreground">{formatDuration(song.durationMs)}</span>
+                  <Plus className="h-4 w-4 shrink-0 text-primary-ink" aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      <p className="mt-3 text-[0.75rem] text-muted-foreground">Choose a song to add it to your queue.</p>
     </section>
   );
 }

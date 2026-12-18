@@ -417,6 +417,7 @@ export function MusicRoom({ duo, partner, me, presence, onClose, onTalk }: Activ
 
       <QueueSheet
         open={queueOpen}
+        duoId={duo.id}
         queue={duo.music.queue}
         currentItemId={currentItem?.id ?? null}
         partner={partner}
