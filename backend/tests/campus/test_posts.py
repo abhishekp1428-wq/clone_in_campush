@@ -4,17 +4,12 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Any
 
-import httpx
 import pytest
 from sqlalchemy import select, update
 
-from app.core.rate_limit import Limit
 from app.db.enums import CaseStatus, MediaStatus, ReportReason, ReportStatus, ReportSubject
 from app.db.models import CampusPost, MediaAsset, ModerationCase, Report
-from app.modules.campus import router as campus_router
-from app.modules.campus.music_client import MusicEngineClient
 from app.modules.campus.service import POST_LIFETIME, expire_posts
 from app.modules.likes import admin as plan_admin
 from tests.auth.conftest import AuthHarness
@@ -93,131 +88,10 @@ async def test_a_photo_is_posted_once(auth: AuthHarness) -> None:
     assert again.status_code == 409
 
 
-async def test_post_song_metadata_comes_from_server_cache(auth: AuthHarness) -> None:
+async def test_legacy_song_post_renders_as_a_normal_post(auth: AuthHarness) -> None:
     await make_student(auth)
     asset_id = await campus_photo(auth)
-    response = await auth.client.post(
-        "/v1/campus/posts",
-        json={
-            "mediaAssetId": asset_id,
-            "caption": "",
-            "song": {"source": "itunes", "id": "1789012345"},
-        },
-    )
-    assert response.status_code == 201, response.text
-    post = response.json()
-    assert post["song"] == {
-        "source": "itunes",
-        "id": "1789012345",
-        "title": "Window Seat",
-        "artist": "Mira Vale",
-        "artworkUrl": None,
-        "link": "https://music.apple.com/us/song/window-seat/1789012345",
-    }
-    # Client-supplied title/artist are rejected, never saved as public text.
-    forged = await auth.client.post(
-        "/v1/campus/posts",
-        json={
-            "mediaAssetId": await campus_photo(auth),
-            "song": {"source": "itunes", "id": "1789012345", "title": "Forged", "artist": "Name"},
-        },
-    )
-    assert forged.status_code == 422
-
-
-async def test_song_search_exposes_only_safe_temporary_apple_previews(auth: AuthHarness) -> None:
-    await make_student(auth)
-    tracks: list[dict[str, Any]] = [
-        {
-            "source": "itunes",
-            "id": "1789012345",
-            "title": "Window Seat",
-            "artist": "Mira Vale",
-            "artwork_url": None,
-            "preview_url": "https://audio-ssl.itunes.apple.com/preview.m4a",
-            "link": "https://music.apple.com/us/song/window-seat/1789012345",
-            "duration_sec": 30,
-        },
-        {
-            "source": "youtube",
-            "id": "Z9q7k2LmP4x",
-            "title": "Window Seat Video",
-            "artist": "Mira Vale",
-            "artwork_url": None,
-            "preview_url": "https://attacker.example/preview.mp3",
-            "link": "https://www.youtube.com/watch?v=Z9q7k2LmP4x",
-        },
-        {
-            "source": "itunes",
-            "id": "1789012346",
-            "title": "Forged Preview Host",
-            "artist": "Mira Vale",
-            "artwork_url": None,
-            "preview_url": "https://attacker.example/preview.mp3",
-            "link": "https://music.apple.com/us/song/forged/1789012346",
-            "duration_sec": 30,
-        },
-    ]
-    auth.app.dependency_overrides[campus_router.get_music_engine_client] = lambda: (
-        MusicEngineClient(
-            auth.app.state.settings.model_copy(
-                update={"music_engine_url": "http://music-engine.test"}
-            ),
-            transport=httpx.MockTransport(
-                lambda request: httpx.Response(
-                    200,
-                    json=(
-                        {"results": tracks} if request.url.path == "/music/search" else tracks[0]
-                    ),
-                )
-            ),
-        )
-    )
-
-    response = await auth.client.get("/v1/campus/music/search", params={"q": "window seat"})
-    assert response.status_code == 200, response.text
-    songs: list[dict[str, Any]] = response.json()["songs"]
-    assert songs[0]["previewUrl"] == tracks[0]["preview_url"]
-    assert len(songs) == 2
-    assert all(song["source"] == "itunes" for song in songs)
-    assert songs[1]["previewUrl"] is None
-
-    created = await auth.client.post(
-        "/v1/campus/posts",
-        json={
-            "mediaAssetId": await campus_photo(auth),
-            "song": {"source": "itunes", "id": "1789012345"},
-        },
-    )
-    assert created.status_code == 201, created.text
-    assert "previewUrl" not in created.json()["song"]
-    row = await auth.db.get(CampusPost, uuid.UUID(created.json()["id"]))
-    assert row is not None
-    assert not hasattr(row, "music_preview_url")
-
-
-async def test_post_without_song_keeps_song_fields_empty(auth: AuthHarness) -> None:
-    await make_student(auth)
-    post = await post_photo(auth)
-    assert post["song"] is None
-    row = await auth.db.get(CampusPost, uuid.UUID(post["id"]))
-    assert row is not None
-    assert row.music_source is None
-    assert row.music_id is None
-    assert row.music_title is None
-    assert row.music_artist is None
-    assert row.music_start_sec is None
-
-
-async def test_legacy_youtube_post_keeps_cached_metadata_without_playback(
-    auth: AuthHarness,
-) -> None:
-    await make_student(auth)
-    asset_id = await campus_photo(auth)
-    response = await auth.client.post(
-        "/v1/campus/posts",
-        json={"mediaAssetId": asset_id},
-    )
+    response = await auth.client.post("/v1/campus/posts", json={"mediaAssetId": asset_id})
     assert response.status_code == 201, response.text
     row = await auth.db.get(CampusPost, uuid.UUID(response.json()["id"]))
     assert row is not None
@@ -231,85 +105,17 @@ async def test_legacy_youtube_post_keeps_cached_metadata_without_playback(
 
     post = (await auth.client.get("/v1/campus/feed")).json()["posts"][0]
     assert post["id"] == str(row.id)
-    assert post["song"] == {
-        "source": "youtube",
-        "id": "Z9q7k2LmP4x",
-        "title": "Blue Skies",
-        "artist": "Paper Planes",
-        "artworkUrl": None,
-        "link": "https://www.youtube.com/watch?v=Z9q7k2LmP4x",
-    }
-    assert not hasattr(row, "music_preview_url")
-    playback = await auth.client.get(f"/v1/campus/music/{row.id}/playback")
-    assert playback.status_code == 404
-    assert playback.json()["code"] == "post_not_found"
+    assert "music" not in post
+    assert "song" not in post
 
 
-async def test_music_playback_requires_a_visible_post(auth: AuthHarness) -> None:
-    author = await make_student(auth)
-    asset_id = await campus_photo(auth)
-    created = await auth.client.post(
-        "/v1/campus/posts",
-        json={"mediaAssetId": asset_id, "song": {"source": "itunes", "id": "1789012345"}},
-    )
-    assert created.status_code == 201, created.text
-    post = created.json()
-    # The author can get a freshly resolved iTunes preview.
-    playback = await auth.client.get(f"/v1/campus/music/{post['id']}/playback")
-    assert playback.status_code == 200, playback.text
-    assert playback.json() == {
-        "source": "itunes",
-        "previewUrl": "https://example.test/window-seat.mp3",
-    }
-
-    viewer = await other_campus_student(auth)
-    act_as(auth, viewer)
-    hidden = await auth.client.get(f"/v1/campus/music/{post['id']}/playback")
-    assert hidden.status_code == 404
-    assert hidden.json()["code"] == "post_not_found"
-    act_as(auth, author)
-
-
-async def test_campus_music_search_returns_503_when_engine_is_down(auth: AuthHarness) -> None:
+async def test_post_create_ignores_legacy_song_columns(auth: AuthHarness) -> None:
     await make_student(auth)
-    auth.app.dependency_overrides[campus_router.get_music_engine_client] = lambda: (
-        MusicEngineClient(
-            auth.app.state.settings.model_copy(
-                update={"music_engine_url": "http://music-engine.test"}
-            ),
-            transport=httpx.MockTransport(lambda _request: httpx.Response(502)),
-        )
-    )
-    response = await auth.client.get("/v1/campus/music/search", params={"q": "campus"})
-    assert response.status_code == 503
-    assert response.json()["code"] == "music_engine_unavailable"
-
-
-async def test_campus_music_search_is_rate_limited_per_user(
-    auth: AuthHarness, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    await make_student(auth)
-    monkeypatch.setattr(campus_router, "MUSIC_SEARCH_LIMIT", Limit("campus_music_test", 0, 60))
-    response = await auth.client.get("/v1/campus/music/search", params={"q": "campus"})
-    assert response.status_code == 429
-    assert response.json()["code"] == "rate_limited"
-    assert int(response.headers["Retry-After"]) > 0
-
-
-@pytest.mark.parametrize(
-    ("source", "song_id"),
-    [("spotify", "1789012345"), ("itunes", "not-a-number"), ("youtube", "Z9q7k2LmP4x")],
-)
-async def test_invalid_post_song_source_or_id_is_refused(
-    auth: AuthHarness, source: str, song_id: str
-) -> None:
-    await make_student(auth)
-    asset_id = await campus_photo(auth)
     response = await auth.client.post(
         "/v1/campus/posts",
-        json={"mediaAssetId": asset_id, "song": {"source": source, "id": song_id}},
+        json={"mediaAssetId": await campus_photo(auth), "song": {"source": "itunes", "id": "123"}},
     )
-    assert response.status_code == 422, response.text
+    assert response.status_code == 422
 
 
 async def test_captions_are_limited(auth: AuthHarness) -> None:

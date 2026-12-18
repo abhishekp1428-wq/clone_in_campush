@@ -22,7 +22,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, Literal
+from typing import Any
 
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
@@ -44,21 +44,15 @@ from app.db.models import (
     CampusPostView,
     MediaAsset,
     ModerationCase,
-    MusicTrack,
     Profile,
     Report,
     User,
 )
-from app.infra.storage import ObjectStorage
-from app.modules.campus import music
 from app.modules.campus.schemas import (
     CampusFeedOut,
     CampusLikeOut,
     CampusPersonOut,
     CampusPostOut,
-    CampusSongMetadata,
-    CampusSongOut,
-    MusicOut,
 )
 from app.modules.chat.contact import refuse_contact_details
 from app.modules.media.service import MediaUrls, profile_photos_for
@@ -249,28 +243,14 @@ async def viewers(
     return total, [person_out(person, faces.get(person.user_id)) for person in people]
 
 
-async def _tracks_for(
-    db: AsyncSession,
-    rows: Sequence[tuple[CampusPost, MediaAsset, Profile]],
-) -> dict[uuid.UUID, MusicTrack]:
-    """The music these posts are set to."""
-    wanted = {post.music_track_id for post, _, _ in rows if post.music_track_id is not None}
-    if not wanted:
-        return {}
-    found = await db.scalars(select(MusicTrack).where(MusicTrack.id.in_(wanted)))
-    return {track.id: track for track in found.all()}
-
-
 async def _out(
     db: AsyncSession,
     urls: MediaUrls,
-    storage: ObjectStorage,
     viewer_id: uuid.UUID,
     rows: Sequence[tuple[CampusPost, MediaAsset, Profile]],
 ) -> list[CampusPostOut]:
     if not rows:
         return []
-    tracks = await _tracks_for(db, rows)
     post_ids = [post.id for post, _, _ in rows]
     photos = {photo.id: photo for photo in await urls.photos([asset for _, asset, _ in rows])}
     faces = await main_photo_urls(db, urls, [post.author_id for post, _, _ in rows])
@@ -301,53 +281,9 @@ async def _out(
                 mine=mine,
                 liked_by_me=post.id in liked,
                 like_count=counts.get(post.id, 0) if mine else None,
-                music=_music_out(tracks.get(post.music_track_id), post.music_start_ms, storage)
-                if post.music_track_id is not None
-                else None,
-                song=_song_out(post),
             )
         )
     return out
-
-
-def _song_out(post: CampusPost) -> CampusSongOut | None:
-    if post.music_source == "itunes":
-        source: Literal["itunes", "youtube"] = "itunes"
-    elif post.music_source == "youtube":
-        source = "youtube"
-    else:
-        return None
-    if post.music_id is None:
-        return None
-    # Rows created before this cache was added cannot have partial metadata.
-    if post.music_title is None or post.music_artist is None or post.music_link is None:
-        return None
-    return CampusSongOut(
-        source=source,
-        id=post.music_id,
-        title=post.music_title,
-        artist=post.music_artist,
-        artwork_url=post.music_artwork_url,
-        link=post.music_link,
-    )
-
-
-def _music_out(track: MusicTrack | None, start_ms: int, storage: ObjectStorage) -> MusicOut | None:
-    """A retired track still plays on the posts made with it, until they go.
-
-    ``None`` only when the row is gone outright, which the foreign key turns
-    into a post with no music rather than a post pointing at nothing.
-    """
-    if track is None:
-        return None
-    return MusicOut(
-        id=track.id,
-        title=track.title,
-        artist=track.artist,
-        url=music.playable_url(storage, track),
-        duration_ms=track.duration_ms,
-        start_ms=start_ms,
-    )
 
 
 # --- the feed ---------------------------------------------------------------------------------
@@ -370,7 +306,6 @@ def decode_cursor(cursor: str) -> tuple[datetime, uuid.UUID]:
 async def feed(
     db: AsyncSession,
     urls: MediaUrls,
-    storage: ObjectStorage,
     viewer_id: uuid.UUID,
     college_id: uuid.UUID,
     cursor: str | None,
@@ -395,7 +330,7 @@ async def feed(
     page = list(rows[:limit])
     more = len(rows) > limit
     return CampusFeedOut(
-        posts=await _out(db, urls, storage, viewer_id, page),
+        posts=await _out(db, urls, viewer_id, page),
         next_cursor=encode_cursor(page[-1][0]) if more and page else None,
     )
 
@@ -412,15 +347,11 @@ class Viewer:
 async def create_post(
     db: AsyncSession,
     urls: MediaUrls,
-    storage: ObjectStorage,
     limiter: RateLimiter,
     viewer: Viewer,
     asset_id: uuid.UUID,
     caption: str,
     ip_hash: str | None,
-    music_track_id: uuid.UUID | None = None,
-    music_start_ms: int = 0,
-    song: CampusSongMetadata | None = None,
 ) -> CampusPostOut:
     await require_profile(db, viewer.user_id)
     caption = clean_caption(caption)
@@ -444,13 +375,6 @@ async def create_post(
     used = await db.scalar(select(exists().where(CampusPost.media_asset_id == asset.id)))
     if used:
         raise conflict("photo_already_posted", "That photo is already posted.")
-    track_id, start_ms = await music.chosen(db, music_track_id, music_start_ms)
-    if song is None:
-        cached_song = None
-        start_sec = None
-    else:
-        cached_song = song
-        start_sec = 0
     await limiter.hit(POSTS_PER_DAY, str(viewer.user_id))
 
     now = datetime.now(UTC)
@@ -460,15 +384,6 @@ async def create_post(
         college_id=viewer.college_id,
         media_asset_id=asset.id,
         caption=caption,
-        music_track_id=track_id,
-        music_start_ms=start_ms,
-        music_source=cached_song.source if cached_song else None,
-        music_id=cached_song.id if cached_song else None,
-        music_title=cached_song.title if cached_song else None,
-        music_artist=cached_song.artist if cached_song else None,
-        music_artwork_url=cached_song.artwork_url if cached_song else None,
-        music_link=cached_song.link if cached_song else None,
-        music_start_sec=start_sec,
         created_at=now,
         expires_at=now + POST_LIFETIME,
     )
@@ -487,7 +402,7 @@ async def create_post(
     profile = await db.scalar(select(Profile).where(Profile.user_id == viewer.user_id))
     if profile is None:  # require_profile passed in this transaction
         raise RuntimeError("profile missing after the check")
-    (out,) = await _out(db, urls, storage, viewer.user_id, [(post, asset, profile)])
+    (out,) = await _out(db, urls, viewer.user_id, [(post, asset, profile)])
     return out
 
 

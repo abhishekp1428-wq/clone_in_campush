@@ -10,10 +10,9 @@ import type { TextOverlay } from "@/lib/overlay";
 import { cropPhoto, PhotoPrepError, preparePhoto } from "@/lib/image";
 import { SPRING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { campusService, mediaService, type CampusPost, type CampusSong } from "@/services";
+import { campusService, mediaService, type CampusPost } from "@/services";
 import { describeError, isApiError } from "@/services/api";
 import { PhotoUploadError } from "@/services/media/MediaService";
-import { CampusSongPicker } from "./CampusSongPicker";
 import { PhotoCropper } from "./PhotoCropper";
 
 /** Where the photo is: being sent and checked, ready to post, or refused. */
@@ -92,7 +91,6 @@ interface PostComposerProps {
 export function PostComposer({ open, onClose, onPosted }: PostComposerProps) {
   const [photo, setPhoto] = useState<Photo>({ state: "none" });
   const [caption, setCaption] = useState("");
-  const [song, setSong] = useState<Extract<CampusSong, { source: "itunes" }> | null>(null);
   const [isVideo, setIsVideo] = useState(false);
   // The server decides whether it will take a video at all, so the picker
   // never offers something that would be refused on arrival.
@@ -127,7 +125,6 @@ export function PostComposer({ open, onClose, onPosted }: PostComposerProps) {
     picked.current = null;
     setPhoto({ state: "none" });
     setCaption("");
-    setSong(null);
     setProblem(null);
   };
 
@@ -209,14 +206,11 @@ export function PostComposer({ open, onClose, onPosted }: PostComposerProps) {
       const post = await campusService.post(
         photo.assetId,
         cleanCaption(caption),
-        undefined,
-        song ? { source: song.source, id: song.id } : undefined,
       );
       // Posted: the photo belongs to the post now, so nothing to discard.
       picked.current = null;
       setPhoto({ state: "none" });
       setCaption("");
-      setSong(null);
       onPosted(post);
       onClose();
     } catch (error) {
@@ -274,10 +268,6 @@ export function PostComposer({ open, onClose, onPosted }: PostComposerProps) {
           <ImagePlus className="h-4 w-4" aria-hidden />
           {photo.state === "ready" ? "Change photo" : "Photo"}
         </button>
-        <CampusSongPicker
-          chosen={song}
-          onChoose={(selected) => setSong(selected?.source === "itunes" ? selected : null)}
-        />
       </div>
 
       <AnimatePresence mode="wait" initial={false}>

@@ -16,47 +16,6 @@ export interface PostViewers {
   namesShown: boolean;
 }
 
-/** One track in the catalogue an operator has licensed. */
-export interface MusicTrack {
-  id: string;
-  title: string;
-  artist: string;
-  url: string;
-  durationMs: number;
-}
-
-/** A track a post is set to, and where in it the post starts. */
-export interface PostMusic {
-  id: string;
-  title: string;
-  artist: string;
-  /** Signed and short-lived, like a photo's. */
-  url: string;
-  durationMs: number;
-  startMs: number;
-}
-
-interface CampusSongDetails {
-  id: string;
-  title: string;
-  artist: string;
-  artworkUrl: string | null;
-  link: string;
-  /** Temporary iTunes preview URL returned only by search endpoints. */
-  previewUrl?: string | null;
-}
-
-export type CampusSong =
-  | (CampusSongDetails & { source: "itunes" })
-  | (CampusSongDetails & { source: "youtube" });
-
-export type CampusSongSelection = Pick<Extract<CampusSong, { source: "itunes" }>, "source" | "id">;
-
-export interface CampusSongPlayback {
-  source: "itunes";
-  previewUrl: string;
-}
-
 export interface CampusPost {
   id: string;
   author: CampusPerson;
@@ -66,10 +25,6 @@ export interface CampusPost {
   /** Posts last a day; the feed drops them after this. */
   expiresAt: number;
   mine: boolean;
-  /** What it is set to, or null. */
-  music: PostMusic | null;
-  /** Provider song selected for this post; metadata is cached by the server. */
-  song: CampusSong | null;
   likedByMe: boolean;
   /** Only on the viewer's own posts; null on everyone else's. */
   likeCount: number | null;
@@ -139,17 +94,8 @@ export interface CampusService {
   markWatched(postId: string): Promise<void>;
   /** Who watched the student's own post (404 on anybody else's). */
   viewers(postId: string): Promise<PostViewers>;
-  /** The music an operator has licensed into the app, for the composer's picker. */
-  music(signal?: AbortSignal): Promise<MusicTrack[]>;
-  searchSongs(query: string, signal?: AbortSignal): Promise<CampusSong[]>;
-  playback(postId: string): Promise<CampusSongPlayback>;
   /** Posts a photo that was uploaded with the `campus_post` purpose and processed. */
-  post(
-    mediaAssetId: string,
-    caption: string,
-    music?: { trackId: string; startMs: number },
-    song?: CampusSongSelection,
-  ): Promise<CampusPost>;
+  post(mediaAssetId: string, caption: string): Promise<CampusPost>;
   remove(postId: string): Promise<void>;
   setLike(postId: string, liked: boolean): Promise<void>;
   /** Reports it to moderation; its author leaves this viewer's feed at once. */

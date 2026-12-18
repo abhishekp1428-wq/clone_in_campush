@@ -12,13 +12,9 @@ import type {
   CampusGame,
   CampusPerson,
   CampusPost,
-  CampusSong,
-  CampusSongPlayback,
-  CampusSongSelection,
   CampusReportReason,
   CampusService,
   GameInvite,
-  MusicTrack,
   PostViewers,
 } from "./CampusService";
 
@@ -41,26 +37,6 @@ function toPost(dto: Schemas["CampusPostOut"]): CampusPost {
     createdAt: Date.parse(dto.createdAt),
     expiresAt: Date.parse(dto.expiresAt),
     mine: dto.mine,
-    music: dto.music
-      ? {
-          id: dto.music.id,
-          title: dto.music.title,
-          artist: dto.music.artist,
-          url: dto.music.url,
-          durationMs: dto.music.durationMs,
-          startMs: dto.music.startMs ?? 0,
-        }
-      : null,
-    song: dto.song
-      ? {
-          source: dto.song.source,
-          id: dto.song.id,
-          title: dto.song.title,
-          artist: dto.song.artist,
-          artworkUrl: dto.song.artworkUrl ?? null,
-          link: dto.song.link,
-        }
-      : null,
     likedByMe: dto.likedByMe,
     likeCount: dto.likeCount ?? null,
   };
@@ -96,49 +72,14 @@ export class HttpCampusService implements CampusService {
   async post(
     mediaAssetId: string,
     caption: string,
-    music?: { trackId: string; startMs: number },
-    song?: CampusSongSelection,
   ): Promise<CampusPost> {
     const body: Schemas["CampusPostCreate"] = {
       mediaAssetId,
       caption,
-      musicTrackId: music?.trackId ?? null,
-      musicStartMs: music?.startMs ?? 0,
-      song: song ? { source: song.source, id: song.id } : null,
     };
     // Not retried: the server refuses a photo posted twice, so a repeat after
     // a dropped response would read as a failure.
     return toPost(await api.post<Schemas["CampusPostOut"]>("/v1/campus/posts", body));
-  }
-
-  async searchSongs(query: string, signal?: AbortSignal): Promise<CampusSong[]> {
-    const params = new URLSearchParams();
-    if (query.trim()) params.set("q", query.trim());
-    const suffix = params.size ? `?${params.toString()}` : "";
-    const dto = await api.get<Schemas["CampusSongSearchOut"]>(
-      `/v1/campus/music/search${suffix}`,
-      { signal },
-    );
-    return dto.songs.map((song) => ({
-      source: song.source,
-      id: song.id,
-      title: song.title,
-      artist: song.artist,
-      artworkUrl: song.artworkUrl ?? null,
-      link: song.link,
-      previewUrl: song.previewUrl ?? null,
-    }));
-  }
-
-  async playback(postId: string): Promise<CampusSongPlayback> {
-    const dto = await api.get<Schemas["CampusSongPlaybackOut"]>(
-      `/v1/campus/music/${encodeURIComponent(postId)}/playback`,
-      { retries: 0 },
-    );
-    return {
-      source: dto.source,
-      previewUrl: dto.previewUrl,
-    };
   }
 
   async markWatched(postId: string): Promise<void> {
@@ -217,15 +158,5 @@ export class HttpCampusService implements CampusService {
 
   async leave(gameId: string): Promise<void> {
     await api.post<undefined>(`${gamePath(gameId)}/leave`);
-  }
-  async music(signal?: AbortSignal): Promise<MusicTrack[]> {
-    const dto = await api.get<Schemas["MusicCatalogueOut"]>("/v1/campus/music", { signal });
-    return dto.tracks.map((track) => ({
-      id: track.id,
-      title: track.title,
-      artist: track.artist,
-      url: track.url,
-      durationMs: track.durationMs,
-    }));
   }
 }

@@ -94,15 +94,10 @@ export type {
   CampusGame,
   CampusPerson,
   CampusPost,
-  CampusSong,
-  CampusSongPlayback,
-  CampusSongSelection,
   CampusReportReason,
   GameInvite,
   GameRound,
   IncomingInvite,
-  MusicTrack,
-  PostMusic,
 } from "./campus/CampusService";
 
 export type { CollegeSummary, MemberUser, SessionUser, SignInResult } from "./auth/AuthService";

@@ -1,9 +1,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Clock, Gamepad2, Heart, Maximize2, MoreHorizontal, Music, Sparkles } from "lucide-react";
+import { Clock, Gamepad2, Heart, Maximize2, MoreHorizontal, Sparkles } from "lucide-react";
 import { memo, useEffect, useRef, useState, type PointerEvent } from "react";
 import { PostMedia } from "./PostMedia";
-import { CampusSongStrip } from "./CampusSongStrip";
-import { pauseCampusSongs } from "./campusSongPlayback";
 import { firstName, timeLeft } from "@/lib/campus";
 import { POST_RATIO } from "@/lib/crop";
 import { formatTimeAgo } from "@/lib/date";
@@ -48,29 +46,12 @@ export const PostCard = memo(function PostCard({
 }: PostCardProps) {
   const reduce = useReducedMotion();
   const [bursts, setBursts] = useState<number[]>([]);
-  const [songVisibility, setSongVisibility] = useState(0);
-  const card = useRef<HTMLElement>(null);
   const lastTap = useRef(0);
   const down = useRef<{ x: number; y: number } | null>(null);
   const opening = useRef<number | undefined>(undefined);
   const { author, photo, caption, mine, likedByMe, likeCount } = post;
 
-  useEffect(() => {
-    if (post.song?.source !== "itunes") return;
-    const element = card.current;
-    if (!element || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry) setSongVisibility(entry.intersectionRatio);
-      },
-      { threshold: Array.from({ length: 101 }, (_, step) => step / 100) },
-    );
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [post.id, post.song?.source]);
-
   const view = () => {
-    pauseCampusSongs();
     onView(post);
   };
 
@@ -106,7 +87,7 @@ export const PostCard = memo(function PostCard({
   };
 
   return (
-    <article ref={card} className="on-paper overflow-hidden rounded-[0.9rem] bg-background card-shadow">
+    <article className="on-paper overflow-hidden rounded-[0.9rem] bg-background card-shadow">
       <header className="flex items-center gap-3 px-3.5 py-3">
         <Avatar person={author} className="h-10 w-10 text-base ring-2 ring-primary/25 ring-offset-2 ring-offset-card" />
         <span className="min-w-0 flex-1">
@@ -145,7 +126,6 @@ export const PostCard = memo(function PostCard({
       >
         <PostMedia
           photo={photo}
-          music={post.music}
           alt={caption ? `${firstName(author.name)}: ${caption}` : `Photo from ${firstName(author.name)}`}
         />
         <button
@@ -179,7 +159,6 @@ export const PostCard = memo(function PostCard({
         </AnimatePresence>
       </div>
 
-      {post.song && <CampusSongStrip postId={post.id} song={post.song} visibilityRatio={songVisibility} />}
 
       <div className="flex items-center gap-1 px-2 pt-1.5">
         {mine ? (
@@ -240,17 +219,6 @@ export const PostCard = memo(function PostCard({
         )}
       </div>
 
-      {/* The track it is set to, named the way a story names it: a post
-          with music is never silent-looking in a feed scrolled with the
-          sound off. */}
-      {post.music && (
-        <p className="flex items-center gap-1.5 px-3.5 pt-1 text-[0.78rem] text-muted-foreground">
-          <Music className="h-3.5 w-3.5 shrink-0" aria-hidden />
-          <span className="truncate">
-            {post.music.title} · {post.music.artist}
-          </span>
-        </p>
-      )}
       {caption && (
         <p className="wrap-break-word px-3.5 pb-3.5 pt-1 text-[0.88rem] leading-snug">
           <span className="font-semibold">{firstName(author.name)}</span> {caption}
