@@ -31,6 +31,7 @@ const SignUpScreen = lazyScreen(() => import("@/pages/auth/SignUpScreen"));
 const loadCampus = () => import("@/pages/Campus");
 const Campus = lazyScreen(loadCampus);
 const CampusGame = lazyScreen(() => import("@/pages/CampusGame"));
+const CampusRaftRally = lazyScreen(() => import("@/pages/CampusRaftRally"));
 const ChildSafety = lazyScreen(() => import("@/pages/ChildSafety"));
 const DeleteAccount = lazyScreen(() => import("@/pages/DeleteAccount"));
 const EditProfile = lazyScreen(() => import("@/pages/EditProfile"));
@@ -165,6 +166,7 @@ function AppRoutes() {
                 </Route>
                 {/* A Campus game is full screen, like a Duo activity. */}
                 <Route path={ROUTES.campusGame} element={<CampusGame />} />
+                <Route path={ROUTES.raftRally} element={<CampusRaftRally />} />
               </Route>
             </Route>
           </Route>
