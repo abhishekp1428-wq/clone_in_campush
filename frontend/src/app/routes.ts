@@ -12,6 +12,7 @@ export const ROUTES = {
   chats: "/chats",
   campus: "/campus",
   campusGame: "/campus/game/:gameId",
+  raftRally: "/campus/raft-rally",
   duo: "/duo/:duoId",
   profile: "/profile",
   editProfile: "/edit-profile",
