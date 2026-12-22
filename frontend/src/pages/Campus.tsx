@@ -187,6 +187,9 @@ export default function Campus() {
       <p className="mt-1.5 text-xs text-muted-foreground">
         {user.college.name} · posts disappear after a day
       </p>
+      <button type="button" onClick={() => navigate(ROUTES.raftRally)} className="mt-4 flex min-h-12 w-full items-center justify-between rounded-2xl border border-[#0D8990]/25 bg-card px-4 text-left tap">
+        <span><span className="block text-sm font-semibold">Campus Raft Rally</span><span className="mt-0.5 block text-[11px] text-muted-foreground">A quick solo river challenge</span></span><span aria-hidden className="text-xl">🛶</span>
+      </button>
 
       {/* Dragged with a finger; `no-scrollbar` keeps the native bar out of the
           way, as every other horizontal strip in the app does. */}
